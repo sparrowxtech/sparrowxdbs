@@ -23,21 +23,19 @@ export function GoogleGIcon({ className = "size-4" }: { className?: string }) {
 
 export function Brand() {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="inline-flex items-center gap-2.5 shrink-0">
       <img
-        src="/sparrowx-logo.png"
-        alt="SparrowX logo"
+        src="/logos/sparrowx-main.png"
+        alt="SparrowX Game"
         width={34}
         height={34}
-        className="size-8.5 object-contain shrink-0"
+        className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)]"
       />
-      <span className="leading-tight">
-        <span className="block font-display text-sm font-bold tracking-[0.16em] text-white">
-          SPARROWX
-        </span>
-        <span className="block text-[11px] font-medium text-slate-400">
-          Game Hosting
-        </span>
+      <span className="font-sans text-base font-bold tracking-tight text-white">
+        SparrowX
+      </span>
+      <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300">
+        GAME
       </span>
     </span>
   );
