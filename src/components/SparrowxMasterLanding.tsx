@@ -1066,13 +1066,6 @@ export function SparrowxMasterLanding({
 
             {/* Centered Editorial Hero Copy */}
             <div className="relative z-10 max-w-3xl mx-auto text-center space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#0B0D14]/85 px-3 py-1 text-[11px] font-mono text-zinc-300">
-                <span className="size-1.5 rounded-full bg-emerald-400 spx-dot-breathe" aria-hidden="true" />
-                <span>BOM · MAA · SIN EDGE ONLINE</span>
-                <span className="text-zinc-600" aria-hidden="true">/</span>
-                <span className="text-[#93B4FF]">12 SOVEREIGN PLATFORMS</span>
-              </div>
-
               <h1 className="font-display text-4xl sm:text-6xl md:text-[68px] font-bold tracking-[-0.035em] leading-[1.03] text-balance">
                 <span className="block text-white">Build sovereign</span>
                 <span className="block text-[#5B87FF]">with SparrowX.</span>
