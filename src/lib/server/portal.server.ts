@@ -854,6 +854,15 @@ async function requireGameAdmin(): Promise<MasterSsoClaims> {
 function rethrowAdminDbError(action: string, err: unknown): never {
   if (err instanceof PortalError) throw err;
   console.error(`[SparrowX Admin Console] ${action}:`, err);
+  const pgDiag = db.getLastDbDiagnostic();
+  const suffix = pgDiag ? ` [${pgDiag}]` : "";
+
+  if (pgDiag && pgDiag.includes("28P01")) {
+    throw new PortalError(
+      "UNAVAILABLE",
+      `PostgreSQL password mismatch (28P01) between .env and sparrowx-postgres. Run sudo bash update.sh to resync the PostgreSQL role password and restart PostgREST.${suffix}`,
+    );
+  }
   if (err instanceof db.DbError) {
     if (err.body.includes("insufficient_coins")) {
       throw new PortalError("INSUFFICIENT_COINS", "Client does not have enough SparrowCoins for this deduction.");
@@ -861,19 +870,27 @@ function rethrowAdminDbError(action: string, err: unknown): never {
     if (err.status === 404 || /does not exist|PGRST205|schema cache/i.test(err.body)) {
       throw new PortalError(
         "UNAVAILABLE",
-        "Game portal database tables are missing or reloading. Run ./update.sh (or retry shortly) to synchronize ovh/schema.sql.",
+        `Game portal database tables are missing or reloading. Run sudo bash update.sh to apply ovh/schema.sql.${suffix}`,
       );
     }
     if (err.status === 401 || err.status === 403 || /permission denied/i.test(err.body)) {
       throw new PortalError(
         "UNAVAILABLE",
-        "Database role permissions are missing for game portal tables. Re-apply ovh/schema.sql via ./update.sh and retry.",
+        `Database role permissions are missing for game portal tables. Re-apply ovh/schema.sql via sudo bash update.sh.${suffix}`,
       );
     }
+    throw new PortalError(
+      "UNAVAILABLE",
+      `Unable to reach the SparrowX Game Portal PostgreSQL database (HTTP ${err.status}).${suffix}`,
+    );
   }
+  const errCode =
+    typeof err === "object" && err !== null && typeof (err as { code?: unknown }).code === "string"
+      ? ` (${(err as { code: string }).code})`
+      : "";
   throw new PortalError(
     "UNAVAILABLE",
-    "Unable to reach the SparrowX Game Portal PostgreSQL database. Check that PostgreSQL is healthy and retry.",
+    `Unable to reach the SparrowX Game Portal PostgreSQL database${errCode}. Check that PostgreSQL is healthy and retry.${suffix}`,
   );
 }
 

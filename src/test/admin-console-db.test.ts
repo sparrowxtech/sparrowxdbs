@@ -223,4 +223,29 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
     );
     expect(clients[0]?.email).toBe("fallback@sparrowx.net");
   });
+
+  it("records sanitized PG auth diagnostics without leaking passwords and verifies deploy scripts use -U for role sync", async () => {
+    process.env.POSTGRES_HOST = "127.0.0.1";
+    process.env.POSTGRES_PASSWORD = "SuperSecretPassword_9999!";
+    process.env.POSTGRES_DB = "sparrowx_db";
+
+    pgQueryMock.mockRejectedValue(
+      Object.assign(new Error('password authentication failed for user "sparrowx"'), { code: "28P01" }),
+    );
+
+    const db = await import("@/lib/server/db.server");
+    await expect(db.listAllClients(10)).rejects.toThrow(/28P01/);
+
+    const diag = db.getLastDbDiagnostic();
+    expect(diag).toContain("28P01");
+    expect(diag).not.toContain("SuperSecretPassword_9999!");
+
+    for (const rel of ["update.sh", "ovh/update.sh", "public/update.sh"]) {
+      const content = fs.readFileSync(path.resolve(process.cwd(), rel), "utf8");
+      expect(content).not.toContain('docker exec -u postgres sparrowx-postgres psql -d postgres -c "ALTER ROLE');
+      expect(content).toContain('psql -U "${_pg_cand}" -d postgres');
+    }
+    const nodeSrv = fs.readFileSync(path.resolve(process.cwd(), "ovh", "node-server.mjs"), "utf8");
+    expect(nodeSrv).toContain('resolve(process.cwd(), ".env")');
+  });
 });

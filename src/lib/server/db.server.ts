@@ -58,7 +58,44 @@ let poolInitPromise: Promise<pg.Pool | null> | null = null;
 let schemaReady = false;
 let schemaPromise: Promise<void> | null = null;
 let lastPgFailureAt = 0;
+let lastDirectPgDiag: string | null = null;
 const PG_RETRY_BACKOFF_MS = 15_000;
+
+export function getLastDbDiagnostic(): string | null {
+  return lastDirectPgDiag;
+}
+
+function formatSafePgError(err: unknown, target: string): string {
+  const rec = (typeof err === "object" && err !== null ? err : {}) as { code?: unknown; message?: unknown };
+  const code = typeof rec.code === "string" ? rec.code : "";
+  const msg = typeof rec.message === "string" ? rec.message : String(err ?? "");
+
+  if (code === "28P01" || /password authentication failed/i.test(msg)) {
+    return `PG auth failed (28P01) on ${target}`;
+  }
+  if (code === "3D000" || /database .* does not exist/i.test(msg)) {
+    return `PG database missing (3D000) on ${target}`;
+  }
+  if (code === "28000" || /role .* does not exist/i.test(msg)) {
+    return `PG role missing (28000) on ${target}`;
+  }
+  if (code === "42501" || /permission denied/i.test(msg)) {
+    return `PG permission denied (42501) on ${target}`;
+  }
+  if (code === "42P01" || /relation .* does not exist/i.test(msg)) {
+    return `PG table missing (42P01) on ${target}`;
+  }
+  if (code === "ECONNREFUSED" || /ECONNREFUSED/i.test(msg)) {
+    return `PG refused (ECONNREFUSED) on ${target}`;
+  }
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN" || /ENOTFOUND|EAI_AGAIN/i.test(msg)) {
+    return `PG host unresolved (${code || "ENOTFOUND"}) on ${target}`;
+  }
+  if (code === "ETIMEDOUT" || /timeout|timed out/i.test(msg)) {
+    return `PG timeout on ${target}`;
+  }
+  return `PG error (${code || "ERR"}) on ${target}`;
+}
 
 export function hasDirectPostgresConfig(): boolean {
   return Boolean(
@@ -74,44 +111,75 @@ function hasPostgrestConfig(): boolean {
   return Boolean(env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL"));
 }
 
-function buildPgCandidateConfigs(): pg.PoolConfig[] {
+function buildPgCandidateConfigs(): Array<{ cfg: pg.PoolConfig; label: string }> {
   const databaseUrl = env("DATABASE_URL");
   if (databaseUrl) {
+    let label = "DATABASE_URL";
+    try {
+      const u = new URL(databaseUrl);
+      label = `${u.hostname}:${u.port || "5432"}/${u.pathname.replace(/^\//, "") || "db"}`;
+    } catch {
+      // keep safe label
+    }
     return [
       {
-        connectionString: databaseUrl,
-        max: 6,
-        connectionTimeoutMillis: 2500,
-        idleTimeoutMillis: 30_000,
+        label,
+        cfg: {
+          connectionString: databaseUrl,
+          max: 6,
+          connectionTimeoutMillis: 2500,
+          idleTimeoutMillis: 30_000,
+        },
       },
     ];
   }
 
-  const host =
-    env("POSTGRES_HOST") ||
-    env("PGHOST") ||
-    (process.env.NODE_ENV === "production" ? "postgres" : "127.0.0.1");
-  const port = Number(env("POSTGRES_PORT") || env("PGPORT") || 5432);
+  const isProd = process.env.NODE_ENV === "production";
+  const host = env("POSTGRES_HOST") || env("PGHOST") || (isProd ? "postgres" : "127.0.0.1");
+  const rawPort = Number(env("POSTGRES_PORT") || env("PGPORT") || 5432);
+  const port = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 5432;
+  const rawHostPort = Number(env("PG_HOST_PORT") || port);
+  const hostPort = Number.isFinite(rawHostPort) && rawHostPort > 0 ? rawHostPort : port;
   const user = env("POSTGRES_USER") || env("PGUSER") || "sparrowx";
   const password = env("POSTGRES_PASSWORD") || env("PGPASSWORD") || "";
   const database = env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db";
 
-  const base: pg.PoolConfig = {
-    host,
-    port: Number.isFinite(port) && port > 0 ? port : 5432,
-    user,
-    password,
-    database,
-    max: 6,
-    connectionTimeoutMillis: 2500,
-    idleTimeoutMillis: 30_000,
+  const seen = new Set<string>();
+  const out: Array<{ cfg: pg.PoolConfig; label: string }> = [];
+  const add = (h: string, p: number) => {
+    const key = `${h}:${p}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      label: `${h}:${p}/${database}`,
+      cfg: {
+        host: h,
+        port: p,
+        user,
+        password,
+        database,
+        max: 6,
+        connectionTimeoutMillis: 2500,
+        idleTimeoutMillis: 30_000,
+      },
+    });
   };
 
-  const candidates: pg.PoolConfig[] = [base];
+  add(host, port);
   if (host !== "127.0.0.1") {
-    candidates.push({ ...base, host: "127.0.0.1" });
+    if (isProd) {
+      add("postgres", 5432);
+      add("sparrowx-postgres", 5432);
+    }
+    add("127.0.0.1", hostPort);
+    add("127.0.0.1", port);
+    if (isProd) {
+      add("host.docker.internal", hostPort);
+    }
+  } else if (hostPort !== port) {
+    add("127.0.0.1", hostPort);
   }
-  return candidates;
+  return out;
 }
 
 const GAME_PORTAL_SCHEMA_SQL = `
@@ -272,8 +340,9 @@ async function getDirectPgPool(): Promise<pg.Pool | null> {
   poolInitPromise = (async () => {
     const candidates = buildPgCandidateConfigs();
     let lastErr: unknown = null;
+    let lastDiag: string | null = null;
 
-    for (const cfg of candidates) {
+    for (const { cfg, label } of candidates) {
       const pool = new Pool(cfg);
       pool.on("error", (poolErr) => {
         console.error("[SparrowX Game DB] Idle PostgreSQL client error:", poolErr);
@@ -288,17 +357,27 @@ async function getDirectPgPool(): Promise<pg.Pool | null> {
         await ensureGamePortalSchema(pool);
         cachedPool = pool;
         lastPgFailureAt = 0;
+        lastDirectPgDiag = null;
         return pool;
       } catch (err) {
         lastErr = err;
+        const diag = formatSafePgError(err, label);
+        // Prefer preserving auth/database/permission diagnostics over subsequent ECONNREFUSED on secondary fallback hosts
+        if (!lastDiag || /28P01|3D000|28000|42501|42P01/.test(diag) || !/28P01|3D000|28000|42501|42P01/.test(lastDiag)) {
+          lastDiag = diag;
+        }
         await pool.end().catch(() => {});
       }
     }
 
     lastPgFailureAt = Date.now();
-    console.warn("[SparrowX Game DB] Direct PostgreSQL unavailable:", lastErr instanceof Error ? lastErr.message : lastErr);
+    lastDirectPgDiag = lastDiag;
+    console.warn(
+      "[SparrowX Game DB] Direct PostgreSQL unavailable:",
+      lastDiag ?? (lastErr instanceof Error ? lastErr.message : lastErr),
+    );
     if (!hasPostgrestConfig()) {
-      throw new DbError(503, lastErr instanceof Error ? lastErr.message : "PostgreSQL connection failed");
+      throw new DbError(503, lastDiag ?? (lastErr instanceof Error ? lastErr.message : "PostgreSQL connection failed"));
     }
     return null;
   })().finally(() => {
@@ -318,6 +397,7 @@ export async function resetGameDbPoolForTests(): Promise<void> {
   schemaReady = false;
   schemaPromise = null;
   lastPgFailureAt = 0;
+  lastDirectPgDiag = null;
 }
 
 // ---------------- Row Normalizers ----------------
@@ -373,20 +453,55 @@ function isInvalidUuidError(err: unknown): boolean {
 
 // ---------------- PostgREST Fallback Client ----------------
 
+function buildPostgrestBaseUrls(): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (raw: string | undefined) => {
+    if (!raw) return;
+    const clean = raw.trim().replace(/\/+$/, "");
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  add(env("POSTGREST_URL"));
+  add(env("POSTGREST_INTERNAL_URL"));
+  add(env("SPARROWX_DB_REST_URL"));
+  if (process.env.NODE_ENV === "production" && out.length > 0) {
+    const pgrstPort = env("PGRST_HOST_PORT") || env("POSTGREST_PORT") || "3001";
+    add(`http://127.0.0.1:${pgrstPort}`);
+  }
+  return out;
+}
+
 async function pgRest<T>(path: string, init: RequestInit & { prefer?: string } = {}): Promise<T> {
-  const base = env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL");
-  if (!base) throw new DbError(503, "Database is not configured (set POSTGRES_HOST/PASSWORD or POSTGREST_URL)");
+  const bases = buildPostgrestBaseUrls();
+  if (bases.length === 0) {
+    throw new DbError(503, "Database is not configured (set POSTGRES_HOST/PASSWORD or POSTGREST_URL)");
+  }
   const key = env("POSTGREST_API_KEY");
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   if (key) headers.Authorization = `Bearer ${key}`;
   if (init.prefer) headers.Prefer = init.prefer;
-  const res = await fetch(`${base.replace(/\/+$/, "")}${path}`, { ...init, headers });
-  const text = await res.text();
-  if (!res.ok) {
-    console.error(`PostgREST ${init.method ?? "GET"} ${path} [${res.status}]: ${text}`);
-    throw new DbError(res.status, text);
+
+  let lastNetErr: unknown = null;
+  for (const base of bases) {
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}`, { ...init, headers });
+    } catch (err) {
+      lastNetErr = err;
+      continue;
+    }
+    const text = await res.text();
+    if (!res.ok) {
+      console.error(`PostgREST ${init.method ?? "GET"} ${path} [${res.status}]: ${text}`);
+      throw new DbError(res.status, text);
+    }
+    return (text ? JSON.parse(text) : null) as T;
   }
-  return (text ? JSON.parse(text) : null) as T;
+
+  const netMsg = lastNetErr instanceof Error ? lastNetErr.message : String(lastNetErr ?? "PostgREST unreachable");
+  throw new DbError(503, `PostgREST unreachable: ${netMsg}`);
 }
 
 const q = encodeURIComponent;

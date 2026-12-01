@@ -2045,13 +2045,13 @@ fi
 # ==============================================================================
 draw_progress 5 12 ".env & Secret Validator"
 
-if [ -f "${INSTALL_DIR}/.env" ]; then
-  # shellcheck disable=SC1090
-  source "${INSTALL_DIR}/.env" 2>/dev/null || true
-fi
 if [ -f "/etc/sparrowx/app.env" ]; then
   # shellcheck disable=SC1091
   source "/etc/sparrowx/app.env" 2>/dev/null || true
+fi
+if [ -f "${INSTALL_DIR}/.env" ]; then
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/.env" 2>/dev/null || true
 fi
 
 DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
@@ -3464,9 +3464,10 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
       fi
 
       if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
-        if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" "${PG_CTR}" psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
-          docker exec -i -u postgres "${PG_CTR}" psql -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
+        if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" "${PG_CTR}" psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
+          docker exec -i -u postgres "${PG_CTR}" psql -U "${PG_SUPER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
         fi
+        docker restart "${PGRST_CTR}" >/dev/null 2>&1 || true
         log_ok "PostgreSQL schema verified & synchronized (${POSTGRES_DB} tables, roles & RPCs active)"
       fi
     else

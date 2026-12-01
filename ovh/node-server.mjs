@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir, unlink } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 
-// Load persistent /etc/sparrowx/app.env and gitignored .env.local (if present) without overriding existing non-empty process.env vars
-for (const envPath of ["/etc/sparrowx/app.env", resolve(process.cwd(), ".env.local")]) {
+// Load persistent .env, /etc/sparrowx/app.env, and .env.local (if present) without overriding existing non-empty process.env vars
+for (const envPath of [resolve(process.cwd(), ".env"), "/etc/sparrowx/app.env", resolve(process.cwd(), ".env.local")]) {
   try {
     const raw = readFileSync(envPath, "utf-8");
     for (const line of raw.split(/\r?\n/)) {

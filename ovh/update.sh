@@ -1612,13 +1612,13 @@ if [ -d "/usr/local/bin" ]; then
   fi
 fi
 
-if [ -f "${INSTALL_DIR}/.env" ]; then
-  # shellcheck disable=SC1090
-  source "${INSTALL_DIR}/.env" 2>/dev/null || true
-fi
 if [ -f "/etc/sparrowx/app.env" ]; then
   # shellcheck disable=SC1091
   source "/etc/sparrowx/app.env" 2>/dev/null || true
+fi
+if [ -f "${INSTALL_DIR}/.env" ]; then
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/.env" 2>/dev/null || true
 fi
 
 DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
@@ -1683,7 +1683,16 @@ if [ -z "${POSTGRES_PASSWORD:-}" ] || [ "${#POSTGRES_PASSWORD}" -lt 12 ] || [ "$
   POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
-  docker exec -u postgres sparrowx-postgres psql -d postgres -c "ALTER ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${POSTGRES_PASSWORD}';" >/dev/null 2>&1 || true
+  _ESC_PG_PASS="${POSTGRES_PASSWORD//\'/\'\'}"
+  for _pg_cand in "${POSTGRES_USER}" "sparrowx" "postgres"; do
+    if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
+      docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${POSTGRES_USER}') THEN CREATE ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; ELSE ALTER ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; END IF; END \$\$;" >/dev/null 2>&1 || true
+      break
+    fi
+  done
+fi
+if [ -f "/etc/sparrowx/app.env" ] && grep -q '^POSTGRES_PASSWORD=' "/etc/sparrowx/app.env" 2>/dev/null; then
+  sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${POSTGRES_PASSWORD}|" "/etc/sparrowx/app.env" 2>/dev/null || true
 fi
 POSTGRES_DB="${POSTGRES_DB:-sparrowx_db}"
 if [ -z "${SPARROWX_JWT_SECRET:-}" ] || [ "${#SPARROWX_JWT_SECRET}" -lt 24 ] || [ "${SPARROWX_JWT_SECRET}" = "sparrowx_jwt_secret_key_32_characters_2026" ]; then
@@ -3020,13 +3029,32 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
     docker exec sparrowx-postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -q >/dev/null 2>&1 && break
     sleep 1
   done
-  docker exec -u postgres sparrowx-postgres psql -d postgres -c "ALTER ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${POSTGRES_PASSWORD}';" >/dev/null 2>&1 || true
-  if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
-    if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
-      docker exec -i -u postgres sparrowx-postgres psql -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
+  _ESC_PG_PASS="${POSTGRES_PASSWORD//\'/\'\'}"
+  _PG_SU=""
+  for _pg_cand in "${POSTGRES_USER}" "sparrowx" "postgres"; do
+    if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
+      _PG_SU="${_pg_cand}"
+      break
     fi
-    docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || docker restart sparrowx-postgrest >/dev/null 2>&1 || true
-    log_ok "Synchronized sovereign PostgreSQL 16 schema, roles & RPCs from ovh/schema.sql"
+  done
+  if [ -n "${_PG_SU}" ]; then
+    docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${POSTGRES_USER}') THEN CREATE ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; ELSE ALTER ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; END IF; END \$\$;" >/dev/null 2>&1 || true
+    if ! docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${POSTGRES_DB}';" 2>/dev/null | grep -qx "1"; then
+      docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -c "CREATE DATABASE \"${POSTGRES_DB}\" OWNER \"${POSTGRES_USER}\";" >/dev/null 2>&1 || true
+    fi
+  fi
+  if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
+    if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
+      if [ -n "${_PG_SU}" ]; then
+        docker exec -i -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
+      fi
+    fi
+    docker restart sparrowx-postgrest >/dev/null 2>&1 || docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
+    if docker exec -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc "SELECT 1 FROM public.clients LIMIT 0;" >/dev/null 2>&1; then
+      log_ok "Synchronized sovereign PostgreSQL 16 password, schema, roles & Game Portal tables"
+    else
+      log_warn "PostgreSQL TCP verification failed for ${POSTGRES_USER}@${POSTGRES_DB} — check sparrowx-postgres logs"
+    fi
   fi
   if [ -x "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ] || [ -f "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ]; then
     mkdir -p "${INSTALL_DIR}/backups" 2>/dev/null || true

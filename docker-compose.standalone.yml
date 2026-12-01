@@ -121,6 +121,12 @@ services:
       - POSTGREST_PORT=3000
       - POSTGREST_INTERNAL_URL=http://sparrowx-postgrest:3000
       - SPARROWX_DB_REST_URL=http://sparrowx-postgrest:3000
+      - POSTGRES_HOST=sparrowx-postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      - POSTGRES_DB=${POSTGRES_DB:-sparrowbase}
+      - PG_HOST_PORT=${PG_HOST_PORT:-5432}
       - SPARROWX_DATA_DIR=/app/data
       - SPARROWX_DOMAIN=${DOMAIN_ROOT:-sparrowx.net}
       - SPARROWX_PUBLIC_IP=${SPARROWX_PUBLIC_IP:-127.0.0.1}
