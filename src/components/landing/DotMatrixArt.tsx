@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 
 // =============================================================================
 // SPARROWX DOT-MATRIX & HALFTONE VISUAL PRIMITIVES
@@ -699,8 +699,9 @@ export function IsolationSchematicArt() {
 }
 
 // =============================================================================
-// JUMBO DOT-MATRIX LED COUNTER + VERTICAL DOTTED-STEM TIMELINE
-// Authentic 5x7 dot-matrix LED glyph renderer for crisp, unmistakable scale art
+// JUMBO DOT-MATRIX LED COUNTER + STEPPED QUANTIZED SPECTRUM HORIZON GRAPH
+// Authentic 5x7 dot-matrix LED glyph renderer paired with an orthogonal
+// logic-analyzer staircase & quantized LED brick horizon + regional PoP meters
 // =============================================================================
 
 const LED_GLYPHS: Record<string, string[]> = {
@@ -718,31 +719,197 @@ const LED_GLYPHS: Record<string, string[]> = {
   "+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
 };
 
-// Deterministic telemetry bars (upper: requests routed; lower: attacks/bots scrubbed)
-const TELEMETRY_STEMS: Array<{ up: number; down: number }> = [
-  { up: 2, down: 0 }, { up: 1, down: 0 }, { up: 0, down: 0 }, { up: 2, down: 0 },
-  { up: 3, down: 1 }, { up: 2, down: 0 }, { up: 4, down: 1 }, { up: 3, down: 1 },
-  { up: 5, down: 2 }, { up: 3, down: 1 }, { up: 2, down: 1 }, { up: 4, down: 2 },
-  { up: 6, down: 2 }, { up: 4, down: 1 }, { up: 5, down: 3 }, { up: 7, down: 2 },
-  { up: 4, down: 3 }, { up: 6, down: 4 }, { up: 8, down: 3 }, { up: 5, down: 4 },
-  { up: 7, down: 5 }, { up: 9, down: 4 }, { up: 6, down: 5 }, { up: 10, down: 6 },
-  { up: 8, down: 5 }, { up: 11, down: 7 }, { up: 9, down: 6 }, { up: 12, down: 8 },
-  { up: 10, down: 7 }, { up: 13, down: 9 }, { up: 11, down: 8 }, { up: 15, down: 9 },
-  { up: 12, down: 10 }, { up: 14, down: 11 }, { up: 16, down: 10 }, { up: 13, down: 12 },
-  { up: 17, down: 11 }, { up: 19, down: 13 }, { up: 15, down: 12 }, { up: 21, down: 14 },
-  { up: 18, down: 15 }, { up: 23, down: 16 }, { up: 20, down: 15 }, { up: 25, down: 18 },
-  { up: 22, down: 17 }, { up: 26, down: 19 }, { up: 24, down: 21 }, { up: 28, down: 23 },
-];
+type TelemetryWindowKey = "all" | "30d" | "24h";
 
-const TIMELINE_LABELS = [
-  "2024 Q1",
-  "2024 Q3",
-  "2025 Q1",
-  "2025 Q3",
-  "2026 Q1",
-  "2026 Q3",
-  "LIVE",
-];
+interface TelemetryBucket {
+  period: string;
+  totalCells: number; // 1..16 vertical quantized LED cells
+  scrubCells: number; // 0..totalCells emerald scrubbed band
+  requestsText: string;
+  scrubbedText: string;
+  latencyMs: number;
+  burstTag?: string;
+}
+
+interface TelemetryWindowDataset {
+  label: string;
+  totalValue: string;
+  primaryCount: string;
+  secondaryCount: string;
+  passRate: string;
+  yAxisTicks: [string, string, string, string];
+  xAxisLabels: string[];
+  buckets: TelemetryBucket[];
+  pops: Array<{
+    code: string;
+    city: string;
+    share: string;
+    latency: string;
+    reqBlocks: number;
+    scrubBlocks: number;
+  }>;
+}
+
+const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
+  all: {
+    label: "All-Time",
+    totalValue: "14,820,490",
+    primaryCount: "9,412,840",
+    secondaryCount: "5,407,650",
+    passRate: "99.98%",
+    yAxisTicks: ["800k", "600k", "400k", "200k"],
+    xAxisLabels: ["2024 Q1", "2024 Q3", "2025 Q1", "2025 Q3", "2026 Q1", "2026 Q3", "LIVE"],
+    buckets: [
+      { period: "2024 Q1 · W1", totalCells: 2, scrubCells: 1, requestsText: "84,120", scrubbedText: "29,400", latencyMs: 16 },
+      { period: "2024 Q1 · W6", totalCells: 3, scrubCells: 1, requestsText: "112,600", scrubbedText: "38,150", latencyMs: 15 },
+      { period: "2024 Q2 · W2", totalCells: 3, scrubCells: 1, requestsText: "128,940", scrubbedText: "44,820", latencyMs: 15 },
+      { period: "2024 Q2 · W8", totalCells: 4, scrubCells: 2, requestsText: "156,300", scrubbedText: "61,200", latencyMs: 15 },
+      { period: "2024 Q3 · W1", totalCells: 4, scrubCells: 1, requestsText: "164,880", scrubbedText: "52,910", latencyMs: 14 },
+      { period: "2024 Q3 · W7", totalCells: 5, scrubCells: 2, requestsText: "198,410", scrubbedText: "74,600", latencyMs: 14 },
+      { period: "2024 Q4 · W2", totalCells: 6, scrubCells: 2, requestsText: "234,700", scrubbedText: "83,120", latencyMs: 14 },
+      { period: "2024 Q4 · W8", totalCells: 5, scrubCells: 2, requestsText: "212,050", scrubbedText: "79,400", latencyMs: 14 },
+      { period: "2025 Q1 · W2", totalCells: 7, scrubCells: 3, requestsText: "276,900", scrubbedText: "108,300", latencyMs: 13 },
+      { period: "2025 Q1 · W7", totalCells: 6, scrubCells: 2, requestsText: "251,440", scrubbedText: "92,180", latencyMs: 13 },
+      { period: "2025 Q2 · W1", totalCells: 8, scrubCells: 3, requestsText: "318,620", scrubbedText: "121,500", latencyMs: 13 },
+      { period: "2025 Q2 · W6", totalCells: 9, scrubCells: 4, requestsText: "362,190", scrubbedText: "154,880", latencyMs: 13 },
+      { period: "2025 Q3 · W1", totalCells: 8, scrubCells: 3, requestsText: "339,800", scrubbedText: "132,400", latencyMs: 12 },
+      { period: "2025 Q3 · W5", totalCells: 11, scrubCells: 6, requestsText: "448,920", scrubbedText: "236,100", latencyMs: 12, burstTag: "SYN + HTTP/2 Burst Scrubbed" },
+      { period: "2025 Q3 · W9", totalCells: 9, scrubCells: 4, requestsText: "374,500", scrubbedText: "158,900", latencyMs: 12 },
+      { period: "2025 Q4 · W3", totalCells: 10, scrubCells: 4, requestsText: "409,120", scrubbedText: "169,300", latencyMs: 12 },
+      { period: "2025 Q4 · W8", totalCells: 11, scrubCells: 4, requestsText: "441,600", scrubbedText: "178,420", latencyMs: 12 },
+      { period: "2026 Q1 · W2", totalCells: 10, scrubCells: 4, requestsText: "418,330", scrubbedText: "171,900", latencyMs: 11 },
+      { period: "2026 Q1 · W6", totalCells: 12, scrubCells: 5, requestsText: "492,700", scrubbedText: "206,450", latencyMs: 11 },
+      { period: "2026 Q1 · W10", totalCells: 11, scrubCells: 5, requestsText: "466,180", scrubbedText: "198,120", latencyMs: 11 },
+      { period: "2026 Q2 · W3", totalCells: 13, scrubCells: 5, requestsText: "531,840", scrubbedText: "214,600", latencyMs: 11 },
+      { period: "2026 Q2 · W7", totalCells: 12, scrubCells: 5, requestsText: "508,900", scrubbedText: "209,300", latencyMs: 11 },
+      { period: "2026 Q2 · W11", totalCells: 14, scrubCells: 6, requestsText: "578,420", scrubbedText: "249,800", latencyMs: 11 },
+      { period: "2026 Q3 · W2", totalCells: 13, scrubCells: 5, requestsText: "549,100", scrubbedText: "221,740", latencyMs: 11 },
+      { period: "2026 Q3 · W6", totalCells: 15, scrubCells: 7, requestsText: "629,340", scrubbedText: "294,100", latencyMs: 10, burstTag: "Botnet L7 Sweep Blocked" },
+      { period: "2026 Q3 · W10", totalCells: 14, scrubCells: 6, requestsText: "591,200", scrubbedText: "256,400", latencyMs: 10 },
+      { period: "2026 Q4 · W2", totalCells: 15, scrubCells: 6, requestsText: "638,910", scrubbedText: "268,500", latencyMs: 10 },
+      { period: "2026 Q4 · LIVE", totalCells: 16, scrubCells: 7, requestsText: "684,520", scrubbedText: "301,840", latencyMs: 10 },
+    ],
+    pops: [
+      { code: "BOM", city: "Mumbai", share: "42%", latency: "8ms", reqBlocks: 8, scrubBlocks: 4 },
+      { code: "MAA", city: "Chennai", share: "24%", latency: "10ms", reqBlocks: 6, scrubBlocks: 3 },
+      { code: "SIN", city: "Singapore", share: "19%", latency: "22ms", reqBlocks: 5, scrubBlocks: 3 },
+      { code: "FRA", city: "Frankfurt", share: "15%", latency: "34ms", reqBlocks: 4, scrubBlocks: 2 },
+    ],
+  },
+  "30d": {
+    label: "30d Window",
+    totalValue: "1,948,320",
+    primaryCount: "1,284,110",
+    secondaryCount: "664,210",
+    passRate: "99.99%",
+    yAxisTicks: ["96k", "72k", "48k", "24k"],
+    xAxisLabels: ["Day 01", "Day 06", "Day 11", "Day 16", "Day 21", "Day 26", "LIVE"],
+    buckets: [
+      { period: "Nov 02", totalCells: 9, scrubCells: 3, requestsText: "52,400", scrubbedText: "18,900", latencyMs: 11 },
+      { period: "Nov 03", totalCells: 10, scrubCells: 4, requestsText: "58,120", scrubbedText: "22,400", latencyMs: 11 },
+      { period: "Nov 04", totalCells: 8, scrubCells: 3, requestsText: "47,800", scrubbedText: "17,200", latencyMs: 11 },
+      { period: "Nov 05", totalCells: 11, scrubCells: 4, requestsText: "64,900", scrubbedText: "24,100", latencyMs: 10 },
+      { period: "Nov 06", totalCells: 10, scrubCells: 3, requestsText: "59,300", scrubbedText: "19,800", latencyMs: 10 },
+      { period: "Nov 07", totalCells: 12, scrubCells: 5, requestsText: "71,200", scrubbedText: "29,600", latencyMs: 11 },
+      { period: "Nov 08", totalCells: 14, scrubCells: 7, requestsText: "83,450", scrubbedText: "41,200", latencyMs: 11, burstTag: "UDP + WAF Spike Scrubbed" },
+      { period: "Nov 09", totalCells: 11, scrubCells: 4, requestsText: "66,100", scrubbedText: "23,700", latencyMs: 10 },
+      { period: "Nov 10", totalCells: 10, scrubCells: 4, requestsText: "60,840", scrubbedText: "21,900", latencyMs: 10 },
+      { period: "Nov 11", totalCells: 12, scrubCells: 4, requestsText: "70,400", scrubbedText: "24,500", latencyMs: 10 },
+      { period: "Nov 12", totalCells: 11, scrubCells: 4, requestsText: "65,920", scrubbedText: "22,800", latencyMs: 10 },
+      { period: "Nov 13", totalCells: 13, scrubCells: 5, requestsText: "76,300", scrubbedText: "28,900", latencyMs: 10 },
+      { period: "Nov 14", totalCells: 12, scrubCells: 5, requestsText: "72,180", scrubbedText: "27,400", latencyMs: 10 },
+      { period: "Nov 15", totalCells: 10, scrubCells: 3, requestsText: "59,600", scrubbedText: "18,600", latencyMs: 10 },
+      { period: "Nov 16", totalCells: 11, scrubCells: 4, requestsText: "64,750", scrubbedText: "22,100", latencyMs: 10 },
+      { period: "Nov 17", totalCells: 13, scrubCells: 5, requestsText: "77,900", scrubbedText: "30,200", latencyMs: 10 },
+      { period: "Nov 18", totalCells: 15, scrubCells: 7, requestsText: "89,120", scrubbedText: "42,800", latencyMs: 11, burstTag: "Credential Stuffing Blocked" },
+      { period: "Nov 19", totalCells: 12, scrubCells: 4, requestsText: "71,600", scrubbedText: "24,900", latencyMs: 10 },
+      { period: "Nov 20", totalCells: 13, scrubCells: 5, requestsText: "76,840", scrubbedText: "28,300", latencyMs: 10 },
+      { period: "Nov 21", totalCells: 12, scrubCells: 4, requestsText: "70,910", scrubbedText: "24,100", latencyMs: 10 },
+      { period: "Nov 22", totalCells: 14, scrubCells: 5, requestsText: "82,400", scrubbedText: "30,700", latencyMs: 10 },
+      { period: "Nov 23", totalCells: 13, scrubCells: 5, requestsText: "78,150", scrubbedText: "29,100", latencyMs: 10 },
+      { period: "Nov 24", totalCells: 14, scrubCells: 6, requestsText: "84,300", scrubbedText: "34,600", latencyMs: 10 },
+      { period: "Nov 25", totalCells: 13, scrubCells: 5, requestsText: "79,220", scrubbedText: "28,800", latencyMs: 10 },
+      { period: "Nov 26", totalCells: 15, scrubCells: 6, requestsText: "88,700", scrubbedText: "35,900", latencyMs: 10 },
+      { period: "Nov 28", totalCells: 14, scrubCells: 5, requestsText: "83,910", scrubbedText: "31,200", latencyMs: 10 },
+      { period: "Nov 30", totalCells: 15, scrubCells: 6, requestsText: "90,480", scrubbedText: "36,400", latencyMs: 10 },
+      { period: "Dec 01 · LIVE", totalCells: 16, scrubCells: 6, requestsText: "94,620", scrubbedText: "38,150", latencyMs: 9 },
+    ],
+    pops: [
+      { code: "BOM", city: "Mumbai", share: "44%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
+      { code: "MAA", city: "Chennai", share: "25%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
+      { code: "SIN", city: "Singapore", share: "18%", latency: "21ms", reqBlocks: 5, scrubBlocks: 2 },
+      { code: "FRA", city: "Frankfurt", share: "13%", latency: "33ms", reqBlocks: 4, scrubBlocks: 2 },
+    ],
+  },
+  "24h": {
+    label: "24h Live",
+    totalValue: "84,610",
+    primaryCount: "58,940",
+    secondaryCount: "25,670",
+    passRate: "99.99%",
+    yAxisTicks: ["4.8k", "3.6k", "2.4k", "1.2k"],
+    xAxisLabels: ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "LIVE"],
+    buckets: [
+      { period: "00:00 UTC", totalCells: 7, scrubCells: 2, requestsText: "2,110", scrubbedText: "620", latencyMs: 9 },
+      { period: "00:50 UTC", totalCells: 6, scrubCells: 2, requestsText: "1,890", scrubbedText: "580", latencyMs: 9 },
+      { period: "01:40 UTC", totalCells: 6, scrubCells: 2, requestsText: "1,840", scrubbedText: "540", latencyMs: 9 },
+      { period: "02:30 UTC", totalCells: 7, scrubCells: 3, requestsText: "2,180", scrubbedText: "890", latencyMs: 9 },
+      { period: "03:20 UTC", totalCells: 8, scrubCells: 3, requestsText: "2,460", scrubbedText: "920", latencyMs: 9 },
+      { period: "04:10 UTC", totalCells: 9, scrubCells: 3, requestsText: "2,790", scrubbedText: "960", latencyMs: 9 },
+      { period: "05:00 UTC", totalCells: 10, scrubCells: 4, requestsText: "3,120", scrubbedText: "1,180", latencyMs: 10 },
+      { period: "05:50 UTC", totalCells: 11, scrubCells: 4, requestsText: "3,410", scrubbedText: "1,240", latencyMs: 10 },
+      { period: "06:40 UTC", totalCells: 12, scrubCells: 5, requestsText: "3,760", scrubbedText: "1,510", latencyMs: 10 },
+      { period: "07:30 UTC", totalCells: 11, scrubCells: 4, requestsText: "3,480", scrubbedText: "1,210", latencyMs: 10 },
+      { period: "08:20 UTC", totalCells: 13, scrubCells: 5, requestsText: "4,020", scrubbedText: "1,560", latencyMs: 10 },
+      { period: "09:10 UTC", totalCells: 14, scrubCells: 7, requestsText: "4,390", scrubbedText: "2,140", latencyMs: 11, burstTag: "Automated Recon Scrubbed" },
+      { period: "10:00 UTC", totalCells: 12, scrubCells: 4, requestsText: "3,710", scrubbedText: "1,280", latencyMs: 10 },
+      { period: "10:50 UTC", totalCells: 13, scrubCells: 5, requestsText: "3,980", scrubbedText: "1,490", latencyMs: 10 },
+      { period: "11:40 UTC", totalCells: 12, scrubCells: 4, requestsText: "3,690", scrubbedText: "1,230", latencyMs: 10 },
+      { period: "12:30 UTC", totalCells: 14, scrubCells: 5, requestsText: "4,280", scrubbedText: "1,590", latencyMs: 10 },
+      { period: "13:20 UTC", totalCells: 13, scrubCells: 5, requestsText: "4,050", scrubbedText: "1,520", latencyMs: 10 },
+      { period: "14:10 UTC", totalCells: 15, scrubCells: 6, requestsText: "4,560", scrubbedText: "1,840", latencyMs: 10 },
+      { period: "15:00 UTC", totalCells: 14, scrubCells: 5, requestsText: "4,310", scrubbedText: "1,610", latencyMs: 10 },
+      { period: "15:50 UTC", totalCells: 13, scrubCells: 4, requestsText: "3,990", scrubbedText: "1,290", latencyMs: 9 },
+      { period: "16:40 UTC", totalCells: 14, scrubCells: 5, requestsText: "4,290", scrubbedText: "1,580", latencyMs: 9 },
+      { period: "17:30 UTC", totalCells: 15, scrubCells: 6, requestsText: "4,610", scrubbedText: "1,870", latencyMs: 10 },
+      { period: "18:20 UTC", totalCells: 16, scrubCells: 7, requestsText: "4,890", scrubbedText: "2,190", latencyMs: 10, burstTag: "AI Scraper Wave Mitigated" },
+      { period: "19:10 UTC", totalCells: 14, scrubCells: 5, requestsText: "4,340", scrubbedText: "1,620", latencyMs: 9 },
+      { period: "20:00 UTC", totalCells: 15, scrubCells: 6, requestsText: "4,580", scrubbedText: "1,810", latencyMs: 9 },
+      { period: "21:20 UTC", totalCells: 14, scrubCells: 5, requestsText: "4,320", scrubbedText: "1,590", latencyMs: 9 },
+      { period: "22:40 UTC", totalCells: 15, scrubCells: 5, requestsText: "4,620", scrubbedText: "1,690", latencyMs: 9 },
+      { period: "LIVE · NOW", totalCells: 16, scrubCells: 6, requestsText: "4,820", scrubbedText: "1,890", latencyMs: 9 },
+    ],
+    pops: [
+      { code: "BOM", city: "Mumbai", share: "46%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
+      { code: "MAA", city: "Chennai", share: "24%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
+      { code: "SIN", city: "Singapore", share: "17%", latency: "21ms", reqBlocks: 5, scrubBlocks: 2 },
+      { code: "FRA", city: "Frankfurt", share: "13%", latency: "32ms", reqBlocks: 4, scrubBlocks: 2 },
+    ],
+  },
+};
+
+/** Builds an orthogonal Manhattan staircase SVG path across quantized columns. */
+function buildSteppedPath(
+  buckets: TelemetryBucket[],
+  pickCells: (b: TelemetryBucket) => number,
+  colLeft: (idx: number) => number,
+  colWidth: number,
+  cellTopY: (cells: number) => number,
+): string {
+  if (buckets.length === 0) return "";
+  const parts: string[] = [];
+  for (let i = 0; i < buckets.length; i += 1) {
+    const x0 = colLeft(i);
+    const x1 = x0 + colWidth;
+    const y = cellTopY(pickCells(buckets[i]!));
+    if (i === 0) {
+      parts.push(`M ${x0.toFixed(1)} ${y.toFixed(1)} H ${x1.toFixed(1)}`);
+    } else {
+      parts.push(`V ${y.toFixed(1)} H ${x1.toFixed(1)}`);
+    }
+  }
+  return parts.join(" ");
+}
 
 export function DotMatrixTelemetryBoard({
   value = "14,820,490",
@@ -757,8 +924,23 @@ export function DotMatrixTelemetryBoard({
   secondaryLabel?: string;
   secondaryCount?: string;
 }) {
+  const [windowKey, setWindowKey] = useState<TelemetryWindowKey>("all");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const activeDataset = TELEMETRY_WINDOWS[windowKey];
+  const displayValue = windowKey === "all" ? value : activeDataset.totalValue;
+  const displayPrimaryCount = windowKey === "all" ? primaryCount : activeDataset.primaryCount;
+  const displaySecondaryCount = windowKey === "all" ? secondaryCount : activeDataset.secondaryCount;
+
+  const buckets = activeDataset.buckets;
+  const inspectedIdx =
+    hoverIdx !== null && hoverIdx >= 0 && hoverIdx < buckets.length
+      ? hoverIdx
+      : buckets.length - 1;
+  const inspected = buckets[inspectedIdx]!;
+
   // Build crisp 2D dot matrix grid for the jumbo LED counter
-  const chars = value.split("");
+  const chars = displayValue.split("");
   const padX = 3;
   const padY = 2;
   const colsPerChar = chars.map((ch) => (LED_GLYPHS[ch]?.[0]?.length ?? 4));
@@ -786,119 +968,425 @@ export function DotMatrixTelemetryBoard({
   const boardW = gridCols * pitch + 8;
   const boardH = gridRows * pitch + 8;
 
+  // Quantized Step-Matrix Oscilloscope geometry (28 columns x 16 vertical cells)
+  const svgW = 960;
+  const svgH = 228;
+  const plotLeft = 14;
+  const plotRight = 906;
+  const plotTop = 18;
+  const plotBottom = 210;
+  const maxCells = 16;
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
+  const stepX = plotW / buckets.length;
+  const brickW = stepX - 4.5;
+  const cellPitchY = plotH / maxCells;
+  const brickH = cellPitchY - 2.6;
+
+  const colLeft = (idx: number) => plotLeft + idx * stepX;
+  const cellTopY = (cells: number) => {
+    const clamped = Math.max(0, Math.min(maxCells, cells));
+    return plotBottom - clamped * cellPitchY;
+  };
+
+  const totalStepPath = buildSteppedPath(
+    buckets,
+    (b) => b.totalCells,
+    colLeft,
+    brickW,
+    cellTopY,
+  );
+  const scrubStepPath = buildSteppedPath(
+    buckets,
+    (b) => b.scrubCells,
+    colLeft,
+    brickW,
+    cellTopY,
+  );
+
+  // Highlighted burst bucket for inline callout marker
+  const burstIdx = buckets.findIndex((b) => Boolean(b.burstTag));
+
   return (
-    <div className="spx-dot-canvas space-y-8">
-      {/* Jumbo LED Dot-Matrix Panel */}
-      <div className="space-y-4">
-        <div className="inline-block max-w-full overflow-x-auto rounded-md border border-white/[0.08] bg-[#080B14] p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-          <svg
-            viewBox={`0 0 ${boardW} ${boardH}`}
-            role="img"
-            aria-label={`${value} total platform requests and mitigated edge events`}
-            className="block h-[84px] sm:h-[118px] md:h-[136px] w-auto max-w-full"
-          >
-            {Array.from({ length: gridRows }).map((_, r) =>
-              Array.from({ length: gridCols }).map((__, c) => {
-                const isLit = litSet.has(`${c}:${r}`);
-                const cx = 4 + c * pitch + pitch / 2;
-                const cy = 4 + r * pitch + pitch / 2;
-                return (
-                  <rect
-                    key={`${c}-${r}`}
-                    x={cx - (isLit ? 3.3 : 2.3)}
-                    y={cy - (isLit ? 3.3 : 2.3)}
-                    width={isLit ? 6.6 : 4.6}
-                    height={isLit ? 6.6 : 4.6}
-                    rx={isLit ? 1.5 : 1}
-                    fill={isLit ? "#5B87FF" : "#18223C"}
-                    fillOpacity={isLit ? 0.98 : 0.48}
-                  />
-                );
-              }),
-            )}
-          </svg>
+    <div className="spx-dot-canvas space-y-6">
+      {/* Top Row: Jumbo LED Dot-Matrix Counter + Window Selector */}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+        <div className="space-y-4">
+          <div className="inline-block max-w-full overflow-x-auto rounded-md border border-white/[0.08] bg-[#080B14] p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <svg
+              viewBox={`0 0 ${boardW} ${boardH}`}
+              role="img"
+              aria-label={`${displayValue} total platform requests and mitigated edge events (${activeDataset.label})`}
+              className="block h-[84px] sm:h-[118px] md:h-[136px] w-auto max-w-full"
+            >
+              {Array.from({ length: gridRows }).map((_, r) =>
+                Array.from({ length: gridCols }).map((__, c) => {
+                  const isLit = litSet.has(`${c}:${r}`);
+                  const cx = 4 + c * pitch + pitch / 2;
+                  const cy = 4 + r * pitch + pitch / 2;
+                  return (
+                    <rect
+                      key={`${c}-${r}`}
+                      x={cx - (isLit ? 3.3 : 2.3)}
+                      y={cy - (isLit ? 3.3 : 2.3)}
+                      width={isLit ? 6.6 : 4.6}
+                      height={isLit ? 6.6 : 4.6}
+                      rx={isLit ? 1.5 : 1}
+                      fill={isLit ? "#5B87FF" : "#18223C"}
+                      fillOpacity={isLit ? 0.98 : 0.48}
+                    />
+                  );
+                }),
+              )}
+            </svg>
+          </div>
+
+          {/* Telemetry Legend Row */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-zinc-400 tabular-nums">
+            <span className="inline-flex items-center gap-2">
+              <DotGridMiniIcon tone="blue" className="size-2.5" />
+              <span>{primaryLabel}</span>
+              <span className="text-zinc-200 font-semibold">{displayPrimaryCount}</span>
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <DotGridMiniIcon tone="emerald" className="size-2.5" />
+              <span>{secondaryLabel}</span>
+              <span className="text-zinc-200 font-semibold">{displaySecondaryCount}</span>
+            </span>
+            <span className="inline-flex items-center gap-2 text-zinc-500">
+              <span
+                aria-hidden="true"
+                className="inline-block size-1.5 rounded-full bg-emerald-400 spx-dot-breathe"
+              />
+              <span>Clean Pass</span>
+              <span className="text-emerald-300 font-semibold">{activeDataset.passRate}</span>
+            </span>
+          </div>
         </div>
 
-        {/* Telemetry Legend Row */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-zinc-400 tabular-nums">
-          <span className="inline-flex items-center gap-2">
-            <DotGridMiniIcon tone="blue" className="size-2.5" />
-            <span>{primaryLabel}</span>
-            <span className="text-zinc-200 font-semibold">{primaryCount}</span>
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <DotGridMiniIcon tone="emerald" className="size-2.5" />
-            <span>{secondaryLabel}</span>
-            <span className="text-zinc-200 font-semibold">{secondaryCount}</span>
-          </span>
+        {/* Timeframe Switcher (same obsidian hairline chrome) */}
+        <div
+          role="group"
+          aria-label="Telemetry time window"
+          className="inline-flex self-start lg:self-end items-center gap-1 rounded-md border border-white/[0.08] bg-[#080B14] p-1 font-mono text-[11px]"
+        >
+          {(["all", "30d", "24h"] as const).map((key) => {
+            const isSelected = windowKey === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setWindowKey(key);
+                  setHoverIdx(null);
+                }}
+                className={`min-h-7 px-3 py-1 rounded transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] ${
+                  isSelected
+                    ? "bg-[#5B87FF]/18 text-white border border-[#5B87FF]/45"
+                    : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+                }`}
+              >
+                {TELEMETRY_WINDOWS[key].label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Dual-Axis Vertical Dotted-Stem Waveform Chart */}
-      <div className="space-y-3 pt-2">
-        <div className="w-full overflow-hidden">
-          <svg
-            viewBox="0 0 960 220"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="block w-full h-[160px] sm:h-[210px]"
-          >
-            {/* Center dashed zero baseline */}
-            <line
-              x1="0"
-              y1="116"
-              x2="960"
-              y2="116"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1"
-              strokeDasharray="2 5"
+      {/* Stepped Quantized Matrix Horizon Frame */}
+      <figure className="rounded-md border border-white/[0.08] bg-[#080B14]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] overflow-hidden">
+        {/* Live Crosshair Readout Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-b border-white/[0.08] bg-[#06080F] px-3.5 sm:px-5 py-2.5 text-[11px] font-mono tabular-nums">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-block size-2 rounded-[2px] bg-[#5B87FF]"
             />
+            <span className="text-zinc-200 font-semibold">{inspected.period}</span>
+            {inspected.burstTag ? (
+              <span className="rounded border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
+                {inspected.burstTag}
+              </span>
+            ) : null}
+          </div>
 
-            {TELEMETRY_STEMS.map((stem, colIdx) => {
-              const x = 14 + colIdx * 19.8;
-              const upDots = Array.from({ length: stem.up }).map((_, d) => (
-                <circle
-                  key={`u-${colIdx}-${d}`}
-                  cx={x}
-                  cy={110 - d * 3.7}
-                  r={d === stem.up - 1 ? 1.65 : 1.15}
-                  fill={d >= stem.up - 3 ? "#93B4FF" : "#4E78F5"}
-                  fillOpacity={0.35 + (d / Math.max(1, stem.up)) * 0.65}
-                />
-              ));
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-zinc-400">
+            <span>
+              Routed <strong className="text-[#93B4FF] font-semibold">{inspected.requestsText}</strong>
+            </span>
+            <span>
+              Scrubbed <strong className="text-emerald-300 font-semibold">{inspected.scrubbedText}</strong>
+            </span>
+            <span className="text-zinc-500">
+              Edge p95 <strong className="text-zinc-300 font-semibold">{inspected.latencyMs}ms</strong>
+            </span>
+          </div>
+        </div>
 
-              const downDots = Array.from({ length: stem.down }).map((_, d) => (
-                <circle
-                  key={`d-${colIdx}-${d}`}
-                  cx={x}
-                  cy={122 + d * 3.7}
-                  r={d === stem.down - 1 ? 1.6 : 1.1}
-                  fill={d >= stem.down - 3 ? "#6EE7B7" : "#10B981"}
-                  fillOpacity={0.32 + (d / Math.max(1, stem.down)) * 0.68}
-                />
-              ));
-
+        {/* Stepped Quantized LED Brick + Manhattan Oscilloscope SVG */}
+        <div
+          className="px-2 sm:px-4 pt-3 pb-2"
+          onMouseLeave={() => setHoverIdx(null)}
+        >
+          <svg
+            viewBox={`0 0 ${svgW} ${svgH}`}
+            aria-hidden="true"
+            className="block w-full h-[180px] sm:h-[228px]"
+          >
+            {/* Horizontal quantized reference grid lines + right-side Y-axis scale */}
+            {[0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+              const y = plotBottom - ratio * plotH;
+              const tickLabel = activeDataset.yAxisTicks[3 - idx] ?? "";
               return (
-                <g key={colIdx}>
-                  {upDots}
-                  {downDots}
+                <g key={ratio}>
+                  <line
+                    x1={plotLeft}
+                    y1={y}
+                    x2={plotRight}
+                    y2={y}
+                    stroke="rgba(255,255,255,0.07)"
+                    strokeWidth="1"
+                    strokeDasharray="3 5"
+                  />
+                  <text
+                    x={svgW - 10}
+                    y={y + 3.5}
+                    textAnchor="end"
+                    fill="#71717A"
+                    fontSize="10"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                  >
+                    {tickLabel}
+                  </text>
                 </g>
               );
             })}
+
+            {/* Solid zero baseline */}
+            <line
+              x1={plotLeft}
+              y1={plotBottom}
+              x2={plotRight}
+              y2={plotBottom}
+              stroke="rgba(255,255,255,0.14)"
+              strokeWidth="1"
+            />
+
+            {/* Quantized LED Bricks (unlit lattice + emerald scrubbed band + cobalt routed band) */}
+            {buckets.map((b, colIdx) => {
+              const x = colLeft(colIdx);
+              const isInspected = colIdx === inspectedIdx;
+
+              return (
+                <g key={b.period}>
+                  {/* Active inspection reticle */}
+                  {isInspected ? (
+                    <rect
+                      x={x - 2}
+                      y={plotTop - 6}
+                      width={brickW + 4}
+                      height={plotH + 8}
+                      rx="2"
+                      fill="rgba(91,135,255,0.07)"
+                    />
+                  ) : null}
+
+                  {Array.from({ length: maxCells }).map((_, cellIdx) => {
+                    const level = cellIdx + 1;
+                    const y = plotBottom - level * cellPitchY + 1.3;
+                    const isScrubBand = level <= b.scrubCells;
+                    const isCleanBand = level > b.scrubCells && level <= b.totalCells;
+
+                    let fill = "#141D33";
+                    let fillOpacity = 0.34;
+
+                    if (isScrubBand) {
+                      const ratio = level / Math.max(1, b.scrubCells);
+                      fill = level === b.scrubCells ? "#6EE7B7" : "#10B981";
+                      fillOpacity = (isInspected ? 0.55 : 0.34) + ratio * 0.42;
+                    } else if (isCleanBand) {
+                      const span = Math.max(1, b.totalCells - b.scrubCells);
+                      const ratio = (level - b.scrubCells) / span;
+                      fill = level === b.totalCells ? "#93B4FF" : "#5B87FF";
+                      fillOpacity = (isInspected ? 0.52 : 0.3) + ratio * 0.46;
+                    }
+
+                    return (
+                      <rect
+                        key={cellIdx}
+                        x={x}
+                        y={y}
+                        width={brickW}
+                        height={brickH}
+                        rx="1.2"
+                        fill={fill}
+                        fillOpacity={Math.min(0.98, fillOpacity)}
+                      />
+                    );
+                  })}
+
+                  {/* Interactive hover/scrub hit column */}
+                  <rect
+                    x={x - 2}
+                    y={0}
+                    width={stepX}
+                    height={svgH}
+                    fill="transparent"
+                    className="cursor-crosshair"
+                    onMouseEnter={() => setHoverIdx(colIdx)}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Orthogonal Manhattan Staircase Crest — Total Edge & DB Traffic */}
+            <path
+              d={totalStepPath}
+              fill="none"
+              stroke="#93B4FF"
+              strokeWidth="1.75"
+              strokeLinejoin="miter"
+            />
+
+            {/* Orthogonal Manhattan Staircase Crest — Scrubbed Threat Band */}
+            <path
+              d={scrubStepPath}
+              fill="none"
+              stroke="#34D399"
+              strokeWidth="1.4"
+              strokeDasharray="4 2"
+              strokeLinejoin="miter"
+            />
+
+            {/* Burst mitigation callout marker on peak anomaly */}
+            {burstIdx >= 0 ? (
+              <g transform={`translate(${(colLeft(burstIdx) + brickW / 2).toFixed(1)}, ${(cellTopY(buckets[burstIdx]!.totalCells) - 8).toFixed(1)})`}>
+                <rect x="-3.5" y="-3.5" width="7" height="7" rx="1.2" fill="#10B981" />
+                <rect x="-1.5" y="-1.5" width="3" height="3" fill="#ECFDF5" />
+              </g>
+            ) : null}
+
+            {/* Active cursor crest beacons */}
+            <g>
+              <line
+                x1={colLeft(inspectedIdx) + brickW / 2}
+                y1={plotTop - 4}
+                x2={colLeft(inspectedIdx) + brickW / 2}
+                y2={plotBottom}
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+                pointerEvents="none"
+              />
+              <rect
+                x={colLeft(inspectedIdx) + brickW / 2 - 3.5}
+                y={cellTopY(inspected.totalCells) - 3.5}
+                width="7"
+                height="7"
+                rx="1.4"
+                fill="#FFFFFF"
+                stroke="#5B87FF"
+                strokeWidth="1.5"
+                pointerEvents="none"
+              />
+              <rect
+                x={colLeft(inspectedIdx) + brickW / 2 - 3}
+                y={cellTopY(inspected.scrubCells) - 3}
+                width="6"
+                height="6"
+                rx="1.2"
+                fill="#6EE7B7"
+                stroke="#064E3B"
+                strokeWidth="1.2"
+                pointerEvents="none"
+              />
+            </g>
           </svg>
+
+          {/* X-Axis Timeline Row */}
+          <div className="flex items-center justify-between px-1 sm:px-2 pt-2 pb-1 text-[10px] sm:text-[11px] font-mono text-zinc-500 border-t border-white/[0.06] tabular-nums">
+            {activeDataset.xAxisLabels.map((label) => (
+              <span
+                key={label}
+                className={label === "LIVE" ? "text-emerald-400 font-semibold" : undefined}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-zinc-500 border-t border-white/[0.06] pt-3 tabular-nums">
-          {TIMELINE_LABELS.map((label) => (
-            <span
-              key={label}
-              className={label === "LIVE" ? "text-emerald-400 font-semibold" : undefined}
-            >
-              {label}
-            </span>
-          ))}
+        {/* Regional Edge PoP Quantized Block Meters (4 architectural sub-cells) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
+          {activeDataset.pops.map((pop) => {
+            const totalSegments = 14;
+            return (
+              <div key={pop.code} className="px-3.5 sm:px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                  <span className="text-zinc-200 font-semibold">
+                    {pop.code} <span className="text-zinc-500 font-normal">· {pop.city}</span>
+                  </span>
+                  <span className="text-zinc-400">
+                    {pop.share} <span className="text-emerald-400/90">({pop.latency})</span>
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="grid grid-cols-14 gap-[3px]"
+                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
+                >
+                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
+                    const isReq = sIdx < pop.reqBlocks;
+                    const isScrub = !isReq && sIdx < pop.reqBlocks + pop.scrubBlocks;
+                    return (
+                      <span
+                        key={sIdx}
+                        className={`h-1.5 rounded-[1px] ${
+                          isReq
+                            ? "bg-[#5B87FF]"
+                            : isScrub
+                              ? "bg-emerald-400/85"
+                              : "bg-[#18223C]/65"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+
+        <figcaption className="sr-only">
+          SparrowX Global Edge stepped quantized traffic and threat-scrubbing telemetry ({activeDataset.label}):{" "}
+          {displayValue} total events ({displayPrimaryCount} {primaryLabel}, {displaySecondaryCount}{" "}
+          {secondaryLabel}, {activeDataset.passRate} clean pass rate).
+        </figcaption>
+
+        {/* Accessible semantic data table alternative for screen readers */}
+        <table className="sr-only">
+          <caption>SparrowX Edge PoP Traffic Distribution ({activeDataset.label})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Edge PoP</th>
+              <th scope="col">Traffic Share</th>
+              <th scope="col">p95 Latency</th>
+            </tr>
+          </thead>
+          <tbody>
+            {activeDataset.pops.map((pop) => (
+              <tr key={pop.code}>
+                <th scope="row">
+                  {pop.code} ({pop.city})
+                </th>
+                <td>{pop.share}</td>
+                <td>{pop.latency}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </figure>
     </div>
   );
 }
