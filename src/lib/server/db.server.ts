@@ -1,7 +1,11 @@
-// PostgREST data access (HTTP), safe for the edge runtime. Configure POSTGREST_URL (+ POSTGREST_API_KEY JWT).
+// Game Hosting Portal data access: Direct PostgreSQL (with automatic schema self-healing)
+// plus PostgREST HTTP fallback when only POSTGREST_URL is configured.
+import pg from "pg";
 import { env } from "./config.server";
 import type { Subscription, Transaction, TxType } from "../portal-types";
 import type { ServiceId } from "../services";
+
+const { Pool } = pg;
 
 export type ClientRow = {
   id: string;
@@ -28,17 +32,350 @@ type SubRow = {
   created_at: string;
 };
 
-type TxRow = { id: string; client_id: string; amount: number; type: TxType; description: string; created_at: string };
+type TxRow = {
+  id: string;
+  client_id: string;
+  amount: number;
+  type: TxType;
+  description: string;
+  created_at: string;
+};
 
 export class DbError extends Error {
-  constructor(public status: number, public body: string) {
+  constructor(
+    public status: number,
+    public body: string,
+  ) {
     super(`Database request failed [${status}]: ${body}`);
+    this.name = "DbError";
   }
 }
 
-async function pg<T>(path: string, init: RequestInit & { prefer?: string } = {}): Promise<T> {
+// ---------------- Direct PostgreSQL Pool + Auto-Schema Bootstrap ----------------
+
+let cachedPool: pg.Pool | null = null;
+let poolInitPromise: Promise<pg.Pool | null> | null = null;
+let schemaReady = false;
+let schemaPromise: Promise<void> | null = null;
+let lastPgFailureAt = 0;
+const PG_RETRY_BACKOFF_MS = 15_000;
+
+export function hasDirectPostgresConfig(): boolean {
+  return Boolean(
+    env("DATABASE_URL") ||
+      env("POSTGRES_HOST") ||
+      env("PGHOST") ||
+      env("POSTGRES_PASSWORD") ||
+      env("PGPASSWORD"),
+  );
+}
+
+function hasPostgrestConfig(): boolean {
+  return Boolean(env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL"));
+}
+
+function buildPgCandidateConfigs(): pg.PoolConfig[] {
+  const databaseUrl = env("DATABASE_URL");
+  if (databaseUrl) {
+    return [
+      {
+        connectionString: databaseUrl,
+        max: 6,
+        connectionTimeoutMillis: 2500,
+        idleTimeoutMillis: 30_000,
+      },
+    ];
+  }
+
+  const host =
+    env("POSTGRES_HOST") ||
+    env("PGHOST") ||
+    (process.env.NODE_ENV === "production" ? "postgres" : "127.0.0.1");
+  const port = Number(env("POSTGRES_PORT") || env("PGPORT") || 5432);
+  const user = env("POSTGRES_USER") || env("PGUSER") || "sparrowx";
+  const password = env("POSTGRES_PASSWORD") || env("PGPASSWORD") || "";
+  const database = env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db";
+
+  const base: pg.PoolConfig = {
+    host,
+    port: Number.isFinite(port) && port > 0 ? port : 5432,
+    user,
+    password,
+    database,
+    max: 6,
+    connectionTimeoutMillis: 2500,
+    idleTimeoutMillis: 30_000,
+  };
+
+  const candidates: pg.PoolConfig[] = [base];
+  if (host !== "127.0.0.1") {
+    candidates.push({ ...base, host: "127.0.0.1" });
+  }
+  return candidates;
+}
+
+const GAME_PORTAL_SCHEMA_SQL = `
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pgcrypto;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.clients (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  discord_id          TEXT NOT NULL UNIQUE,
+  discord_username    TEXT NOT NULL,
+  discord_avatar      TEXT,
+  email               TEXT,
+  ptero_user_id       INTEGER UNIQUE,
+  ptero_username      TEXT,
+  ptero_password_enc  TEXT,
+  coins               INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id        UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  ptero_server_id  INTEGER,
+  service_type     TEXT NOT NULL CHECK (service_type IN ('fivem','samp','minecraft','discord')),
+  plan_name        TEXT NOT NULL,
+  price_coins      INTEGER NOT NULL CHECK (price_coins >= 0),
+  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','cancelled')),
+  expires_at       TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  ALTER TABLE public.subscriptions DROP CONSTRAINT IF EXISTS subscriptions_price_coins_check;
+  ALTER TABLE public.subscriptions ADD CONSTRAINT subscriptions_price_coins_check CHECK (price_coins >= 0);
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+
+CREATE INDEX IF NOT EXISTS subscriptions_client_idx ON public.subscriptions(client_id);
+CREATE INDEX IF NOT EXISTS subscriptions_expiry_idx ON public.subscriptions(expires_at) WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS public.coin_transactions (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id    UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  amount       INTEGER NOT NULL,
+  type         TEXT NOT NULL CHECK (type IN ('topup','promo','purchase','refund','bonus')),
+  description  TEXT NOT NULL,
+  reference    TEXT UNIQUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS coin_tx_client_idx ON public.coin_transactions(client_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.promo_codes (
+  code        TEXT PRIMARY KEY,
+  coins       INTEGER NOT NULL CHECK (coins > 0),
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION public.spend_coins(p_client_id UUID, p_amount INTEGER, p_description TEXT)
+RETURNS INTEGER LANGUAGE plpgsql AS $$
+DECLARE new_balance INTEGER;
+BEGIN
+  IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  UPDATE public.clients SET coins = coins - p_amount
+   WHERE id = p_client_id AND coins >= p_amount
+   RETURNING coins INTO new_balance;
+  IF new_balance IS NULL THEN RAISE EXCEPTION 'insufficient_coins'; END IF;
+  INSERT INTO public.coin_transactions (client_id, amount, type, description)
+  VALUES (p_client_id, -p_amount, 'purchase', p_description);
+  RETURN new_balance;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.credit_coins(
+  p_client_id UUID, p_amount INTEGER, p_type TEXT, p_description TEXT, p_reference TEXT
+) RETURNS TABLE (balance INTEGER, applied BOOLEAN) LANGUAGE plpgsql AS $$
+DECLARE inserted BOOLEAN := FALSE;
+BEGIN
+  IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  INSERT INTO public.coin_transactions (client_id, amount, type, description, reference)
+  VALUES (p_client_id, p_amount, p_type, p_description, p_reference)
+  ON CONFLICT (reference) DO NOTHING
+  RETURNING TRUE INTO inserted;
+  IF COALESCE(inserted, FALSE) THEN
+    UPDATE public.clients SET coins = coins + p_amount WHERE id = p_client_id;
+  END IF;
+  RETURN QUERY SELECT c.coins, COALESCE(inserted, FALSE) FROM public.clients c WHERE c.id = p_client_id;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sparrowx_service') THEN
+    GRANT USAGE ON SCHEMA public TO sparrowx_service;
+    GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO sparrowx_service;
+    GRANT SELECT ON public.promo_codes TO sparrowx_service;
+    GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO sparrowx_service;
+    GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'web_anon') THEN
+    GRANT USAGE ON SCHEMA public TO web_anon;
+    GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO web_anon;
+    GRANT SELECT ON public.promo_codes TO web_anon;
+    GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO web_anon;
+    GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO web_anon;
+  END IF;
+  PERFORM pg_notify('pgrst', 'reload schema');
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+`;
+
+async function ensureGamePortalSchema(pool: pg.Pool): Promise<void> {
+  if (schemaReady) return;
+  if (!schemaPromise) {
+    schemaPromise = pool
+      .query(GAME_PORTAL_SCHEMA_SQL)
+      .then(() => {
+        schemaReady = true;
+      })
+      .catch((err) => {
+        schemaPromise = null;
+        throw err;
+      });
+  }
+  await schemaPromise;
+}
+
+async function getDirectPgPool(): Promise<pg.Pool | null> {
+  if (!hasDirectPostgresConfig()) return null;
+
+  if (cachedPool) {
+    try {
+      await ensureGamePortalSchema(cachedPool);
+      return cachedPool;
+    } catch (err) {
+      console.error("[SparrowX Game DB] Cached PostgreSQL pool error, resetting:", err);
+      const stale = cachedPool;
+      cachedPool = null;
+      schemaReady = false;
+      schemaPromise = null;
+      await stale.end().catch(() => {});
+    }
+  }
+
+  if (hasPostgrestConfig() && lastPgFailureAt > 0 && Date.now() - lastPgFailureAt < PG_RETRY_BACKOFF_MS) {
+    return null;
+  }
+
+  if (poolInitPromise) {
+    return poolInitPromise;
+  }
+
+  poolInitPromise = (async () => {
+    const candidates = buildPgCandidateConfigs();
+    let lastErr: unknown = null;
+
+    for (const cfg of candidates) {
+      const pool = new Pool(cfg);
+      pool.on("error", (poolErr) => {
+        console.error("[SparrowX Game DB] Idle PostgreSQL client error:", poolErr);
+        if (cachedPool === pool) {
+          cachedPool = null;
+          schemaReady = false;
+          schemaPromise = null;
+        }
+      });
+      try {
+        await pool.query("SELECT 1");
+        await ensureGamePortalSchema(pool);
+        cachedPool = pool;
+        lastPgFailureAt = 0;
+        return pool;
+      } catch (err) {
+        lastErr = err;
+        await pool.end().catch(() => {});
+      }
+    }
+
+    lastPgFailureAt = Date.now();
+    console.warn("[SparrowX Game DB] Direct PostgreSQL unavailable:", lastErr instanceof Error ? lastErr.message : lastErr);
+    if (!hasPostgrestConfig()) {
+      throw new DbError(503, lastErr instanceof Error ? lastErr.message : "PostgreSQL connection failed");
+    }
+    return null;
+  })().finally(() => {
+    poolInitPromise = null;
+  });
+
+  return poolInitPromise;
+}
+
+export async function resetGameDbPoolForTests(): Promise<void> {
+  poolInitPromise = null;
+  if (cachedPool) {
+    const stale = cachedPool;
+    cachedPool = null;
+    await stale.end().catch(() => {});
+  }
+  schemaReady = false;
+  schemaPromise = null;
+  lastPgFailureAt = 0;
+}
+
+// ---------------- Row Normalizers ----------------
+
+function toIso(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return typeof value === "string" ? value : String(value ?? "");
+}
+
+function normalizeClientRow(r: Record<string, unknown>): ClientRow {
+  return {
+    id: String(r.id),
+    discord_id: String(r.discord_id),
+    discord_username: String(r.discord_username),
+    discord_avatar: r.discord_avatar == null ? null : String(r.discord_avatar),
+    email: r.email == null ? null : String(r.email),
+    ptero_user_id: r.ptero_user_id == null ? null : Number(r.ptero_user_id),
+    ptero_username: r.ptero_username == null ? null : String(r.ptero_username),
+    ptero_password_enc: r.ptero_password_enc == null ? null : String(r.ptero_password_enc),
+    coins: Number(r.coins) || 0,
+    created_at: toIso(r.created_at),
+  };
+}
+
+function normalizeSubRow(r: Record<string, unknown>): SubRow {
+  return {
+    id: String(r.id),
+    client_id: String(r.client_id),
+    ptero_server_id: r.ptero_server_id == null ? null : Number(r.ptero_server_id),
+    service_type: String(r.service_type) as ServiceId,
+    plan_name: String(r.plan_name),
+    price_coins: Number(r.price_coins) || 0,
+    status: String(r.status) as Subscription["status"],
+    expires_at: toIso(r.expires_at),
+    created_at: toIso(r.created_at),
+  };
+}
+
+function normalizeTxRow(r: Record<string, unknown>): TxRow {
+  return {
+    id: String(r.id),
+    client_id: String(r.client_id),
+    amount: Number(r.amount) || 0,
+    type: String(r.type) as TxType,
+    description: String(r.description),
+    created_at: toIso(r.created_at),
+  };
+}
+
+function isInvalidUuidError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "22P02";
+}
+
+// ---------------- PostgREST Fallback Client ----------------
+
+async function pgRest<T>(path: string, init: RequestInit & { prefer?: string } = {}): Promise<T> {
   const base = env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL");
-  if (!base) throw new Error("POSTGREST_URL is not configured");
+  if (!base) throw new DbError(503, "Database is not configured (set POSTGRES_HOST/PASSWORD or POSTGREST_URL)");
   const key = env("POSTGREST_API_KEY");
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   if (key) headers.Authorization = `Bearer ${key}`;
@@ -54,25 +391,85 @@ async function pg<T>(path: string, init: RequestInit & { prefer?: string } = {})
 
 const q = encodeURIComponent;
 
+// ---------------- Data Operations ----------------
+
 export async function findClientByDiscordId(discordId: string): Promise<ClientRow | null> {
-  const rows = await pg<ClientRow[]>(`/clients?discord_id=eq.${q(discordId)}&limit=1`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+       FROM public.clients
+       WHERE discord_id = $1
+       LIMIT 1`,
+      [discordId],
+    );
+    return res.rows[0] ? normalizeClientRow(res.rows[0]) : null;
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients?discord_id=eq.${q(discordId)}&limit=1`);
   return rows[0] ?? null;
 }
 
 export async function findClientByEmail(email: string): Promise<ClientRow | null> {
   const clean = email.trim().toLowerCase();
   if (!clean) return null;
-  const rows = await pg<ClientRow[]>(`/clients?email=ilike.${q(clean)}&limit=1`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+       FROM public.clients
+       WHERE LOWER(email) = $1
+       LIMIT 1`,
+      [clean],
+    );
+    return res.rows[0] ? normalizeClientRow(res.rows[0]) : null;
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients?email=ilike.${q(clean)}&limit=1`);
   return rows[0] ?? null;
 }
 
 export async function getClient(id: string): Promise<ClientRow | null> {
-  const rows = await pg<ClientRow[]>(`/clients?id=eq.${q(id)}&limit=1`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    try {
+      const res = await pool.query<Record<string, unknown>>(
+        `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+         FROM public.clients
+         WHERE id = $1::uuid
+         LIMIT 1`,
+        [id],
+      );
+      return res.rows[0] ? normalizeClientRow(res.rows[0]) : null;
+    } catch (err) {
+      if (isInvalidUuidError(err)) return null;
+      throw err;
+    }
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients?id=eq.${q(id)}&limit=1`);
   return rows[0] ?? null;
 }
 
 export async function insertClient(row: Omit<ClientRow, "id" | "created_at" | "coins">): Promise<ClientRow> {
-  const rows = await pg<ClientRow[]>(`/clients`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `INSERT INTO public.clients (discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
+      [
+        row.discord_id,
+        row.discord_username,
+        row.discord_avatar,
+        row.email,
+        row.ptero_user_id,
+        row.ptero_username,
+        row.ptero_password_enc,
+      ],
+    );
+    const first = res.rows[0];
+    if (!first) throw new Error("Failed to insert client row");
+    return normalizeClientRow(first);
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients`, {
     method: "POST",
     body: JSON.stringify(row),
     prefer: "return=representation",
@@ -82,8 +479,46 @@ export async function insertClient(row: Omit<ClientRow, "id" | "created_at" | "c
   return first;
 }
 
+const CLIENT_UPDATABLE_COLS = [
+  "discord_id",
+  "discord_username",
+  "discord_avatar",
+  "email",
+  "ptero_user_id",
+  "ptero_username",
+  "ptero_password_enc",
+  "coins",
+] as const;
+
 export async function updateClient(id: string, patch: Partial<ClientRow>): Promise<ClientRow> {
-  const rows = await pg<ClientRow[]>(`/clients?id=eq.${q(id)}`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    for (const col of CLIENT_UPDATABLE_COLS) {
+      if (Object.prototype.hasOwnProperty.call(patch, col) && patch[col] !== undefined) {
+        values.push(patch[col]);
+        sets.push(`${col} = $${values.length}`);
+      }
+    }
+    if (sets.length === 0) {
+      const existing = await getClient(id);
+      if (!existing) throw new Error("Failed to update client row");
+      return existing;
+    }
+    values.push(id);
+    const res = await pool.query<Record<string, unknown>>(
+      `UPDATE public.clients
+       SET ${sets.join(", ")}
+       WHERE id = $${values.length}::uuid
+       RETURNING id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
+      values,
+    );
+    const first = res.rows[0];
+    if (!first) throw new Error("Failed to update client row");
+    return normalizeClientRow(first);
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients?id=eq.${q(id)}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
     prefer: "return=representation",
@@ -95,7 +530,23 @@ export async function updateClient(id: string, patch: Partial<ClientRow>): Promi
 
 /** Atomic debit (SQL function). Throws DbError with "insufficient_coins" when the balance is too low. */
 export async function spendCoins(clientId: string, amount: number, description: string): Promise<number> {
-  return pg<number>(`/rpc/spend_coins`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    try {
+      const res = await pool.query<{ balance: number }>(
+        `SELECT public.spend_coins($1::uuid, $2::integer, $3::text) AS balance`,
+        [clientId, amount, description],
+      );
+      const first = res.rows[0];
+      if (!first) throw new DbError(500, "spend_coins returned no rows");
+      return Number(first.balance) || 0;
+    } catch (err) {
+      if (err instanceof DbError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new DbError(msg.includes("insufficient_coins") || msg.includes("invalid_amount") ? 400 : 500, msg);
+    }
+  }
+  return pgRest<number>(`/rpc/spend_coins`, {
     method: "POST",
     body: JSON.stringify({ p_client_id: clientId, p_amount: amount, p_description: description }),
   });
@@ -109,7 +560,23 @@ export async function creditCoins(
   description: string,
   reference: string | null,
 ): Promise<{ balance: number; applied: boolean }> {
-  const rows = await pg<{ balance: number; applied: boolean }[]>(`/rpc/credit_coins`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    try {
+      const res = await pool.query<{ balance: number; applied: boolean }>(
+        `SELECT balance, applied FROM public.credit_coins($1::uuid, $2::integer, $3::text, $4::text, $5::text)`,
+        [clientId, amount, type, description, reference],
+      );
+      const first = res.rows[0];
+      if (!first) throw new DbError(500, "credit_coins returned empty result");
+      return { balance: Number(first.balance) || 0, applied: Boolean(first.applied) };
+    } catch (err) {
+      if (err instanceof DbError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new DbError(msg.includes("invalid_amount") ? 400 : 500, msg);
+    }
+  }
+  const rows = await pgRest<{ balance: number; applied: boolean }[]>(`/rpc/credit_coins`, {
     method: "POST",
     body: JSON.stringify({
       p_client_id: clientId,
@@ -128,34 +595,129 @@ export async function creditCoins(
 }
 
 export async function listTransactions(clientId: string, limit = 25): Promise<Transaction[]> {
-  const rows = await pg<TxRow[]>(`/coin_transactions?client_id=eq.${q(clientId)}&order=created_at.desc&limit=${limit}`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, client_id, amount, type, description, created_at
+       FROM public.coin_transactions
+       WHERE client_id = $1::uuid
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [clientId, limit],
+    );
+    return res.rows.map((raw) => {
+      const r = normalizeTxRow(raw);
+      return { id: r.id, amount: r.amount, type: r.type, description: r.description, createdAt: r.created_at };
+    });
+  }
+  const rows = await pgRest<TxRow[]>(`/coin_transactions?client_id=eq.${q(clientId)}&order=created_at.desc&limit=${limit}`);
   return rows.map((r) => ({ id: r.id, amount: r.amount, type: r.type, description: r.description, createdAt: r.created_at }));
 }
 
 export async function listSubscriptions(clientId: string): Promise<Subscription[]> {
-  const rows = await pg<SubRow[]>(`/subscriptions?client_id=eq.${q(clientId)}&order=created_at.desc`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at, created_at
+       FROM public.subscriptions
+       WHERE client_id = $1::uuid
+       ORDER BY created_at DESC`,
+      [clientId],
+    );
+    return res.rows.map((r) => subFromRow(normalizeSubRow(r)));
+  }
+  const rows = await pgRest<SubRow[]>(`/subscriptions?client_id=eq.${q(clientId)}&order=created_at.desc`);
   return rows.map(subFromRow);
 }
 
 export async function listAllClients(limit = 250): Promise<ClientRow[]> {
-  return pg<ClientRow[]>(`/clients?order=created_at.desc&limit=${limit}`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+       FROM public.clients
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+    return res.rows.map(normalizeClientRow);
+  }
+  return pgRest<ClientRow[]>(`/clients?order=created_at.desc&limit=${limit}`);
 }
 
 export async function listAllSubscriptions(limit = 400): Promise<SubRow[]> {
-  return pg<SubRow[]>(`/subscriptions?order=created_at.desc&limit=${limit}`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at, created_at
+       FROM public.subscriptions
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+    return res.rows.map(normalizeSubRow);
+  }
+  return pgRest<SubRow[]>(`/subscriptions?order=created_at.desc&limit=${limit}`);
 }
 
 export async function getSubscriptionById(id: string): Promise<SubRow | null> {
-  const rows = await pg<SubRow[]>(`/subscriptions?id=eq.${q(id)}&limit=1`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    try {
+      const res = await pool.query<Record<string, unknown>>(
+        `SELECT id, client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at, created_at
+         FROM public.subscriptions
+         WHERE id = $1::uuid
+         LIMIT 1`,
+        [id],
+      );
+      return res.rows[0] ? normalizeSubRow(res.rows[0]) : null;
+    } catch (err) {
+      if (isInvalidUuidError(err)) return null;
+      throw err;
+    }
+  }
+  const rows = await pgRest<SubRow[]>(`/subscriptions?id=eq.${q(id)}&limit=1`);
   return rows[0] ?? null;
 }
 
 export async function listRecentTransactions(limit = 60): Promise<TxRow[]> {
-  return pg<TxRow[]>(`/coin_transactions?order=created_at.desc&limit=${limit}`);
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, client_id, amount, type, description, created_at
+       FROM public.coin_transactions
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+    return res.rows.map(normalizeTxRow);
+  }
+  return pgRest<TxRow[]>(`/coin_transactions?order=created_at.desc&limit=${limit}`);
 }
 
 export async function insertSubscription(row: Omit<SubRow, "id" | "created_at">): Promise<Subscription> {
-  const rows = await pg<SubRow[]>(`/subscriptions`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `INSERT INTO public.subscriptions (client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at)
+       VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::timestamptz)
+       RETURNING id, client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at, created_at`,
+      [
+        row.client_id,
+        row.ptero_server_id,
+        row.service_type,
+        row.plan_name,
+        row.price_coins,
+        row.status,
+        row.expires_at,
+      ],
+    );
+    const first = res.rows[0];
+    if (!first) throw new Error("Failed to insert subscription row");
+    return subFromRow(normalizeSubRow(first));
+  }
+  const rows = await pgRest<SubRow[]>(`/subscriptions`, {
     method: "POST",
     body: JSON.stringify(row),
     prefer: "return=representation",
@@ -165,11 +727,40 @@ export async function insertSubscription(row: Omit<SubRow, "id" | "created_at">)
   return subFromRow(first);
 }
 
+const SUB_UPDATABLE_COLS = ["status", "expires_at", "price_coins", "plan_name", "service_type"] as const;
+
 export async function updateSubscription(
   id: string,
   patch: Partial<Pick<SubRow, "status" | "expires_at" | "price_coins" | "plan_name" | "service_type">>,
 ): Promise<Subscription> {
-  const rows = await pg<SubRow[]>(`/subscriptions?id=eq.${q(id)}`, {
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    for (const col of SUB_UPDATABLE_COLS) {
+      if (Object.prototype.hasOwnProperty.call(patch, col) && patch[col] !== undefined) {
+        values.push(patch[col]);
+        sets.push(col === "expires_at" ? `${col} = $${values.length}::timestamptz` : `${col} = $${values.length}`);
+      }
+    }
+    if (sets.length === 0) {
+      const existing = await getSubscriptionById(id);
+      if (!existing) throw new Error("Failed to update subscription row");
+      return subFromRow(existing);
+    }
+    values.push(id);
+    const res = await pool.query<Record<string, unknown>>(
+      `UPDATE public.subscriptions
+       SET ${sets.join(", ")}
+       WHERE id = $${values.length}::uuid
+       RETURNING id, client_id, ptero_server_id, service_type, plan_name, price_coins, status, expires_at, created_at`,
+      values,
+    );
+    const first = res.rows[0];
+    if (!first) throw new Error("Failed to update subscription row");
+    return subFromRow(normalizeSubRow(first));
+  }
+  const rows = await pgRest<SubRow[]>(`/subscriptions?id=eq.${q(id)}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
     prefer: "return=representation",
@@ -180,7 +771,16 @@ export async function updateSubscription(
 }
 
 export async function findPromo(code: string): Promise<{ code: string; coins: number } | null> {
-  const rows = await pg<{ code: string; coins: number }[]>(
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<{ code: string; coins: number }>(
+      `SELECT code, coins FROM public.promo_codes WHERE code = $1 AND active IS TRUE LIMIT 1`,
+      [code],
+    );
+    const first = res.rows[0];
+    return first ? { code: String(first.code), coins: Number(first.coins) || 0 } : null;
+  }
+  const rows = await pgRest<{ code: string; coins: number }[]>(
     `/promo_codes?code=eq.${q(code)}&active=is.true&select=code,coins&limit=1`,
   );
   return rows[0] ?? null;

@@ -7,6 +7,15 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (e) {
     if (e instanceof PortalError) throw new Error(`${e.code}: ${e.message}`, { cause: e });
+    if (
+      e instanceof Error &&
+      e.name === "PortalError" &&
+      "code" in e &&
+      typeof (e as { code?: unknown }).code === "string"
+    ) {
+      throw new Error(`${(e as { code: string }).code}: ${e.message}`, { cause: e });
+    }
+    console.error("[SparrowX Portal ServerFn]", e);
     throw new Error("Operation failed. Please try again.");
   }
 }

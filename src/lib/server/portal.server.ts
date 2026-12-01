@@ -66,6 +66,7 @@ export class PortalError extends Error {
     message: string,
   ) {
     super(message);
+    this.name = "PortalError";
   }
 }
 
@@ -850,18 +851,61 @@ async function requireGameAdmin(): Promise<MasterSsoClaims> {
   return claims;
 }
 
+function rethrowAdminDbError(action: string, err: unknown): never {
+  if (err instanceof PortalError) throw err;
+  console.error(`[SparrowX Admin Console] ${action}:`, err);
+  if (err instanceof db.DbError) {
+    if (err.body.includes("insufficient_coins")) {
+      throw new PortalError("INSUFFICIENT_COINS", "Client does not have enough SparrowCoins for this deduction.");
+    }
+    if (err.status === 404 || /does not exist|PGRST205|schema cache/i.test(err.body)) {
+      throw new PortalError(
+        "UNAVAILABLE",
+        "Game portal database tables are missing or reloading. Run ./update.sh (or retry shortly) to synchronize ovh/schema.sql.",
+      );
+    }
+    if (err.status === 401 || err.status === 403 || /permission denied/i.test(err.body)) {
+      throw new PortalError(
+        "UNAVAILABLE",
+        "Database role permissions are missing for game portal tables. Re-apply ovh/schema.sql via ./update.sh and retry.",
+      );
+    }
+  }
+  throw new PortalError(
+    "UNAVAILABLE",
+    "Unable to reach the SparrowX Game Portal PostgreSQL database. Check that PostgreSQL is healthy and retry.",
+  );
+}
+
 export async function adminGetOverview(): Promise<AdminOverviewData> {
   const admin = await requireGameAdmin();
   if (!integrations().database) {
     throw new PortalError("UNAVAILABLE", "Database connection is required for admin management.");
   }
 
-  const [clients, subscriptions, transactions, appointedEmails] = await Promise.all([
-    db.listAllClients(250),
-    db.listAllSubscriptions(400),
-    db.listRecentTransactions(60),
-    listAppointedAdminEmailsInDb().catch(() => [BOOTSTRAP_PRIMARY_ADMIN_EMAIL]),
-  ]);
+  let clients: db.ClientRow[];
+  let subscriptions: Awaited<ReturnType<typeof db.listAllSubscriptions>>;
+  let transactions: Awaited<ReturnType<typeof db.listRecentTransactions>>;
+  let appointedEmails: string[];
+
+  try {
+    [clients, subscriptions, transactions, appointedEmails] = await Promise.all([
+      db.listAllClients(250),
+      db.listAllSubscriptions(400),
+      db.listRecentTransactions(60),
+      listAppointedAdminEmailsInDb().catch(() => [BOOTSTRAP_PRIMARY_ADMIN_EMAIL]),
+    ]);
+
+    const adminEmailLower = admin.email.trim().toLowerCase();
+    if (!clients.some((c) => (c.email ?? "").trim().toLowerCase() === adminEmailLower)) {
+      const syncedAdmin = await resolveLiveClient(admin).catch(() => null);
+      if (syncedAdmin) {
+        clients = [syncedAdmin, ...clients.filter((c) => c.id !== syncedAdmin.id)];
+      }
+    }
+  } catch (err) {
+    rethrowAdminDbError("Failed to load overview", err);
+  }
 
   const appointedSet = new Set(appointedEmails.map((e) => e.trim().toLowerCase()));
 
@@ -956,39 +1000,43 @@ export async function adminAdjustClientCoins(input: {
   if (!integrations().database) {
     throw new PortalError("UNAVAILABLE", "Database connection is required.");
   }
-  const client = await db.getClient(input.clientId);
-  if (!client) {
-    throw new PortalError("NOT_FOUND", "Client account not found.");
+  try {
+    const client = await db.getClient(input.clientId);
+    if (!client) {
+      throw new PortalError("NOT_FOUND", "Client account not found.");
+    }
+
+    const prev = Number(client.coins) || 0;
+    const cleanNote = (input.note?.trim() || `Admin adjustment by ${admin.email}`).slice(0, 140);
+    let delta = 0;
+
+    if (input.mode === "add") {
+      delta = Math.max(0, Math.floor(input.amount));
+    } else if (input.mode === "deduct") {
+      delta = -Math.min(prev, Math.max(0, Math.floor(input.amount)));
+    } else {
+      delta = Math.max(0, Math.floor(input.amount)) - prev;
+    }
+
+    let newCoins = prev;
+    if (delta > 0) {
+      const res = await db.creditCoins(client.id, delta, "bonus", cleanNote, `admin:${uid()}`);
+      newCoins = res.balance;
+    } else if (delta < 0) {
+      newCoins = await db.spendCoins(client.id, Math.abs(delta), cleanNote);
+    }
+
+    return {
+      ok: true,
+      clientId: client.id,
+      email: client.email,
+      previousCoins: prev,
+      newCoins,
+      delta,
+    };
+  } catch (err) {
+    rethrowAdminDbError("Failed to adjust client coins", err);
   }
-
-  const prev = Number(client.coins) || 0;
-  const cleanNote = (input.note?.trim() || `Admin adjustment by ${admin.email}`).slice(0, 140);
-  let delta = 0;
-
-  if (input.mode === "add") {
-    delta = Math.max(0, Math.floor(input.amount));
-  } else if (input.mode === "deduct") {
-    delta = -Math.min(prev, Math.max(0, Math.floor(input.amount)));
-  } else {
-    delta = Math.max(0, Math.floor(input.amount)) - prev;
-  }
-
-  let newCoins = prev;
-  if (delta > 0) {
-    const res = await db.creditCoins(client.id, delta, "bonus", cleanNote, `admin:${uid()}`);
-    newCoins = res.balance;
-  } else if (delta < 0) {
-    newCoins = await db.spendCoins(client.id, Math.abs(delta), cleanNote);
-  }
-
-  return {
-    ok: true,
-    clientId: client.id,
-    email: client.email,
-    previousCoins: prev,
-    newCoins,
-    delta,
-  };
 }
 
 export async function adminUpdateUserSubscription(input: {
@@ -1009,7 +1057,12 @@ export async function adminUpdateUserSubscription(input: {
   if (!integrations().database) {
     throw new PortalError("UNAVAILABLE", "Database connection is required.");
   }
-  const existing = await db.getSubscriptionById(input.subscriptionId);
+  let existing: Awaited<ReturnType<typeof db.getSubscriptionById>>;
+  try {
+    existing = await db.getSubscriptionById(input.subscriptionId);
+  } catch (err) {
+    rethrowAdminDbError("Failed to look up subscription", err);
+  }
   if (!existing) {
     throw new PortalError("NOT_FOUND", "Subscription not found.");
   }
@@ -1059,17 +1112,24 @@ export async function adminUpdateUserSubscription(input: {
     patch.expires_at = parsed.toISOString();
   }
 
-  const updated =
-    Object.keys(patch).length > 0 ? await db.updateSubscription(existing.id, patch) : {
-      id: existing.id,
-      pteroServerId: existing.ptero_server_id,
-      serviceType: existing.service_type,
-      planName: existing.plan_name,
-      priceCoins: existing.price_coins,
-      status: existing.status,
-      expiresAt: existing.expires_at,
-      createdAt: existing.created_at,
-    };
+  let updated: Subscription;
+  try {
+    updated =
+      Object.keys(patch).length > 0
+        ? await db.updateSubscription(existing.id, patch)
+        : {
+            id: existing.id,
+            pteroServerId: existing.ptero_server_id,
+            serviceType: existing.service_type,
+            planName: existing.plan_name,
+            priceCoins: existing.price_coins,
+            status: existing.status,
+            expiresAt: existing.expires_at,
+            createdAt: existing.created_at,
+          };
+  } catch (err) {
+    rethrowAdminDbError("Failed to update subscription", err);
+  }
 
   let panelSyncedLimits = false;
   let panelSyncedStatus = false;
@@ -1121,22 +1181,26 @@ export async function adminGrantSubscription(input: {
   if (!integrations().database) {
     throw new PortalError("UNAVAILABLE", "Database connection is required.");
   }
-  const client = await db.getClient(input.clientId);
-  if (!client) throw new PortalError("NOT_FOUND", "Client account not found.");
-  const found = findPlan(input.planId);
-  if (!found) throw new PortalError("BAD_REQUEST", `Unknown plan ID: ${input.planId}`);
+  try {
+    const client = await db.getClient(input.clientId);
+    if (!client) throw new PortalError("NOT_FOUND", "Client account not found.");
+    const found = findPlan(input.planId);
+    if (!found) throw new PortalError("BAD_REQUEST", `Unknown plan ID: ${input.planId}`);
 
-  const created = await db.insertSubscription({
-    client_id: client.id,
-    ptero_server_id: input.pteroServerId ?? null,
-    service_type: found.service.id,
-    plan_name: input.customPlanName?.trim() || found.plan.name,
-    price_coins: input.customPriceCoins ?? planCostCoins(found.plan),
-    status: "active",
-    expires_at: daysFromNow(input.days),
-  });
+    const created = await db.insertSubscription({
+      client_id: client.id,
+      ptero_server_id: input.pteroServerId ?? null,
+      service_type: found.service.id,
+      plan_name: input.customPlanName?.trim() || found.plan.name,
+      price_coins: input.customPriceCoins ?? planCostCoins(found.plan),
+      status: "active",
+      expires_at: daysFromNow(input.days),
+    });
 
-  return { ok: true, subscription: created };
+    return { ok: true, subscription: created };
+  } catch (err) {
+    rethrowAdminDbError("Failed to grant subscription", err);
+  }
 }
 
 export async function adminSetClientAdminRole(input: {
@@ -1148,33 +1212,37 @@ export async function adminSetClientAdminRole(input: {
     throw new PortalError("UNAVAILABLE", "Database connection is required.");
   }
 
-  const client = await db.getClient(input.clientId);
-  if (!client) throw new PortalError("NOT_FOUND", "Client account not found.");
-  const targetEmail = (client.email ?? "").trim().toLowerCase();
-  if (!targetEmail) {
-    throw new PortalError("BAD_REQUEST", "This user account has no verified email address to grant admin access.");
-  }
+  try {
+    const client = await db.getClient(input.clientId);
+    if (!client) throw new PortalError("NOT_FOUND", "Client account not found.");
+    const targetEmail = (client.email ?? "").trim().toLowerCase();
+    if (!targetEmail) {
+      throw new PortalError("BAD_REQUEST", "This user account has no verified email address to grant admin access.");
+    }
 
-  if (!input.makeAdmin && isPrimaryBootstrapAdminEmail(targetEmail)) {
-    throw new PortalError("BAD_REQUEST", `Primary admin (${BOOTSTRAP_PRIMARY_ADMIN_EMAIL}) cannot be revoked.`);
-  }
-  if (!input.makeAdmin && targetEmail === actingAdmin.email.trim().toLowerCase()) {
-    throw new PortalError("BAD_REQUEST", "You cannot revoke your own active admin access.");
-  }
+    if (!input.makeAdmin && isPrimaryBootstrapAdminEmail(targetEmail)) {
+      throw new PortalError("BAD_REQUEST", `Primary admin (${BOOTSTRAP_PRIMARY_ADMIN_EMAIL}) cannot be revoked.`);
+    }
+    if (!input.makeAdmin && targetEmail === actingAdmin.email.trim().toLowerCase()) {
+      throw new PortalError("BAD_REQUEST", "You cannot revoke your own active admin access.");
+    }
 
-  const updated = await setUserAdminRoleInDb({
-    email: targetEmail,
-    fullName: client.discord_username,
-    makeAdmin: input.makeAdmin,
-  });
+    const updated = await setUserAdminRoleInDb({
+      email: targetEmail,
+      fullName: client.discord_username,
+      makeAdmin: input.makeAdmin,
+    });
 
-  return {
-    ok: true,
-    clientId: client.id,
-    email: updated.email,
-    isAdmin: updated.isAdmin,
-    appointedBy: actingAdmin.email,
-  };
+    return {
+      ok: true,
+      clientId: client.id,
+      email: updated.email,
+      isAdmin: updated.isAdmin,
+      appointedBy: actingAdmin.email,
+    };
+  } catch (err) {
+    rethrowAdminDbError("Failed to update admin role", err);
+  }
 }
 
 export type { ServiceId };

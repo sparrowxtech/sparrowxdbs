@@ -54,7 +54,16 @@ export function integrations() {
   const googleCreds = googleOAuthCredentials();
   const githubCreds = githubOAuthCredentials();
   return {
-    database: !!(env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL")),
+    database: !!(
+      env("POSTGREST_URL") ||
+      env("POSTGREST_INTERNAL_URL") ||
+      env("SPARROWX_DB_REST_URL") ||
+      env("DATABASE_URL") ||
+      env("POSTGRES_HOST") ||
+      env("PGHOST") ||
+      env("POSTGRES_PASSWORD") ||
+      env("PGPASSWORD")
+    ),
     google: !!(googleCreds.clientId && googleCreds.clientSecret),
     github: !!(githubCreds.clientId && githubCreds.clientSecret),
     pterodactyl: !!(env("PTERO_URL") && env("PTERO_APPLICATION_API_KEY")),
