@@ -12,8 +12,6 @@ import {
   Globe,
   Eye,
   EyeOff,
-  Database,
-  ArrowRight,
   CheckCircle2,
   BookOpen,
 } from 'lucide-react';
@@ -44,7 +42,6 @@ export default function Auth({ setToken, initialTab = 'login' }) {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [scrolled, setScrolled] = useState(false);
-  const [masterPeek, setMasterPeek] = useState(null);
   const [providers, setProviders] = useState({
     pgEnabled: true,
     masterSsoEnabled: true,
@@ -134,22 +131,15 @@ export default function Auth({ setToken, initialTab = 'login' }) {
       })
       .catch(() => {});
 
-    fetch('/api/auth/master-sso?peek=1', { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(async (data) => {
-        if (!active || !data) return;
-        setMasterPeek(data);
-        let optedOut = false;
-        try {
-          optedOut = sessionStorage.getItem('sparrowx_netsec_logged_out') === '1';
-        } catch {
-          optedOut = false;
-        }
-        if ((ssoMode === 'master' || params.get('google_auth') === '1' || urlToken) && (data.authenticated || urlToken) && !optedOut) {
-          await handleMasterSsoLogin(urlToken);
-        }
-      })
-      .catch(() => {});
+    let optedOut = false;
+    try {
+      optedOut = sessionStorage.getItem('sparrowx_netsec_logged_out') === '1';
+    } catch {
+      optedOut = false;
+    }
+    if ((ssoMode === 'master' || params.get('google_auth') === '1' || urlToken) && !optedOut) {
+      void handleMasterSsoLogin(urlToken);
+    }
 
     return () => {
       active = false;
@@ -276,8 +266,7 @@ export default function Auth({ setToken, initialTab = 'login' }) {
     }
   };
 
-  const masterUrl = masterPeek?.masterUrl || providers.masterUrl || 'https://sparrowx.net';
-  const dbPrimary = masterPeek?.database?.primary || null;
+  const masterUrl = providers.masterUrl || 'https://sparrowx.net';
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-dark)', color: 'var(--text-main)', fontFamily: 'var(--font-body)', overflowX: 'clip' }}>
@@ -439,43 +428,6 @@ export default function Auth({ setToken, initialTab = 'login' }) {
                 </svg>
                 <span>Continue with Google</span>
               </button>
-
-              {/* SparrowX Master Connection SSO Bridge */}
-              {masterPeek?.authenticated ? (
-                <div className="auth-sso-card">
-                  <div className="auth-sso-header">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckCircle2 size={14} /> SparrowX Master Session Detected
-                    </span>
-                    <span>{masterPeek.user?.role === 'admin' ? 'ADMIN' : 'DEVELOPER'}</span>
-                  </div>
-                  <div className="auth-sso-identity">
-                    Signed in on Master Portal as <strong>{masterPeek.user?.email}</strong>
-                  </div>
-                  {dbPrimary ? (
-                    <div className="auth-db-pill">
-                      <Database size={13} />
-                      <span>
-                        Dev DB linked: <strong>{dbPrimary.dbName}</strong> ({dbPrimary.planId})
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="auth-db-pill" style={{ color: 'var(--text-soft)', borderColor: 'rgba(255,255,255,0.2)' }}>
-                      <Database size={13} />
-                      <span>Master tenant linked — ready for NetSec sync</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="auth-sso-btn"
-                    onClick={() => handleMasterSsoLogin()}
-                    disabled={ssoLoading || submitting}
-                  >
-                    {ssoLoading ? 'Linking Master Session...' : 'Continue with Master Session'}
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-              ) : null}
 
               <h2 style={{ marginBottom: '18px', textAlign: 'center', color: 'var(--text-main)', fontSize: '1.35rem' }}>
                 {tab === 'login' ? 'Secure Portal Access' : 'Create Operator Account'}
@@ -658,10 +610,7 @@ export default function Auth({ setToken, initialTab = 'login' }) {
                     <a href={masterUrl} style={{ color: '#22d3ee' }}>
                       sparrowx.net
                     </a>
-                    .{' '}
-                    {masterPeek?.authenticated
-                      ? 'Your active Master session is detected above — click Continue with Master Session for 1-click sign-in.'
-                      : 'You can also switch to the REGISTER tab above to provision a new operator account with instant activation.'}
+                    . You can also switch to the REGISTER tab above to provision a new operator account with instant activation.
                   </p>
                 </details>
               )}
