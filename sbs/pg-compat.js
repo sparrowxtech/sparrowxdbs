@@ -97,10 +97,7 @@ function buildPoolCandidates(env = process.env) {
     String(env.PGSSLMODE || '').toLowerCase() === 'require' ||
     String(env.POSTGRES_SSL || '').toLowerCase() === 'true';
   const ssl = useSsl ? { rejectUnauthorized: false } : undefined;
-
-  if (env.DATABASE_URL) {
-    return [{ connectionString: env.DATABASE_URL, ssl, connectionTimeoutMillis: 4000, max: 10 }];
-  }
+  const candidates = [];
 
   const primaryHost = env.POSTGRES_HOST || env.PGHOST || 'sparrowx-postgres';
   const port = Number(env.POSTGRES_PORT || env.PGPORT || 5432);
@@ -108,23 +105,37 @@ function buildPoolCandidates(env = process.env) {
   const password = env.POSTGRES_PASSWORD || env.PGPASSWORD || '';
   const database = env.POSTGRES_DB || env.PGDATABASE || 'sparrowx_db';
 
-  const hosts = [primaryHost];
-  if (primaryHost === 'sparrowx-postgres') hosts.push('postgres');
-  if (primaryHost !== 'host.docker.internal' && primaryHost !== '127.0.0.1' && primaryHost !== 'localhost') {
-    hosts.push('host.docker.internal');
-  }
-  if (primaryHost !== '127.0.0.1' && primaryHost !== 'localhost') hosts.push('127.0.0.1');
+  // Prefer discrete credentials first so URL-special characters (#, @, /, %, +) in passwords never break parsing
+  if (password || !env.DATABASE_URL) {
+    const hosts = [primaryHost];
+    if (primaryHost === 'sparrowx-postgres') hosts.push('postgres');
+    if (primaryHost !== 'host.docker.internal' && primaryHost !== '127.0.0.1' && primaryHost !== 'localhost') {
+      hosts.push('host.docker.internal');
+    }
+    if (primaryHost !== '127.0.0.1' && primaryHost !== 'localhost') hosts.push('127.0.0.1');
 
-  return hosts.map((host) => ({
-    host,
-    port,
-    user,
-    password,
-    database,
-    ssl,
-    connectionTimeoutMillis: 4000,
-    max: 10,
-  }));
+    for (const host of hosts) {
+      candidates.push({
+        host,
+        port,
+        user,
+        password,
+        database,
+        ssl,
+        connectionTimeoutMillis: 4000,
+        max: 10,
+      });
+    }
+  }
+
+  if (env.DATABASE_URL) {
+    candidates.push({ connectionString: env.DATABASE_URL, ssl, connectionTimeoutMillis: 4000, max: 10 });
+  }
+  if (env.SBS_DATABASE_URL && env.SBS_DATABASE_URL !== env.DATABASE_URL) {
+    candidates.push({ connectionString: env.SBS_DATABASE_URL, ssl, connectionTimeoutMillis: 4000, max: 10 });
+  }
+
+  return candidates;
 }
 
 async function getPool() {
@@ -147,7 +158,16 @@ async function getPool() {
 
 async function query(sql, params = []) {
   const pool = await getPool();
-  return pool.query(sql, params);
+  try {
+    return await pool.query(sql, params);
+  } catch (err) {
+    if (err && (err.code === '28P01' || err.code === '28000' || err.code === '57P01' || err.code === 'ECONNRESET')) {
+      const dead = activePool;
+      activePool = null;
+      if (dead) dead.end().catch(() => {});
+    }
+    throw err;
+  }
 }
 
 async function ensureSchema() {
