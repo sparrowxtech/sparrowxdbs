@@ -644,6 +644,12 @@ render_sparrowx_nginx_conf() {
 # SPARROWX MULTI-DOMAIN EDGE PROXY (ROOT + DB + SHIELD + FILE + KEYS + API + GAME)
 # ==============================================================================
 
+map \$http_origin \$spx_cors_origin {
+    default "";
+    ~^https://([a-z0-9-]+\.)*sparrowx\.net$ \$http_origin;
+    ~^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ \$http_origin;
+}
+
 # 1. Master Portal & Fallback Default (${DOMAIN_ROOT})
 server {
     listen 80 default_server;
@@ -670,7 +676,8 @@ server {
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
-        add_header Access-Control-Allow-Origin "*" always;
+        add_header Access-Control-Allow-Origin \$spx_cors_origin always;
+        add_header Vary "Origin" always;
         add_header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS" always;
         add_header Access-Control-Allow-Headers "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key" always;
         if (\$request_method = OPTIONS) { return 204; }
@@ -708,7 +715,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
-        add_header Access-Control-Allow-Origin "*" always;
+        add_header Access-Control-Allow-Origin \$spx_cors_origin always;
+        add_header Vary "Origin" always;
         add_header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS" always;
         add_header Access-Control-Allow-Headers "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key" always;
         if (\$request_method = OPTIONS) { return 204; }
@@ -747,7 +755,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
-        add_header Access-Control-Allow-Origin "*" always;
+        add_header Access-Control-Allow-Origin \$spx_cors_origin always;
+        add_header Vary "Origin" always;
         add_header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS" always;
         add_header Access-Control-Allow-Headers "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key" always;
         if (\$request_method = OPTIONS) { return 204; }
@@ -1021,6 +1030,59 @@ heal_pterodactyl_host_nginx() {
       fi
     fi
 
+    # Auto-provision Pterodactyl Application API Key (ptla_...) if missing so Client Area creates Panel users automatically
+    local current_ptero_key="${PTERO_APPLICATION_API_KEY:-}"
+    if [ -z "${current_ptero_key}" ] && [ -f "${INSTALL_DIR}/.env" ]; then
+      current_ptero_key="$(awk -F= '/^PTERO_APPLICATION_API_KEY=/{sub(/^[^=]*=/,""); print; exit}' "${INSTALL_DIR}/.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+    fi
+    if [ -z "${current_ptero_key}" ]; then
+      local generated_ptero_key=""
+      generated_ptero_key="$("${php_bin}" -r '
+        require "/var/www/pterodactyl/vendor/autoload.php";
+        $app = require "/var/www/pterodactyl/bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $admin = Pterodactyl\Models\User::where("root_admin", 1)->orderBy("id")->first();
+        if (!$admin) { exit(0); }
+        $existing = Pterodactyl\Models\ApiKey::where("user_id", $admin->id)
+          ->where("key_type", Pterodactyl\Models\ApiKey::TYPE_APPLICATION)
+          ->where("memo", "SparrowX Client Area Auto-Sync")
+          ->orderByDesc("id")
+          ->first();
+        $encrypter = $app->make(Illuminate\Contracts\Encryption\Encrypter::class);
+        if ($existing) {
+          echo $existing->identifier . $encrypter->decrypt($existing->token);
+          exit(0);
+        }
+        $svc = $app->make(Pterodactyl\Services\Api\KeyCreationService::class);
+        $svc->setKeyType(Pterodactyl\Models\ApiKey::TYPE_APPLICATION);
+        $model = $svc->handle(
+          [
+            "user_id" => $admin->id,
+            "memo" => "SparrowX Client Area Auto-Sync",
+            "allowed_ips" => [],
+          ],
+          [
+            "r_users" => 3,
+            "r_servers" => 3,
+            "r_allocations" => 3,
+            "r_nests" => 1,
+            "r_eggs" => 1,
+            "r_locations" => 1,
+            "r_nodes" => 1,
+            "r_database_hosts" => 1,
+            "r_server_databases" => 3,
+          ]
+        );
+        echo $model->identifier . $encrypter->decrypt($model->token);
+      ' 2>/dev/null | tr -d '\r\n[:space:]' || true)"
+      if [ -n "${generated_ptero_key}" ] && [ "${#generated_ptero_key}" -ge 24 ]; then
+        PTERO_APPLICATION_API_KEY="${generated_ptero_key}"
+        ensure_env_key "PTERO_APPLICATION_API_KEY" "${PTERO_APPLICATION_API_KEY}"
+        export PTERO_APPLICATION_API_KEY
+        log_ok "Auto-provisioned Pterodactyl Application API Key into ${INSTALL_DIR}/.env"
+      fi
+    fi
+
     (cd "${ptero_dir}" && "${php_bin}" artisan config:clear >/dev/null 2>&1 || true)
     (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
     (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
@@ -1073,6 +1135,13 @@ server {
         root ${INSTALL_DIR}/ovh/certbot-www;
         default_type "text/plain";
         allow all;
+    }
+
+    location ^~ /assets/ {
+        try_files \$uri =404;
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        access_log off;
     }
 
     location / {
@@ -1152,8 +1221,144 @@ EOF
     chmod -R 775 "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
     chmod 640 "${ptero_dir}/.env" 2>/dev/null || true
   fi
+  heal_pterodactyl_frontend_assets "${ptero_dir}" "${ptero_p}" "${DOMAIN_GAME}" "${php_bin}"
   open_ptero_ufw_rules
   log_ok "Host Pterodactyl Nginx shifted cleanly onto port ${ptero_p} (PHP-FPM: ${php_sock})."
+}
+
+heal_pterodactyl_frontend_assets() {
+  local ptero_dir="${1:-/var/www/pterodactyl}"
+  local ptero_p="${2:-${PTERO_PORT:-8090}}"
+  local ptero_dom="${3:-${DOMAIN_GAME:-game.panel.${DOMAIN_ROOT:-sparrowx.net}}}"
+  local php_bin="${4:-}"
+  [ -d "${ptero_dir}/public" ] || return 0
+
+  # 1. Always enforce nginx-readable ownership/permissions on public/ & public/assets/
+  id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/public" 2>/dev/null || true
+  chmod -R a+rX "${ptero_dir}/public" 2>/dev/null || true
+
+  # 2. Verify manifest.json & Blade templates never reference missing bundle.*.js files
+  local asset_state="OK"
+  if command -v python3 >/dev/null 2>&1; then
+    asset_state="$(python3 - "${ptero_dir}" <<'PY' 2>/dev/null || echo "SKIP"
+import json, os, re, sys
+
+ptero_dir = sys.argv[1]
+public_dir = os.path.join(ptero_dir, "public")
+assets_dir = os.path.join(public_dir, "assets")
+manifest_path = os.path.join(assets_dir, "manifest.json")
+changed = False
+missing_main = False
+
+blade_files = [
+    os.path.join(ptero_dir, "resources/views/templates/wrapper.blade.php"),
+    os.path.join(ptero_dir, "resources/views/templates/base/core.blade.php"),
+    os.path.join(ptero_dir, "resources/views/templates/auth/core.blade.php"),
+]
+script_re = re.compile(r'^[ \t]*<script\b[^>]*\bsrc=["\'](/assets/bundle\.[^"\'?]+)(?:\?[^"\']*)?["\'][^>]*>\s*</script>[ \t]*\r?\n?', re.M | re.I)
+for bf in blade_files:
+    if not os.path.isfile(bf):
+        continue
+    raw = open(bf, "r", encoding="utf-8", errors="ignore").read()
+    def _keep_or_strip(m):
+        nonlocal changed
+        rel = m.group(1).lstrip("/")
+        fp = os.path.join(public_dir, rel)
+        if os.path.isfile(fp) and os.path.getsize(fp) > 0:
+            return m.group(0)
+        changed = True
+        return ""
+    updated = script_re.sub(_keep_or_strip, raw)
+    if updated != raw:
+        open(bf, "w", encoding="utf-8").write(updated)
+
+if os.path.isfile(manifest_path):
+    try:
+        manifest = json.load(open(manifest_path, "r", encoding="utf-8"))
+        main_entry = manifest.get("main.js")
+        main_src = main_entry.get("src") if isinstance(main_entry, dict) else (main_entry if isinstance(main_entry, str) else "")
+        main_rel = main_src.split("?", 1)[0].lstrip("/") if main_src else ""
+        main_abs = os.path.join(public_dir, main_rel) if main_rel else ""
+        if not main_abs or not os.path.isfile(main_abs) or os.path.getsize(main_abs) == 0:
+            missing_main = True
+    except Exception:
+        missing_main = True
+else:
+    missing_main = True
+
+if missing_main:
+    print("NEEDS_REBUILD")
+elif changed:
+    print("STRIPPED_DEAD_TAG")
+else:
+    print("OK")
+PY
+)"
+  fi
+
+  if [ "${asset_state}" = "NEEDS_REBUILD" ]; then
+    log_warn "Pterodactyl manifest.json / main JS bundle missing or mismatched — auto-healing frontend assets..."
+    local rebuilt="no"
+    if command -v yarn >/dev/null 2>&1 && [ -f "${ptero_dir}/package.json" ] && [ -d "${ptero_dir}/node_modules" ]; then
+      if (cd "${ptero_dir}" && NODE_OPTIONS="--openssl-legacy-provider --max-old-space-size=2048" yarn build:production >/dev/null 2>&1); then
+        rebuilt="yes"
+        log_ok "Rebuilt Pterodactyl frontend bundle cleanly (yarn build:production)."
+      fi
+    fi
+    if [ "${rebuilt}" != "yes" ] && command -v python3 >/dev/null 2>&1; then
+      python3 - "${ptero_dir}" <<'PY' >/dev/null 2>&1 || true
+import glob, json, os, sys
+ptero_dir = sys.argv[1]
+assets_dir = os.path.join(ptero_dir, "public", "assets")
+manifest_path = os.path.join(assets_dir, "manifest.json")
+bundles = [p for p in glob.glob(os.path.join(assets_dir, "bundle.*.js")) if os.path.getsize(p) > 1024]
+if not bundles:
+    sys.exit(1)
+bundles.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+newest = os.path.basename(bundles[0])
+data = {}
+if os.path.isfile(manifest_path):
+    try:
+        data = json.load(open(manifest_path, "r", encoding="utf-8"))
+    except Exception:
+        data = {}
+if isinstance(data.get("main.js"), dict):
+    data["main.js"]["src"] = f"/assets/{newest}"
+else:
+    data["main.js"] = {"src": f"/assets/{newest}"}
+with open(manifest_path, "w", encoding="utf-8") as fh:
+    json.dump(data, fh, indent=2)
+PY
+      log_warn "Repaired Pterodactyl manifest.json to point at newest valid bundle in public/assets/."
+    fi
+    id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/public" "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
+    chmod -R a+rX "${ptero_dir}/public" 2>/dev/null || true
+    if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
+      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+    fi
+  elif [ "${asset_state}" = "STRIPPED_DEAD_TAG" ]; then
+    log_warn "Removed stale missing /assets/bundle.*.js tag from Pterodactyl Blade templates & cleared view cache."
+    if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
+      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+    fi
+  fi
+
+  # 3. Live HTTP MIME verification on active main JS bundle
+  if [ -f "${ptero_dir}/public/assets/manifest.json" ] && command -v python3 >/dev/null 2>&1; then
+    local main_js_url=""
+    main_js_url="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); m=d.get("main.js"); print(m.get("src","") if isinstance(m,dict) else (m if isinstance(m,str) else ""))' "${ptero_dir}/public/assets/manifest.json" 2>/dev/null || true)"
+    if [ -n "${main_js_url}" ]; then
+      local js_hdrs=""
+      js_hdrs="$(curl -sI --max-time 5 -H "Host: ${ptero_dom}" -H "X-Forwarded-Proto: https" "http://127.0.0.1:${ptero_p}${main_js_url}" 2>/dev/null || true)"
+      if echo "${js_hdrs}" | grep -qiE '^HTTP/[0-9.]+ 200' && echo "${js_hdrs}" | grep -qiE '^content-type:[[:space:]]*(application|text)/javascript'; then
+        log_ok "Pterodactyl frontend bundle verified (${main_js_url} -> 200 application/javascript)."
+      else
+        log_warn "Pterodactyl bundle MIME check failed for ${main_js_url}; verify /var/www/pterodactyl/public/assets."
+      fi
+    fi
+  fi
 }
 
 issue_le_cert_to_ovh_ssl() {
@@ -1261,8 +1466,123 @@ ensure_game_letsencrypt_ssl() {
   issue_le_cert_to_ovh_ssl "${game_dash_domain}" "game-dash"
   issue_le_cert_to_ovh_ssl "${gamesec_domain}" "gamesec"
   issue_le_cert_to_ovh_ssl "${netsec_domain}" "netsec"
+  issue_le_cert_to_ovh_ssl "infra.${root_domain}" "infra"
+  issue_le_cert_to_ovh_ssl "php.${root_domain}" "php"
+  local extra_sub
+  for extra_sub in ai deploy dpdp agents; do
+    issue_le_cert_to_ovh_ssl "${extra_sub}.${root_domain}" "${extra_sub}"
+  done
+  ensure_core_letsencrypt_ssl
   render_sparrowx_nginx_conf
   docker restart sparrowx-nginx >/dev/null 2>&1 || docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+}
+
+ensure_core_letsencrypt_ssl() {
+  local root_domain="${DOMAIN_ROOT:-${SPARROWX_DOMAIN:-}}"
+  local webroot="${INSTALL_DIR}/ovh/certbot-www"
+  local ssl_dir="${INSTALL_DIR}/ovh/ssl"
+  local live_dir="/etc/letsencrypt/live/${root_domain}"
+  local ssl_email="${PTERO_ADMIN_EMAIL:-${SPARROWX_ADMIN_EMAIL:-admin@${root_domain}}}"
+
+  if [ -z "${root_domain}" ] || [[ "${root_domain}" == *.local ]] || [ "${root_domain}" = "localhost" ]; then
+    return 0
+  fi
+  if [ -z "${ssl_email}" ] || [[ "${ssl_email}" == *.local ]]; then
+    ssl_email="admin@${root_domain}"
+  fi
+  command -v certbot >/dev/null 2>&1 || return 0
+  mkdir -p "${webroot}/.well-known/acme-challenge" "${ssl_dir}" /etc/ssl
+
+  local -a candidate_domains=(
+    "${root_domain}"
+    "www.${root_domain}"
+    "db.${root_domain}"
+    "sec.${root_domain}"
+    "shield.${root_domain}"
+    "file.${root_domain}"
+    "drop.${root_domain}"
+    "password.${root_domain}"
+    "keys.${root_domain}"
+    "api.${root_domain}"
+    "infra.${root_domain}"
+    "metal.${root_domain}"
+    "deploy.${root_domain}"
+    "ai.${root_domain}"
+    "agents.${root_domain}"
+    "dpdp.${root_domain}"
+    "dpd.${root_domain}"
+    "console.${root_domain}"
+    "admin.${root_domain}"
+    "php.${root_domain}"
+    "game.${root_domain}"
+    "game.dash.${root_domain}"
+    "game.panel.${root_domain}"
+    "panel.${root_domain}"
+    "gamesec.${root_domain}"
+    "netsec.${root_domain}"
+  )
+
+  local pub_ip="${SPARROWX_PUBLIC_IP:-}"
+  [ -z "${pub_ip}" ] && pub_ip="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || true)"
+
+  local -a domain_args=()
+  local -a resolved_domains=()
+  local d r_ip
+  for d in "${candidate_domains[@]}"; do
+    r_ip=""
+    if command -v dig >/dev/null 2>&1; then
+      r_ip="$(dig +short A "${d}" @1.1.1.1 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+    fi
+    if [ -z "${r_ip}" ] && command -v getent >/dev/null 2>&1; then
+      r_ip="$(getent ahostsv4 "${d}" 2>/dev/null | awk '{print $1; exit}' || true)"
+    fi
+    if [ -n "${r_ip}" ] && { [ -z "${pub_ip}" ] || [ "${r_ip}" = "${pub_ip}" ]; }; then
+      resolved_domains+=("${d}")
+      domain_args+=("-d" "${d}")
+    fi
+  done
+  if [ "${#domain_args[@]}" -eq 0 ]; then
+    resolved_domains=("${root_domain}")
+    domain_args=("-d" "${root_domain}")
+  fi
+
+  local missing_san="false"
+  if [ -s "${live_dir}/fullchain.pem" ] && command -v openssl >/dev/null 2>&1; then
+    local cert_sans
+    cert_sans="$(openssl x509 -in "${live_dir}/fullchain.pem" -noout -text 2>/dev/null | grep -oE 'DNS:[^, ]+' | sed 's/^DNS://' || true)"
+    for d in "${resolved_domains[@]}"; do
+      if ! printf '%s\n' "${cert_sans}" | grep -Fxiq "${d}"; then
+        missing_san="true"
+        break
+      fi
+    done
+  fi
+
+  if [ ! -s "${live_dir}/fullchain.pem" ] || [ ! -s "${live_dir}/privkey.pem" ] || [ "${missing_san}" = "true" ]; then
+    log_info "Requesting/expanding Let's Encrypt SAN SSL for ${root_domain} (${#resolved_domains[@]} resolved domains)..."
+    if certbot certonly --webroot -w "${webroot}" --non-interactive --agree-tos --expand -m "${ssl_email}" --cert-name "${root_domain}" "${domain_args[@]}" >/dev/null 2>&1; then
+      log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} (${#resolved_domains[@]} domains)"
+    else
+      docker stop sparrowx-nginx >/dev/null 2>&1 || true
+      systemctl stop nginx >/dev/null 2>&1 || true
+      command -v fuser >/dev/null 2>&1 && fuser -k 80/tcp >/dev/null 2>&1 || true
+      sleep 1
+      certbot certonly --standalone --preferred-challenges http --non-interactive --agree-tos --expand -m "${ssl_email}" --cert-name "${root_domain}" "${domain_args[@]}" >/dev/null 2>&1 || \
+        certbot certonly --standalone --preferred-challenges http --non-interactive --agree-tos -m "${ssl_email}" --cert-name "${root_domain}" -d "${root_domain}" >/dev/null 2>&1 || true
+      is_pterodactyl_installed && systemctl start nginx >/dev/null 2>&1 || true
+      docker start sparrowx-nginx >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps nginx >/dev/null 2>&1 || true
+    fi
+  fi
+
+  if [ -s "${live_dir}/fullchain.pem" ] && [ -s "${live_dir}/privkey.pem" ]; then
+    cp -fL "${live_dir}/fullchain.pem" "${ssl_dir}/fullchain.pem" 2>/dev/null || true
+    cp -fL "${live_dir}/privkey.pem" "${ssl_dir}/privkey.pem" 2>/dev/null || true
+    chmod 644 "${ssl_dir}/fullchain.pem" 2>/dev/null || true
+    chmod 600 "${ssl_dir}/privkey.pem" 2>/dev/null || true
+    ln -sf "${live_dir}/fullchain.pem" "/etc/ssl/${root_domain}.pem" 2>/dev/null || true
+    ln -sf "${live_dir}/privkey.pem" "/etc/ssl/${root_domain}.key" 2>/dev/null || true
+    log_ok "Live Let's Encrypt SAN SSL wired for https://${root_domain} (+ admin/console/db/sec/file/password/api)"
+  fi
 }
 
 ensure_gamesec_landing_running() {
@@ -1495,6 +1815,35 @@ ensure_netsec_dashboard_running() {
     git -C "${netsec_dir}" pull --ff-only >/dev/null 2>&1 || { git -C "${netsec_dir}" fetch origin --depth 1 >/dev/null 2>&1 && git -C "${netsec_dir}" reset --hard origin/main >/dev/null 2>&1; } || true
   fi
 
+  local local_sbs_src="${INSTALL_DIR:-/opt/sparrowxdbs}/sbs"
+  local sbs_assets_changed="no"
+  if [ -d "${local_sbs_src}" ] && [ -f "${local_sbs_src}/sparrowx-db-adapter.js" ]; then
+    mkdir -p "${netsec_dir}" "${netsec_dir}/frontend/public" "${netsec_dir}/frontend/src/components" "${netsec_dir}/frontend/src/pages" 2>/dev/null || true
+    cp -f "${local_sbs_src}/sparrowx-db-adapter.js" "${netsec_dir}/sparrowx-db-adapter.js" 2>/dev/null || true
+    cp -f "${local_sbs_src}/pg-compat.js" "${netsec_dir}/pg-compat.js" 2>/dev/null || true
+    cp -f "${local_sbs_src}/server.js" "${netsec_dir}/server.js" 2>/dev/null || true
+    cp -f "${local_sbs_src}/package.json" "${netsec_dir}/package.json" 2>/dev/null || true
+    cp -f "${local_sbs_src}/.env.example" "${netsec_dir}/.env.example" 2>/dev/null || true
+    if [ -d "${local_sbs_src}/frontend" ]; then
+      for _chk_f in "frontend/public/logo.png" "frontend/index.html" "frontend/package.json" "frontend/src/index.css" "frontend/src/pages/Landing.jsx" "frontend/src/pages/Dashboard.jsx" "frontend/src/pages/Auth.jsx"; do
+        if [ -f "${local_sbs_src}/${_chk_f}" ] && ! cmp -s "${local_sbs_src}/${_chk_f}" "${netsec_dir}/${_chk_f}" 2>/dev/null; then
+          sbs_assets_changed="yes"
+        fi
+      done
+      [ -f "${local_sbs_src}/frontend/package.json" ] && cp -f "${local_sbs_src}/frontend/package.json" "${netsec_dir}/frontend/package.json" 2>/dev/null || true
+      [ -f "${local_sbs_src}/frontend/package-lock.json" ] && cp -f "${local_sbs_src}/frontend/package-lock.json" "${netsec_dir}/frontend/package-lock.json" 2>/dev/null || true
+      for _vc in "${local_sbs_src}/frontend/vite.config."*; do
+        [ -f "${_vc}" ] && cp -f "${_vc}" "${netsec_dir}/frontend/" 2>/dev/null || true
+      done
+      cp -rf "${local_sbs_src}/frontend/public/." "${netsec_dir}/frontend/public/" 2>/dev/null || true
+      [ -f "${local_sbs_src}/frontend/index.html" ] && cp -f "${local_sbs_src}/frontend/index.html" "${netsec_dir}/frontend/index.html" 2>/dev/null || true
+      [ -d "${local_sbs_src}/frontend/src" ] && cp -rf "${local_sbs_src}/frontend/src/." "${netsec_dir}/frontend/src/" 2>/dev/null || true
+      if [ -d "${netsec_dir}/frontend/dist" ]; then
+        cp -rf "${local_sbs_src}/frontend/public/." "${netsec_dir}/frontend/dist/" 2>/dev/null || true
+      fi
+    fi
+  fi
+
   if [ ! -f "${netsec_dir}/package.json" ] || [ ! -f "${netsec_dir}/server.js" ]; then
     log_warn "Missing ${netsec_dir}/package.json or server.js; cannot build ${netsec_domain}."
     return 1
@@ -1504,7 +1853,7 @@ ensure_netsec_dashboard_running() {
   local cur_rev="" built_rev="" need_build="no"
   cur_rev="$(git -C "${netsec_dir}" rev-parse HEAD 2>/dev/null || echo 'local')"
   [ -f "${netsec_dir}/.sparrowx-built-rev" ] && built_rev="$(cat "${netsec_dir}/.sparrowx-built-rev" 2>/dev/null | tr -d '[:space:]' || true)"
-  if [ ! -s "${netsec_dir}/frontend/dist/index.html" ] || [ ! -f "${netsec_dir}/pg-compat.js" ] || [ ! -d "${netsec_dir}/node_modules/express" ] || [ ! -d "${netsec_dir}/node_modules/bcrypt" ] || [ ! -d "${netsec_dir}/node_modules/pg" ] || [ "${cur_rev}" != "${built_rev}" ] || [ "${NETSEC_REBUILD:-0}" = "1" ]; then
+  if [ ! -s "${netsec_dir}/frontend/dist/index.html" ] || [ ! -f "${netsec_dir}/pg-compat.js" ] || [ ! -d "${netsec_dir}/node_modules/express" ] || [ ! -d "${netsec_dir}/node_modules/bcrypt" ] || [ ! -d "${netsec_dir}/node_modules/pg" ] || [ "${cur_rev}" != "${built_rev}" ] || [ "${sbs_assets_changed}" = "yes" ] || [ "${NETSEC_REBUILD:-0}" = "1" ]; then
     need_build="yes"
   fi
 
@@ -1598,19 +1947,45 @@ ensure_netsec_dashboard_running() {
     [ -n "${env_dom}" ] && root_dom="${env_dom}"
   fi
   pg_user="${pg_user:-sparrowx}"
-  pg_pass="${pg_pass:-sparrowx_ovh_secret_2026}"
+  if [ -z "${pg_pass}" ]; then
+    pg_pass="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    upsert_env_kv_file "${install_env}" "POSTGRES_PASSWORD" "${pg_pass}"
+  fi
   pg_db="${pg_db:-sparrowx_db}"
   pg_host_port="${pg_host_port:-5432}"
 
   local pg_host="127.0.0.1" pg_port="${pg_host_port}"
-  if [ "${docker_ok}" = "yes" ] && docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
-    pg_host="sparrowx-postgres"
-    pg_port="5432"
+  if [ "${docker_ok}" = "yes" ]; then
+    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
+      docker start sparrowx-postgres >/dev/null 2>&1 || true
+      pg_host="sparrowx-postgres"
+      pg_port="5432"
+      for _pgw in 1 2 3 4 5 6 7 8 9 10; do
+        docker exec sparrowx-postgres pg_isready -q >/dev/null 2>&1 && break
+        sleep 1
+      done
+      local _ns_esc_pass="${pg_pass//\'/\'\'}"
+      for _pg_cand in "${pg_user}" "sparrowx" "postgres"; do
+        if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
+          docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${pg_user}') THEN CREATE ROLE \"${pg_user}\" WITH SUPERUSER LOGIN PASSWORD '${_ns_esc_pass}'; ELSE ALTER ROLE \"${pg_user}\" WITH SUPERUSER LOGIN PASSWORD '${_ns_esc_pass}'; END IF; END \$\$;" >/dev/null 2>&1 || true
+          break
+        fi
+      done
+    else
+      pg_host="host.docker.internal"
+      pg_port="${pg_host_port}"
+    fi
   fi
-  local pg_url="postgresql://${pg_user}:${pg_pass}@${pg_host}:${pg_port}/${pg_db}"
+  local pg_pass_enc="${pg_pass}"
+  if command -v python3 >/dev/null 2>&1; then
+    pg_pass_enc="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${pg_pass}" 2>/dev/null || echo "${pg_pass}")"
+  elif command -v node >/dev/null 2>&1; then
+    pg_pass_enc="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "${pg_pass}" 2>/dev/null || echo "${pg_pass}")"
+  fi
+  local pg_url="postgresql://${pg_user}:${pg_pass_enc}@${pg_host}:${pg_port}/${pg_db}"
 
   if [ -z "${ns_jwt}" ]; then
-    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || echo 'sparrowx_netsec_jwt_secret_2026_32c')}"
+    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
   fi
   local ns_sso_secret="${SPARROWX_MASTER_SSO_SECRET:-${spx_jwt:-${ns_jwt}}}"
   if [ -z "${ns_guard}" ]; then
@@ -2242,13 +2617,13 @@ step_banner 8 10 "Saving Environment Secrets & Hardening Firewall"
 POSTGRES_USER="${POSTGRES_USER:-sparrowx}"
 POSTGRES_DB="${POSTGRES_DB:-sparrowx_db}"
 if [ -z "${POSTGRES_PASSWORD:-}" ] || [ "${#POSTGRES_PASSWORD}" -lt 12 ] || [ "${POSTGRES_PASSWORD}" = "sparrowx_ovh_secret_2026" ] || [ "${POSTGRES_PASSWORD}" = "SparrowxMasterSecretPass2026!" ]; then
-  POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || echo '9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c')"
+  POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 if [ -z "${SPARROWX_JWT_SECRET:-}" ] || [ "${#SPARROWX_JWT_SECRET}" -lt 24 ] || [ "${SPARROWX_JWT_SECRET}" = "sparrowx_jwt_secret_key_32_characters_2026" ]; then
-  SPARROWX_JWT_SECRET="$(openssl rand -hex 32 2>/dev/null || echo 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90')"
+  SPARROWX_JWT_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 if [ -z "${SPARROWX_MASTER_SSO_SECRET:-}" ] || [ "${#SPARROWX_MASTER_SSO_SECRET}" -lt 24 ]; then
-  SPARROWX_MASTER_SSO_SECRET="$(openssl rand -hex 32 2>/dev/null || echo "${SPARROWX_JWT_SECRET}")"
+  SPARROWX_MASTER_SSO_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 if [ -z "${SPARROWX_REDIS_SECRET:-}" ]; then
   SPARROWX_REDIS_SECRET="$(openssl rand -hex 16)"
@@ -2430,7 +2805,7 @@ if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
       docker restart sparrowx-nginx >/dev/null 2>&1 || docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
     fi
 
-    log_info "Verifying PostgreSQL 16 readiness & schema..."
+    log_info "Verifying PostgreSQL 16 readiness, role password sync & schema..."
     for _i in $(seq 1 20); do
       if docker exec sparrowx-postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -q >/dev/null 2>&1; then
         break
@@ -2438,12 +2813,32 @@ if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
       sleep 2
     done
 
-    if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
-      if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
-        docker exec -i -u postgres sparrowx-postgres psql -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
+    _ESC_PG_PASS="${POSTGRES_PASSWORD//\'/\'\'}"
+    _PG_SU=""
+    for _pg_cand in "${POSTGRES_USER}" "sparrowx" "postgres"; do
+      if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
+        _PG_SU="${_pg_cand}"
+        break
       fi
-      log_ok "Applied ovh/schema.sql cleanly."
+    done
+    if [ -n "${_PG_SU}" ]; then
+      docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${POSTGRES_USER}') THEN CREATE ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; ELSE ALTER ROLE \"${POSTGRES_USER}\" WITH SUPERUSER LOGIN PASSWORD '${_ESC_PG_PASS}'; END IF; END \$\$;" >/dev/null 2>&1 || true
+      if ! docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${POSTGRES_DB}';" 2>/dev/null | grep -qx "1"; then
+        docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -c "CREATE DATABASE \"${POSTGRES_DB}\" OWNER \"${POSTGRES_USER}\";" >/dev/null 2>&1 || true
+      fi
     fi
+
+    if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
+      if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
+        [ -n "${_PG_SU}" ] && docker exec -i -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
+      fi
+      docker restart sparrowx-postgrest >/dev/null 2>&1 || true
+      log_ok "Synchronized PostgreSQL 16 role password, ovh/schema.sql & PostgREST cleanly."
+    fi
+
+    # Pre-create persistent runtime data directories (Shield Edge WAF policies, File Vault storage, DB backups)
+    mkdir -p "${INSTALL_DIR}/data/storage" "${INSTALL_DIR}/backups" 2>/dev/null || true
+    chmod 755 "${INSTALL_DIR}/data" "${INSTALL_DIR}/data/storage" 2>/dev/null || true
 
     if [ -d /etc/systemd/system ]; then
       cat > /etc/systemd/system/sparrowx-stack.service <<EOF
@@ -2545,12 +2940,39 @@ ln -sf "${INSTALL_DIR}/deploy/watchdog.sh" /usr/local/bin/sparrowx-heal 2>/dev/n
 [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
-  chmod +x "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
+  sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
+  chmod 755 "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/deploy/sparrowx-noc.py" /usr/local/bin/sparrowx-noc 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/deploy/sparrowx-noc.py" /usr/local/bin/sparrowx-master 2>/dev/null || true
+  if [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
+    _NOC_PY3="$(command -v python3 || echo /usr/bin/python3)"
+    if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
+      cat > /etc/systemd/system/sparrowx-noc-alerts.service <<EOF_NOCSVC
+[Unit]
+Description=SparrowX Master NOC 24/7 Discord Alerting Daemon
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=${INSTALL_DIR}
+EnvironmentFile=-${INSTALL_DIR}/.env
+EnvironmentFile=-/etc/sparrowx/app.env
+ExecStart=${_NOC_PY3} /usr/local/bin/sparrowx-noc --daemon --autoguard monitor --discord-interval 900
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOF_NOCSVC
+      systemctl daemon-reload >/dev/null 2>&1 || true
+      systemctl enable --now sparrowx-noc-alerts.service >/dev/null 2>&1 || systemctl restart sparrowx-noc-alerts.service >/dev/null 2>&1 || true
+    fi
+  fi
 fi
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" ]; then
-  chmod +x "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
+  sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
+  chmod 755 "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" /usr/local/bin/sparrowx-gen-client 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" /usr/local/bin/sparrowx-protect-gen 2>/dev/null || true
 fi

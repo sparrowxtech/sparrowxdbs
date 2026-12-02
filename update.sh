@@ -595,6 +595,17 @@ ensure_netsec_dashboard_running() {
       if [ -f "${local_sbs_src}/frontend/src/pages/Auth.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/pages/Auth.jsx" "${netsec_dir}/frontend/src/pages/Auth.jsx" 2>/dev/null; then
         sbs_assets_changed="yes"
       fi
+      if [ -f "${local_sbs_src}/frontend/src/index.css" ] && ! cmp -s "${local_sbs_src}/frontend/src/index.css" "${netsec_dir}/frontend/src/index.css" 2>/dev/null; then
+        sbs_assets_changed="yes"
+      fi
+      if [ -f "${local_sbs_src}/frontend/package.json" ] && ! cmp -s "${local_sbs_src}/frontend/package.json" "${netsec_dir}/frontend/package.json" 2>/dev/null; then
+        sbs_assets_changed="yes"
+      fi
+      [ -f "${local_sbs_src}/frontend/package.json" ] && cp -f "${local_sbs_src}/frontend/package.json" "${netsec_dir}/frontend/package.json" 2>/dev/null || true
+      [ -f "${local_sbs_src}/frontend/package-lock.json" ] && cp -f "${local_sbs_src}/frontend/package-lock.json" "${netsec_dir}/frontend/package-lock.json" 2>/dev/null || true
+      for _vc in "${local_sbs_src}/frontend/vite.config."*; do
+        [ -f "${_vc}" ] && cp -f "${_vc}" "${netsec_dir}/frontend/" 2>/dev/null || true
+      done
       cp -rf "${local_sbs_src}/frontend/public/." "${netsec_dir}/frontend/public/" 2>/dev/null || true
       [ -f "${local_sbs_src}/frontend/index.html" ] && cp -f "${local_sbs_src}/frontend/index.html" "${netsec_dir}/frontend/index.html" 2>/dev/null || true
       [ -d "${local_sbs_src}/frontend/src" ] && cp -rf "${local_sbs_src}/frontend/src/." "${netsec_dir}/frontend/src/" 2>/dev/null || true
@@ -1172,6 +1183,13 @@ server {
         allow all;
     }
 
+    location ^~ /assets/ {
+        try_files \$uri =404;
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
     location / {
         try_files \$uri \$uri/ /index.php?\$query_string;
     }
@@ -1247,7 +1265,144 @@ PTEROEOF
     chmod -R 775 "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
     chmod 640 "${ptero_dir}/.env" 2>/dev/null || true
   fi
+  heal_pterodactyl_frontend_assets "${ptero_dir}" "${ptero_p}" "${ptero_dom}" "${php_bin}"
   log_warn "Aligned host Pterodactyl Nginx onto internal port ${ptero_p} (preserving :80/:443 for SparrowX Edge)"
+}
+
+heal_pterodactyl_frontend_assets() {
+  local ptero_dir="${1:-/var/www/pterodactyl}"
+  local ptero_p="${2:-${PTERO_PORT:-8090}}"
+  local ptero_dom="${3:-${DOMAIN_GAME:-game.panel.${SPARROWX_DOMAIN:-sparrowx.net}}}"
+  local php_bin="${4:-}"
+  [ -d "${ptero_dir}/public" ] || return 0
+
+  # 1. Always enforce nginx-readable ownership/permissions on public/ & public/assets/
+  id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/public" 2>/dev/null || true
+  chmod -R a+rX "${ptero_dir}/public" 2>/dev/null || true
+
+  # 2. Verify manifest.json & Blade templates never reference missing bundle.*.js files
+  #    (missing JS + Nginx fallback -> 200 text/html + nosniff -> Chrome blocks JS -> black screen)
+  local asset_state="OK"
+  if command -v python3 >/dev/null 2>&1; then
+    asset_state="$(python3 - "${ptero_dir}" <<'PY' 2>/dev/null || echo "SKIP"
+import json, os, re, sys
+
+ptero_dir = sys.argv[1]
+public_dir = os.path.join(ptero_dir, "public")
+assets_dir = os.path.join(public_dir, "assets")
+manifest_path = os.path.join(assets_dir, "manifest.json")
+changed = False
+missing_main = False
+
+blade_files = [
+    os.path.join(ptero_dir, "resources/views/templates/wrapper.blade.php"),
+    os.path.join(ptero_dir, "resources/views/templates/base/core.blade.php"),
+    os.path.join(ptero_dir, "resources/views/templates/auth/core.blade.php"),
+]
+script_re = re.compile(r'^[ \t]*<script\b[^>]*\bsrc=["\'](/assets/bundle\.[^"\'?]+)(?:\?[^"\']*)?["\'][^>]*>\s*</script>[ \t]*\r?\n?', re.M | re.I)
+for bf in blade_files:
+    if not os.path.isfile(bf):
+        continue
+    raw = open(bf, "r", encoding="utf-8", errors="ignore").read()
+    def _keep_or_strip(m):
+        nonlocal changed
+        rel = m.group(1).lstrip("/")
+        fp = os.path.join(public_dir, rel)
+        if os.path.isfile(fp) and os.path.getsize(fp) > 0:
+            return m.group(0)
+        changed = True
+        return ""
+    updated = script_re.sub(_keep_or_strip, raw)
+    if updated != raw:
+        open(bf, "w", encoding="utf-8").write(updated)
+
+if os.path.isfile(manifest_path):
+    try:
+        manifest = json.load(open(manifest_path, "r", encoding="utf-8"))
+        main_entry = manifest.get("main.js")
+        main_src = main_entry.get("src") if isinstance(main_entry, dict) else (main_entry if isinstance(main_entry, str) else "")
+        main_rel = main_src.split("?", 1)[0].lstrip("/") if main_src else ""
+        main_abs = os.path.join(public_dir, main_rel) if main_rel else ""
+        if not main_abs or not os.path.isfile(main_abs) or os.path.getsize(main_abs) == 0:
+            missing_main = True
+    except Exception:
+        missing_main = True
+else:
+    missing_main = True
+
+if missing_main:
+    print("NEEDS_REBUILD")
+elif changed:
+    print("STRIPPED_DEAD_TAG")
+else:
+    print("OK")
+PY
+)"
+  fi
+
+  if [ "${asset_state}" = "NEEDS_REBUILD" ]; then
+    log_warn "Pterodactyl manifest.json / main JS bundle missing or mismatched — auto-healing frontend assets..."
+    local rebuilt="no"
+    if command -v yarn >/dev/null 2>&1 && [ -f "${ptero_dir}/package.json" ] && [ -d "${ptero_dir}/node_modules" ]; then
+      if (cd "${ptero_dir}" && NODE_OPTIONS="--openssl-legacy-provider --max-old-space-size=2048" yarn build:production >/dev/null 2>&1); then
+        rebuilt="yes"
+        log_ok "Rebuilt Pterodactyl frontend bundle cleanly (yarn build:production)"
+      fi
+    fi
+    if [ "${rebuilt}" != "yes" ] && command -v python3 >/dev/null 2>&1; then
+      python3 - "${ptero_dir}" <<'PY' >/dev/null 2>&1 || true
+import glob, json, os, sys
+ptero_dir = sys.argv[1]
+assets_dir = os.path.join(ptero_dir, "public", "assets")
+manifest_path = os.path.join(assets_dir, "manifest.json")
+bundles = [p for p in glob.glob(os.path.join(assets_dir, "bundle.*.js")) if os.path.getsize(p) > 1024]
+if not bundles:
+    sys.exit(1)
+bundles.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+newest = os.path.basename(bundles[0])
+data = {}
+if os.path.isfile(manifest_path):
+    try:
+        data = json.load(open(manifest_path, "r", encoding="utf-8"))
+    except Exception:
+        data = {}
+if isinstance(data.get("main.js"), dict):
+    data["main.js"]["src"] = f"/assets/{newest}"
+else:
+    data["main.js"] = {"src": f"/assets/{newest}"}
+with open(manifest_path, "w", encoding="utf-8") as fh:
+    json.dump(data, fh, indent=2)
+PY
+      log_warn "Repaired Pterodactyl manifest.json to point at newest valid bundle in public/assets/"
+    fi
+    id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/public" "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
+    chmod -R a+rX "${ptero_dir}/public" 2>/dev/null || true
+    if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
+      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+    fi
+  elif [ "${asset_state}" = "STRIPPED_DEAD_TAG" ]; then
+    log_warn "Removed stale missing /assets/bundle.*.js tag from Pterodactyl Blade templates & cleared view cache"
+    if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
+      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+    fi
+  fi
+
+  # 3. Live HTTP MIME verification on active main JS bundle
+  if [ -f "${ptero_dir}/public/assets/manifest.json" ] && command -v python3 >/dev/null 2>&1; then
+    local main_js_url=""
+    main_js_url="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); m=d.get("main.js"); print(m.get("src","") if isinstance(m,dict) else (m if isinstance(m,str) else ""))' "${ptero_dir}/public/assets/manifest.json" 2>/dev/null || true)"
+    if [ -n "${main_js_url}" ]; then
+      local js_hdrs=""
+      js_hdrs="$(curl -sI --max-time 5 -H "Host: ${ptero_dom}" -H "X-Forwarded-Proto: https" "http://127.0.0.1:${ptero_p}${main_js_url}" 2>/dev/null || true)"
+      if echo "${js_hdrs}" | grep -qiE '^HTTP/[0-9.]+ 200' && echo "${js_hdrs}" | grep -qiE '^content-type:[[:space:]]*(application|text)/javascript'; then
+        log_ok "Pterodactyl frontend bundle verified (${main_js_url} -> 200 application/javascript)"
+      else
+        log_warn "Pterodactyl bundle MIME check failed for ${main_js_url}; run yarn build:production inside ${ptero_dir}"
+      fi
+    fi
+  fi
 }
 
 issue_le_cert_to_ovh_ssl() {
@@ -1405,6 +1560,8 @@ ensure_core_letsencrypt_ssl() {
     "agents.${root_domain}"
     "dpdp.${root_domain}"
     "dpd.${root_domain}"
+    "console.${root_domain}"
+    "admin.${root_domain}"
     "php.${root_domain}"
     "game.${root_domain}"
     "game.dash.${root_domain}"
@@ -1639,16 +1796,22 @@ if [ -d "/usr/local/bin" ]; then
   [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
-    chmod +x "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
+    sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
+    chmod 755 "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/deploy/sparrowx-noc.py" /usr/local/bin/sparrowx-noc 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/deploy/sparrowx-noc.py" /usr/local/bin/sparrowx-master 2>/dev/null || true
   fi
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" ]; then
-    chmod +x "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
+    sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
+    chmod 755 "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" /usr/local/bin/sparrowx-gen-client 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/deploy/sparrowx-client-gen.py" /usr/local/bin/sparrowx-protect-gen 2>/dev/null || true
   fi
 fi
+
+# Ensure persistent runtime data dirs exist (Shield Edge WAF policies, File Vault storage, DB backups)
+mkdir -p "${INSTALL_DIR}/data/storage" "${INSTALL_DIR}/backups" 2>/dev/null || true
+chmod 755 "${INSTALL_DIR}/data" "${INSTALL_DIR}/data/storage" 2>/dev/null || true
 
 if [ -f "/etc/sparrowx/app.env" ]; then
   # shellcheck disable=SC1091
@@ -1657,6 +1820,33 @@ fi
 if [ -f "${INSTALL_DIR}/.env" ]; then
   # shellcheck disable=SC1090
   source "${INSTALL_DIR}/.env" 2>/dev/null || true
+fi
+
+# Self-heal sparrowx-noc-alerts.service (uses explicit /usr/bin/python3 to prevent status=203/EXEC forever)
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ] && [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
+  _NOC_PY3="$(command -v python3 || echo /usr/bin/python3)"
+  if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
+    cat > /etc/systemd/system/sparrowx-noc-alerts.service <<EOF_NOCSVC
+[Unit]
+Description=SparrowX Master NOC 24/7 Discord Alerting Daemon
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=${INSTALL_DIR}
+EnvironmentFile=-${INSTALL_DIR}/.env
+EnvironmentFile=-/etc/sparrowx/app.env
+ExecStart=${_NOC_PY3} /usr/local/bin/sparrowx-noc --daemon --autoguard monitor --discord-interval 900
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOF_NOCSVC
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable --now sparrowx-noc-alerts.service >/dev/null 2>&1 || systemctl restart sparrowx-noc-alerts.service >/dev/null 2>&1 || true
+  fi
 fi
 
 DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"

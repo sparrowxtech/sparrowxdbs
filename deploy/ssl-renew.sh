@@ -76,6 +76,8 @@ CANDIDATE_DOMAINS=(
   "agents.${DOMAIN_ROOT}"
   "dpdp.${DOMAIN_ROOT}"
   "dpd.${DOMAIN_ROOT}"
+  "console.${DOMAIN_ROOT}"
+  "admin.${DOMAIN_ROOT}"
   "php.${DOMAIN_ROOT}"
   "${DOMAIN_GAME_WEB}"
   "${DOMAIN_GAME_DASH}"

@@ -190,3 +190,12 @@ if systemctl is-enabled --quiet sparrowx-xdp.service 2>/dev/null; then
     systemctl restart sparrowx-xdp.service >/dev/null 2>&1 || true
   fi
 fi
+
+# 10. Master NOC 24/7 Discord Alerting Daemon keepalive (guards against status=203/EXEC)
+if systemctl is-enabled --quiet sparrowx-noc-alerts.service 2>/dev/null; then
+  if ! systemctl is-active --quiet sparrowx-noc-alerts.service 2>/dev/null; then
+    log_wd "HEAL: Restarting sparrowx-noc-alerts.service..."
+    [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ] && chmod 755 "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
+    systemctl restart sparrowx-noc-alerts.service >/dev/null 2>&1 || true
+  fi
+fi
