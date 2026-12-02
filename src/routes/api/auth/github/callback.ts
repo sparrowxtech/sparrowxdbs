@@ -13,11 +13,14 @@ export const Route = createFileRoute("/api/auth/github/callback")({
         const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
         const {
           GOOGLE_OAUTH_STATE_COOKIE,
+          MASTER_SSO_COOKIE_NAME,
+          UNIFIED_CLIENT_SESSION_COOKIE_NAME,
           buildGoogleStateCookieHeader,
+          buildHostOnlyClearCookieHeader,
           buildMasterSsoCookieHeader,
           buildUnifiedClientSessionCookieHeader,
           createMasterSsoToken,
-          extractCookieValue,
+          extractAllCookieValues,
           sanitizeGoogleNextUrl,
           upsertGoogleSsoUserInDb,
           verifyGoogleOAuthState,
@@ -36,24 +39,45 @@ export const Route = createFileRoute("/api/auth/github/callback")({
         const origin = resolveRequestOrigin(request);
         const stateParam = reqUrl.searchParams.get("state") || "";
 
-        const rawStateCookie = extractCookieValue(
+        const rawStateCookies = extractAllCookieValues(
           request.headers.get("cookie"),
           GOOGLE_OAUTH_STATE_COOKIE,
         );
-        const verifiedCookieState = await verifyGoogleOAuthState(rawStateCookie);
         const verifiedParamState = await verifyGoogleOAuthState(stateParam);
+        let verifiedCookieState: Awaited<ReturnType<typeof verifyGoogleOAuthState>> = null;
+        for (const rawState of rawStateCookies) {
+          const parsed = await verifyGoogleOAuthState(rawState);
+          if (!parsed) continue;
+          if (!verifiedCookieState) verifiedCookieState = parsed;
+          if (
+            stateParam &&
+            (timingSafeEqual(stateParam, parsed.nonce) ||
+              (Boolean(verifiedParamState) && timingSafeEqual(verifiedParamState!.nonce, parsed.nonce)))
+          ) {
+            verifiedCookieState = parsed;
+            break;
+          }
+        }
         const verifiedState = verifiedCookieState ?? verifiedParamState;
         const fallbackNext = sanitizeGoogleNextUrl(verifiedState?.next, origin);
 
         const failRedirect = (message: string) => {
           const dest = new URL(fallbackNext);
-          if (dest.pathname === "/game/dashboard") dest.pathname = "/game";
-          else if (dest.pathname === "/infra/dashboard") dest.pathname = "/infra";
+          if (dest.pathname === "/game/dashboard" || dest.pathname === "/deploy") {
+            const nextParam = `${dest.pathname}${dest.search}`;
+            dest.pathname = "/login";
+            dest.search = "";
+            dest.searchParams.set("next", nextParam);
+          } else if (dest.pathname === "/infra/dashboard") {
+            dest.pathname = "/infra";
+          }
           dest.searchParams.set("auth_error", message);
           const headers = new Headers();
           headers.set("Location", dest.toString());
           headers.set("Cache-Control", "no-store");
           headers.append("Set-Cookie", buildGoogleStateCookieHeader(request, "", 0));
+          const clearHostState = buildHostOnlyClearCookieHeader(request, GOOGLE_OAUTH_STATE_COOKIE, { httpOnly: true });
+          if (clearHostState) headers.append("Set-Cookie", clearHostState);
           return new Response(null, { status: 302, headers });
         };
 
@@ -97,6 +121,8 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           });
 
           if (!tokenRes.ok) {
+            const errBody = await tokenRes.text().catch(() => "");
+            console.error("[SparrowX GitHub OAuth] Token exchange failed:", tokenRes.status, errBody.slice(0, 300));
             return failRedirect("GitHub token exchange failed. Please try signing in again.");
           }
 
@@ -214,10 +240,17 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           headers.set("Location", dest.toString());
           headers.set("Cache-Control", "no-store");
           headers.append("Set-Cookie", buildGoogleStateCookieHeader(request, "", 0));
+          const clearHostState = buildHostOnlyClearCookieHeader(request, GOOGLE_OAUTH_STATE_COOKIE, { httpOnly: true });
+          const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, { httpOnly: true });
+          const clearHostUnified = buildHostOnlyClearCookieHeader(request, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
+          if (clearHostState) headers.append("Set-Cookie", clearHostState);
+          if (clearHostSso) headers.append("Set-Cookie", clearHostSso);
+          if (clearHostUnified) headers.append("Set-Cookie", clearHostUnified);
           headers.append("Set-Cookie", buildMasterSsoCookieHeader(request, masterToken));
           headers.append("Set-Cookie", buildUnifiedClientSessionCookieHeader(request, user));
           return new Response(null, { status: 302, headers });
-        } catch {
+        } catch (err) {
+          console.error("[SparrowX GitHub OAuth] Callback error:", err);
           return failRedirect("GitHub sign-in encountered a network error. Please try again.");
         }
       },

@@ -32,7 +32,10 @@ export const Route = createFileRoute("/api/auth/master-sso")({
 
       POST: async ({ request }) => {
         const {
+          MASTER_SSO_COOKIE_NAME,
+          UNIFIED_CLIENT_SESSION_COOKIE_NAME,
           authenticateMasterCredentialsInDb,
+          buildHostOnlyClearCookieHeader,
           buildMasterSsoCookieHeader,
           buildUnifiedClientSessionCookieHeader,
           createMasterSsoToken,
@@ -101,11 +104,40 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             service: "Master SSO Auth",
             title: `Failed ${body.mode === "register" ? "Sign Up" : "Sign In"} Attempt`,
             ip,
-            fields: { Email: email, Mode: body.mode || "signin" },
+            fields: { Email: email, Mode: body.mode || "signin", Reason: authResult.reason || "invalid" },
           });
+          const reasonMessageMap: Record<string, { status: number; error: string }> = {
+            email_exists: {
+              status: 409,
+              error:
+                "An account with this email already exists. Sign in with Google, GitHub, or your existing password.",
+            },
+            oauth_only_account: {
+              status: 401,
+              error:
+                "This account uses Google or GitHub sign-in. Click Continue with Google or GitHub above.",
+            },
+            not_found: {
+              status: 401,
+              error:
+                "No account found for this email. Click 'Create an account' below or sign in with Google/GitHub.",
+            },
+            tenant_conflict: {
+              status: 409,
+              error: "Workspace identifier conflict. Please try creating your account again.",
+            },
+            wrong_password: {
+              status: 401,
+              error: "Incorrect email or password. Please try again or continue with Google/GitHub.",
+            },
+          };
+          const mapped = (authResult.reason && reasonMessageMap[authResult.reason]) || {
+            status: 401,
+            error: "Invalid email or password. If you signed up with Google or GitHub, use the OAuth buttons above.",
+          };
           return Response.json(
-            { ok: false, error: "Credentials did not verify against PostgreSQL." },
-            { status: 401, headers: { "Cache-Control": "no-store" } },
+            { ok: false, error: mapped.error, ...(authResult.reason ? { reason: authResult.reason } : {}) },
+            { status: mapped.status, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -136,6 +168,10 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         const ssoToken = await createMasterSsoToken(authResult.user);
         const postHeaders = new Headers();
         postHeaders.set("Cache-Control", "no-store");
+        const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, { httpOnly: true });
+        const clearHostUnified = buildHostOnlyClearCookieHeader(request, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
+        if (clearHostSso) postHeaders.append("Set-Cookie", clearHostSso);
+        if (clearHostUnified) postHeaders.append("Set-Cookie", clearHostUnified);
         postHeaders.append("Set-Cookie", buildMasterSsoCookieHeader(request, ssoToken));
         postHeaders.append("Set-Cookie", buildUnifiedClientSessionCookieHeader(request, authResult.user));
         return Response.json(
@@ -151,6 +187,9 @@ export const Route = createFileRoute("/api/auth/master-sso")({
 
       DELETE: async ({ request }) => {
         const {
+          MASTER_SSO_COOKIE_NAME,
+          UNIFIED_CLIENT_SESSION_COOKIE_NAME,
+          buildHostOnlyClearCookieHeader,
           buildMasterSsoCookieHeader,
           buildUnifiedClientSessionCookieHeader,
         } = await import("@/lib/server/master-sso.server");
@@ -158,6 +197,10 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         delHeaders.set("Cache-Control", "no-store");
         delHeaders.append("Set-Cookie", buildMasterSsoCookieHeader(request, "", 0));
         delHeaders.append("Set-Cookie", buildUnifiedClientSessionCookieHeader(request, null, 0));
+        const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, { httpOnly: true });
+        const clearHostUnified = buildHostOnlyClearCookieHeader(request, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
+        if (clearHostSso) delHeaders.append("Set-Cookie", clearHostSso);
+        if (clearHostUnified) delHeaders.append("Set-Cookie", clearHostUnified);
         return Response.json(
           { ok: true, authenticated: false },
           { headers: delHeaders },

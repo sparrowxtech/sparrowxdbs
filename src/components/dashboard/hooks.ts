@@ -8,12 +8,22 @@ export const qk = {
   txs: ["transactions"] as const,
 };
 
-export const useDashboard = () => useQuery({ queryKey: qk.dashboard, queryFn: () => getDashboard() });
+export function isUnauthenticatedError(e: unknown): boolean {
+  const m = e instanceof Error ? e.message : String(e ?? "");
+  return /^UNAUTHENTICATED:/i.test(m) || /please sign in/i.test(m);
+}
+
+const retryNonAuth = (failureCount: number, error: Error) =>
+  !isUnauthenticatedError(error) && failureCount < 2;
+
+export const useDashboard = () =>
+  useQuery({ queryKey: qk.dashboard, queryFn: () => getDashboard(), retry: retryNonAuth });
 export const useServers = () =>
-  useQuery({ queryKey: qk.servers, queryFn: () => getServers(), refetchInterval: 15_000 });
+  useQuery({ queryKey: qk.servers, queryFn: () => getServers(), refetchInterval: 15_000, retry: retryNonAuth });
 export const useSubscriptions = () =>
-  useQuery({ queryKey: qk.subs, queryFn: () => getSubscriptions() });
-export const useTransactions = () => useQuery({ queryKey: qk.txs, queryFn: () => getTransactions() });
+  useQuery({ queryKey: qk.subs, queryFn: () => getSubscriptions(), retry: retryNonAuth });
+export const useTransactions = () =>
+  useQuery({ queryKey: qk.txs, queryFn: () => getTransactions(), retry: retryNonAuth });
 
 export function useRefreshAll() {
   const qc = useQueryClient();

@@ -12,7 +12,9 @@ export const Route = createFileRoute("/api/auth/google/login")({
         const { resolveRequestOrigin } = await import("@/lib/server/http.server");
         const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
         const {
+          GOOGLE_OAUTH_STATE_COOKIE,
           buildGoogleStateCookieHeader,
+          buildHostOnlyClearCookieHeader,
           createGoogleOAuthState,
           sanitizeGoogleNextUrl,
         } = await import("@/lib/server/master-sso.server");
@@ -33,8 +35,14 @@ export const Route = createFileRoute("/api/auth/google/login")({
         const { clientId, clientSecret } = googleOAuthCredentials();
         if (!clientId || !clientSecret) {
           const dest = new URL(nextUrl);
-          if (dest.pathname === "/game/dashboard") dest.pathname = "/game";
-          else if (dest.pathname === "/infra/dashboard") dest.pathname = "/infra";
+          if (dest.pathname === "/game/dashboard" || dest.pathname === "/deploy") {
+            const nextParam = `${dest.pathname}${dest.search}`;
+            dest.pathname = "/login";
+            dest.search = "";
+            dest.searchParams.set("next", nextParam);
+          } else if (dest.pathname === "/infra/dashboard") {
+            dest.pathname = "/infra";
+          }
           dest.searchParams.set("auth_error", "Google OAuth is not configured on this server.");
           return new Response(null, {
             status: 302,
@@ -67,6 +75,8 @@ export const Route = createFileRoute("/api/auth/google/login")({
         const headers = new Headers();
         headers.set("Location", googleAuthUrl.toString());
         headers.set("Cache-Control", "no-store");
+        const clearHostState = buildHostOnlyClearCookieHeader(request, GOOGLE_OAUTH_STATE_COOKIE, { httpOnly: true });
+        if (clearHostState) headers.append("Set-Cookie", clearHostState);
         headers.append("Set-Cookie", buildGoogleStateCookieHeader(request, signedState, 600));
         return new Response(null, { status: 302, headers });
       },

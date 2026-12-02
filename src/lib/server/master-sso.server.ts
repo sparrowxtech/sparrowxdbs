@@ -126,27 +126,33 @@ export async function verifyMasterSsoToken(token: string | null | undefined): Pr
   }
 }
 
-export function extractCookieValue(cookieHeader: string | null, name: string): string | null {
-  if (!cookieHeader) return null;
+export function extractAllCookieValues(cookieHeader: string | null, name: string): string[] {
+  if (!cookieHeader) return [];
+  const results: string[] = [];
   for (const part of cookieHeader.split(";")) {
     const eqIdx = part.indexOf("=");
     if (eqIdx === -1) continue;
     const key = part.slice(0, eqIdx).trim();
     if (key !== name) continue;
     const raw = part.slice(eqIdx + 1).trim();
+    if (!raw) continue;
     try {
-      return decodeURIComponent(raw);
+      results.push(decodeURIComponent(raw));
     } catch {
-      return raw;
+      results.push(raw);
     }
   }
-  return null;
+  return results;
 }
 
-/** Reads and validates `spx_master_sso` from Cookie, Authorization Bearer, or `sso_token` query param. */
+export function extractCookieValue(cookieHeader: string | null, name: string): string | null {
+  return extractAllCookieValues(cookieHeader, name)[0] ?? null;
+}
+
+/** Reads and validates `spx_master_sso` from Cookie (checking all duplicates) or `x-sparrowx-master-sso` header. */
 export async function readMasterSsoFromRequest(request: Request): Promise<MasterSsoClaims | null> {
-  const cookieToken = extractCookieValue(request.headers.get("cookie"), MASTER_SSO_COOKIE_NAME);
-  if (cookieToken) {
+  const cookieTokens = extractAllCookieValues(request.headers.get("cookie"), MASTER_SSO_COOKIE_NAME);
+  for (const cookieToken of cookieTokens) {
     const claims = await verifyMasterSsoToken(cookieToken);
     if (claims) return claims;
   }
@@ -256,6 +262,24 @@ export function buildUnifiedClientSessionCookieHeader(
   return attrs.join("; ");
 }
 
+/**
+ * Emits a host-only `Max-Age=0` clear cookie when `.sparrowx.net` domain cookies are active,
+ * preventing legacy host-only cookies from shadowing newly issued `.sparrowx.net` cookies.
+ */
+export function buildHostOnlyClearCookieHeader(
+  request: Request,
+  name: string,
+  opts?: { httpOnly?: boolean },
+): string | null {
+  if (!resolveMasterCookieDomain(request)) return null;
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const isHttps = forwardedProto === "https" || new URL(request.url).protocol === "https:";
+  const attrs = [`${name}=`, "Path=/", "SameSite=Lax", "Max-Age=0"];
+  if (opts?.httpOnly) attrs.push("HttpOnly");
+  if (isHttps) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
 async function openMasterAuthPool(): Promise<pg.Pool> {
   const host =
     env("POSTGRES_HOST") ||
@@ -312,6 +336,13 @@ function isBcryptHash(hash: string): boolean {
  * `public.user_profiles` created on NetSec) so Master Portal login and NetSec login
  * share one sovereign PostgreSQL credential store.
  */
+export type MasterAuthFailureReason =
+  | "email_exists"
+  | "oauth_only_account"
+  | "wrong_password"
+  | "not_found"
+  | "tenant_conflict";
+
 export async function authenticateMasterCredentialsInDb(input: {
   email: string;
   password: string;
@@ -320,9 +351,15 @@ export async function authenticateMasterCredentialsInDb(input: {
     fullName?: string;
     tenantId?: string | null;
   };
-}): Promise<{ user: MasterSsoUser | null; source: "postgres" | "postgrest" | "none" }> {
+}): Promise<{
+  user: MasterSsoUser | null;
+  source: "postgres" | "postgrest" | "none";
+  reason?: MasterAuthFailureReason;
+}> {
   const emailClean = input.email.trim().toLowerCase();
-  if (!emailClean || !input.password) return { user: null, source: "none" };
+  if (!emailClean || !input.password) return { user: null, source: "none", reason: "wrong_password" };
+
+  let pgFailureReason: MasterAuthFailureReason | undefined;
 
   try {
     const pool = await openMasterAuthPool();
@@ -364,6 +401,13 @@ export async function authenticateMasterCredentialsInDb(input: {
               tenantId: row.tenant_id || null,
             },
           };
+        }
+        if (input.registerIfMissing) {
+          pgFailureReason = "email_exists";
+        } else if (!row.password || row.id.startsWith("USR-G-")) {
+          pgFailureReason = "oauth_only_account";
+        } else {
+          pgFailureReason = "wrong_password";
         }
       }
 
@@ -435,7 +479,7 @@ export async function authenticateMasterCredentialsInDb(input: {
             [assignedTenantId, emailClean],
           );
           if ((tenantConflict.rowCount ?? 0) > 0) {
-            return { user: null, source: "postgres" };
+            return { user: null, source: "postgres", reason: "tenant_conflict" };
           }
           const dbTenantConflict = await pool
             .query<{ user_email: string }>(
@@ -446,7 +490,7 @@ export async function authenticateMasterCredentialsInDb(input: {
             )
             .catch(() => ({ rowCount: 0 }));
           if ((dbTenantConflict.rowCount ?? 0) > 0) {
-            return { user: null, source: "postgres" };
+            return { user: null, source: "postgres", reason: "tenant_conflict" };
           }
         }
 
@@ -494,6 +538,9 @@ export async function authenticateMasterCredentialsInDb(input: {
             },
           };
         }
+        pgFailureReason = "email_exists";
+      } else if (!row && !input.registerIfMissing) {
+        pgFailureReason = "not_found";
       }
     } finally {
       await pool.end().catch(() => {});
@@ -530,7 +577,11 @@ export async function authenticateMasterCredentialsInDb(input: {
     }
   }
 
-  return { user: null, source: "none" };
+  return {
+    user: null,
+    source: pgFailureReason ? "postgres" : "none",
+    ...(pgFailureReason ? { reason: pgFailureReason } : {}),
+  };
 }
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "spx_google_oauth_state";

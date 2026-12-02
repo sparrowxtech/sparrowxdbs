@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
-import { fetchMasterSsoUser } from "@/lib/developer-connection";
+import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -458,7 +458,7 @@ export function SparrowxMasterLanding({
     }
   }, []);
 
-  // Hydrate authenticated session on client mount (local JWT or Google/Master SSO cookie)
+  // Hydrate authenticated session on client mount and revalidate against HttpOnly Master SSO
   useEffect(() => {
     const verified = verifySessionToken();
     if (verified) {
@@ -476,29 +476,35 @@ export function SparrowxMasterLanding({
       if (onUserAuthenticatedRef.current) {
         onUserAuthenticatedRef.current(hydrated);
       }
-      return undefined;
     }
     let active = true;
-    void fetchMasterSsoUser().then((ssoUser) => {
-      if (!active || !ssoUser) return;
-      issueSignedSessionToken({
-        id: ssoUser.id,
-        email: ssoUser.email,
-        fullName: ssoUser.fullName,
-        role: ssoUser.role,
-        tenantId: ssoUser.tenantId,
-      });
-      const hydrated: AppUser = {
-        id: ssoUser.id,
-        email: ssoUser.email,
-        fullName: ssoUser.fullName,
-        password: "",
-        admin: ssoUser.role === "admin" ? "yes" : "no",
-        tenantId: ssoUser.tenantId,
-      };
-      setSessionUser(hydrated);
-      if (onUserAuthenticatedRef.current) {
-        onUserAuthenticatedRef.current(hydrated);
+    void checkMasterSsoStatus().then((status) => {
+      if (!active) return;
+      if (status.status === "authenticated") {
+        const ssoUser = status.user;
+        issueSignedSessionToken({
+          id: ssoUser.id,
+          email: ssoUser.email,
+          fullName: ssoUser.fullName,
+          role: ssoUser.role,
+          tenantId: ssoUser.tenantId,
+        });
+        const hydrated: AppUser = {
+          id: ssoUser.id,
+          email: ssoUser.email,
+          fullName: ssoUser.fullName,
+          password: "",
+          admin: ssoUser.role === "admin" ? "yes" : "no",
+          tenantId: ssoUser.tenantId,
+        };
+        setSessionUser(hydrated);
+        if (onUserAuthenticatedRef.current) {
+          onUserAuthenticatedRef.current(hydrated);
+        }
+      } else if (status.status === "unauthenticated") {
+        clearSessionToken();
+        setSessionUser(null);
+        setDevConnection(null);
       }
     });
     return () => {

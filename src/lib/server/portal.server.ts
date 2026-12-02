@@ -6,7 +6,7 @@ import * as ptero from "./ptero.server";
 import {
   BOOTSTRAP_PRIMARY_ADMIN_EMAIL,
   MASTER_SSO_COOKIE_NAME,
-  extractCookieValue,
+  extractAllCookieValues,
   listAppointedAdminEmailsInDb,
   setUserAdminRoleInDb,
   verifyMasterSsoToken,
@@ -77,10 +77,13 @@ const daysFromNow = (d: number) => new Date(Date.now() + d * 86400000).toISOStri
 async function readAuthenticatedGoogleUser(): Promise<MasterSsoClaims | null> {
   try {
     const cookieHeader = getRequestHeader("cookie") ?? null;
-    const rawCookie =
-      getCookie(MASTER_SSO_COOKIE_NAME) ||
-      extractCookieValue(cookieHeader, MASTER_SSO_COOKIE_NAME);
-    if (rawCookie) {
+    const candidates = new Set<string>();
+    const directCookie = getCookie(MASTER_SSO_COOKIE_NAME);
+    if (directCookie) candidates.add(directCookie);
+    for (const token of extractAllCookieValues(cookieHeader, MASTER_SSO_COOKIE_NAME)) {
+      candidates.add(token);
+    }
+    for (const rawCookie of candidates) {
       const verified = await verifyMasterSsoToken(rawCookie);
       if (verified) return verified;
     }

@@ -7,8 +7,8 @@ import {
   verifySessionToken,
 } from "@/lib/advanced-features";
 import {
+  checkMasterSsoStatus,
   clearMasterSsoSession,
-  fetchMasterSsoUser,
 } from "@/lib/developer-connection";
 
 export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
@@ -21,22 +21,27 @@ export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
         email: local.email,
         fullName: local.fullName || local.email.split("@")[0] || "Operator",
       });
-      return;
     }
     let active = true;
-    void fetchMasterSsoUser().then((sso) => {
-      if (!active || !sso?.email) return;
-      issueSignedSessionToken({
-        id: sso.id,
-        email: sso.email,
-        fullName: sso.fullName,
-        role: sso.role,
-        tenantId: sso.tenantId,
-      });
-      setUser({
-        email: sso.email,
-        fullName: sso.fullName || sso.email.split("@")[0] || "Operator",
-      });
+    void checkMasterSsoStatus().then((status) => {
+      if (!active) return;
+      if (status.status === "authenticated") {
+        const sso = status.user;
+        issueSignedSessionToken({
+          id: sso.id,
+          email: sso.email,
+          fullName: sso.fullName,
+          role: sso.role,
+          tenantId: sso.tenantId,
+        });
+        setUser({
+          email: sso.email,
+          fullName: sso.fullName || sso.email.split("@")[0] || "Operator",
+        });
+      } else if (status.status === "unauthenticated") {
+        clearSessionToken();
+        setUser(null);
+      }
     });
     return () => {
       active = false;

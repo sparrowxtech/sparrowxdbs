@@ -455,10 +455,12 @@ function readUnifiedSessionCookie(): string | null {
   for (const part of parts) {
     const trimmed = part.trim();
     if (trimmed.startsWith(prefix)) {
+      const raw = trimmed.slice(prefix.length).trim();
+      if (!raw) continue;
       try {
-        return decodeURIComponent(trimmed.slice(prefix.length));
+        return decodeURIComponent(raw);
       } catch {
-        return trimmed.slice(prefix.length);
+        return raw;
       }
     }
   }
@@ -516,25 +518,34 @@ export function issueSignedSessionToken(user: {
 
 export function verifySessionToken(): SessionTokenPayload | null {
   if (typeof window !== "undefined") {
+    const cookieRaw = readUnifiedSessionCookie();
     const localRaw = window.localStorage.getItem(JWT_STORAGE_KEY);
-    const cookieRaw = localRaw ? null : readUnifiedSessionCookie();
-    const raw = localRaw || cookieRaw;
-    if (!raw) return null;
-    try {
-      const parts = raw.split(".");
-      if (parts.length !== 3) return null;
-      const payload: SessionTokenPayload = JSON.parse(atob(parts[1] ?? ""));
-      if (Date.now() > payload.expiresAt) {
-        window.localStorage.removeItem(JWT_STORAGE_KEY);
-        clearUnifiedSessionCookie();
-        return null;
+    // Server-issued `spx_unified_session` cookie always takes precedence over stale localStorage
+    // so switching accounts or re-authenticating never resurrects a previous user's token.
+    const candidates = cookieRaw
+      ? localRaw && localRaw !== cookieRaw
+        ? [cookieRaw, localRaw]
+        : [cookieRaw]
+      : localRaw
+        ? [localRaw]
+        : [];
+    for (const raw of candidates) {
+      try {
+        const parts = raw.split(".");
+        if (parts.length !== 3) continue;
+        const payload: SessionTokenPayload = JSON.parse(atob(parts[1] ?? ""));
+        if (Date.now() > payload.expiresAt) {
+          if (raw === localRaw) window.localStorage.removeItem(JWT_STORAGE_KEY);
+          if (raw === cookieRaw) clearUnifiedSessionCookie();
+          continue;
+        }
+        if (raw === cookieRaw && localRaw !== cookieRaw) {
+          window.localStorage.setItem(JWT_STORAGE_KEY, cookieRaw);
+        }
+        return payload;
+      } catch {
+        // Try next candidate
       }
-      if (!localRaw && cookieRaw) {
-        window.localStorage.setItem(JWT_STORAGE_KEY, cookieRaw);
-      }
-      return payload;
-    } catch {
-      return null;
     }
   }
   return null;

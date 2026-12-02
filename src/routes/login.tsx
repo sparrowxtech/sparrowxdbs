@@ -1,6 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Lock, Mail, ShieldCheck, User } from "lucide-react";
+import { ArrowRight, Lock, LogOut, Mail, ShieldCheck, User } from "lucide-react";
+import { buildGithubLoginHref, buildGoogleLoginHref } from "@/components/GoogleSignInButton";
+import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
+import {
+  checkMasterSsoStatus,
+  clearMasterSsoSession,
+  type HydratedMasterSsoUser,
+} from "@/lib/developer-connection";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -27,6 +34,8 @@ function SparrowxLoginPage() {
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [activeUser, setActiveUser] = useState<HydratedMasterSsoUser | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const { nextPath, authError } = useMemo(() => {
     if (typeof window === "undefined") return { nextPath: "/deploy", authError: "" };
@@ -36,6 +45,30 @@ function SparrowxLoginPage() {
       authError: sp.get("auth_error") || "",
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void checkMasterSsoStatus().then((status) => {
+      if (!active) return;
+      if (status.status === "authenticated") {
+        setActiveUser(status.user);
+      } else if (status.status === "unauthenticated") {
+        clearSessionToken();
+        setActiveUser(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSignOutExisting = async () => {
+    setSigningOut(true);
+    clearSessionToken();
+    await clearMasterSsoSession();
+    setActiveUser(null);
+    setSigningOut(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,9 +90,23 @@ function SparrowxLoginPage() {
           ...(mode === "register" && fullName.trim() ? { fullName: fullName.trim() } : {}),
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        user?: HydratedMasterSsoUser;
+      };
       if (!res.ok || !data?.ok) {
         throw new Error(data?.error || "Invalid email or password.");
+      }
+      clearSessionToken();
+      if (data.user?.email) {
+        issueSignedSessionToken({
+          id: data.user.id,
+          email: data.user.email,
+          fullName: data.user.fullName,
+          role: data.user.role,
+          tenantId: data.user.tenantId,
+        });
       }
       window.location.replace(nextPath);
     } catch (err) {
@@ -69,8 +116,15 @@ function SparrowxLoginPage() {
     }
   };
 
-  const githubUrl = `/api/auth/github/login?scope=repo&next=${encodeURIComponent(nextPath)}`;
-  const googleUrl = `/api/auth/google/login?next=${encodeURIComponent(nextPath)}`;
+  const needsRepoScope =
+    nextPath.startsWith("/deploy") ||
+    nextPath.startsWith("/projects") ||
+    nextPath.startsWith("/deployments");
+  const rawGithubUrl = buildGithubLoginHref(nextPath);
+  const githubUrl = needsRepoScope
+    ? `${rawGithubUrl}${rawGithubUrl.includes("?") ? "&" : "?"}scope=repo`
+    : rawGithubUrl;
+  const googleUrl = buildGoogleLoginHref(nextPath);
   const isGameLogin = nextPath.startsWith("/game");
 
   return (
@@ -124,8 +178,40 @@ function SparrowxLoginPage() {
             </p>
           </div>
 
+          {activeUser && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] spx-mono uppercase tracking-wider text-emerald-300">
+                    Active Session
+                  </p>
+                  <p className="text-xs font-medium text-white truncate">{activeUser.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOutExisting()}
+                  disabled={signingOut}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  <LogOut className="size-3" />
+                  <span>{signingOut ? "Signing out..." : "Switch Account"}</span>
+                </button>
+              </div>
+              <a
+                href={nextPath}
+                className="w-full h-9 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#05060A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>Continue as {activeUser.fullName || activeUser.email}</span>
+                <ArrowRight className="size-3.5" />
+              </a>
+            </div>
+          )}
+
           {(error || authError) && (
-            <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+            >
               {error || authError}
             </div>
           )}

@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { LayoutDashboard, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSessionSummary } from "@/lib/portal.functions";
-import { verifySessionToken } from "@/lib/advanced-features";
-import { fetchMasterSsoUser } from "@/lib/developer-connection";
+import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
+import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import type { ServiceId } from "@/lib/services";
 
@@ -47,23 +47,25 @@ export function useSessionSummary() {
     queryFn: async () => {
       const serverSummary = await getSessionSummary().catch(() => null);
       if (serverSummary) return serverSummary;
-      const localToken = verifySessionToken();
-      if (localToken?.email) {
-        return {
-          id: localToken.sub,
-          email: localToken.email,
-          username: localToken.fullName || localToken.email.split("@")[0] || "Player",
-          avatarUrl: null as string | null,
-        };
-      }
-      const sso = await fetchMasterSsoUser().catch(() => null);
-      if (sso?.email) {
+      const ssoStatus = await checkMasterSsoStatus();
+      if (ssoStatus.status === "authenticated") {
+        const sso = ssoStatus.user;
+        issueSignedSessionToken({
+          id: sso.id,
+          email: sso.email,
+          fullName: sso.fullName,
+          role: sso.role,
+          tenantId: sso.tenantId,
+        });
         return {
           id: sso.id,
           email: sso.email,
           username: sso.fullName || sso.email.split("@")[0] || "Player",
           avatarUrl: null as string | null,
         };
+      }
+      if (ssoStatus.status === "unauthenticated") {
+        clearSessionToken();
       }
       return null;
     },

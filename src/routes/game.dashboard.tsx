@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { getSessionSummary, logout, redeemPromo } from "@/lib/portal.functions";
-import { verifySessionToken } from "@/lib/advanced-features";
-import { fetchMasterSsoUser } from "@/lib/developer-connection";
+import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
+import { checkMasterSsoStatus, clearMasterSsoSession } from "@/lib/developer-connection";
 import { PanelCredentials } from "@/components/dashboard/PanelCredentials";
 import { TopUpDialog } from "@/components/dashboard/TopUpDialog";
 import { DeployPlans } from "@/components/dashboard/DeployPlans";
@@ -20,7 +20,13 @@ import { ServerList } from "@/components/dashboard/ServerList";
 import { SubscriptionManager } from "@/components/dashboard/SubscriptionManager";
 import { Transactions } from "@/components/dashboard/Transactions";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
-import { errorText, useDashboard, useRefreshAll, useServers } from "@/components/dashboard/hooks";
+import {
+  errorText,
+  isUnauthenticatedError,
+  useDashboard,
+  useRefreshAll,
+  useServers,
+} from "@/components/dashboard/hooks";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
 
 export const Route = createFileRoute("/game/dashboard")({
@@ -42,29 +48,32 @@ export const Route = createFileRoute("/game/dashboard")({
     auth_error: typeof s.auth_error === "string" ? s.auth_error.slice(0, 200) : undefined,
   }),
   beforeLoad: async ({ search }) => {
+    // Only trust a real server-verified HttpOnly session (`spx_master_sso`).
+    // Never allow a stale localStorage/client token to enter the dashboard without server auth.
     let me = await getSessionSummary().catch(() => null);
     if (!me) {
-      const localToken = verifySessionToken();
-      if (localToken?.email) {
+      const ssoStatus = await checkMasterSsoStatus();
+      if (ssoStatus.status === "authenticated") {
+        const sso = ssoStatus.user;
+        issueSignedSessionToken({
+          id: sso.id,
+          email: sso.email,
+          fullName: sso.fullName,
+          role: sso.role,
+          tenantId: sso.tenantId,
+        });
         me = {
-          id: localToken.sub,
-          email: localToken.email,
-          username: localToken.fullName || localToken.email.split("@")[0] || "Player",
+          id: sso.id,
+          email: sso.email,
+          username: sso.fullName || sso.email.split("@")[0] || "Player",
           avatarUrl: null,
         };
-      } else {
-        const sso = await fetchMasterSsoUser().catch(() => null);
-        if (sso?.email) {
-          me = {
-            id: sso.id,
-            email: sso.email,
-            username: sso.fullName || sso.email.split("@")[0] || "Player",
-            avatarUrl: null,
-          };
-        }
+      } else if (ssoStatus.status === "unauthenticated") {
+        clearSessionToken();
       }
     }
     if (!me) {
+      clearSessionToken();
       const nextParams = new URLSearchParams();
       if (search.egg) nextParams.set("egg", search.egg);
       if (search.section) nextParams.set("section", search.section);
@@ -162,11 +171,20 @@ function GameDashboard() {
   const signOut = async () => {
     setLeaving(true);
     await qc.cancelQueries();
-    await fetch("/api/auth/master-sso", { method: "DELETE", credentials: "include" }).catch(() => {});
-    await logout();
+    clearSessionToken();
+    await clearMasterSsoSession();
+    await logout().catch(() => {});
     qc.clear();
     navigate({ to: "/game", search: {}, replace: true });
   };
+
+  const sessionExpired = Boolean(error && isUnauthenticatedError(error));
+
+  useEffect(() => {
+    if (sessionExpired) {
+      clearSessionToken();
+    }
+  }, [sessionExpired]);
 
   const onlineCount = servers?.filter((s) => s.status === "ONLINE").length ?? 0;
 
@@ -223,7 +241,29 @@ function GameDashboard() {
       </header>
 
       <main className="relative mx-auto max-w-7xl space-y-6 px-5 py-8">
-        {error && <p className="rounded-2xl border border-destructive/40 p-4 text-sm text-destructive">{errorText(error)}</p>}
+        {sessionExpired ? (
+          <section className="rounded-3xl border border-amber-500/35 bg-amber-500/10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="font-mono text-xs uppercase tracking-wider text-amber-300">Session Expired</p>
+              <h1 className="text-xl font-bold text-white">Sign in again to access your Client Area</h1>
+              <p className="text-sm text-zinc-300">
+                Your SparrowX authentication cookie expired or was rotated after a server update. Sign in again to restore your wallet, servers, and panel credentials.
+              </p>
+            </div>
+            <Button asChild variant="ivory" className="rounded-xl shrink-0">
+              <a href={`/login?next=${encodeURIComponent("/game/dashboard")}`}>Sign In to Client Area</a>
+            </Button>
+          </section>
+        ) : (
+          error && (
+            <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-destructive">
+              <span>{errorText(error)}</span>
+              <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
+                Retry
+              </Button>
+            </div>
+          )
+        )}
 
         {data?.isAdmin && showAdminPanel && <AdminControlPanel />}
 

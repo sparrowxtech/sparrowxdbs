@@ -210,6 +210,7 @@ import {
   type FirewallFormat,
 } from "@/lib/advanced-features";
 import {
+  checkMasterSsoStatus,
   clearMasterSsoSession,
   ensureDeveloperConnection,
   fetchMasterSsoUser,
@@ -499,6 +500,51 @@ function Dashboard() {
         fullName: storedSession.fullName || storedSession.email.split("@")[0] || "Operator",
         admin: storedSession.role === "admin" ? "yes" : "no",
         tenantId: storedSession.tenantId,
+      });
+
+      // Revalidate local session against HttpOnly Master SSO so expired/logged-out cookies never ghost
+      void checkMasterSsoStatus().then((ssoStatus) => {
+        if (!active) return;
+        if (ssoStatus.status === "unauthenticated") {
+          clearSessionToken();
+          setCurrentUser(null);
+          setAuthSession({ role: "unauthenticated" });
+          return;
+        }
+        if (
+          ssoStatus.status === "authenticated" &&
+          ssoStatus.user.email.toLowerCase() !== storedSession.email.toLowerCase()
+        ) {
+          const ssoUser = ssoStatus.user;
+          issueSignedSessionToken({
+            id: ssoUser.id,
+            email: ssoUser.email,
+            fullName: ssoUser.fullName,
+            role: ssoUser.role,
+            tenantId: ssoUser.tenantId,
+          });
+          setCurrentUser({
+            id: ssoUser.id,
+            email: ssoUser.email,
+            password: "",
+            fullName: ssoUser.fullName,
+            admin: ssoUser.role === "admin" ? "yes" : "no",
+            tenantId: ssoUser.tenantId,
+          });
+          setAuthSession(
+            ssoUser.role === "admin"
+              ? {
+                  role: "admin",
+                  operatorName: ssoUser.fullName || "SparrowX Admin",
+                  operatorEmail: ssoUser.email,
+                }
+              : {
+                  role: "client",
+                  tenantId: ssoUser.tenantId,
+                  userEmail: ssoUser.email,
+                },
+          );
+        }
       });
 
       // Live sync `admin` column ("yes" vs "no") from `app_users` database table

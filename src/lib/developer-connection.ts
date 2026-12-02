@@ -124,28 +124,45 @@ export interface HydratedMasterSsoUser {
   tenantId: string | null;
 }
 
-/** Reads the active `.sparrowx.net` HttpOnly Master SSO session (e.g. after Google OAuth sign-in). */
-export async function fetchMasterSsoUser(): Promise<HydratedMasterSsoUser | null> {
-  if (typeof window === "undefined") return null;
+export type MasterSsoCheckResult =
+  | { status: "authenticated"; user: HydratedMasterSsoUser }
+  | { status: "unauthenticated" }
+  | { status: "error" };
+
+/**
+ * Checks the active `.sparrowx.net` HttpOnly Master SSO session and distinguishes
+ * an explicit 401 unauthenticated response from transient network/5xx errors.
+ */
+export async function checkMasterSsoStatus(): Promise<MasterSsoCheckResult> {
+  if (typeof window === "undefined") return { status: "error" };
   try {
     const res = await fetch("/api/auth/master-sso", {
       method: "GET",
       credentials: "include",
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) {
+      return { status: "unauthenticated" };
+    }
+    if (!res.ok) return { status: "error" };
     const data = (await res.json()) as {
       ok?: boolean;
       authenticated?: boolean;
       user?: HydratedMasterSsoUser;
     };
     if (data.ok && data.authenticated && data.user?.email) {
-      return data.user;
+      return { status: "authenticated", user: data.user };
     }
-    return null;
+    return { status: "unauthenticated" };
   } catch {
-    return null;
+    return { status: "error" };
   }
+}
+
+/** Reads the active `.sparrowx.net` HttpOnly Master SSO session (e.g. after Google OAuth sign-in). */
+export async function fetchMasterSsoUser(): Promise<HydratedMasterSsoUser | null> {
+  const result = await checkMasterSsoStatus();
+  return result.status === "authenticated" ? result.user : null;
 }
 
 /**

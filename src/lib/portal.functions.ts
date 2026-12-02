@@ -267,9 +267,14 @@ export const adminSetUserAdminRole = createServerFn({ method: "POST" })
 export const logout = createServerFn({ method: "POST" }).handler(async () => {
   const { deleteCookie } = await import("@tanstack/react-start/server");
   const { getAppSession } = await import("./server/session.server");
-  const { MASTER_SSO_COOKIE_NAME } = await import("./server/master-sso.server");
+  const { MASTER_SSO_COOKIE_NAME, UNIFIED_CLIENT_SESSION_COOKIE_NAME } = await import(
+    "./server/master-sso.server"
+  );
   const s = await getAppSession();
   await s.clear();
   deleteCookie(MASTER_SSO_COOKIE_NAME, { path: "/" });
+  deleteCookie(MASTER_SSO_COOKIE_NAME, { path: "/", domain: ".sparrowx.net" });
+  deleteCookie(UNIFIED_CLIENT_SESSION_COOKIE_NAME, { path: "/" });
+  deleteCookie(UNIFIED_CLIENT_SESSION_COOKIE_NAME, { path: "/", domain: ".sparrowx.net" });
   return { ok: true };
 });
