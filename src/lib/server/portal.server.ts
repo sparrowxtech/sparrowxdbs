@@ -501,9 +501,17 @@ export async function getEggDetails(nestId?: number, eggId?: number, service?: S
   let targetNest = nestId;
   let targetEgg = eggId;
   if ((!targetNest || !targetEgg) && service) {
-    const def = ptero.resolveDefaultEggForService(service);
+    let def: { nest: number; egg: number } | null = null;
+    try {
+      def = await ptero.resolveDefaultEggForServiceLive(service);
+    } catch (e) {
+      throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
+    }
     if (!def) {
-      throw new PortalError("NOT_FOUND", `Default panel egg for ${service} is not configured yet.`);
+      throw new PortalError(
+        "NOT_FOUND",
+        `No installed ${service.toUpperCase()} egg found on Pterodactyl Panel. Import the egg or set PTERO_EGG_${service.toUpperCase()}.`,
+      );
     }
     targetNest = def.nest;
     targetEgg = def.egg;
@@ -671,7 +679,7 @@ export async function deploy(
     console.error("Deploy failed, refunded", e);
     throw new PortalError(
       "UNAVAILABLE",
-      `Deployment failed and ${cost} coins were refunded (balance ${refund.balance}). ${e instanceof Error ? e.message : ""}`,
+      `Deployment failed and ${cost} coins were refunded (balance ${refund.balance}). ${ptero.formatPteroError(e)}`,
     );
   }
 }

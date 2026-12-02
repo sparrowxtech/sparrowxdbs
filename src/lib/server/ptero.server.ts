@@ -3,9 +3,39 @@ import { env, panelUrl } from "./config.server";
 import type { Plan, ServiceId } from "../services";
 import type { EggDetailsView, EggVariableView, ServerConfigView, ServerStatus } from "../portal-types";
 
+export function formatPteroError(err: unknown): string {
+  if (err instanceof PteroError) {
+    try {
+      const parsed = JSON.parse(err.body) as {
+        errors?: Array<{ code?: string; detail?: string; meta?: { source_field?: string } }>;
+      };
+      if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+        const details = parsed.errors
+          .map((item) => {
+            const detail = item.detail?.trim();
+            const field = item.meta?.source_field?.trim();
+            if (detail && field && !detail.toLowerCase().includes(field.toLowerCase())) {
+              return `${field}: ${detail}`;
+            }
+            return detail || item.code || "";
+          })
+          .filter(Boolean);
+        if (details.length > 0) {
+          return `Pterodactyl Panel [${err.status}]: ${details.join(" · ")}`;
+        }
+      }
+    } catch {
+      // non-JSON body
+    }
+    return `Pterodactyl Panel error [${err.status}]`;
+  }
+  return err instanceof Error ? err.message : "Game panel request failed";
+}
+
 export class PteroError extends Error {
   constructor(public status: number, public body: string) {
     super(`Game panel request failed [${status}]: ${body}`);
+    this.name = "PteroError";
   }
 }
 
@@ -202,10 +232,132 @@ export function resolveDefaultEggForService(service: ServiceId): { nest: number;
   return { nest: Number(m[1]), egg: Number(m[2]) };
 }
 
-function eggFor(service: ServiceId): { nest: number; egg: number } {
-  const resolved = resolveDefaultEggForService(service);
+type PteroNestWithEggs = {
+  attributes: {
+    id: number;
+    name: string;
+    relationships?: {
+      eggs?: {
+        data: Array<{
+          attributes: {
+            id: number;
+            nest: number;
+            name: string;
+            description?: string | null;
+          };
+        }>;
+      };
+    };
+  };
+};
+
+let cachedLiveEggs: { at: number; items: Array<{ nest: number; egg: number; nestName: string; eggName: string }> } | null =
+  null;
+let cachedLiveLocations: { at: number; ids: number[] } | null = null;
+const PTERO_DISCOVERY_TTL_MS = 5 * 60 * 1000;
+
+export function resetPteroDiscoveryCacheForTests(): void {
+  cachedLiveEggs = null;
+  cachedLiveLocations = null;
+}
+
+const SERVICE_EGG_PATTERNS: Record<ServiceId, RegExp[]> = {
+  fivem: [/\bfivem\b/i, /txadmin/i, /\bcfx\b/i, /\bredm\b|alt:?v/i],
+  samp: [/open\.?mp/i, /\bsa-?mp\b|san\s*andreas/i, /\bmta\b/i],
+  minecraft: [/\bpaper\b/i, /\bpurpur\b/i, /\bspigot\b/i, /vanilla.*minecraft|\bminecraft\b/i],
+  discord: [/node\.?js|discord\.?js/i, /python|discord\.?py/i, /discord|lavalink|\bbot\b/i, /generic/i],
+};
+
+async function listLiveEggsCached(): Promise<Array<{ nest: number; egg: number; nestName: string; eggName: string }>> {
+  if (cachedLiveEggs && Date.now() - cachedLiveEggs.at < PTERO_DISCOVERY_TTL_MS) {
+    return cachedLiveEggs.items;
+  }
+  const items: Array<{ nest: number; egg: number; nestName: string; eggName: string }> = [];
+  let page = 1;
+  while (page <= 10) {
+    const res = await app<{
+      data: PteroNestWithEggs[];
+      meta?: { pagination?: { current_page?: number; total_pages?: number } };
+    }>(`/nests?include=eggs&per_page=100&page=${page}`);
+    for (const n of res.data ?? []) {
+      const nestId = n.attributes.id;
+      const nestName = n.attributes.name || "";
+      for (const e of n.attributes.relationships?.eggs?.data ?? []) {
+        items.push({
+          nest: e.attributes.nest ?? nestId,
+          egg: e.attributes.id,
+          nestName,
+          eggName: e.attributes.name || "",
+        });
+      }
+    }
+    const cur = res.meta?.pagination?.current_page ?? page;
+    const total = res.meta?.pagination?.total_pages ?? 1;
+    if (cur >= total) break;
+    page += 1;
+  }
+  cachedLiveEggs = { at: Date.now(), items };
+  return items;
+}
+
+/**
+ * Resolves the default Pterodactyl nest:egg for a service:
+ * 1. Explicit env override `PTERO_EGG_<SERVICE>="nest:egg"` if configured.
+ * 2. Automatic live discovery from Pterodactyl `/api/application/nests?include=eggs`.
+ */
+export async function resolveDefaultEggForServiceLive(
+  service: ServiceId,
+): Promise<{ nest: number; egg: number } | null> {
+  const fromEnv = resolveDefaultEggForService(service);
+  if (fromEnv) return fromEnv;
+
+  const liveEggs = await listLiveEggsCached();
+  const patterns = SERVICE_EGG_PATTERNS[service];
+  for (const rx of patterns) {
+    const match = liveEggs.find((e) => rx.test(e.eggName));
+    if (match) return { nest: match.nest, egg: match.egg };
+  }
+  for (const rx of patterns) {
+    const match = liveEggs.find((e) => rx.test(`${e.nestName} ${e.eggName}`));
+    if (match) return { nest: match.nest, egg: match.egg };
+  }
+  return null;
+}
+
+/** Resolves Pterodactyl deployment location IDs from `PTERO_LOCATION_ID` or live `/locations`. */
+export async function resolveDeployLocationIds(): Promise<number[]> {
+  const configured = env("PTERO_LOCATION_ID");
+  if (configured) {
+    const parsed = configured
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (parsed.length > 0) return parsed;
+  }
+  if (cachedLiveLocations && Date.now() - cachedLiveLocations.at < PTERO_DISCOVERY_TTL_MS) {
+    return cachedLiveLocations.ids;
+  }
+  try {
+    const res = await app<{ data: Array<{ attributes: { id: number } }> }>(`/locations?per_page=50`);
+    const ids = (res.data ?? [])
+      .map((l) => Number(l.attributes?.id))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      cachedLiveLocations = { at: Date.now(), ids };
+      return ids;
+    }
+  } catch {
+    // Fall back to location 1 if locations endpoint fails
+  }
+  return [1];
+}
+
+async function eggForLive(service: ServiceId): Promise<{ nest: number; egg: number }> {
+  const resolved = await resolveDefaultEggForServiceLive(service);
   if (!resolved) {
-    throw new Error(`Game panel egg for ${service} is not configured (PTERO_EGG_${service.toUpperCase()}="nest:egg")`);
+    throw new Error(
+      `No installed ${service.toUpperCase()} egg found on Pterodactyl Panel. Import the ${service} egg in Panel or set PTERO_EGG_${service.toUpperCase()}="nest:egg".`,
+    );
   }
   return resolved;
 }
@@ -285,7 +437,7 @@ export async function createServer(input: {
 }) {
   const { nest, egg } = input.eggOverride
     ? { nest: input.eggOverride.nestId, egg: input.eggOverride.eggId }
-    : eggFor(input.service);
+    : await eggForLive(input.service);
 
   const eggInfo = await getEggDetails(nest, egg);
   const environment: Record<string, string> = {};
@@ -293,7 +445,7 @@ export async function createServer(input: {
     environment[v.envVariable] = v.defaultValue;
   }
   if (input.plan.slots) {
-    for (const k of ["MAX_PLAYERS", "MAX_CLIENTS", "SERVER_SLOTS"]) {
+    for (const k of ["MAX_PLAYERS", "MAX_CLIENTS", "SERVER_SLOTS", "MAXPLAYERS", "SV_MAXCLIENTS"]) {
       if (k in environment) environment[k] = String(input.plan.slots);
     }
   }
@@ -315,7 +467,7 @@ export async function createServer(input: {
       ? input.eggOverride.dockerImage
       : eggInfo.dockerImage;
 
-  const location = Number(env("PTERO_LOCATION_ID") ?? "1");
+  const locations = await resolveDeployLocationIds();
   const r = await app<{ attributes: { id: number; identifier: string } }>(`/servers`, {
     method: "POST",
     body: JSON.stringify({
@@ -327,7 +479,7 @@ export async function createServer(input: {
       environment,
       limits: { memory: input.plan.ramMb, swap: 0, disk: input.plan.diskGb * 1024, io: 500, cpu: Math.round(input.plan.vcpu * 100) },
       feature_limits: { databases: 1, allocations: 1, backups: 2 },
-      deploy: { locations: [location], dedicated_ip: false, port_range: [] },
+      deploy: { locations, dedicated_ip: false, port_range: [] },
       start_on_completion: true,
     }),
   });

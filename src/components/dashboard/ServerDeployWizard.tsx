@@ -83,6 +83,7 @@ export function ServerDeployWizard({
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [deployError, setDeployError] = useState<string | null>(null);
 
   const eggQueryParams = useMemo(() => {
     if (selectedEgg?.installed && selectedEgg.nestId && selectedEgg.eggId) {
@@ -113,6 +114,7 @@ export function ServerDeployWizard({
     setTouchedFields({});
     setRevealedKeys({});
     setShowAdvanced(false);
+    setDeployError(null);
   }, [open, initialPlan, selectedEgg?.id]);
 
   // Native <dialog> open/close control
@@ -236,6 +238,9 @@ export function ServerDeployWizard({
   const missingRequiredCount = requiredVars.length - requiredReadyCount;
 
   const deploy = useMutation({
+    onMutate: () => {
+      setDeployError(null);
+    },
     mutationFn: () => {
       const cleanName = serverName.trim();
       const targetNestId = selectedEgg?.installed && selectedEgg.nestId ? selectedEgg.nestId : eggDetails?.nestId;
@@ -259,6 +264,7 @@ export function ServerDeployWizard({
       });
     },
     onSuccess: async (r) => {
+      setDeployError(null);
       await refresh();
       toast.success(`${r.serverName} provisioned & starting!`, {
         description: `All custom variables synced to Pterodactyl Panel · Balance: ${r.coins} SparrowCoins.`,
@@ -268,10 +274,15 @@ export function ServerDeployWizard({
       onClose();
       document.getElementById("servers")?.scrollIntoView({ behavior: "smooth" });
     },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => {
+      const message = errorText(e);
+      setDeployError(message);
+      toast.error(message);
+    },
   });
 
   const goToStep = (next: WizardStep) => {
+    setDeployError(null);
     setStep(next);
     requestAnimationFrame(() => stepHeadingRef.current?.focus());
   };
@@ -1007,6 +1018,19 @@ export function ServerDeployWizard({
             </div>
 
             <PurchasePolicyNotice compact />
+
+            {deployError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-rose-500/45 bg-rose-500/12 px-4 py-3 text-xs text-rose-100 flex items-start gap-2.5"
+              >
+                <AlertCircle className="size-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1 min-w-0">
+                  <p className="font-semibold text-rose-200">Unable to launch server</p>
+                  <p className="leading-relaxed text-rose-100/90 break-words">{deployError}</p>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1095,7 +1119,9 @@ export function ServerDeployWizard({
                 onClick={() => deploy.mutate()}
               >
                 {deploy.isPending ? <Loader2 className="size-4 animate-spin" /> : <Rocket className="size-4" />}
-                <span>Create &amp; Launch Server ({cost} Coins)</span>
+                <span>
+                  {deploy.isPending ? "Provisioning Server…" : `Create & Launch Server (${cost} Coins)`}
+                </span>
               </Button>
             )
           )}
