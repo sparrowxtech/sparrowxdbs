@@ -1291,40 +1291,63 @@ ptero_dir = sys.argv[1]
 public_dir = os.path.join(ptero_dir, "public")
 assets_dir = os.path.join(public_dir, "assets")
 manifest_path = os.path.join(assets_dir, "manifest.json")
+views_dir = os.path.join(ptero_dir, "resources", "views")
+compiled_dir = os.path.join(ptero_dir, "storage", "framework", "views")
 changed = False
 missing_main = False
 
-blade_files = [
-    os.path.join(ptero_dir, "resources/views/templates/wrapper.blade.php"),
-    os.path.join(ptero_dir, "resources/views/templates/base/core.blade.php"),
-    os.path.join(ptero_dir, "resources/views/templates/auth/core.blade.php"),
-]
-script_re = re.compile(r'^[ \t]*<script\b[^>]*\bsrc=["\'](/assets/bundle\.[^"\'?]+)(?:\?[^"\']*)?["\'][^>]*>\s*</script>[ \t]*\r?\n?', re.M | re.I)
-for bf in blade_files:
-    if not os.path.isfile(bf):
-        continue
-    raw = open(bf, "r", encoding="utf-8", errors="ignore").read()
-    def _keep_or_strip(m):
-        nonlocal changed
-        rel = m.group(1).lstrip("/")
-        fp = os.path.join(public_dir, rel)
-        if os.path.isfile(fp) and os.path.getsize(fp) > 0:
-            return m.group(0)
-        changed = True
-        return ""
-    updated = script_re.sub(_keep_or_strip, raw)
-    if updated != raw:
-        open(bf, "w", encoding="utf-8").write(updated)
+# Match ANY <script> tag referencing /assets/bundle.*.js (relative, full URL, query string, or Blade syntax)
+script_re = re.compile(
+    r'<script\b[^>]*\bsrc=["\'][^"\']*?(/assets/bundle\.[^"\'?}\s]+)(?:[^"\']*)?["\'][^>]*>\s*</script>',
+    re.I,
+)
+
+if os.path.isdir(views_dir):
+    for root, _, files in os.walk(views_dir):
+        for fn in files:
+            if not fn.endswith(".blade.php"):
+                continue
+            bf = os.path.join(root, fn)
+            raw = open(bf, "r", encoding="utf-8", errors="ignore").read()
+            def _keep_or_strip(m):
+                nonlocal changed
+                rel = m.group(1).lstrip("/")
+                fp = os.path.join(public_dir, rel)
+                if os.path.isfile(fp) and os.path.getsize(fp) > 0:
+                    return m.group(0)
+                changed = True
+                return ""
+            updated = script_re.sub(_keep_or_strip, raw)
+            if updated != raw:
+                open(bf, "w", encoding="utf-8").write(updated)
+
+# Also detect stale compiled Blade views referencing missing bundle.*.js files
+if os.path.isdir(compiled_dir):
+    for fn in os.listdir(compiled_dir):
+        if not fn.endswith(".php"):
+            continue
+        cf = os.path.join(compiled_dir, fn)
+        raw = open(cf, "r", encoding="utf-8", errors="ignore").read()
+        for m in script_re.finditer(raw):
+            rel = m.group(1).lstrip("/")
+            fp = os.path.join(public_dir, rel)
+            if not (os.path.isfile(fp) and os.path.getsize(fp) > 0):
+                changed = True
+                break
 
 if os.path.isfile(manifest_path):
     try:
         manifest = json.load(open(manifest_path, "r", encoding="utf-8"))
-        main_entry = manifest.get("main.js")
-        main_src = main_entry.get("src") if isinstance(main_entry, dict) else (main_entry if isinstance(main_entry, str) else "")
-        main_rel = main_src.split("?", 1)[0].lstrip("/") if main_src else ""
-        main_abs = os.path.join(public_dir, main_rel) if main_rel else ""
-        if not main_abs or not os.path.isfile(main_abs) or os.path.getsize(main_abs) == 0:
-            missing_main = True
+        for key in ("main.js", "dashboard.js", "auth.js", "server.js"):
+            entry = manifest.get(key)
+            if entry is None and key != "main.js":
+                continue
+            src = entry.get("src") if isinstance(entry, dict) else (entry if isinstance(entry, str) else "")
+            rel = src.split("?", 1)[0].lstrip("/") if src else ""
+            abs_p = os.path.join(public_dir, rel) if rel else ""
+            if not abs_p or not os.path.isfile(abs_p) or os.path.getsize(abs_p) == 0:
+                missing_main = True
+                break
     except Exception:
         missing_main = True
 else:
@@ -1375,17 +1398,20 @@ with open(manifest_path, "w", encoding="utf-8") as fh:
 PY
       log_warn "Repaired Pterodactyl manifest.json to point at newest valid bundle in public/assets/"
     fi
+    rm -f "${ptero_dir}/storage/framework/views/"*.php 2>/dev/null || true
     id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/public" "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
     chmod -R a+rX "${ptero_dir}/public" 2>/dev/null || true
     if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
-      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
-      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan view:clear >/dev/null 2>&1 || "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan cache:clear >/dev/null 2>&1 || "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
     fi
   elif [ "${asset_state}" = "STRIPPED_DEAD_TAG" ]; then
     log_warn "Removed stale missing /assets/bundle.*.js tag from Pterodactyl Blade templates & cleared view cache"
+    rm -f "${ptero_dir}/storage/framework/views/"*.php 2>/dev/null || true
+    id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}/storage/framework/views" 2>/dev/null || true
     if [ -n "${php_bin}" ] && [ -f "${ptero_dir}/artisan" ]; then
-      (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
-      (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan view:clear >/dev/null 2>&1 || "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
+      (cd "${ptero_dir}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan cache:clear >/dev/null 2>&1 || "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
     fi
   fi
 

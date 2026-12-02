@@ -82,6 +82,44 @@ inject_clean_midnight_css "${PTERO_DIR}/resources/views/templates/wrapper.blade.
 # auth/core.blade.php extends wrapper.blade.php (no </head> of its own) — only strip legacy blocks
 strip_legacy_only "${PTERO_DIR}/resources/views/templates/auth/core.blade.php"
 
+# 2b. Strip any stale missing /assets/bundle.*.js <script> tags across ALL Blade templates & compiled views
+python3 - "${PTERO_DIR}" <<'PY' || true
+import os, re, sys
+
+ptero_dir = sys.argv[1]
+public_dir = os.path.join(ptero_dir, "public")
+views_dir = os.path.join(ptero_dir, "resources", "views")
+script_re = re.compile(
+    r'<script\b[^>]*\bsrc=["\'][^"\']*?(/assets/bundle\.[^"\'?}\s]+)(?:[^"\']*)?["\'][^>]*>\s*</script>',
+    re.I,
+)
+stripped_any = False
+
+if os.path.isdir(views_dir):
+    for root, _, files in os.walk(views_dir):
+        for fn in files:
+            if not fn.endswith(".blade.php"):
+                continue
+            fp = os.path.join(root, fn)
+            raw = open(fp, "r", encoding="utf-8", errors="ignore").read()
+            def _keep_or_strip(m):
+                nonlocal stripped_any
+                rel = m.group(1).lstrip("/")
+                target = os.path.join(public_dir, rel)
+                if os.path.isfile(target) and os.path.getsize(target) > 0:
+                    return m.group(0)
+                stripped_any = True
+                return ""
+            updated = script_re.sub(_keep_or_strip, raw)
+            if updated != raw:
+                open(fp, "w", encoding="utf-8").write(updated)
+
+if stripped_any:
+    print("[ok] Stripped stale missing /assets/bundle.*.js script tag(s) from Pterodactyl Blade views")
+PY
+rm -f "${PTERO_DIR}/storage/framework/views/"*.php 2>/dev/null || true
+chown -R www-data:www-data "${PTERO_DIR}/storage/framework/views" 2>/dev/null || true
+
 # 3. Download curated Pelican/Pterodactyl Egg JSONs for all SparrowX Game & Bot categories
 mkdir -p "${EGG_CACHE_DIR}"
 declare -A EGG_URLS=(
