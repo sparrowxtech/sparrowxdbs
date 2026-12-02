@@ -434,7 +434,10 @@ export function SparrowxShieldEngine({
             setBypassedWafOnboarding(true);
             setViewStage("dashboard");
           }}
-          onOpenDashboard={openWorkbenchOrOnboarding}
+          onOpenDashboard={() => {
+            setBypassedWafOnboarding(true);
+            setViewStage("dashboard");
+          }}
           onBackToLanding={() => {
             if (onOpenClientArea) {
               onOpenClientArea();

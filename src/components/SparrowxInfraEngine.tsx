@@ -394,11 +394,12 @@ export function SparrowxInfraEngine() {
     }
   }, []);
 
-  const openWorkloadPlans = (target: "vps" | "vds" | "bare-metal") => {
-    setSelectedIsolation(target);
-    setCategory(target);
-    if (target === "vps" || target === "vds") {
-      setRyzenTab(target);
+  const openWorkloadPlans = (target: InfraCategory) => {
+    const resolved: "vps" | "vds" | "bare-metal" = target === "dedicated" ? "bare-metal" : target;
+    setSelectedIsolation(resolved);
+    setCategory(resolved);
+    if (resolved === "vps" || resolved === "vds") {
+      setRyzenTab(resolved);
     }
     setTimeout(() => {
       document.getElementById("workload-plans-panel")?.scrollIntoView({ behavior: "smooth" });

@@ -80,7 +80,7 @@ services:
       - "127.0.0.1:${PGRST_HOST_PORT:-3001}:3000"
     environment:
       PGRST_DB_URI: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@sparrowx-pgbouncer:6543/${POSTGRES_DB:-sparrowbase}
-      PGRST_DB_SCHEMA: ${PGRST_DB_SCHEMA:-public,auth,storage}
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public}
       PGRST_DB_ANON_ROLE: ${PGRST_DB_ANON_ROLE:-anon}
       PGRST_JWT_SECRET: ${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}
       PGRST_OPENAPI_SERVER_PROXY_URI: https://${DOMAIN_API:-api.sparrowx.net}
@@ -96,7 +96,7 @@ services:
     image: redis:7-alpine
     container_name: sparrowx_threat_cache
     restart: always
-    command: redis-server --appendonly yes --requirepass ${SPARROWX_REDIS_SECRET:-secret_redis_pass_123}
+    command: redis-server --appendonly yes --requirepass ${SPARROWX_REDIS_SECRET:?SPARROWX_REDIS_SECRET must be set in .env}
     volumes:
       - sparrowx_redis_data:/data
     networks:
@@ -129,6 +129,12 @@ services:
       - POSTGREST_HOST=sparrowx-postgrest
       - POSTGREST_PORT=3000
       - POSTGREST_INTERNAL_URL=http://sparrowx-postgrest:3000
+      - POSTGRES_HOST=sparrowx-postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      - POSTGRES_DB=${POSTGRES_DB:-sparrowbase}
+      - PG_HOST_PORT=${PG_HOST_PORT:-5432}
       - DOMAIN_STUDIO=${DOMAIN_STUDIO:-db.sparrowx.net}
       - DOMAIN_API=${DOMAIN_API:-api.sparrowx.net}
       - DOMAIN_SEC=${DOMAIN_SEC:-sec.sparrowx.net}

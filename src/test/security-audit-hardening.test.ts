@@ -327,5 +327,35 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
       const content = read(file);
       expect(content).not.toMatch(/^\s*ufw allow 3306\/tcp/m);
     }
+
+    // 6. Hard-scan regression guards: no unverified unified-cookie auth bypass in portal.server.ts,
+    //    no hardcoded Redis/NetSec secrets, PostgREST v12 PGRST_DB_SCHEMAS, Dockerfile drizzle+worker, /shield-check route
+    const portalSrv = read("src/lib/server/portal.server.ts");
+    expect(portalSrv).not.toContain("UNIFIED_CLIENT_SESSION_COOKIE_NAME");
+
+    const dockerfile = read("Dockerfile");
+    expect(dockerfile).toContain("COPY --from=builder /app/drizzle ./drizzle");
+    expect(dockerfile).toContain("AS worker");
+    expect(read("docker-compose.prod.yml")).toContain("target: worker");
+
+    for (const composeFile of ["docker-compose.standalone.yml", "docker-compose.sparrowx.yml"]) {
+      const content = read(composeFile);
+      expect(content).not.toContain("secret_redis_pass_123");
+      expect(content).toContain("PGRST_DB_SCHEMAS:");
+      expect(content).not.toContain("PGRST_DB_SCHEMA:");
+    }
+
+    expect(nodeSrv).toContain('"/shield-check"');
+
+    const initSql = read("init-scripts/01-init-schema.sql");
+    expect(initSql).toContain("CREATE TABLE IF NOT EXISTS public.clients");
+    expect(initSql).toContain("CREATE TABLE IF NOT EXISTS public.sbs_users");
+    expect(initSql).toContain("REVOKE ALL ON public.contact_inquiries FROM web_anon");
+
+    for (const script of ["update.sh", "ovh/update.sh", "public/update.sh", "fix.sh", "ovh/fix.sh", "public/fix.sh", "deploy/doctor-fix.sh", "setup.sh"]) {
+      const content = read(script);
+      expect(content).not.toContain('pg_pass="${pg_pass:-sparrowx_ovh_secret_2026}"');
+      expect(content).not.toContain("sparrowx_netsec_jwt_secret_2026_32c");
+    }
   });
 });

@@ -6,7 +6,6 @@ import * as ptero from "./ptero.server";
 import {
   BOOTSTRAP_PRIMARY_ADMIN_EMAIL,
   MASTER_SSO_COOKIE_NAME,
-  UNIFIED_CLIENT_SESSION_COOKIE_NAME,
   extractCookieValue,
   listAppointedAdminEmailsInDb,
   setUserAdminRoleInDb,
@@ -44,7 +43,7 @@ export async function isEffectiveGameAdmin(email: string | null | undefined): Pr
   if (!email) return false;
   if (isGameAdminEmail(email)) return true;
   const clean = email.trim().toLowerCase();
-  const appointed = await listAppointedAdminEmailsInDb().catch(() => []);
+  const appointed = await listAppointedAdminEmailsInDb().catch((): string[] => []);
   return appointed.includes(clean);
 }
 
@@ -84,39 +83,6 @@ async function readAuthenticatedGoogleUser(): Promise<MasterSsoClaims | null> {
     if (rawCookie) {
       const verified = await verifyMasterSsoToken(rawCookie);
       if (verified) return verified;
-    }
-
-    const unifiedRaw =
-      getCookie(UNIFIED_CLIENT_SESSION_COOKIE_NAME) ||
-      extractCookieValue(cookieHeader, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
-    if (unifiedRaw) {
-      const parts = unifiedRaw.split(".");
-      if (parts.length === 3 && parts[1]) {
-        const decoded = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8")) as {
-          sub?: string;
-          email?: string;
-          fullName?: string;
-          role?: "admin" | "client";
-          tenantId?: string | null;
-          expiresAt?: number;
-        };
-        if (
-          decoded.sub &&
-          decoded.email &&
-          typeof decoded.expiresAt === "number" &&
-          decoded.expiresAt > Date.now()
-        ) {
-          return {
-            sub: decoded.sub,
-            email: decoded.email.trim().toLowerCase(),
-            fullName: decoded.fullName || decoded.email.split("@")[0] || "Player",
-            role: decoded.role === "admin" ? "admin" : "client",
-            tenantId: decoded.tenantId ?? null,
-            iat: Math.floor(Date.now() / 1000),
-            exp: Math.floor(decoded.expiresAt / 1000),
-          };
-        }
-      }
     }
     return null;
   } catch {
@@ -567,29 +533,29 @@ export async function getServerConfig(serverId: number) {
 
 export async function updateServerConfig(input: {
   serverId: number;
-  name?: string;
-  description?: string;
-  targetNestId?: number;
-  targetEggId?: number;
-  dockerImage?: string;
-  environment?: Record<string, string>;
-  reinstallAfter?: boolean;
-  restartAfter?: boolean;
+  name?: string | undefined;
+  description?: string | undefined;
+  targetNestId?: number | undefined;
+  targetEggId?: number | undefined;
+  dockerImage?: string | undefined;
+  environment?: Record<string, string> | undefined;
+  reinstallAfter?: boolean | undefined;
+  restartAfter?: boolean | undefined;
 }) {
   const { server } = await requireOwnedServer(input.serverId);
   try {
     if (typeof input.name === "string" && input.name.trim().length > 0) {
       await ptero.updateServerDetails(input.serverId, {
         name: input.name.trim(),
-        description: input.description,
+        ...(input.description !== undefined ? { description: input.description } : {}),
       });
     }
 
     const updated = await ptero.updateServerStartupConfig(input.serverId, {
-      targetNestId: input.targetNestId,
-      targetEggId: input.targetEggId,
-      dockerImage: input.dockerImage,
-      environment: input.environment,
+      ...(input.targetNestId !== undefined ? { targetNestId: input.targetNestId } : {}),
+      ...(input.targetEggId !== undefined ? { targetEggId: input.targetEggId } : {}),
+      ...(input.dockerImage !== undefined ? { dockerImage: input.dockerImage } : {}),
+      ...(input.environment !== undefined ? { environment: input.environment } : {}),
     });
 
     if (input.reinstallAfter) {
@@ -620,8 +586,8 @@ export async function deploy(
   eggOverride?: {
     nestId: number;
     eggId: number;
-    dockerImage?: string;
-    environment?: Record<string, string>;
+    dockerImage?: string | undefined;
+    environment?: Record<string, string> | undefined;
   },
 ) {
   const found = findPlan(planId);
@@ -650,12 +616,20 @@ export async function deploy(
   }
 
   try {
+    const cleanEggOverride = eggOverride
+      ? {
+          nestId: eggOverride.nestId,
+          eggId: eggOverride.eggId,
+          ...(eggOverride.dockerImage !== undefined ? { dockerImage: eggOverride.dockerImage } : {}),
+          ...(eggOverride.environment !== undefined ? { environment: eggOverride.environment } : {}),
+        }
+      : undefined;
     const srv = await ptero.createServer({
       userId: client.ptero_user_id,
       name,
       service: service.id,
       plan,
-      ...(eggOverride ? { eggOverride } : {}),
+      ...(cleanEggOverride ? { eggOverride: cleanEggOverride } : {}),
     });
     await db.insertSubscription({
       client_id: client.id,
@@ -1011,7 +985,7 @@ export async function adminAdjustClientCoins(input: {
   clientId: string;
   mode: "add" | "deduct" | "set";
   amount: number;
-  note?: string;
+  note?: string | undefined;
 }) {
   const admin = await requireGameAdmin();
   if (!integrations().database) {
@@ -1058,17 +1032,17 @@ export async function adminAdjustClientCoins(input: {
 
 export async function adminUpdateUserSubscription(input: {
   subscriptionId: string;
-  status?: Subscription["status"];
-  extendDays?: number;
-  expiresAt?: string;
-  planId?: string;
-  customPlanName?: string;
-  customPriceCoins?: number;
-  customRamMb?: number;
-  customCpuPercent?: number;
-  customDiskGb?: number;
-  syncPanelLimits?: boolean;
-  syncPanelStatus?: boolean;
+  status?: Subscription["status"] | undefined;
+  extendDays?: number | undefined;
+  expiresAt?: string | undefined;
+  planId?: string | undefined;
+  customPlanName?: string | undefined;
+  customPriceCoins?: number | undefined;
+  customRamMb?: number | undefined;
+  customCpuPercent?: number | undefined;
+  customDiskGb?: number | undefined;
+  syncPanelLimits?: boolean | undefined;
+  syncPanelStatus?: boolean | undefined;
 }) {
   await requireGameAdmin();
   if (!integrations().database) {
@@ -1190,9 +1164,9 @@ export async function adminGrantSubscription(input: {
   clientId: string;
   planId: string;
   days: number;
-  customPlanName?: string;
-  customPriceCoins?: number;
-  pteroServerId?: number | null;
+  customPlanName?: string | undefined;
+  customPriceCoins?: number | undefined;
+  pteroServerId?: number | null | undefined;
 }) {
   await requireGameAdmin();
   if (!integrations().database) {

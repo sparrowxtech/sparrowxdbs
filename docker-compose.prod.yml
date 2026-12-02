@@ -96,6 +96,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: worker
     container_name: sparrowx-deploy-worker
     restart: unless-stopped
     command: ["npx", "tsx", "worker/deploy-worker.ts"]

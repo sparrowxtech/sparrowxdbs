@@ -156,8 +156,8 @@ export function OAuthSignInButtons({
           : "space-y-2.5 w-full"
       } ${className}`}
     >
-      <GoogleSignInButton nextPath={nextPath} label={googleLabel} className={btnCompactClass} />
-      <GitHubSignInButton nextPath={nextPath} label={githubLabel} className={btnCompactClass} />
+      <GoogleSignInButton {...(nextPath !== undefined ? { nextPath } : {})} label={googleLabel} className={btnCompactClass} />
+      <GitHubSignInButton {...(nextPath !== undefined ? { nextPath } : {})} label={githubLabel} className={btnCompactClass} />
     </div>
   );
 }

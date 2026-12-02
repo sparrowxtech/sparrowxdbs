@@ -249,4 +249,181 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO web_anon;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon;
 
+-- 16. Public Contact Inquiries (insert-only for anonymous PostgREST role; never readable anonymously)
+CREATE TABLE IF NOT EXISTS public.contact_inquiries (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  company TEXT NOT NULL DEFAULT '',
+  service TEXT NOT NULL DEFAULT 'General / Platform',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_contact_inquiries_created_at ON public.contact_inquiries (created_at DESC);
+REVOKE ALL ON public.contact_inquiries FROM web_anon;
+REVOKE ALL ON public.contact_inquiries FROM anon;
+GRANT INSERT ON public.contact_inquiries TO web_anon;
+GRANT INSERT ON public.contact_inquiries TO anon;
+
+-- 17. SparrowX Game Hosting Portal (/game & /game/dashboard)
+CREATE TABLE IF NOT EXISTS public.clients (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  discord_id          TEXT NOT NULL UNIQUE,
+  discord_username    TEXT NOT NULL,
+  discord_avatar      TEXT,
+  email               TEXT,
+  ptero_user_id       INTEGER UNIQUE,
+  ptero_username      TEXT,
+  ptero_password_enc  TEXT,
+  coins               INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id        UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  ptero_server_id  INTEGER,
+  service_type     TEXT NOT NULL CHECK (service_type IN ('fivem','samp','minecraft','discord')),
+  plan_name        TEXT NOT NULL,
+  price_coins      INTEGER NOT NULL CHECK (price_coins >= 0),
+  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','cancelled')),
+  expires_at       TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS subscriptions_client_idx ON public.subscriptions(client_id);
+CREATE INDEX IF NOT EXISTS subscriptions_expiry_idx ON public.subscriptions(expires_at) WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS public.coin_transactions (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id    UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  amount       INTEGER NOT NULL,
+  type         TEXT NOT NULL CHECK (type IN ('topup','promo','purchase','refund','bonus')),
+  description  TEXT NOT NULL,
+  reference    TEXT UNIQUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS coin_tx_client_idx ON public.coin_transactions(client_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.promo_codes (
+  code        TEXT PRIMARY KEY,
+  coins       INTEGER NOT NULL CHECK (coins > 0),
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION public.spend_coins(p_client_id UUID, p_amount INTEGER, p_description TEXT)
+RETURNS INTEGER LANGUAGE plpgsql AS $$
+DECLARE new_balance INTEGER;
+BEGIN
+  IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  UPDATE public.clients SET coins = coins - p_amount
+   WHERE id = p_client_id AND coins >= p_amount
+   RETURNING coins INTO new_balance;
+  IF new_balance IS NULL THEN RAISE EXCEPTION 'insufficient_coins'; END IF;
+  INSERT INTO public.coin_transactions (client_id, amount, type, description)
+  VALUES (p_client_id, -p_amount, 'purchase', p_description);
+  RETURN new_balance;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.credit_coins(
+  p_client_id UUID, p_amount INTEGER, p_type TEXT, p_description TEXT, p_reference TEXT
+) RETURNS TABLE (balance INTEGER, applied BOOLEAN) LANGUAGE plpgsql AS $$
+DECLARE inserted BOOLEAN := FALSE;
+BEGIN
+  IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  INSERT INTO public.coin_transactions (client_id, amount, type, description, reference)
+  VALUES (p_client_id, p_amount, p_type, p_description, p_reference)
+  ON CONFLICT (reference) DO NOTHING
+  RETURNING TRUE INTO inserted;
+  IF COALESCE(inserted, FALSE) THEN
+    UPDATE public.clients SET coins = coins + p_amount WHERE id = p_client_id;
+  END IF;
+  RETURN QUERY SELECT c.coins, COALESCE(inserted, FALSE) FROM public.clients c WHERE c.id = p_client_id;
+END $$;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sparrowx_service') THEN
+    CREATE ROLE sparrowx_service NOLOGIN;
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA public TO sparrowx_service;
+GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO sparrowx_service;
+GRANT SELECT ON public.promo_codes TO sparrowx_service;
+GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO sparrowx_service;
+GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
+GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO web_anon;
+GRANT SELECT ON public.promo_codes TO web_anon;
+GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO web_anon;
+GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO web_anon;
+
+-- 18. NetSec DDoS Control Panel (netsec.sparrowx.net) tables
+CREATE TABLE IF NOT EXISTS public.sbs_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_sign_in_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_sbs_users_email ON public.sbs_users (LOWER(email));
+
+CREATE TABLE IF NOT EXISTS public.user_profiles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE,
+  password_hash TEXT,
+  master_user_id TEXT,
+  tenant_id TEXT,
+  api_key TEXT UNIQUE NOT NULL,
+  agent_id TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  status TEXT NOT NULL DEFAULT 'approved',
+  tunnel_status TEXT DEFAULT 'inactive',
+  client_ip TEXT,
+  tunnel_created_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_user_profiles_email ON public.user_profiles (LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_user_profiles_agent_id ON public.user_profiles (agent_id);
+
+CREATE TABLE IF NOT EXISTS public.threat_radar (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ip TEXT NOT NULL,
+  score INTEGER DEFAULT 0,
+  reason TEXT DEFAULT '',
+  country TEXT DEFAULT '',
+  abuseipdb_score INTEGER DEFAULT 0,
+  action TEXT DEFAULT 'watched',
+  target_ip TEXT,
+  target_agent_id TEXT,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_threat_radar_ip ON public.threat_radar (ip);
+CREATE INDEX IF NOT EXISTS idx_threat_radar_detected_at ON public.threat_radar (detected_at DESC);
+
+-- 19. Unified Email Verification
+ALTER TABLE public.app_users
+  ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ DEFAULT NULL;
+
+CREATE TABLE IF NOT EXISTS public.email_verification_codes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT DEFAULT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ DEFAULT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_email_verif_email_created ON public.email_verification_codes (LOWER(email), created_at DESC);
+REVOKE ALL ON public.email_verification_codes FROM web_anon;
+REVOKE ALL ON public.email_verification_codes FROM anon;
+
 COMMIT;
+
+NOTIFY pgrst, 'reload schema';

@@ -204,9 +204,11 @@ export function DeployPlans({
           service={service}
           profile={activeProfile}
           initialPlan={wizardPlan}
-          selectedEgg={selectedEgg}
+          selectedEgg={selectedEgg ?? null}
           onNeedCoins={onNeedCoins}
-          onDeployed={() => onClearEgg?.()}
+          onDeployed={() => {
+            onClearEgg?.();
+          }}
         />
       )}
     </section>

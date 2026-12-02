@@ -51,7 +51,7 @@ export function AiDeployWizard({
 }: AiDeployWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [sourceType, setSourceType] = useState<"template" | "github">("template");
-  const [templateId, setTemplateId] = useState(initialTemplateId || AI_TEMPLATES[0].id);
+  const [templateId, setTemplateId] = useState(initialTemplateId || AI_TEMPLATES[0]?.id || "tpl-n8n-pro");
   const [gitRepoUrl, setGitRepoUrl] = useState("");
   const [gitBranch, setGitBranch] = useState("main");
   const [planId, setPlanId] = useState<AiComputePlan["id"]>(initialPlanId || "growth");

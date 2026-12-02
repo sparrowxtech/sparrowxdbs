@@ -204,10 +204,11 @@ export function UpiAutoPayModal({
         .then((r) => r.json())
         .then((json: { ok?: boolean; order?: UpiCheckoutOrder }) => {
           if (json.ok && json.order && json.order.status === "PAID") {
-            const normalized = {
+            const resolvedUtr = json.order.utr || json.order.verifiedRef;
+            const normalized: UpiCheckoutOrder = {
               ...json.order,
               exactAmountInr: json.order.exactAmountInr || json.order.exactAmount || `${amountInr}.00`,
-              utr: json.order.utr || json.order.verifiedRef,
+              ...(resolvedUtr ? { utr: resolvedUtr } : {}),
             };
             setOrder(normalized);
             onPaymentConfirmed?.(normalized);
@@ -251,10 +252,11 @@ export function UpiAutoPayModal({
         order?: UpiCheckoutOrder;
       };
       if (json.ok && json.verified && json.order) {
-        const normalized = {
+        const resolvedUtr = json.order.utr || json.order.verifiedRef;
+        const normalized: UpiCheckoutOrder = {
           ...json.order,
           exactAmountInr: json.order.exactAmountInr || json.order.exactAmount || `${amountInr}.00`,
-          utr: json.order.utr || json.order.verifiedRef,
+          ...(resolvedUtr ? { utr: resolvedUtr } : {}),
         };
         setOrder(normalized);
         onPaymentConfirmed?.(normalized);

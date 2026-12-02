@@ -150,9 +150,9 @@ function createMaterialMapsFromImage(img: HTMLImageElement): {
   const rd = roughImg.data;
 
   for (let i = 0; i < d.length; i += 4) {
-    const r = d[i];
-    const g = d[i + 1];
-    const b = d[i + 2];
+    const r = d[i] ?? 0;
+    const g = d[i + 1] ?? 0;
+    const b = d[i + 2] ?? 0;
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
 
@@ -450,14 +450,16 @@ export function Real3DProcessorChip({
 
         // Compute planar UVs for the extruded IHS top face so the real photo aligns cleanly
         const pos = ihsGeo.attributes.position;
-        const uvs = new Float32Array(pos.count * 2);
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
-          const y = pos.getY(i);
-          uvs[i * 2] = (x + cfg.width / 2) / cfg.width;
-          uvs[i * 2 + 1] = (y + cfg.height / 2) / cfg.height;
+        if (pos) {
+          const uvs = new Float32Array(pos.count * 2);
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const y = pos.getY(i);
+            uvs[i * 2] = (x + cfg.width / 2) / cfg.width;
+            uvs[i * 2 + 1] = (y + cfg.height / 2) / cfg.height;
+          }
+          ihsGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
         }
-        ihsGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
 
         const ihsSideMat = new THREE.MeshStandardMaterial({
           color: 0xcbd2d9,

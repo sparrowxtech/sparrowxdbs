@@ -127,7 +127,7 @@ export type PlanTier =
   | "Starter"
   | "Growth"
   | "Enterprise";
-export type TenantStatus = "Active" | "Trial" | "Lockdown";
+export type TenantStatus = "Active" | "Trial" | "Lockdown" | "Suspended";
 
 export type ClientTenant = {
   id: string;

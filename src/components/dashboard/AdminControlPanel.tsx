@@ -213,7 +213,7 @@ export function AdminControlPanel() {
   });
 
   const updateSubMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof adminUpdateSubscription>[0]["data"]) =>
+    mutationFn: (payload: NonNullable<Parameters<typeof adminUpdateSubscription>[0]>["data"]) =>
       adminUpdateSubscription({ data: payload }),
     onSuccess: async (res) => {
       await invalidateAdmin();

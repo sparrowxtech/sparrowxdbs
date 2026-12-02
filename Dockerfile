@@ -28,7 +28,24 @@ ENV GOTRUE_SITE_URL="https://db.sparrowx.net"
 RUN npm run build
 
 # ============================================================================
-# Production Runtime Image
+# Deploy Worker Runtime Image (for docker-compose.prod.yml target: worker)
+# ============================================================================
+FROM node:22-alpine AS worker
+
+WORKDIR /app
+ENV NODE_ENV="production"
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/worker ./worker
+COPY --from=builder /app/src ./src
+COPY --from=builder /app/drizzle ./drizzle
+
+CMD ["npx", "tsx", "worker/deploy-worker.ts"]
+
+# ============================================================================
+# Production Runtime Image (default build target)
 # ============================================================================
 FROM node:22-alpine AS runner
 
@@ -51,6 +68,7 @@ RUN mkdir -p /app/data /app/src/lib
 COPY --from=builder /app/.output ./.output
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/ovh ./ovh
+COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/src/lib/migrated-seed.json ./src/lib/migrated-seed.json
 
 EXPOSE 3000

@@ -995,7 +995,7 @@ const server = createServer(async (req, res) => {
       // 2. Wrong / typoed path auto-correction respecting active subdomain
       const validPaths = new Set([
         "/", "/db", "/infra", "/infra/dashboard", "/infra/configure", "/game", "/game/dashboard", "/game/panel-launch",
-        "/shield", "/drop", "/keys", "/gateway", "/docs", "/docs/errors",
+        "/shield", "/shield-check", "/drop", "/keys", "/gateway", "/docs", "/docs/errors",
         "/docs/db", "/docs/infra", "/docs/shield", "/docs/game", "/docs/drop", "/docs/keys", "/docs/api",
         "/errors", "/story", "/terms", "/refund", "/security", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/ai", "/agents", "/dpdp", "/f",
       ]);
@@ -1018,9 +1018,11 @@ const server = createServer(async (req, res) => {
           : (isGameWebHost || isGameDashHost) ? "/docs/game" : isDropHost ? "/docs/drop"
           : isKeysHost ? "/docs/keys" : isApiHost ? "/docs/api" : "/docs";
         const activeDash = isInfraHost ? "/infra/dashboard" : (isGameWebHost || isGameDashHost) ? "/game/dashboard"
+          : isDeployHost ? "/deploy" : isAiHost ? "/ai" : isAgentsHost ? "/agents" : isDpdpHost ? "/dpdp"
           : isDbHost ? "/db" : isShieldHost ? "/shield" : isDropHost ? "/drop"
           : isKeysHost ? "/keys" : isApiHost ? "/gateway" : "/";
         const activeHome = isGameDashHost ? "/game/dashboard" : isGameWebHost ? "/game" : isInfraHost ? "/infra"
+          : isDeployHost ? "/deploy" : isAiHost ? "/ai" : isAgentsHost ? "/agents" : isDpdpHost ? "/dpdp"
           : isDbHost ? "/db" : isShieldHost ? "/shield" : isDropHost ? "/drop"
           : isKeysHost ? "/keys" : isApiHost ? "/gateway" : "/";
 
@@ -1048,7 +1050,7 @@ const server = createServer(async (req, res) => {
         } else if (activeHome !== "/" && (last.includes("err") || lev(last, "errors") <= 2)) {
           fixedPath = "/docs/errors";
         } else if (segs.length >= 2) {
-          const roots = ["infra", "game", "db", "shield", "drop", "keys", "gateway"];
+          const roots = ["infra", "game", "db", "shield", "drop", "keys", "gateway", "deploy", "ai", "agents", "dpdp"];
           let bestRoot = null, bestD = 3;
           for (const r of roots) { const d = lev(first, r); if (d < bestD) { bestD = d; bestRoot = r; } }
           if (bestRoot === "infra" && isDashLike) fixedPath = "/infra/dashboard";
@@ -1062,6 +1064,7 @@ const server = createServer(async (req, res) => {
             "/db": "/db", "/database": "/db", "/studio": "/db", "/postgres": "/db",
             "/infra": "/infra", "/cloud": "/infra", "/vps": "/infra", "/infra-dashboard": "/infra/dashboard", "/hpanel": "/infra/dashboard",
             "/shield": "/shield", "/sec": "/shield", "/security": "/security", "/waf": "/shield", "/soc": "/shield",
+            "/deploy": "/deploy", "/paas": "/deploy", "/ai": "/ai", "/agents": "/agents", "/dpdp": "/dpdp", "/dpd": "/dpdp",
             "/terms": "/terms", "/term": "/terms", "/tos": "/terms", "/refund": "/refund", "/refunds": "/refund",
             "/game": "/game", "/games": "/game", "/game-dashboard": "/game/dashboard", "/ptero": "/game/panel-launch",
             "/drop": "/drop", "/file": "/drop", "/files": "/drop", "/vault": "/drop",

@@ -427,8 +427,8 @@ export function SparrowxAiPlatform() {
 
             {section === "new" ? (
               <AiDeployWizard
-                initialTemplateId={wizardTemplateId}
-                initialPlanId={wizardPlanId}
+                {...(wizardTemplateId !== undefined ? { initialTemplateId: wizardTemplateId } : {})}
+                {...(wizardPlanId !== undefined ? { initialPlanId: wizardPlanId } : {})}
                 userEmail={userEmail}
                 onCancel={() => setSection("overview")}
                 onDeployed={(created) => {

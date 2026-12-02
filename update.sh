@@ -712,7 +712,10 @@ ensure_netsec_dashboard_running() {
     pg_pass="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' | tr -d "\"'\r" || true)"
   fi
   pg_user="${pg_user:-sparrowx}"
-  pg_pass="${pg_pass:-sparrowx_ovh_secret_2026}"
+  if [ -z "${pg_pass}" ]; then
+    pg_pass="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    upsert_env_kv_file "${install_env}" "POSTGRES_PASSWORD" "${pg_pass}"
+  fi
   pg_db="${pg_db:-sparrowx_db}"
   pg_host_port="${pg_host_port:-5432}"
 
@@ -749,7 +752,7 @@ ensure_netsec_dashboard_running() {
   local pg_url="postgresql://${pg_user}:${pg_pass_enc}@${pg_host}:${pg_port}/${pg_db}"
 
   if [ -z "${ns_jwt}" ]; then
-    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || echo 'sparrowx_netsec_jwt_secret_2026_32c')}"
+    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
   fi
   local ns_sso_secret="${SPARROWX_MASTER_SSO_SECRET:-${spx_jwt:-${ns_jwt}}}"
   if [ -z "${ns_guard}" ]; then

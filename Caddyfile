@@ -34,9 +34,9 @@ https://db.sparrowx.net {
 }
 
 # ------------------------------------------------------------------------------
-# 2. Security Platform: sec.sparrowx.net
+# 2. Security & Ecosystem Platform Subdomains -> SparrowX App Engine
 # ------------------------------------------------------------------------------
-https://sec.sparrowx.net {
+https://sec.sparrowx.net, https://infra.sparrowx.net, https://game.sparrowx.net, https://ai.sparrowx.net, https://deploy.sparrowx.net, https://dpdp.sparrowx.net, https://file.sparrowx.net, https://password.sparrowx.net {
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"

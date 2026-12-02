@@ -696,18 +696,26 @@ ensure_netsec_dashboard_running() {
 
   local install_env="${INSTALL_DIR:-/opt/sparrowxdbs}/.env"
   local pg_user="${POSTGRES_USER:-}" pg_pass="${POSTGRES_PASSWORD:-}" pg_db="${POSTGRES_DB:-}" pg_host_port="${PG_HOST_PORT:-}" spx_jwt="${SPARROWX_JWT_SECRET:-}" root_dom="${SPARROWX_DOMAIN:-sparrowx.net}"
-  if [ -s "${install_env}" ]; then
-    [ -z "${pg_user}" ] && pg_user="$(awk -F= '/^POSTGRES_USER=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_pass}" ] && pg_pass="$(awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_db}" ] && pg_db="$(awk -F= '/^POSTGRES_DB=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_host_port}" ] && pg_host_port="$(awk -F= '/^PG_HOST_PORT=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${spx_jwt}" ] && spx_jwt="$(awk -F= '/^SPARROWX_JWT_SECRET=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    local env_dom=""
-    env_dom="$(awk -F= '/^SPARROWX_DOMAIN=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -n "${env_dom}" ] && root_dom="${env_dom}"
+  for _env_src in "${install_env}" "/etc/sparrowx/app.env"; do
+    if [ -s "${_env_src}" ]; then
+      [ -z "${pg_user}" ] && pg_user="$(awk -F= '/^POSTGRES_USER=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_pass}" ] && pg_pass="$(awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_db}" ] && pg_db="$(awk -F= '/^POSTGRES_DB=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_host_port}" ] && pg_host_port="$(awk -F= '/^PG_HOST_PORT=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${spx_jwt}" ] && spx_jwt="$(awk -F= '/^SPARROWX_JWT_SECRET=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      local env_dom=""
+      env_dom="$(awk -F= '/^SPARROWX_DOMAIN=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -n "${env_dom}" ] && root_dom="${env_dom}"
+    fi
+  done
+  if [ -z "${pg_pass}" ] && [ "${docker_ok}" = "yes" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
+    pg_pass="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' | tr -d "\"'\r" || true)"
   fi
   pg_user="${pg_user:-sparrowx}"
-  pg_pass="${pg_pass:-sparrowx_ovh_secret_2026}"
+  if [ -z "${pg_pass}" ]; then
+    pg_pass="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    upsert_env_kv_file "${install_env}" "POSTGRES_PASSWORD" "${pg_pass}"
+  fi
   pg_db="${pg_db:-sparrowx_db}"
   pg_host_port="${pg_host_port:-5432}"
 
@@ -717,16 +725,34 @@ ensure_netsec_dashboard_running() {
       docker start sparrowx-postgres >/dev/null 2>&1 || true
       pg_host="sparrowx-postgres"
       pg_port="5432"
+      # Wait briefly for Postgres and guarantee the role password matches pg_pass before NetSec connects
+      for _pgw in 1 2 3 4 5 6 7 8 9 10; do
+        docker exec sparrowx-postgres pg_isready -q >/dev/null 2>&1 && break
+        sleep 1
+      done
+      local _ns_esc_pass="${pg_pass//\'/\'\'}"
+      for _pg_cand in "${pg_user}" "sparrowx" "postgres"; do
+        if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
+          docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${pg_user}') THEN CREATE ROLE \"${pg_user}\" WITH SUPERUSER LOGIN PASSWORD '${_ns_esc_pass}'; ELSE ALTER ROLE \"${pg_user}\" WITH SUPERUSER LOGIN PASSWORD '${_ns_esc_pass}'; END IF; END \$\$;" >/dev/null 2>&1 || true
+          break
+        fi
+      done
     else
       # Inside Docker, 127.0.0.1 is the container itself (ECONNREFUSED) — reach host Postgres via host.docker.internal
       pg_host="host.docker.internal"
       pg_port="${pg_host_port}"
     fi
   fi
-  local pg_url="postgresql://${pg_user}:${pg_pass}@${pg_host}:${pg_port}/${pg_db}"
+  local pg_pass_enc="${pg_pass}"
+  if command -v python3 >/dev/null 2>&1; then
+    pg_pass_enc="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${pg_pass}" 2>/dev/null || echo "${pg_pass}")"
+  elif command -v node >/dev/null 2>&1; then
+    pg_pass_enc="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "${pg_pass}" 2>/dev/null || echo "${pg_pass}")"
+  fi
+  local pg_url="postgresql://${pg_user}:${pg_pass_enc}@${pg_host}:${pg_port}/${pg_db}"
 
   if [ -z "${ns_jwt}" ]; then
-    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || echo 'sparrowx_netsec_jwt_secret_2026_32c')}"
+    ns_jwt="${spx_jwt:-$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
   fi
   local ns_sso_secret="${SPARROWX_MASTER_SSO_SECRET:-${spx_jwt:-${ns_jwt}}}"
   if [ -z "${ns_guard}" ]; then
@@ -738,11 +764,17 @@ ensure_netsec_dashboard_running() {
   upsert_env_kv_file "${netsec_env}" "SPARROWX_DOMAIN" "${netsec_domain}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_URL" "https://${root_dom}"
   upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "${pg_url}"
+  upsert_env_kv_file "${netsec_env}" "SBS_DATABASE_URL" "${pg_url}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_HOST" "${pg_host}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_PORT" "${pg_port}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_USER" "${pg_user}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_PASSWORD" "${pg_pass}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_DB" "${pg_db}"
+  upsert_env_kv_file "${netsec_env}" "PGHOST" "${pg_host}"
+  upsert_env_kv_file "${netsec_env}" "PGPORT" "${pg_port}"
+  upsert_env_kv_file "${netsec_env}" "PGUSER" "${pg_user}"
+  upsert_env_kv_file "${netsec_env}" "PGPASSWORD" "${pg_pass}"
+  upsert_env_kv_file "${netsec_env}" "PGDATABASE" "${pg_db}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_JWT_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_SSO_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "${NETSEC_AUTO_APPROVE:-true}"
@@ -771,6 +803,7 @@ ensure_netsec_dashboard_running() {
 
   local netsec_started="no"
   if [ "${docker_ok}" = "yes" ]; then
+    # Ensure sparrowx-postgres is attached to the same Docker network as sparrowx-netsec
     if [ "${pg_host}" = "sparrowx-postgres" ]; then
       docker network connect "${edge_net}" sparrowx-postgres >/dev/null 2>&1 || true
     fi
@@ -778,9 +811,10 @@ ensure_netsec_dashboard_running() {
        docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-netsec" && \
        docker inspect -f '{{json .NetworkSettings.Networks}}' sparrowx-netsec 2>/dev/null | grep -q "\"${edge_net}\"" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "POSTGRES_HOST=${pg_host}" && \
+       docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "POSTGRES_PASSWORD=${pg_pass}" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "DATABASE_URL=${pg_url}" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "SPARROWX_MASTER_SSO_SECRET=${ns_sso_secret}" && \
-       docker exec sparrowx-netsec node -e "const s=require('net').connect(${pg_port},'${pg_host}');s.setTimeout(2000);s.on('connect',()=>{s.destroy();process.exit(0)});s.on('error',()=>process.exit(1));s.on('timeout',()=>process.exit(1))" 2>/dev/null && \
+       docker exec sparrowx-netsec node -e "const {Client}=require('pg');const c=new Client({host:process.env.POSTGRES_HOST,port:Number(process.env.POSTGRES_PORT||5432),user:process.env.POSTGRES_USER,password:process.env.POSTGRES_PASSWORD,database:process.env.POSTGRES_DB,connectionTimeoutMillis:3000});c.connect().then(()=>c.query('SELECT 1')).then(()=>c.end()).then(()=>process.exit(0)).catch(()=>process.exit(1));" 2>/dev/null && \
        curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${netsec_p}/api/health" 2>/dev/null; then
       netsec_started="yes"
       log_ok "Network DDoS Dashboard (${netsec_domain}) container sparrowx-netsec already healthy on :${netsec_p} (DB: ${pg_host}:${pg_port})"
@@ -810,9 +844,13 @@ ensure_netsec_dashboard_running() {
   fi
 
   if [ "${netsec_started}" != "yes" ]; then
+    # Native host systemd process reaches Postgres on host loopback 127.0.0.1:${pg_host_port}
     upsert_env_kv_file "${netsec_env}" "POSTGRES_HOST" "127.0.0.1"
     upsert_env_kv_file "${netsec_env}" "POSTGRES_PORT" "${pg_host_port}"
-    upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "postgresql://${pg_user}:${pg_pass}@127.0.0.1:${pg_host_port}/${pg_db}"
+    upsert_env_kv_file "${netsec_env}" "PGHOST" "127.0.0.1"
+    upsert_env_kv_file "${netsec_env}" "PGPORT" "${pg_host_port}"
+    upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "postgresql://${pg_user}:${pg_pass_enc}@127.0.0.1:${pg_host_port}/${pg_db}"
+    upsert_env_kv_file "${netsec_env}" "SBS_DATABASE_URL" "postgresql://${pg_user}:${pg_pass_enc}@127.0.0.1:${pg_host_port}/${pg_db}"
     if [ "${ns_url}" = "http://host.docker.internal:8000" ]; then
       upsert_env_kv_file "${netsec_env}" "SUPABASE_URL" "http://127.0.0.1:8000"
     fi

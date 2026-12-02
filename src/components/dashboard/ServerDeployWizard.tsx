@@ -142,9 +142,10 @@ export function ServerDeployWizard({
   // Analyze live egg variables whenever egg details load
   const analyzedVars = useMemo(() => {
     if (!eggDetails) return [];
+    const trimmedName = serverName.trim();
     return analyzeEggVariables(eggDetails.variables, {
-      serverName: serverName.trim() || undefined,
-      planSlots: activePlan.slots,
+      ...(trimmedName ? { serverName: trimmedName } : {}),
+      ...(activePlan.slots !== undefined ? { planSlots: activePlan.slots } : {}),
       eggName: selectedEgg?.name ?? eggDetails.name,
     });
   }, [eggDetails, activePlan.slots, selectedEgg?.name, serverName]);
@@ -159,9 +160,10 @@ export function ServerDeployWizard({
 
     setDockerImage(eggDetails.dockerImage || Object.values(eggDetails.dockerImages)[0] || "");
     const initialMap: Record<string, string> = {};
+    const trimmedName = serverName.trim();
     const initialAnalyzed = analyzeEggVariables(eggDetails.variables, {
-      serverName: serverName.trim() || undefined,
-      planSlots: activePlan.slots,
+      ...(trimmedName ? { serverName: trimmedName } : {}),
+      ...(activePlan.slots !== undefined ? { planSlots: activePlan.slots } : {}),
       eggName: selectedEgg?.name ?? eggDetails.name,
     });
     for (const item of initialAnalyzed) {

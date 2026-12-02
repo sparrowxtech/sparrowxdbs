@@ -230,6 +230,7 @@ export function analyzeEggVariables(
       smartHint = "Paste your Discord bot token so your bot connects immediately on first boot.";
     }
 
+    const helperLink = detectHelperLink(key);
     return {
       variable: v,
       priority,
@@ -242,7 +243,7 @@ export function analyzeEggVariables(
       ...(booleanFormat ? { booleanFormat } : {}),
       ...(min !== undefined ? { min } : {}),
       ...(max !== undefined ? { max } : {}),
-      helperLink: detectHelperLink(key),
+      ...(helperLink ? { helperLink } : {}),
       smartHint,
     };
   });
