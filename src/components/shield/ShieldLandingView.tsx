@@ -31,7 +31,7 @@ import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { UnderAttackModal } from "@/components/shield/UnderAttackModal";
 
-export const GAMESEC_URL = "https://gamesec.sparrowx.net";
+export const NETSEC_URL = "https://netsec.sparrowx.net";
 
 export interface ShieldLandingViewProps {
   activeUser: AppUser | null;
@@ -114,8 +114,8 @@ export function ShieldLandingView({
           <nav aria-label="SparrowX Shield Navigation" className="hidden md:flex items-center gap-6 text-xs text-[#F4F6FA]/70">
             <a href="#shield-features" className="hover:text-[#F4F6FA] transition-colors">Capabilities</a>
             <a href="#shield-scanner" className="hover:text-[#F4F6FA] transition-colors">Live Audit</a>
-            <a href="#shield-game-ddos" className="text-[#F96246] hover:text-[#F9103A] font-medium transition-colors flex items-center gap-1.5">
-              <Gamepad2 className="size-3.5" /> Game DDoS Defense
+            <a href="#shield-netsec-ddos" className="text-[#F96246] hover:text-[#F9103A] font-medium transition-colors flex items-center gap-1.5">
+              <Shield className="size-3.5" /> NetSec DDoS
             </a>
             <a href="#shield-agent-plans" className="hover:text-[#F4F6FA] transition-colors">Plans</a>
           </nav>
@@ -468,7 +468,7 @@ export function ShieldLandingView({
                     <div className="rounded-xl border border-[#F96246]/35 bg-[#F96246]/[0.07] p-3 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F96246]">
-                          ✦ SparrowX AI Neural Advisory ({liveAudit.advisory.modelUsed})
+                          SparrowX Security Advisory ({liveAudit.advisory.modelUsed})
                         </span>
                         <span className="font-mono text-[10px] text-[#F4F6FA]/55">
                           {liveAudit.advisory.targetCategory}
@@ -551,37 +551,37 @@ export function ShieldLandingView({
           </div>
         </section>
 
-        {/* SEPARATE DEDICATED GAME SERVER / DDOS REDIRECT SECTION */}
-        <section id="shield-game-ddos" className="max-w-[1380px] mx-auto px-4 sm:px-6 py-4">
+        {/* SEPARATE DEDICATED NETSEC NETWORK & DDOS PROTECTION SECTION */}
+        <section id="shield-netsec-ddos" className="max-w-[1380px] mx-auto px-4 sm:px-6 py-4">
           <div className="relative overflow-hidden rounded-2xl border border-[#F96246]/35 bg-gradient-to-br from-[#160D12] via-[#0D1017] to-[#0A1116] p-6 sm:p-10 shadow-[0_20px_70px_rgba(249,16,58,0.14)]">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#F9103A]/15 blur-3xl" />
             <div className="relative grid gap-6 lg:grid-cols-[1.4fr_auto] items-center">
               <div className="space-y-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#F96246]/40 bg-[#F96246]/12 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#FFEBB9]">
                   <Flame className="size-3.5 text-[#F96246]" />
-                  <span>Separate Game &amp; L4 Server Protection Portal</span>
+                  <span>SparrowX NetSec · Network &amp; L3/L4 DDoS Protection</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4F6FA]">
-                  Want to secure your game? Need to protect your server from DDoS attack?
+                  Need network-level DDoS mitigation for your servers &amp; infrastructure?
                 </h2>
                 <p className="max-w-2xl text-xs sm:text-sm text-[#F4F6FA]/65 leading-relaxed">
-                  FiveM, Minecraft, SA-MP, Rust, and raw TCP/UDP game servers require dedicated Anycast L4 packet scrubbing and stateful RakNet/ENet filtering. Launch our dedicated Game DDoS Defense platform on <span className="font-mono text-[#F4F6FA]">gamesec.sparrowx.net</span>.
+                  Protect bare-metal servers, BGP subnets, and raw TCP/UDP workloads with dedicated XDP/eBPF packet scrubbing and Anycast L3/L4 filtering on <span className="font-mono text-[#F4F6FA]">netsec.sparrowx.net</span>.
                 </p>
               </div>
 
               <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
                 <a
-                  href={GAMESEC_URL}
+                  href={NETSEC_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F9103A] to-[#F96246] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(249,16,58,0.34)] hover:brightness-110 transition-all"
                 >
                   <Server className="size-4" />
-                  <span>Protect Your Game Server</span>
+                  <span>Open NetSec Portal</span>
                   <ArrowRight className="size-4" />
                 </a>
                 <span className="text-center font-mono text-[11px] text-[#F4F6FA]/50">
-                  Redirects to gamesec.sparrowx.net
+                  Redirects to netsec.sparrowx.net
                 </span>
               </div>
             </div>

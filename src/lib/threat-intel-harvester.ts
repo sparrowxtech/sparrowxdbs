@@ -225,7 +225,7 @@ export const CURATED_INTERNET_THREAT_FEEDS: InternetThreatItem[] = [
 /**
  * Fetches latest threat intelligence from the internet.
  * Connects to live public threat feeds (CISA / AbuseIPDB / NIST),
- * applies Gemini neural synthesis when configured, and returns actionable threat items.
+ * applies AI threat synthesis when configured, and returns actionable threat items.
  */
 export async function fetchInternetThreatIntel(options?: {
   forceRefresh?: boolean;

@@ -659,7 +659,7 @@ export async function runLivePublicDomainScan(
           ? "MODERATE RISK"
           : "HARDENED";
 
-  onProgress?.(92, "Engaging SparrowX AI Neural Engine for deep threat analysis & founder advisory...");
+  onProgress?.(92, "Running SparrowX Security Engine for deep threat analysis & advisory...");
 
   // Generate deep AI advisory using Gemini 3.8 Flash
   let advisory: AiScanDeepAdvisory | undefined;
@@ -754,7 +754,7 @@ export async function runLivePublicDomainScan(
         "Edge WAF & Anycast CDN Fingerprinter",
         "Sensitive Path Probe (.env / .git / security.txt / OpenAPI)",
         "Certificate Transparency SAN Surface Mapper",
-        "SparrowX AI Neural Threat Synthesis Engine",
+        "SparrowX Threat Analysis Engine",
       ],
     },
   };

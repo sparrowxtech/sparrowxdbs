@@ -205,7 +205,7 @@ export function SparrowxAiBrainCenter({
     showToast("SparrowX AI Key securely updated and masked in SparrowX Brain Vault", "success");
   };
 
-  const handleRunNeuralHarvestAndAutoBlock = async () => {
+  const handleRunThreatHarvestAndAutoBlock = async () => {
     setIsHarvesting(true);
     const { newlyLearned, allPatterns } = harvestTelemetryIntoAiMemory({
       incidents,
@@ -363,7 +363,7 @@ export function SparrowxAiBrainCenter({
 
   return (
     <div className="space-y-6 pb-10">
-      {/* TOP NEURAL COMMAND HEADER */}
+      {/* TOP SECURITY COMMAND HEADER */}
       <section className="rounded-2xl border border-primary/40 bg-gradient-to-r from-[#140A06] via-[#0A0A0A] to-[#080808] p-5 sm:p-6 shadow-[0_0_45px_rgba(240,90,40,0.12)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
@@ -411,7 +411,7 @@ export function SparrowxAiBrainCenter({
 
             <button
               type="button"
-              onClick={() => void handleRunNeuralHarvestAndAutoBlock()}
+              onClick={() => void handleRunThreatHarvestAndAutoBlock()}
               disabled={isHarvesting}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
             >
@@ -435,7 +435,7 @@ export function SparrowxAiBrainCenter({
           <div className="mt-5 pt-4 border-t border-[#1F1F1F] grid gap-4 lg:grid-cols-12 items-end">
             <div className="lg:col-span-5 space-y-1.5">
               <span className="text-xs font-semibold text-white block">
-                Select Active SparrowX AI Neural Engine Mode
+                Select Active SparrowX AI Engine Mode
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -447,7 +447,7 @@ export function SparrowxAiBrainCenter({
                       : "border-[#262626] bg-black text-zinc-400 hover:text-white"
                   }`}
                 >
-                  <div className="text-xs font-bold">SparrowX AI Fast Neural</div>
+                  <div className="text-xs font-bold">SparrowX AI Fast</div>
                   <div className="text-[10px] text-zinc-400">
                     1M Context · Sub-second Agentic SOC Brain
                   </div>
@@ -500,7 +500,7 @@ export function SparrowxAiBrainCenter({
           </div>
         )}
 
-        {/* 4 Live Neural Brain KPI Cards */}
+        {/* 4 Live Security Engine KPI Cards */}
         <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5">
             <div className="flex items-center justify-between text-xs text-zinc-400">
@@ -1023,7 +1023,7 @@ export function SparrowxAiBrainCenter({
                         <span className="font-bold uppercase text-primary">
                           {turn.role === "user"
                             ? "SOC Operator"
-                            : `SparrowX Brain (${turn.modelUsed ?? (config.model.includes("4") ? "SparrowX Deep Reasoning" : "SparrowX Fast Neural")})`}
+                            : `SparrowX Brain (${turn.modelUsed ?? (config.model.includes("4") ? "SparrowX Deep Reasoning" : "SparrowX Fast")})`}
                         </span>
                         <span>{turn.timestamp}</span>
                       </div>
@@ -1068,7 +1068,7 @@ export function SparrowxAiBrainCenter({
               </form>
             </div>
 
-            {/* Neural Payload & Log Learner Box */}
+            {/* Payload & Log Learner Box */}
             <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <div>
@@ -1348,7 +1348,7 @@ export function SparrowxAiBrainCenter({
 }
 
 /**
- * Floating Neural Brain Bar & Quick Drawer visible across ALL dashboards
+ * Floating Security Brain Bar & Quick Drawer visible across ALL dashboards
  */
 export function GlobalAiBrainFloatingDock(
   props: SparrowxAiBrainProps & { onOpenFullBrainView?: () => void },

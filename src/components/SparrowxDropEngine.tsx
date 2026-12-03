@@ -2096,7 +2096,7 @@ function SparrowxDropAiVaultGuard() {
           </span>
         </div>
         <span className="text-[10px] font-mono text-purple-300 bg-purple-500/15 border border-purple-500/30 px-2 py-0.5 rounded">
-          AES-256-GCM Neural Audit
+          AES-256-GCM Security Audit
         </span>
       </div>
       <div className="flex flex-col sm:flex-row gap-2">
@@ -2120,7 +2120,7 @@ function SparrowxDropAiVaultGuard() {
         <div className="rounded-lg border border-white/10 bg-[#06070B] p-3.5 space-y-1.5 text-xs">
           <div className="flex items-center justify-between text-[10px] font-mono text-purple-400">
             <span>✦ {result.modelUsed}</span>
-            <span>{result.liveAiGenerated ? "Live Neural Synthesis" : "Autonomous Core"}</span>
+            <span>{result.liveAiGenerated ? "Live Security Analysis" : "Autonomous Core"}</span>
           </div>
           <p className="whitespace-pre-wrap text-zinc-200 leading-relaxed">{result.text}</p>
         </div>

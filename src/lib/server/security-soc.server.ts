@@ -241,7 +241,7 @@ export async function executeSocContainment(
       break;
     }
     case "activate_ai_guardrail": {
-      message = `SparrowX AI neural prompt shield & tool call firewall activated on ${req.target}. Adversarial payloads blocked.`;
+      message = `SparrowX AI prompt shield & tool call firewall activated on ${req.target}. Adversarial payloads blocked.`;
       break;
     }
   }

@@ -319,7 +319,7 @@ export async function runServerDeepDomainScan(rawInput: string): Promise<ServerD
     ? "Asset Verified: AI Agent & LLM Interface. Active generative AI / model endpoints detected. Running OWASP Top 10 for LLM security probes (Prompt Injection, Model DoS, Tool Sandboxing) + Multi-Tool TLS/DNS/Header Inspection."
     : isApi
       ? "Asset Verified: Cloud API & Backend Microservice. Running OWASP API Security Top 10 probes (BOLA, Velocity Throttling, Schema Exposure, TLS Cipher Audit & CORS)."
-      : "Asset Verified: Web Application & SaaS. Running 8 modern security inspection tools: X.509 TLS Socket Inspector, Multi-Vector DNS/DMARC/DNSSEC Resolver, Uncensored HTTP Header & Cookie Auditor, Edge WAF Fingerprinter, Sensitive Path (.env/.git/security.txt) Probe, and SparrowX AI Neural Threat Synthesis.";
+      : "Asset Verified: Web Application & SaaS. Running 8 modern security inspection tools: X.509 TLS Socket Inspector, Multi-Vector DNS/DMARC/DNSSEC Resolver, Uncensored HTTP Header & Cookie Auditor, Edge WAF Fingerprinter, Sensitive Path (.env/.git/security.txt) Probe, and SparrowX Threat Analysis Engine.";
 
   // TOOL 1: Multi-Vector DNS + DoH DNSSEC AD Flag Resolution
   let resolvedIps: string[] = [];
@@ -621,7 +621,7 @@ export async function runServerDeepDomainScan(rawInput: string): Promise<ServerD
     "Edge WAF & Anycast CDN Fingerprinter",
     "Sensitive Path Probe (.env / .git / security.txt / OpenAPI)",
     "Certificate Transparency SAN Surface Mapper",
-    "SparrowX AI Neural Threat Synthesis Engine",
+    "SparrowX Threat Analysis Engine",
   ];
 
   const findings: ServerDeepScanFinding[] = [

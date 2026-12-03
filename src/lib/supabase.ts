@@ -113,7 +113,7 @@ export type PlanTier =
   | "SparrowX Edge Core"
   | "SparrowX Shield Pulse"
   | "SparrowX Sentinel SOC"
-  | "SparrowX Neural Guard"
+  | "SparrowX AI Guard"
   | "SparrowX Sovereign Vault"
   | "SparrowX Apex Node"
   | "Developer Starter"

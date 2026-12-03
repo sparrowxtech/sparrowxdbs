@@ -400,7 +400,7 @@ export function ClientIntegrationModal({
     {
       id: "ai_agent",
       title: "AI Agent & LLM",
-      description: "Model Context Protocol (MCP), SparrowX AI Neural Engine, OpenAI, Anthropic, Ollama",
+      description: "Model Context Protocol (MCP), SparrowX AI Engine, OpenAI, Anthropic, Ollama",
       icon: Cpu,
       badge: "Prompt Guardrail",
     },

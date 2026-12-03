@@ -63,7 +63,7 @@ import {
   type ClientTenant,
   type Incident,
 } from "@/lib/supabase";
-import { GAMESEC_URL } from "./ShieldLandingView";
+import { NETSEC_URL } from "./ShieldLandingView";
 import { ShieldEdgeCheckingPage } from "./ShieldEdgeCheckingPage";
 import { querySparrowxCrossSystemAi, type CrossSystemAiResponse } from "@/lib/sparrowx-ai-brain";
 import {
@@ -409,7 +409,7 @@ export function ShieldSocDashboardView({
     });
   };
 
-  // AI Prompt Firewall & SparrowX AI Neural Copilot
+  // AI Prompt Firewall & SparrowX Security Copilot
   const [promptInput, setPromptInput] = useState("");
   const [promptScanning, setPromptScanning] = useState(false);
   const [promptVerdict, setPromptVerdict] = useState<AiGuardrailTestResult | null>(null);
@@ -462,7 +462,7 @@ export function ShieldSocDashboardView({
       pushTelemetry({
         badge: "VERIFIED",
         source: "sparrowx-ai",
-        message: `Neural Copilot synthesized defense guidance (${res.modelUsed})`,
+        message: `Security Copilot synthesized defense guidance (${res.modelUsed})`,
         latencyMs: 140,
       });
     } finally {
@@ -813,16 +813,16 @@ server {
 
           <div className="pt-2 mt-2 border-t border-white/[0.07]">
             <a
-              href={GAMESEC_URL}
+              href={NETSEC_URL}
               target="_blank"
               rel="noopener noreferrer"
-              title={railCollapsed ? "Game DDoS (gamesec.sparrowx.net)" : undefined}
+              title={railCollapsed ? "NetSec (netsec.sparrowx.net)" : undefined}
               className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/[0.04] transition-colors ${
                 railCollapsed ? "justify-center px-0" : ""
               }`}
             >
-              <Gamepad2 className="size-4 text-[#10B981] shrink-0" aria-hidden="true" />
-              {!railCollapsed ? <span className="truncate">Game DDoS</span> : null}
+              <Shield className="size-4 text-[#10B981] shrink-0" aria-hidden="true" />
+              {!railCollapsed ? <span className="truncate">NetSec</span> : null}
             </a>
           </div>
         </nav>
@@ -901,13 +901,13 @@ server {
                 );
               })}
               <a
-                href={GAMESEC_URL}
+                href={NETSEC_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-[#10B981] hover:bg-white/[0.06]"
               >
-                <Gamepad2 className="size-4" aria-hidden="true" />
-                <span>Game DDoS</span>
+                <Shield className="size-4" aria-hidden="true" />
+                <span>NetSec</span>
               </a>
             </div>
 
@@ -1468,14 +1468,14 @@ server {
             </SpotlightCard>
           </section>
 
-          {/* 4. AI PROMPT FIREWALL & SPARROWX AI NEURAL COPILOT (2-Pane Interactive Workbench) */}
+          {/* 4. AI PROMPT FIREWALL & SPARROWX SECURITY COPILOT (2-Pane Interactive Workbench) */}
           <section id="shield-ai-firewall" className="scroll-mt-20">
             <SpotlightCard className="p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-[#F4F6FA] flex items-center gap-2">
                     <Sparkles className="size-4 text-[#CBD5E1]" aria-hidden="true" />
-                    <span>AI Prompt Firewall &amp; SparrowX AI Neural Copilot</span>
+                    <span>AI Prompt Firewall &amp; SparrowX Security Copilot</span>
                   </h2>
                   <p className="text-xs text-[#8A94A6] mt-0.5">
                     Inspect LLM prompts for jailbreaks, redact leaked API keys or PII, and synthesize copy-ready WAF rules.
@@ -1483,7 +1483,7 @@ server {
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
                   <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
-                  <span>Neural Engine Active</span>
+                  <span>Security Engine Active</span>
                 </span>
               </div>
 
@@ -2015,7 +2015,7 @@ server {
         }}
         onConnectDomain={onConnectDomain}
         onBackToClientArea={onBackToClientArea}
-        gameSecUrl={GAMESEC_URL}
+        netSecUrl={NETSEC_URL}
       />
 
       {previewCheckingDomain ? (

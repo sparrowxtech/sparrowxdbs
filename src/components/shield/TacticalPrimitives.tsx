@@ -414,7 +414,7 @@ export function LivingPerimeterRadar({
 }
 
 // =============================================================================
-// 4. KINETIC "SPARROWX SENSE" NEURAL CORE (Plasma Ring + AI Triage Gauge)
+// 4. KINETIC "SPARROWX SENSE" THREAT ENGINE (Plasma Ring + AI Triage Gauge)
 // =============================================================================
 export interface SparrowxSenseCoreProps {
   state: "calm" | "elevated" | "critical";
@@ -460,7 +460,7 @@ export function SparrowxSenseCore({
           <span>SparrowX Sense</span>
         </span>
         <span className="text-[#8A94A6] tabular-nums">
-          {simulationActive ? "DRILL MODE" : "NEURAL CORE"}
+          {simulationActive ? "DRILL MODE" : "THREAT ENGINE"}
         </span>
       </div>
 

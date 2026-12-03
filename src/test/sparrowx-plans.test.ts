@@ -30,7 +30,7 @@ describe("SparrowX Monetization & 6 Subscription Plans", () => {
       const calculatedTotal =
         cost.edgeDnsBandwidth +
         cost.wafCompute +
-        cost.aiNeuralEngine +
+        cost.aiSecurityEngine +
         cost.storageAndVault +
         cost.secOpsOverhead;
 

@@ -7,7 +7,7 @@
 export interface PlanCostBreakdown {
   edgeDnsBandwidth: number; // Cloudflare Anycast / DDoS ingress absorption
   wafCompute: number;        // Pattern matching engine, regex tokenization
-  aiNeuralEngine: number;    // Prompt inspection, token sanitization, threat memory
+  aiSecurityEngine: number;    // Prompt inspection, token sanitization, threat memory
   storageAndVault: number;   // PostgreSQL mesh, telemetry indices, audit logs
   secOpsOverhead: number;    // Human response SLA, 24/7 on-call engineers
   totalMonthlyCost: number;  // Total monthly cost to serve this client tier
@@ -71,7 +71,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 0.15,
       wafCompute: 0.25,
-      aiNeuralEngine: 0.0,
+      aiSecurityEngine: 0.0,
       storageAndVault: 0.15,
       secOpsOverhead: 0.15,
       totalMonthlyCost: 0.7,
@@ -113,7 +113,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 0.35,
       wafCompute: 0.5,
-      aiNeuralEngine: 0.35,
+      aiSecurityEngine: 0.35,
       storageAndVault: 0.25,
       secOpsOverhead: 0.3,
       totalMonthlyCost: 1.75,
@@ -147,7 +147,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     features: [
       "Up to 10 verified domains, APIs, and client portals",
       "5,000,000 monthly WAF-filtered requests",
-      "SparrowX AI Autonomous Neural Threat Memory",
+      "SparrowX AI Threat Memory",
       "Custom SIEM detection rules & automated mitigation triggers",
       "Live Webhook Dispatcher (Slack, Discord, Microsoft Teams, PagerDuty)",
       "Weekly automated OWASP Top 10 & CVE perimeter vulnerability scans",
@@ -157,7 +157,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 0.7,
       wafCompute: 1.1,
-      aiNeuralEngine: 0.7,
+      aiSecurityEngine: 0.7,
       storageAndVault: 0.5,
       secOpsOverhead: 0.6,
       totalMonthlyCost: 3.6,
@@ -167,11 +167,11 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
   },
   {
     id: "plan-ai-agent-shield",
-    name: "SparrowX Neural Guard",
+    name: "SparrowX AI Guard",
     code: "AI_AGENT_SHIELD",
     tier: "AI Native",
     badge: "AI Native",
-    tagline: "Specialized neural firewall mesh protecting against Prompt Injections, Secret Leaks & Rogue MCP tools.",
+    tagline: "Specialized AI firewall mesh protecting against Prompt Injections, Secret Leaks & Rogue MCP tools.",
     monthlyPrice: 39,
     annualPriceMonthly: 31,
     annualSavingsPct: 21,
@@ -200,7 +200,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 1.0,
       wafCompute: 1.6,
-      aiNeuralEngine: 1.6,
+      aiSecurityEngine: 1.6,
       storageAndVault: 0.7,
       secOpsOverhead: 0.7,
       totalMonthlyCost: 5.6,
@@ -243,7 +243,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 1.6,
       wafCompute: 2.6,
-      aiNeuralEngine: 1.7,
+      aiSecurityEngine: 1.7,
       storageAndVault: 1.3,
       secOpsOverhead: 1.3,
       totalMonthlyCost: 8.5,
@@ -286,7 +286,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     costAnalysis: {
       edgeDnsBandwidth: 2.4,
       wafCompute: 3.2,
-      aiNeuralEngine: 2.1,
+      aiSecurityEngine: 2.1,
       storageAndVault: 1.8,
       secOpsOverhead: 1.7,
       totalMonthlyCost: 11.2,

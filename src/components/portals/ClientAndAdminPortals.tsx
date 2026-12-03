@@ -2802,7 +2802,7 @@ function AdminMasterAiBrainConsole({
             onChange={(e) => handleModelChange(e.target.value as SparrowxBrainModel)}
             className="h-9 rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
           >
-            <option value="gemini-3.8-flash">SparrowX AI Fast Neural (Sub-Second)</option>
+            <option value="gemini-3.8-flash">SparrowX AI Fast (Sub-Second)</option>
             <option value="gemini-4-argon">SparrowX AI Deep Reasoning (Multi-Vector)</option>
           </select>
 
@@ -3059,7 +3059,7 @@ function AdminMasterAiBrainConsole({
                       <span className="font-semibold uppercase text-primary">
                         {turn.role === "user"
                           ? `Admin Operator ${focusedTenant ? `(Scope: ${focusedTenant.name})` : "(Global Scope)"}`
-                          : `SparrowX AI Brain (${turn.modelUsed ? "Autonomous Core" : "Neural Engine"})`}
+                          : `SparrowX AI Brain (${turn.modelUsed ? "Autonomous Core" : "Security Engine"})`}
                       </span>
                       <span className="font-mono">{turn.timestamp}</span>
                     </div>

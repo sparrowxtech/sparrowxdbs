@@ -26,7 +26,7 @@ export interface LearnedThreatPattern {
     | "Vulnerabilities"
     | "Web & AI Shield"
     | "Protection Verification"
-    | "Neural Payload Analyzer";
+    | "Payload Analyzer";
   vectorName: string;
   mitreTechnique: string;
   severity: "Critical" | "High" | "Medium";
@@ -160,7 +160,7 @@ export function getMaskedBrainKeyStatus(): {
   return {
     configured: key.length > 10,
     maskedKey: key ? maskSecretKey(key) : "Not Configured",
-    providerLabel: "SparrowX AI Autonomous Neural Engine",
+    providerLabel: "SparrowX Security Engine",
   };
 }
 
@@ -557,7 +557,7 @@ export async function querySparrowxGeminiBrain(params: {
   const learnedPatterns = getLearnedThreatPatterns();
 
   const systemInstruction = `You are the SparrowX Autonomous Cyber Defense AI Brain.
-You act as the central neural intelligence for the entire SparrowX SOC, Client Protection Verification Center, SIEM, Threat Hunting, and Web/AI Shield platform.
+You act as the central security intelligence for the entire SparrowX SOC, Client Protection Verification Center, SIEM, Threat Hunting, and Web/AI Shield platform.
 Your primary mission:
 1. Analyze live telemetry across all dashboards (Incidents, Threat Indicators, Assets, Vulnerabilities, Protected Web & AI Services, and Client Verification Proofs).
 2. Identify active threats, root causes, and coverage gaps with zero fake claims.
@@ -595,17 +595,17 @@ ${learnedPatterns
           modelUsed:
             selectedModel === "gemini-4-argon"
               ? "SparrowX AI Deep Reasoning"
-              : "SparrowX AI Fast Neural",
+              : "SparrowX AI Fast",
           interactionId: interaction.id,
           liveApiSucceeded: true,
         };
       }
     } catch {
-      // Fall through to deterministic neural synthesis so the operator always gets immediate actionable intelligence
+      // Fall through to deterministic threat synthesis so the operator always gets immediate actionable intelligence
     }
   }
 
-  // Deterministic Neural Synthesis Engine (backed by live platform state when offline/restricted)
+  // Deterministic Threat Analysis Engine (backed by live platform state when offline/restricted)
   const fallbackText = buildDeterministicBrainSynthesis(
     params.prompt,
     params.digest,
@@ -616,7 +616,7 @@ ${learnedPatterns
     modelUsed:
       selectedModel === "gemini-4-argon"
         ? "SparrowX AI Deep Reasoning"
-        : "SparrowX AI Fast Neural",
+        : "SparrowX AI Fast",
     liveApiSucceeded: false,
   };
 }
@@ -776,8 +776,8 @@ export async function analyzeAndLearnCustomThreatPayload(params: {
 
   const newPattern: LearnedThreatPattern = {
     id: `SPX-MEM-${Math.floor(1000 + Math.random() * 9000)}`,
-    learnedAt: "Just learned via Neural Payload Analyzer",
-    sourceDashboard: "Neural Payload Analyzer",
+    learnedAt: "Just learned via Payload Analyzer",
+    sourceDashboard: "Payload Analyzer",
     vectorName,
     mitreTechnique: mitre,
     severity: isPromptInjection || isSqli || isRce ? "Critical" : "High",
@@ -868,7 +868,7 @@ export function buildDeterministicScanAdvisory(params: {
       recommendedPackage: params.score < 60 ? "24h Done-For-You Audit" : "Builder SOC Pack",
       customerConversionPitch:
         "One runaway prompt loop or jailbreak can bankrupt your API credits or leak user data. SparrowX installs in minutes to insulate your models, while our Builder SOC pack gives you 500 security credits and real-time telemetry.",
-      modelUsed: "SparrowX AI Autonomous Neural Engine",
+      modelUsed: "SparrowX Security Engine",
       liveAiGenerated: false,
       aiVulnerabilities: [
         {
@@ -960,7 +960,7 @@ export function buildDeterministicScanAdvisory(params: {
       recommendedPackage: params.score < 50 ? "24h Done-For-You Audit" : "Builder SOC Pack",
       customerConversionPitch:
         "Exposed backend APIs are the #1 attack vector for automated credential stuffing. SparrowX drops in at the edge with 5 lines of code, immediately halting malicious bots without impacting legitimate customers.",
-      modelUsed: "SparrowX AI Autonomous Neural Engine",
+      modelUsed: "SparrowX Security Engine",
       liveAiGenerated: false,
       aiVulnerabilities: [
         {
@@ -1040,7 +1040,7 @@ export function buildDeterministicScanAdvisory(params: {
     recommendedPackage: params.score < 45 ? "24h Done-For-You Audit" : "Starter Shield",
     customerConversionPitch:
       "Enterprise clients and smart customers check your security posture before doing business. SparrowX eliminates every single red flag in 60 seconds and gives you a cryptographically verified Trust Badge to help you close deals faster.",
-    modelUsed: "SparrowX AI Autonomous Neural Engine",
+    modelUsed: "SparrowX Security Engine",
     liveAiGenerated: false,
     aiVulnerabilities: [
       {
@@ -1279,7 +1279,7 @@ Respond with ONLY a raw JSON object (no markdown code fence) with these exact ke
         }
       }
     } catch {
-      // Fall through to deterministic neural synthesis
+      // Fall through to deterministic threat synthesis
     }
   }
 
@@ -1313,7 +1313,7 @@ export async function querySparrowxCrossSystemAi(params: {
 
   const systemPrompts: Record<SparrowxSystemContext, string> = {
     shield:
-      "You are the SparrowX AI Autonomous SOC & WAF Security Architect. Always refer to yourself solely as SparrowX AI Neural Engine. Provide concise, actionable cybersecurity analysis, OWASP/MITRE ATT&CK correlations, and production-ready NGINX, Cloudflare WAF, XDP/eBPF, or HTTP security header rules.",
+      "You are the SparrowX AI Autonomous SOC & WAF Security Architect. Always refer to yourself solely as SparrowX Security Engine. Provide concise, actionable cybersecurity analysis, OWASP/MITRE ATT&CK correlations, and production-ready NGINX, Cloudflare WAF, XDP/eBPF, or HTTP security header rules.",
     db:
       "You are the SparrowX AI PostgreSQL 16 & pgvector Database Architect. Always refer to yourself solely as SparrowX AI Database Copilot. Output clean, parameterized, production-hardened PostgreSQL DDL/SQL with Row-Level Security (RLS), indexing, and SQL-injection prevention.",
     drop:
@@ -1353,7 +1353,7 @@ export async function querySparrowxCrossSystemAi(params: {
           modelUsed:
             selectedModel === "gemini-4-argon"
               ? "SparrowX AI Deep Reasoning"
-              : "SparrowX AI Fast Neural",
+              : "SparrowX AI Fast",
           liveAiGenerated: true,
           interactionId: interaction.id,
         };
@@ -1379,27 +1379,27 @@ function buildDeterministicCrossSystemResponse(
     return {
       text: `SparrowX AI Database Copilot synthesized a hardened PostgreSQL 16 schema with Row-Level Security (RLS) and parameterized indexing:\n\n\`\`\`sql\n${sql}\n\`\`\``,
       codeSnippet: sql,
-      modelUsed: "SparrowX AI Autonomous Neural Engine",
+      modelUsed: "SparrowX Security Engine",
       liveAiGenerated: false,
     };
   }
   if (system === "keys") {
     return {
       text: `SparrowX AI Crypto Advisor Audit:\n• Recommendation: Enforce 256-bit CSPRNG entropy (≥ 32 characters) with Argon2id key stretching and 90-day automated rotation.\n• Zero-Trust Hygiene: Bind API tokens to explicit CIDR allowlists and enable automatic revocation on anomalous ASN hops.`,
-      modelUsed: "SparrowX AI Autonomous Neural Engine",
+      modelUsed: "SparrowX Security Engine",
       liveAiGenerated: false,
     };
   }
   if (system === "drop") {
     return {
       text: `SparrowX AI Vault Guard Assessment:\n• Encryption Posture: Client-side AES-256-GCM authenticated encryption verified before chunk upload.\n• Transfer Hardening: Enforce 1-download burn-after-reading links and SHA-256 payload integrity verification for sensitive artifacts.`,
-      modelUsed: "SparrowX AI Autonomous Neural Engine",
+      modelUsed: "SparrowX Security Engine",
       liveAiGenerated: false,
     };
   }
   return {
-    text: `SparrowX AI Neural Engine Analysis:\n• Context Analyzed: ${contextData ? contextData.slice(0, 140) : "Live Edge & SOC Perimeter"}\n• Actionable Hardening: Enforce TLS 1.3, HSTS Preload (max-age=63072000; includeSubDomains; preload), strict Content-Security-Policy, X-Frame-Options: DENY, DNS CAA records, and automated edge rate-limiting.`,
-    modelUsed: "SparrowX AI Autonomous Neural Engine",
+    text: `SparrowX Security Engine Analysis:\n• Context Analyzed: ${contextData ? contextData.slice(0, 140) : "Live Edge & SOC Perimeter"}\n• Actionable Hardening: Enforce TLS 1.3, HSTS Preload (max-age=63072000; includeSubDomains; preload), strict Content-Security-Policy, X-Frame-Options: DENY, DNS CAA records, and automated edge rate-limiting.`,
+    modelUsed: "SparrowX Security Engine",
     liveAiGenerated: false,
   };
 }

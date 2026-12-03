@@ -2014,7 +2014,7 @@ export function SparrowxSentraSocWorkbench({
           ) : null}
         </div>
 
-        {/* 4. RIGHT PANE: KINETIC SPARROWX SENSE NEURAL CORE + AI TRIAGE TIMELINE */}
+        {/* 4. RIGHT PANE: KINETIC SPARROWX SENSE THREAT ENGINE + AI TRIAGE TIMELINE */}
         <aside className="flex flex-col bg-[#090C12]">
           <div className="border-b border-white/[0.08] p-4">
             <SparrowxSenseCore

@@ -436,7 +436,7 @@ export function ServiceOnboardingWizard({
                   >
                     <option value="OpenAI GPT-4o">OpenAI (GPT-4o / GPT-4-Turbo)</option>
                     <option value="Anthropic Claude 3.5">Anthropic (Claude 3.5 Sonnet / Haiku)</option>
-                    <option value="SparrowX AI Engine">SparrowX AI Engine (Fast Neural / Deep Reasoning)</option>
+                    <option value="SparrowX AI Engine">SparrowX AI Engine (Fast / Deep Reasoning)</option>
                     <option value="Local vLLM / Ollama">Local Model (vLLM / Ollama / DeepSeek)</option>
                   </select>
                 </div>
