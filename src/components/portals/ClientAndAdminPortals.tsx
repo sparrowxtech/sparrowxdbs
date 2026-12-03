@@ -60,6 +60,10 @@ import {
 } from "@/components/GrowthAndMonetizationHub";
 import { PaymentGatewayModal } from "@/components/PaymentGatewayModal";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import type {
+  UnifiedClientOverview,
+  UnifiedServiceItem,
+} from "@/lib/server/unified-client-services.server";
 import {
   DEVELOPER_CONNECTION_EVENT,
   ensureDeveloperConnection,
@@ -471,16 +475,62 @@ export function ClientPortalView({
   const [billingTransactions, setBillingTransactions] = useState<BillingTransaction[]>(() =>
     getStoredBillingTransactions(activeTenant?.id),
   );
+  const [unifiedOverview, setUnifiedOverview] = useState<UnifiedClientOverview | null>(null);
+  const [loadingUnifiedOverview, setLoadingUnifiedOverview] = useState(false);
 
-  // Synchronize live credit balance & transactions from Supabase Cloud Ledger
+  const loadUnifiedOverview = async () => {
+    if (typeof window === "undefined" || !currentUser?.email) return;
+    setLoadingUnifiedOverview(true);
+    try {
+      const res = await fetch("/api/client/overview", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as UnifiedClientOverview;
+      if (payload?.ok) {
+        setUnifiedOverview(payload);
+        if (payload.wallet.connected) {
+          setCreditBalance(payload.wallet.coins);
+        }
+      }
+    } catch {
+      // Keep previous state on transient network failure
+    } finally {
+      setLoadingUnifiedOverview(false);
+    }
+  };
+
+  // Synchronize live credit balance, transactions & ALL connected SparrowX services
   useEffect(() => {
     void fetchCreditBalance(activeTenant?.id, currentUser?.email).then((cloudBal) => {
-      setCreditBalance(cloudBal);
+      setCreditBalance((prev) => (unifiedOverview?.wallet.connected ? prev : cloudBal));
     });
     void fetchBillingTransactions(activeTenant?.id, currentUser?.email).then((cloudTxs) => {
       setBillingTransactions(cloudTxs);
     });
+    void loadUnifiedOverview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTenant?.id, currentUser?.email]);
+
+  const effectiveCreditBalance = unifiedOverview?.wallet.connected
+    ? unifiedOverview.wallet.coins
+    : creditBalance;
+  const unifiedServices: UnifiedServiceItem[] = unifiedOverview?.services ?? [];
+  const unifiedSubscriptions = unifiedOverview?.subscriptions ?? [];
+  const totalActiveServicesCount = unifiedServices.length + tenants.length;
+
+  const formatRealDate = (iso: string | null | undefined) => {
+    if (!iso) return "Active";
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+    return parsed.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [neededCreditsForService, setNeededCreditsForService] = useState<number | undefined>(
     undefined,
@@ -605,8 +655,18 @@ export function ClientPortalView({
               title="View SparrowX Coins wallet & plans"
             >
               <SparrowxCoinIcon className="size-4" />
-              <span>SparrowX Coins: {creditBalance.toLocaleString()}</span>
+              <span>SparrowX Coins: {effectiveCreditBalance.toLocaleString("en-IN")}</span>
             </button>
+            <Button
+              onClick={() => void loadUnifiedOverview()}
+              size="sm"
+              variant="outline"
+              disabled={loadingUnifiedOverview}
+              title="Refresh live services across all SparrowX platforms"
+            >
+              <RefreshCw className={`size-3.5 ${loadingUnifiedOverview ? "animate-spin" : ""}`} />
+              <span>Sync Services</span>
+            </Button>
             <Button
               onClick={() => {
                 onNavigate("My Services");
@@ -625,8 +685,12 @@ export function ClientPortalView({
         {/* Client Area Sub-Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-border pb-3 overflow-x-auto no-scrollbar sm:flex-wrap">
           {[
-            { label: "My Services", icon: Boxes, count: tenants.length },
-            { label: "Subscriptions & Due Dates", icon: Activity },
+            { label: "My Services", icon: Boxes, count: totalActiveServicesCount },
+            {
+              label: "Subscriptions & Due Dates",
+              icon: Activity,
+              count: unifiedSubscriptions.length + tenants.length > 0 ? unifiedSubscriptions.length + tenants.length : undefined,
+            },
             {
               label: "Billing & SparrowX Coins",
               icon: SparrowxCoinIcon,
@@ -745,8 +809,134 @@ export function ClientPortalView({
               );
             })()}
 
-            {tenants.length > 0 ? (
+            {/* Live Cross-Service Connector Status Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/70 px-4 py-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono uppercase tracking-wider text-muted-foreground">
+                  Connected Backends:
+                </span>
+                {(
+                  [
+                    { key: "game", label: "Game Hosting" },
+                    { key: "db", label: "Cloud DB" },
+                    { key: "deploy", label: "Deploy PaaS" },
+                    { key: "infra", label: "Cloud Infra" },
+                    { key: "ai", label: "AI Hosting" },
+                  ] as const
+                ).map((c) => {
+                  const status = unifiedOverview?.connectors[c.key];
+                  const isConnected = status === "connected";
+                  const count = unifiedServices.filter((s) => s.kind === c.key).length;
+                  return (
+                    <span
+                      key={c.key}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                        isConnected
+                          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                          : "border-border bg-background/60 text-muted-foreground"
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          isConnected ? "bg-emerald-400" : "bg-zinc-500"
+                        }`}
+                      />
+                      <span>{c.label}</span>
+                      {count > 0 && <strong className="text-foreground">({count})</strong>}
+                    </span>
+                  );
+                })}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <span>Shield</span>
+                  {tenants.length > 0 && <strong className="text-foreground">({tenants.length})</strong>}
+                </span>
+              </div>
+              {loadingUnifiedOverview && (
+                <span className="font-mono text-[10px] text-primary">Syncing live services…</span>
+              )}
+            </div>
+
+            {totalActiveServicesCount > 0 ? (
               <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {unifiedServices.map((item) => {
+                  const isActiveStatus =
+                    item.status.toLowerCase() === "active" ||
+                    item.status.toLowerCase() === "online" ||
+                    item.status.toLowerCase() === "running";
+                  return (
+                    <article
+                      className="group flex flex-col justify-between border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
+                      key={item.id}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">
+                            {item.platformLabel}
+                          </span>
+                          <span
+                            className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
+                              isActiveStatus
+                                ? "border-success/30 bg-success/10 text-success"
+                                : "border-destructive/30 bg-destructive/10 text-destructive"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-2.5 text-base font-semibold group-hover:text-primary">
+                          {item.name}
+                        </h3>
+                        <p className="mt-0.5 font-mono text-xs text-muted-foreground truncate">
+                          {item.endpoint}
+                        </p>
+
+                        {item.specs.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {item.specs.map((spec) => (
+                              <span
+                                className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary"
+                                key={spec}
+                              >
+                                {spec}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-5 border-t border-border pt-3 text-xs">
+                        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                          <span className="truncate">
+                            Plan: <strong className="text-foreground">{item.planName}</strong>
+                            {item.priceCoins !== null ? ` · ${item.priceCoins} Coins` : ""}
+                          </span>
+                          {item.expiresAt && (
+                            <span className="shrink-0">Due: {formatRealDate(item.expiresAt)}</span>
+                          )}
+                        </div>
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <Button
+                            className="h-7 px-3 text-xs"
+                            onClick={() => launchServiceDestination(item.dashboardUrl, item.name)}
+                            size="sm"
+                          >
+                            Open Dashboard <ArrowRight className="ml-1 size-3.5" />
+                          </Button>
+                          {item.secondaryActionLabel && item.secondaryActionUrl && (
+                            <Button asChild className="h-7 px-2.5 text-xs" size="sm" variant="outline">
+                              <a href={item.secondaryActionUrl} target="_blank" rel="noreferrer">
+                                {item.secondaryActionLabel} <ArrowUpRight className="ml-1 size-3" />
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+
                 {tenants.map((srv, idx) => {
                   const srvModules = SERVICE_MODULES.filter((m) =>
                     srv.enabledModules.includes(m.id),
@@ -1090,16 +1280,16 @@ export function ClientPortalView({
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="border border-border bg-card p-4">
                 <span className="text-xs text-muted-foreground">Active Services</span>
-                <div className="mt-2 font-display text-2xl font-semibold">{tenants.length}</div>
+                <div className="mt-2 font-display text-2xl font-semibold">{totalActiveServicesCount}</div>
                 <span className="mt-1 block text-[11px] text-success">
-                  All subscriptions in good standing
+                  Live synced across all SparrowX platforms
                 </span>
               </div>
               <div className="border border-border bg-card p-4">
                 <span className="text-xs text-muted-foreground">SparrowX Central Wallet</span>
                 <div className="mt-2 font-display text-2xl font-semibold flex items-center gap-2 text-[#C7D2FE]">
                   <SparrowxCoinIcon className="size-6" />
-                  {creditBalance.toLocaleString()} Coins
+                  {effectiveCreditBalance.toLocaleString("en-IN")} Coins
                 </div>
                 <span className="mt-1 block text-[11px] text-muted-foreground">
                   1 Coin = ₹1.00 INR · Universal department balance
@@ -1121,7 +1311,7 @@ export function ClientPortalView({
                   </Button>
                 </div>
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  Ensures continuous WAF, NVMe Gen5 compute &amp; DDoS scrubbing across all departments.
+                  Ensures continuous WAF, NVMe Gen5 compute, Game Hosting &amp; DDoS scrubbing across all departments.
                 </p>
               </div>
             </div>
@@ -1132,42 +1322,73 @@ export function ClientPortalView({
                   Active Department Services &amp; Renewal Status
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Monitor active SparrowX Shield, Sovereign DB, and Cloud Infra deployments funded by your central wallet.
+                  Verified live subscriptions across Game Hosting, SparrowX Shield, Sovereign DB, Deploy PaaS, Cloud Infra, and AI Hosting.
                 </p>
               </div>
               <div className="divide-y divide-border">
-                {tenants.length > 0 ? (
-                  tenants.map((srv, idx) => (
-                    <div
-                      className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
-                      key={srv.id}
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold">{srv.name}</span>
-                          <span className="rounded-sm bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                            {resolveServicePlatformLabel(srv)} · {srv.status}
-                          </span>
+                {unifiedSubscriptions.length > 0 || tenants.length > 0 ? (
+                  <>
+                    {unifiedSubscriptions.map((sub) => (
+                      <div
+                        className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+                        key={sub.id}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">{sub.serviceName}</span>
+                            <span className="rounded-sm bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                              {sub.platformLabel} · {sub.status}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            Price: <strong className="text-foreground">{sub.priceCoins.toLocaleString("en-IN")} Coins</strong> ·
+                            Next Due Date:{" "}
+                            <strong className="text-foreground">{formatRealDate(sub.expiresAt)}</strong>
+                          </div>
                         </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          Domain: <code className="text-foreground">{srv.primaryDomain}</code> ·
-                          Next Due Date:{" "}
-                          <strong className="text-foreground">{getDueDateLabel(idx)}</strong>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            className="h-8 px-3 text-xs"
+                            onClick={() => launchServiceDestination(sub.dashboardUrl, sub.serviceName)}
+                            size="sm"
+                          >
+                            Renew / Open Dashboard <ArrowRight className="ml-1 size-3.5" />
+                          </Button>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          className="h-8 px-3 text-xs"
-                          onClick={() =>
-                            launchServiceDestination(resolveServiceDashboardUrl(srv), srv.name)
-                          }
-                          size="sm"
-                        >
-                          Renew / Open Dashboard <ArrowRight className="ml-1 size-3.5" />
-                        </Button>
+                    ))}
+                    {tenants.map((srv, idx) => (
+                      <div
+                        className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+                        key={srv.id}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold">{srv.name}</span>
+                            <span className="rounded-sm bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                              {resolveServicePlatformLabel(srv)} · {srv.status}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            Domain: <code className="text-foreground">{srv.primaryDomain}</code> ·
+                            Next Due Date:{" "}
+                            <strong className="text-foreground">{getDueDateLabel(idx)}</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            className="h-8 px-3 text-xs"
+                            onClick={() =>
+                              launchServiceDestination(resolveServiceDashboardUrl(srv), srv.name)
+                            }
+                            size="sm"
+                          >
+                            Renew / Open Dashboard <ArrowRight className="ml-1 size-3.5" />
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    ))}
+                  </>
                 ) : (
                   <div className="px-5 py-8 text-center text-xs text-muted-foreground">
                     No active subscriptions yet. Add a service in My Services to begin.
@@ -1202,16 +1423,26 @@ export function ClientPortalView({
                       <SparrowxCoinIcon className="size-10" size={40} />
                       <div className="flex flex-wrap items-baseline gap-2.5">
                         <span className="font-display text-4xl font-extrabold tracking-tight text-white tabular-nums">
-                          {creditBalance.toLocaleString()}
+                          {effectiveCreditBalance.toLocaleString("en-IN")}
                         </span>
                         <span className="font-mono text-lg font-bold text-[#A5B4FC]">
                           SparrowX Coins
                         </span>
                         <span className="text-xs text-muted-foreground font-mono">
-                          (≈ ₹{creditBalance.toLocaleString()} INR)
+                          (≈ ₹{effectiveCreditBalance.toLocaleString("en-IN")} INR)
                         </span>
                       </div>
                     </div>
+                    {unifiedOverview?.wallet.connected && (
+                      <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-zinc-400">
+                        <span className="text-emerald-300">
+                          +{unifiedOverview.wallet.credited.toLocaleString("en-IN")} Credited
+                        </span>
+                        <span className="text-zinc-200">
+                          -{unifiedOverview.wallet.netSpent.toLocaleString("en-IN")} Net Spent
+                        </span>
+                      </div>
+                    )}
                     <p className="mt-2.5 text-xs text-zinc-300 max-w-xl leading-relaxed">
                       Unified platform currency powering all <strong>SparrowX departments</strong>: Autonomous Shield Defense, Sovereign PostgreSQL Databases, Cloud NVMe VPS/VDS, AI Agents, Deploy PaaS, and Game Hosting.
                     </p>
