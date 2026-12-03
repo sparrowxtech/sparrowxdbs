@@ -112,8 +112,8 @@ const TRANSPARENCY_FAQS = [
     a: "You will never receive a surprise overage invoice. Every plan lists its exact monthly transfer quota upfront (1 TB to 12 TB). If your server exceeds its monthly quota, its port speed softly throttles to 10 Mbps until the next billing cycle resets.",
   },
   {
-    q: "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for my workload?",
-    a: "Choose Intel Xeon Gold (Enterprise Core) for ECC memory density, databases, Docker stacks, web apps, ERP/CRM, and 24/7 multi-threaded reliability at the best price per GB of RAM. Choose AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread sensitive workloads like Minecraft, Rust, FiveM, SA-MP, trading bots, real-time APIs, and CI/CD build runners.",
+    q: "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for game servers and apps?",
+    a: "Choose Intel Xeon Gold for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
@@ -667,7 +667,7 @@ export function SparrowxInfraEngine() {
                 </h1>
 
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  Deploy <strong className="text-white">Intel Xeon Gold</strong> (Enterprise Core) or{" "}
+                  Deploy <strong className="text-white">Intel Xeon Gold</strong> (Budget-Friendly Game Hosting &amp; Enterprise Core) or{" "}
                   <strong className="text-white">AMD Ryzen 9 9950X</strong> (up to 5.7 GHz Extreme Clock) across our{" "}
                   <strong className="text-white">Singapore and Sydney APAC infrastructure nodes</strong> — with KVM hardware virtualization, enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
                 </p>
@@ -755,7 +755,7 @@ export function SparrowxInfraEngine() {
                     <IntelXeonChipPinIcon className="size-16" />
                     <div>
                       <span className="inline-flex items-center rounded-md border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                        Enterprise Core
+                        Budget Game Hosting &amp; Enterprise Core
                       </span>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
                         Intel Xeon Gold Series
@@ -765,21 +765,21 @@ export function SparrowxInfraEngine() {
                 </div>
 
                 <p className="text-sm text-zinc-300 leading-relaxed">
-                  Built for <strong className="text-white">high-memory stability, databases, Docker stacks, web apps, and 24/7 business workloads</strong> where ECC memory density and multi-thread value per dollar matter most.
+                  Best value per GB of RAM for <strong className="text-white">budget-friendly game server hosting</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, multi-server hubs) plus <strong className="text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong>.
                 </p>
 
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
+                  <li className="flex items-center gap-2">
+                    <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
+                    <span>25–30% lower cost for RAM-heavy games</span>
+                  </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
                     <span>4 GB – 64 GB Enterprise ECC RAM</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
-                    <span>Enterprise NVMe / RAID Storage</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
-                    <span>Best RAM-per-dollar for SaaS &amp; DBs</span>
+                    <span>Always-on L3/L4 DDoS &amp; NVMe/RAID</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />

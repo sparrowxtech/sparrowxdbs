@@ -140,6 +140,8 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     // Both Xeon Gold & Ryzen 9 9950X VPS plans visible by default with dual USD/INR pricing
     expect(screen.getByRole("heading", { name: "Xeon VPS-1" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Ryzen VPS-1" })).toBeTruthy();
+    // Intel Xeon Gold must also be marketed as budget-friendly game hosting
+    expect(screen.getAllByText(/Budget Game Hosting/i).length).toBeGreaterThan(0);
 
     // Switch to Dedicated VDS tab and verify 1:1 pinned VDS plans appear
     fireEvent.click(screen.getByRole("tab", { name: /Dedicated VDS \(8 Plans\)/i }));

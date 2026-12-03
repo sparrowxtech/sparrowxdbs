@@ -38,8 +38,8 @@ export const XEON_GOLD_PLANS: InfraServerPlan[] = INFRA_PLANS.filter(
 const XEON_GUARANTEES = [
   {
     id: "ecc",
-    title: "Enterprise ECC Memory",
-    subtitle: "Error-correcting RAM engineered for 24/7 databases & Docker stacks",
+    title: "High-RAM Budget Value",
+    subtitle: "25–30% more ECC RAM per dollar for budget game servers, DBs & Docker",
     icon: Database,
   },
   {
@@ -51,7 +51,7 @@ const XEON_GUARANTEES = [
   {
     id: "ddos",
     title: "Always-On L3/L4 DDoS",
-    subtitle: "Continuous volumetric mitigation across Singapore & Sydney nodes",
+    subtitle: "Continuous volumetric game & app mitigation in Singapore & Sydney",
     icon: ShieldCheck,
   },
   {
@@ -112,7 +112,7 @@ export function IntelXeonGoldPricingSection({
           <div className="lg:col-span-8 space-y-4">
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#0071C5]/40 bg-[#0071C5]/10 px-3.5 py-1 text-xs font-semibold text-[#38BDF8]">
               <Cpu className="size-3.5 text-[#38BDF8]" aria-hidden="true" />
-              <span>Intel® Xeon® Gold Series · Enterprise Core</span>
+              <span>Intel® Xeon® Gold · Budget Game Hosting &amp; Enterprise Core</span>
               <span className="text-white/30">·</span>
               <span className="text-sky-200">
                 {activeTab === "vds" ? "1:1 Pinned Physical Cores" : "Fair-Share Burst vCPUs"}
@@ -130,12 +130,15 @@ export function IntelXeonGoldPricingSection({
             </h2>
 
             <p className="text-sm leading-relaxed text-[#F4F6FA]/80 sm:text-base max-w-2xl">
-              Engineered for <strong className="font-semibold text-white">high-memory ECC stability, databases, Docker stacks, web apps, and 24/7 business workloads</strong> where ECC memory density and multi-thread value per dollar matter most. Deployed on KVM hardware virtualization with enterprise RAID/NVMe storage across our{" "}
+              Built for <strong className="font-semibold text-white">budget-friendly game server hosting</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization across our{" "}
               <strong className="font-semibold text-white">Singapore and Sydney, Australia</strong> APAC infrastructure nodes.
             </p>
 
-            {/* Tier facts pill strip */}
+            {/* Budget Game Hosting & Tier Facts Strip */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-emerald-300">
+                Save 25–30% for RAM-Heavy Budget Game Hosting
+              </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-400/10 px-3 py-1 font-mono text-sky-200">
                 {regionMeta.flag} {regionMeta.name} ({regionMeta.code}) · Unified APAC Price
               </span>

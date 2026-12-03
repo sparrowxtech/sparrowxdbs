@@ -341,12 +341,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://infra.sparrowx.net/",
     title: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS (Xeon Gold & Ryzen 9 9950X)",
     description:
-      "Deploy workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X VPS & Dedicated VDS across Singapore and Sydney, Australia at unified APAC pricing. Clear VPS vs. VDS isolation, soft-cap bandwidth with zero overage fees, and always-on L3/L4 DDoS protection.",
+      "Deploy workload-matched Intel Xeon Gold (budget-friendly game server hosting & enterprise ECC workloads) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & Dedicated VDS across Singapore and Sydney, Australia at unified APAC pricing with zero surprise overage fees.",
     keywords:
-      "singapore vps, sydney vps, apac vps, ryzen 9 9950x vps, intel xeon gold vps, dedicated vds singapore, dedicated vds sydney, kvm vps australia, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+      "singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, ryzen 9 9950x vps, intel xeon gold vps, dedicated vds singapore, dedicated vds sydney, kvm vps australia, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
     ogTitle: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS",
     ogDescription:
-      "Workload-matched Intel Xeon Gold (Enterprise Core) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical pricing in Singapore and Sydney, Australia.",
+      "Intel Xeon Gold (Budget-Friendly Game Hosting & Enterprise Core) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical pricing in Singapore and Sydney, Australia.",
     ogImage: "https://infra.sparrowx.net/logos/sparrowx-silver.png",
     ogImageAlt: "SparrowX Cloud Infra — Singapore and Sydney VPS & VDS",
     twitterTitle: "SparrowX Cloud Infra — Singapore & Sydney VPS & VDS",
