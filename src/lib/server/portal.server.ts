@@ -616,6 +616,23 @@ export async function deploy(
     );
   }
 
+  // Pre-flight egg verification before debiting SparrowCoins so unconfigured/missing eggs
+  // never pollute the user's ledger with rolled-back purchase + refund pairs.
+  if (!eggOverride) {
+    let resolvedEgg: { nest: number; egg: number } | null = null;
+    try {
+      resolvedEgg = await ptero.resolveDefaultEggForServiceLive(service.id);
+    } catch (e) {
+      throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
+    }
+    if (!resolvedEgg) {
+      throw new PortalError(
+        "UNAVAILABLE",
+        `No installed ${service.id.toUpperCase()} egg found on Pterodactyl Panel. Import the ${service.id} egg or set PTERO_EGG_${service.id.toUpperCase()}="nest:egg".`,
+      );
+    }
+  }
+
   let balance: number;
   try {
     balance = await db.spendCoins(client.id, cost, `Deployed ${plan.name} (${service.name})`);
