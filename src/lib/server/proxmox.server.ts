@@ -24,7 +24,7 @@ export interface ManagedInfraServer {
   sshKeys: Array<{ id: string; label: string; fingerprint: string; addedAt: string }>;
   wireguardEnabled: boolean;
   wireguardIp: string;
-  ddosMode: "XDP/eBPF Always-On" | "GameSec L4 Strict";
+  ddosMode: "XDP/eBPF Always-On" | "NetSec L4 Strict";
   cpuCores: number;
   cpuUsagePct: number;
   ramTotalGb: number;
@@ -271,7 +271,7 @@ export function provisionServerFromPaidOrder(input: {
     sshKeys: [],
     wireguardEnabled: true,
     wireguardIp: `10.66.1.${octet}/24`,
-    ddosMode: input.category === "dedicated" || input.category === "vds" ? "GameSec L4 Strict" : "XDP/eBPF Always-On",
+    ddosMode: input.category === "dedicated" || input.category === "vds" ? "NetSec L4 Strict" : "XDP/eBPF Always-On",
     cpuCores: input.cpuCores ?? (input.category === "bare-metal" ? 16 : input.category === "vds" ? 4 : input.category === "dedicated" ? 12 : 4),
     cpuUsagePct: 6,
     ramTotalGb: input.ramTotalGb ?? (input.category === "bare-metal" ? 128 : input.category === "vds" ? 12 : input.category === "dedicated" ? 64 : 8),

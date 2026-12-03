@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Copy,
   FileCode2,
-  Gamepad2,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -53,7 +52,7 @@ export interface ShieldCommandPaletteProps {
   onPreviewCheckingPage: () => void;
   onConnectDomain?: (() => void) | undefined;
   onBackToClientArea: () => void;
-  gameSecUrl: string;
+  netSecUrl: string;
 }
 
 export function ShieldCommandPalette({
@@ -71,7 +70,7 @@ export function ShieldCommandPalette({
   onPreviewCheckingPage,
   onConnectDomain,
   onBackToClientArea,
-  gameSecUrl,
+  netSecUrl,
 }: ShieldCommandPaletteProps) {
   // Global Cmd+K / Ctrl+K shortcut listener
   useEffect(() => {
@@ -204,13 +203,13 @@ export function ShieldCommandPalette({
             <CommandItem
               onSelect={() =>
                 runAndClose(() => {
-                  window.open(gameSecUrl, "_blank", "noopener,noreferrer");
+                  window.open(netSecUrl, "_blank", "noopener,noreferrer");
                 })
               }
               className="text-xs"
             >
-              <Gamepad2 className="size-3.5 text-[#10B981]" aria-hidden="true" />
-              <span>Open L4 Game DDoS Portal (gamesec.sparrowx.net)</span>
+              <ShieldCheck className="size-3.5 text-[#10B981]" aria-hidden="true" />
+              <span>Open NetSec DDoS Protection (netsec.sparrowx.net)</span>
               <CommandShortcut>EXT</CommandShortcut>
             </CommandItem>
             <CommandItem onSelect={() => runAndClose(() => onNavigateSection("shield-defense-tools"))} className="text-xs">

@@ -15,7 +15,6 @@ import {
   Eye,
   EyeOff,
   FileCode2,
-  Gamepad2,
   Globe,
   LayoutDashboard,
   Menu,
@@ -1954,30 +1953,30 @@ server {
           {/* 7. LIVE EDGE TELEMETRY TICKER STREAM (Collapsible) */}
           <LiveEdgeTelemetryTicker events={telemetryFeed} />
 
-          {/* 8. DEDICATED L4 GAME SERVER DDOS BANNER */}
+          {/* 8. DEDICATED NETSEC L3/L4 DDOS BANNER */}
           <SpotlightCard tone="emerald" className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="size-10 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 grid place-items-center text-[#10B981] shrink-0">
-                  <Gamepad2 className="size-5" aria-hidden="true" />
+                  <ShieldCheck className="size-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#F4F6FA]">
-                    Need L4 Game Server DDoS Protection?
+                    Need Network &amp; L3/L4 DDoS Protection?
                   </p>
                   <p className="text-xs text-[#8A94A6]">
-                    Launch our dedicated FiveM, Minecraft, and UDP scrubbing portal at gamesec.sparrowx.net.
+                    Launch our dedicated NetSec Anycast, XDP/eBPF, and TCP/UDP scrubbing portal at netsec.sparrowx.net.
                   </p>
                 </div>
               </div>
               <a
-                href={GAMESEC_URL}
+                href={NETSEC_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#05060A] transition-colors shrink-0"
               >
                 <Zap className="size-3.5" aria-hidden="true" />
-                <span>Open gamesec.sparrowx.net</span>
+                <span>Open netsec.sparrowx.net</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </a>
             </div>

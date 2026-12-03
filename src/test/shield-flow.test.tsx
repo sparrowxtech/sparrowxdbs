@@ -32,18 +32,18 @@ const DEMO_OPERATOR: AppUser = {
 };
 
 describe("SparrowX Security (sec.sparrowx.net) Landing -> Client Area -> SOC Dashboard flow", () => {
-  it("renders public Landing Page with generic domain examples, zero fake SOC incidents, and dedicated Game DDoS redirect link", () => {
+  it("renders public Landing Page with generic domain examples, zero fake SOC incidents, and dedicated NetSec DDoS redirect link", () => {
     render(<SparrowxShieldEngine currentUser={null} />);
 
     expect(
-      screen.getByText(/Want to secure your game\? Need to protect your server from DDoS attack\?/i),
+      screen.getByText(/Need network-level DDoS mitigation for your servers & infrastructure\?/i),
     ).toBeInTheDocument();
 
-    const gameSecLinks = screen
+    const netSecLinks = screen
       .getAllByRole("link")
-      .filter((el) => el.getAttribute("href") === "https://gamesec.sparrowx.net");
-    expect(gameSecLinks.length).toBeGreaterThanOrEqual(1);
-    expect(gameSecLinks.every((el) => el.getAttribute("target") === "_blank")).toBe(true);
+      .filter((el) => el.getAttribute("href") === "https://netsec.sparrowx.net");
+    expect(netSecLinks.length).toBeGreaterThanOrEqual(1);
+    expect(netSecLinks.every((el) => el.getAttribute("target") === "_blank")).toBe(true);
 
     // Strict no-fake-data check: zero demo SOC telemetry or fake incidents
     expect(screen.queryByText(/FIN-WS-0419/i)).not.toBeInTheDocument();
@@ -58,12 +58,10 @@ describe("SparrowX Security (sec.sparrowx.net) Landing -> Client Area -> SOC Das
       expect(screen.getByText(/Welcome back, Test Operator/i)).toBeInTheDocument();
     });
 
-    // Strict rule: unintegrated modules stay Off / Not Configured
+    // Strict rule: unintegrated modules stay Off / Not Configured, and removed Game DDoS promo box is gone
     expect(screen.getAllByText(/Not Configured/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/^Off$/i).length).toBeGreaterThanOrEqual(2);
-    expect(
-      screen.getAllByRole("link").filter((el) => el.getAttribute("href") === "https://gamesec.sparrowx.net").length,
-    ).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Need Game Server DDoS Protection/i)).not.toBeInTheDocument();
 
     // Must not render the SOC dashboard view before clicking Dashboard button
     expect(screen.queryByRole("navigation", { name: /SOC Dashboard Sections/i })).not.toBeInTheDocument();
@@ -80,7 +78,7 @@ describe("SparrowX Security (sec.sparrowx.net) Landing -> Client Area -> SOC Das
     expect(screen.getAllByRole("button", { name: /Client Area/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("button", { name: /Run Origin Audit/i })).toBeInTheDocument();
     expect(
-      screen.getAllByRole("link").filter((el) => el.getAttribute("href") === "https://gamesec.sparrowx.net").length,
+      screen.getAllByRole("link").filter((el) => el.getAttribute("href") === "https://netsec.sparrowx.net").length,
     ).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/FIN-WS-0419/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/INC-4127/i)).not.toBeInTheDocument();

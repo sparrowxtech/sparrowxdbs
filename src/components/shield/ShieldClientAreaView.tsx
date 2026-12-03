@@ -7,12 +7,10 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Gamepad2,
   Globe,
   KeyRound,
   LayoutDashboard,
   Plus,
-  Server,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -34,7 +32,6 @@ import { getSavedWebhooks } from "@/lib/advanced-features";
 import { validateSafePublicTarget } from "@/components/GrowthAndMonetizationHub";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
-import { GAMESEC_URL } from "./ShieldLandingView";
 
 export interface ShieldClientAreaViewProps {
   activeUser: AppUser;
@@ -404,29 +401,6 @@ export function ShieldClientAreaView({
                 <span>{adding ? "Provisioning..." : "Provision Domain & API Key"}</span>
               </button>
             </form>
-
-            {/* Game DDoS Redirect Panel inside Client Area */}
-            <div className="pt-3 border-t border-[#F4F6FA]/[0.07]">
-              <div className="rounded-xl border border-[#F96246]/30 bg-[#140F14] p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#FFEBB9]">
-                  <Gamepad2 className="size-4 text-[#F96246]" />
-                  <span>Need Game Server DDoS Protection?</span>
-                </div>
-                <p className="text-[11px] text-[#F4F6FA]/60 leading-relaxed">
-                  Protecting a FiveM, Minecraft, SA-MP, or dedicated game server from DDoS attacks? Visit <span className="font-mono text-[#F4F6FA]">gamesec.sparrowx.net</span>.
-                </p>
-                <a
-                  href={GAMESEC_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#F96246]/40 bg-[#F96246]/15 px-3 py-1.5 text-xs font-medium text-[#FFEBB9] hover:bg-[#F96246]/25 transition-colors"
-                >
-                  <Server className="size-3.5" />
-                  <span>Open gamesec.sparrowx.net</span>
-                  <ArrowRight className="size-3.5" />
-                </a>
-              </div>
-            </div>
           </section>
 
           <section className="rounded-2xl border border-[#F4F6FA]/[0.08] bg-[#0D1017] p-6 space-y-4">

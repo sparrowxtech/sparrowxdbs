@@ -287,10 +287,10 @@ PTERO_SSO_SECRET="your_shared_hmac_secret"`,
         },
       },
       {
-        id: "game-ddos",
-        title: "3. Game-Aware L4 DDoS Protection (FiveM / Minecraft / SA-MP)",
+        id: "netsec-ddos",
+        title: "3. NetSec L3/L4 DDoS Protection (Anycast & Stateful Filtering)",
         summary:
-          "Every hosted game node runs behind SparrowX GameSec L4 filtering with stateful UDP challenge cookies for FiveM (30120), SA-MP (7777), MTA (22003), and Minecraft (25565/19132).",
+          "Every hosted node runs behind SparrowX NetSec L3/L4 filtering with stateful TCP/UDP mitigation, XDP/eBPF packet scrubbing, and zero-jitter edge routing.",
       },
     ],
   },

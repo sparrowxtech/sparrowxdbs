@@ -7,7 +7,6 @@ import {
   Cpu,
   Download,
   Flame,
-  Gamepad2,
   Globe,
   Lock,
   RefreshCw,

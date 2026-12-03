@@ -81,11 +81,11 @@ describe("SparrowX Shield — Midnight Silver Tactical SOC Command Center", () =
     fireEvent.click(screen.getByRole("button", { name: /Reveal Edge WAF sensor key/i }));
     expect(screen.getByText("spx_waf_1234567890abcdef1234")).toBeInTheDocument();
 
-    // Both left rail & footer banner link safely to dedicated Game DDoS portal
-    const gameLinks = screen
+    // Both left rail & footer banner link safely to dedicated NetSec DDoS portal
+    const netSecLinks = screen
       .getAllByRole("link")
-      .filter((el) => el.getAttribute("href") === "https://gamesec.sparrowx.net");
-    expect(gameLinks.length).toBeGreaterThanOrEqual(2);
+      .filter((el) => el.getAttribute("href") === "https://netsec.sparrowx.net");
+    expect(netSecLinks.length).toBeGreaterThanOrEqual(2);
   });
 
   it("runs and exits the safe client-side Sandbox Attack Drill without mutating real DB incidents", async () => {

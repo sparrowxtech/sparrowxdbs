@@ -589,10 +589,10 @@ export function SparrowxLegalCenter({
                 <div className="space-y-3">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <Gamepad2 className="size-5 text-orange-400" />
-                    Game Hosting &amp; GameSec Appendix
+                    Game Hosting &amp; NetSec Appendix
                   </h3>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Anti-DDoS &amp; Performance:</strong> Servers receive low-latency UDP routing and gaming-specific attack filters. Port allocations and dedicated compute are locked upon deployment with zero refunds.
+                    <strong>Anti-DDoS &amp; Performance:</strong> Servers receive low-latency routing and NetSec L3/L4 DDoS scrubbing. Port allocations and dedicated compute are locked upon deployment with zero refunds.
                   </p>
                 </div>
               )}
