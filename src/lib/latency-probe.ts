@@ -1,7 +1,7 @@
 /**
- * SparrowX Live Latency Probe & GeoIP Routing Engine
+ * SparrowX Live Latency Probe & APAC Looking Glass Engine
  * Measures real-time client round-trip latency and calculates
- * exact Great-Circle fiber optic transit times to SparrowX datacenters.
+ * Great-Circle fiber optic transit times to our Singapore and Sydney APAC infrastructure nodes.
  */
 
 export interface LatencyTargetRegion {
@@ -11,65 +11,42 @@ export interface LatencyTargetRegion {
   flag: string;
   country: string;
   city: string;
-  hub: "India" | "Singapore" | "United Kingdom" | "Europe";
+  hub: "Singapore" | "Australia";
   coordinates: { lat: number; lon: number };
   description: string;
   tier: string;
+  lookingGlassHost: string;
   transitRoutes: string[];
 }
 
 export const SPARROWX_PRIMARY_REGIONS: Record<string, LatencyTargetRegion> = {
-  "in-mum": {
-    id: "in-mum",
-    name: "Mumbai IN-1",
-    code: "BOM",
-    flag: "🇮🇳",
-    country: "India",
-    city: "Mumbai, Maharashtra",
-    hub: "India",
-    coordinates: { lat: 19.076, lon: 72.8777 },
-    description: "Financial & Enterprise Hub • NIXI / Extreme IX Peering",
-    tier: "Tier IV Datacenter",
-    transitRoutes: ["NIXI-Mumbai", "Tata TGN-TIC", "Airtel Global", "BBG"],
-  },
-  "in-maa": {
-    id: "in-maa",
-    name: "Tamil Nadu IN-2",
-    code: "MAA",
-    flag: "🇮🇳",
-    country: "India",
-    city: "Chennai, Tamil Nadu",
-    hub: "India",
-    coordinates: { lat: 13.0827, lon: 80.2707 },
-    description: "Subsea Cable Landing Station • Bay of Bengal Direct Fiber",
-    tier: "Tier III+ Landing Station",
-    transitRoutes: ["SeaMeWe-4", "i2i Submarine Cable", "Chennai-Andaman Subsea", "NIXI-Chennai"],
-  },
   "sg-sin": {
     id: "sg-sin",
-    name: "Singapore SG-1",
+    name: "Singapore",
     code: "SIN",
     flag: "🇸🇬",
     country: "Singapore",
     city: "Singapore",
     hub: "Singapore",
     coordinates: { lat: 1.3521, lon: 103.8198 },
-    description: "Equinix SG1 / Global Switch • APAC High-Throughput Peering",
-    tier: "Tier IV Hyperscale",
-    transitRoutes: ["Singtel IX", "Equinix Internet Exchange", "SEA-H2X", "Indigo-Central"],
+    description: "SEA & India Low-Latency APAC Infrastructure Node",
+    tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
+    lookingGlassHost: "lg-sg.sparrowx.net",
+    transitRoutes: ["APAC Regional Backbone", "SEA & India Low-Latency Path", "Direct Dual-Stack IPv4/IPv6"],
   },
-  "uk-lon": {
-    id: "uk-lon",
-    name: "London UK-1",
-    code: "LON",
-    flag: "🇬🇧",
-    country: "United Kingdom",
-    city: "London",
-    hub: "United Kingdom",
-    coordinates: { lat: 51.5074, lon: -0.1278 },
-    description: "Telehouse North / LINX • Low-Jitter Transatlantic & European Edge",
-    tier: "Tier IV Docklands",
-    transitRoutes: ["LINX London", "LONAP", "Colt Fiber", "Lumen Transatlantic"],
+  "au-syd": {
+    id: "au-syd",
+    name: "Sydney, Australia",
+    code: "SYD",
+    flag: "🇦🇺",
+    country: "Australia",
+    city: "Sydney, NSW",
+    hub: "Australia",
+    coordinates: { lat: -33.8688, lon: 151.2093 },
+    description: "Oceania / ANZ Low-Latency APAC Infrastructure Node (0% Surcharge)",
+    tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
+    lookingGlassHost: "lg-syd.sparrowx.net",
+    transitRoutes: ["ANZ Regional Backbone", "Trans-Tasman & APAC Path", "Direct Dual-Stack IPv4/IPv6"],
   },
 };
 
@@ -118,16 +95,16 @@ export interface LatencyEstimate {
 
 /**
  * Computes realistic round-trip fiber optic latency based on:
- * - Speed of light in single-mode fiber (approx 200 km / ms)
+ * - Speed of light in single-mode fiber (~200 km / ms)
  * - Two-way transit (distance * 2 / 200 = distance / 100 ms)
- * - Physical cable detour / curvature multiplier (1.25x - 1.45x)
- * - Last-mile access overhead (GPON/FTTH, 5G, or BGP routing: 3ms - 8ms)
+ * - Physical cable detour multiplier (1.25x - 1.35x)
+ * - Last-mile access overhead (3ms - 8ms)
  */
 export function estimateFiberLatency(
   clientCoords: { lat: number; lon: number },
   targetRegionId: string,
 ): LatencyEstimate {
-  const target = SPARROWX_PRIMARY_REGIONS[targetRegionId] || SPARROWX_PRIMARY_REGIONS["in-mum"]!;
+  const target = SPARROWX_PRIMARY_REGIONS[targetRegionId] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
   const distance = calculateHaversineDistanceKm(
     clientCoords.lat,
     clientCoords.lon,
@@ -135,33 +112,33 @@ export function estimateFiberLatency(
     target.coordinates.lon,
   );
 
-  // Metro / Local peering (e.g. Chennai to Chennai or Mumbai to Mumbai)
+  // Metro / Local peering (e.g. Singapore to Singapore or Sydney to Sydney)
   if (distance < 60) {
     return {
       distanceKm: distance,
       minMs: 2,
       maxMs: 5,
       typicalMs: 3,
-      cableTransit: "Metro Dark Fiber Direct Cross-Connect",
+      cableTransit: "Metro Direct APAC Node Path",
       quality: "ultra-low",
     };
   }
 
-  // Domestic Indian regional peering (e.g. Tamil Nadu to Mumbai ~1000km)
+  // Regional terrestrial / short-haul path (< 1,500 km)
   if (distance < 1500) {
-    const rawRtt = (distance * 2) / 200; // fiber speed
-    const routed = rawRtt * 1.35 + 4;
+    const rawRtt = (distance * 2) / 200;
+    const routed = rawRtt * 1.32 + 4;
     return {
       distanceKm: distance,
       minMs: Math.max(8, Math.round(routed * 0.9)),
       maxMs: Math.round(routed * 1.2),
       typicalMs: Math.round(routed),
-      cableTransit: "Terrestrial DWDM Backbone via NIXI Ring",
+      cableTransit: "Regional APAC Optical Backbone",
       quality: "optimal",
     };
   }
 
-  // Regional Subsea (e.g. India to Singapore ~2900km - 3900km)
+  // Regional APAC Subsea (e.g. India to Singapore ~2,900–3,900 km or ANZ corridor)
   if (distance < 5000) {
     const rawRtt = (distance * 2) / 200;
     const routed = rawRtt * 1.28 + 6;
@@ -170,12 +147,12 @@ export function estimateFiberLatency(
       minMs: Math.max(18, Math.round(routed * 0.92)),
       maxMs: Math.round(routed * 1.15),
       typicalMs: Math.round(routed),
-      cableTransit: "Submarine Cable Direct (SeaMeWe-4 / BBG / i2i)",
+      cableTransit: "APAC Regional Subsea Fiber Route",
       quality: "optimal",
     };
   }
 
-  // Intercontinental (e.g. India/Singapore to UK ~7000km - 11000km)
+  // Long-haul inter-APAC / intercontinental (e.g. Singapore ↔ Sydney ~6,300 km or Europe/US)
   const rawRtt = (distance * 2) / 200;
   const routed = rawRtt * 1.32 + 8;
   return {
@@ -183,7 +160,7 @@ export function estimateFiberLatency(
     minMs: Math.round(routed * 0.92),
     maxMs: Math.round(routed * 1.12),
     typicalMs: Math.round(routed),
-    cableTransit: "Global Submarine & Transcontinental Transit",
+    cableTransit: "Long-Haul Subsea APAC & Global Path",
     quality: distance > 8000 ? "global" : "transcontinental",
   };
 }

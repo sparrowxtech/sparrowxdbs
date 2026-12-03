@@ -92,51 +92,68 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
               isp: request.headers.get("cf-as-organization") || "Edge Network",
             };
           } else {
-            // Intelligent fallback based on client timezone or default to Indian region
-            if (queryTz.includes("London") || queryTz.includes("Europe/London") || queryTz.includes("GMT")) {
+            // Timezone-based origin estimate when edge GeoIP headers are absent
+            if (
+              queryTz.includes("Sydney") ||
+              queryTz.includes("Melbourne") ||
+              queryTz.includes("Brisbane") ||
+              queryTz.includes("Australia") ||
+              queryTz.includes("Auckland")
+            ) {
               client = {
-                ip: rawClientIp === "127.0.0.1" ? "185.199.108.153" : rawClientIp,
-                city: "London",
-                region: "Greater London",
-                country: "United Kingdom",
-                countryCode: "GB",
-                latitude: 51.5074,
-                longitude: -0.1278,
-                isp: "BT / Virgin Media High-Speed Fiber",
+                ip: rawClientIp === "127.0.0.1" ? "203.0.113.24" : rawClientIp,
+                city: "Sydney",
+                region: "New South Wales",
+                country: "Australia",
+                countryCode: "AU",
+                latitude: -33.8688,
+                longitude: 151.2093,
+                isp: "Oceania Broadband Network",
               };
             } else if (queryTz.includes("Singapore") || queryTz.includes("Asia/Singapore")) {
               client = {
-                ip: rawClientIp === "127.0.0.1" ? "103.252.112.5" : rawClientIp,
+                ip: rawClientIp === "127.0.0.1" ? "198.51.100.12" : rawClientIp,
                 city: "Singapore",
                 region: "Singapore Central",
                 country: "Singapore",
                 countryCode: "SG",
                 latitude: 1.3521,
                 longitude: 103.8198,
-                isp: "Singtel SuperFiber",
+                isp: "Southeast Asia Fiber Network",
+              };
+            } else if (queryTz.includes("London") || queryTz.includes("Europe/London") || queryTz.includes("GMT")) {
+              client = {
+                ip: rawClientIp === "127.0.0.1" ? "198.51.100.44" : rawClientIp,
+                city: "London",
+                region: "Greater London",
+                country: "United Kingdom",
+                countryCode: "GB",
+                latitude: 51.5074,
+                longitude: -0.1278,
+                isp: "European Fiber Network",
               };
             } else if (queryTz.includes("Kolkata") || queryTz.includes("Calcutta") || queryTz.includes("Asia/Colombo")) {
               client = {
-                ip: rawClientIp === "127.0.0.1" ? "49.37.142.88" : rawClientIp,
+                ip: rawClientIp === "127.0.0.1" ? "203.0.113.88" : rawClientIp,
                 city: "Chennai",
                 region: "Tamil Nadu",
                 country: "India",
                 countryCode: "IN",
                 latitude: 13.0827,
                 longitude: 80.2707,
-                isp: "JioFiber / Airtel Xstream Ultra-Gigabit",
+                isp: "India Broadband Fiber Network",
               };
             } else {
-              // Standard default fallback to Tamil Nadu / Chennai, India
+              // Default APAC client origin fallback
               client = {
-                ip: rawClientIp === "127.0.0.1" ? "49.37.142.88" : rawClientIp,
+                ip: rawClientIp === "127.0.0.1" ? "203.0.113.88" : rawClientIp,
                 city: "Chennai",
                 region: "Tamil Nadu",
                 country: "India",
                 countryCode: "IN",
                 latitude: 13.0827,
                 longitude: 80.2707,
-                isp: "High-Speed Fiber Gateway",
+                isp: "APAC Fiber Network",
               };
             }
           }

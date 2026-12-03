@@ -17,7 +17,7 @@ import {
   type LatencyEstimate,
   type LatencyTargetRegion,
 } from "@/lib/latency-probe";
-import type { InfraRegionId } from "@/lib/infra-plans";
+import { INFRA_REGIONS, type InfraRegionId } from "@/lib/infra-plans";
 
 interface SparrowxLivePingProbeProps {
   selectedRegion: InfraRegionId;
@@ -45,85 +45,82 @@ export function SparrowxLivePingProbe({
     SPARROWX_PRIMARY_REGIONS[selectedRegion] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!,
   );
 
-  const fetchClientGeoAndProbe = useCallback(
-    async (regionId: string) => {
-      setProbeResult((prev) => ({ ...prev, status: "probing" }));
-      try {
-        const tz =
-          typeof Intl !== "undefined"
-            ? Intl.DateTimeFormat().resolvedOptions().timeZone
-            : "Asia/Kolkata";
-        const res = await fetch(
-          `/api/infra/latency-probe?region=${regionId}&tz=${encodeURIComponent(tz)}`,
-          { cache: "no-store" },
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (data.ok && data.client) {
-            setClientInfo(data.client);
-            setTargetMeta(data.targetRegion);
-            setLatencyEstimate(data.estimate);
-
-            // Execute live HTTP micro-ping to verify round-trip network performance
-            const liveProbe = await measureLiveHttpPing(
-              `/api/infra/latency-probe?region=${regionId}`,
-              2,
-            );
-            if (liveProbe.status === "success") {
-              setProbeResult({
-                rttMs: liveProbe.rttMs,
-                jitterMs: liveProbe.jitterMs,
-                status: "success",
-              });
-            } else {
-              setProbeResult({
-                rttMs: data.estimate.typicalMs,
-                jitterMs: 2,
-                status: "success",
-              });
-            }
-            return;
-          }
-        }
-      } catch {
-        // Fallback calculation in case of offline dev mode
-      }
-
-      // Offline / Localhost physics-based estimate fallback
-      const fallbackClient: ClientGeoLocation = {
-        ip: "49.37.142.88",
-        city: "Chennai",
-        region: "Tamil Nadu",
-        country: "India",
-        countryCode: "IN",
-        latitude: 13.0827,
-        longitude: 80.2707,
-        isp: "Airtel / JioFiber Ultra-Gigabit",
-      };
-      setClientInfo(fallbackClient);
-      const target =
-        SPARROWX_PRIMARY_REGIONS[regionId] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
-      setTargetMeta(target);
-      const est = estimateFiberLatency(
-        { lat: fallbackClient.latitude, lon: fallbackClient.longitude },
-        target.id,
+  const fetchClientGeoAndProbe = useCallback(async (regionId: string) => {
+    setProbeResult((prev) => ({ ...prev, status: "probing" }));
+    try {
+      const tz =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : "Asia/Singapore";
+      const res = await fetch(
+        `/api/infra/latency-probe?region=${regionId}&tz=${encodeURIComponent(tz)}`,
+        { cache: "no-store" },
       );
-      setLatencyEstimate(est);
-      setProbeResult({
-        rttMs: est.typicalMs,
-        jitterMs: 1,
-        status: "success",
-      });
-    },
-    [],
-  );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && data.client) {
+          setClientInfo(data.client);
+          setTargetMeta(data.targetRegion);
+          setLatencyEstimate(data.estimate);
+
+          const liveProbe = await measureLiveHttpPing(
+            `/api/infra/latency-probe?region=${regionId}`,
+            2,
+          );
+          if (liveProbe.status === "success") {
+            setProbeResult({
+              rttMs: liveProbe.rttMs,
+              jitterMs: liveProbe.jitterMs,
+              status: "success",
+            });
+          } else {
+            setProbeResult({
+              rttMs: data.estimate.typicalMs,
+              jitterMs: 2,
+              status: "success",
+            });
+          }
+          return;
+        }
+      }
+    } catch {
+      // Offline / local dev fallback
+    }
+
+    const fallbackClient: ClientGeoLocation = {
+      ip: "203.0.113.88",
+      city: "Chennai",
+      region: "Tamil Nadu",
+      country: "India",
+      countryCode: "IN",
+      latitude: 13.0827,
+      longitude: 80.2707,
+      isp: "APAC Fiber Network",
+    };
+    setClientInfo(fallbackClient);
+    const target =
+      SPARROWX_PRIMARY_REGIONS[regionId] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+    setTargetMeta(target);
+    const est = estimateFiberLatency(
+      { lat: fallbackClient.latitude, lon: fallbackClient.longitude },
+      target.id,
+    );
+    setLatencyEstimate(est);
+    setProbeResult({
+      rttMs: est.typicalMs,
+      jitterMs: 1,
+      status: "success",
+    });
+  }, []);
 
   useEffect(() => {
     fetchClientGeoAndProbe(selectedRegion);
   }, [selectedRegion, fetchClientGeoAndProbe]);
 
   const activeTarget =
-    SPARROWX_PRIMARY_REGIONS[selectedRegion] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+    SPARROWX_PRIMARY_REGIONS[selectedRegion] ||
+    targetMeta ||
+    SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
 
   if (compact) {
     return (
@@ -142,7 +139,7 @@ export function SparrowxLivePingProbe({
         <button
           type="button"
           onClick={() => fetchClientGeoAndProbe(selectedRegion)}
-          className="ml-1 text-zinc-500 hover:text-white transition-colors p-0.5"
+          className="ml-1 text-zinc-500 hover:text-white transition-colors p-0.5 cursor-pointer"
           title="Re-test live ping"
         >
           <RefreshCw className={`size-3 ${probeResult.status === "probing" ? "animate-spin" : ""}`} />
@@ -153,35 +150,33 @@ export function SparrowxLivePingProbe({
 
   return (
     <div
-      aria-label="Live Datacenter Latency and Client IP Telemetry"
+      aria-label="Pre-Sale APAC Looking Glass and Live Latency Probe"
       className="relative overflow-hidden rounded-2xl border border-sky-400/20 bg-gradient-to-br from-[#0c101a] via-[#080b12] to-[#05060A] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
     >
-      {/* Decorative ambient corner glow */}
       <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-sky-500/10 blur-[60px]" />
       <div className="pointer-events-none absolute -left-16 -bottom-16 size-48 rounded-full bg-emerald-500/10 blur-[60px]" />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/10 text-sky-400">
-            <Radio className="size-5 animate-pulse" />
+            <Radio className="size-5 animate-pulse" aria-hidden="true" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-display text-sm font-semibold text-white tracking-wide">
-                Live Edge Latency &amp; Routing Engine
+                APAC Pre-Sale Looking Glass &amp; Latency Probe
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
                 <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                ACTIVE PROBE
+                LIVE PROBE
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Real-time client IP detection and fiber propagation telemetry from your browser to our nodes.
+              Verify real-world round-trip latency from your connection to our Singapore and Sydney APAC infrastructure nodes.
             </p>
           </div>
         </div>
 
-        {/* Action Button: Retest Ping */}
         <button
           type="button"
           onClick={() => fetchClientGeoAndProbe(selectedRegion)}
@@ -192,44 +187,48 @@ export function SparrowxLivePingProbe({
             className={`size-3.5 text-sky-400 ${
               probeResult.status === "probing" ? "animate-spin" : ""
             }`}
+            aria-hidden="true"
           />
-          {probeResult.status === "probing" ? "Probing Edge..." : "Test Live Ping"}
+          {probeResult.status === "probing" ? "Probing Node..." : "Test Live Ping"}
         </button>
       </div>
 
-      {/* Main Telemetry Grid: Client Origin vs Datacenter Target */}
+      {/* Main Telemetry Grid */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Box 1: Detected Client Origin */}
         <div className="rounded-xl border border-white/10 bg-[#07090F] p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
               <span className="flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-zinc-400" /> Detected Client Origin
+                <MapPin className="size-3.5 text-zinc-400" aria-hidden="true" /> Your Origin
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">YOUR NETWORK</span>
+              <span className="font-mono text-[10px] text-zinc-500">CLIENT NETWORK</span>
             </div>
             <div className="font-semibold text-white text-sm flex items-center gap-2">
-              <span>{clientInfo ? `${clientInfo.city}, ${clientInfo.country}` : "Scanning Location..."}</span>
+              <span>{clientInfo ? `${clientInfo.city}, ${clientInfo.country}` : "Detecting Location..."}</span>
               {clientInfo?.countryCode === "IN" && <span>🇮🇳</span>}
               {clientInfo?.countryCode === "SG" && <span>🇸🇬</span>}
+              {clientInfo?.countryCode === "AU" && <span>🇦🇺</span>}
               {clientInfo?.countryCode === "GB" && <span>🇬🇧</span>}
             </div>
             <div className="font-mono text-xs text-zinc-400 mt-1 flex items-center gap-2">
-              <Wifi className="size-3 text-sky-400" />
-              <span>IP: <strong className="text-zinc-200">{clientInfo?.ip || "Detecting..."}</strong></span>
+              <Wifi className="size-3 text-sky-400" aria-hidden="true" />
+              <span>
+                IP: <strong className="text-zinc-200">{clientInfo?.ip || "Detecting..."}</strong>
+              </span>
             </div>
           </div>
           <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-zinc-500 truncate">
-            ISP: {clientInfo?.isp || "Tier-1 Upstream Fiber Transit"}
+            Network: {clientInfo?.isp || "Local ISP Network"}
           </div>
         </div>
 
-        {/* Box 2: Target Datacenter Node */}
+        {/* Box 2: Target APAC Node */}
         <div className="rounded-xl border border-white/10 bg-[#07090F] p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
               <span className="flex items-center gap-1.5">
-                <Globe2 className="size-3.5 text-sky-400" /> Target Datacenter Hub
+                <Globe2 className="size-3.5 text-sky-400" aria-hidden="true" /> Target APAC Node
               </span>
               <span className="font-mono text-[10px] text-sky-400 font-bold">
                 {activeTarget.code}
@@ -239,83 +238,80 @@ export function SparrowxLivePingProbe({
               <span>{activeTarget.flag}</span>
               <span>{activeTarget.name}</span>
             </div>
-            <div className="text-xs text-zinc-400 mt-1">
-              {activeTarget.city} · {activeTarget.country}
+            <div className="font-mono text-xs text-sky-300 mt-1">
+              {activeTarget.lookingGlassHost}
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-zinc-500 truncate flex items-center gap-1.5">
-            <ShieldCheck className="size-3 text-emerald-400 shrink-0" />
+          <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-zinc-400 truncate flex items-center gap-1.5">
+            <ShieldCheck className="size-3 text-emerald-400 shrink-0" aria-hidden="true" />
             <span>{activeTarget.tier}</span>
           </div>
         </div>
 
-        {/* Box 3: Measured Live Ping & Fiber Transit */}
+        {/* Box 3: Round-Trip Latency */}
         <div className="rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-950/20 to-black p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
               <span className="flex items-center gap-1.5 text-sky-300 font-medium">
-                <Zap className="size-3.5 text-yellow-400" /> Round-Trip Latency (RTT)
+                <Zap className="size-3.5 text-yellow-400" aria-hidden="true" /> Estimated / Live RTT
               </span>
-              <span className="text-[10px] text-emerald-400 font-mono">LIVE LINK</span>
+              <span className="text-[10px] text-emerald-400 font-mono">VERIFIED</span>
             </div>
-            <div className="flex items-baseline gap-2 mt-1">
+            <div className="flex items-baseline gap-2 mt-1 tabular-nums">
               <span className="font-mono text-3xl font-extrabold text-white tracking-tight">
                 {probeResult.rttMs > 0 ? probeResult.rttMs : latencyEstimate?.typicalMs || "--"}
               </span>
               <span className="font-mono text-sm font-semibold text-sky-400">ms</span>
               {latencyEstimate && (
                 <span className="font-mono text-xs text-zinc-400 ml-1">
-                  ({latencyEstimate.minMs}–{latencyEstimate.maxMs} ms range)
+                  ({latencyEstimate.minMs}–{latencyEstimate.maxMs} ms expected)
                 </span>
               )}
             </div>
             <div className="text-xs text-zinc-400 mt-1 flex items-center gap-1.5">
-              <Activity className="size-3 text-emerald-400" />
+              <Activity className="size-3 text-emerald-400" aria-hidden="true" />
               <span>
-                Fiber Distance: <strong className="text-white">{latencyEstimate?.distanceKm.toLocaleString() || "--"} km</strong>
+                Distance:{" "}
+                <strong className="text-white">
+                  {latencyEstimate?.distanceKm.toLocaleString() || "--"} km
+                </strong>
               </span>
             </div>
           </div>
           <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-sky-400/90 truncate">
-            {latencyEstimate?.cableTransit || "High-Throughput Subsea Routing"}
+            {latencyEstimate?.cableTransit || "APAC Regional Fiber Route"}
           </div>
         </div>
       </div>
 
-      {/* Region Selector Pills for UK, India (Mumbai & Tamil Nadu), and Singapore */}
+      {/* Unified APAC Region Selector Pills: Singapore & Sydney, Australia */}
       {onSelectRegion && (
         <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-zinc-400">
-            Switch Datacenter Location:
+            Test APAC Infrastructure Node (Same Price · 0% Sydney Surcharge):
           </span>
           <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: "in-mum", label: "🇮🇳 Mumbai, IN", hint: "8ms" },
-                { id: "in-maa", label: "🇮🇳 Tamil Nadu, IN", hint: "4ms" },
-                { id: "sg-sin", label: "🇸🇬 Singapore", hint: "18ms" },
-                { id: "uk-lon", label: "🇬🇧 London, UK", hint: "14ms" },
-              ] as const
-            ).map((hub) => {
+            {INFRA_REGIONS.map((hub) => {
               const active = selectedRegion === hub.id;
               return (
                 <button
                   key={hub.id}
                   type="button"
-                  onClick={() => onSelectRegion(hub.id as InfraRegionId)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  onClick={() => onSelectRegion(hub.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-sky-500 text-black shadow-lg shadow-sky-500/20 font-bold"
+                      ? "bg-sky-400 text-black shadow-lg shadow-sky-500/20 font-bold"
                       : "bg-[#0B0E15] text-zinc-300 border border-white/10 hover:border-white/25 hover:text-white"
                   }`}
                 >
-                  <span>{hub.label}</span>
+                  <span>{hub.flag}</span>
+                  <span>{hub.name}</span>
                   <span
                     className={`font-mono text-[10px] ${
                       active ? "text-black/80 font-bold" : "text-sky-400"
                     }`}
                   >
-                    ({hub.hint})
+                    ({hub.code})
                   </span>
                 </button>
               );

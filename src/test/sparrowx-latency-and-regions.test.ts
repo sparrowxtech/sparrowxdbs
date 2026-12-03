@@ -6,42 +6,36 @@ import {
 } from "@/lib/latency-probe";
 import { INFRA_REGIONS, INFRA_PLANS } from "@/lib/infra-plans";
 
-describe("SparrowX Datacenter Regions & Live Latency Probe Engine", () => {
-  it("defines the 3 core geographical hubs: India (Mumbai & Tamil Nadu), Singapore, and UK", () => {
-    // 1. India Hub
-    const mum = INFRA_REGIONS.find((r) => r.id === "in-mum")!;
-    const maa = INFRA_REGIONS.find((r) => r.id === "in-maa")!;
-    expect(mum).toBeDefined();
-    expect(mum.country).toBe("India");
-    expect(mum.code).toBe("BOM");
-    expect(mum.hub).toBe("India");
+describe("SparrowX Unified APAC Nodes & Pre-Sale Latency Probe Engine", () => {
+  it("defines Singapore and Sydney, Australia APAC infrastructure nodes with zero upstream leaks", () => {
+    expect(INFRA_REGIONS).toHaveLength(2);
 
-    expect(maa).toBeDefined();
-    expect(maa.country).toBe("India");
-    expect(maa.code).toBe("MAA");
-    expect(maa.hub).toBe("India");
-
-    // 2. Singapore Hub
     const sin = INFRA_REGIONS.find((r) => r.id === "sg-sin")!;
     expect(sin).toBeDefined();
     expect(sin.country).toBe("Singapore");
     expect(sin.code).toBe("SIN");
     expect(sin.hub).toBe("Singapore");
+    expect(sin.lookingGlassHost).toBe("lg-sg.sparrowx.net");
 
-    // 3. United Kingdom Hub
-    const lon = INFRA_REGIONS.find((r) => r.id === "uk-lon")!;
-    expect(lon).toBeDefined();
-    expect(lon.country).toBe("United Kingdom");
-    expect(lon.code).toBe("LON");
-    expect(lon.hub).toBe("United Kingdom");
+    const syd = INFRA_REGIONS.find((r) => r.id === "au-syd")!;
+    expect(syd).toBeDefined();
+    expect(syd.country).toBe("Australia");
+    expect(syd.code).toBe("SYD");
+    expect(syd.hub).toBe("Australia");
+    expect(syd.lookingGlassHost).toBe("lg-syd.sparrowx.net");
+
+    // Ensure no upstream colocation / carrier / Tier-4 leaks in public region metadata
+    const serialized = JSON.stringify({ INFRA_REGIONS, SPARROWX_PRIMARY_REGIONS });
+    for (const leaked of ["Equinix", "LINX", "Telehouse", "NIXI", "Singtel", "Tier IV", "Global Switch"]) {
+      expect(serialized).not.toContain(leaked);
+    }
   });
 
-  it("verifies all Cloud VPS, Dedicated VDS, and Bare Metal plans are deployable across the 3 hubs", () => {
+  it("verifies all 16 VPS and VDS plans are deployable in both Singapore and Sydney at unified parity pricing", () => {
+    expect(INFRA_PLANS).toHaveLength(16);
     for (const plan of INFRA_PLANS) {
-      expect(plan.regions).toContain("in-mum");
-      expect(plan.regions).toContain("in-maa");
       expect(plan.regions).toContain("sg-sin");
-      expect(plan.regions).toContain("uk-lon");
+      expect(plan.regions).toContain("au-syd");
     }
   });
 
@@ -56,28 +50,18 @@ describe("SparrowX Datacenter Regions & Live Latency Probe Engine", () => {
     expect(distChennaiToSingapore).toBeGreaterThan(2850);
     expect(distChennaiToSingapore).toBeLessThan(3000);
 
-    // Chennai to Mumbai ~1,030 km
-    const distChennaiToMumbai = calculateHaversineDistanceKm(
-      13.0827,
-      80.2707,
-      19.076,
-      72.8777,
+    // Singapore (1.3521, 103.8198) to Sydney (-33.8688, 151.2093) ~6,300 km
+    const distSingaporeToSydney = calculateHaversineDistanceKm(
+      1.3521,
+      103.8198,
+      -33.8688,
+      151.2093,
     );
-    expect(distChennaiToMumbai).toBeGreaterThan(1000);
-    expect(distChennaiToMumbai).toBeLessThan(1100);
-
-    // Chennai to London ~8,200 km
-    const distChennaiToLondon = calculateHaversineDistanceKm(
-      13.0827,
-      80.2707,
-      51.5074,
-      -0.1278,
-    );
-    expect(distChennaiToLondon).toBeGreaterThan(8100);
-    expect(distChennaiToLondon).toBeLessThan(8350);
+    expect(distSingaporeToSydney).toBeGreaterThan(6200);
+    expect(distSingaporeToSydney).toBeLessThan(6400);
   });
 
-  it("computes realistic physics-based fiber propagation latency ranges", () => {
+  it("computes realistic physics-based fiber propagation latency ranges for Singapore and Sydney", () => {
     // Chennai visitor to Singapore node (~2,920 km subsea fiber)
     const chennaiCoords = { lat: 13.0827, lon: 80.2707 };
     const estSingapore = estimateFiberLatency(chennaiCoords, "sg-sin");
@@ -85,17 +69,19 @@ describe("SparrowX Datacenter Regions & Live Latency Probe Engine", () => {
     expect(estSingapore.typicalMs).toBeGreaterThanOrEqual(20);
     expect(estSingapore.typicalMs).toBeLessThanOrEqual(50);
     expect(estSingapore.quality).toBe("optimal");
-    expect(estSingapore.cableTransit).toContain("Submarine Cable Direct");
+    expect(estSingapore.cableTransit).toContain("APAC Regional Subsea Fiber Route");
 
-    // Chennai visitor to Tamil Nadu / Chennai node (< 60 km metro)
-    const estChennaiLocal = estimateFiberLatency(chennaiCoords, "in-maa");
-    expect(estChennaiLocal.typicalMs).toBeLessThanOrEqual(5);
-    expect(estChennaiLocal.quality).toBe("ultra-low");
+    // Local Sydney visitor to Sydney node (< 60 km metro)
+    const sydneyCoords = { lat: -33.8688, lon: 151.2093 };
+    const estSydneyLocal = estimateFiberLatency(sydneyCoords, "au-syd");
+    expect(estSydneyLocal.typicalMs).toBeLessThanOrEqual(5);
+    expect(estSydneyLocal.quality).toBe("ultra-low");
 
-    // Chennai visitor to London UK node (~8,200 km intercontinental)
-    const estLondon = estimateFiberLatency(chennaiCoords, "uk-lon");
-    expect(estLondon.typicalMs).toBeGreaterThan(90);
-    expect(estLondon.typicalMs).toBeLessThan(145);
-    expect(estLondon.quality).toBe("global");
+    // Singapore visitor to Sydney node (~6,300 km inter-APAC subsea)
+    const singaporeCoords = { lat: 1.3521, lon: 103.8198 };
+    const estSgToSyd = estimateFiberLatency(singaporeCoords, "au-syd");
+    expect(estSgToSyd.typicalMs).toBeGreaterThan(70);
+    expect(estSgToSyd.typicalMs).toBeLessThan(115);
+    expect(estSgToSyd.quality).toBe("transcontinental");
   });
 });

@@ -11,7 +11,15 @@ type ConfigureSearch = {
   currency?: "INR" | "USD" | undefined;
 };
 
-const VALID_REGIONS = new Set<InfraRegionId>(["in-mum", "in-maa", "sg-sin", "uk-lon", "de-fra", "fr-gra"]);
+const VALID_REGIONS = new Set<InfraRegionId>([
+  "sg-sin",
+  "au-syd",
+  "in-mum",
+  "in-maa",
+  "uk-lon",
+  "de-fra",
+  "fr-gra",
+]);
 const VALID_CYCLES = new Set<BillingCycle>(["monthly", "quarterly", "annual"]);
 
 export const Route = createFileRoute("/infra/configure")({
@@ -27,11 +35,11 @@ export const Route = createFileRoute("/infra/configure")({
   }),
   head: () => ({
     meta: [
-      { title: "Configure Server — SparrowX Cloud Infra (OS, Region & Custom Plans)" },
+      { title: "Configure Server — SparrowX Cloud Infra (Singapore & Sydney APAC)" },
       {
         name: "description",
         content:
-          "Configure your SparrowX KVM VPS, Dedicated VDS, or Bare Metal server. Choose from 15 Linux, Windows Server, Proxmox VE, and Docker OS images or request a custom plan on WhatsApp.",
+          "Configure your SparrowX Intel Xeon Gold or AMD Ryzen 9 9950X VPS or Dedicated VDS across Singapore and Sydney, Australia with unified APAC pricing, soft-cap bandwidth, and full root SSH.",
       },
     ],
     links: [{ rel: "icon", href: "/sparrowx-logo.png", type: "image/png" }],

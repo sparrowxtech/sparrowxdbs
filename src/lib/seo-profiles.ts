@@ -339,19 +339,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "infra",
     siteName: "SparrowX Cloud Infra",
     canonicalUrl: "https://infra.sparrowx.net/",
-    title: "SparrowX Cloud Infra — Bare Metal, Dedicated Servers & KVM NVMe VPS Hosting",
+    title: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS (Xeon Gold & Ryzen 9 9950X)",
     description:
-      "Deploy high-clock AMD Ryzen & EPYC bare metal servers, dedicated servers, and instant KVM NVMe VPS across India, Singapore, and Europe with unmetered fiber, zero egress fees, and always-on XDP DDoS protection.",
+      "Deploy workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X VPS & Dedicated VDS across Singapore and Sydney, Australia at unified APAC pricing. Clear VPS vs. VDS isolation, soft-cap bandwidth with zero overage fees, and always-on L3/L4 DDoS protection.",
     keywords:
-      "vps hosting, kvm vps india, bare metal server, dedicated server hosting, cloud infrastructure, amd ryzen dedicated server, epyc bare metal, nvme vps hosting, unmetered vps, xdp ddos protected vps, sparrowx infra, infra.sparrowx.net",
-    ogTitle: "SparrowX Cloud Infra — Bare Metal, Dedicated Servers & KVM NVMe VPS",
+      "singapore vps, sydney vps, apac vps, ryzen 9 9950x vps, intel xeon gold vps, dedicated vds singapore, dedicated vds sydney, kvm vps australia, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+    ogTitle: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS",
     ogDescription:
-      "Single-tenant bare metal silicon, dedicated nodes, and instant NVMe KVM VPS on transparent INR/USD pricing with zero egress traps at infra.sparrowx.net.",
+      "Workload-matched Intel Xeon Gold (Enterprise Core) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical pricing in Singapore and Sydney, Australia.",
     ogImage: "https://infra.sparrowx.net/logos/sparrowx-silver.png",
-    ogImageAlt: "SparrowX Cloud Infra — Bare Metal and KVM NVMe VPS Infrastructure",
-    twitterTitle: "SparrowX Cloud Infra — Bare Metal & KVM NVMe VPS",
+    ogImageAlt: "SparrowX Cloud Infra — Singapore and Sydney VPS & VDS",
+    twitterTitle: "SparrowX Cloud Infra — Singapore & Sydney VPS & VDS",
     twitterDescription:
-      "Instant KVM NVMe VPS and AMD Ryzen/EPYC bare metal servers with XDP DDoS defense and zero egress fees.",
+      "Intel Xeon Gold & AMD Ryzen 9 9950X VPS & Dedicated VDS with unified Singapore/Sydney pricing, honest resource guarantees, and zero surprise overage bills.",
     iconHref: "/logos/sparrowx-silver.png",
     themeColor: "#0EA5E9",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -361,20 +361,22 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "Service",
           "@id": "https://infra.sparrowx.net/#service",
-          name: "SparrowX Cloud Infra — Bare Metal & KVM VPS",
-          serviceType: "Cloud Infrastructure, Dedicated Servers & VPS Hosting",
+          name: "SparrowX Cloud Infra — Singapore & Sydney VPS & VDS",
+          serviceType: "Cloud VPS & Virtual Dedicated Server (VDS) Hosting",
           url: "https://infra.sparrowx.net/",
           image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
           description:
-            "Single-tenant bare metal servers, dedicated AMD Ryzen/EPYC compute nodes, and instant NVMe KVM VPS across India, Singapore, and Europe with unmetered bandwidth and XDP DDoS mitigation.",
+            "Workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X KVM VPS and 1:1 pinned-core VDS across our Singapore and Sydney, Australia APAC infrastructure nodes.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
             url: "https://sparrowx.net/",
           },
           offers: {
-            "@type": "Offer",
-            priceCurrency: "INR",
+            "@type": "AggregateOffer",
+            lowPrice: "8",
+            highPrice: "199",
+            priceCurrency: "USD",
             availability: "https://schema.org/InStock",
           },
         },
@@ -383,18 +385,18 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           mainEntity: [
             {
               "@type": "Question",
-              name: "What virtualization and storage does SparrowX Cloud Infra use?",
+              name: "What is the difference between SparrowX VPS and VDS plans?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX Cloud Infra runs full KVM hardware virtualization on enterprise NVMe Gen4 RAID storage and single-tenant AMD Ryzen & EPYC bare metal servers with no noisy-neighbor overselling.",
+                text: "SparrowX VPS plans provide burst-friendly fair-share vCPUs on KVM hardware virtualization, while VDS plans allocate 1:1 pinned physical cores with zero CPU steal, unshared RAM, a priority 1 Gbps port, and 1 Dedicated IPv4 included.",
               },
             },
             {
               "@type": "Question",
-              name: "Are there egress bandwidth fees on SparrowX VPS or Bare Metal?",
+              name: "Are there surprise bandwidth overage fees?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "No. All SparrowX Cloud Infra servers come with flat pricing, generous unmetered fiber ports, and zero surprise egress bandwidth bills.",
+                text: "No. Every plan states its exact monthly transfer quota upfront (1 TB to 12 TB). If your quota is reached, port speed softly throttles to 10 Mbps until the next billing cycle with zero surprise overage bills.",
               },
             },
           ],

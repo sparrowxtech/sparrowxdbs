@@ -1110,11 +1110,13 @@ dialog.spx-native-dialog[open] {
   border-collapse: separate;
   border-spacing: 0;
   --label-2: "Processor";
-  --label-3: "Memory";
-  --label-4: "Storage";
-  --label-5: "Network";
-  --label-6: "Price";
-  --label-7: "Deploy";
+  --label-3: "Compute";
+  --label-4: "Memory";
+  --label-5: "Storage";
+  --label-6: "Transfer";
+  --label-7: "Price (USD / INR)";
+  --label-8: "Best For";
+  --label-9: "Action";
 }
 
 .spx-infra-table thead {
@@ -1181,6 +1183,64 @@ dialog.spx-native-dialog[open] {
   .spx-infra-table td:nth-child(5)::before { content: var(--label-5) ": "; color: #94a3b8; font-size: 0.8125rem; }
   .spx-infra-table td:nth-child(6)::before { content: var(--label-6) ": "; color: #94a3b8; font-size: 0.8125rem; }
   .spx-infra-table td:nth-child(7)::before { content: var(--label-7) ": "; color: #94a3b8; font-size: 0.8125rem; }
+  .spx-infra-table td:nth-child(8)::before { content: var(--label-8) ": "; color: #94a3b8; font-size: 0.8125rem; }
+  .spx-infra-table td:nth-child(9)::before { content: var(--label-9) ": "; color: #94a3b8; font-size: 0.8125rem; }
+}
+
+/* Non-color-only selected tab indicator (forced-colors safe) */
+.spx-infra-tab {
+  position: relative;
+}
+
+.spx-infra-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0;
+  border-block-end: 2px solid currentColor;
+}
+
+/* Native <details> transparent FAQ accordion with smooth intrinsic animation */
+.spx-infra-faq details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+
+.spx-infra-faq details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.spx-infra-faq details > summary::before {
+  content: "";
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  flex-shrink: 0;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.spx-infra-faq details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spx-infra-faq details > summary::before {
+    transition: transform 0.2s ease;
+  }
+
+  .spx-infra-faq details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition: block-size 0.25s ease-in-out, content-visibility 0.25s allow-discrete;
+  }
+
+  .spx-infra-faq details:not([open])::details-content {
+    block-size: 0;
+  }
 }
 
 /* ============================================================================

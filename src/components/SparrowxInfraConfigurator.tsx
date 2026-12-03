@@ -10,12 +10,17 @@ import {
   KeyRound,
   MemoryStick,
   Network,
+  RefreshCw,
   Server,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import {
+  IntelXeonChipPinIcon,
+  RyzenChipPinIcon,
+} from "@/components/ui/ProcessorChipPinIcons";
 import {
   SiAlmalinux,
   SiAlpinelinux,
@@ -33,11 +38,12 @@ import {
 import { FaWindows } from "react-icons/fa";
 import {
   computePlanPrice,
+  DEDICATED_IPV4_ADDON_INR,
+  DEDICATED_IPV4_ADDON_USD,
   INFRA_OS_IMAGES,
   INFRA_PLANS,
   INFRA_REGIONS,
   type BillingCycle,
-  type InfraCategory,
   type InfraOsIconKey,
   type InfraOsImage,
   type InfraRegionId,
@@ -57,7 +63,10 @@ export interface SparrowxInfraConfiguratorProps {
   initialCurrency?: "INR" | "USD" | undefined;
 }
 
-const OS_ICON_MAP: Record<InfraOsIconKey, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
+const OS_ICON_MAP: Record<
+  InfraOsIconKey,
+  React.ComponentType<{ className?: string; style?: React.CSSProperties }>
+> = {
   ubuntu: SiUbuntu,
   debian: SiDebian,
   almalinux: SiAlmalinux,
@@ -86,21 +95,23 @@ function OsBrandIcon({
   return <Icon className={className} style={{ color }} aria-hidden="true" />;
 }
 
+type PlanFilterTab = "all" | "vps" | "vds" | "xeon-gold" | "ryzen-9950x";
+
 export function SparrowxInfraConfigurator({
   initialPlanId,
   initialRegion,
   initialCycle = "monthly",
-  initialCurrency = "INR",
+  initialCurrency = "USD",
 }: SparrowxInfraConfiguratorProps) {
   const defaultPlan: InfraServerPlan =
-    INFRA_PLANS.find((p) => p.id === initialPlanId) ?? INFRA_PLANS[0]!;
+    INFRA_PLANS.find((p) => p.id === initialPlanId) ?? INFRA_PLANS[1] ?? INFRA_PLANS[0]!;
 
-  const [categoryFilter, setCategoryFilter] = useState<InfraCategory | "all">("all");
+  const [planFilter, setPlanFilter] = useState<PlanFilterTab>("all");
   const [selectedPlanId, setSelectedPlanId] = useState<string>(defaultPlan.id);
   const [region, setRegion] = useState<InfraRegionId>(
     initialRegion && defaultPlan.regions.includes(initialRegion)
       ? initialRegion
-      : (defaultPlan.regions[0] ?? "in-mum"),
+      : (defaultPlan.regions[0] ?? "sg-sin"),
   );
   const [osFamilyFilter, setOsFamilyFilter] = useState<"all" | InfraOsImage["family"]>("all");
   const [selectedOsId, setSelectedOsId] = useState<string>("ubuntu-24-04");
@@ -131,13 +142,13 @@ export function SparrowxInfraConfigurator({
     [region],
   );
 
-  const visiblePlans = useMemo(
-    () =>
-      categoryFilter === "all"
-        ? INFRA_PLANS
-        : INFRA_PLANS.filter((p) => p.category === categoryFilter),
-    [categoryFilter],
-  );
+  const visiblePlans = useMemo(() => {
+    if (planFilter === "all") return INFRA_PLANS;
+    if (planFilter === "vps" || planFilter === "vds") {
+      return INFRA_PLANS.filter((p) => p.category === planFilter);
+    }
+    return INFRA_PLANS.filter((p) => p.processorTier === planFilter);
+  }, [planFilter]);
 
   const visibleOsImages = useMemo(
     () =>
@@ -148,46 +159,60 @@ export function SparrowxInfraConfigurator({
   );
 
   const addonMonthlyUsd =
-    selectedOs.monthlyAddonUsd + extraIpv4 * 3 + (enableNightlyBackup ? 8 : 0);
+    selectedOs.monthlyAddonUsd +
+    extraIpv4 * DEDICATED_IPV4_ADDON_USD +
+    (enableNightlyBackup ? 8 : 0);
 
-  const pricing = useMemo(
-    () => computePlanPrice(selectedPlan, currency, billingCycle, addonMonthlyUsd),
-    [selectedPlan, currency, billingCycle, addonMonthlyUsd],
+  const addonMonthlyInr =
+    selectedOs.monthlyAddonInr +
+    extraIpv4 * DEDICATED_IPV4_ADDON_INR +
+    (enableNightlyBackup ? 679 : 0);
+
+  const usdPricing = useMemo(
+    () => computePlanPrice(selectedPlan, "USD", billingCycle, addonMonthlyUsd, addonMonthlyInr),
+    [selectedPlan, billingCycle, addonMonthlyUsd, addonMonthlyInr],
   );
 
-  const totalInrForUpi = useMemo(() => {
-    const inrPricing = computePlanPrice(selectedPlan, "INR", billingCycle, addonMonthlyUsd);
-    return inrPricing.unitMonthly * inrPricing.cycleMonths;
-  }, [selectedPlan, billingCycle, addonMonthlyUsd]);
+  const inrPricing = useMemo(
+    () => computePlanPrice(selectedPlan, "INR", billingCycle, addonMonthlyUsd, addonMonthlyInr),
+    [selectedPlan, billingCycle, addonMonthlyUsd, addonMonthlyInr],
+  );
+
+  const pricing = currency === "USD" ? usdPricing : inrPricing;
+  const secondaryPricing = currency === "USD" ? inrPricing : usdPricing;
 
   const handleSelectPlan = (plan: InfraServerPlan) => {
     setSelectedPlanId(plan.id);
     if (!plan.regions.includes(region)) {
-      setRegion(plan.regions[0] ?? "in-mum");
+      setRegion(plan.regions[0] ?? "sg-sin");
     }
     setHostnameInput(`${plan.id}.sparrowx.local`);
   };
 
   const customPlanWhatsAppUrl = buildWhatsAppSupportUrl(
     [
-      `Hi SparrowX Infra Team! I'd like a Custom Server Plan quote.`,
+      `Hi SparrowX Infra Team! I'd like a Custom APAC Server Quote.`,
       `Base reference: ${selectedPlan.name} (${selectedPlan.cpuModel})`,
       `Preferred OS: ${selectedOs.label} ${selectedOs.version}`,
-      `Region: ${selectedRegionObj.name}`,
-      customNotes.trim() ? `Custom requirements: ${customNotes.trim()}` : "Custom requirements: Please help me size CPU/RAM/NVMe & bandwidth.",
+      `APAC Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
+      customNotes.trim()
+        ? `Custom requirements: ${customNotes.trim()}`
+        : "Custom requirements: Please help me size CPU/RAM/NVMe & transfer quota.",
     ].join("\n"),
   );
 
   const directOrderWhatsAppUrl = buildWhatsAppSupportUrl(
     [
       `Hi SparrowX Infra Team! I want to deploy this server:`,
-      `• Plan: ${selectedPlan.name} (${selectedPlan.coresThreads}, ${selectedPlan.ram}, ${selectedPlan.storage})`,
-      `• Region: ${selectedRegionObj.name}`,
+      `• Plan: ${selectedPlan.name} (${selectedPlan.cpuModel} · ${selectedPlan.coresThreads}, ${selectedPlan.ram}, ${selectedPlan.storage}, ${selectedPlan.transferLabel})`,
+      `• APAC Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
       `• OS: ${selectedOs.label} ${selectedOs.version}`,
-      `• Billing: ${billingCycle} (${pricing.formattedTotal})`,
+      `• Billing: ${billingCycle} (${usdPricing.formattedTotal} / ${inrPricing.formattedTotal})`,
       `• Hostname: ${hostnameInput || `${selectedPlan.id}.sparrowx.local`}`,
-      extraIpv4 > 0 ? `• Extra IPv4: +${extraIpv4}` : "",
-      enableNightlyBackup ? `• Nightly Backups: Enabled` : "",
+      extraIpv4 > 0
+        ? `• ${selectedPlan.dedicatedIpv4Included ? "Extra Dedicated IPv4" : "Dedicated IPv4 Add-on"}: +${extraIpv4}`
+        : `• IP Allocation: ${selectedPlan.dedicatedIpv4Included ? "1 Dedicated IPv4 + /64 IPv6" : "Dedicated IPv6 + NAT IPv4"}`,
+      enableNightlyBackup ? `• Off-Node Nightly Backups: Enabled` : "",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -195,7 +220,7 @@ export function SparrowxInfraConfigurator({
 
   const handleOpenCheckout = () => {
     if (!contactEmail.trim() || !contactEmail.includes("@")) {
-      setOrderError("Enter a valid email address so we can deliver your server IP & credentials.");
+      setOrderError("Enter a valid email address so we can deliver your server IP & SSH credentials.");
       return;
     }
     setOrderError("");
@@ -213,7 +238,7 @@ export function SparrowxInfraConfigurator({
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>All Plans</span>
+              <span>All 16 Plans</span>
             </a>
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <img
@@ -224,14 +249,14 @@ export function SparrowxInfraConfigurator({
                 className="size-6.5 object-contain shrink-0"
               />
               <span className="font-bold text-sm tracking-tight text-white truncate">
-                SparrowX <span className="text-sky-400">Server Configurator</span>
+                SparrowX <span className="text-sky-400">APAC Server Configurator</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-white/15 bg-[#0B0E15] p-0.5 text-xs font-mono">
-              {(["INR", "USD"] as const).map((cur) => (
+              {(["USD", "INR"] as const).map((cur) => (
                 <button
                   key={cur}
                   type="button"
@@ -242,7 +267,7 @@ export function SparrowxInfraConfigurator({
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
-                  {cur === "INR" ? "₹ INR" : "$ USD"}
+                  {cur === "USD" ? "$ USD" : "₹ INR"}
                 </button>
               ))}
             </div>
@@ -254,7 +279,7 @@ export function SparrowxInfraConfigurator({
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors"
             >
               <WhatsAppLogo className="size-4 text-[#25D366]" />
-              <span className="hidden sm:inline">Custom Plan · WhatsApp</span>
+              <span className="hidden sm:inline">Custom Quote · WhatsApp</span>
               <span className="sm:hidden">Custom</span>
             </a>
           </div>
@@ -263,20 +288,20 @@ export function SparrowxInfraConfigurator({
 
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <div className="mb-8 space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-[11px] font-mono text-sky-300">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            <span>DEDICATED SERVER CONFIGURATOR · INSTANT PROVISIONING</span>
+            <span>SINGAPORE &amp; SYDNEY UNIFIED APAC PRICING · 0% SYDNEY SURCHARGE</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Configure Your {selectedPlan.name}
+            Configure {selectedPlan.name} ({selectedPlan.cpuModel})
           </h1>
           <p className="text-sm text-zinc-400 max-w-2xl">
-            Pick your hardware tier, datacenter region, operating system, and network options — or message our engineers on WhatsApp for a custom bare-metal or cluster build.
+            KVM hardware virtualization with enterprise RAID/NVMe storage, full root SSH / custom ISO support, always-on L3/L4 DDoS protection, and soft-cap bandwidth with zero overage fees.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* LEFT 8 COLUMNS: Configuration Steps */}
+          {/* LEFT 8 COLUMNS */}
           <div className="lg:col-span-8 space-y-8">
             {/* STEP 1: PLAN SELECTOR */}
             <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4">
@@ -286,25 +311,26 @@ export function SparrowxInfraConfigurator({
                     1
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-white">
-                    Choose Server Plan
+                    Choose Workload-Matched Plan
                   </h2>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {(
                     [
-                      { id: "all", label: "All" },
-                      { id: "vps", label: "KVM VPS" },
-                      { id: "vds", label: "Dedicated VDS" },
-                      { id: "bare-metal", label: "Bare Metal" },
+                      { id: "all", label: "All (16)" },
+                      { id: "vps", label: "VPS (8)" },
+                      { id: "vds", label: "VDS (8)" },
+                      { id: "xeon-gold", label: "Xeon Gold" },
+                      { id: "ryzen-9950x", label: "Ryzen 9 9950X" },
                     ] as const
                   ).map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setCategoryFilter(tab.id)}
+                      onClick={() => setPlanFilter(tab.id)}
                       className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
-                        categoryFilter === tab.id
+                        planFilter === tab.id
                           ? "bg-white text-black font-semibold"
                           : "border border-white/10 bg-white/[0.03] text-zinc-300 hover:text-white"
                       }`}
@@ -315,38 +341,49 @@ export function SparrowxInfraConfigurator({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[320px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">
                 {visiblePlans.map((plan) => {
                   const active = plan.id === selectedPlan.id;
-                  const p = computePlanPrice(plan, currency, billingCycle, 0);
+                  const pUsd = computePlanPrice(plan, "USD", billingCycle, 0, 0);
+                  const pInr = computePlanPrice(plan, "INR", billingCycle, 0, 0);
+                  const isXeon = plan.processorTier === "xeon-gold";
                   return (
                     <button
                       key={plan.id}
                       type="button"
                       onClick={() => handleSelectPlan(plan)}
-                      className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+                      className={`group rounded-xl border p-3.5 text-left transition-all cursor-pointer flex items-start gap-3 ${
                         active
                           ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
                           : "border-white/10 bg-[#05070D] hover:border-white/25"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-sm text-white truncate">
-                          {plan.name}
-                        </span>
-                        <span className="font-mono text-xs font-bold text-sky-300 shrink-0">
-                          {p.formattedMonthly}/mo
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-zinc-400 truncate">
-                        {plan.cpuModel}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-2 font-mono text-[10px] text-zinc-300">
-                        <span>{plan.coresThreads}</span>
-                        <span>·</span>
-                        <span>{plan.ram}</span>
-                        <span>·</span>
-                        <span>{plan.storage}</span>
+                      {isXeon ? (
+                        <IntelXeonChipPinIcon className="size-10" />
+                      ) : (
+                        <RyzenChipPinIcon className="size-10" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-white truncate">
+                            {plan.name}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-sky-300 shrink-0 tabular-nums">
+                            {currency === "USD" ? pUsd.formattedMonthly : pInr.formattedMonthly}/mo
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-zinc-400 truncate">
+                          {plan.cpuAllocation} · {currency === "USD" ? pInr.formattedMonthly : pUsd.formattedMonthly}/mo
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-zinc-300">
+                          <span>{plan.coresThreads}</span>
+                          <span>·</span>
+                          <span>{plan.ram.replace(" (Unshared)", "")}</span>
+                          <span>·</span>
+                          <span>{plan.storage}</span>
+                          <span>·</span>
+                          <span>{plan.transferTb} TB</span>
+                        </div>
                       </div>
                     </button>
                   );
@@ -354,33 +391,34 @@ export function SparrowxInfraConfigurator({
               </div>
             </section>
 
-            {/* STEP 2: DATACENTER REGION */}
+            {/* STEP 2: UNIFIED APAC NODE */}
             <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
-                  2
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
+                    2
+                  </span>
+                  <h2 className="text-base sm:text-lg font-bold text-white">
+                    Choose APAC Infrastructure Node
+                  </h2>
+                </div>
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                  Unified Pricing · 0% Sydney Surcharge
                 </span>
-                <h2 className="text-base sm:text-lg font-bold text-white">
-                  Datacenter Region
-                </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {INFRA_REGIONS.map((r) => {
-                  const supported = selectedPlan.regions.includes(r.id);
                   const active = region === r.id;
                   return (
                     <button
                       key={r.id}
                       type="button"
-                      disabled={!supported}
                       onClick={() => setRegion(r.id)}
-                      className={`rounded-xl border p-4 text-left transition-all ${
-                        !supported
-                          ? "border-white/5 bg-white/[0.01] opacity-40 cursor-not-allowed"
-                          : active
-                            ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40 cursor-pointer"
-                            : "border-white/10 bg-[#05070D] hover:border-white/25 cursor-pointer"
+                      className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                        active
+                          ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
+                          : "border-white/10 bg-[#05070D] hover:border-white/25"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -392,7 +430,7 @@ export function SparrowxInfraConfigurator({
                           {r.code}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-zinc-400">{r.city}</p>
+                      <p className="mt-1.5 text-xs text-zinc-300">{r.role}</p>
                       <p className="mt-1 font-mono text-[11px] text-sky-300">{r.uplink}</p>
                     </button>
                   );
@@ -400,7 +438,7 @@ export function SparrowxInfraConfigurator({
               </div>
             </section>
 
-            {/* STEP 3: OPERATING SYSTEM WITH REAL IMPORTED OS ICONS */}
+            {/* STEP 3: OPERATING SYSTEM */}
             <section
               id="os-selection"
               className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4"
@@ -412,16 +450,16 @@ export function SparrowxInfraConfigurator({
                   </span>
                   <div>
                     <h2 className="text-base sm:text-lg font-bold text-white">
-                      Choose Operating System
+                      Choose Operating System (or Custom ISO)
                     </h2>
                     <p className="text-xs text-zinc-400">
-                      15 pre-hardened Linux, Windows Server, Hypervisor &amp; Docker images
+                      Pre-hardened Linux, Windows Server &amp; Docker images — custom ISO mounting included
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 text-xs">
-                  {(["all", "Linux", "Windows", "Hypervisor", "Apps"] as const).map((fam) => (
+                  {(["all", "Linux", "Windows", "Apps"] as const).map((fam) => (
                     <button
                       key={fam}
                       type="button"
@@ -470,9 +508,9 @@ export function SparrowxInfraConfigurator({
                         >
                           {os.monthlyAddonUsd > 0
                             ? currency === "INR"
-                              ? `+₹${Math.round(os.monthlyAddonUsd * 84)}/mo`
+                              ? `+₹${os.monthlyAddonInr.toLocaleString("en-IN")}/mo`
                               : `+$${os.monthlyAddonUsd}/mo`
-                            : "Free"}
+                            : "Included"}
                         </span>
                       </div>
 
@@ -492,14 +530,14 @@ export function SparrowxInfraConfigurator({
               </div>
             </section>
 
-            {/* STEP 4: HOSTNAME, ACCESS & NETWORK ADD-ONS */}
+            {/* STEP 4: HOSTNAME, BILLING (-15% / -20%) & IPv4 ADD-ONS */}
             <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
                   4
                 </span>
                 <h2 className="text-base sm:text-lg font-bold text-white">
-                  Hostname, Billing &amp; Add-ons
+                  Hostname, Billing Discount &amp; IPv4 Options
                 </h2>
               </div>
 
@@ -513,14 +551,14 @@ export function SparrowxInfraConfigurator({
                     type="text"
                     value={hostnameInput}
                     onChange={(e) => setHostnameInput(e.target.value)}
-                    placeholder="app-prod-01.sparrowx.local"
+                    placeholder="app-sg-01.yourdomain.com"
                     className="w-full rounded-xl border border-white/15 bg-[#05070D] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="spx-email" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                    Delivery Email (IP &amp; Root Credentials)
+                    Delivery Email (IP &amp; Root SSH Credentials)
                   </label>
                   <input
                     id="spx-email"
@@ -548,12 +586,13 @@ export function SparrowxInfraConfigurator({
                 />
               </div>
 
+              {/* Billing Cycles: Monthly / Quarterly (-15%) / Annual (-20%) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {(
                   [
                     { id: "monthly", label: "Monthly", badge: "Flexible" },
-                    { id: "quarterly", label: "Quarterly", badge: "Save 5%" },
-                    { id: "annual", label: "Annual", badge: "Save 15%" },
+                    { id: "quarterly", label: "Quarterly (3 mo)", badge: "Save 15%" },
+                    { id: "annual", label: "Annual (12 mo)", badge: "Save 20%" },
                   ] as const
                 ).map((c) => (
                   <button
@@ -566,9 +605,9 @@ export function SparrowxInfraConfigurator({
                         : "border-white/10 bg-[#05070D] hover:border-white/25"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-white">{c.label}</span>
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
                         {c.badge}
                       </span>
                     </div>
@@ -576,15 +615,23 @@ export function SparrowxInfraConfigurator({
                 ))}
               </div>
 
+              {/* Dedicated IPv4 ($3.50 / ₹299/mo), WireGuard & Nightly Backups */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div className="rounded-xl border border-white/10 bg-[#05070D] p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Extra IPv4</span>
-                    <span className="font-mono text-[11px] text-sky-300">
-                      {currency === "INR" ? "+₹252/IP" : "+$3/IP"}
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-white">
+                      {selectedPlan.dedicatedIpv4Included ? "Extra IPv4" : "Dedicated IPv4"}
+                    </span>
+                    <span className="font-mono text-[10px] text-sky-300">
+                      +${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹{DEDICATED_IPV4_ADDON_INR}
                     </span>
                   </div>
-                  <div className="mt-2.5 flex items-center gap-2">
+                  <p className="mt-1 text-[10px] text-zinc-400">
+                    {selectedPlan.dedicatedIpv4Included
+                      ? "1 Dedicated IPv4 already included"
+                      : "Default: IPv6 + NAT IPv4 forwarding"}
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-1.5">
                     {[0, 1, 2, 4].map((n) => (
                       <button
                         key={n}
@@ -596,7 +643,7 @@ export function SparrowxInfraConfigurator({
                             : "bg-white/5 text-zinc-300 hover:bg-white/10"
                         }`}
                       >
-                        +{n}
+                        {n === 0 ? "Base" : `+${n}`}
                       </button>
                     ))}
                   </div>
@@ -604,7 +651,7 @@ export function SparrowxInfraConfigurator({
 
                 <label className="rounded-xl border border-white/10 bg-[#05070D] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">WireGuard Mesh</span>
+                    <span className="text-xs font-semibold text-white">Private WireGuard</span>
                     <input
                       type="checkbox"
                       checked={enableWireguardMesh}
@@ -626,13 +673,13 @@ export function SparrowxInfraConfigurator({
                     />
                   </div>
                   <span className="mt-2 font-mono text-[11px] text-sky-300">
-                    {currency === "INR" ? "+₹672/mo" : "+$8/mo"}
+                    +$8 / ₹679/mo
                   </span>
                 </label>
               </div>
             </section>
 
-            {/* STEP 5: CUSTOM SERVER PLAN ON WHATSAPP */}
+            {/* STEP 5: CUSTOM PLAN ON WHATSAPP */}
             <section
               id="custom-plan"
               className="rounded-2xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/35 via-[#07110E] to-[#05070D] p-5 sm:p-6 space-y-4"
@@ -644,10 +691,10 @@ export function SparrowxInfraConfigurator({
                   </span>
                   <div>
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      Custom Hardware · Bare Metal · Multi-Node Clusters
+                      Custom APAC Builds &amp; Free Migration Assistance
                     </p>
                     <h2 className="text-base sm:text-lg font-bold text-white">
-                      Need a Custom Plan? Talk to Us on WhatsApp
+                      Need Custom Specs or Migration Help? Talk to Us on WhatsApp
                     </h2>
                   </div>
                 </div>
@@ -657,7 +704,7 @@ export function SparrowxInfraConfigurator({
               </div>
 
               <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                Need custom RAM, extra NVMe RAID arrays, dedicated GPU, /28 IPv4 subnets, custom ISO mounting, or enterprise DDoS rules? Type your desired specs below and message our engineers directly on WhatsApp for an instant custom quote.
+                Need extra storage, custom IPv4 subnets, multi-node Singapore + Sydney clusters, or free initial migration from your existing host? Send your requirements directly to our engineers.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -665,7 +712,7 @@ export function SparrowxInfraConfigurator({
                   type="text"
                   value={customNotes}
                   onChange={(e) => setCustomNotes(e.target.value)}
-                  placeholder="e.g., 64 GB RAM, 2 TB NVMe RAID-10, Ubuntu 24.04, 10 Gbps Mumbai..."
+                  placeholder="e.g., 64 GB ECC RAM, custom RAID storage, Singapore or Sydney node..."
                   className="flex-1 rounded-xl border border-emerald-500/30 bg-black/50 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
                 />
                 <a
@@ -687,7 +734,7 @@ export function SparrowxInfraConfigurator({
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
-                    Configuration Summary
+                    {selectedPlan.cpuAllocation}
                   </p>
                   <h3 className="text-lg font-bold text-white mt-0.5">{selectedPlan.name}</h3>
                 </div>
@@ -699,7 +746,9 @@ export function SparrowxInfraConfigurator({
                   <span className="text-zinc-400 flex items-center gap-1.5">
                     <Cpu className="size-3.5 text-sky-400" /> Compute
                   </span>
-                  <span className="font-mono text-white text-right">{selectedPlan.coresThreads}</span>
+                  <span className="font-mono text-white text-right">
+                    {selectedPlan.coresThreads} ({selectedPlan.cpuModel})
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-zinc-400 flex items-center gap-1.5">
@@ -715,13 +764,15 @@ export function SparrowxInfraConfigurator({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-zinc-400 flex items-center gap-1.5">
-                    <Network className="size-3.5 text-sky-400" /> Network
+                    <Network className="size-3.5 text-sky-400" /> Bandwidth
                   </span>
-                  <span className="font-mono text-white text-right">{selectedPlan.network}</span>
+                  <span className="font-mono text-white text-right">
+                    {selectedPlan.transferTb} TB · 10 Mbps soft cap
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-zinc-400 flex items-center gap-1.5">
-                    <Globe2 className="size-3.5 text-sky-400" /> Region
+                    <Globe2 className="size-3.5 text-sky-400" /> APAC Node
                   </span>
                   <span className="font-mono text-white text-right">
                     {selectedRegionObj.flag} {selectedRegionObj.name}
@@ -743,18 +794,27 @@ export function SparrowxInfraConfigurator({
                 </div>
               </div>
 
-              <div className="border-t border-white/10 pt-4 space-y-1.5">
+              <div className="border-t border-white/10 pt-4 space-y-1.5 tabular-nums">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs text-zinc-400">Monthly equivalent</span>
-                  <span className="font-mono text-sm text-zinc-200">{pricing.formattedMonthly}/mo</span>
+                  <span className="font-mono text-sm text-zinc-200">
+                    {pricing.formattedMonthly}/mo{" "}
+                    <span className="text-zinc-500">({secondaryPricing.formattedMonthly})</span>
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-semibold text-white">
-                    Total ({pricing.cycleMonths} {pricing.cycleMonths === 1 ? "month" : "months"})
+                    Total ({pricing.cycleMonths} {pricing.cycleMonths === 1 ? "mo" : "mos"})
                   </span>
-                  <span className="font-mono text-2xl font-extrabold text-sky-400">
-                    {pricing.formattedTotal}
-                  </span>
+                  <div className="text-right">
+                    <span className="font-mono text-2xl font-extrabold text-sky-400 block">
+                      {pricing.formattedTotal}
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-400">
+                      {secondaryPricing.formattedTotal}
+                      {pricing.discountPct > 0 ? ` · ${pricing.discountPct}% off` : ""}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -789,7 +849,11 @@ export function SparrowxInfraConfigurator({
 
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 pt-1">
                 <span className="inline-flex items-center gap-1 text-emerald-400">
-                  <ShieldCheck className="size-3.5" /> XDP DDoS Shield
+                  <ShieldCheck className="size-3.5" /> L3/L4 DDoS Shield
+                </span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1 text-amber-300">
+                  <RefreshCw className="size-3.5" /> 7-Day Refund + Free Migration
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1">
@@ -809,7 +873,7 @@ export function SparrowxInfraConfigurator({
         service="infra"
         planId={selectedPlan.id}
         planName={`${selectedPlan.name} (${selectedOs.label} ${selectedOs.version})`}
-        amountInr={totalInrForUpi}
+        amountInr={inrPricing.totalAmount}
         customerEmail={contactEmail}
         metadata={{
           category: selectedPlan.category,

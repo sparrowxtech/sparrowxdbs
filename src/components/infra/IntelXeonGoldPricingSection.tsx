@@ -1,19 +1,28 @@
 import React, { useState } from "react";
 import {
   ArrowRight,
+  Check,
   Cpu,
   Database,
   Globe,
   HardDrive,
-  Headphones,
   MessageCircle,
   Network,
+  RefreshCw,
   Server,
   ShieldCheck,
   Sparkles,
-  Zap,
 } from "lucide-react";
-import type { InfraServerPlan } from "@/lib/infra-plans";
+import {
+  computePlanPrice,
+  DEDICATED_IPV4_ADDON_INR,
+  DEDICATED_IPV4_ADDON_USD,
+  INFRA_PLANS,
+  INFRA_REGIONS,
+  type BillingCycle,
+  type InfraRegionId,
+  type InfraServerPlan,
+} from "@/lib/infra-plans";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsapp-support";
 import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -22,208 +31,70 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 
-export interface XeonPlanItem {
-  id: string;
-  tier: "vps" | "vds";
-  name: string;
-  cpuSpec: string;
-  ramSpec: string;
-  storageSpec: string;
-  bandwidthSpec: string;
-  priceInr: number;
-  priceUsd: number;
-  highlight?: string;
-}
+export const XEON_GOLD_PLANS: InfraServerPlan[] = INFRA_PLANS.filter(
+  (p) => p.processorTier === "xeon-gold",
+);
 
-export const XEON_GOLD_PLANS: XeonPlanItem[] = [
-  // KVM VPS (Shared vCPU) — Dual Intel Xeon Gold
+const XEON_GUARANTEES = [
   {
-    id: "xeon-sx-vps-4",
-    tier: "vps",
-    name: "SX-VPS 4",
-    cpuSpec: "2 vCPU",
-    ramSpec: "4 GB DDR4 ECC",
-    storageSpec: "50 GB SSD",
-    bandwidthSpec: "2 TB BW",
-    priceInr: 999,
-    priceUsd: 12,
-  },
-  {
-    id: "xeon-sx-vps-8",
-    tier: "vps",
-    name: "SX-VPS 8",
-    cpuSpec: "4 vCPU",
-    ramSpec: "8 GB DDR4 ECC",
-    storageSpec: "100 GB SSD",
-    bandwidthSpec: "4 TB BW",
-    priceInr: 1799,
-    priceUsd: 22,
-    highlight: "Popular",
-  },
-  {
-    id: "xeon-sx-vps-16",
-    tier: "vps",
-    name: "SX-VPS 16",
-    cpuSpec: "6 vCPU",
-    ramSpec: "16 GB DDR4 ECC",
-    storageSpec: "200 GB SSD",
-    bandwidthSpec: "6 TB BW",
-    priceInr: 3299,
-    priceUsd: 39,
-  },
-  {
-    id: "xeon-sx-vps-32",
-    tier: "vps",
-    name: "SX-VPS 32",
-    cpuSpec: "8 vCPU",
-    ramSpec: "32 GB DDR4 ECC",
-    storageSpec: "350 GB SSD",
-    bandwidthSpec: "8 TB BW",
-    priceInr: 5999,
-    priceUsd: 72,
-  },
-  // VDS (Dedicated Physical Cores) — Dual Intel Xeon Gold
-  {
-    id: "xeon-sx-vds-16",
-    tier: "vds",
-    name: "SX-VDS 16",
-    cpuSpec: "4 Dedicated Cores",
-    ramSpec: "16 GB DDR4 ECC",
-    storageSpec: "200 GB SSD",
-    bandwidthSpec: "5 TB BW",
-    priceInr: 4999,
-    priceUsd: 60,
-  },
-  {
-    id: "xeon-sx-vds-32",
-    tier: "vds",
-    name: "SX-VDS 32",
-    cpuSpec: "8 Dedicated Cores",
-    ramSpec: "32 GB DDR4 ECC",
-    storageSpec: "400 GB SSD",
-    bandwidthSpec: "10 TB BW",
-    priceInr: 8999,
-    priceUsd: 108,
-    highlight: "Best for FiveM / RP",
-  },
-  {
-    id: "xeon-sx-vds-64",
-    tier: "vds",
-    name: "SX-VDS 64",
-    cpuSpec: "12 Dedicated Cores",
-    ramSpec: "64 GB DDR4 ECC",
-    storageSpec: "750 GB SSD",
-    bandwidthSpec: "15 TB BW",
-    priceInr: 15999,
-    priceUsd: 192,
-  },
-  {
-    id: "xeon-sx-vds-128",
-    tier: "vds",
-    name: "SX-VDS 128",
-    cpuSpec: "20 Dedicated Cores",
-    ramSpec: "128 GB DDR4 ECC",
-    storageSpec: "1.2 TB SSD",
-    bandwidthSpec: "Unmetered (Fair Use)",
-    priceInr: 28999,
-    priceUsd: 348,
-  },
-];
-
-const INCLUDED_FEATURES = [
-  {
-    id: "backup",
-    title: "1 Free Backup Included",
-    subtitle: "Automated encrypted snapshot slot",
+    id: "ecc",
+    title: "Enterprise ECC Memory",
+    subtitle: "Error-correcting RAM engineered for 24/7 databases & Docker stacks",
     icon: Database,
-    slotLabel: "3D Icon · Backup",
   },
   {
-    id: "ipv4",
-    title: "1 Dedicated Static IPv4",
-    subtitle: "Clean routed static address + rDNS",
-    icon: Globe,
-    slotLabel: "3D Icon · Static IPv4",
+    id: "soft-cap",
+    title: "Soft-Cap Bandwidth",
+    subtitle: "10 Mbps throttle after monthly quota — zero surprise overage bills",
+    icon: Network,
   },
   {
     id: "ddos",
-    title: "Enterprise DDoS Protection",
-    subtitle: "Always-on XDP/eBPF + L3/L4 scrubbing",
+    title: "Always-On L3/L4 DDoS",
+    subtitle: "Continuous volumetric mitigation across Singapore & Sydney nodes",
     icon: ShieldCheck,
-    slotLabel: "3D Icon · DDoS Shield",
   },
   {
-    id: "support",
-    title: "24/7 Technical Support",
-    subtitle: "Direct NOC engineers & WhatsApp help",
-    icon: Headphones,
-    slotLabel: "3D Icon · 24/7 NOC",
+    id: "parity",
+    title: "Unified APAC Pricing",
+    subtitle: "Exact same USD & INR pricing in Singapore & Sydney (0% surcharge)",
+    icon: Globe,
   },
   {
-    id: "sla",
-    title: "99.99% Uptime SLA",
-    subtitle: "Dual-PSU redundant enterprise nodes",
-    icon: Zap,
-    slotLabel: "3D Icon · Uptime SLA",
+    id: "refund",
+    title: "7-Day Refund + Migration",
+    subtitle: "First-time VPS refund window plus free initial data migration",
+    icon: RefreshCw,
   },
 ] as const;
 
-function toInfraServerPlan(item: XeonPlanItem): InfraServerPlan {
-  return {
-    id: item.id,
-    category: item.tier === "vds" ? "vds" : "vps",
-    name: `${item.name} · Dual Intel Xeon Gold`,
-    tagline:
-      item.tier === "vds"
-        ? `Dedicated physical cores on Dual Intel Xeon Gold processors with ${item.ramSpec}, ${item.storageSpec}, and ${item.bandwidthSpec}.`
-        : `Enterprise KVM VPS powered by Dual Intel Xeon Gold processors with ${item.ramSpec}, ${item.storageSpec}, and ${item.bandwidthSpec}.`,
-    cpuModel: "Dual Intel Xeon Gold",
-    coresThreads: item.cpuSpec,
-    clockGhz: "Dual-Socket Xeon Gold",
-    ram: item.ramSpec,
-    storage: item.storageSpec,
-    network: `${item.bandwidthSpec} · 1 Dedicated Static IPv4`,
-    ddosProtection: "Enterprise DDoS Protection",
-    deployTime: item.tier === "vds" ? "2 mins" : "60 secs",
-    priceMonthlyUsd: item.priceUsd,
-    priceMonthlyInr: item.priceInr,
-    featured: Boolean(item.highlight),
-    regions: ["in-mum", "sg-sin", "de-fra", "fr-gra"],
-    visual3d: item.tier === "vds" ? "/3d/game-server-node.svg" : "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Dual Xeon Gold Node",
-    inStock: true,
-    isVds: item.tier === "vds",
-    ...(item.highlight ? { badge: item.highlight } : {}),
-    specsHighlights: [
-      "Dual Intel Xeon Gold enterprise processors",
-      "1 Free Backup + 1 Dedicated Static IPv4 included",
-      "Enterprise DDoS Protection & 99.99% Uptime SLA",
-      "24/7 Technical Support via NOC & WhatsApp",
-    ],
-  };
-}
-
 export interface IntelXeonGoldPricingSectionProps {
   currency?: "INR" | "USD";
+  billingCycle?: BillingCycle;
+  selectedRegion?: InfraRegionId;
   forcedTier?: "vps" | "vds";
   onConfigurePlan?: (plan: InfraServerPlan) => void;
 }
 
 export function IntelXeonGoldPricingSection({
-  currency = "INR",
+  currency = "USD",
+  billingCycle = "monthly",
+  selectedRegion = "sg-sin",
   forcedTier,
   onConfigurePlan,
 }: IntelXeonGoldPricingSectionProps) {
   const [internalTab, setInternalTab] = useState<"vps" | "vds">("vps");
   const activeTab = forcedTier ?? internalTab;
 
-  const visiblePlans = XEON_GOLD_PLANS.filter((p) => p.tier === activeTab);
+  const visiblePlans = XEON_GOLD_PLANS.filter((p) => p.category === activeTab);
+  const regionMeta =
+    INFRA_REGIONS.find((r) => r.id === selectedRegion) ?? INFRA_REGIONS[0]!;
 
   return (
     <section
       id="xeon-gold-plans"
       aria-labelledby="xeon-gold-heading"
-      className="relative scroll-mt-20 border-t border-[#0071C5]/30 bg-[#050811] px-4 py-16 text-[#F4F6FA] sm:px-6 sm:py-24"
+      className="relative scroll-mt-24 border-t border-[#0071C5]/30 bg-[#050811] px-4 py-14 text-[#F4F6FA] sm:px-6 sm:py-20"
     >
       {/* Subtle Intel Blue ambient glow */}
       <div
@@ -236,32 +107,50 @@ export function IntelXeonGoldPricingSection({
       />
 
       <div className="relative mx-auto max-w-7xl">
-        {/* Header & Tab Toggle with 3D Floating Intel Xeon Processor */}
-        <div className="mb-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {/* Header with 3D Interactive WebGL Intel Xeon Gold Processor */}
+        <div className="mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-4">
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#0071C5]/40 bg-[#0071C5]/10 px-3.5 py-1 text-xs font-semibold text-[#38BDF8]">
               <Cpu className="size-3.5 text-[#38BDF8]" aria-hidden="true" />
-              <span>Dual Intel® Xeon® Gold Enterprise Silicon</span>
+              <span>Intel® Xeon® Gold Series · Enterprise Core</span>
               <span className="text-white/30">·</span>
-              <span className="text-sky-300">Intel Blue Architecture</span>
+              <span className="text-sky-200">
+                {activeTab === "vds" ? "1:1 Pinned Physical Cores" : "Fair-Share Burst vCPUs"}
+              </span>
             </div>
 
             <h2
               id="xeon-gold-heading"
               className="text-3xl font-extrabold tracking-tight text-[#F4F6FA] sm:text-4xl lg:text-5xl"
             >
-              Intel Xeon Gold <span className="text-[#38BDF8]">Enterprise Servers</span>
+              Intel Xeon Gold{" "}
+              <span className="text-[#38BDF8]">
+                {activeTab === "vds" ? "Dedicated VDS" : "Cloud VPS"}
+              </span>
             </h2>
 
             <p className="text-sm leading-relaxed text-[#F4F6FA]/80 sm:text-base max-w-2xl">
-              Enterprise dual-socket compute powered by <strong className="font-semibold text-white">Dual Intel Xeon Gold processors</strong> with DDR4/DDR5 ECC registered memory, ultra-fast NVMe/SSD arrays, dedicated static IPv4 with custom rDNS, and always-on L3/L4/L7 DDoS mitigation.
+              Engineered for <strong className="font-semibold text-white">high-memory ECC stability, databases, Docker stacks, web apps, and 24/7 business workloads</strong> where ECC memory density and multi-thread value per dollar matter most. Deployed on KVM hardware virtualization with enterprise RAID/NVMe storage across our{" "}
+              <strong className="font-semibold text-white">Singapore and Sydney, Australia</strong> APAC infrastructure nodes.
             </p>
 
-            {/* Clean Tab Toggle in pure Intel Blue theme */}
+            {/* Tier facts pill strip */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-400/10 px-3 py-1 font-mono text-sky-200">
+                {regionMeta.flag} {regionMeta.name} ({regionMeta.code}) · Unified APAC Price
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-zinc-300">
+                {activeTab === "vds"
+                  ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
+                  : `IPv6 + NAT IPv4 · Dedicated IPv4 +$${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹${DEDICATED_IPV4_ADDON_INR}/mo`}
+              </span>
+            </div>
+
+            {/* Clean Tab Toggle when not controlled by parent */}
             {!forcedTier && (
               <div
                 role="tablist"
-                aria-label="Intel Xeon Gold server type"
+                aria-label="Intel Xeon Gold server isolation tier"
                 className="inline-flex flex-wrap rounded-2xl border border-[#0071C5]/40 bg-[#06101E]/90 p-1.5 backdrop-blur-md"
               >
                 <button
@@ -269,56 +158,60 @@ export function IntelXeonGoldPricingSection({
                   role="tab"
                   aria-selected={activeTab === "vps"}
                   onClick={() => setInternalTab("vps")}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                  className={`spx-infra-tab inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 ${
                     activeTab === "vps"
                       ? "bg-[#0071C5] text-white shadow-[0_0_24px_rgba(0,113,197,0.5)] font-bold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
                   <Server className="size-4" aria-hidden="true" />
-                  <span>KVM VPS (Shared vCPU)</span>
+                  <span>VPS (Fair-Share vCPU)</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={activeTab === "vds"}
                   onClick={() => setInternalTab("vds")}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                  className={`spx-infra-tab inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 ${
                     activeTab === "vds"
                       ? "bg-[#0284C7] text-white shadow-[0_0_24px_rgba(2,132,199,0.5)] font-bold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
                   <Cpu className="size-4" aria-hidden="true" />
-                  <span>VDS (Dedicated Cores)</span>
+                  <span>VDS (1:1 Pinned Cores)</span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* Right Column: 3D Floating Intel Xeon Processor */}
-          <div className="lg:col-span-4 flex justify-center lg:justify-end">
+          {/* Right Column: Interactive 3D Floating Intel Xeon Processor (PRESERVED!) */}
+          <div className="lg:col-span-4 flex flex-col items-center lg:items-end">
             <div className="relative w-full max-w-[280px] sm:max-w-[320px]">
               <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-blue-600/20 via-sky-500/15 to-transparent blur-2xl rounded-3xl" />
               <Real3DProcessorChip
                 variant="xeon"
-                alt="3D floating Dual Intel Xeon Gold Enterprise Processor"
+                alt="Interactive 3D Intel Xeon Gold Enterprise Processor"
                 size="md"
               />
             </div>
+            <span className="mt-1 font-mono text-[10px] uppercase tracking-widest text-sky-300/70">
+              Drag to inspect 3D Xeon Gold silicon
+            </span>
           </div>
         </div>
 
-        {/* Spacious 4-Column Pricing Grid */}
-        <div className="grid grid-cols-1 gap-6 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 4-Column Intel Xeon Gold Pricing Grid */}
+        <div className="grid grid-cols-1 gap-6 pt-2 sm:grid-cols-2 lg:grid-cols-4">
           {visiblePlans.map((plan) => {
-            const isHighlighted = Boolean(plan.highlight);
-            const priceLabel =
-              currency === "INR"
-                ? `₹${plan.priceInr.toLocaleString("en-IN")}`
-                : `$${plan.priceUsd}`;
+            const isHighlighted = Boolean(plan.featured || plan.badge);
+            const usdPrice = computePlanPrice(plan, "USD", billingCycle);
+            const inrPrice = computePlanPrice(plan, "INR", billingCycle);
+            const primaryPrice = currency === "USD" ? usdPrice : inrPrice;
+            const secondaryPrice = currency === "USD" ? inrPrice : usdPrice;
+
             const whatsappHref = buildWhatsAppSupportUrl(
-              `Hi SparrowX, I want to start a subscription for ${plan.name} (Dual Intel Xeon Gold · ${plan.cpuSpec} · ${plan.ramSpec} · ${plan.storageSpec} · ${plan.bandwidthSpec} · ₹${plan.priceInr.toLocaleString("en-IN")}/mo).`,
+              `Hi SparrowX, I want to deploy ${plan.name} (${plan.cpuModel} · ${plan.coresThreads} · ${plan.ram} · ${plan.storage} · ${plan.transferLabel} · ${regionMeta.name} · ${usdPrice.formattedMonthly} / ${inrPrice.formattedMonthly}/mo · ${billingCycle}).`,
             );
 
             return (
@@ -330,20 +223,19 @@ export function IntelXeonGoldPricingSection({
                     : "border-white/[0.09] hover:border-sky-400/45 hover:shadow-[0_14px_40px_-14px_rgba(56,189,248,0.22)]"
                 }`}
               >
-                {/* Clean metallic specular rim & subtle sapphire hardware glow */}
                 <HardwarePinGridWatermark accent="blue" />
 
                 <div className="relative z-10 flex flex-col">
-                  {/* Aligned Status & Architecture Strip */}
+                  {/* Status & Tier Strip */}
                   <div className="mb-4 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-                      Dual Xeon Gold
+                      Xeon Gold
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {plan.highlight && (
+                      {plan.badge && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#0071C5] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-sm shadow-sky-600/30">
                           <Sparkles className="size-2.5" aria-hidden="true" />
-                          <span>{plan.highlight}</span>
+                          <span>{plan.badge}</span>
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
@@ -353,56 +245,77 @@ export function IntelXeonGoldPricingSection({
                     </div>
                   </div>
 
-                  {/* Real Intel Xeon Processor Hardware Photo & Plan Identity */}
+                  {/* Real Intel Xeon Processor Hardware Icon & Plan Identity */}
                   <div className="flex items-center gap-3.5">
                     <IntelXeonChipPinIcon className="size-14" />
                     <div className="min-w-0">
                       <h3 className="text-xl font-extrabold tracking-tight text-white group-hover:text-sky-300 transition-colors">
                         {plan.name}
                       </h3>
-                      <p className="mt-0.5 font-mono text-[11px] text-sky-300/80 truncate">
-                        {plan.tier === "vds"
-                          ? "Dedicated Cores · Dual Socket"
-                          : "KVM Shared vCPU · Dual Socket"}
+                      <p className="mt-0.5 font-mono text-[11px] text-sky-300/85 truncate">
+                        {plan.cpuAllocation}
                       </p>
-                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                        <Database className="size-2.5" aria-hidden="true" />
-                        1 Free Backup
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+                        {plan.dedicatedIpv4Included ? "1 Dedicated IPv4 Incl." : "IPv6 + NAT IPv4"}
                       </span>
                     </div>
                   </div>
 
-                  {/* Pricing Band */}
-                  <div className="mt-5 flex items-baseline justify-between gap-2 pb-4 border-b border-white/[0.08] tabular-nums">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold tracking-tight text-white">
-                        {priceLabel}
+                  {/* Dual USD / INR Pricing Band */}
+                  <div className="mt-5 pb-4 border-b border-white/[0.08] tabular-nums">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-extrabold tracking-tight text-white">
+                          {primaryPrice.formattedMonthly}
+                        </span>
+                        <span className="text-xs font-medium text-zinc-400">/mo</span>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-sky-300/90">
+                        {secondaryPrice.formattedMonthly}/mo
                       </span>
-                      <span className="text-xs font-medium text-zinc-400">/mo</span>
                     </div>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                      Static IPv4 Incl.
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
+                      <span className="text-zinc-500">
+                        {billingCycle === "monthly"
+                          ? "SG & SYD same price"
+                          : `Billed ${primaryPrice.formattedTotal} / ${primaryPrice.cycleMonths}mo`}
+                      </span>
+                      {primaryPrice.discountPct > 0 && (
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                          Save {primaryPrice.discountPct}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Best For Workload Tag */}
+                  <div className="mt-3.5 rounded-xl border border-sky-400/15 bg-sky-500/[0.06] px-3 py-2">
+                    <span className="block font-mono text-[9px] uppercase tracking-widest text-sky-300/80">
+                      Best For
                     </span>
+                    <p className="mt-0.5 text-xs font-medium text-zinc-200 leading-snug">
+                      {plan.bestFor}
+                    </p>
                   </div>
 
                   {/* Precision 2x2 Hardware Spec Matrix */}
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-xl border border-white/[0.06] bg-[#04070D]/90 px-3 py-2.5">
                       <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                         <Cpu className="size-3 text-sky-400" aria-hidden="true" />
-                        <span>CPU</span>
+                        <span>{plan.isVds ? "Dedicated" : "vCPU"}</span>
                       </span>
                       <span className="mt-1 block font-mono text-xs font-semibold text-white">
-                        {plan.cpuSpec}
+                        {plan.coresThreads}
                       </span>
                     </div>
                     <div className="rounded-xl border border-white/[0.06] bg-[#04070D]/90 px-3 py-2.5">
                       <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                         <Server className="size-3 text-sky-400" aria-hidden="true" />
-                        <span>RAM</span>
+                        <span>Memory</span>
                       </span>
                       <span className="mt-1 block font-mono text-xs font-semibold text-white">
-                        {plan.ramSpec}
+                        {plan.ram.replace(" (Unshared)", "")}
                       </span>
                     </div>
                     <div className="rounded-xl border border-white/[0.06] bg-[#04070D]/90 px-3 py-2.5">
@@ -411,26 +324,46 @@ export function IntelXeonGoldPricingSection({
                         <span>Storage</span>
                       </span>
                       <span className="mt-1 block font-mono text-xs font-semibold text-white">
-                        {plan.storageSpec}
+                        {plan.storage}
                       </span>
                     </div>
                     <div className="rounded-xl border border-white/[0.06] bg-[#04070D]/90 px-3 py-2.5">
                       <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                         <Network className="size-3 text-sky-400" aria-hidden="true" />
-                        <span>Bandwidth</span>
+                        <span>Transfer</span>
                       </span>
                       <span className="mt-1 block font-mono text-xs font-semibold text-white">
-                        {plan.bandwidthSpec}
+                        {plan.transferTb} TB / mo
                       </span>
                     </div>
                   </div>
+
+                  {/* Honest Guarantee Mini-List */}
+                  <ul className="mt-3.5 space-y-1.5 text-[11px] text-zinc-300">
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                      <span>{plan.portSpeed} · Soft 10 Mbps cap</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                      <span>
+                        {plan.dedicatedIpv4Included
+                          ? "1 Dedicated IPv4 + /64 IPv6 included"
+                          : "Dedicated IPv4 add-on $3.50 / ₹299"}
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                      <span>KVM Root SSH, Custom ISO &amp; L3/L4 DDoS</span>
+                    </li>
+                  </ul>
                 </div>
 
                 {/* Actions */}
                 <div className="relative z-10 mt-5 space-y-2">
                   <button
                     type="button"
-                    onClick={() => onConfigurePlan?.(toInfraServerPlan(plan))}
+                    onClick={() => onConfigurePlan?.(plan)}
                     className={`inline-flex w-full min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-150 ${
                       isHighlighted
                         ? "bg-gradient-to-r from-[#0071C5] to-[#0284C7] text-white hover:from-[#0284C7] hover:to-[#0EA5E9] shadow-[0_6px_22px_rgba(0,113,197,0.4)]"
@@ -457,40 +390,32 @@ export function IntelXeonGoldPricingSection({
 
         <PurchasePolicyNotice className="mt-6 max-w-2xl mx-auto" />
 
-        {/* 5-Column Included Features Bar with 3D Icon Placeholders */}
-        <div className="mt-12 rounded-2xl border border-[#0071C5]/30 bg-[#08101C]/90 p-6 backdrop-blur-xl">
-          <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        {/* 5-Column Included Features Bar */}
+        <div className="mt-10 rounded-2xl border border-[#0071C5]/30 bg-[#08101C]/90 p-6 backdrop-blur-xl">
+          <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#38BDF8]">
-                Dual Intel Xeon Gold Standard
+                Intel Xeon Gold Enterprise Standard
               </p>
               <h3 className="mt-1 text-lg font-bold text-[#F4F6FA]">
-                Included With Every Intel Xeon Server
+                Honest Resource Guarantees on Every Xeon Node
               </h3>
             </div>
             <span className="font-mono text-xs text-[#F4F6FA]/60">
-              Zero extra add-on fees · Provisioned automatically
+              Singapore &amp; Sydney APAC Nodes · Zero Overage Traps
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {INCLUDED_FEATURES.map((feat) => {
+            {XEON_GUARANTEES.map((feat) => {
               const Icon = feat.icon;
               return (
                 <div
                   key={feat.id}
                   className="flex flex-col items-start gap-3 rounded-xl border border-white/[0.08] bg-[#050811]/90 p-4 transition-colors hover:border-[#38BDF8]/45"
                 >
-                  {/* 3D Icon Placeholder Slot in Blue Theme */}
-                  <div
-                    data-icon-slot={feat.id}
-                    className="relative flex size-12 items-center justify-center rounded-xl border border-dashed border-[#38BDF8]/40 bg-gradient-to-br from-[#38BDF8]/20 via-[#08101C] to-[#0071C5]/20 shadow-inner"
-                    title={feat.slotLabel}
-                  >
+                  <div className="flex size-10 items-center justify-center rounded-xl border border-[#38BDF8]/30 bg-gradient-to-br from-[#38BDF8]/15 via-[#08101C] to-[#0071C5]/20">
                     <Icon className="size-5 text-[#38BDF8]" aria-hidden="true" />
-                    <span className="absolute -bottom-1.5 right-0 rounded bg-[#050811] px-1 font-mono text-[8px] font-bold uppercase tracking-wider text-[#38BDF8] border border-[#38BDF8]/40">
-                      3D
-                    </span>
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold text-[#F4F6FA]">

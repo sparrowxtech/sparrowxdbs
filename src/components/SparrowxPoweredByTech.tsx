@@ -31,8 +31,8 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
     id: "amd-ryzen",
     name: "AMD Ryzen 9 9950X",
     category: "Compute & Virtualization",
-    role: "Zen 5 Physical Hardware Compute @ 5.7GHz Boost & DDR5 ECC",
-    badge: "Hardware Silicon",
+    role: "Up to 5.7 GHz Single-Thread Compute & DDR5 Gen4 NVMe",
+    badge: "Extreme Clock Silicon",
     color: "#ED1C24",
     accentBg: "rgba(237, 28, 36, 0.12)",
     accentBorder: "rgba(237, 28, 36, 0.3)",
@@ -162,14 +162,14 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
 ];
 
 const INFRA_TECH_IDS = new Set([
-  "proxmox",
   "amd-ryzen",
+  "linux-kernel",
+  "docker",
+  "cloud-init",
+  "ebpf-xdp",
+  "wireguard",
   "sparrowx-sec",
   "sparrowx-netsec",
-  "wireguard",
-  "ebpf-xdp",
-  "linux-kernel",
-  "cloud-init",
 ]);
 
 export interface SparrowxPoweredByTechProps {
