@@ -1078,9 +1078,57 @@ heal_pterodactyl_host_nginx() {
       if [ -n "${generated_ptero_key}" ] && [ "${#generated_ptero_key}" -ge 24 ]; then
         PTERO_APPLICATION_API_KEY="${generated_ptero_key}"
         ensure_env_key "PTERO_APPLICATION_API_KEY" "${PTERO_APPLICATION_API_KEY}"
+        [ -f "/etc/sparrowx/app.env" ] && upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_APPLICATION_API_KEY" "${PTERO_APPLICATION_API_KEY}" 2>/dev/null || true
         export PTERO_APPLICATION_API_KEY
         log_ok "Auto-provisioned Pterodactyl Application API Key into ${INSTALL_DIR}/.env"
       fi
+    fi
+
+    # Auto-provision Pterodactyl Client API Key (ptlc_...) for live RAM/CPU stats & remote Start/Restart/Stop power actions
+    local current_ptero_client_key="${PTERO_CLIENT_API_KEY:-}"
+    if [ -z "${current_ptero_client_key}" ] && [ -f "${INSTALL_DIR}/.env" ]; then
+      current_ptero_client_key="$(awk -F= '/^PTERO_CLIENT_API_KEY=/{sub(/^[^=]*=/,""); print; exit}' "${INSTALL_DIR}/.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+    fi
+    if [ -z "${current_ptero_client_key}" ] && [ -f "/etc/sparrowx/app.env" ]; then
+      current_ptero_client_key="$(awk -F= '/^PTERO_CLIENT_API_KEY=/{sub(/^[^=]*=/,""); print; exit}' /etc/sparrowx/app.env 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+    fi
+    if [ -z "${current_ptero_client_key}" ]; then
+      local generated_ptero_client_key=""
+      generated_ptero_client_key="$("${php_bin}" -r '
+        require "/var/www/pterodactyl/vendor/autoload.php";
+        $app = require "/var/www/pterodactyl/bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $admin = Pterodactyl\Models\User::where("root_admin", 1)->orderBy("id")->first();
+        if (!$admin) { exit(0); }
+        $existing = Pterodactyl\Models\ApiKey::where("user_id", $admin->id)
+          ->where("key_type", Pterodactyl\Models\ApiKey::TYPE_ACCOUNT)
+          ->where("memo", "SparrowX Client Area Power & Usage")
+          ->orderByDesc("id")
+          ->first();
+        $encrypter = $app->make(Illuminate\Contracts\Encryption\Encrypter::class);
+        if ($existing) {
+          echo $existing->identifier . $encrypter->decrypt($existing->token);
+          exit(0);
+        }
+        $svc = $app->make(Pterodactyl\Services\Api\KeyCreationService::class);
+        $svc->setKeyType(Pterodactyl\Models\ApiKey::TYPE_ACCOUNT);
+        $model = $svc->handle([
+          "user_id" => $admin->id,
+          "memo" => "SparrowX Client Area Power & Usage",
+          "allowed_ips" => [],
+        ]);
+        echo $model->identifier . $encrypter->decrypt($model->token);
+      ' 2>/dev/null | tr -d '\r\n[:space:]' || true)"
+      if [ -n "${generated_ptero_client_key}" ] && [ "${#generated_ptero_client_key}" -ge 24 ]; then
+        PTERO_CLIENT_API_KEY="${generated_ptero_client_key}"
+        ensure_env_key "PTERO_CLIENT_API_KEY" "${PTERO_CLIENT_API_KEY}"
+        [ -f "/etc/sparrowx/app.env" ] && upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_CLIENT_API_KEY" "${PTERO_CLIENT_API_KEY}" 2>/dev/null || true
+        export PTERO_CLIENT_API_KEY
+        log_ok "Auto-provisioned Pterodactyl Client API Key (ptlc_...) for live RAM/CPU & remote power actions"
+      fi
+    elif [ -f "/etc/sparrowx/app.env" ]; then
+      ensure_env_key "PTERO_CLIENT_API_KEY" "${current_ptero_client_key}"
+      upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_CLIENT_API_KEY" "${current_ptero_client_key}" 2>/dev/null || true
     fi
 
     (cd "${ptero_dir}" && "${php_bin}" artisan config:clear >/dev/null 2>&1 || true)
@@ -1135,6 +1183,12 @@ server {
         root ${INSTALL_DIR}/ovh/certbot-www;
         default_type "text/plain";
         allow all;
+    }
+
+    location = /assets/manifest.json {
+        try_files \$uri =404;
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+        access_log off;
     }
 
     location ^~ /assets/ {
@@ -2754,7 +2808,10 @@ STACK_STARTED="no"
 
 if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
   if [ "${SPARROWX_ALREADY_HEALTHY}" = "yes" ] && [ "${FORCE_REBUILD}" != "true" ]; then
-    # Reconcile edge proxy only so zero downtime occurs on healthy containers
+    # Reconcile edge proxy (and sparrowx if new PTERO API keys were just provisioned into .env)
+    if [ -n "${PTERO_CLIENT_API_KEY:-}" ] && ! docker exec sparrowx-app env 2>/dev/null | grep -q '^PTERO_CLIENT_API_KEY=.\+'; then
+      compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build sparrowx >/dev/null 2>&1 || true
+    fi
     compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --force-recreate nginx >/dev/null 2>&1 || \
       docker start sparrowx-nginx >/dev/null 2>&1 || true
     STACK_STARTED="yes"
