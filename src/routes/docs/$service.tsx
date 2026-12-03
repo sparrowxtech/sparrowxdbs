@@ -3,12 +3,11 @@ import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, BookOpen, Check, Copy } from "lucide-react";
 import {
   isValidServiceDocId,
-  SERVICE_DOC_LIST,
   SERVICE_DOCS,
   type ServiceDocSpec,
 } from "@/lib/service-docs";
 import { resolveAutoCorrectedDocSlug } from "@/lib/route-autocorrect";
-import { buildMasterHref, buildProductHref } from "@/lib/routing";
+import { buildProductHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 
 export const Route = createFileRoute("/docs/$service")({
@@ -79,8 +78,6 @@ function ServiceDocsPage() {
     ? SERVICE_DOCS[service]
     : SERVICE_DOCS.db;
   const launchHref = buildProductHref(doc.id);
-  const docsHubHref = buildMasterHref("/docs");
-  const docsErrorsHref = buildMasterHref("/docs/errors");
 
   return (
     <div className="min-h-screen bg-[#05060A] text-white flex flex-col">
@@ -100,12 +97,6 @@ function ServiceDocsPage() {
 
           <div className="flex items-center gap-2.5 shrink-0">
             <a
-              href={docsHubHref}
-              className="px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-300 transition-colors"
-            >
-              All Docs
-            </a>
-            <a
               href={launchHref}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-colors"
             >
@@ -117,8 +108,8 @@ function ServiceDocsPage() {
       </header>
 
       <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 items-start">
-        {/* Left Navigation: On This Page + Switch Service Docs */}
-        <aside className="space-y-6 lg:sticky lg:top-24">
+        {/* Left Navigation: On This Page only (strictly isolated to this service) */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
           <div className="rounded-xl border border-white/10 bg-[#0A0D14] p-4 space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 px-2">
               {doc.name} Sections
@@ -136,37 +127,16 @@ function ServiceDocsPage() {
             </nav>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0A0D14] p-4 space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 px-2">
-              Other Service Docs
-            </p>
-            <nav className="space-y-1">
-              {SERVICE_DOC_LIST.map((other) => {
-                const active = other.id === doc.id;
-                return (
-                  <a
-                    key={other.id}
-                    href={`/docs/${other.id}`}
-                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                      active
-                        ? "bg-white/10 text-white font-semibold"
-                        : "text-zinc-400 hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    <span>{other.name.replace("SparrowX ", "")}</span>
-                    <span className="font-mono text-[10px] text-zinc-500">/docs/{other.id}</span>
-                  </a>
-                );
-              })}
-              <a
-                href={docsErrorsHref}
-                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
-              >
-                <span>Error Reference</span>
-                <span className="font-mono text-[10px] text-zinc-500">/docs/errors</span>
-              </a>
-            </nav>
-          </div>
+          <a
+            href={launchHref}
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0A0D14] hover:border-white/25 px-4 py-3 text-xs font-medium text-zinc-300 hover:text-white transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ArrowLeft className="size-3.5" />
+              Back to {doc.name.replace("SparrowX ", "")}
+            </span>
+            <span className="font-mono text-[10px] text-zinc-500">{doc.domain}</span>
+          </a>
         </aside>
 
         {/* Main Service Documentation Content */}
@@ -216,12 +186,7 @@ function ServiceDocsPage() {
             >
               <ArrowLeft className="size-3.5" /> Return to {doc.name}
             </a>
-            <a
-              href={docsErrorsHref}
-              className="text-xs font-mono text-zinc-400 hover:text-white"
-            >
-              Looking for an error code? Open Error Reference →
-            </a>
+            <span className="text-xs font-mono text-zinc-500">{doc.domain}</span>
           </div>
         </main>
       </div>
