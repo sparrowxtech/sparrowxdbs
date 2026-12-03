@@ -220,6 +220,21 @@ export function HalftoneHorizonArc({
             strokeOpacity="0.35"
             strokeWidth="1.2"
           />
+
+          {/* Slow orbital edge signal pulse gliding along the planetary horizon rim */}
+          <ellipse
+            cx="600"
+            cy={cy}
+            rx={rx}
+            ry={ry}
+            fill="none"
+            stroke="#C7DBFF"
+            strokeOpacity="0.82"
+            strokeWidth="2.1"
+            strokeDasharray="130 3200"
+            strokeLinecap="round"
+            className="spx-horizon-orbit"
+          />
         </g>
       </svg>
     </div>
@@ -287,18 +302,18 @@ export function DotMatrixSparrowBackdrop({ className = "" }: { className?: strin
         />
 
         {/* Crisp dotted soaring Sparrow mark */}
-        <g mask={`url(#sparrow-shape-${uid})`}>
+        <g mask={`url(#sparrow-shape-${uid})`} className="spx-sparrow-glow">
           <rect
             width="640"
             height="360"
             fill={`url(#sparrow-dots-${uid})`}
-            opacity="0.46"
+            opacity="0.52"
           />
           <rect
             width="640"
             height="360"
             fill={`url(#sparrow-fade-${uid})`}
-            opacity="0.16"
+            opacity="0.22"
           />
         </g>
       </svg>

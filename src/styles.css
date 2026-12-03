@@ -1401,10 +1401,286 @@ dialog.spx-ai-dialog::backdrop {
   }
 }
 
+@keyframes spx-horizon-orbit-kf {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -3330;
+  }
+}
+
+@keyframes spx-sparrow-float-kf {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes spx-gutter-drift-kf {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+    opacity: 0.92;
+  }
+}
+
+@keyframes spx-hero-entrance-kf {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spx-scroll-progress-kf {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes spx-hero-sparrow-parallax-kf {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(0, -72px, 0) scale(1.06);
+  }
+}
+
+@keyframes spx-hero-horizon-parallax-kf {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(0, -34px, 0) scale(1.045);
+  }
+}
+
+@keyframes spx-scroll-reveal-kf {
+  from {
+    opacity: 0.14;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes spx-scroll-reveal-visual-kf {
+  from {
+    opacity: 0.18;
+    transform: translate3d(0, 36px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes spx-hop-signal-kf {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(0, 320%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes spx-strip-beam-kf {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(420%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes spx-matrix-cell-wave-kf {
+  0%,
+  100% {
+    opacity: 0.48;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes spx-cursor-blink-kf {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Scroll progress bar pinned to bottom hairline of sticky navbar */
+.spx-scroll-progress-bar {
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  background: linear-gradient(90deg, #5b87ff 0%, #8b5cf6 45%, #10b981 80%, #93b4ff 100%);
+  box-shadow: 0 0 12px rgba(91, 135, 255, 0.72);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+.spx-hero-parallax-wrap {
+  overflow: clip;
+}
+
+/* Fallback reveal state (only hidden when JS fallback marks `.spx-io-pending`) */
+.spx-scroll-reveal.spx-io-pending,
+.spx-scroll-reveal-visual.spx-io-pending {
+  opacity: 0.12;
+  transform: translate3d(0, 26px, 0) scale(0.985);
+}
+
+.spx-scroll-reveal.spx-io-visible,
+.spx-scroll-reveal-visual.spx-io-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .spx-dot-breathe {
     animation: spx-dot-breathe 4.5s ease-in-out infinite;
   }
+
+  .spx-horizon-orbit {
+    animation: spx-horizon-orbit-kf 18s linear infinite;
+  }
+
+  .spx-sparrow-glow {
+    animation: spx-sparrow-float-kf 7.5s ease-in-out infinite;
+  }
+
+  .spx-gutter-node {
+    animation: spx-gutter-drift-kf 9s ease-in-out infinite;
+  }
+
+  .spx-hero-stagger-1 {
+    animation: spx-hero-entrance-kf 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .spx-hero-stagger-2 {
+    animation: spx-hero-entrance-kf 680ms cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards;
+  }
+
+  .spx-hero-stagger-3 {
+    animation: spx-hero-entrance-kf 720ms cubic-bezier(0.22, 1, 0.36, 1) 170ms backwards;
+  }
+
+  .spx-hop-signal {
+    animation: spx-hop-signal-kf 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .spx-strip-beam {
+    animation: spx-strip-beam-kf 7.5s ease-in-out infinite;
+  }
+
+  .spx-matrix-cell-wave {
+    animation: spx-matrix-cell-wave-kf 3.6s ease-in-out infinite;
+  }
+
+  .spx-cursor-blink {
+    animation: spx-cursor-blink-kf 1.2s steps(1, end) infinite;
+  }
+
+  /* Native CSS Scroll Progress Indicator (modern-web-guidance `scroll-progress-indicator`) */
+  @supports (animation-timeline: scroll()) {
+    .spx-scroll-progress-bar {
+      animation: spx-scroll-progress-kf auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  /* Native CSS Scroll-Driven Parallax & Entry Reveals (modern-web-guidance `parallax-scroll-effects` & `scroll-entry-exit-effects`) */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .spx-hero-parallax-wrap {
+      view-timeline: --spx-hero-tl block;
+    }
+
+    .spx-hero-parallax-sparrow {
+      animation: spx-hero-sparrow-parallax-kf linear both;
+      animation-timeline: --spx-hero-tl;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .spx-hero-parallax-horizon {
+      animation: spx-hero-horizon-parallax-kf linear both;
+      animation-timeline: --spx-hero-tl;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .spx-scroll-reveal {
+      animation: spx-scroll-reveal-kf auto linear backwards;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 34%;
+    }
+
+    .spx-scroll-reveal-visual {
+      animation: spx-scroll-reveal-visual-kf auto linear backwards;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 38%;
+    }
+  }
+}
+
+/* WCAG 2.2.2 Pause, Stop, Hide: honor manual motion pause cleanly without hiding elements */
+[data-spx-motion="paused"] .spx-dot-breathe,
+[data-spx-motion="paused"] .spx-horizon-orbit,
+[data-spx-motion="paused"] .spx-sparrow-glow,
+[data-spx-motion="paused"] .spx-gutter-node,
+[data-spx-motion="paused"] .spx-hop-signal,
+[data-spx-motion="paused"] .spx-strip-beam,
+[data-spx-motion="paused"] .spx-matrix-cell-wave,
+[data-spx-motion="paused"] .spx-cursor-blink {
+  animation-play-state: paused !important;
+}
+
+[data-spx-motion="paused"] .spx-scroll-reveal,
+[data-spx-motion="paused"] .spx-scroll-reveal-visual,
+[data-spx-motion="paused"] .spx-hero-parallax-sparrow,
+[data-spx-motion="paused"] .spx-hero-parallax-horizon {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 /* ============================================================================

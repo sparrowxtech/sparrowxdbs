@@ -10,6 +10,8 @@ import {
   Database,
   Lock,
   Menu,
+  Pause,
+  Play,
   Search,
   Shield,
   Terminal,
@@ -17,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ContactSection } from "./landing/ContactSection";
+import { SparrowxAmbientBackdrop } from "./landing/SparrowxAmbientBackdrop";
 import {
   DotGridMiniIcon,
   DotMatrixSparrowBackdrop,
@@ -439,6 +442,10 @@ export function SparrowxMasterLanding({
   const [connectingDb, setConnectingDb] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
 
+  const [motionPaused, setMotionPaused] = useState(false);
+  const [ambientChapter, setAmbientChapter] = useState<string>("hero");
+  const landingRootRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef<HTMLDivElement | null>(null);
   const platformsNavRef = useRef<HTMLDivElement | null>(null);
   const codeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const workloadTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -564,25 +571,96 @@ export function SparrowxMasterLanding({
     };
   }, [platformsPanelOpen]);
 
-  // Scroll-spy for the sticky 5-chapter rail
+  // Scroll-spy for the sticky 5-chapter rail + ambient backdrop accent hue
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setActiveChapter(entry.target.id);
+            if (entry.target.id === "status") {
+              setAmbientChapter("hero");
+            } else {
+              setActiveChapter(entry.target.id);
+              setAmbientChapter(entry.target.id);
+            }
           }
         }
       },
-      { rootMargin: "-32% 0px -52% 0px" },
+      { rootMargin: "-30% 0px -52% 0px" },
     );
+    const heroEl = document.getElementById("status");
+    if (heroEl) observer.observe(heroEl);
     CHAPTERS.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
   }, []);
+
+  // Progressive fallback for browsers lacking CSS Scroll-Driven Animations
+  // (modern-web-guidance `scroll-progress-indicator` & `scroll-entry-exit-effects`)
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof CSS === "undefined") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // 1. Scroll progress indicator fallback (only when native `animation-timeline: scroll()` is unsupported)
+    const supportsScrollTimeline = CSS.supports("animation-timeline", "scroll()");
+    let cleanupScrollProgress: (() => void) | undefined;
+    if (!supportsScrollTimeline && !reduced && scrollProgressRef.current) {
+      const bar = scrollProgressRef.current;
+      const updateBar = () => {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = scrollable > 0 ? Math.max(0, Math.min(1, window.scrollY / scrollable)) : 0;
+        bar.style.transform = `scaleX(${pct.toFixed(4)})`;
+      };
+      updateBar();
+      window.addEventListener("scroll", updateBar, { passive: true });
+      cleanupScrollProgress = () => window.removeEventListener("scroll", updateBar);
+    }
+
+    // 2. Entry reveal fallback (only when native `view()` + `animation-range: entry` is unsupported)
+    const supportsViewTimeline = CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
+    let cleanupRevealObserver: (() => void) | undefined;
+    const root = landingRootRef.current;
+    if (root) {
+      const nodes = Array.from(
+        root.querySelectorAll<HTMLElement>(".spx-scroll-reveal, .spx-scroll-reveal-visual"),
+      );
+      if (motionPaused || reduced || supportsViewTimeline || typeof IntersectionObserver === "undefined") {
+        nodes.forEach((el) => {
+          el.classList.remove("spx-io-pending");
+          el.classList.remove("spx-io-visible");
+        });
+      } else {
+        const revealObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.remove("spx-io-pending");
+                entry.target.classList.add("spx-io-visible");
+                revealObserver.unobserve(entry.target);
+              }
+            }
+          },
+          { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+        );
+        nodes.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.92) {
+            el.classList.add("spx-io-pending");
+            revealObserver.observe(el);
+          }
+        });
+        cleanupRevealObserver = () => revealObserver.disconnect();
+      }
+    }
+
+    return () => {
+      cleanupScrollProgress?.();
+      cleanupRevealObserver?.();
+    };
+  }, [motionPaused]);
 
   const directRoutes: Record<string, string> = {
     db: "/db",
@@ -700,12 +778,24 @@ export function SparrowxMasterLanding({
   );
 
   return (
-    <div className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip">
+    <div
+      ref={landingRootRef}
+      data-spx-motion={motionPaused ? "paused" : "active"}
+      className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+    >
+      {/* Live Sovereign Edge Dot-Matrix, Fiber Data Packets & Outer-Gutter Hardware Telemetry */}
+      <SparrowxAmbientBackdrop activeChapter={ambientChapter} paused={motionPaused} />
+
       {/* =====================================================================
           1. MINIMAL ARCHITECTURAL TOP NAVBAR
           Semantic site navigation (natural Tab order; disclosure button, not ARIA menu)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/85 backdrop-blur-md">
+        <div
+          ref={scrollProgressRef}
+          aria-hidden="true"
+          className="spx-scroll-progress-bar"
+        />
         <div className="max-w-[1280px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4 border-x border-white/[0.08]">
           {/* Left: Brand + Primary Nav */}
           <div className="flex items-center gap-7 min-w-0">
@@ -1058,31 +1148,31 @@ export function SparrowxMasterLanding({
         </section>
       )}
 
-      <main className="flex-1">
+      <main className="flex-1 relative z-10">
         {/* ===================================================================
-            2. CENTERED ARCHITECTURAL HERO + HALFTONE HORIZON ARC
+            2. CENTERED ARCHITECTURAL HERO + HALFTONE HORIZON ARC + PARALLAX
            =================================================================== */}
         <section
           id="status"
-          className="relative border-b border-white/[0.08] bg-[#06070A] overflow-hidden"
+          className="spx-hero-parallax-wrap relative border-b border-white/[0.08] bg-[#06070A]/76 overflow-hidden"
         >
           <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-20 sm:pt-28 pb-36 sm:pb-48 px-4 sm:px-8">
-            {/* Subtle Dot-Matrix Sparrow Silhouette Backdrop */}
-            <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-6 mx-auto w-full max-w-[680px] h-[360px] opacity-90" />
+            {/* Subtle Dot-Matrix Sparrow Silhouette Backdrop (Scroll Parallax Layer 1) */}
+            <DotMatrixSparrowBackdrop className="spx-hero-parallax-sparrow absolute inset-x-0 top-6 mx-auto w-full max-w-[680px] h-[360px] opacity-90" />
 
             {/* Centered Editorial Hero Copy */}
             <div className="relative z-10 max-w-3xl mx-auto text-center space-y-6">
-              <h1 className="font-display text-4xl sm:text-6xl md:text-[68px] font-bold tracking-[-0.035em] leading-[1.03] text-balance">
+              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[68px] font-bold tracking-[-0.035em] leading-[1.03] text-balance">
                 <span className="block text-white">Build sovereign</span>
                 <span className="block text-[#5B87FF]">with SparrowX.</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-zinc-400 max-w-xl mx-auto leading-relaxed">
+              <p className="spx-hero-stagger-2 text-sm sm:text-base text-zinc-400 max-w-xl mx-auto leading-relaxed">
                 Bare-metal Ryzen compute, managed PostgreSQL with pgvector, Git-to-Edge PaaS,
                 autonomous XDP defense, and agentic AI—unified under one Indian developer cloud.
               </p>
 
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <div className="spx-hero-stagger-3 pt-2 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
@@ -1100,8 +1190,8 @@ export function SparrowxMasterLanding({
               </div>
             </div>
 
-            {/* Signature Glowing Blue Halftone Planetary Horizon Arc */}
-            <HalftoneHorizonArc className="absolute inset-x-0 bottom-0 h-[150px] sm:h-[205px]" />
+            {/* Signature Glowing Blue Halftone Planetary Horizon Arc (Scroll Parallax Layer 2) */}
+            <HalftoneHorizonArc className="spx-hero-parallax-horizon absolute inset-x-0 bottom-0 h-[150px] sm:h-[205px]" />
           </div>
         </section>
 
@@ -1110,13 +1200,22 @@ export function SparrowxMasterLanding({
            =================================================================== */}
         <section
           aria-label="Core Platform Foundations"
-          className="border-b border-white/[0.08] bg-[#06070A]"
+          className="relative overflow-hidden border-b border-white/[0.08] bg-[#06070A]/86"
         >
+          {/* Traveling Sovereign Edge Light Pulse along top 1px hairline */}
+          <div
+            aria-hidden="true"
+            className="spx-strip-beam pointer-events-none absolute top-0 left-0 h-px w-64 bg-gradient-to-r from-transparent via-[#5B87FF] to-transparent"
+          />
           <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] px-4 sm:px-6 py-4">
             <div className="flex flex-wrap items-center justify-center lg:justify-between gap-x-6 gap-y-2.5 text-[11px] font-mono text-zinc-500">
-              {INFRA_STACK_LABELS.map((item) => (
+              {INFRA_STACK_LABELS.map((item, idx) => (
                 <span key={item} className="inline-flex items-center gap-2 text-zinc-400">
-                  <span className="size-1 rounded-full bg-[#5B87FF]/75" aria-hidden="true" />
+                  <span
+                    className="size-1 rounded-full bg-[#5B87FF]/80 spx-dot-breathe"
+                    style={{ animationDelay: `${idx * 0.45}s` }}
+                    aria-hidden="true"
+                  />
                   <span>{item}</span>
                 </span>
               ))}
@@ -1130,11 +1229,11 @@ export function SparrowxMasterLanding({
         <section
           id="architecture"
           aria-label="Platform Engineering Deep Dive"
-          className="border-b border-white/[0.08] bg-[#06070A] scroll-mt-14"
+          className="border-b border-white/[0.08] bg-[#06070A]/86 scroll-mt-14"
         >
           <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] grid grid-cols-1 lg:grid-cols-[200px_1fr]">
             {/* Sticky Left Chapter Rail */}
-            <aside className="hidden lg:block border-r border-white/[0.08] bg-[#06070A]">
+            <aside className="hidden lg:block border-r border-white/[0.08] bg-[#06070A]/75">
               <nav
                 aria-label="Architecture Chapters"
                 className="sticky top-24 px-5 py-8 space-y-1"
@@ -1202,7 +1301,7 @@ export function SparrowxMasterLanding({
                 id="chapter-isolation"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[520px]"
               >
-                <div className="xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
+                <div className="spx-scroll-reveal xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
                     <span className="block text-white">Noisy neighbours,</span>
                     <span className="block text-zinc-500">contained.</span>
@@ -1228,7 +1327,7 @@ export function SparrowxMasterLanding({
                   </div>
                 </div>
 
-                <div className="xl:col-span-7 min-w-0">
+                <div className="spx-scroll-reveal-visual xl:col-span-7 min-w-0">
                   <IsolationSchematicArt />
                 </div>
               </article>
@@ -1240,11 +1339,11 @@ export function SparrowxMasterLanding({
                 id="chapter-security"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[540px]"
               >
-                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#07090D] p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
+                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#07090D]/90 p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
                   <DotMatrixWash tone="emerald" variant="radial" className="absolute inset-0" />
 
                   {/* Multi-Hop Security Verification Trace Card */}
-                  <div className="relative z-10 w-full max-w-[540px] rounded-xl border border-white/[0.12] bg-[#070A0F]/95 shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden font-mono">
+                  <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[540px] rounded-xl border border-white/[0.12] bg-[#070A0F]/95 shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden font-mono">
                     {/* Top command bar */}
                     <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-2 min-w-0">
@@ -1282,12 +1381,18 @@ export function SparrowxMasterLanding({
                           {idx < arr.length - 1 && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-[4px] top-3 bottom-[-22px] w-px bg-emerald-500/35"
-                            />
+                              className="absolute left-[4px] top-3 bottom-[-22px] w-px bg-emerald-500/35 overflow-hidden"
+                            >
+                              <span
+                                className="spx-hop-signal block w-full h-5 bg-gradient-to-b from-transparent via-emerald-300 to-transparent"
+                                style={{ animationDelay: `${idx * 1.1}s` }}
+                              />
+                            </span>
                           )}
                           <span
                             aria-hidden="true"
-                            className="absolute left-0 top-1.5 size-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.75)]"
+                            className="absolute left-0 top-1.5 size-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.75)] spx-dot-breathe"
+                            style={{ animationDelay: `${idx * 0.9}s` }}
                           />
                           <div className="flex flex-wrap items-baseline gap-2 text-xs">
                             <span className="text-white font-semibold">{step.hop}</span>
@@ -1329,7 +1434,7 @@ export function SparrowxMasterLanding({
                   </div>
                 </div>
 
-                <div className="order-1 xl:order-2 xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5">
+                <div className="spx-scroll-reveal order-1 xl:order-2 xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
                     <span className="block text-white">Locked down</span>
                     <span className="block text-zinc-500">at every hop.</span>
@@ -1369,7 +1474,7 @@ export function SparrowxMasterLanding({
                 id="chapter-deploy"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[540px]"
               >
-                <div className="xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
+                <div className="spx-scroll-reveal xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
                     <span className="block text-white">Ship from Git</span>
                     <span className="block text-zinc-500">without lock-in.</span>
@@ -1404,10 +1509,10 @@ export function SparrowxMasterLanding({
                 </div>
 
                 {/* Right Visual: Accessible Code Tabs + CLI Output */}
-                <div className="xl:col-span-7 relative bg-[#07090E] p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
+                <div className="xl:col-span-7 relative bg-[#07090E]/90 p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
                   <DotMatrixWash tone="blue" variant="diagonal" className="absolute inset-0" />
 
-                  <div className="relative z-10 space-y-4 w-full max-w-[580px] mx-auto">
+                  <div className="spx-scroll-reveal-visual relative z-10 space-y-4 w-full max-w-[580px] mx-auto">
                     {/* Code Card */}
                     <div className="rounded-xl border border-white/[0.12] bg-[#080B12]/95 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
                       {/* Accessible Tablist (modern-web-guidance `tabs` compliant) */}
@@ -1487,6 +1592,10 @@ export function SparrowxMasterLanding({
                       <div className="flex items-center gap-2 text-zinc-300">
                         <span className="text-[#5B87FF] font-bold">$</span>
                         <span>npx sparrowx deploy --region bom-in --attach-db</span>
+                        <span
+                          aria-hidden="true"
+                          className="spx-cursor-blink inline-block w-1.5 h-3.5 bg-[#5B87FF] rounded-[1px]"
+                        />
                       </div>
                       <div className="overflow-x-auto text-[10px] sm:text-[11px] text-zinc-400 border-t border-white/[0.07] pt-2.5">
                         <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 text-zinc-500 pb-1">
@@ -1517,12 +1626,12 @@ export function SparrowxMasterLanding({
                 id="chapter-workloads"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[540px]"
               >
-                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#07090D] p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
+                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#07090D]/90 p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
                   {/* Dithered geometric halftone field */}
                   <DotMatrixWash tone="amber" variant="streaks" className="absolute inset-0 opacity-75" />
                   <DotMatrixWash tone="blue" variant="radial" className="absolute inset-0 opacity-65" />
 
-                  <div className="relative z-10 w-full max-w-[540px] space-y-3">
+                  <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[540px] space-y-3">
                     {/* Workload Selector Tabs */}
                     <div
                       role="tablist"
@@ -1602,7 +1711,7 @@ export function SparrowxMasterLanding({
                   </div>
                 </div>
 
-                <div className="order-1 xl:order-2 xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5">
+                <div className="spx-scroll-reveal order-1 xl:order-2 xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
                     <span className="block text-white">One platform.</span>
                     <span className="block text-zinc-500">Every workload.</span>
@@ -1635,7 +1744,7 @@ export function SparrowxMasterLanding({
                 id="story"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[500px]"
               >
-                <div className="xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
+                <div className="spx-scroll-reveal xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5 xl:border-r border-white/[0.08]">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
                     <span className="block text-white">Built in India,</span>
                     <span className="block text-zinc-500">priced honestly.</span>
@@ -1667,10 +1776,10 @@ export function SparrowxMasterLanding({
                   </div>
                 </div>
 
-                <div className="xl:col-span-7 relative bg-[#07080D] p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
+                <div className="xl:col-span-7 relative bg-[#07080D]/90 p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
                   <DotMatrixWash tone="rose" variant="diagonal" className="absolute inset-0" />
 
-                  <div className="relative z-10 w-full max-w-[560px] mx-auto space-y-4 font-mono">
+                  <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[560px] mx-auto space-y-4 font-mono">
                     {/* Sovereign Core Status Card */}
                     <div className="rounded-xl border border-white/[0.12] bg-[#090B11]/92 p-5 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1690,11 +1799,12 @@ export function SparrowxMasterLanding({
                           return (
                             <span
                               key={idx}
+                              style={intensity >= 3 ? { animationDelay: `${(idx % 12) * 0.24}s` } : undefined}
                               className={`h-2 rounded-[2px] ${
                                 intensity >= 5
-                                  ? "bg-rose-400/80"
+                                  ? "bg-rose-400/85 spx-matrix-cell-wave"
                                   : intensity >= 3
-                                    ? "bg-rose-500/35"
+                                    ? "bg-rose-500/40 spx-matrix-cell-wave"
                                     : "bg-white/[0.06]"
                               }`}
                             />
@@ -1754,9 +1864,9 @@ export function SparrowxMasterLanding({
            =================================================================== */}
         <section
           aria-label="Platform Scale Telemetry"
-          className="spx-master-defer border-b border-white/[0.08] bg-[#06070A]"
+          className="spx-master-defer border-b border-white/[0.08] bg-[#06070A]/86"
         >
-          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-16 sm:py-24 space-y-6">
+          <div className="spx-scroll-reveal-visual max-w-[1280px] mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-16 sm:py-24 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-mono text-zinc-400">
                 Platform Traffic &amp; Mitigations
@@ -1782,11 +1892,11 @@ export function SparrowxMasterLanding({
         <section
           id="products"
           aria-label="SparrowX Ecosystem Hub"
-          className="spx-master-defer scroll-mt-16 border-b border-white/[0.08] bg-[#06070A]"
+          className="spx-master-defer scroll-mt-16 border-b border-white/[0.08] bg-[#06070A]/86"
         >
           <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] pt-16 sm:pt-24">
             {/* Two-tone Editorial Header */}
-            <div className="px-5 sm:px-10 pb-10 sm:pb-12 space-y-3">
+            <div className="spx-scroll-reveal px-5 sm:px-10 pb-10 sm:pb-12 space-y-3">
               <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.06]">
                 <span className="block text-white">Everything you need</span>
                 <span className="block text-zinc-500">to run it.</span>
@@ -1796,7 +1906,7 @@ export function SparrowxMasterLanding({
             {/* Crisp 1px Hairline-Divided Asymmetric Bento Matrix */}
             <div className="border-t border-white/[0.08] grid grid-cols-1 lg:grid-cols-12">
               {/* CELL A (Left Tall): DOCUMENTATION */}
-              <div className="lg:col-span-4 lg:row-span-2 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#070910] flex flex-col justify-between min-h-[420px]">
+              <div className="spx-scroll-reveal-visual lg:col-span-4 lg:row-span-2 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#070910]/90 flex flex-col justify-between min-h-[420px]">
                 <DotMatrixWash tone="blue" variant="radial" className="absolute inset-0 opacity-85" />
 
                 <div className="relative z-10 p-6 sm:p-8 space-y-2">
@@ -1835,7 +1945,7 @@ export function SparrowxMasterLanding({
               </div>
 
               {/* CELL B (Top-Right Wide): INTERACTIVE PLATFORMS DIRECTORY */}
-              <div className="lg:col-span-8 relative overflow-hidden border-b border-white/[0.08] bg-[#060A09] p-6 sm:p-8 space-y-5">
+              <div className="spx-scroll-reveal-visual lg:col-span-8 relative overflow-hidden border-b border-white/[0.08] bg-[#060A09]/90 p-6 sm:p-8 space-y-5">
                 <DotMatrixWash
                   tone="emerald"
                   variant="streaks"
@@ -1946,7 +2056,7 @@ export function SparrowxMasterLanding({
               {/* CELL C (Bottom-Middle): SPARROWX COINS TREASURY (#coins) */}
               <div
                 id="coins"
-                className="lg:col-span-4 scroll-mt-20 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#080712] p-6 sm:p-8 flex flex-col justify-between gap-5"
+                className="spx-scroll-reveal-visual lg:col-span-4 scroll-mt-20 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#080712]/90 p-6 sm:p-8 flex flex-col justify-between gap-5"
               >
                 <DotMatrixWash tone="indigo" variant="orbit" className="absolute inset-0 opacity-85" />
 
@@ -2003,7 +2113,7 @@ export function SparrowxMasterLanding({
               </div>
 
               {/* CELL D (Bottom-Right): COMMUNITY & DIRECT SUPPORT */}
-              <div className="lg:col-span-4 relative overflow-hidden bg-[#0A0806] p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="spx-scroll-reveal-visual lg:col-span-4 relative overflow-hidden bg-[#0A0806]/90 p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <DotMatrixWash tone="amber" variant="radial" className="absolute inset-0 opacity-75" />
 
                 <div className="relative z-10 space-y-3">
@@ -2064,8 +2174,8 @@ export function SparrowxMasterLanding({
         {/* ===================================================================
             7. DIRECT ENGINEERING CONTACT SECTION (#contact)
            =================================================================== */}
-        <div className="spx-master-defer border-b border-white/[0.08] bg-[#06070A]">
-          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08]">
+        <div className="spx-master-defer border-b border-white/[0.08] bg-[#06070A]/86">
+          <div className="spx-scroll-reveal max-w-[1280px] mx-auto border-x border-white/[0.08]">
             <ContactSection />
           </div>
         </div>
@@ -2075,12 +2185,12 @@ export function SparrowxMasterLanding({
            =================================================================== */}
         <section
           aria-label="Get Started with SparrowX"
-          className="relative bg-[#06070A] overflow-hidden"
+          className="relative bg-[#06070A]/78 overflow-hidden"
         >
           <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-24 sm:pt-32 pb-40 sm:pb-48 px-4 sm:px-8 text-center">
             <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-6 mx-auto w-full max-w-[540px] h-[280px] opacity-60" />
 
-            <div className="relative z-10 max-w-xl mx-auto space-y-5">
+            <div className="spx-scroll-reveal relative z-10 max-w-xl mx-auto space-y-5">
               <h2 className="font-display text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.04]">
                 <span className="block text-white">Start building</span>
                 <span className="block text-[#5B87FF]">with SparrowX.</span>
@@ -2115,13 +2225,34 @@ export function SparrowxMasterLanding({
       {/* =====================================================================
           9. ARCHITECTURAL FOOTER
          ===================================================================== */}
-      <SparrowxFooter
-        onLaunchService={handleLaunch}
-        isAuthenticated={Boolean(sessionUser)}
-        onSignIn={() => setOperatorModalOpen(true)}
-        onSignOut={handleLandingSignOut}
-        inPageAnchors={true}
-      />
+      <div className="relative z-10 bg-[#06070A]/92">
+        <SparrowxFooter
+          onLaunchService={handleLaunch}
+          isAuthenticated={Boolean(sessionUser)}
+          onSignIn={() => setOperatorModalOpen(true)}
+          onSignOut={handleLandingSignOut}
+          inPageAnchors={true}
+        />
+      </div>
+
+      {/* WCAG 2.2.2 Pause, Stop, Hide control for persistent background motion */}
+      <button
+        type="button"
+        onClick={() => setMotionPaused((prev) => !prev)}
+        className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#080A11]/88 hover:bg-[#111524] hover:border-white/[0.24] px-3 py-1.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-colors cursor-pointer"
+      >
+        {motionPaused ? (
+          <>
+            <Play className="size-3 text-[#5B87FF]" aria-hidden="true" />
+            <span>Play motion</span>
+          </>
+        ) : (
+          <>
+            <Pause className="size-3 text-zinc-400" aria-hidden="true" />
+            <span>Pause motion</span>
+          </>
+        )}
+      </button>
 
       {/* Operator Sign In Dialog */}
       <OperatorLoginDialog
