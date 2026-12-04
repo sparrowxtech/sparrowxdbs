@@ -146,14 +146,6 @@ export function AiLandingView({
         />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center relative">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-[#090B11] px-3.5 py-1.5 text-xs font-mono text-zinc-200">
-              <span className="relative flex size-2" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
-                <span className="relative inline-flex rounded-full size-2 bg-[#10B981]" />
-              </span>
-              <span>Mumbai Edge • Operational • 35–85 ms India</span>
-            </div>
-
             <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-white">
               Deploy AI Agents, Workflows &amp; MCP Servers in{" "}
               <span className="spx-silver-text">60 Seconds.</span>

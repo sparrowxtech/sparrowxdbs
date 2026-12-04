@@ -416,15 +416,6 @@ export function SparrowxAiPlatform() {
 
           {/* Console Viewport */}
           <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
-            {/* Live Incident / Status Banner */}
-            <div className="rounded-lg border border-[#10B981]/20 bg-[#090B11] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="inline-flex items-center gap-2 text-zinc-200">
-                <span className="size-2 rounded-full bg-[#10B981]" aria-hidden="true" />
-                <span>OVH Mumbai Gateway (103.174.10.24) &amp; Proxmox pve-in-01 Operational — 0 active incidents</span>
-              </span>
-              <span className="text-zinc-500">99.5% Uptime SLA • Outbound TCP/25 Blocked</span>
-            </div>
-
             {section === "new" ? (
               <AiDeployWizard
                 {...(wizardTemplateId !== undefined ? { initialTemplateId: wizardTemplateId } : {})}

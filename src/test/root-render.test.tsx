@@ -195,6 +195,7 @@ describe("Test Full Index Rendering", () => {
     expect(screen.queryByRole("button", { name: /Scroll to teleport/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Pause motion|Play motion/i })).toBeNull();
     expect(screen.queryByText(/A warm, honest developer cloud uniting KVM compute/i)).toBeNull();
+    expect(screen.queryByText(/All systems operational/i)).toBeNull();
 
     // Chapter 1: Interactive tenant isolation rack stress-test toggle (starts clamped at quota)
     const releaseBtn = screen.getByRole("button", { name: /Release Stress Test/i });

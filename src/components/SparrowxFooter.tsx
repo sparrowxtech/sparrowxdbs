@@ -195,19 +195,6 @@ export function SparrowxFooter({
               Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file
               drops, and offline cryptographic tooling.
             </p>
-
-            <div>
-              <a
-                href={statusHref}
-                className="min-h-9 inline-flex items-center gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-mono text-emerald-200 hover:bg-emerald-500/15 hover:border-emerald-400/40 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 cursor-pointer"
-              >
-                <span
-                  className="size-1.5 rounded-full bg-[#10B981] shrink-0"
-                  aria-hidden="true"
-                />
-                <span>All systems operational</span>
-              </a>
-            </div>
           </div>
 
           {/* Structured Footer Navigation Columns */}
