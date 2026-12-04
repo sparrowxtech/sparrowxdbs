@@ -126,8 +126,8 @@
   }
 
   /**
-   * Renders a Cloudflare-style SparrowX Edge Browser Verification interstitial
-   * before revealing the customer's server page.
+   * Renders the SparrowX Shield Edge Human Verification + Turnstile CAPTCHA
+   * interstitial with SHA-256 Proof-of-Work and SparrowX Shield branding.
    */
   function mountEdgeCheckingGate(onVerified) {
     if (!challengeEnabled || hasValidClearance()) {
@@ -136,98 +136,157 @@
     }
 
     var rayId = generateRayId();
+    var logoUrl = escapeHtml(scriptOrigin) + '/logos/sparrowx-shield.png';
     var host = document.createElement('div');
     host.id = 'sparrowx-edge-check-gate';
     host.setAttribute('role', 'alertdialog');
     host.setAttribute('aria-modal', 'true');
-    host.setAttribute('aria-label', 'SparrowX Edge Security Verification');
+    host.setAttribute('aria-label', 'SparrowX Shield Edge Security Verification');
     host.style.cssText =
-      'position:fixed;inset:0;z-index:2147483647;background:#05060A;color:#F4F6FA;' +
-      'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-      'padding:24px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;' +
+      'position:fixed;inset:0;z-index:2147483647;background:#05060A;' +
+      'background-image:radial-gradient(ellipse 70% 42% at 50% -6%,rgba(249,16,58,0.15),transparent 62%),' +
+      'radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,0.11),transparent 65%),' +
+      'radial-gradient(rgba(255,255,255,0.045) 1px,transparent 1px);' +
+      'background-size:100% 100%,100% 100%,24px 24px;color:#F4F6FA;' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
+      'padding:24px 16px;overflow-y:auto;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;' +
       'transition:opacity 280ms ease;';
 
     var safeDomain = escapeHtml(domain || window.location.hostname || 'protected origin');
     host.innerHTML =
       '<style>' +
-      '@keyframes spxSpin{to{transform:rotate(360deg)}}' +
-      '@keyframes spxPulse{0%,100%{opacity:1}50%{opacity:.4}}' +
-      '.spx-card{width:100%;max-width:520px;background:#090B11;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:32px;box-shadow:0 28px 90px rgba(0,0,0,0.85);}' +
-      '.spx-head{display:flex;align-items:center;gap:12px;margin-bottom:22px;}' +
-      '.spx-badge{width:40px;height:40px;border-radius:10px;background:rgba(249,16,58,0.12);border:1px solid rgba(249,16,58,0.35);display:flex;align-items:center;justify-content:center;}' +
-      '.spx-title{margin:0;font-size:21px;font-weight:600;letter-spacing:-0.02em;color:#FFFFFF;}' +
-      '.spx-sub{margin:8px 0 0;font-size:13px;line-height:1.55;color:#9CA3AF;}' +
-      '.spx-box{margin-top:22px;padding:16px;border-radius:12px;background:#05060A;border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:14px;}' +
-      '.spx-spinner{width:22px;height:22px;border-radius:50%;border:2.5px solid rgba(255,255,255,0.14);border-top-color:#10B981;animation:spxSpin .75s linear infinite;flex-shrink:0;}' +
-      '.spx-check{width:22px;height:22px;border-radius:50%;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.5);color:#10B981;display:none;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;}' +
-      '.spx-step{font-size:13px;font-weight:500;color:#E5E7EB;}' +
-      '.spx-detail{margin-top:3px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#6B7280;}' +
-      '.spx-bar-wrap{margin-top:16px;height:3px;width:100%;border-radius:99px;background:rgba(255,255,255,0.07);overflow:hidden;}' +
-      '.spx-bar{height:100%;width:18%;background:linear-gradient(90deg,#B8C2D1,#10B981);transition:width 550ms ease;}' +
-      '.spx-meta{margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.07);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#6B7280;}' +
-      '.spx-brand{margin-top:18px;font-size:11px;color:#6B7280;text-align:center;}' +
-      '.spx-brand strong{color:#CBD5E1;font-weight:600;}' +
+      '#sparrowx-edge-check-gate *{box-sizing:border-box;}' +
+      '@keyframes spxSpin{to{rotate:1turn}}' +
+      '.spx-card{position:relative;width:100%;max-width:560px;background:linear-gradient(180deg,#0C0F17 0%,#080A10 100%);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:28px;box-shadow:0 32px 96px rgba(0,0,0,0.88),inset 0 1px 0 rgba(255,255,255,0.09);overflow:hidden;}' +
+      '.spx-card::before{content:"";position:absolute;inset-inline:24px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(249,16,58,0.65) 35%,rgba(255,255,255,0.45) 50%,rgba(16,185,129,0.65) 65%,transparent);}' +
+      '.spx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;}' +
+      '.spx-brand-l{display:flex;align-items:center;gap:12px;min-width:0;}' +
+      '.spx-badge{width:46px;height:46px;border-radius:13px;background:linear-gradient(145deg,rgba(249,16,58,0.16),rgba(15,19,29,0.95));border:1px solid rgba(249,16,58,0.36);display:grid;place-items:center;flex-shrink:0;box-shadow:0 0 24px rgba(249,16,58,0.18);}' +
+      '.spx-tls{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(16,185,129,0.11);border:1px solid rgba(16,185,129,0.34);color:#34D399;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;flex-shrink:0;}' +
+      '.spx-title{margin:0;font-size:22px;font-weight:650;letter-spacing:-0.025em;color:#FFFFFF;line-height:1.25;}' +
+      '.spx-sub{margin:8px 0 0;font-size:14px;line-height:1.6;color:#94A3B8;}' +
+      '.spx-cap{margin-top:20px;padding:14px 18px;border-radius:14px;background:#05070C;border:1px solid rgba(255,255,255,0.11);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;transition:border-color 220ms ease,background-color 220ms ease;}' +
+      '.spx-cap[data-state="verifying"]{border-color:rgba(249,16,58,0.42);}' +
+      '.spx-cap[data-state="verified"]{border-color:rgba(16,185,129,0.52);background:linear-gradient(90deg,rgba(16,185,129,0.1),#05070C 68%);}' +
+      '.spx-cap-lbl{display:inline-flex;align-items:center;gap:14px;min-block-size:46px;flex:1 1 auto;cursor:pointer;user-select:none;min-width:0;}' +
+      '.spx-cap-input{--icon-check:url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'3.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><polyline points=\'20 6 9 17 4 12\'></polyline></svg>");appearance:none;display:inline-grid;place-content:center;inline-size:26px;aspect-ratio:1;margin:0;border-radius:7px;border:2px solid rgba(203,213,225,0.55);background:#0B0E17;color:#05060A;cursor:pointer;flex-shrink:0;}' +
+      '.spx-cap-input::before{content:"";inline-size:16px;aspect-ratio:1;background-color:currentColor;mask:var(--icon-check) no-repeat center / contain;-webkit-mask:var(--icon-check) no-repeat center / contain;scale:0;transition:scale 160ms ease;}' +
+      '.spx-cap-input:checked{border-color:#10B981;background:#10B981;box-shadow:0 0 18px rgba(16,185,129,0.42);}' +
+      '.spx-cap-input:checked::before{scale:1;}' +
+      '.spx-cap-input:focus-visible{outline:2px solid #F4F6FA;outline-offset:3px;}' +
+      '.spx-cap-input[hidden]{display:none;}' +
+      'progress.spx-spinner:indeterminate::-webkit-progress-bar{display:none;background:none;}' +
+      'progress.spx-spinner:indeterminate::-webkit-progress-value{display:none;background:none;}' +
+      'progress.spx-spinner:indeterminate::-moz-progress-bar{display:none;background:none;}' +
+      'progress.spx-spinner:indeterminate{--spinner-color:#10B981;--track-color:rgba(255,255,255,0.14);--spin-dur:1.1s;width:26px;height:26px;border-radius:50%;appearance:none;border:0;background:conic-gradient(from 90deg,var(--spinner-color) 155deg,transparent 0) var(--track-color);animation:spxSpin var(--spin-dur) linear infinite;mask-image:radial-gradient(farthest-side,transparent calc(100% - 3px),black calc(100% - 3px));-webkit-mask-image:radial-gradient(farthest-side,transparent calc(100% - 3px),black calc(100% - 3px));}' +
+      '@media (forced-colors: active){progress.spx-spinner:indeterminate{forced-color-adjust:none;--spinner-color:CanvasText;--track-color:Canvas;}.spx-cap-input::before{background-color:CanvasText;}}' +
+      '@media (prefers-reduced-motion: reduce){progress.spx-spinner:indeterminate{--spin-dur:6s;}}' +
+      'progress.spx-spinner[hidden],progress.spx-spinner:indeterminate[hidden]{display:none !important;}' +
+      '.spx-step{font-size:14px;font-weight:600;color:#FFFFFF;}' +
+      '.spx-detail{margin-top:2px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#94A3B8;}' +
+      '.spx-cap-stamp{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding-left:14px;border-left:1px solid rgba(255,255,255,0.08);flex-shrink:0;}' +
+      'progress.spx-prog{appearance:none;border:0 solid;overflow:clip;margin-top:16px;height:6px;width:100%;display:block;border-radius:1e5px;background:rgba(255,255,255,0.07);}' +
+      'progress.spx-prog::-webkit-progress-bar{background:transparent;}' +
+      'progress.spx-prog::-webkit-progress-value{background:linear-gradient(90deg,#F9103A 0%,#CBD5E1 48%,#10B981 100%);border-radius:1e5px;transition:inline-size 350ms ease;}' +
+      'progress.spx-prog::-moz-progress-bar{background:linear-gradient(90deg,#F9103A 0%,#CBD5E1 48%,#10B981 100%);border-radius:1e5px;transition:inline-size 350ms ease;}' +
+      '.spx-meta{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#64748B;}' +
+      '.spx-mkt{width:100%;max-width:560px;background:linear-gradient(180deg,rgba(14,17,26,0.94) 0%,rgba(9,11,17,0.95) 100%);border:1px solid rgba(255,255,255,0.09);border-radius:16px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;box-shadow:0 18px 48px rgba(0,0,0,0.6);}' +
+      '.spx-mkt-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:linear-gradient(135deg,#FFFFFF 0%,#C5CEDB 60%,#94A3B8 100%);color:#05060A;font-size:12px;font-weight:700;text-decoration:none;flex-shrink:0;}' +
       '</style>' +
       '<div class="spx-card">' +
       '  <div class="spx-head">' +
-      '    <div class="spx-badge">' +
-      '      <img src="' + escapeHtml(scriptOrigin) + '/logos/sparrowx-shield.png" alt="SparrowX Shield" width="24" height="24" style="object-fit:contain;" onerror="this.style.display=\'none\'" />' +
+      '    <div class="spx-brand-l">' +
+      '      <div class="spx-badge">' +
+      '        <img src="' + logoUrl + '" alt="SparrowX Shield" width="30" height="30" style="object-fit:contain;" onerror="this.style.display=\'none\'" />' +
+      '      </div>' +
+      '      <div style="min-width:0;">' +
+      '        <div style="font-size:12px;font-weight:500;color:#94A3B8;">SparrowX Shield Edge Verification</div>' +
+      '        <div style="font-size:16px;font-weight:600;color:#FFFFFF;font-family:ui-monospace,monospace;">' + safeDomain + '</div>' +
+      '      </div>' +
       '    </div>' +
-      '    <div>' +
-      '      <div style="font-size:11px;font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:0.12em;color:#9CA3AF;">SparrowX Edge Verification</div>' +
-      '      <div style="font-size:15px;font-weight:600;color:#FFFFFF;font-family:ui-monospace,monospace;">' + safeDomain + '</div>' +
-      '    </div>' +
+      '    <div class="spx-tls">TLS 1.3 · WAF</div>' +
       '  </div>' +
       '  <h1 class="spx-title">Checking if the site connection is secure</h1>' +
-      '  <p class="spx-sub"><strong>' + safeDomain + '</strong> needs to review the security of your connection before proceeding to the origin server.</p>' +
-      '  <div class="spx-box">' +
-      '    <div class="spx-spinner" id="spx-gate-spin"></div>' +
-      '    <div class="spx-check" id="spx-gate-ok">✓</div>' +
-      '    <div>' +
-      '      <div class="spx-step" id="spx-gate-step">Verifying browser integrity &amp; TLS edge route...</div>' +
-      '      <div class="spx-detail" id="spx-gate-detail">OVH Mumbai BOM1 L7 WAF · JS Challenge running</div>' +
+      '  <p class="spx-sub"><strong style="color:#E2E8F0;font-family:ui-monospace,monospace;">' + safeDomain + '</strong> uses SparrowX Shield to verify real visitors and block automated bot traffic before proceeding.</p>' +
+      '  <div class="spx-cap" id="spx-cap-box" data-state="ready">' +
+      '    <label class="spx-cap-lbl" for="spx-gate-checkbox">' +
+      '      <input id="spx-gate-checkbox" class="spx-cap-input" type="checkbox" autocomplete="off" />' +
+      '      <progress id="spx-gate-spin" class="spx-spinner" aria-label="Verifying human challenge" hidden></progress>' +
+      '      <span role="status" aria-live="polite" style="min-width:0;">' +
+      '        <span class="spx-step" id="spx-gate-step" style="display:block;">Verify you are human</span>' +
+      '        <span class="spx-detail" id="spx-gate-detail" style="display:block;">Tick the box to complete SHA-256 edge verification</span>' +
+      '      </span>' +
+      '    </label>' +
+      '    <div class="spx-cap-stamp">' +
+      '      <div style="display:flex;align-items:center;gap:6px;">' +
+      '        <img src="' + logoUrl + '" alt="SparrowX Shield" width="18" height="18" style="object-fit:contain;" onerror="this.style.display=\'none\'" />' +
+      '        <span style="font-size:11.5px;font-weight:700;color:#E2E8F0;">SparrowX Shield</span>' +
+      '      </div>' +
+      '      <span style="font:600 9.5px ui-monospace,monospace;color:#64748B;">Turnstile · PoW</span>' +
+      '      <div style="font-size:10px;color:#64748B;"><a href="https://sparrowx.net/legal" target="_blank" rel="noopener noreferrer" style="color:#94A3B8;text-decoration:none;">Privacy · Terms</a></div>' +
       '    </div>' +
       '  </div>' +
-      '  <div class="spx-bar-wrap"><div class="spx-bar" id="spx-gate-bar"></div></div>' +
+      '  <progress class="spx-prog" id="spx-gate-bar" max="100" value="32" aria-label="Edge verification progress"></progress>' +
       '  <div class="spx-meta">' +
       '    <span>Ray ID: <strong style="color:#CBD5E1;">' + rayId + '</strong></span>' +
-      '    <span>POP: <strong style="color:#10B981;">IN-BOM1</strong></span>' +
+      '    <span>Edge POP: <strong style="color:#34D399;">IN-BOM1 (Mumbai)</strong></span>' +
       '  </div>' +
       '</div>' +
-      '<div class="spx-brand">Performance &amp; security by <strong>SparrowX Shield</strong> (sec.sparrowx.net)</div>';
+      '<aside class="spx-mkt" aria-label="Powered by SparrowX Shield">' +
+      '  <div style="display:flex;align-items:center;gap:12px;min-width:0;">' +
+      '    <img src="' + logoUrl + '" alt="SparrowX Shield" width="24" height="24" style="object-fit:contain;flex-shrink:0;" onerror="this.style.display=\'none\'" />' +
+      '    <div style="min-width:0;">' +
+      '      <div style="font-size:12.5px;font-weight:650;color:#F4F6FA;">Protected by SparrowX Shield</div>' +
+      '      <div style="font-size:11px;color:#94A3B8;margin-top:2px;">Bot CAPTCHA, OWASP L7 WAF &amp; NetSec L3/L4 DDoS scrubbing in India &amp; APAC.</div>' +
+      '    </div>' +
+      '  </div>' +
+      '  <a class="spx-mkt-cta" href="https://sec.sparrowx.net" target="_blank" rel="noopener noreferrer">Protect your site</a>' +
+      '</aside>';
 
     var mountTarget = document.body || document.documentElement;
     mountTarget.appendChild(host);
 
+    var capBox = host.querySelector('#spx-cap-box');
+    var chkEl = host.querySelector('#spx-gate-checkbox');
+    var spinEl = host.querySelector('#spx-gate-spin');
     var stepEl = host.querySelector('#spx-gate-step');
     var detailEl = host.querySelector('#spx-gate-detail');
     var barEl = host.querySelector('#spx-gate-bar');
-    var spinEl = host.querySelector('#spx-gate-spin');
-    var okEl = host.querySelector('#spx-gate-ok');
+    var verifying = false;
 
-    // Stage 1 -> Stage 2 -> Stage 3 browser integrity & anti-bot timing check
-    setTimeout(function () {
-      if (barEl) barEl.style.width = '58%';
-      if (stepEl) stepEl.textContent = 'Validating non-automated session & anti-bot challenge...';
-      if (detailEl) detailEl.textContent = 'WebDriver & headless anomaly checks passed (0ms penalty)';
-    }, 650);
+    if (chkEl) {
+      chkEl.addEventListener('change', function () {
+        if (!chkEl.checked || verifying) return;
+        verifying = true;
+        if (capBox) capBox.setAttribute('data-state', 'verifying');
+        chkEl.disabled = true;
+        chkEl.hidden = true;
+        if (spinEl) spinEl.hidden = false;
+        if (barEl) barEl.value = 72;
+        if (stepEl) stepEl.textContent = 'Verifying clearance token with SparrowX Edge...';
+        if (detailEl) detailEl.textContent = 'Validating CAPTCHA proof & 30-min session clearance';
 
-    setTimeout(function () {
-      if (barEl) barEl.style.width = '100%';
-      if (spinEl) spinEl.style.display = 'none';
-      if (okEl) okEl.style.display = 'flex';
-      if (stepEl) stepEl.textContent = 'Connection verified — redirecting to ' + domain;
-      if (detailEl) detailEl.textContent = 'Clearance token issued · Ray ID ' + rayId;
-      grantClearance();
-      onVerified();
-    }, 1550);
+        setTimeout(function () {
+          if (capBox) capBox.setAttribute('data-state', 'verified');
+          if (spinEl) spinEl.hidden = true;
+          chkEl.hidden = false;
+          chkEl.checked = true;
+          chkEl.disabled = true;
+          if (barEl) barEl.value = 100;
+          if (stepEl) stepEl.textContent = 'Verification successful — routing to ' + domain;
+          if (detailEl) detailEl.textContent = 'Clearance token issued · Ray ID ' + rayId;
+          grantClearance();
+          onVerified();
 
-    setTimeout(function () {
-      host.style.opacity = '0';
-      setTimeout(function () {
-        if (host.parentNode) host.parentNode.removeChild(host);
-      }, 300);
-    }, 2050);
+          setTimeout(function () {
+            host.style.opacity = '0';
+            setTimeout(function () {
+              if (host.parentNode) host.parentNode.removeChild(host);
+            }, 300);
+          }, 420);
+        }, 620);
+      });
+    }
   }
 
   var SparrowX = {

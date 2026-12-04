@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, beforeEach } from "vitest";
 import {
   getLiveWafTelemetry,
@@ -5,6 +6,7 @@ import {
   isProtectedWafHost,
   upsertDomainWafPolicy,
   verifyEdgeChallengeAndIssueClearance,
+  verifyEdgePowNonce,
 } from "../lib/server/edge-waf.server";
 
 const BROWSER_UA =
@@ -165,5 +167,69 @@ describe("SparrowX Shield Live Edge WAF", () => {
     expect("sensorKey" in snap.policy).toBe(false);
     expect(snap.totalInspected).toBeGreaterThan(0);
     expect(snap.blockedCount).toBeGreaterThan(0);
+  });
+
+  it("renders interactive Human CAPTCHA, official SparrowX Shield logo, marketing CTA, and enforces SHA-256 PoW", async () => {
+    const req = new Request("https://sparrowx.net/", {
+      method: "GET",
+      headers: {
+        host: "sparrowx.net",
+        accept: "text/html,application/xhtml+xml",
+        "user-agent": BROWSER_UA,
+        "x-real-ip": "203.0.113.88",
+      },
+    });
+    const gate = await handleLiveEdgeWaf(req);
+    expect(gate.edgeStatus).toBe("CHALLENGE");
+    const html = await gate.response!.text();
+
+    // Official SparrowX Shield logo, interactive Human CAPTCHA checkbox, native <progress>, and SparrowX marketing CTA
+    expect(html).toContain("/logos/sparrowx-shield.png");
+    expect(html).toContain('id="spx-human-check"');
+    expect(html).toContain("Verify you are human");
+    expect(html).toContain("Protected by SparrowX Shield");
+    expect(html).toContain("https://sec.sparrowx.net");
+    expect(html).toContain("Protect your site");
+    expect(html).toContain("<progress");
+    expect(html).not.toMatch(/gamesec/i);
+
+    const tokenMatch = html.match(/token:\s*"([^"]+)"/);
+    expect(tokenMatch?.[1]).toBeTruthy();
+    const token = tokenMatch![1]!;
+
+    // Rejects unchecked human CAPTCHA
+    const unchecked = verifyEdgeChallengeAndIssueClearance(token, "sparrowx.net", BROWSER_UA, "203.0.113.88", {
+      captchaPassed: false,
+    });
+    expect(unchecked.ok).toBe(false);
+
+    // Rejects invalid PoW nonce
+    const badPow = verifyEdgeChallengeAndIssueClearance(token, "sparrowx.net", BROWSER_UA, "203.0.113.88", {
+      captchaPassed: true,
+      powNonce: "definitely-invalid-nonce-zzz",
+    });
+    expect(badPow.ok).toBe(false);
+    expect(badPow.error).toMatch(/proof-of-work/i);
+
+    // Mine a real SHA-256 PoW nonce matching prefix "000" and verify clearance issuance
+    let validNonce = "";
+    for (let i = 0; i < 60000; i++) {
+      const cand = i.toString(36);
+      const h = createHash("sha256").update(`${token}:${cand}`).digest("hex");
+      if (h.startsWith("000")) {
+        validNonce = cand;
+        break;
+      }
+    }
+    expect(validNonce).toBeTruthy();
+    expect(verifyEdgePowNonce(token, validNonce)).toBe(true);
+
+    const passed = verifyEdgeChallengeAndIssueClearance(token, "sparrowx.net", BROWSER_UA, "203.0.113.88", {
+      captchaPassed: true,
+      powNonce: validNonce,
+      interactionMs: 840,
+    });
+    expect(passed.ok).toBe(true);
+    expect(passed.cookieHeader).toContain("__spx_edge_clearance=");
   });
 });

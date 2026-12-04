@@ -8,6 +8,9 @@ export const Route = createFileRoute("/api/shield/edge-verify")({
           const body = (await request.json().catch(() => null)) as {
             token?: string;
             domain?: string;
+            powNonce?: string;
+            captchaPassed?: boolean;
+            interactionMs?: number;
           } | null;
 
           const token = String(body?.token || "").trim();
@@ -33,7 +36,26 @@ export const Route = createFileRoute("/api/shield/edge-verify")({
           const { verifyEdgeChallengeAndIssueClearance } = await import(
             "@/lib/server/edge-waf.server"
           );
-          const result = verifyEdgeChallengeAndIssueClearance(token, domain, ua, ip);
+          const hasProofFields =
+            body !== null &&
+            (body.powNonce !== undefined ||
+              body.captchaPassed !== undefined ||
+              body.interactionMs !== undefined);
+          const result = verifyEdgeChallengeAndIssueClearance(
+            token,
+            domain,
+            ua,
+            ip,
+            hasProofFields
+              ? {
+                  powNonce: typeof body?.powNonce === "string" ? body.powNonce : undefined,
+                  captchaPassed:
+                    typeof body?.captchaPassed === "boolean" ? body.captchaPassed : undefined,
+                  interactionMs:
+                    typeof body?.interactionMs === "number" ? body.interactionMs : undefined,
+                }
+              : undefined,
+          );
           if (!result.ok || !result.cookieHeader) {
             return Response.json(
               { ok: false, error: result.error || "Edge verification failed" },

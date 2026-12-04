@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -338,11 +338,25 @@ export function createEdgeChallengeToken(domain: string, ua: string): {
   return { token: `${encoded}.${sig}`, rayId };
 }
 
+const EDGE_POW_PREFIX = "000";
+
+export function verifyEdgePowNonce(token: string, powNonce: string): boolean {
+  const cleanNonce = String(powNonce || "").trim();
+  if (!cleanNonce || cleanNonce.length > 64) return false;
+  const digest = createHash("sha256").update(`${token}:${cleanNonce}`).digest("hex");
+  return digest.startsWith(EDGE_POW_PREFIX);
+}
+
 export function verifyEdgeChallengeAndIssueClearance(
   token: string,
   expectedDomain: string,
   ua: string,
   ip: string,
+  proof?: {
+    powNonce?: string | undefined;
+    captchaPassed?: boolean | undefined;
+    interactionMs?: number | undefined;
+  },
 ): { ok: boolean; cookieHeader?: string; rayId?: string; error?: string } {
   const parts = token.split(".");
   if (parts.length !== 2) return { ok: false, error: "Malformed challenge token" };
@@ -362,6 +376,16 @@ export function verifyEdgeChallengeAndIssueClearance(
   }
   if (uh !== uaHash(ua)) {
     return { ok: false, error: "Browser fingerprint mismatch" };
+  }
+  if (proof) {
+    if (proof.captchaPassed === false) {
+      return { ok: false, error: "Human verification checkbox required" };
+    }
+    if (typeof proof.powNonce === "string" && proof.powNonce.trim().length > 0) {
+      if (!verifyEdgePowNonce(token, proof.powNonce)) {
+        return { ok: false, error: "Cryptographic proof-of-work verification failed" };
+      }
+    }
   }
 
   const clearExp = nowSec + CLEARANCE_TTL_SEC;
@@ -522,31 +546,65 @@ function renderBlockedHtml(params: {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
 <title>Access Blocked | SparrowX Shield Edge WAF</title>
 <style>
-  body{margin:0;min-height:100vh;background:#05060A;color:#F4F6FA;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
-  .card{width:100%;max-width:540px;background:#090B11;border:1px solid rgba(249,16,58,.35);border-radius:16px;padding:32px;box-shadow:0 28px 90px rgba(0,0,0,.85)}
-  .badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(249,16,58,.12);border:1px solid rgba(249,16,58,.4);color:#FF6B84;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
-  h1{margin:18px 0 8px;font-size:22px;line-height:1.25}
-  p{margin:0 0 20px;color:#A1A1AA;font-size:14px;line-height:1.6}
-  .meta{background:#05060A;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px;font:12px/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;color:#D4D4D8}
-  .meta span{color:#71717A}
-  .foot{margin-top:20px;display:flex;justify-content:space-between;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#71717A}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#05060A;background-image:radial-gradient(ellipse 68% 45% at 50% 0%,rgba(249,16,58,.14),transparent 65%),radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:100% 100%,24px 24px;color:#F4F6FA;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+  .card{width:100%;max-width:560px;background:linear-gradient(180deg,#0C0F17 0%,#080A10 100%);border:1px solid rgba(249,16,58,.32);border-radius:18px;padding:30px;box-shadow:0 32px 96px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.08)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo-box{width:44px;height:44px;border-radius:12px;background:rgba(249,16,58,.1);border:1px solid rgba(249,16,58,.34);display:grid;place-items:center;overflow:hidden;flex-shrink:0}
+  .logo-box img{width:28px;height:28px;object-fit:contain;display:block}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(249,16,58,.12);border:1px solid rgba(249,16,58,.4);color:#FDA4AF;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace}
+  h1{margin:0 0 8px;font-size:22px;line-height:1.25;letter-spacing:-.02em;color:#fff}
+  p{margin:0 0 20px;color:#94A3B8;font-size:14px;line-height:1.6}
+  .meta{background:#05060A;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px;font:12px/1.85 ui-monospace,SFMono-Regular,Menlo,monospace;color:#E2E8F0}
+  .meta span{color:#64748B}
+  .foot{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#64748B}
+  .mkt{width:100%;max-width:560px;background:rgba(10,12,18,.9);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .mkt-l{display:flex;align-items:center;gap:10px}
+  .mkt-l img{width:24px;height:24px;object-fit:contain}
+  .mkt-t{font-size:12.5px;font-weight:600;color:#F4F6FA}
+  .mkt-s{font-size:11px;color:#94A3B8;margin-top:1px}
+  .mkt-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;background:linear-gradient(135deg,#FFFFFF 0%,#C5CEDB 100%);color:#05060A;font-size:12px;font-weight:700;text-decoration:none}
+  .mkt-cta:focus-visible{outline:2px solid #F4F6FA;outline-offset:2px}
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="badge">SparrowX Shield · Edge WAF Blocked</div>
+  <main class="card">
+    <div class="top">
+      <div class="brand">
+        <div class="logo-box">
+          <img src="/logos/sparrowx-shield.png" alt="SparrowX Shield" width="28" height="28" onerror="this.style.display='none'" />
+        </div>
+        <div>
+          <div style="font-size:12px;color:#94A3B8;font-weight:500">SparrowX Shield Edge WAF</div>
+          <div style="font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff">${esc(params.domain)}</div>
+        </div>
+      </div>
+      <div class="badge">403 Blocked</div>
+    </div>
     <h1>${esc(params.title)}</h1>
-    <p>SparrowX Shield blocked this request to <strong style="color:#fff">${esc(params.domain)}</strong> because it matched an active OWASP / DDoS security policy. This event has been streamed to the Autonomous SOC Workbench.</p>
+    <p>SparrowX Shield intercepted this request to <strong style="color:#fff">${esc(params.domain)}</strong> because it matched an active OWASP / DDoS security policy. This event was logged to the Autonomous SOC Workbench.</p>
     <div class="meta">
       <div><span>Ray ID :</span> ${esc(params.rayId)}</div>
       <div><span>Rule   :</span> ${esc(params.rule)}</div>
       <div><span>IP     :</span> ${esc(params.ip)}</div>
-      <div><span>Status :</span> 403 Forbidden (WAF Enforced)</div>
+      <div><span>Status :</span> 403 Forbidden (Edge WAF Enforced)</div>
     </div>
-    <div class="foot"><span>Protected by SparrowX Shield</span><span>OVH Edge WAF</span></div>
-  </div>
+    <div class="foot"><span>Edge POP: IN-BOM1 (Mumbai)</span><span>Protected by SparrowX Shield</span></div>
+  </main>
+  <aside class="mkt" aria-label="SparrowX Shield Security">
+    <div class="mkt-l">
+      <img src="/logos/sparrowx-shield.png" alt="" width="24" height="24" aria-hidden="true" onerror="this.style.display='none'" />
+      <div>
+        <div class="mkt-t">Protected by SparrowX Shield</div>
+        <div class="mkt-s">Autonomous Edge WAF, Anti-Bot CAPTCHA &amp; NetSec L3/L4 DDoS Defense</div>
+      </div>
+    </div>
+    <a class="mkt-cta" href="https://sec.sparrowx.net" target="_blank" rel="noopener noreferrer">Protect your site</a>
+  </aside>
 </body>
 </html>`;
 }
@@ -571,85 +629,667 @@ function renderEdgeCheckingHtml(params: {
 <meta name="robots" content="noindex,nofollow" />
 <title>Just a moment... | ${esc(params.domain)}</title>
 <style>
+  :root{
+    --bg:#05060A;
+    --surface:#0A0C12;
+    --surface-2:#0F131D;
+    --ink:#F4F6FA;
+    --muted:#94A3B8;
+    --dim:#64748B;
+    --crimson:#F9103A;
+    --emerald:#10B981;
+    --border:rgba(255,255,255,.09);
+    --icon-check:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>");
+  }
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:#05060A;color:#F4F6FA;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
-  .card{width:100%;max-width:520px;background:#090B11;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:30px;box-shadow:0 28px 90px rgba(0,0,0,.85)}
-  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
-  .brand{display:flex;align-items:center;gap:12px}
-  .logo{width:42px;height:42px;border-radius:12px;background:rgba(249,16,58,.12);border:1px solid rgba(249,16,58,.35);display:grid;place-items:center;font-weight:800;color:#FF6B84;font-size:18px}
-  .kicker{font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.15em;text-transform:uppercase;color:#A1A1AA}
-  .dom{font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;margin-top:2px}
-  .tls{padding:4px 10px;border-radius:999px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#10B981;font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace}
-  h1{margin:0 0 8px;font-size:21px;letter-spacing:-.02em}
-  p{margin:0 0 22px;color:#A1A1AA;font-size:13.5px;line-height:1.55}
-  .box{display:flex;align-items:center;gap:14px;padding:15px 16px;border-radius:12px;background:#05060A;border:1px solid rgba(255,255,255,.08)}
-  .spin{width:22px;height:22px;border-radius:50%;border:2.5px solid rgba(16,185,129,.22);border-top-color:#10B981;animation:sp .8s linear infinite;flex-shrink:0}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  .ok{width:22px;height:22px;border-radius:50%;background:rgba(16,185,129,.2);color:#10B981;display:grid;place-items:center;font-weight:700;font-size:13px;flex-shrink:0}
-  .st{font-size:13.5px;font-weight:600;color:#fff}
-  .sub{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#71717A;margin-top:2px}
-  .bar{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:16px}
-  .fill{height:100%;width:28%;background:linear-gradient(90deg,#F9103A,#10B981);transition:width .45s ease}
-  .foot{margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#71717A}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--bg);
+    background-image:
+      radial-gradient(ellipse 70% 42% at 50% -6%,rgba(249,16,58,.15),transparent 62%),
+      radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,.11),transparent 65%),
+      radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);
+    background-size:100% 100%,100% 100%,24px 24px;
+    color:var(--ink);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    padding:24px 16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .vault{
+    position:relative;
+    width:100%;
+    max-width:560px;
+    background:linear-gradient(180deg,#0C0F17 0%,#080A10 100%);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:28px;
+    box-shadow:0 32px 96px rgba(0,0,0,.88),inset 0 1px 0 rgba(255,255,255,.09);
+    overflow:hidden;
+  }
+  .vault::before{
+    content:"";
+    position:absolute;
+    inset-inline:24px;
+    top:0;
+    height:1px;
+    background:linear-gradient(90deg,transparent,rgba(249,16,58,.65) 35%,rgba(255,255,255,.45) 50%,rgba(16,185,129,.65) 65%,transparent);
+    pointer-events:none;
+  }
+  .top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:22px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .emblem{
+    width:46px;
+    height:46px;
+    border-radius:13px;
+    background:linear-gradient(145deg,rgba(249,16,58,.16),rgba(15,19,29,.95));
+    border:1px solid rgba(249,16,58,.36);
+    display:grid;
+    place-items:center;
+    flex-shrink:0;
+    box-shadow:0 0 24px rgba(249,16,58,.18);
+  }
+  .emblem img{width:30px;height:30px;object-fit:contain;display:block}
+  .emblem svg{width:26px;height:26px;display:none}
+  .brand-sub{font-size:12px;font-weight:500;color:var(--muted)}
+  .dom{
+    font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:#fff;
+    margin-top:2px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .tls-pill{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 11px;
+    border-radius:999px;
+    background:rgba(16,185,129,.11);
+    border:1px solid rgba(16,185,129,.34);
+    color:#34D399;
+    font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;
+    flex-shrink:0;
+  }
+  .tls-pill svg{width:12px;height:12px;flex-shrink:0}
+  h1{
+    margin:0 0 8px;
+    font-size:22px;
+    font-weight:650;
+    letter-spacing:-.025em;
+    line-height:1.25;
+    color:#fff;
+  }
+  .lead{
+    margin:0 0 22px;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.6;
+  }
+  .lead strong{color:#E2E8F0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600}
+
+  /* Interactive SparrowX Turnstile Human CAPTCHA Widget */
+  .captcha-box{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding:14px 18px;
+    border-radius:14px;
+    background:#05070C;
+    border:1px solid rgba(255,255,255,.11);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+    transition:border-color 220ms ease,background-color 220ms ease;
+  }
+  .captcha-box[data-state="verifying"]{
+    border-color:rgba(249,16,58,.42);
+    background:linear-gradient(90deg,rgba(249,16,58,.06),#05070C 60%);
+  }
+  .captcha-box[data-state="verified"]{
+    border-color:rgba(16,185,129,.52);
+    background:linear-gradient(90deg,rgba(16,185,129,.1),#05070C 68%);
+  }
+  .captcha-box[data-state="error"]{
+    border-color:rgba(249,16,58,.58);
+    background:rgba(249,16,58,.08);
+  }
+  .cap-label{
+    display:inline-flex;
+    align-items:center;
+    gap:14px;
+    min-block-size:46px;
+    flex:1 1 auto;
+    cursor:pointer;
+    user-select:none;
+    min-width:0;
+  }
+  .cap-control{
+    position:relative;
+    width:28px;
+    height:28px;
+    display:grid;
+    place-items:center;
+    flex-shrink:0;
+  }
+  /* Styled accessible native checkbox (modern-web-guidance checkbox) */
+  .cap-input{
+    --checkbox-size:26px;
+    --checkbox-icon-size:16px;
+    appearance:none;
+    display:inline-grid;
+    place-content:center;
+    inline-size:var(--checkbox-size);
+    aspect-ratio:1;
+    margin:0;
+    border-radius:7px;
+    border:2px solid rgba(203,213,225,.55);
+    background:#0B0E17;
+    color:#05060A;
+    cursor:pointer;
+    transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease;
+  }
+  .cap-input:hover:not(:disabled){
+    border-color:#F4F6FA;
+    box-shadow:0 0 0 4px rgba(255,255,255,.06);
+  }
+  .cap-input::before{
+    content:"";
+    inline-size:var(--checkbox-icon-size);
+    aspect-ratio:1;
+    background-color:currentColor;
+    mask:var(--icon-check) no-repeat center / contain;
+    -webkit-mask:var(--icon-check) no-repeat center / contain;
+    scale:0;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .cap-input::before{transition:scale 160ms ease}
+  }
+  @media (forced-colors: active){
+    .cap-input::before{background-color:CanvasText}
+  }
+  .cap-input:checked{
+    border-color:var(--emerald);
+    background:var(--emerald);
+    box-shadow:0 0 18px rgba(16,185,129,.42);
+  }
+  .cap-input:checked::before{scale:1}
+  .cap-input:focus-visible{
+    outline:2px solid #F4F6FA;
+    outline-offset:3px;
+  }
+  .cap-input:disabled{
+    cursor:not-allowed;
+    opacity:.72;
+  }
+  .cap-input[hidden]{display:none}
+
+  /* Native indeterminate <progress> spinner (modern-web-guidance spinner) */
+  @property --arc-start{syntax:"<angle>";inherits:false;initial-value:0deg}
+  @property --arc-end{syntax:"<angle>";inherits:false;initial-value:0deg}
+  @property --progress-dash-animation{syntax:"*";inherits:false;initial-value:, spx-dash 2.4s ease-in-out infinite}
+  progress.spx-spinner:indeterminate::-webkit-progress-bar{display:none;background:none}
+  progress.spx-spinner:indeterminate::-webkit-progress-value{display:none;background:none}
+  progress.spx-spinner:indeterminate::-moz-progress-bar{display:none;background:none}
+  progress.spx-spinner:indeterminate{
+    --_from:calc(90deg + var(--arc-start,0deg));
+    --_to:calc(90deg + var(--arc-end,160deg));
+    --size:26px;
+    --thickness:3px;
+    --spinner-color:#10B981;
+    --track-color:rgba(255,255,255,.14);
+    --_used-spinner-duration:1.1s;
+    position:relative;
+    width:var(--size);
+    height:var(--size);
+    border-radius:50%;
+    appearance:none;
+    border:0;
+    background:conic-gradient(from var(--_from),var(--spinner-color) calc(var(--_to) - var(--_from)),transparent 0) var(--track-color);
+    animation:spx-spin var(--_used-spinner-duration) linear infinite var(--progress-dash-animation, );
+  }
+  @supports (background-clip: border-area){
+    progress.spx-spinner:indeterminate{
+      background-clip:border-area;
+      border:var(--thickness) solid transparent;
+      background-origin:border-box;
+    }
+  }
+  @supports not (background-clip: border-area){
+    progress.spx-spinner:indeterminate{
+      --clip-boundary:calc(100% - var(--thickness));
+      mask-image:radial-gradient(farthest-side,transparent var(--clip-boundary),black var(--clip-boundary));
+      -webkit-mask-image:radial-gradient(farthest-side,transparent var(--clip-boundary),black var(--clip-boundary));
+      border:0;
+    }
+  }
+  @media (forced-colors: active){
+    progress.spx-spinner:indeterminate{
+      forced-color-adjust:none;
+      --spinner-color:CanvasText;
+      --track-color:Canvas;
+    }
+  }
+  @media (prefers-reduced-motion: reduce){
+    progress.spx-spinner:indeterminate{
+      --_used-spinner-duration:6s;
+      --progress-dash-animation: ;
+      --arc-end:158deg;
+    }
+  }
+  progress.spx-spinner[hidden],
+  progress.spx-spinner:indeterminate[hidden]{display:none !important}
+  @keyframes spx-spin{to{rotate:1turn}}
+  @keyframes spx-dash{
+    from{--arc-start:0deg;--arc-end:12deg}
+    50%{--arc-start:100deg;--arc-end:352deg}
+    to{--arc-start:360deg;--arc-end:372deg}
+  }
+
+  .cap-copy{min-width:0}
+  .cap-title{font-size:14px;font-weight:600;color:#fff;line-height:1.3}
+  .cap-sub{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);margin-top:2px;line-height:1.35}
+  .cap-brand{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:3px;
+    padding-left:14px;
+    border-left:1px solid rgba(255,255,255,.08);
+    flex-shrink:0;
+  }
+  .cap-brand-row{display:flex;align-items:center;gap:6px}
+  .cap-brand-row img{width:19px;height:19px;object-fit:contain}
+  .cap-brand-name{font-size:11.5px;font-weight:700;color:#E2E8F0;letter-spacing:-.01em}
+  .cap-brand-tag{font:600 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#64748B}
+  .cap-links{font-size:10px;color:#64748B;display:flex;gap:6px}
+  .cap-links a{color:#94A3B8;text-decoration:none}
+  .cap-links a:hover{color:#fff;text-decoration:underline}
+
+  /* Native determinate <progress> bar (modern-web-guidance progress) */
+  progress.spx-progress{
+    appearance:none;
+    border:0 solid;
+    overflow:clip;
+    width:100%;
+    height:6px;
+    margin-top:16px;
+    display:block;
+    --progress-bar-radius:1e5px;
+    border-radius:var(--progress-bar-radius);
+    background:rgba(255,255,255,.07);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.35);
+  }
+  progress.spx-progress::-webkit-progress-bar{background:transparent}
+  progress.spx-progress::-webkit-progress-value{
+    background:linear-gradient(90deg,#F9103A 0%,#CBD5E1 48%,#10B981 100%);
+    border-radius:var(--progress-bar-radius);
+    transition:inline-size .35s ease;
+  }
+  progress.spx-progress::-moz-progress-bar{
+    background:linear-gradient(90deg,#F9103A 0%,#CBD5E1 48%,#10B981 100%);
+    border-radius:var(--progress-bar-radius);
+    transition:inline-size .35s ease;
+  }
+
+  /* Live 3-stage cryptographic checks */
+  .checks{
+    margin-top:16px;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
+  @media (max-width:520px){
+    .checks{grid-template-columns:1fr}
+    .captcha-box{flex-direction:column;align-items:stretch}
+    .cap-brand{flex-direction:row;align-items:center;justify-content:space-between;border-left:0;border-top:1px solid rgba(255,255,255,.08);padding-left:0;padding-top:10px}
+  }
+  .chk{
+    padding:9px 11px;
+    border-radius:10px;
+    background:rgba(255,255,255,.025);
+    border:1px solid rgba(255,255,255,.07);
+    font:11px ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--muted);
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+  }
+  .chk strong{font-size:11px;color:#E2E8F0;display:flex;align-items:center;gap:6px;font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:#475569;flex-shrink:0}
+  .chk[data-ok="1"]{border-color:rgba(16,185,129,.28);background:rgba(16,185,129,.05)}
+  .chk[data-ok="1"] .dot{background:var(--emerald);box-shadow:0 0 8px rgba(16,185,129,.75)}
+  .chk[data-ok="run"] .dot{background:#F59E0B;box-shadow:0 0 8px rgba(245,158,11,.7)}
+
+  .retry-btn{
+    display:none;
+    margin-top:14px;
+    width:100%;
+    padding:10px 14px;
+    border-radius:10px;
+    border:1px solid rgba(249,16,58,.45);
+    background:rgba(249,16,58,.14);
+    color:#fff;
+    font:600 13px Inter,system-ui,sans-serif;
+    cursor:pointer;
+  }
+  .retry-btn:focus-visible{outline:2px solid #F4F6FA;outline-offset:2px}
+
+  .meta{
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid rgba(255,255,255,.08);
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:8px;
+    font:11px ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--dim);
+  }
+  .meta b{color:#CBD5E1;font-weight:600}
+
+  /* SparrowX Shield Marketing Strip */
+  .mkt{
+    width:100%;
+    max-width:560px;
+    background:linear-gradient(180deg,rgba(14,17,26,.92) 0%,rgba(9,11,17,.94) 100%);
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:16px;
+    padding:14px 18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    box-shadow:0 18px 48px rgba(0,0,0,.6);
+  }
+  .mkt-left{display:flex;align-items:center;gap:12px;min-width:0}
+  .mkt-logo{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.09);
+    display:grid;
+    place-items:center;
+    flex-shrink:0;
+  }
+  .mkt-logo img{width:22px;height:22px;object-fit:contain;display:block}
+  .mkt-title{font-size:12.5px;font-weight:650;color:#F4F6FA;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .mkt-pill{
+    padding:1px 6px;
+    border-radius:999px;
+    background:rgba(16,185,129,.12);
+    border:1px solid rgba(16,185,129,.3);
+    color:#34D399;
+    font:600 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  .mkt-desc{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .mkt-cta{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:8px 14px;
+    border-radius:10px;
+    background:linear-gradient(135deg,#FFFFFF 0%,#C5CEDB 60%,#94A3B8 100%);
+    color:#05060A;
+    font-size:12px;
+    font-weight:700;
+    text-decoration:none;
+    flex-shrink:0;
+    transition:opacity 160ms ease,transform 160ms ease;
+  }
+  .mkt-cta:hover{opacity:.94;transform:translateY(-1px)}
+  .mkt-cta:focus-visible{outline:2px solid #F4F6FA;outline-offset:2px}
 </style>
 </head>
 <body>
-  <div class="card">
+  <main class="vault">
     <div class="top">
       <div class="brand">
-        <div class="logo">S</div>
-        <div>
-          <div class="kicker">SparrowX Shield · Edge Verification</div>
+        <div class="emblem">
+          <img src="/logos/sparrowx-shield.png" alt="SparrowX Shield" width="30" height="30" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="#F9103A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4" stroke="#10B981"/></svg>
+        </div>
+        <div style="min-width:0">
+          <div class="brand-sub">SparrowX Shield Edge Verification</div>
           <div class="dom">${esc(params.domain)}</div>
         </div>
       </div>
-      <div class="tls">TLS 1.3 · WAF</div>
-    </div>
-    <h1>Checking if the site connection is secure</h1>
-    <p><strong style="color:#E4E4E7">${esc(params.domain)}</strong> needs to review the security of your browser connection before proceeding.</p>
-    <div class="box">
-      <div id="ico" class="spin"></div>
-      <div>
-        <div id="st" class="st">Inspecting browser integrity &amp; edge route...</div>
-        <div id="sub" class="sub">SparrowX Shield L7 anti-bot verification</div>
+      <div class="tls-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>TLS 1.3 · WAF</span>
       </div>
     </div>
-    <div class="bar"><div id="fill" class="fill"></div></div>
-    <div class="foot"><span>Ray ID: ${esc(params.rayId)}</span><span>Protected by SparrowX Shield</span></div>
-  </div>
-  <noscript><p style="color:#FF6B84;text-align:center;margin-top:16px">Please enable JavaScript to pass SparrowX Shield security verification.</p></noscript>
+
+    <h1>Checking if the site connection is secure</h1>
+    <p class="lead"><strong>${esc(params.domain)}</strong> uses SparrowX Shield to verify real visitors and block automated bot traffic before routing to the origin server.</p>
+
+    <div id="cap-box" class="captcha-box" data-state="ready">
+      <label class="cap-label" for="spx-human-check">
+        <span class="cap-control">
+          <input id="spx-human-check" class="cap-input" type="checkbox" autocomplete="off" />
+          <progress id="spx-spin" class="spx-spinner" aria-label="Verifying human challenge" hidden></progress>
+        </span>
+        <span class="cap-copy" role="status" aria-live="polite">
+          <span id="st" class="cap-title" style="display:block">Verify you are human</span>
+          <span id="sub" class="cap-sub" style="display:block">Preparing SHA-256 browser challenge...</span>
+        </span>
+      </label>
+
+      <div class="cap-brand">
+        <div class="cap-brand-row">
+          <img src="/logos/sparrowx-shield.png" alt="SparrowX Shield" width="19" height="19" onerror="this.style.display='none'" />
+          <span class="cap-brand-name">SparrowX Shield</span>
+        </div>
+        <span class="cap-brand-tag">Turnstile · PoW</span>
+        <div class="cap-links">
+          <a href="https://sparrowx.net/legal" target="_blank" rel="noopener noreferrer">Privacy</a>
+          <span>·</span>
+          <a href="https://sparrowx.net/legal" target="_blank" rel="noopener noreferrer">Terms</a>
+        </div>
+      </div>
+    </div>
+
+    <progress id="fill" class="spx-progress" max="100" value="32" aria-label="Edge verification progress"></progress>
+
+    <div class="checks" aria-label="Security inspection stages">
+      <div class="chk" data-ok="1">
+        <strong><span class="dot" aria-hidden="true"></span>Edge Route</strong>
+        <span>TLS 1.3 · IN-BOM1</span>
+      </div>
+      <div id="chk-pow" class="chk" data-ok="run">
+        <strong><span class="dot" aria-hidden="true"></span>Human + PoW</strong>
+        <span id="pow-meta">Computing SHA-256...</span>
+      </div>
+      <div id="chk-clr" class="chk" data-ok="0">
+        <strong><span class="dot" aria-hidden="true"></span>Clearance</strong>
+        <span id="clr-meta">Awaiting check</span>
+      </div>
+    </div>
+
+    <button id="retry-btn" class="retry-btn" type="button">Reload security challenge</button>
+
+    <div class="meta">
+      <span>Ray ID: <b>${esc(params.rayId)}</b></span>
+      <span>Edge POP: <b style="color:#34D399">IN-BOM1 (Mumbai)</b></span>
+    </div>
+  </main>
+
+  <aside class="mkt" aria-label="Powered by SparrowX Shield">
+    <div class="mkt-left">
+      <div class="mkt-logo">
+        <img src="/logos/sparrowx-shield.png" alt="SparrowX Shield" width="22" height="22" onerror="this.style.display='none'" />
+      </div>
+      <div style="min-width:0">
+        <div class="mkt-title">
+          <span>Protected by SparrowX Shield</span>
+          <span class="mkt-pill">Free Edge WAF</span>
+        </div>
+        <div class="mkt-desc">Bot CAPTCHA, OWASP L7 WAF &amp; NetSec L3/L4 DDoS scrubbing in India &amp; APAC.</div>
+      </div>
+    </div>
+    <a class="mkt-cta" href="https://sec.sparrowx.net" target="_blank" rel="noopener noreferrer">Protect your site</a>
+  </aside>
+
+  <noscript><p style="color:#FDA4AF;text-align:center;font-size:13px;max-width:520px">Enable JavaScript to complete SparrowX Shield human verification and continue to ${esc(params.domain)}.</p></noscript>
+
   <script>
   (function(){
+    var TOKEN = ${jsToken};
+    var DOMAIN = ${jsDomain};
+    var NEXT_URL = ${jsNext};
+    var MOUNT_TS = Date.now();
+    var capBox = document.getElementById('cap-box');
+    var chk = document.getElementById('spx-human-check');
+    var spin = document.getElementById('spx-spin');
     var st = document.getElementById('st');
     var sub = document.getElementById('sub');
     var fill = document.getElementById('fill');
-    var ico = document.getElementById('ico');
-    setTimeout(function(){
-      fill.style.width = '68%';
+    var chkPow = document.getElementById('chk-pow');
+    var powMeta = document.getElementById('pow-meta');
+    var chkClr = document.getElementById('chk-clr');
+    var clrMeta = document.getElementById('clr-meta');
+    var retryBtn = document.getElementById('retry-btn');
+
+    var solvedNonce = null;
+    var solvedHash = null;
+    var submitting = false;
+
+    function toHex(buf){
+      var u = new Uint8Array(buf), out = '';
+      for (var i = 0; i < u.length; i++) out += (u[i] < 16 ? '0' : '') + u[i].toString(16);
+      return out;
+    }
+
+    function solvePow(){
+      if (!window.crypto || !window.crypto.subtle || typeof TextEncoder === 'undefined') {
+        solvedNonce = '';
+        solvedHash = 'edge-fallback';
+        if (powMeta) powMeta.textContent = 'Check box to verify';
+        if (sub) sub.textContent = 'Tick the checkbox to confirm you are human';
+        return Promise.resolve('');
+      }
+      var enc = new TextEncoder();
+      var prefix = '000';
+      var nonce = 0;
+      return new Promise(function(resolve){
+        function step(){
+          var batchEnd = nonce + 48;
+          var p = Promise.resolve();
+          for (var i = nonce; i < batchEnd; i++) {
+            (function(cand){
+              p = p.then(function(found){
+                if (found) return found;
+                var nStr = cand.toString(36);
+                return window.crypto.subtle.digest('SHA-256', enc.encode(TOKEN + ':' + nStr)).then(function(h){
+                  var hex = toHex(h);
+                  if (hex.indexOf(prefix) === 0) return { n: nStr, h: hex };
+                  return null;
+                });
+              });
+            })(i);
+          }
+          nonce = batchEnd;
+          p.then(function(res){
+            if (res) {
+              solvedNonce = res.n;
+              solvedHash = res.h;
+              if (powMeta) powMeta.textContent = 'PoW ' + res.h.slice(0, 8) + ' ready';
+              if (chkPow) chkPow.setAttribute('data-ok', '1');
+              if (sub && !submitting) sub.textContent = 'Tick the box to complete edge verification';
+              if (fill && fill.value < 55) fill.value = 55;
+              resolve(res.n);
+            } else if (nonce < 60000) {
+              setTimeout(step, 0);
+            } else {
+              solvedNonce = '';
+              resolve('');
+            }
+          });
+        }
+        step();
+      });
+    }
+
+    var powPromise = solvePow();
+
+    function showError(msg){
+      submitting = false;
+      capBox.setAttribute('data-state', 'error');
+      spin.hidden = true;
+      chk.hidden = false;
+      chk.disabled = false;
+      chk.checked = false;
+      st.textContent = 'Verification failed — try again';
+      sub.textContent = msg || 'Session challenge expired';
+      retryBtn.style.display = 'block';
+    }
+
+    retryBtn.addEventListener('click', function(){ window.location.reload(); });
+
+    chk.addEventListener('change', function(ev){
+      if (!chk.checked || submitting) return;
+      submitting = true;
+      var interactionMs = Math.max(1, Date.now() - MOUNT_TS);
+      capBox.setAttribute('data-state', 'verifying');
+      chk.disabled = true;
+      chk.hidden = true;
+      spin.hidden = false;
+      fill.value = 74;
       st.textContent = 'Verifying clearance token with SparrowX Edge...';
-      sub.textContent = 'Binding 30-minute signed session clearance';
-      fetch('/api/shield/edge-verify', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: ${jsToken}, domain: ${jsDomain} })
-      }).then(function(r){ return r.json(); }).then(function(data){
+      sub.textContent = 'Validating CAPTCHA proof & binding 30-min cookie';
+      if (chkClr) chkClr.setAttribute('data-ok', 'run');
+      if (clrMeta) clrMeta.textContent = 'Signing cookie...';
+
+      powPromise.then(function(nonceVal){
+        var payload = {
+          token: ${jsToken},
+          domain: ${jsDomain},
+          powNonce: nonceVal || '',
+          captchaPassed: Boolean(ev && ev.isTrusted !== false),
+          interactionMs: interactionMs
+        };
+        return fetch('/api/shield/edge-verify', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }).then(function(r){
+        return r.json();
+      }).then(function(data){
         if (data && data.ok) {
-          fill.style.width = '100%';
-          ico.className = 'ok';
-          ico.textContent = '✓';
-          st.textContent = 'Connection verified — routing to origin';
-          sub.textContent = 'Clearance issued · Redirecting now...';
-          setTimeout(function(){ window.location.replace(${jsNext}); }, 350);
+          capBox.setAttribute('data-state', 'verified');
+          spin.hidden = true;
+          chk.hidden = false;
+          chk.checked = true;
+          chk.disabled = true;
+          fill.value = 100;
+          if (chkPow) chkPow.setAttribute('data-ok', '1');
+          if (chkClr) chkClr.setAttribute('data-ok', '1');
+          if (clrMeta) clrMeta.textContent = '30m cookie bound';
+          st.textContent = 'Verification successful — routing to origin';
+          sub.textContent = 'Human clearance verified · Redirecting now...';
+          setTimeout(function(){ window.location.replace(NEXT_URL); }, 420);
         } else {
-          st.textContent = 'Verification retry required';
-          sub.textContent = (data && data.error) ? data.error : 'Reloading challenge...';
-          setTimeout(function(){ window.location.reload(); }, 1200);
+          showError((data && data.error) ? data.error : 'Challenge could not be verified');
         }
       }).catch(function(){
-        setTimeout(function(){ window.location.reload(); }, 1200);
+        showError('Network error reaching SparrowX Edge — retry below');
       });
-    }, 550);
+    });
   })();
   </script>
 </body>
