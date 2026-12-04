@@ -79,7 +79,7 @@ const ISOLATION_CARDS: Array<{
     specs: [
       "Fair-share burst-friendly vCPUs (Xeon Gold or Ryzen 9 9950X)",
       "Up to 1 Gbps shared port · 1–5 TB quota (10 Mbps soft cap)",
-      `Dedicated IPv6 + NAT IPv4 (Dedicated IPv4 +$${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹${DEDICATED_IPV4_ADDON_INR}/mo)`,
+      `Dedicated IPv6 + NAT IPv4 (Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo)`,
       "7-day first-order refund + free initial data migration",
     ],
   },
@@ -117,7 +117,7 @@ const TRANSPARENCY_FAQS = [
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
-    a: "All Dedicated VDS plans include 1 Dedicated IPv4 plus a /64 IPv6 subnet. Cloud VPS plans include Dedicated IPv6 plus NAT IPv4 port forwarding by default to keep entry prices transparent — and you can attach a Dedicated IPv4 anytime in the configurator for $3.50 / ₹299 per month.",
+    a: "All Dedicated VDS plans include 1 Dedicated IPv4 plus a /64 IPv6 subnet. Cloud VPS plans include Dedicated IPv6 plus NAT IPv4 port forwarding by default to keep entry prices transparent — and you can attach a Dedicated IPv4 anytime in the configurator for ₹299 / $3.50 per month.",
   },
   {
     q: "Why do Singapore and Sydney, Australia cost the exact same price?",
@@ -356,7 +356,7 @@ export function InfraPriceCard({
             <span>
               {plan.dedicatedIpv4Included
                 ? "1 Dedicated IPv4 + /64 IPv6 included"
-                : "Dedicated IPv4 add-on $3.50 / ₹299"}
+                : "Dedicated IPv4 add-on ₹299 / $3.50"}
             </span>
           </li>
           <li className="flex items-center gap-2">
@@ -401,7 +401,7 @@ export function SparrowxInfraEngine() {
   const [isolation, setIsolation] = useState<IsolationView>("vps");
   const [processorFilter, setProcessorFilter] = useState<ProcessorFilter>("all");
   const [region, setRegion] = useState<InfraRegionId>("sg-sin");
-  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
+  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [catalogView, setCatalogView] = useState<"cards" | "table">("cards");
   const [scrolled, setScrolled] = useState(false);
@@ -791,12 +791,22 @@ export function SparrowxInfraEngine() {
               <div className="relative z-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
                 <div className="tabular-nums text-xs text-zinc-400">
                   <span className="block">
-                    VPS from <strong className="text-white text-base">$8</strong>{" "}
-                    <span className="text-sky-300">/ ₹699</span>
+                    VPS from{" "}
+                    <strong className="text-white text-base">
+                      {currency === "INR" ? "₹699" : "$8"}
+                    </strong>{" "}
+                    <span className="text-sky-300">
+                      / {currency === "INR" ? "$8" : "₹699"}
+                    </span>
                   </span>
                   <span className="block mt-0.5">
-                    VDS from <strong className="text-white text-base">$24</strong>{" "}
-                    <span className="text-sky-300">/ ₹1,999</span>
+                    VDS from{" "}
+                    <strong className="text-white text-base">
+                      {currency === "INR" ? "₹1,999" : "$24"}
+                    </strong>{" "}
+                    <span className="text-sky-300">
+                      / {currency === "INR" ? "$24" : "₹1,999"}
+                    </span>
                   </span>
                 </div>
                 <button
@@ -855,12 +865,22 @@ export function SparrowxInfraEngine() {
               <div className="relative z-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
                 <div className="tabular-nums text-xs text-zinc-400">
                   <span className="block">
-                    VPS from <strong className="text-white text-base">$11</strong>{" "}
-                    <span className="text-red-300">/ ₹949</span>
+                    VPS from{" "}
+                    <strong className="text-white text-base">
+                      {currency === "INR" ? "₹949" : "$11"}
+                    </strong>{" "}
+                    <span className="text-red-300">
+                      / {currency === "INR" ? "$11" : "₹949"}
+                    </span>
                   </span>
                   <span className="block mt-0.5">
-                    VDS from <strong className="text-white text-base">$32</strong>{" "}
-                    <span className="text-red-300">/ ₹2,699</span>
+                    VDS from{" "}
+                    <strong className="text-white text-base">
+                      {currency === "INR" ? "₹2,699" : "$32"}
+                    </strong>{" "}
+                    <span className="text-red-300">
+                      / {currency === "INR" ? "$32" : "₹2,699"}
+                    </span>
                   </span>
                 </div>
                 <button
@@ -1057,7 +1077,7 @@ export function SparrowxInfraEngine() {
                   aria-label="Primary display currency"
                   className="inline-flex rounded-xl border border-white/15 bg-[#04060B] p-1"
                 >
-                  {(["USD", "INR"] as const).map((cur) => (
+                  {(["INR", "USD"] as const).map((cur) => (
                     <button
                       key={cur}
                       type="button"
@@ -1216,7 +1236,7 @@ export function SparrowxInfraEngine() {
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-zinc-300">
                     {activeTierForCards === "vds"
                       ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
-                      : `IPv6 + NAT IPv4 · Dedicated IPv4 +$${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹${DEDICATED_IPV4_ADDON_INR}/mo`}
+                      : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
                   </span>
                 </div>
               </div>
@@ -1366,9 +1386,11 @@ export function SparrowxInfraEngine() {
                           </td>
                           <td className="px-4 py-3.5 align-middle text-right tabular-nums whitespace-nowrap">
                             <div className="font-bold text-white">
-                              {usd.formattedMonthly}{" "}
+                              {currency === "INR" ? inr.formattedMonthly : usd.formattedMonthly}{" "}
                               <span className="text-zinc-500 font-normal">/</span>{" "}
-                              <span className="text-sky-300">{inr.formattedMonthly}</span>
+                              <span className="text-sky-300">
+                                {currency === "INR" ? usd.formattedMonthly : inr.formattedMonthly}
+                              </span>
                             </div>
                             <div className="text-[10px] font-mono text-zinc-500">
                               per month{usd.discountPct > 0 ? ` (-${usd.discountPct}%)` : ""}

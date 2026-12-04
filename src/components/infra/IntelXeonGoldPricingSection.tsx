@@ -77,7 +77,7 @@ export interface IntelXeonGoldPricingSectionProps {
 }
 
 export function IntelXeonGoldPricingSection({
-  currency = "USD",
+  currency = "INR",
   billingCycle = "monthly",
   selectedRegion = "sg-sin",
   forcedTier,
@@ -145,7 +145,7 @@ export function IntelXeonGoldPricingSection({
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-zinc-300">
                 {activeTab === "vds"
                   ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
-                  : `IPv6 + NAT IPv4 · Dedicated IPv4 +$${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹${DEDICATED_IPV4_ADDON_INR}/mo`}
+                  : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
               </span>
             </div>
 
@@ -352,7 +352,7 @@ export function IntelXeonGoldPricingSection({
                       <span>
                         {plan.dedicatedIpv4Included
                           ? "1 Dedicated IPv4 + /64 IPv6 included"
-                          : "Dedicated IPv4 add-on $3.50 / ₹299"}
+                          : "Dedicated IPv4 add-on ₹299 / $3.50"}
                       </span>
                     </li>
                     <li className="flex items-center gap-2">

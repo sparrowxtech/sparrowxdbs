@@ -1218,12 +1218,12 @@ export function ClientPortalView({
                           onChange={(e) => setPlanValue(e.target.value as PlanTier)}
                           value={planValue}
                         >
-                          <option value="Developer Starter">Developer Starter ($29/mo)</option>
-                          <option value="Startup Shield">Startup Shield ($79/mo)</option>
-                          <option value="Business Pro">Business Pro ($199/mo)</option>
-                          <option value="AI Agent & LLM Shield">AI Agent & LLM Shield ($399/mo)</option>
-                          <option value="Enterprise Sovereign SOC">Enterprise Sovereign SOC ($799/mo)</option>
-                          <option value="Hyperscale Defense & Custom Mesh">Hyperscale Defense ($1,499/mo)</option>
+                          <option value="Developer Starter">Developer Starter (₹2,465/mo · $29)</option>
+                          <option value="Startup Shield">Startup Shield (₹6,715/mo · $79)</option>
+                          <option value="Business Pro">Business Pro (₹16,915/mo · $199)</option>
+                          <option value="AI Agent & LLM Shield">AI Agent & LLM Shield (₹33,915/mo · $399)</option>
+                          <option value="Enterprise Sovereign SOC">Enterprise Sovereign SOC (₹67,915/mo · $799)</option>
+                          <option value="Hyperscale Defense & Custom Mesh">Hyperscale Defense (₹1,27,415/mo · $1,499)</option>
                         </select>
                       </div>
 

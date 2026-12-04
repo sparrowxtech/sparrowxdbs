@@ -1946,9 +1946,12 @@ export function SparrowxDropEngine() {
                     Active Now
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-bold text-white">$0</span>
-                  <span className="text-xs text-zinc-500 font-mono">/month</span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-bold text-white">₹0</span>
+                    <span className="text-xs text-zinc-500 font-mono">/month</span>
+                  </div>
+                  <span className="text-xs font-mono text-zinc-500">($0)</span>
                 </div>
                 <p className="text-xs text-zinc-400">
                   Instant zero-login RAM drops plus a free 10 GB persistent vault.
@@ -1979,9 +1982,12 @@ export function SparrowxDropEngine() {
                     Popular
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-bold text-white">$2.99</span>
-                  <span className="text-xs text-zinc-400 font-mono">/month</span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-bold text-white">₹249</span>
+                    <span className="text-xs text-zinc-400 font-mono">/month</span>
+                  </div>
+                  <span className="text-xs font-mono text-purple-300/80">($2.99)</span>
                 </div>
                 <p className="text-xs text-zinc-300">
                   High-capacity encrypted file delivery for freelancers and indie studios.
@@ -2009,9 +2015,12 @@ export function SparrowxDropEngine() {
                     1 TB
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-bold text-white">$5.99</span>
-                  <span className="text-xs text-zinc-500 font-mono">/month</span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-bold text-white">₹499</span>
+                    <span className="text-xs text-zinc-500 font-mono">/month</span>
+                  </div>
+                  <span className="text-xs font-mono text-zinc-500">($5.99)</span>
                 </div>
                 <p className="text-xs text-zinc-400">
                   Shared encrypted dropboxes, audit trails, and priority edge throughput.

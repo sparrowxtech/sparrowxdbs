@@ -101,7 +101,7 @@ export function SparrowxInfraConfigurator({
   initialPlanId,
   initialRegion,
   initialCycle = "monthly",
-  initialCurrency = "USD",
+  initialCurrency = "INR",
 }: SparrowxInfraConfiguratorProps) {
   const defaultPlan: InfraServerPlan =
     INFRA_PLANS.find((p) => p.id === initialPlanId) ?? INFRA_PLANS[1] ?? INFRA_PLANS[0]!;
@@ -256,7 +256,7 @@ export function SparrowxInfraConfigurator({
 
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-white/15 bg-[#0B0E15] p-0.5 text-xs font-mono">
-              {(["USD", "INR"] as const).map((cur) => (
+              {(["INR", "USD"] as const).map((cur) => (
                 <button
                   key={cur}
                   type="button"
@@ -623,7 +623,7 @@ export function SparrowxInfraConfigurator({
                       {selectedPlan.dedicatedIpv4Included ? "Extra IPv4" : "Dedicated IPv4"}
                     </span>
                     <span className="font-mono text-[10px] text-sky-300">
-                      +${DEDICATED_IPV4_ADDON_USD.toFixed(2)} / ₹{DEDICATED_IPV4_ADDON_INR}
+                      +₹{DEDICATED_IPV4_ADDON_INR} / ${DEDICATED_IPV4_ADDON_USD.toFixed(2)}
                     </span>
                   </div>
                   <p className="mt-1 text-[10px] text-zinc-400">
@@ -673,7 +673,7 @@ export function SparrowxInfraConfigurator({
                     />
                   </div>
                   <span className="mt-2 font-mono text-[11px] text-sky-300">
-                    +$8 / ₹679/mo
+                    +₹679 / $8/mo
                   </span>
                 </label>
               </div>

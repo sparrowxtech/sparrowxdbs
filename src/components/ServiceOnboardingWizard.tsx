@@ -449,9 +449,9 @@ export function ServiceOnboardingWizard({
                   onChange={(e) => setPlanTier(e.target.value as PlanTier)}
                   className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
                 >
-                  <option value="Starter">Starter Plan ($49/mo · 100k requests/mo)</option>
-                  <option value="Growth">Growth Plan ($199/mo · 2.5M requests/mo)</option>
-                  <option value="Enterprise">Enterprise ($699/mo · Unlimited)</option>
+                  <option value="Starter">Starter Plan (₹4,165/mo · $49 · 100k requests/mo)</option>
+                  <option value="Growth">Growth Plan (₹16,915/mo · $199 · 2.5M requests/mo)</option>
+                  <option value="Enterprise">Enterprise (₹59,415/mo · $699 · Unlimited)</option>
                 </select>
               </div>
             </div>

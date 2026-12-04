@@ -404,6 +404,7 @@ interface PricingTier {
   tagline: string;
   cta: string;
   price: string;
+  secondaryPrice?: string;
   unit?: string;
   subPrice?: string;
   subHeader: string;
@@ -417,7 +418,8 @@ const PRICING_PLANS: PricingTier[] = [
     name: "FREE",
     tagline: "Perfect for passion projects & simple websites.",
     cta: "Start for Free",
-    price: "$0",
+    price: "₹0",
+    secondaryPrice: "$0",
     unit: "/ month",
     subHeader: "Get started with:",
     features: [
@@ -436,14 +438,15 @@ const PRICING_PLANS: PricingTier[] = [
     badge: "Most Popular",
     tagline: "For production applications with the power to scale.",
     cta: "Get Started",
-    price: "$9",
+    price: "₹799",
+    secondaryPrice: "$9/mo",
     unit: "/ month",
     subPrice: "First project included. Zero surprise egress bills.",
     subHeader: "Everything in the Free Plan, plus:",
     highlighted: true,
     features: [
-      { title: "100,000 monthly active users", detail: "then $0.0025 per MAU" },
-      { title: "8 GB NVMe disk size per project", detail: "then $0.10 per GB" },
+      { title: "100,000 monthly active users", detail: "then ₹0.21 ($0.0025) per MAU" },
+      { title: "8 GB NVMe disk size per project", detail: "then ₹8.50 ($0.10) per GB" },
       { title: "250 GB zero-tax egress", detail: "Unlimited cached reads" },
       { title: "Daily automated backups (14-day retention)" },
       { title: "Dedicated PgBouncer Port 6543 pooler" },
@@ -455,9 +458,10 @@ const PRICING_PLANS: PricingTier[] = [
     name: "TEAM",
     tagline: "Add features such as SSO, backup controls, and compliance certs.",
     cta: "Get Started",
-    price: "$49",
+    price: "₹4,199",
+    secondaryPrice: "$49/mo",
     unit: "/ month",
-    subPrice: "First project included. Additional environments $9/mo.",
+    subPrice: "First project included. Additional environments ₹799/mo ($9/mo).",
     subHeader: "Everything in the Pro Plan, plus:",
     features: [
       { title: "SOC 2 & ISO 27001 readiness reports" },
@@ -3413,9 +3417,16 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                       </button>
 
                       <div className="border-b border-[#262626] pb-4 space-y-1">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-3xl font-bold text-white font-mono">{tier.price}</span>
-                          {tier.unit && <span className="text-xs text-zinc-400">{tier.unit}</span>}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-3xl font-bold text-white font-mono">{tier.price}</span>
+                            {tier.unit && <span className="text-xs text-zinc-400">{tier.unit}</span>}
+                          </div>
+                          {tier.secondaryPrice && (
+                            <span className="text-xs font-mono text-zinc-500">
+                              ({tier.secondaryPrice})
+                            </span>
+                          )}
                         </div>
                         {tier.subPrice && <p className="text-[11px] text-zinc-400">{tier.subPrice}</p>}
                       </div>
