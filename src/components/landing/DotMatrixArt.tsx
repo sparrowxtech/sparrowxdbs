@@ -243,9 +243,103 @@ export function HalftoneHorizonArc({
   );
 }
 
+// Official SparrowX logo (`public/sparrowx-logo.png`) sampled at 45x54 preserving
+// its exact aspect ratio, split wing feathers, beak, and forked tail.
+// Levels: '.' empty, '1'..'4' quantized pixel luminance/alpha tiers.
+const SPARROWX_LOGO_PIXEL_GRID: readonly string[] = [
+  ".............................................",
+  ".21..........................................",
+  ".241.........................................",
+  "..342........................................",
+  "..14441......................................",
+  "...34442.....................................",
+  "...1444431...................................",
+  "....2444442.................................1",
+  ".....4444443..............................13.",
+  ".....144444441...........................142.",
+  "...2...34444442.........................244..",
+  "...242..134443431......................2442..",
+  "....2442..24443441....................3443...",
+  ".....34441..2433442.................14444....",
+  ".....1444431.12334431..............1444311...",
+  "......14444421.1334441............24443.22...",
+  ".......14444442..134442..........24442.24....",
+  "........134444431..244431.......14432.242....",
+  "..........12344332..24444.......3431.244.....",
+  ".......1321..123332..34442.....1431.3441.....",
+  "........244421..1232.144441....431.3442......",
+  ".........24444321.11..24444...231.3433.......",
+  "..........2444444311...34442..2..44332.......",
+  "...........13444443321.144441...44321........",
+  "..............112333331.24443..431..221......",
+  "............1111....111..34442.1.13444442....",
+  ".............3444332111..144441.2443211241...",
+  "..............2444444332..24443.21.1.....22..",
+  "...............2444433332..34442.13443211442.",
+  "................2444433331.1344414444443221..",
+  ".................144333333...24433444431.....",
+  "..................13433332..23444444441......",
+  "....................24332..24444444441.......",
+  ".....................231..34444444443........",
+  "...................1..1.1344444444441........",
+  ".................122...1443444444443.........",
+  "...............1243...24434432244441.........",
+  ".............124441..2433321.143343..........",
+  "............244442..34321...2444431..........",
+  "..........2444443.13321....244421............",
+  "........24433444.131......24421..............",
+  "......244211344122.......2421................",
+  "....2331..1444223.......22...................",
+  "..121....24443331............................",
+  ".11.....24442331.............................",
+  ".......14442242..............................",
+  ".......4441143...............................",
+  "......3431.431...............................",
+  ".....2431.431................................",
+  "....142..22..................................",
+  "....42..11...................................",
+  "...21........................................",
+  "..11.........................................",
+  ".............................................",
+];
+
+const SPARROWX_PIXEL_CELL = 6;
+const SPARROWX_PIXEL_COLS = SPARROWX_LOGO_PIXEL_GRID[0]!.length;
+const SPARROWX_PIXEL_ROWS = SPARROWX_LOGO_PIXEL_GRID.length;
+const SPARROWX_PIXEL_ORIGIN_X = (640 - SPARROWX_PIXEL_COLS * SPARROWX_PIXEL_CELL) / 2;
+const SPARROWX_PIXEL_ORIGIN_Y = (360 - SPARROWX_PIXEL_ROWS * SPARROWX_PIXEL_CELL) / 2;
+
+const SPARROWX_PIXEL_BUCKETS: ReadonlyArray<{
+  tier: "1" | "2" | "3" | "4";
+  fill: string;
+  opacity: number;
+  rects: ReadonlyArray<{ x: number; y: number }>;
+}> = (
+  [
+    { tier: "1", fill: "#5B87FF", opacity: 0.24 },
+    { tier: "2", fill: "#6E98FF", opacity: 0.38 },
+    { tier: "3", fill: "#93B4FF", opacity: 0.56 },
+    { tier: "4", fill: "#C7DBFF", opacity: 0.78 },
+  ] as const
+).map((cfg) => {
+  const rects: Array<{ x: number; y: number }> = [];
+  for (let row = 0; row < SPARROWX_PIXEL_ROWS; row++) {
+    const line = SPARROWX_LOGO_PIXEL_GRID[row]!;
+    for (let col = 0; col < SPARROWX_PIXEL_COLS; col++) {
+      if (line[col] === cfg.tier) {
+        rects.push({
+          x: SPARROWX_PIXEL_ORIGIN_X + col * SPARROWX_PIXEL_CELL + 1,
+          y: SPARROWX_PIXEL_ORIGIN_Y + row * SPARROWX_PIXEL_CELL + 1,
+        });
+      }
+    }
+  }
+  return { ...cfg, rects };
+});
+
 /**
- * Subtle geometric Sparrow silhouette rendered purely as a crisp halftone
- * dot-matrix watermark behind the Hero heading (100% original SparrowX geometry).
+ * Official SparrowX logo rendered as a crisp, deterministic pixel-matrix
+ * watermark behind the Hero heading (sampled directly from `sparrowx-logo.png`).
  */
 export function DotMatrixSparrowBackdrop({ className = "" }: { className?: string }) {
   const uid = useId().replace(/:/g, "");
@@ -262,61 +356,59 @@ export function DotMatrixSparrowBackdrop({ className = "" }: { className?: strin
       >
         <defs>
           <pattern
-            id={`sparrow-dots-${uid}`}
-            width="6"
-            height="6"
+            id={`sparrow-pixel-grid-${uid}`}
+            width={SPARROWX_PIXEL_CELL}
+            height={SPARROWX_PIXEL_CELL}
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="2" cy="2" r="1.05" fill="#5B87FF" />
+            <rect x="1" y="1" width="3.5" height="3.5" rx="0.5" fill="#5B87FF" />
           </pattern>
 
-          <radialGradient id={`sparrow-fade-${uid}`} cx="50%" cy="48%" r="52%">
-            <stop offset="0%" stopColor="white" stopOpacity="0.52" />
-            <stop offset="68%" stopColor="white" stopOpacity="0.22" />
+          <radialGradient id={`sparrow-grid-vignette-${uid}`} cx="50%" cy="50%" r="52%">
+            <stop offset="0%" stopColor="white" stopOpacity="1" />
+            <stop offset="62%" stopColor="white" stopOpacity="0.45" />
             <stop offset="100%" stopColor="black" stopOpacity="0" />
           </radialGradient>
 
-          {/* Original geometric soaring Sparrow mark clipped from dot pattern */}
-          <mask id={`sparrow-shape-${uid}`}>
-            <rect width="640" height="360" fill="black" />
-            <g fill="white">
-              {/* Swept upper left wing */}
-              <polygon points="315,175 182,42 238,142" />
-              <polygon points="300,190 148,88 228,176" />
-              <polygon points="286,204 166,144 236,204" />
-              {/* Swept right crest wing */}
-              <polygon points="325,168 386,58 358,154" />
-              {/* Sleek sparrow body & head */}
-              <polygon points="256,226 356,154 442,148 474,162 436,174 396,216 320,248" />
-              {/* Forked tail feathers */}
-              <polygon points="258,226 164,296 226,274 268,246" />
-              <polygon points="274,244 214,322 256,288 294,252" />
-            </g>
+          <mask id={`sparrow-grid-mask-${uid}`}>
+            <rect width="640" height="360" fill={`url(#sparrow-grid-vignette-${uid})`} />
           </mask>
+
+          <radialGradient id={`sparrow-aura-${uid}`} cx="50%" cy="48%" r="34%">
+            <stop offset="0%" stopColor="#5B87FF" stopOpacity="0.16" />
+            <stop offset="65%" stopColor="#5B87FF" stopOpacity="0.05" />
+            <stop offset="100%" stopColor="#5B87FF" stopOpacity="0" />
+          </radialGradient>
         </defs>
 
-        {/* Faint ambient micro-grid dots behind hero */}
+        {/* Soft radial aura behind the pixel emblem */}
+        <rect width="640" height="360" fill={`url(#sparrow-aura-${uid})`} />
+
+        {/* Ambient pixel-grid bed with smooth radial edge fade (no hard box edges) */}
         <rect
           width="640"
           height="360"
-          fill={`url(#sparrow-dots-${uid})`}
+          fill={`url(#sparrow-pixel-grid-${uid})`}
+          mask={`url(#sparrow-grid-mask-${uid})`}
           opacity="0.09"
         />
 
-        {/* Crisp dotted soaring Sparrow mark */}
-        <g mask={`url(#sparrow-shape-${uid})`} className="spx-sparrow-glow">
-          <rect
-            width="640"
-            height="360"
-            fill={`url(#sparrow-dots-${uid})`}
-            opacity="0.52"
-          />
-          <rect
-            width="640"
-            height="360"
-            fill={`url(#sparrow-fade-${uid})`}
-            opacity="0.22"
-          />
+        {/* Official SparrowX logo rendered as crisp tonal pixel blocks */}
+        <g className="spx-sparrow-glow" opacity="0.68">
+          {SPARROWX_PIXEL_BUCKETS.map((bucket) => (
+            <g key={bucket.tier} fill={bucket.fill} fillOpacity={bucket.opacity}>
+              {bucket.rects.map((pt, idx) => (
+                <rect
+                  key={idx}
+                  x={pt.x}
+                  y={pt.y}
+                  width="4.1"
+                  height="4.1"
+                  rx="0.55"
+                />
+              ))}
+            </g>
+          ))}
         </g>
       </svg>
     </div>
