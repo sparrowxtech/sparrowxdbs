@@ -672,22 +672,6 @@ export function SparrowxInfraEngine() {
                   <strong className="text-white">Singapore and Sydney APAC infrastructure nodes</strong> — with KVM hardware virtualization, enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
                 </p>
 
-                {/* Honest Trust Badges */}
-                <div className="flex flex-wrap gap-2 text-xs font-mono">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-zinc-200">
-                    <ShieldCheck className="size-3.5 text-sky-400" aria-hidden="true" />
-                    Always-On L3/L4 DDoS Shield
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-zinc-200">
-                    <Network className="size-3.5 text-emerald-400" aria-hidden="true" />
-                    Soft-Cap Bandwidth (No Overage Fees)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-zinc-200">
-                    <RefreshCw className="size-3.5 text-amber-400" aria-hidden="true" />
-                    7-Day Refund + Free Migration
-                  </span>
-                </div>
-
                 {/* CTA Row */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                   <button
