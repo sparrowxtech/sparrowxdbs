@@ -1287,7 +1287,7 @@ export function SparrowxMasterLanding({
             <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-6 my-auto py-8">
               <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[74px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
                 <span className="block text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)]">
-                  Build sovereign
+                  Build your projects
                 </span>
                 <span className="block bg-gradient-to-r from-[#FDE68A] via-[#A5C0FF] to-[#5B87FF] bg-clip-text text-transparent">
                   with SparrowX.
