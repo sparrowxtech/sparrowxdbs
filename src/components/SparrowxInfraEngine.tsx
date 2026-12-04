@@ -28,7 +28,6 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
-import { SparrowxLivePingProbe } from "@/components/SparrowxLivePingProbe";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxPoweredByTech } from "@/components/SparrowxPoweredByTech";
@@ -538,9 +537,6 @@ export function SparrowxInfraEngine() {
             >
               Dedicated VDS
             </button>
-            <a href="#looking-glass" className="whitespace-nowrap hover:text-white transition-colors duration-150">
-              APAC Latency
-            </a>
             <a href="#guarantees" className="whitespace-nowrap hover:text-white transition-colors duration-150">
               Transparency
             </a>
@@ -615,13 +611,6 @@ export function SparrowxInfraEngine() {
               Dedicated VDS Plans (8)
             </button>
             <a
-              href="#looking-glass"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-lg px-3 py-2.5 text-zinc-200 hover:bg-white/10"
-            >
-              Singapore &amp; Sydney Latency Probe
-            </a>
-            <a
               href="#guarantees"
               onClick={() => setMobileMenuOpen(false)}
               className="block rounded-lg px-3 py-2.5 text-zinc-200 hover:bg-white/10"
@@ -683,10 +672,10 @@ export function SparrowxInfraEngine() {
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                   <a
-                    href="#looking-glass"
+                    href="#processors"
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-white font-semibold px-5 py-3 text-sm transition-colors"
                   >
-                    <span>Test Singapore &amp; Sydney Ping</span>
+                    <span>Compare Xeon vs Ryzen</span>
                   </a>
                 </div>
               </div>
@@ -1483,45 +1472,7 @@ export function SparrowxInfraEngine() {
           </div>
         </section>
 
-        {/* SECTION 6: PRE-SALE LOOKING GLASS & LIVE APAC LATENCY PROBE */}
-        <section
-          id="looking-glass"
-          className="scroll-mt-20 border-t border-white/10 bg-[#050810] py-16 sm:py-20 px-4 sm:px-6"
-        >
-          <div className="max-w-7xl mx-auto space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="max-w-2xl space-y-2">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-sky-400">
-                  Pre-Sale Looking Glass &amp; Latency Verification
-                </p>
-                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                  Verify Real-World Ping to Singapore &amp; Sydney Before You Pay
-                </h2>
-                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-                  Test live round-trip latency from your network to our Singapore (SEA &amp; India Hub) and Sydney, Australia (Oceania / ANZ Hub) infrastructure nodes.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 font-mono text-xs">
-                {INFRA_REGIONS.map((r) => (
-                  <span
-                    key={`lg-${r.id}`}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0B0E15] px-3 py-2 text-zinc-300"
-                  >
-                    <span>{r.flag}</span>
-                    <span className="text-white font-semibold">{r.lookingGlassHost}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <SparrowxLivePingProbe
-              selectedRegion={region}
-              onSelectRegion={setRegion}
-            />
-          </div>
-        </section>
-
-        {/* SECTION 7: GROUNDED HARDWARE & NETWORK ARCHITECTURE */}
+        {/* SECTION 6: GROUNDED HARDWARE & NETWORK ARCHITECTURE */}
         <section
           id="architecture"
           className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 max-w-7xl mx-auto"
