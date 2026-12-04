@@ -2,7 +2,6 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -1288,17 +1287,6 @@ export function SparrowxMasterLanding({
 
             {/* Centered Warm Welcoming Hero Content (Teleport Exit Warp Layer) */}
             <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-6 my-auto py-8">
-              <div className="spx-hero-stagger-0 flex justify-center">
-                <span className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-amber-400/25 bg-gradient-to-r from-amber-500/[0.12] via-[#0B0E17]/90 to-[#5B87FF]/[0.14] px-4 py-1.5 text-[11px] sm:text-xs font-medium text-amber-100/95 shadow-[0_0_28px_rgba(245,158,11,0.14)] backdrop-blur-md">
-                  <Sparkles className="size-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                  <span>Welcome to SparrowX</span>
-                  <span className="text-white/25">·</span>
-                  <span className="font-mono text-[11px] text-sky-200/90">
-                    Singapore &amp; Sydney APAC · Built with Care in India
-                  </span>
-                </span>
-              </div>
-
               <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[74px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
                 <span className="block text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)]">
                   Build sovereign
@@ -1335,23 +1323,8 @@ export function SparrowxMasterLanding({
               </div>
             </div>
 
-            {/* Bottom Teleport Scroll Cue hovering over the Warm-Sapphire Planetary Horizon */}
-            <div className="relative z-20 flex flex-col items-center pb-2 sm:pb-4">
-              <button
-                type="button"
-                onClick={() =>
-                  document.getElementById("software-stack")?.scrollIntoView({ behavior: "smooth" })
-                }
-                className="group inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-[#080B14]/82 hover:border-amber-300/45 hover:bg-[#111626] px-4 py-1.5 font-mono text-[11px] text-zinc-300 hover:text-white backdrop-blur-md transition-all cursor-pointer shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
-              >
-                <span className="size-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]" aria-hidden="true" />
-                <span>Scroll to teleport</span>
-                <ArrowDown
-                  className="size-3.5 text-sky-300 spx-scroll-cue transition-transform group-hover:translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
+            {/* Bottom Spacer for Horizon Clearance */}
+            <div className="h-16 sm:h-24" aria-hidden="true" />
 
             {/* Signature Warm-Sapphire Halftone Planetary Horizon Portal (Scroll Parallax Layer 2) */}
             <HalftoneHorizonArc
