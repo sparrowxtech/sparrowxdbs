@@ -378,10 +378,6 @@ p {
     animation: spx-marquee 32s linear infinite;
   }
 
-  .animate-spx-marquee:hover {
-    animation-play-state: paused;
-  }
-
   .animate-spx-float {
     animation: spx-float 5s ease-in-out infinite;
   }
@@ -885,7 +881,7 @@ dialog.spx-native-dialog::backdrop {
 }
 
 /* ============================================================================
-   SPARROWX POWERED-BY MARQUEE (Compositor-Only + Pause Support)
+   SPARROWX POWERED-BY MARQUEE (Always-Playing Compositor-Only Track)
    ============================================================================ */
 .spx-marquee-track {
   display: flex;
@@ -895,11 +891,6 @@ dialog.spx-native-dialog::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   .spx-marquee-track {
     animation: spx-marquee 32s linear infinite;
-  }
-
-  .spx-marquee-wrap:hover .spx-marquee-track,
-  .spx-marquee-wrap[data-paused="true"] .spx-marquee-track {
-    animation-play-state: paused;
   }
 }
 
@@ -1692,12 +1683,6 @@ dialog.spx-ai-dialog::backdrop {
   -webkit-mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent);
 }
 
-.spx-software-marquee-mask:hover .spx-software-marquee-track,
-.spx-software-marquee-mask:focus-within .spx-software-marquee-track,
-.spx-software-marquee-mask[data-paused="true"] .spx-software-marquee-track {
-  animation-play-state: paused !important;
-}
-
 /* Interactive Pointer-Reactive Card Spotlight */
 .spx-reactive-card {
   position: relative;
@@ -1854,32 +1839,6 @@ dialog.spx-ai-dialog::backdrop {
       animation-range: entry 0% entry 34%;
     }
   }
-}
-
-/* WCAG 2.2.2 Pause, Stop, Hide: honor manual motion pause cleanly without hiding elements */
-[data-spx-motion="paused"] .spx-dot-breathe,
-[data-spx-motion="paused"] .spx-horizon-orbit,
-[data-spx-motion="paused"] .spx-sparrow-glow,
-[data-spx-motion="paused"] .spx-warm-aura,
-[data-spx-motion="paused"] .spx-scroll-cue,
-[data-spx-motion="paused"] .spx-software-marquee-track,
-[data-spx-motion="paused"] .spx-gutter-node,
-[data-spx-motion="paused"] .spx-hop-signal,
-[data-spx-motion="paused"] .spx-strip-beam,
-[data-spx-motion="paused"] .spx-matrix-cell-wave,
-[data-spx-motion="paused"] .spx-cursor-blink {
-  animation-play-state: paused !important;
-}
-
-[data-spx-motion="paused"] .spx-scroll-reveal,
-[data-spx-motion="paused"] .spx-scroll-reveal-visual,
-[data-spx-motion="paused"] .spx-hero-teleport-content,
-[data-spx-motion="paused"] .spx-teleport-portal-ring,
-[data-spx-motion="paused"] .spx-hero-parallax-sparrow,
-[data-spx-motion="paused"] .spx-hero-parallax-horizon {
-  animation: none !important;
-  opacity: 1 !important;
-  transform: none !important;
 }
 
 /* ============================================================================

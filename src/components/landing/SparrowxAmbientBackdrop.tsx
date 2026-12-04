@@ -15,7 +15,6 @@ import React, { useEffect, useRef } from "react";
 
 interface SparrowxAmbientBackdropProps {
   activeChapter?: string;
-  paused?: boolean;
 }
 
 interface RGB {
@@ -64,17 +63,14 @@ const GRID_STEP = 44;
 
 export function SparrowxAmbientBackdrop({
   activeChapter = "hero",
-  paused = false,
 }: SparrowxAmbientBackdropProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sideRailLeftRef = useRef<HTMLDivElement | null>(null);
   const sideRailRightRef = useRef<HTMLDivElement | null>(null);
   const chapterRef = useRef(activeChapter);
-  const pausedRef = useRef(paused);
 
   chapterRef.current = activeChapter;
-  pausedRef.current = paused;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -208,7 +204,7 @@ export function SparrowxAmbientBackdrop({
 
       for (let i = 0; i < packets.length; i++) {
         const p = packets[i]!;
-        if (!pausedRef.current && !reduceMotion) {
+        if (!reduceMotion) {
           p.pos += p.dir * p.speed * speedBoost * dt;
         }
 
@@ -287,7 +283,6 @@ export function SparrowxAmbientBackdrop({
     };
 
     const canAnimate = () =>
-      !pausedRef.current &&
       !reduceMotion &&
       !contentSkipped &&
       document.visibilityState === "visible";
@@ -376,7 +371,7 @@ export function SparrowxAmbientBackdrop({
       reducedMotionMql.removeEventListener("change", onMotionChange);
       container.removeEventListener("contentvisibilityautostatechange", onContentVisibility);
     };
-  }, [paused]);
+  }, []);
 
   return (
     <div

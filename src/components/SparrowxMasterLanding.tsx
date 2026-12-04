@@ -10,7 +10,6 @@ import {
   Database,
   Lock,
   Menu,
-  Pause,
   Play,
   RefreshCw,
   Search,
@@ -475,7 +474,6 @@ export function SparrowxMasterLanding({
   const [connectingDb, setConnectingDb] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
 
-  const [motionPaused, setMotionPaused] = useState(false);
   const [ambientChapter, setAmbientChapter] = useState<string>("hero");
   const [selectedSecurityHop, setSelectedSecurityHop] = useState<number>(0);
   const [replayingTrace, setReplayingTrace] = useState<boolean>(false);
@@ -727,7 +725,7 @@ export function SparrowxMasterLanding({
       const nodes = Array.from(
         root.querySelectorAll<HTMLElement>(".spx-scroll-reveal, .spx-scroll-reveal-visual"),
       );
-      if (motionPaused || reduced || supportsViewTimeline || typeof IntersectionObserver === "undefined") {
+      if (reduced || supportsViewTimeline || typeof IntersectionObserver === "undefined") {
         nodes.forEach((el) => {
           el.classList.remove("spx-io-pending");
           el.classList.remove("spx-io-visible");
@@ -760,7 +758,7 @@ export function SparrowxMasterLanding({
       cleanupScrollProgress?.();
       cleanupRevealObserver?.();
     };
-  }, [motionPaused]);
+  }, []);
 
   const directRoutes: Record<string, string> = {
     db: "/db",
@@ -880,11 +878,11 @@ export function SparrowxMasterLanding({
   return (
     <div
       ref={landingRootRef}
-      data-spx-motion={motionPaused ? "paused" : "active"}
+      data-spx-motion="active"
       className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
     >
       {/* Live Sovereign Edge Dot-Matrix, Fiber Data Packets & Outer-Gutter Hardware Telemetry */}
-      <SparrowxAmbientBackdrop activeChapter={ambientChapter} paused={motionPaused} />
+      <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
 
       {/* =====================================================================
           1. MINIMAL ARCHITECTURAL TOP NAVBAR
@@ -1344,7 +1342,7 @@ export function SparrowxMasterLanding({
             3. OFFICIAL RUNNING SOFTWARE & SILICON LOGO MARQUEE
            =================================================================== */}
         <div id="software-stack" className="scroll-mt-14">
-          <SoftwareStackMarquee paused={motionPaused} />
+          <SoftwareStackMarquee />
         </div>
 
         {/* ===================================================================
@@ -2462,25 +2460,6 @@ export function SparrowxMasterLanding({
           inPageAnchors={true}
         />
       </div>
-
-      {/* WCAG 2.2.2 Pause, Stop, Hide control for persistent background motion */}
-      <button
-        type="button"
-        onClick={() => setMotionPaused((prev) => !prev)}
-        className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#080A11]/88 hover:bg-[#111524] hover:border-white/[0.24] px-3 py-1.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-colors cursor-pointer"
-      >
-        {motionPaused ? (
-          <>
-            <Play className="size-3 text-[#5B87FF]" aria-hidden="true" />
-            <span>Play motion</span>
-          </>
-        ) : (
-          <>
-            <Pause className="size-3 text-zinc-400" aria-hidden="true" />
-            <span>Pause motion</span>
-          </>
-        )}
-      </button>
 
       {/* Operator Sign In Dialog */}
       <OperatorLoginDialog

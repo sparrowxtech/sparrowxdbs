@@ -12,8 +12,6 @@ import {
   Filter,
   Globe2,
   Lock,
-  Pause,
-  Play,
   Plus,
   Radio,
   RefreshCw,

@@ -127,6 +127,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     expect(
       screen.getByRole("heading", { level: 1, name: /Honest APAC Cloud Compute/i }),
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pause technology marquee|Play technology marquee/i })).toBeNull();
 
     // Both interactive 3D WebGL processor chips must remain rendered!
     expect(

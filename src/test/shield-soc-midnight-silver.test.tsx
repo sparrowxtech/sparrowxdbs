@@ -71,6 +71,8 @@ describe("SparrowX Shield — Midnight Silver Tactical SOC Command Center", () =
     expect(screen.getAllByRole("button", { name: /^Sign Out$/i })).toHaveLength(1);
     expect(screen.getByRole("button", { name: /Run Origin Audit/i })).toBeInTheDocument();
     expect(screen.getByText(/Live Edge Telemetry Stream/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pause radar sweep|Resume radar sweep/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Pause telemetry stream|Resume telemetry stream/i })).toBeNull();
 
     // Zero legacy fake incidents in zero-incident state
     expect(screen.queryByText(/FIN-WS-0419/i)).toBeNull();

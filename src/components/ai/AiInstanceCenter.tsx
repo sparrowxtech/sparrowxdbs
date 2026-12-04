@@ -10,7 +10,6 @@ import {
   Globe,
   HardDrive,
   KeyRound,
-  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -63,7 +62,6 @@ export function AiInstanceCenter({
   // Logs state
   const [logQuery, setLogQuery] = useState("");
   const [logLevel, setLogLevel] = useState<"ALL" | "INFO" | "WARN" | "ERROR" | "SYSTEM">("ALL");
-  const [logsPaused, setLogsPaused] = useState(false);
 
   // Terminal state
   const [termInput, setTermInput] = useState("");
@@ -470,14 +468,6 @@ export function AiInstanceCenter({
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLogsPaused((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#05060A] px-2.5 py-1.5 text-xs font-mono text-zinc-300 cursor-pointer"
-                >
-                  {logsPaused ? <Play className="size-3" /> : <Pause className="size-3" />}
-                  <span>{logsPaused ? "Resume" : "Pause"}</span>
-                </button>
                 <button
                   type="button"
                   onClick={downloadLogs}

@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-import { Pause, Play } from "lucide-react";
+import React from "react";
 
 export interface TechLogoItem {
   id: string;
@@ -184,7 +183,6 @@ export function SparrowxPoweredByTech({
   service = "all",
   className = "",
 }: SparrowxPoweredByTechProps) {
-  const [paused, setPaused] = useState(false);
   const items =
     service === "infra"
       ? POWERING_TECHNOLOGIES.filter((t) => INFRA_TECH_IDS.has(t.id))
@@ -200,21 +198,9 @@ export function SparrowxPoweredByTech({
         <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.26em] text-zinc-500">
           {title}
         </p>
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] text-zinc-400 hover:border-white/25 hover:text-white transition-colors"
-          aria-label={paused ? "Play technology marquee" : "Pause technology marquee"}
-        >
-          {paused ? <Play className="size-2.5" aria-hidden="true" /> : <Pause className="size-2.5" aria-hidden="true" />}
-          <span>{paused ? "Play" : "Pause"}</span>
-        </button>
       </div>
 
-      <div
-        className="spx-marquee-wrap relative overflow-hidden"
-        data-paused={paused ? "true" : "false"}
-      >
+      <div className="spx-marquee-wrap relative overflow-hidden">
         {/* Soft left/right fade edges */}
         <div
           aria-hidden="true"

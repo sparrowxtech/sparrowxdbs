@@ -193,7 +193,7 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
   );
 }
 
-export function SoftwareStackMarquee({ paused = false }: { paused?: boolean }) {
+export function SoftwareStackMarquee() {
   const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
   const trackItems = [...RUNNING_SOFTWARE_STACK, ...RUNNING_SOFTWARE_STACK];
 
@@ -247,10 +247,7 @@ export function SoftwareStackMarquee({ paused = false }: { paused?: boolean }) {
         </div>
 
         {/* Seamless Masked Infinite Running Logo Strip */}
-        <div
-          className="spx-software-marquee-mask relative overflow-hidden"
-          data-paused={paused ? "true" : "false"}
-        >
+        <div className="spx-software-marquee-mask relative overflow-hidden">
           <ul className="spx-software-marquee-track flex w-max items-center gap-3 sm:gap-4 px-3 py-1 list-none m-0">
             {trackItems.map((item, idx) => {
               const isDuplicate = idx >= RUNNING_SOFTWARE_STACK.length;

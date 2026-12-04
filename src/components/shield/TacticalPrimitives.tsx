@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Highlight, themes, type Language } from "prism-react-renderer";
 import {
@@ -11,8 +11,6 @@ import {
   Eye,
   EyeOff,
   Globe,
-  Pause,
-  Play,
   RefreshCw,
   Server,
   Shield,
@@ -232,13 +230,12 @@ export function LivingPerimeterRadar({
   simulationActive = false,
 }: LivingPerimeterRadarProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [paused, setPaused] = useState(false);
   const uid = useId().replace(/:/g, "");
 
   const isCritical = threatState === "critical";
   const isElevated = threatState === "elevated";
   const accentHex = isCritical ? "#F43F5E" : isElevated ? "#F59E0B" : "#10B981";
-  const animateRadar = !prefersReducedMotion && !paused;
+  const animateRadar = !prefersReducedMotion;
 
   const blips = [
     { id: "bom", cx: 148, cy: 76, label: "BOM-EDGE", alert: isCritical },
@@ -271,16 +268,6 @@ export function LivingPerimeterRadar({
           <span className="hidden sm:inline">
             WAF <strong className="text-[#F4F6FA]">{rulesArmed}</strong>
           </span>
-          {/* WCAG 2.2.2 Pause/Resume control for continuous sweep animation */}
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Resume radar sweep animation" : "Pause radar sweep animation"}
-            className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-[#CBD5E1] cursor-pointer"
-          >
-            {paused ? <Play className="size-2.5" aria-hidden="true" /> : <Pause className="size-2.5" aria-hidden="true" />}
-            <span>{paused ? "Resume" : "Pause"}</span>
-          </button>
         </div>
       </div>
 
@@ -943,14 +930,6 @@ export function LiveEdgeTelemetryTicker({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [paused, setPaused] = useState(false);
-  const [frozenEvents, setFrozenEvents] = useState<TelemetryEventEntry[]>(events);
-
-  useEffect(() => {
-    if (!paused) {
-      setFrozenEvents(events);
-    }
-  }, [events, paused]);
 
   const badgeStyles: Record<TelemetryEventEntry["badge"], string> = {
     "200 OK": "border-white/[0.14] bg-white/[0.05] text-[#CBD5E1]",
@@ -960,8 +939,6 @@ export function LiveEdgeTelemetryTicker({
     BLOCKED: "border-[#F43F5E]/40 bg-[#F43F5E]/15 text-[#FDA4AF]",
     DRILL: "border-[#F43F5E]/45 bg-[#F43F5E]/15 text-[#FDA4AF]",
   };
-
-  const displayEvents = paused ? frozenEvents : events;
 
   return (
     <section
@@ -976,20 +953,11 @@ export function LiveEdgeTelemetryTicker({
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5 rounded border border-[#10B981]/30 bg-[#10B981]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
             <Activity className="size-2.5" aria-hidden="true" />
-            <span>{paused ? "PAUSED" : "STREAMING"}</span>
+            <span>STREAMING</span>
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Resume telemetry stream" : "Pause telemetry stream"}
-            className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-[#CBD5E1] cursor-pointer"
-          >
-            {paused ? <Play className="size-2.5" aria-hidden="true" /> : <Pause className="size-2.5" aria-hidden="true" />}
-            <span>{paused ? "Resume" : "Pause"}</span>
-          </button>
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
@@ -1004,7 +972,7 @@ export function LiveEdgeTelemetryTicker({
 
       {expanded ? (
         <div className="max-h-44 overflow-y-auto divide-y divide-white/[0.04] font-mono text-[11px] tabular-nums">
-          {displayEvents.map((ev) => (
+          {events.map((ev) => (
             <div
               key={ev.id}
               className="px-4 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2.5 hover:bg-white/[0.02]"
