@@ -171,4 +171,50 @@ describe("Test Full Index Rendering", () => {
     });
     expect(hookOrHydrationErrors).toEqual([]);
   });
+
+  it("renders the official software logo marquee, warm full-viewport hero, and interactive landing controls", () => {
+    const Component = Route.options.component;
+    if (!Component) throw new Error("No component");
+
+    render(React.createElement(Component));
+
+    // Official running software & silicon logo marquee replaces the legacy text bullet strip
+    expect(screen.getByText(/Powered by Open-Source Software & Enterprise Silicon/i)).toBeDefined();
+    expect(screen.getAllByText("Proxmox VE").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Linux").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Docker").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Nginx").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("WireGuard").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("AMD Ryzen").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Intel Xeon").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Zero-Login AES-256 Drop/i)).toBeNull();
+
+    // Warm welcoming hero + teleport scroll trigger
+    expect(screen.getByText(/Welcome to SparrowX/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: /Scroll to teleport/i })).toBeDefined();
+
+    // Chapter 1: Interactive tenant isolation rack stress-test toggle (starts clamped at quota)
+    const releaseBtn = screen.getByRole("button", { name: /Release Stress Test/i });
+    expect(screen.getByText(/clamped at quota/i)).toBeDefined();
+    fireEvent.click(releaseBtn);
+    expect(screen.getByRole("button", { name: /Simulate Tenant Burst/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Simulate Tenant Burst/i }));
+    expect(screen.getByRole("button", { name: /Release Stress Test/i })).toBeDefined();
+
+    // Chapter 2: Interactive clickable security hops & Replay Trace
+    const replayBtn = screen.getByRole("button", { name: /Replay Trace/i });
+    fireEvent.click(replayBtn);
+    expect(screen.getByRole("button", { name: /Tracing\.\.\./i })).toBeDefined();
+
+    // Chapter 3: Interactive CLI deploy simulator
+    const runDeployBtn = screen.getByRole("button", { name: /Run Deploy/i });
+    fireEvent.click(runDeployBtn);
+    expect(screen.getByRole("button", { name: /Deploying\.\.\./i })).toBeDefined();
+
+    // Chapter 4: Live workload console event streamer
+    const streamBtn = screen.getByRole("button", { name: /Stream Live Event/i });
+    fireEvent.click(streamBtn);
+    expect(screen.getByText(/Zero-downtime edge swap complete/i)).toBeDefined();
+  });
 });

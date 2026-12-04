@@ -81,9 +81,11 @@ export function DotGridMiniIcon({
 export function HalftoneHorizonArc({
   className = "",
   compact = false,
+  warm = false,
 }: {
   className?: string;
   compact?: boolean;
+  warm?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const h = compact ? 150 : 210;
@@ -109,7 +111,7 @@ export function HalftoneHorizonArc({
             height="6"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="2.5" cy="2.5" r="1.15" fill="#6D97FF" />
+            <circle cx="2.5" cy="2.5" r="1.15" fill={warm ? "#82A8FF" : "#6D97FF"} />
           </pattern>
 
           {/* Secondary denser specular dots along the bright rim */}
@@ -119,7 +121,7 @@ export function HalftoneHorizonArc({
             height="4"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="2" cy="2" r="0.95" fill="#BFD4FF" />
+            <circle cx="2" cy="2" r="0.95" fill={warm ? "#FDE68A" : "#BFD4FF"} />
           </pattern>
 
           {/* Soft atmospheric glow gradient */}
@@ -131,9 +133,9 @@ export function HalftoneHorizonArc({
             fx="50%"
             fy="100%"
           >
-            <stop offset="0%" stopColor="#5B87FF" stopOpacity="0.58" />
-            <stop offset="44%" stopColor="#3B64E6" stopOpacity="0.22" />
-            <stop offset="76%" stopColor="#1D368F" stopOpacity="0.06" />
+            <stop offset="0%" stopColor={warm ? "#F59E0B" : "#5B87FF"} stopOpacity={warm ? "0.48" : "0.58"} />
+            <stop offset="32%" stopColor="#5B87FF" stopOpacity="0.34" />
+            <stop offset="68%" stopColor="#1D368F" stopOpacity="0.09" />
             <stop offset="100%" stopColor="#06070A" stopOpacity="0" />
           </radialGradient>
 
@@ -454,38 +456,74 @@ export function DotMatrixWash({
  */
 export function IsolationSchematicArt() {
   const uid = useId().replace(/:/g, "");
+  const [selectedIdx, setSelectedIdx] = useState<number>(1);
+  const [burstSimulated, setBurstSimulated] = useState<boolean>(true);
 
   const nodes = [
     {
-      name: "pg-mumbai-01",
-      state: "idle",
+      name: "pg-sg-01",
+      role: "PostgreSQL 16 · ECC",
+      state: burstSimulated ? "isolated · 0% steal" : "idle",
       atQuota: false,
       filledCols: 6,
       totalCols: 24,
       usageLabel: "24% of 200%",
+      nvmeIops: "18.4k IOPS",
     },
     {
       name: "ryzen-node-04",
-      state: "at quota",
-      atQuota: true,
-      filledCols: 24,
+      role: "Ryzen 9 9950X · KVM",
+      state: burstSimulated ? "clamped at quota" : "nominal",
+      atQuota: burstSimulated,
+      filledCols: burstSimulated ? 24 : 9,
       totalCols: 24,
-      usageLabel: "400% of 400%",
+      usageLabel: burstSimulated ? "400% of 400%" : "148% of 400%",
+      nvmeIops: burstSimulated ? "64.0k IOPS (cap)" : "22.1k IOPS",
     },
     {
-      name: "deploy-edge-02",
-      state: "idle",
+      name: "deploy-syd-02",
+      role: "Docker OCI · Edge",
+      state: burstSimulated ? "isolated · 0% steal" : "idle",
       atQuota: false,
       filledCols: 4,
       totalCols: 24,
       usageLabel: "18% of 100%",
+      nvmeIops: "11.2k IOPS",
     },
   ];
 
+  const activeNode = nodes[selectedIdx] ?? nodes[1]!;
+
   return (
     <div className="spx-dot-canvas flex flex-col h-full justify-between bg-[#07080D]">
+      {/* Interactive Stage Control Bar */}
+      <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#06070B]/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+        <div className="flex items-center gap-2 text-zinc-300">
+          <span
+            className={`size-2 rounded-full ${
+              burstSimulated ? "bg-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.8)]" : "bg-emerald-400"
+            }`}
+            aria-hidden="true"
+          />
+          <span className="text-white font-semibold">{activeNode.name}</span>
+          <span className="text-zinc-500 hidden sm:inline">· {activeNode.role}</span>
+          <span className="text-violet-300 text-[10px]">{activeNode.nvmeIops}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setBurstSimulated((prev) => !prev)}
+          className={`px-2.5 py-1 rounded-md border text-[10px] font-semibold transition-all cursor-pointer ${
+            burstSimulated
+              ? "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500/25"
+              : "border-emerald-400/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+          }`}
+        >
+          {burstSimulated ? "Release Stress Test" : "Simulate Tenant Burst"}
+        </button>
+      </div>
+
       {/* Isometric Bare-Metal Isolation Stage */}
-      <div className="relative flex-1 min-h-[280px] sm:min-h-[340px] overflow-hidden">
+      <div className="relative flex-1 min-h-[260px] sm:min-h-[320px] overflow-hidden">
         <svg
           viewBox="0 0 640 360"
           fill="none"
@@ -507,11 +545,11 @@ export function IsolationSchematicArt() {
               height="5"
               patternUnits="userSpaceOnUse"
             >
-              <circle cx="2" cy="2" r="1.05" fill="#A855F7" />
+              <circle cx="2" cy="2" r="1.05" fill={burstSimulated ? "#A855F7" : "#10B981"} />
             </pattern>
             <radialGradient id={`iso-burst-glow-${uid}`} cx="52%" cy="42%" r="34%">
-              <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.45" />
-              <stop offset="52%" stopColor="#38BDF8" stopOpacity="0.18" />
+              <stop offset="0%" stopColor={burstSimulated ? "#8B5CF6" : "#10B981"} stopOpacity={burstSimulated ? "0.45" : "0.26"} />
+              <stop offset="52%" stopColor="#38BDF8" stopOpacity="0.16" />
               <stop offset="100%" stopColor="#07080D" stopOpacity="0" />
             </radialGradient>
             <mask id={`iso-burst-mask-${uid}`}>
@@ -569,8 +607,8 @@ export function IsolationSchematicArt() {
             x2="322"
             y2="180"
             stroke="#8B5CF6"
-            strokeOpacity="0.45"
-            strokeWidth="1"
+            strokeOpacity="0.55"
+            strokeWidth="1.2"
             strokeDasharray="3 3"
           />
           <line
@@ -579,69 +617,98 @@ export function IsolationSchematicArt() {
             x2="486"
             y2="212"
             stroke="#8B5CF6"
-            strokeOpacity="0.45"
-            strokeWidth="1"
+            strokeOpacity="0.55"
+            strokeWidth="1.2"
             strokeDasharray="3 3"
           />
 
           {/* Node 1 (Left — Quiet PostgreSQL tenant) */}
-          <g transform="translate(152, 114)">
-            <polygon points="0,34 52,10 104,34 52,58" fill="#1C2233" stroke="rgba(255,255,255,0.16)" />
+          <g
+            transform={selectedIdx === 0 ? "translate(152, 106)" : "translate(152, 114)"}
+            className="cursor-pointer transition-transform duration-200"
+            onClick={() => setSelectedIdx(0)}
+          >
+            <polygon
+              points="0,34 52,10 104,34 52,58"
+              fill={selectedIdx === 0 ? "#242D46" : "#1C2233"}
+              stroke={selectedIdx === 0 ? "#38BDF8" : "rgba(255,255,255,0.16)"}
+              strokeWidth={selectedIdx === 0 ? "1.6" : "1"}
+            />
             <polygon points="0,34 52,58 52,110 0,86" fill="#121622" stroke="rgba(255,255,255,0.1)" />
             <polygon points="104,34 52,58 52,110 104,86" fill="#161B2A" stroke="rgba(255,255,255,0.1)" />
-            {/* Quiet amber/emerald rack LEDs */}
-            <rect x="16" y="56" width="12" height="5" rx="1" fill="#10B981" fillOpacity="0.7" transform="skewY(24)" />
-            <rect x="34" y="64" width="8" height="5" rx="1" fill="#38BDF8" fillOpacity="0.4" transform="skewY(24)" />
-            <rect x="66" y="92" width="14" height="5" rx="1" fill="#F59E0B" fillOpacity="0.55" transform="skewY(-24)" />
+            <rect x="16" y="56" width="12" height="5" rx="1" fill="#10B981" fillOpacity="0.85" transform="skewY(24)" />
+            <rect x="34" y="64" width="8" height="5" rx="1" fill="#38BDF8" fillOpacity="0.65" transform="skewY(24)" />
+            <rect x="66" y="92" width="14" height="5" rx="1" fill="#F59E0B" fillOpacity="0.6" transform="skewY(-24)" />
           </g>
 
           {/* Node 2 (Center — Bursting Tenant Clamped at Hard cgroups Quota) */}
-          <g transform="translate(268, 120)">
-            {/* Hard cgroups containment halo */}
+          <g
+            transform={selectedIdx === 1 ? "translate(268, 112)" : "translate(268, 120)"}
+            className="cursor-pointer transition-transform duration-200"
+            onClick={() => setSelectedIdx(1)}
+          >
             <polygon
               points="-8,42 74,4 156,42 74,80"
               fill="none"
-              stroke="#A855F7"
-              strokeOpacity="0.55"
-              strokeWidth="1"
+              stroke={burstSimulated ? "#A855F7" : "#10B981"}
+              strokeOpacity="0.65"
+              strokeWidth="1.2"
               strokeDasharray="4 4"
             />
-            <polygon points="0,42 74,8 148,42 74,76" fill="#232940" stroke="rgba(196,181,253,0.45)" />
+            <polygon
+              points="0,42 74,8 148,42 74,76"
+              fill={selectedIdx === 1 ? "#2A3250" : "#232940"}
+              stroke={burstSimulated ? "rgba(196,181,253,0.65)" : "rgba(52,211,153,0.6)"}
+              strokeWidth={selectedIdx === 1 ? "1.6" : "1"}
+            />
             <polygon points="0,42 74,76 74,146 0,112" fill="#151928" stroke="rgba(168,85,247,0.35)" />
             <polygon points="148,42 74,76 74,146 148,112" fill="#1A2033" stroke="rgba(168,85,247,0.35)" />
-            {/* Bright active load cells */}
-            <rect x="14" y="64" width="16" height="10" rx="1.5" fill="#FBBF24" transform="skewY(24)" />
-            <rect x="38" y="75" width="16" height="10" rx="1.5" fill="#F59E0B" transform="skewY(24)" />
-            <rect x="14" y="84" width="16" height="10" rx="1.5" fill="#A855F7" transform="skewY(24)" />
-            <rect x="38" y="95" width="16" height="10" rx="1.5" fill="#FBBF24" transform="skewY(24)" />
-            <rect x="92" y="138" width="18" height="10" rx="1.5" fill="#FBBF24" transform="skewY(-24)" />
-            <rect x="116" y="127" width="16" height="10" rx="1.5" fill="#C084FC" transform="skewY(-24)" />
-            {/* Quota ceiling badge */}
-            <g transform="translate(26, -16)">
-              <rect width="96" height="20" rx="4" fill="#0B0D14" stroke="#A855F7" strokeOpacity="0.65" />
+            <rect x="14" y="64" width="16" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#10B981"} transform="skewY(24)" />
+            <rect x="38" y="75" width="16" height="10" rx="1.5" fill={burstSimulated ? "#F59E0B" : "#38BDF8"} transform="skewY(24)" />
+            <rect x="14" y="84" width="16" height="10" rx="1.5" fill={burstSimulated ? "#A855F7" : "#10B981"} fillOpacity={burstSimulated ? "1" : "0.45"} transform="skewY(24)" />
+            <rect x="38" y="95" width="16" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#38BDF8"} fillOpacity={burstSimulated ? "1" : "0.4"} transform="skewY(24)" />
+            <rect x="92" y="138" width="18" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#10B981"} transform="skewY(-24)" />
+            <rect x="116" y="127" width="16" height="10" rx="1.5" fill={burstSimulated ? "#C084FC" : "#38BDF8"} transform="skewY(-24)" />
+            <g transform="translate(22, -18)">
+              <rect
+                width="104"
+                height="20"
+                rx="4"
+                fill="#0B0D14"
+                stroke={burstSimulated ? "#A855F7" : "#10B981"}
+                strokeOpacity="0.7"
+              />
               <text
-                x="48"
+                x="52"
                 y="13"
                 textAnchor="middle"
-                fill="#E9D5FF"
+                fill={burstSimulated ? "#E9D5FF" : "#A7F3D0"}
                 fontSize="8.5"
                 fontFamily="JetBrains Mono, monospace"
               >
-                CGROUPS CLAMPED
+                {burstSimulated ? "CGROUPS CLAMPED" : "NOMINAL LOAD"}
               </text>
             </g>
           </g>
 
           {/* Node 3 (Right — Quiet Edge App tenant) */}
-          <g transform="translate(426, 176)">
-            <polygon points="0,28 44,8 88,28 44,48" fill="#1C2233" stroke="rgba(255,255,255,0.16)" />
+          <g
+            transform={selectedIdx === 2 ? "translate(426, 168)" : "translate(426, 176)"}
+            className="cursor-pointer transition-transform duration-200"
+            onClick={() => setSelectedIdx(2)}
+          >
+            <polygon
+              points="0,28 44,8 88,28 44,48"
+              fill={selectedIdx === 2 ? "#242D46" : "#1C2233"}
+              stroke={selectedIdx === 2 ? "#38BDF8" : "rgba(255,255,255,0.16)"}
+              strokeWidth={selectedIdx === 2 ? "1.6" : "1"}
+            />
             <polygon points="0,28 44,48 44,96 0,76" fill="#121622" stroke="rgba(255,255,255,0.1)" />
             <polygon points="88,28 44,48 44,96 88,76" fill="#161B2A" stroke="rgba(255,255,255,0.1)" />
-            <rect x="14" y="48" width="10" height="5" rx="1" fill="#10B981" fillOpacity="0.7" transform="skewY(24)" />
-            <rect x="56" y="76" width="12" height="5" rx="1" fill="#F59E0B" fillOpacity="0.45" transform="skewY(-24)" />
+            <rect x="14" y="48" width="10" height="5" rx="1" fill="#10B981" fillOpacity="0.8" transform="skewY(24)" />
+            <rect x="56" y="76" width="12" height="5" rx="1" fill="#F59E0B" fillOpacity="0.55" transform="skewY(-24)" />
           </g>
 
-          {/* Subtle crescent/node coordinate indicator top-right */}
           <text
             x="616"
             y="28"
@@ -650,64 +717,77 @@ export function IsolationSchematicArt() {
             fontSize="9"
             fontFamily="JetBrains Mono, monospace"
           >
-            BOM-01 · KVM + CGROUPS V2
+            PROXMOX KVM + CGROUPS V2 · CLICK NODE
           </text>
         </svg>
       </div>
 
-      {/* Dotted Quota Readout Strip (matches crisp 3-column metered footer) */}
+      {/* Interactive Clickable Quota Readout Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-white/[0.08] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06070B]">
-        {nodes.map((node) => (
-          <div key={node.name} className="p-3.5 space-y-2.5 font-mono">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="text-zinc-200 truncate">{node.name}</span>
-              <span
-                className={
-                  node.atQuota
-                    ? "text-fuchsia-400 font-semibold shrink-0"
-                    : "text-zinc-500 shrink-0"
-                }
-              >
-                {node.state}
-              </span>
-            </div>
-
-            {/* 4-row dotted utilization matrix */}
-            <div
-              className="grid gap-[3px] py-1"
-              style={{ gridTemplateColumns: `repeat(${node.totalCols}, minmax(0, 1fr))` }}
-              aria-hidden="true"
+        {nodes.map((node, nodeIdx) => {
+          const isSelected = selectedIdx === nodeIdx;
+          return (
+            <button
+              key={node.name}
+              type="button"
+              onClick={() => setSelectedIdx(nodeIdx)}
+              aria-pressed={isSelected}
+              className={`p-3.5 space-y-2.5 font-mono text-left transition-colors cursor-pointer ${
+                isSelected ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
+              }`}
             >
-              {Array.from({ length: node.totalCols * 3 }).map((_, idx) => {
-                const col = idx % node.totalCols;
-                const row = Math.floor(idx / node.totalCols);
-                const isActive = node.atQuota
-                  ? true
-                  : col >= node.totalCols - node.filledCols && row >= 1;
-                const isClampedZone = node.atQuota && col >= 13;
-                return (
-                  <span
-                    key={idx}
-                    className={`size-[3px] rounded-full ${
-                      isClampedZone
-                        ? "bg-fuchsia-500"
-                        : isActive
-                          ? node.atQuota
-                            ? "bg-zinc-300"
-                            : "bg-zinc-400"
-                          : "bg-white/10"
-                    }`}
-                  />
-                );
-              })}
-            </div>
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className={isSelected ? "text-white font-semibold truncate" : "text-zinc-300 truncate"}>
+                  {node.name}
+                </span>
+                <span
+                  className={
+                    node.atQuota
+                      ? "text-fuchsia-400 font-semibold shrink-0"
+                      : "text-emerald-400/90 shrink-0"
+                  }
+                >
+                  {node.state}
+                </span>
+              </div>
 
-            <div className="flex items-center justify-between text-[10px] text-zinc-500 tabular-nums">
-              <span>{node.usageLabel}</span>
-              <span>{node.atQuota ? "throttled" : "isolated"}</span>
-            </div>
-          </div>
-        ))}
+              {/* 3-row dotted utilization matrix */}
+              <div
+                className="grid gap-[3px] py-1"
+                style={{ gridTemplateColumns: `repeat(${node.totalCols}, minmax(0, 1fr))` }}
+                aria-hidden="true"
+              >
+                {Array.from({ length: node.totalCols * 3 }).map((_, idx) => {
+                  const col = idx % node.totalCols;
+                  const row = Math.floor(idx / node.totalCols);
+                  const isActive = node.atQuota
+                    ? true
+                    : col >= node.totalCols - node.filledCols && row >= 1;
+                  const isClampedZone = node.atQuota && col >= 13;
+                  return (
+                    <span
+                      key={idx}
+                      className={`size-[3px] rounded-full transition-colors duration-200 ${
+                        isClampedZone
+                          ? "bg-fuchsia-500"
+                          : isActive
+                            ? node.atQuota
+                              ? "bg-zinc-200"
+                              : "bg-sky-400"
+                            : "bg-white/10"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between text-[10px] text-zinc-500 tabular-nums">
+                <span>{node.usageLabel}</span>
+                <span>{node.atQuota ? "throttled" : "protected"}</span>
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

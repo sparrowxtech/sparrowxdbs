@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -12,14 +13,17 @@ import {
   Menu,
   Pause,
   Play,
+  RefreshCw,
   Search,
   Shield,
+  Sparkles,
   Terminal,
   User,
   X,
 } from "lucide-react";
 import { ContactSection } from "./landing/ContactSection";
 import { SparrowxAmbientBackdrop } from "./landing/SparrowxAmbientBackdrop";
+import { SoftwareStackMarquee } from "./landing/SoftwareStackMarquee";
 import {
   DotGridMiniIcon,
   DotMatrixSparrowBackdrop,
@@ -335,16 +339,46 @@ const WORKLOAD_CONSOLES = [
   },
 ] as const;
 
-const INFRA_STACK_LABELS = [
-  "PostgreSQL 16 + pgvector",
-  "AMD Ryzen 9 & EPYC Bare Metal",
-  "eBPF / XDP DDoS Scrubbing",
-  "WireGuard Mesh Tunnels",
-  "Railpack Git-to-Edge PaaS",
-  "DPDP 2023 India Compliance",
-  "Zero-Login AES-256 Drop",
-  "1:1 INR SparrowX Coins",
-];
+const SECURITY_HOPS = [
+  {
+    hop: "Edge WAF & XDP",
+    endpoint: "sec.sparrowx.net",
+    latency: "0.4 ms",
+    checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
+    note: "request scrubbed in 0.4ms",
+    detail: "Kernel-level XDP drops malformed SYN/UDP floods before packets reach user-space sockets.",
+  },
+  {
+    hop: "WireGuard Mesh",
+    endpoint: "wg0://edge-core:51820",
+    latency: "1.1 ms",
+    checks: ["Curve25519 key", "HMAC-SHA256 SSO", "origin cloaked"],
+    note: "encrypted frame accepted",
+    detail: "Mutual WireGuard Curve25519 tunnel keeps origin server IPs completely hidden from public scanners.",
+  },
+  {
+    hop: "Isolated Runtime",
+    endpoint: "tenant-prod-01",
+    latency: "2.3 ms",
+    checks: ["unprivileged uid", "read-only rootfs", "no-new-privileges"],
+    note: "200 OK · isolated execution",
+    detail: "Strict Linux cgroups v2 and read-only container roots keep every customer workspace sealed.",
+  },
+] as const;
+
+const WORKLOAD_LINKS: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], { targetId: string; url: string; cta: string }> = {
+  paas: { targetId: "deploy", url: "https://deploy.sparrowx.net", cta: "Open Deploy PaaS" },
+  db: { targetId: "db", url: "https://db.sparrowx.net", cta: "Open Cloud DB" },
+  game: { targetId: "game", url: "https://sparrowx.net/game", cta: "Open Game Hosting" },
+  agents: { targetId: "agents", url: "https://agents.sparrowx.net", cta: "Open AI Agents" },
+};
+
+const ZONE_MATRIX_NODES = [
+  { name: "Singapore · SIN", latency: "18ms", status: "Active · APAC Hub" },
+  { name: "Sydney · SYD", latency: "22ms", status: "Active · Oceania Hub" },
+  { name: "Mumbai · BOM", latency: "8ms", status: "Active · India West" },
+  { name: "Chennai · MAA", latency: "4ms", status: "Active · India South" },
+] as const;
 
 // -----------------------------------------------------------------------------
 // Workspace Sign In Modal (Passwordless Google & GitHub Master SSO)
@@ -444,13 +478,74 @@ export function SparrowxMasterLanding({
 
   const [motionPaused, setMotionPaused] = useState(false);
   const [ambientChapter, setAmbientChapter] = useState<string>("hero");
+  const [selectedSecurityHop, setSelectedSecurityHop] = useState<number>(0);
+  const [replayingTrace, setReplayingTrace] = useState<boolean>(false);
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
+  const [deploySimStep, setDeploySimStep] = useState<number>(3);
+  const [extraWorkloadLog, setExtraWorkloadLog] = useState<Record<string, string>>({});
+  const [hoveredZoneIdx, setHoveredZoneIdx] = useState<number | null>(null);
+
   const landingRootRef = useRef<HTMLDivElement | null>(null);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
   const scrollProgressRef = useRef<HTMLDivElement | null>(null);
   const platformsNavRef = useRef<HTMLDivElement | null>(null);
   const codeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const workloadTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const onUserAuthenticatedRef = useRef(onUserAuthenticated);
   onUserAuthenticatedRef.current = onUserAuthenticated;
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${(e.clientX - rect.left).toFixed(0)}px`);
+    e.currentTarget.style.setProperty("--my", `${(e.clientY - rect.top).toFixed(0)}px`);
+  };
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = heroSectionRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--hx", `${(e.clientX - rect.left).toFixed(0)}px`);
+    el.style.setProperty("--hy", `${(e.clientY - rect.top).toFixed(0)}px`);
+  };
+
+  const handleReplaySecurityTrace = () => {
+    if (replayingTrace) return;
+    setReplayingTrace(true);
+    setSelectedSecurityHop(0);
+    setTimeout(() => setSelectedSecurityHop(1), 420);
+    setTimeout(() => setSelectedSecurityHop(2), 860);
+    setTimeout(() => setReplayingTrace(false), 1400);
+  };
+
+  const handleCopyCodeSnippet = async (snippetId: string) => {
+    const found = CODE_SNIPPETS.find((s) => s.id === snippetId);
+    if (!found || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(found.lines.map((l) => l.code).join("\n"));
+      setCopiedCodeId(snippetId);
+      setTimeout(() => setCopiedCodeId((prev) => (prev === snippetId ? null : prev)), 1800);
+    } catch {
+      // Clipboard blocked in non-secure context
+    }
+  };
+
+  const handleRunDeploySim = () => {
+    setDeploySimStep(0);
+    setTimeout(() => setDeploySimStep(1), 450);
+    setTimeout(() => setDeploySimStep(2), 950);
+    setTimeout(() => setDeploySimStep(3), 1500);
+  };
+
+  const handleEmitWorkloadEvent = (workloadId: (typeof WORKLOAD_CONSOLES)[number]["id"]) => {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const eventByTab: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], string> = {
+      paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (5ms)`,
+      db: `[${ts}] Snapshot verified · pgvector index hit 99.8%`,
+      game: `[${ts}] Tick health 20.0 TPS · Singapore & Sydney relay clean`,
+      agents: `[${ts}] Guardrail passed (0.00 risk) · trace streamed`,
+    };
+    setExtraWorkloadLog((prev) => ({ ...prev, [workloadId]: eventByTab[workloadId] }));
+  };
 
   // Surface OAuth callback/configuration errors (?auth_error=...) inside the Sign In modal
   useEffect(() => {
@@ -601,11 +696,16 @@ export function SparrowxMasterLanding({
   // Progressive fallback for browsers lacking CSS Scroll-Driven Animations
   // (modern-web-guidance `scroll-progress-indicator` & `scroll-entry-exit-effects`)
   useEffect(() => {
-    if (typeof window === "undefined" || typeof CSS === "undefined") return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof window === "undefined") return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hasCssSupports =
+      typeof CSS !== "undefined" && typeof CSS.supports === "function";
 
     // 1. Scroll progress indicator fallback (only when native `animation-timeline: scroll()` is unsupported)
-    const supportsScrollTimeline = CSS.supports("animation-timeline", "scroll()");
+    const supportsScrollTimeline =
+      hasCssSupports && CSS.supports("animation-timeline", "scroll()");
     let cleanupScrollProgress: (() => void) | undefined;
     if (!supportsScrollTimeline && !reduced && scrollProgressRef.current) {
       const bar = scrollProgressRef.current;
@@ -620,7 +720,8 @@ export function SparrowxMasterLanding({
     }
 
     // 2. Entry reveal fallback (only when native `view()` + `animation-range: entry` is unsupported)
-    const supportsViewTimeline = CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
+    const supportsViewTimeline =
+      hasCssSupports && CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
     let cleanupRevealObserver: (() => void) | undefined;
     const root = landingRootRef.current;
     if (root) {
@@ -1150,78 +1251,128 @@ export function SparrowxMasterLanding({
 
       <main className="flex-1 relative z-10">
         {/* ===================================================================
-            2. CENTERED ARCHITECTURAL HERO + HALFTONE HORIZON ARC + PARALLAX
+            2. FULL-VIEWPORT WARM WELCOMING HERO + TELEPORT PORTAL SCROLL
            =================================================================== */}
         <section
+          ref={heroSectionRef}
           id="status"
-          className="spx-hero-parallax-wrap relative border-b border-white/[0.08] bg-[#06070A]/76 overflow-hidden"
+          onPointerMove={handleHeroPointerMove}
+          className="spx-hero-parallax-wrap relative bg-[#06070A]/78 overflow-hidden"
         >
-          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-20 sm:pt-28 pb-36 sm:pb-48 px-4 sm:px-8">
-            {/* Subtle Dot-Matrix Sparrow Silhouette Backdrop (Scroll Parallax Layer 1) */}
-            <DotMatrixSparrowBackdrop className="spx-hero-parallax-sparrow absolute inset-x-0 top-6 mx-auto w-full max-w-[680px] h-[360px] opacity-90" />
+          {/* Warm Welcoming Pointer-Reactive Ambient Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-85 transition-opacity duration-300"
+            style={{
+              background:
+                "radial-gradient(640px circle at var(--hx, 50%) var(--hy, 38%), rgba(245, 158, 11, 0.12), rgba(91, 135, 255, 0.08) 42%, transparent 72%)",
+            }}
+          />
 
-            {/* Centered Editorial Hero Copy */}
-            <div className="relative z-10 max-w-3xl mx-auto text-center space-y-6">
-              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[68px] font-bold tracking-[-0.035em] leading-[1.03] text-balance">
-                <span className="block text-white">Build sovereign</span>
-                <span className="block text-[#5B87FF]">with SparrowX.</span>
+          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative min-h-[calc(100dvh-56px)] flex flex-col justify-between pt-14 sm:pt-20 pb-8 px-4 sm:px-8">
+            {/* Warm Sunrise-Amber + Sapphire Breathing Aura behind Soaring Sparrow */}
+            <div
+              aria-hidden="true"
+              className="spx-warm-aura pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 w-[min(780px,92vw)] h-[360px] rounded-full blur-[90px]"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, rgba(245, 158, 11, 0.16) 0%, rgba(91, 135, 255, 0.18) 46%, transparent 74%)",
+              }}
+            />
+
+            {/* Subtle Dot-Matrix Sparrow Silhouette Backdrop (Scroll Parallax Layer 1) */}
+            <DotMatrixSparrowBackdrop className="spx-hero-parallax-sparrow absolute inset-x-0 top-12 sm:top-16 mx-auto w-full max-w-[700px] h-[380px] opacity-95" />
+
+            {/* Top Spacer for Vertical Balance */}
+            <div className="hidden sm:block h-4" aria-hidden="true" />
+
+            {/* Centered Warm Welcoming Hero Content (Teleport Exit Warp Layer) */}
+            <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-6 my-auto py-8">
+              <div className="spx-hero-stagger-0 flex justify-center">
+                <span className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-amber-400/25 bg-gradient-to-r from-amber-500/[0.12] via-[#0B0E17]/90 to-[#5B87FF]/[0.14] px-4 py-1.5 text-[11px] sm:text-xs font-medium text-amber-100/95 shadow-[0_0_28px_rgba(245,158,11,0.14)] backdrop-blur-md">
+                  <Sparkles className="size-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>Welcome to SparrowX</span>
+                  <span className="text-white/25">·</span>
+                  <span className="font-mono text-[11px] text-sky-200/90">
+                    Singapore &amp; Sydney APAC · Built with Care in India
+                  </span>
+                </span>
+              </div>
+
+              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[74px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
+                <span className="block text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)]">
+                  Build sovereign
+                </span>
+                <span className="block bg-gradient-to-r from-[#FDE68A] via-[#A5C0FF] to-[#5B87FF] bg-clip-text text-transparent">
+                  with SparrowX.
+                </span>
               </h1>
 
-              <p className="spx-hero-stagger-2 text-sm sm:text-base text-zinc-400 max-w-xl mx-auto leading-relaxed">
-                Bare-metal Ryzen compute, managed PostgreSQL with pgvector, Git-to-Edge PaaS,
-                autonomous XDP defense, and agentic AI—unified under one Indian developer cloud.
+              <p className="spx-hero-stagger-2 text-sm sm:text-[17px] text-zinc-300/95 max-w-xl mx-auto leading-relaxed">
+                A warm, honest developer cloud uniting KVM compute, managed PostgreSQL,
+                Git-to-Edge PaaS, autonomous XDP defense, and game infrastructure—powered by open
+                software you already trust.
               </p>
 
-              <div className="spx-hero-stagger-3 pt-2 flex flex-wrap items-center justify-center gap-3">
+              <div className="spx-hero-stagger-3 pt-2 flex flex-wrap items-center justify-center gap-3.5">
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
-                  className="px-5 py-2.5 rounded-md bg-[#F4F4F5] hover:bg-white text-[#06070A] font-semibold text-[13px] transition-colors inline-flex items-center gap-2 cursor-pointer"
+                  className="group px-6 py-3 rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.45)] inline-flex items-center gap-2 cursor-pointer"
                 >
                   <span>{sessionUser ? "Open Console" : "Launch Console"}</span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                  <ArrowRight
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </button>
                 <a
                   href="#products"
-                  className="px-5 py-2.5 rounded-md border border-white/[0.14] bg-[#0B0D14]/90 hover:bg-[#131723] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] transition-colors inline-flex items-center gap-2"
+                  className="px-6 py-3 rounded-xl border border-white/[0.16] bg-[#0B0E17]/85 hover:bg-[#131828] hover:border-amber-300/40 text-zinc-100 hover:text-white font-semibold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 inline-flex items-center gap-2 backdrop-blur-md"
                 >
                   <span>Explore 12 Platforms</span>
                 </a>
               </div>
             </div>
 
-            {/* Signature Glowing Blue Halftone Planetary Horizon Arc (Scroll Parallax Layer 2) */}
-            <HalftoneHorizonArc className="spx-hero-parallax-horizon absolute inset-x-0 bottom-0 h-[150px] sm:h-[205px]" />
+            {/* Bottom Teleport Scroll Cue hovering over the Warm-Sapphire Planetary Horizon */}
+            <div className="relative z-20 flex flex-col items-center pb-2 sm:pb-4">
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById("software-stack")?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="group inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-[#080B14]/82 hover:border-amber-300/45 hover:bg-[#111626] px-4 py-1.5 font-mono text-[11px] text-zinc-300 hover:text-white backdrop-blur-md transition-all cursor-pointer shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+              >
+                <span className="size-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]" aria-hidden="true" />
+                <span>Scroll to teleport</span>
+                <ArrowDown
+                  className="size-3.5 text-sky-300 spx-scroll-cue transition-transform group-hover:translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {/* Signature Warm-Sapphire Halftone Planetary Horizon Portal (Scroll Parallax Layer 2) */}
+            <HalftoneHorizonArc
+              warm
+              className="spx-hero-parallax-horizon absolute inset-x-0 bottom-0 h-[165px] sm:h-[225px]"
+            />
+
+            {/* Converging Teleport Portal Aperture Seam across Bottom Edge */}
+            <div
+              aria-hidden="true"
+              className="spx-teleport-portal-ring pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2px] bg-gradient-to-r from-transparent via-amber-300/80 via-50% to-transparent shadow-[0_0_24px_rgba(91,135,255,0.9)]"
+            />
           </div>
         </section>
 
         {/* ===================================================================
-            3. CRISP 1PX ARCHITECTURAL INFRASTRUCTURE CAPABILITIES STRIP
+            3. OFFICIAL RUNNING SOFTWARE & SILICON LOGO MARQUEE
            =================================================================== */}
-        <section
-          aria-label="Core Platform Foundations"
-          className="relative overflow-hidden border-b border-white/[0.08] bg-[#06070A]/86"
-        >
-          {/* Traveling Sovereign Edge Light Pulse along top 1px hairline */}
-          <div
-            aria-hidden="true"
-            className="spx-strip-beam pointer-events-none absolute top-0 left-0 h-px w-64 bg-gradient-to-r from-transparent via-[#5B87FF] to-transparent"
-          />
-          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] px-4 sm:px-6 py-4">
-            <div className="flex flex-wrap items-center justify-center lg:justify-between gap-x-6 gap-y-2.5 text-[11px] font-mono text-zinc-500">
-              {INFRA_STACK_LABELS.map((item, idx) => (
-                <span key={item} className="inline-flex items-center gap-2 text-zinc-400">
-                  <span
-                    className="size-1 rounded-full bg-[#5B87FF]/80 spx-dot-breathe"
-                    style={{ animationDelay: `${idx * 0.45}s` }}
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
+        <div id="software-stack" className="scroll-mt-14">
+          <SoftwareStackMarquee paused={motionPaused} />
+        </div>
 
         {/* ===================================================================
             4. STICKY LEFT-RAIL 5-CHAPTER ENGINEERING DEEP-DIVE
@@ -1342,9 +1493,13 @@ export function SparrowxMasterLanding({
                 <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#07090D]/90 p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
                   <DotMatrixWash tone="emerald" variant="radial" className="absolute inset-0" />
 
-                  {/* Multi-Hop Security Verification Trace Card */}
-                  <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[540px] rounded-xl border border-white/[0.12] bg-[#070A0F]/95 shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden font-mono">
-                    {/* Top command bar */}
+                  {/* Interactive Multi-Hop Security Verification Trace Card */}
+                  <div
+                    onPointerMove={handleCardPointerMove}
+                    style={{ "--spot-color": "rgba(16, 185, 129, 0.14)" } as React.CSSProperties}
+                    className="spx-reactive-card spx-scroll-reveal-visual relative z-10 w-full max-w-[540px] rounded-xl border border-white/[0.12] bg-[#070A0F]/95 shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden font-mono"
+                  >
+                    {/* Top command bar with interactive Replay Trace trigger */}
                     <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">
@@ -1352,66 +1507,84 @@ export function SparrowxMasterLanding({
                         </span>
                         <span className="text-zinc-200 truncate">POST /api/v1/deploy</span>
                       </div>
-                      <span className="text-zinc-500 shrink-0">bom-edge-01 · mTLS</span>
+                      <button
+                        type="button"
+                        onClick={handleReplaySecurityTrace}
+                        disabled={replayingTrace}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                      >
+                        <RefreshCw
+                          className={`size-2.5 ${replayingTrace ? "animate-spin" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span>{replayingTrace ? "Tracing..." : "Replay Trace"}</span>
+                      </button>
                     </div>
 
-                    {/* Vertical Hop Timeline */}
-                    <div className="p-5 space-y-5">
-                      {[
-                        {
-                          hop: "Edge WAF & XDP",
-                          endpoint: "sec.sparrowx.net",
-                          checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
-                          note: "request scrubbed in 0.4ms",
-                        },
-                        {
-                          hop: "WireGuard Mesh",
-                          endpoint: "wg0://bom-core:51820",
-                          checks: ["Curve25519 key", "HMAC-SHA256 SSO", "origin cloaked"],
-                          note: "encrypted frame accepted",
-                        },
-                        {
-                          hop: "Isolated Runtime",
-                          endpoint: "tenant-prod-01",
-                          checks: ["unprivileged uid", "read-only rootfs", "no-new-privileges"],
-                          note: "200 OK · isolated execution",
-                        },
-                      ].map((step, idx, arr) => (
-                        <div key={step.hop} className="relative pl-6">
-                          {idx < arr.length - 1 && (
+                    {/* Interactive Clickable Vertical Hop Timeline */}
+                    <div className="p-5 space-y-4">
+                      {SECURITY_HOPS.map((step, idx, arr) => {
+                        const active = selectedSecurityHop === idx;
+                        return (
+                          <button
+                            key={step.hop}
+                            type="button"
+                            onClick={() => setSelectedSecurityHop(idx)}
+                            className={`relative block w-full text-left pl-6 pr-3 py-2 rounded-lg border transition-all cursor-pointer ${
+                              active
+                                ? "border-emerald-400/35 bg-emerald-500/[0.08]"
+                                : "border-transparent hover:border-white/[0.08] hover:bg-white/[0.02]"
+                            }`}
+                          >
+                            {idx < arr.length - 1 && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-[10px] top-6 bottom-[-18px] w-px bg-emerald-500/35 overflow-hidden"
+                              >
+                                <span
+                                  className="spx-hop-signal block w-full h-5 bg-gradient-to-b from-transparent via-emerald-300 to-transparent"
+                                  style={{ animationDelay: `${idx * 1.1}s` }}
+                                />
+                              </span>
+                            )}
                             <span
                               aria-hidden="true"
-                              className="absolute left-[4px] top-3 bottom-[-22px] w-px bg-emerald-500/35 overflow-hidden"
-                            >
-                              <span
-                                className="spx-hop-signal block w-full h-5 bg-gradient-to-b from-transparent via-emerald-300 to-transparent"
-                                style={{ animationDelay: `${idx * 1.1}s` }}
-                              />
-                            </span>
-                          )}
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-0 top-1.5 size-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.75)] spx-dot-breathe"
-                            style={{ animationDelay: `${idx * 0.9}s` }}
-                          />
-                          <div className="flex flex-wrap items-baseline gap-2 text-xs">
-                            <span className="text-white font-semibold">{step.hop}</span>
-                            <span className="text-zinc-500 text-[11px]">{step.endpoint}</span>
-                          </div>
-                          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-                            {step.checks.map((chk) => (
-                              <span
-                                key={chk}
-                                className="inline-flex items-center gap-1 rounded bg-white/[0.03] border border-white/[0.07] px-1.5 py-0.5 text-zinc-300"
-                              >
-                                <Check className="size-2.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                                <span>{chk}</span>
+                              className={`absolute left-[6px] top-3.5 size-2.5 rounded-full transition-transform ${
+                                active
+                                  ? "bg-emerald-300 scale-125 shadow-[0_0_12px_rgba(52,211,153,0.95)]"
+                                  : "bg-emerald-500/70 spx-dot-breathe"
+                              }`}
+                              style={{ animationDelay: `${idx * 0.9}s` }}
+                            />
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="text-white font-semibold">{step.hop}</span>
+                                <span className="text-zinc-500 text-[11px]">{step.endpoint}</span>
+                              </div>
+                              <span className="text-[10px] text-emerald-300 tabular-nums">
+                                {step.latency}
                               </span>
-                            ))}
-                          </div>
-                          <div className="mt-1.5 text-[10px] text-emerald-400/90">{step.note}</div>
-                        </div>
-                      ))}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                              {step.checks.map((chk) => (
+                                <span
+                                  key={chk}
+                                  className="inline-flex items-center gap-1 rounded bg-white/[0.03] border border-white/[0.07] px-1.5 py-0.5 text-zinc-300"
+                                >
+                                  <Check className="size-2.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                  <span>{chk}</span>
+                                </span>
+                              ))}
+                            </div>
+                            <div className="mt-1.5 text-[10px] text-emerald-400/90">{step.note}</div>
+                            {active && (
+                              <p className="mt-2 pt-2 border-t border-emerald-400/15 font-sans text-[11px] text-zinc-300 leading-relaxed">
+                                {step.detail}
+                              </p>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {/* Signed Token Claim Footer */}
@@ -1553,9 +1726,28 @@ export function SparrowxMasterLanding({
                             );
                           })}
                         </div>
-                        <span className="hidden sm:inline text-[10px] font-mono text-zinc-600 truncate">
-                          {CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.pathHint}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="hidden sm:inline text-[10px] font-mono text-zinc-600 truncate">
+                            {CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.pathHint}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCodeSnippet(activeCodeTab)}
+                            className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                          >
+                            {copiedCodeId === activeCodeTab ? (
+                              <>
+                                <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                                <span className="text-emerald-300">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="size-3" aria-hidden="true" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
 
                       {/* Tab Panels (no padding/borders on role=tabpanel element itself) */}
@@ -1587,15 +1779,28 @@ export function SparrowxMasterLanding({
                       </div>
                     </div>
 
-                    {/* CLI Deploy Output Card */}
-                    <div className="rounded-xl border border-white/[0.1] bg-[#06080E]/95 p-4 font-mono text-[11px] space-y-2.5 shadow-lg">
-                      <div className="flex items-center gap-2 text-zinc-300">
-                        <span className="text-[#5B87FF] font-bold">$</span>
-                        <span>npx sparrowx deploy --region bom-in --attach-db</span>
-                        <span
-                          aria-hidden="true"
-                          className="spx-cursor-blink inline-block w-1.5 h-3.5 bg-[#5B87FF] rounded-[1px]"
-                        />
+                    {/* Interactive CLI Deploy Output Card */}
+                    <div
+                      onPointerMove={handleCardPointerMove}
+                      className="spx-reactive-card rounded-xl border border-white/[0.1] bg-[#06080E]/95 p-4 font-mono text-[11px] space-y-2.5 shadow-lg"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-zinc-300">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[#5B87FF] font-bold">$</span>
+                          <span className="truncate">npx sparrowx deploy --region sg-sin --attach-db</span>
+                          <span
+                            aria-hidden="true"
+                            className="spx-cursor-blink inline-block w-1.5 h-3.5 bg-[#5B87FF] rounded-[1px] shrink-0"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRunDeploySim}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#5B87FF]/40 bg-[#5B87FF]/12 hover:bg-[#5B87FF]/25 px-2 py-0.5 text-[10px] font-semibold text-[#93B4FF] hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Play className="size-2.5" aria-hidden="true" />
+                          <span>{deploySimStep < 3 ? "Deploying..." : "Run Deploy"}</span>
+                        </button>
                       </div>
                       <div className="overflow-x-auto text-[10px] sm:text-[11px] text-zinc-400 border-t border-white/[0.07] pt-2.5">
                         <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 text-zinc-500 pb-1">
@@ -1606,12 +1811,16 @@ export function SparrowxMasterLanding({
                         <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
                           <span>checkout-edge</span>
                           <span className="text-zinc-400 truncate">checkout.deploy.sparrowx.net</span>
-                          <span className="text-right text-emerald-400">live</span>
+                          <span className={`text-right ${deploySimStep >= 2 ? "text-emerald-400" : "text-amber-300"}`}>
+                            {deploySimStep === 0 ? "building" : deploySimStep === 1 ? "warming" : "live"}
+                          </span>
                         </div>
                         <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
-                          <span>pg16-mumbai</span>
+                          <span>pg16-apac</span>
                           <span className="text-zinc-400 truncate">db.sparrowx.net:5432</span>
-                          <span className="text-right text-emerald-400">pooled</span>
+                          <span className={`text-right ${deploySimStep >= 3 ? "text-emerald-400" : "text-sky-300"}`}>
+                            {deploySimStep >= 3 ? "pooled" : "binding"}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1701,6 +1910,31 @@ export function SparrowxMasterLanding({
                                       <span className="text-zinc-200">{line.slice(10)}</span>
                                     </div>
                                   ))}
+                                  {extraWorkloadLog[item.id] && (
+                                    <div className="whitespace-nowrap text-emerald-300 pt-1 border-t border-emerald-400/15">
+                                      {extraWorkloadLog[item.id]}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="px-4 py-2.5 border-t border-white/[0.08] bg-[#05070B] flex items-center justify-between gap-2 text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEmitWorkloadEvent(item.id)}
+                                    className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-amber-300 transition-colors cursor-pointer"
+                                  >
+                                    <Sparkles className="size-3 text-amber-400" aria-hidden="true" />
+                                    <span>Stream Live Event</span>
+                                  </button>
+                                  <a
+                                    href={resolveServiceHref(
+                                      WORKLOAD_LINKS[item.id].targetId,
+                                      WORKLOAD_LINKS[item.id].url,
+                                    )}
+                                    className="inline-flex items-center gap-1 text-amber-300 hover:text-white font-semibold transition-colors"
+                                  >
+                                    <span>{WORKLOAD_LINKS[item.id].cta}</span>
+                                    <ArrowUpRight className="size-3" aria-hidden="true" />
+                                  </a>
                                 </div>
                               </div>
                             </div>
@@ -1780,32 +2014,47 @@ export function SparrowxMasterLanding({
                   <DotMatrixWash tone="rose" variant="diagonal" className="absolute inset-0" />
 
                   <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[560px] mx-auto space-y-4 font-mono">
-                    {/* Sovereign Core Status Card */}
-                    <div className="rounded-xl border border-white/[0.12] bg-[#090B11]/92 p-5 space-y-4">
+                    {/* Interactive Sovereign Core Status Card */}
+                    <div
+                      onPointerMove={handleCardPointerMove}
+                      style={{ "--spot-color": "rgba(244, 63, 94, 0.14)" } as React.CSSProperties}
+                      className="spx-reactive-card rounded-xl border border-white/[0.12] bg-[#090B11]/92 p-5 space-y-4"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-zinc-200">
                           sparrowx/cloud-core <span className="text-zinc-600">·</span>{" "}
-                          <span className="text-rose-300">production-bom</span>
+                          <span className="text-rose-300">
+                            {hoveredZoneIdx !== null
+                              ? ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.name
+                              : "apac-global-mesh"}
+                          </span>
                         </span>
-                        <span className="text-zinc-500 text-[11px] tabular-nums">
-                          99.99% edge SLA
+                        <span className="text-zinc-400 text-[11px] tabular-nums">
+                          {hoveredZoneIdx !== null
+                            ? `${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.latency} · ${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.status}`
+                            : "Hover cells to inspect nodes"}
                         </span>
                       </div>
 
-                      {/* Architectural dotted activity pulse bar */}
-                      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2" aria-hidden="true">
+                      {/* Interactive Architectural dotted activity pulse bar */}
+                      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2">
                         {Array.from({ length: 48 }).map((_, idx) => {
                           const intensity = (idx * 17 + 11) % 7;
+                          const isHovered = hoveredZoneIdx === idx;
                           return (
                             <span
                               key={idx}
+                              onMouseEnter={() => setHoveredZoneIdx(idx)}
+                              onMouseLeave={() => setHoveredZoneIdx(null)}
                               style={intensity >= 3 ? { animationDelay: `${(idx % 12) * 0.24}s` } : undefined}
-                              className={`h-2 rounded-[2px] ${
-                                intensity >= 5
-                                  ? "bg-rose-400/85 spx-matrix-cell-wave"
-                                  : intensity >= 3
-                                    ? "bg-rose-500/40 spx-matrix-cell-wave"
-                                    : "bg-white/[0.06]"
+                              className={`h-2.5 rounded-[2px] transition-transform duration-150 cursor-pointer ${
+                                isHovered
+                                  ? "bg-amber-300 scale-y-150 shadow-[0_0_10px_rgba(252,211,77,0.9)]"
+                                  : intensity >= 5
+                                    ? "bg-rose-400/85 spx-matrix-cell-wave"
+                                    : intensity >= 3
+                                      ? "bg-rose-500/40 spx-matrix-cell-wave"
+                                      : "bg-white/[0.06] hover:bg-white/25"
                               }`}
                             />
                           );
@@ -1818,11 +2067,13 @@ export function SparrowxMasterLanding({
                       </div>
                     </div>
 
-                    {/* Two Side-by-Side Spec Cards */}
+                    {/* Two Side-by-Side Reactive Spec Cards */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <a
                         href={resolveServiceHref("file", "https://file.sparrowx.net")}
-                        className="group rounded-xl border border-white/[0.1] hover:border-white/[0.24] bg-[#090B11]/92 p-4 space-y-2.5 transition-colors"
+                        onPointerMove={handleCardPointerMove}
+                        style={{ "--spot-color": "rgba(244, 63, 94, 0.16)" } as React.CSSProperties}
+                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-rose-400/40 bg-[#090B11]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5"
                       >
                         <div className="flex items-center justify-between text-xs text-white font-semibold">
                           <span>file.sparrowx.net</span>
@@ -1838,7 +2089,9 @@ export function SparrowxMasterLanding({
 
                       <a
                         href={resolveServiceHref("password", "https://password.sparrowx.net")}
-                        className="group rounded-xl border border-white/[0.1] hover:border-white/[0.24] bg-[#090B11]/92 p-4 space-y-2.5 transition-colors"
+                        onPointerMove={handleCardPointerMove}
+                        style={{ "--spot-color": "rgba(245, 158, 11, 0.16)" } as React.CSSProperties}
+                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-amber-400/40 bg-[#090B11]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5"
                       >
                         <div className="flex items-center justify-between text-xs text-white font-semibold">
                           <span>password.sparrowx.net</span>
@@ -2010,14 +2263,16 @@ export function SparrowxMasterLanding({
                   })}
                 </div>
 
-                {/* Compact Clickable Platform Grid */}
+                {/* Compact Clickable Pointer-Reactive Platform Grid */}
                 <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 pt-1">
                   {filteredPlatforms.length > 0 ? (
                     filteredPlatforms.map((svc) => (
                       <a
                         key={svc.id}
                         href={getPlatformHref(svc)}
-                        className="group rounded-lg border border-white/[0.09] hover:border-emerald-400/40 bg-[#070A0F]/90 hover:bg-[#0C1118] p-3 flex items-start gap-2.5 transition-colors"
+                        onPointerMove={handleCardPointerMove}
+                        style={{ "--spot-color": "rgba(16, 185, 129, 0.16)" } as React.CSSProperties}
+                        className="spx-reactive-card group rounded-lg border border-white/[0.09] hover:border-emerald-400/45 bg-[#070A0F]/90 hover:bg-[#0C121B] p-3 flex items-start gap-2.5 transition-all duration-200 hover:-translate-y-0.5"
                       >
                         <img
                           src={svc.logo}
@@ -2027,7 +2282,7 @@ export function SparrowxMasterLanding({
                           height={24}
                           loading="lazy"
                           decoding="async"
-                          className="size-6 rounded object-contain shrink-0 border border-white/[0.1] bg-[#05070B] p-0.5 mt-0.5"
+                          className="size-6 rounded object-contain shrink-0 border border-white/[0.1] bg-[#05070B] p-0.5 mt-0.5 transition-transform duration-200 group-hover:scale-110"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
@@ -2035,7 +2290,7 @@ export function SparrowxMasterLanding({
                               {svc.shortName}
                             </span>
                             <ArrowUpRight
-                              className="size-3 text-zinc-600 group-hover:text-emerald-400 shrink-0 transition-colors"
+                              className="size-3 text-zinc-600 group-hover:text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 transition-all"
                               aria-hidden="true"
                             />
                           </div>
@@ -2217,7 +2472,7 @@ export function SparrowxMasterLanding({
               </div>
             </div>
 
-            <HalftoneHorizonArc compact className="absolute inset-x-0 bottom-0 h-[135px] sm:h-[165px]" />
+            <HalftoneHorizonArc warm compact className="absolute inset-x-0 bottom-0 h-[135px] sm:h-[165px]" />
           </div>
         </section>
       </main>

@@ -25,7 +25,7 @@ interface RGB {
 }
 
 const CHAPTER_RGB: Record<string, RGB> = {
-  "hero": { r: 91, g: 135, b: 255 }, // Sapphire #5B87FF
+  "hero": { r: 245, g: 158, b: 11 }, // Warm Welcome Amber-Gold blending into Sapphire
   "chapter-isolation": { r: 139, g: 92, b: 246 }, // Violet #8B5CF6
   "chapter-security": { r: 16, g: 185, b: 129 }, // Emerald #10B981
   "chapter-deploy": { r: 91, g: 135, b: 255 }, // Sapphire #5B87FF
@@ -41,12 +41,12 @@ const SIDE_TELEMETRY_NODES: ReadonlyArray<{
   sub: string;
   dot: string;
 }> = [
-  { side: "left", yFrac: 0.22, parallax: 0.08, tag: "RYZEN 9950X", sub: "bom-rack-04", dot: "#5B87FF" },
-  { side: "right", yFrac: 0.28, parallax: 0.11, tag: "XDP · 0.4ms", sub: "ebpf-scrub", dot: "#10B981" },
-  { side: "left", yFrac: 0.56, parallax: 0.14, tag: "PG16 · pgvector", sub: "db.sparrowx", dot: "#8B5CF6" },
-  { side: "right", yFrac: 0.62, parallax: 0.09, tag: "WG0 · mTLS", sub: "netsec-mesh", dot: "#5B87FF" },
-  { side: "left", yFrac: 0.84, parallax: 0.12, tag: "COINS · 1:1 ₹1", sub: "0% upi", dot: "#818CF8" },
-  { side: "right", yFrac: 0.86, parallax: 0.15, tag: "RAILPACK PAAS", sub: "deploy.edge", dot: "#F59E0B" },
+  { side: "left", yFrac: 0.22, parallax: 0.08, tag: "PROXMOX KVM", sub: "linux-cgroups", dot: "#E57000" },
+  { side: "right", yFrac: 0.28, parallax: 0.11, tag: "XDP · eBPF", sub: "kernel-filter", dot: "#10B981" },
+  { side: "left", yFrac: 0.56, parallax: 0.14, tag: "RYZEN 9950X", sub: "5.7ghz-ddr5", dot: "#ED1C24" },
+  { side: "right", yFrac: 0.62, parallax: 0.09, tag: "WG0 · mTLS", sub: "wireguard-mesh", dot: "#5B87FF" },
+  { side: "left", yFrac: 0.84, parallax: 0.12, tag: "XEON GOLD", sub: "ecc-compute", dot: "#38BDF8" },
+  { side: "right", yFrac: 0.86, parallax: 0.15, tag: "DOCKER · OCI", sub: "nginx-edge", dot: "#F59E0B" },
 ];
 
 interface DataPacket {
@@ -200,10 +200,11 @@ export function SparrowxAmbientBackdrop({
         }
       }
 
-      // 3. Orthogonal Sovereign Edge Data Packets traveling along grid tracks
+      // 3. Orthogonal Sovereign Edge Data Packets + Scroll-Velocity Teleport Warp Streaks
       const cols = Math.max(8, Math.ceil(width / GRID_STEP));
       const rows = Math.max(8, Math.ceil(height / GRID_STEP));
-      const speedBoost = 1 + Math.min(2.4, Math.abs(scrollVelocity) * 0.12);
+      const warpIntensity = Math.min(1, Math.abs(scrollVelocity) / 22);
+      const speedBoost = 1 + Math.min(4.2, Math.abs(scrollVelocity) * 0.22);
 
       for (let i = 0; i < packets.length; i++) {
         const p = packets[i]!;
@@ -214,21 +215,23 @@ export function SparrowxAmbientBackdrop({
         const pr = Math.round(cr * (1 - p.tintMix) + 91 * p.tintMix);
         const pg = Math.round(cg * (1 - p.tintMix) + 135 * p.tintMix);
         const pb = Math.round(cb * (1 - p.tintMix) + 255 * p.tintMix);
+        const dynamicLen = p.axis === "v" ? p.length * (1 + warpIntensity * 1.9) : p.length;
+        const dynamicAlpha = Math.min(0.85, p.alpha + warpIntensity * 0.25);
 
         if (p.axis === "h") {
-          if (p.pos > width + p.length) {
-            p.pos = -p.length;
+          if (p.pos > width + dynamicLen) {
+            p.pos = -dynamicLen;
             p.track = (p.track + 3) % rows;
-          } else if (p.pos < -p.length) {
-            p.pos = width + p.length;
+          } else if (p.pos < -dynamicLen) {
+            p.pos = width + dynamicLen;
             p.track = (p.track + 5) % rows;
           }
           const y = ((p.track * GRID_STEP + gridOffsetY) % height + height) % height;
           const x0 = p.pos;
-          const x1 = p.pos - p.dir * p.length;
+          const x1 = p.pos - p.dir * dynamicLen;
           const g = ctx.createLinearGradient(x0, y, x1, y);
-          g.addColorStop(0, `rgba(${pr}, ${pg}, ${pb}, ${(p.alpha * 1.45).toFixed(3)})`);
-          g.addColorStop(0.35, `rgba(${pr}, ${pg}, ${pb}, ${p.alpha.toFixed(3)})`);
+          g.addColorStop(0, `rgba(${pr}, ${pg}, ${pb}, ${(dynamicAlpha * 1.45).toFixed(3)})`);
+          g.addColorStop(0.35, `rgba(${pr}, ${pg}, ${pb}, ${dynamicAlpha.toFixed(3)})`);
           g.addColorStop(1, `rgba(${pr}, ${pg}, ${pb}, 0)`);
           ctx.strokeStyle = g;
           ctx.lineWidth = 1.25;
@@ -237,36 +240,35 @@ export function SparrowxAmbientBackdrop({
           ctx.lineTo(x1, y);
           ctx.stroke();
 
-          // Bright leading packet head dot
-          ctx.fillStyle = `rgba(219, 234, 254, ${(p.alpha * 1.8).toFixed(3)})`;
+          ctx.fillStyle = `rgba(219, 234, 254, ${(dynamicAlpha * 1.8).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(x0, y, 1.6, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          if (p.pos > height + p.length) {
-            p.pos = -p.length;
+          if (p.pos > height + dynamicLen) {
+            p.pos = -dynamicLen;
             p.track = (p.track + 4) % cols;
-          } else if (p.pos < -p.length) {
-            p.pos = height + p.length;
+          } else if (p.pos < -dynamicLen) {
+            p.pos = height + dynamicLen;
             p.track = (p.track + 7) % cols;
           }
           const x = p.track * GRID_STEP + GRID_STEP * 0.5;
           const y0 = p.pos;
-          const y1 = p.pos - p.dir * p.length;
+          const y1 = p.pos - p.dir * dynamicLen;
           const g = ctx.createLinearGradient(x, y0, x, y1);
-          g.addColorStop(0, `rgba(${pr}, ${pg}, ${pb}, ${(p.alpha * 1.45).toFixed(3)})`);
-          g.addColorStop(0.35, `rgba(${pr}, ${pg}, ${pb}, ${p.alpha.toFixed(3)})`);
+          g.addColorStop(0, `rgba(${pr}, ${pg}, ${pb}, ${(dynamicAlpha * 1.65).toFixed(3)})`);
+          g.addColorStop(0.35, `rgba(${pr}, ${pg}, ${pb}, ${dynamicAlpha.toFixed(3)})`);
           g.addColorStop(1, `rgba(${pr}, ${pg}, ${pb}, 0)`);
           ctx.strokeStyle = g;
-          ctx.lineWidth = 1.25;
+          ctx.lineWidth = 1.25 + warpIntensity * 0.9;
           ctx.beginPath();
           ctx.moveTo(x, y0);
           ctx.lineTo(x, y1);
           ctx.stroke();
 
-          ctx.fillStyle = `rgba(219, 234, 254, ${(p.alpha * 1.8).toFixed(3)})`;
+          ctx.fillStyle = `rgba(254, 243, 199, ${(dynamicAlpha * 1.9).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(x, y0, 1.6, 0, Math.PI * 2);
+          ctx.arc(x, y0, 1.6 + warpIntensity * 0.8, 0, Math.PI * 2);
           ctx.fill();
         }
       }
