@@ -1284,8 +1284,8 @@ export function SparrowxMasterLanding({
             <div className="hidden sm:block h-4" aria-hidden="true" />
 
             {/* Centered Warm Welcoming Hero Content (Teleport Exit Warp Layer) */}
-            <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-6 my-auto py-8">
-              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[74px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
+            <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-8 my-auto py-8">
+              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[78px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
                 <span className="block text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)]">
                   Build your projects
                 </span>
@@ -1294,13 +1294,7 @@ export function SparrowxMasterLanding({
                 </span>
               </h1>
 
-              <p className="spx-hero-stagger-2 text-sm sm:text-[17px] text-zinc-300/95 max-w-xl mx-auto leading-relaxed">
-                A warm, honest developer cloud uniting KVM compute, managed PostgreSQL,
-                Git-to-Edge PaaS, autonomous XDP defense, and game infrastructure—powered by open
-                software you already trust.
-              </p>
-
-              <div className="spx-hero-stagger-3 pt-2 flex flex-wrap items-center justify-center gap-3.5">
+              <div className="spx-hero-stagger-2 flex flex-wrap items-center justify-center gap-3.5">
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}

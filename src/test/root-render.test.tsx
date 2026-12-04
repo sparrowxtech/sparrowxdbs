@@ -190,10 +190,11 @@ describe("Test Full Index Rendering", () => {
     expect(screen.getAllByText("Intel Xeon").length).toBeGreaterThan(0);
     expect(screen.queryByText(/Zero-Login AES-256 Drop/i)).toBeNull();
 
-    // Hero keeps clean focal hierarchy without extra top/bottom floating pills or pause-motion buttons
+    // Hero keeps clean focal hierarchy without extra pills, explainer paragraphs, or pause-motion buttons
     expect(screen.queryByText(/Welcome to SparrowX/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Scroll to teleport/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Pause motion|Play motion/i })).toBeNull();
+    expect(screen.queryByText(/A warm, honest developer cloud uniting KVM compute/i)).toBeNull();
 
     // Chapter 1: Interactive tenant isolation rack stress-test toggle (starts clamped at quota)
     const releaseBtn = screen.getByRole("button", { name: /Release Stress Test/i });
