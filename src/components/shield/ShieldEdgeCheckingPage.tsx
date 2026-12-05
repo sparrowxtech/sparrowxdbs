@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Lock, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { normalizeShieldDomain } from "@/lib/supabase";
 
 interface ShieldEdgeCheckingPageProps {
@@ -284,31 +284,24 @@ export function ShieldEdgeCheckingPage({
         />
 
         {/* Header with Official SparrowX Shield Logo */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="size-11 rounded-[13px] border border-[#F9103A]/35 bg-gradient-to-br from-[#F9103A]/15 to-[#0F131D] grid place-items-center shrink-0 shadow-[0_0_24px_rgba(249,16,58,0.18)]">
-              <img
-                src="/logos/sparrowx-shield.png"
-                alt="SparrowX Shield"
-                width={30}
-                height={30}
-                className="size-7.5 object-contain"
-              />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="size-11 rounded-[13px] border border-[#F9103A]/35 bg-gradient-to-br from-[#F9103A]/15 to-[#0F131D] grid place-items-center shrink-0 shadow-[0_0_24px_rgba(249,16,58,0.18)]">
+            <img
+              src="/logos/sparrowx-shield.png"
+              alt="SparrowX Shield"
+              width={30}
+              height={30}
+              className="size-7.5 object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-slate-400">
+              SparrowX Shield Edge Verification
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-slate-400">
-                SparrowX Shield Edge Verification
-              </div>
-              <div className="text-base font-mono font-semibold text-white truncate">
-                {cleanDomain}
-              </div>
+            <div className="text-base font-mono font-semibold text-white truncate">
+              {cleanDomain}
             </div>
           </div>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-mono font-semibold text-[#34D399] shrink-0">
-            <Lock className="size-3" aria-hidden="true" />
-            <span>TLS 1.3 · WAF</span>
-          </span>
         </div>
 
         {/* Title & Context */}
@@ -477,15 +470,6 @@ export function ShieldEdgeCheckingPage({
             <span>Visitors now proceed automatically to https://{cleanDomain}</span>
           </div>
         ) : null}
-
-        <div className="pt-3.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
-          <span>
-            Ray ID: <strong className="text-slate-300">{rayId}</strong>
-          </span>
-          <span>
-            Edge POP: <strong className="text-[#34D399]">IN-BOM1 (Mumbai)</strong>
-          </span>
-        </div>
       </main>
 
       {/* SparrowX Shield Marketing & Trust Bar */}

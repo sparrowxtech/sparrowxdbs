@@ -1055,7 +1055,7 @@ function renderEdgeCheckingHtml(params: {
 </style>
 </head>
 <body>
-  <main class="vault">
+  <main class="vault" data-ray="${esc(params.rayId)}">
     <div class="top">
       <div class="brand">
         <div class="emblem">
@@ -1066,10 +1066,6 @@ function renderEdgeCheckingHtml(params: {
           <div class="brand-sub">SparrowX Shield Edge Verification</div>
           <div class="dom">${esc(params.domain)}</div>
         </div>
-      </div>
-      <div class="tls-pill">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>TLS 1.3 · WAF</span>
       </div>
     </div>
 
@@ -1120,11 +1116,6 @@ function renderEdgeCheckingHtml(params: {
     </div>
 
     <button id="retry-btn" class="retry-btn" type="button">Reload security challenge</button>
-
-    <div class="meta">
-      <span>Ray ID: <b>${esc(params.rayId)}</b></span>
-      <span>Edge POP: <b style="color:#34D399">IN-BOM1 (Mumbai)</b></span>
-    </div>
   </main>
 
   <aside class="mkt" aria-label="Powered by SparrowX Shield">

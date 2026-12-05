@@ -204,7 +204,6 @@
       '        <div style="font-size:16px;font-weight:600;color:#FFFFFF;font-family:ui-monospace,monospace;">' + safeDomain + '</div>' +
       '      </div>' +
       '    </div>' +
-      '    <div class="spx-tls">TLS 1.3 · WAF</div>' +
       '  </div>' +
       '  <h1 class="spx-title">Checking if the site connection is secure</h1>' +
       '  <p class="spx-sub"><strong style="color:#E2E8F0;font-family:ui-monospace,monospace;">' + safeDomain + '</strong> uses SparrowX Shield to verify real visitors and block automated bot traffic before proceeding.</p>' +
@@ -227,10 +226,6 @@
       '    </div>' +
       '  </div>' +
       '  <progress class="spx-prog" id="spx-gate-bar" max="100" value="32" aria-label="Edge verification progress"></progress>' +
-      '  <div class="spx-meta">' +
-      '    <span>Ray ID: <strong style="color:#CBD5E1;">' + rayId + '</strong></span>' +
-      '    <span>Edge POP: <strong style="color:#34D399;">IN-BOM1 (Mumbai)</strong></span>' +
-      '  </div>' +
       '</div>' +
       '<aside class="spx-mkt" aria-label="Powered by SparrowX Shield">' +
       '  <div style="display:flex;align-items:center;gap:12px;min-width:0;">' +
