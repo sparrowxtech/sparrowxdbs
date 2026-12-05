@@ -472,9 +472,10 @@ function clearUnifiedSessionCookie(): void {
   const domainAttr = resolveCookieDomainAttribute();
   const secureAttr =
     typeof window !== "undefined" && window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${UNIFIED_SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${domainAttr}${secureAttr}`;
+  const expiry = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = `${UNIFIED_SESSION_COOKIE}=; Path=/; ${expiry}; SameSite=Lax${domainAttr}${secureAttr}`;
   if (domainAttr) {
-    document.cookie = `${UNIFIED_SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secureAttr}`;
+    document.cookie = `${UNIFIED_SESSION_COOKIE}=; Path=/; ${expiry}; SameSite=Lax${secureAttr}`;
   }
 }
 
@@ -551,9 +552,44 @@ export function verifySessionToken(): SessionTokenPayload | null {
   return null;
 }
 
+const AUTH_STORAGE_KEYS_TO_PURGE = [
+  JWT_STORAGE_KEY,
+  "spx_session_token",
+  "sparrowx_auth_user",
+  "sparrowx_vault_session",
+  "spx_master_sso_user",
+] as const;
+
+const AUTH_STORAGE_PREFIXES_TO_PURGE = [
+  "spx_dev_db_conn_",
+  "spx_user_db_api_key_",
+] as const;
+
 export function clearSessionToken(): void {
   if (typeof window !== "undefined") {
-    window.localStorage.removeItem(JWT_STORAGE_KEY);
+    try {
+      for (const key of AUTH_STORAGE_KEYS_TO_PURGE) {
+        window.localStorage.removeItem(key);
+        window.sessionStorage.removeItem(key);
+      }
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && AUTH_STORAGE_PREFIXES_TO_PURGE.some((p) => k.startsWith(p))) {
+          keysToRemove.push(k);
+        }
+      }
+      for (const k of keysToRemove) {
+        window.localStorage.removeItem(k);
+      }
+    } catch {
+      // Ignore restricted storage environments
+    }
     clearUnifiedSessionCookie();
+    try {
+      window.dispatchEvent(new CustomEvent("sparrowx:signed-out"));
+    } catch {
+      // Ignore event dispatch issues in non-browser environments
+    }
   }
 }

@@ -34,7 +34,7 @@ import {
   clearSessionToken,
 } from "@/lib/advanced-features";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
-import { fetchMasterSsoUser } from "@/lib/developer-connection";
+import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
@@ -254,11 +254,12 @@ export function SparrowxApiGatewayPortal() {
     setUserApiKey(nextKey);
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     clearSessionToken();
     setSessionUser(null);
     setApiResponse(null);
     setStatusCode(null);
+    await clearMasterSsoSession();
   };
 
   const handleCopy = (text: string, id: string) => {

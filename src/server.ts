@@ -1150,7 +1150,7 @@ export default {
             status: 301,
             headers: {
               Location: canonicalRedirect,
-              "Cache-Control": "public, max-age=86400",
+              "Cache-Control": "public, max-age=300",
               Vary: "Host",
             },
           });
@@ -1173,18 +1173,37 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
+      const headers = new Headers(normalized.headers);
+      const contentType = (headers.get("content-type") || "").toLowerCase();
+      const existingCacheControl = (headers.get("cache-control") || "").toLowerCase();
+      const isDynamicRoute =
+        contentType.includes("text/html") ||
+        url.pathname.startsWith("/api/") ||
+        url.pathname.startsWith("/_serverFn");
+      if (isDynamicRoute && !existingCacheControl.includes("public")) {
+        headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+        headers.set("Pragma", "no-cache");
+        headers.set("Expires", "0");
+        const varyParts = new Set(
+          (headers.get("vary") || "")
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        );
+        varyParts.add("Cookie");
+        varyParts.add("Host");
+        headers.set("Vary", Array.from(varyParts).join(", "));
+      }
       if (wafResult.edgeStatus !== "BYPASS") {
-        const headers = new Headers(normalized.headers);
         headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
         headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
         headers.set("X-SparrowX-Ray", wafResult.rayId);
-        return new Response(normalized.body, {
-          status: normalized.status,
-          statusText: normalized.statusText,
-          headers,
-        });
       }
-      return normalized;
+      return new Response(normalized.body, {
+        status: normalized.status,
+        statusText: normalized.statusText,
+        headers,
+      });
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

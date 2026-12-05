@@ -427,14 +427,27 @@ const server = createServer(async (req, res) => {
           const info = await stat(safePath);
           if (info.isFile()) {
             const ext = extname(safePath).toLowerCase();
+            const isHashedAsset = pathname.startsWith("/assets/");
+            const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+            const cacheControl = isHashedAsset
+              ? "public, max-age=31536000, immutable"
+              : "public, max-age=300, must-revalidate";
+            if (!isHashedAsset && req.headers["if-none-match"] === etag) {
+              res.writeHead(304, {
+                ...SECURITY_HEADERS,
+                ETag: etag,
+                "Cache-Control": cacheControl,
+              });
+              res.end();
+              return;
+            }
             const content = await readFile(safePath);
             res.writeHead(200, {
               ...SECURITY_HEADERS,
               "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
               "Content-Length": content.byteLength,
-              "Cache-Control": pathname.startsWith("/assets/")
-                ? "public, max-age=31536000, immutable"
-                : "public, max-age=3600",
+              ETag: etag,
+              "Cache-Control": cacheControl,
             });
             res.end(req.method === "HEAD" ? undefined : content);
             return;
@@ -1143,6 +1156,34 @@ const server = createServer(async (req, res) => {
         if (key.toLowerCase() === "set-cookie") return;
         resHeaders[key] = val;
       });
+      const respContentType = String(
+        resHeaders["content-type"] || resHeaders["Content-Type"] || "",
+      ).toLowerCase();
+      const respCacheControl = String(
+        resHeaders["cache-control"] || resHeaders["Cache-Control"] || "",
+      ).toLowerCase();
+      const isDynamicRoute =
+        respContentType.includes("text/html") ||
+        pathname.startsWith("/api/") ||
+        pathname.startsWith("/_serverFn");
+      if (isDynamicRoute && !respCacheControl.includes("public")) {
+        delete resHeaders["cache-control"];
+        resHeaders["Cache-Control"] = "no-store, no-cache, must-revalidate, private";
+        resHeaders["Pragma"] = "no-cache";
+        resHeaders["Expires"] = "0";
+        const existingVary = String(resHeaders["vary"] || resHeaders["Vary"] || "");
+        const varySet = new Set(
+          existingVary
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        );
+        varySet.add("Accept-Encoding");
+        varySet.add("Cookie");
+        varySet.add("Host");
+        delete resHeaders["vary"];
+        resHeaders["Vary"] = Array.from(varySet).join(", ");
+      }
       if (typeof webResponse.headers.getSetCookie === "function") {
         const setCookies = webResponse.headers.getSetCookie();
         if (setCookies.length > 0) {

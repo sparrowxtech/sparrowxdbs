@@ -55,10 +55,10 @@ export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
         <span className="max-w-[150px] truncate">{user.email}</span>
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
             clearSessionToken();
-            void clearMasterSsoSession();
             setUser(null);
+            await clearMasterSsoSession();
           }}
           title="Sign out"
           aria-label="Sign out"

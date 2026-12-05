@@ -186,13 +186,15 @@ export function buildMasterSsoCookieHeader(
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const isHttps = forwardedProto === "https" || new URL(request.url).protocol === "https:";
   const domain = resolveMasterCookieDomain(request);
+  const clampedMaxAge = Math.max(0, Math.floor(maxAgeSeconds));
   const attrs = [
     `${MASTER_SSO_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
-    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
+    `Max-Age=${clampedMaxAge}`,
   ];
+  if (clampedMaxAge === 0) attrs.push("Expires=Thu, 01 Jan 1970 00:00:00 GMT");
   if (domain) attrs.push(`Domain=${domain}`);
   if (isHttps) attrs.push("Secure");
   return attrs.join("; ");
@@ -220,6 +222,7 @@ export function buildUnifiedClientSessionCookieHeader(
       "Path=/",
       "SameSite=Lax",
       "Max-Age=0",
+      "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
     ];
     if (domain) clearAttrs.push(`Domain=${domain}`);
     if (isHttps) clearAttrs.push("Secure");
@@ -274,10 +277,66 @@ export function buildHostOnlyClearCookieHeader(
   if (!resolveMasterCookieDomain(request)) return null;
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const isHttps = forwardedProto === "https" || new URL(request.url).protocol === "https:";
-  const attrs = [`${name}=`, "Path=/", "SameSite=Lax", "Max-Age=0"];
+  const attrs = [
+    `${name}=`,
+    "Path=/",
+    "SameSite=Lax",
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+  ];
   if (opts?.httpOnly) attrs.push("HttpOnly");
   if (isHttps) attrs.push("Secure");
   return attrs.join("; ");
+}
+
+const LEGACY_AUTH_COOKIES_TO_CLEAR: ReadonlyArray<{ name: string; httpOnly: boolean }> = [
+  { name: "sparrowx_session", httpOnly: true },
+  { name: "spx_oauth_state", httpOnly: true },
+];
+
+/**
+ * Generates an exhaustive set of Set-Cookie expiry headers covering both
+ * `.sparrowx.net` domain scope and host-only scope for every SparrowX auth cookie,
+ * ensuring sign-out cleanly revokes sessions across all subdomains.
+ */
+export function buildAllAuthClearCookieHeaders(request: Request): string[] {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const isHttps = forwardedProto === "https" || new URL(request.url).protocol === "https:";
+  const domain = resolveMasterCookieDomain(request);
+  const headers: string[] = [
+    buildMasterSsoCookieHeader(request, "", 0),
+    buildUnifiedClientSessionCookieHeader(request, null, 0),
+  ];
+
+  const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, {
+    httpOnly: true,
+  });
+  const clearHostUnified = buildHostOnlyClearCookieHeader(
+    request,
+    UNIFIED_CLIENT_SESSION_COOKIE_NAME,
+  );
+  if (clearHostSso) headers.push(clearHostSso);
+  if (clearHostUnified) headers.push(clearHostUnified);
+
+  for (const legacy of LEGACY_AUTH_COOKIES_TO_CLEAR) {
+    const baseAttrs = [
+      `${legacy.name}=`,
+      "Path=/",
+      "SameSite=Lax",
+      "Max-Age=0",
+      "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    ];
+    if (legacy.httpOnly) baseAttrs.push("HttpOnly");
+    if (isHttps) baseAttrs.push("Secure");
+    if (domain) {
+      headers.push([...baseAttrs, `Domain=${domain}`].join("; "));
+      headers.push(baseAttrs.join("; "));
+    } else {
+      headers.push(baseAttrs.join("; "));
+    }
+  }
+
+  return headers;
 }
 
 async function openMasterAuthPool(): Promise<pg.Pool> {

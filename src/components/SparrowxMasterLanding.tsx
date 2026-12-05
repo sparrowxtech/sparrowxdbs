@@ -798,11 +798,11 @@ export function SparrowxMasterLanding({
     window.location.href = resolveServiceHref(targetId, url);
   };
 
-  const handleLandingSignOut = () => {
+  const handleLandingSignOut = async () => {
     clearSessionToken();
-    void clearMasterSsoSession();
     setDevConnection(null);
     setSessionUser(null);
+    await clearMasterSsoSession();
   };
 
   const handleCopyDbUri = async () => {

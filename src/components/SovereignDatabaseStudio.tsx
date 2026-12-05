@@ -1198,11 +1198,11 @@ export function SovereignDatabaseStudio({
     });
   };
 
-  const handleLockWorkspace = () => {
+  const handleLockWorkspace = async () => {
     clearSessionToken();
-    void clearMasterSsoSession();
     setSessionUser(null);
     setViewMode("landing");
+    await clearMasterSsoSession();
     if (typeof window !== "undefined") {
       window.location.reload();
     }

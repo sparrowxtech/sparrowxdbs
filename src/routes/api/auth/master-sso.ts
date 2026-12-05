@@ -1,5 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+const NO_STORE_AUTH_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  Expires: "0",
+  Vary: "Cookie",
+};
+
 export const Route = createFileRoute("/api/auth/master-sso")({
   server: {
     handlers: {
@@ -9,7 +16,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         if (!claims) {
           return Response.json(
             { ok: false, authenticated: false, error: "No active SparrowX Master SSO session." },
-            { status: 401, headers: { "Cache-Control": "no-store" } },
+            { status: 401, headers: NO_STORE_AUTH_HEADERS },
           );
         }
 
@@ -26,7 +33,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
               exp: claims.exp,
             },
           },
-          { headers: { "Cache-Control": "no-store" } },
+          { headers: NO_STORE_AUTH_HEADERS },
         );
       },
 
@@ -166,8 +173,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           .catch(() => {});
 
         const ssoToken = await createMasterSsoToken(authResult.user);
-        const postHeaders = new Headers();
-        postHeaders.set("Cache-Control", "no-store");
+        const postHeaders = new Headers(NO_STORE_AUTH_HEADERS);
         const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, { httpOnly: true });
         const clearHostUnified = buildHostOnlyClearCookieHeader(request, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
         if (clearHostSso) postHeaders.append("Set-Cookie", clearHostSso);
@@ -186,21 +192,14 @@ export const Route = createFileRoute("/api/auth/master-sso")({
       },
 
       DELETE: async ({ request }) => {
-        const {
-          MASTER_SSO_COOKIE_NAME,
-          UNIFIED_CLIENT_SESSION_COOKIE_NAME,
-          buildHostOnlyClearCookieHeader,
-          buildMasterSsoCookieHeader,
-          buildUnifiedClientSessionCookieHeader,
-        } = await import("@/lib/server/master-sso.server");
-        const delHeaders = new Headers();
-        delHeaders.set("Cache-Control", "no-store");
-        delHeaders.append("Set-Cookie", buildMasterSsoCookieHeader(request, "", 0));
-        delHeaders.append("Set-Cookie", buildUnifiedClientSessionCookieHeader(request, null, 0));
-        const clearHostSso = buildHostOnlyClearCookieHeader(request, MASTER_SSO_COOKIE_NAME, { httpOnly: true });
-        const clearHostUnified = buildHostOnlyClearCookieHeader(request, UNIFIED_CLIENT_SESSION_COOKIE_NAME);
-        if (clearHostSso) delHeaders.append("Set-Cookie", clearHostSso);
-        if (clearHostUnified) delHeaders.append("Set-Cookie", clearHostUnified);
+        const { buildAllAuthClearCookieHeaders } = await import(
+          "@/lib/server/master-sso.server"
+        );
+        const delHeaders = new Headers(NO_STORE_AUTH_HEADERS);
+        delHeaders.set("Clear-Site-Data", '"cache"');
+        for (const cookieHeader of buildAllAuthClearCookieHeaders(request)) {
+          delHeaders.append("Set-Cookie", cookieHeader);
+        }
         return Response.json(
           { ok: true, authenticated: false },
           { headers: delHeaders },

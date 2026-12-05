@@ -260,14 +260,11 @@ export function SparrowxShieldEngine({
     }
   };
 
-  const handleShieldSignOut = () => {
+  const handleShieldSignOut = async () => {
     clearSessionToken();
-    void clearMasterSsoSession();
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("sparrowx_auth_user");
-    }
     setSessionUser(null);
     setViewStage("landing");
+    await clearMasterSsoSession();
     onSignOut?.();
   };
 

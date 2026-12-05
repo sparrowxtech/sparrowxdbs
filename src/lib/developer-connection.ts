@@ -102,14 +102,22 @@ export async function syncMasterSsoSession(input: {
   }
 }
 
-/** Revokes the `.sparrowx.net` Master SSO cookie on sign out. */
+/** Revokes the `.sparrowx.net` Master SSO cookie and all client auth storage on sign out. */
 export async function clearMasterSsoSession(): Promise<void> {
   if (typeof window === "undefined") return;
   emitConnectionUpdate(null);
   try {
+    const { clearSessionToken } = await import("@/lib/advanced-features");
+    clearSessionToken();
+  } catch {
+    // Ignore client storage clear fallback
+  }
+  try {
     await fetch("/api/auth/master-sso", {
       method: "DELETE",
       credentials: "include",
+      cache: "no-store",
+      keepalive: true,
     });
   } catch {
     // Best-effort cookie clear

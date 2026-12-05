@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MASTER_SSO_COOKIE_NAME,
+  buildAllAuthClearCookieHeaders,
   buildHostOnlyClearCookieHeader,
   createMasterSsoToken,
   extractAllCookieValues,
@@ -11,7 +12,7 @@ import {
   issueSignedSessionToken,
   verifySessionToken,
 } from "@/lib/advanced-features";
-import { checkMasterSsoStatus } from "@/lib/developer-connection";
+import { checkMasterSsoStatus, clearMasterSsoSession } from "@/lib/developer-connection";
 import { isUnauthenticatedError } from "@/components/dashboard/hooks";
 
 describe("SparrowX Sign-In & Account Session Recovery", () => {
@@ -130,5 +131,54 @@ describe("SparrowX Sign-In & Account Session Recovery", () => {
     expect(isUnauthenticatedError(new Error("UNAUTHENTICATED: Please sign in with Google"))).toBe(true);
     expect(isUnauthenticatedError(new Error("Please sign in with Google"))).toBe(true);
     expect(isUnauthenticatedError(new Error("UNAVAILABLE: Database timeout"))).toBe(false);
+  });
+
+  it("buildAllAuthClearCookieHeaders expires all domain and host-only auth cookies with Max-Age=0 and epoch Expires", () => {
+    const prodReq = new Request("https://db.sparrowx.net/api/auth/master-sso", {
+      headers: { "x-forwarded-proto": "https", "x-forwarded-host": "db.sparrowx.net" },
+    });
+    const headers = buildAllAuthClearCookieHeaders(prodReq);
+    expect(headers.length).toBe(8);
+    for (const name of ["spx_master_sso", "spx_unified_session", "sparrowx_session", "spx_oauth_state"]) {
+      const matching = headers.filter((h) => h.startsWith(`${name}=;`));
+      expect(matching).toHaveLength(2);
+      expect(matching.some((h) => h.includes("Domain=.sparrowx.net"))).toBe(true);
+      expect(matching.some((h) => !h.includes("Domain="))).toBe(true);
+      for (const h of matching) {
+        expect(h).toContain("Max-Age=0");
+        expect(h).toContain("Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+        expect(h).toContain("Secure");
+      }
+    }
+  });
+
+  it("clearSessionToken and clearMasterSsoSession purge all stale client auth keys and invoke DELETE with no-store + keepalive", async () => {
+    window.localStorage.setItem("spx_session_token", "legacy_tok");
+    window.localStorage.setItem("sparrowx_auth_user", '{"email":"old@example.com"}');
+    window.localStorage.setItem("sparrowx_vault_session", "vault_1");
+    window.localStorage.setItem("spx_dev_db_conn_TNT-1", '{"db":"old"}');
+    window.localStorage.setItem("spx_user_db_api_key_USR-1", "spx_db_123");
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, authenticated: false }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await clearMasterSsoSession();
+
+    expect(window.localStorage.getItem("spx_session_token")).toBeNull();
+    expect(window.localStorage.getItem("sparrowx_auth_user")).toBeNull();
+    expect(window.localStorage.getItem("sparrowx_vault_session")).toBeNull();
+    expect(window.localStorage.getItem("spx_dev_db_conn_TNT-1")).toBeNull();
+    expect(window.localStorage.getItem("spx_user_db_api_key_USR-1")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/master-sso",
+      expect.objectContaining({
+        method: "DELETE",
+        credentials: "include",
+        cache: "no-store",
+        keepalive: true,
+      }),
+    );
   });
 });

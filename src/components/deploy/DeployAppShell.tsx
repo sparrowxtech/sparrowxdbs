@@ -25,6 +25,8 @@ import {
   X,
 } from "lucide-react";
 import { Toaster } from "sonner";
+import { clearSessionToken } from "@/lib/advanced-features";
+import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
 
@@ -79,14 +81,8 @@ export function DeployAppShell({
   }, []);
 
   const handleSignOut = async () => {
-    await fetch("/api/auth/master-sso", { method: "DELETE", credentials: "include" }).catch(
-      () => {},
-    );
-    try {
-      window.localStorage.removeItem("spx_session_token");
-    } catch {
-      // ignore
-    }
+    clearSessionToken();
+    await clearMasterSsoSession();
     window.location.replace("/login?next=/deploy");
   };
 

@@ -56,7 +56,7 @@ import {
   verifySessionToken,
 } from "@/lib/advanced-features";
 import { matchProductSubdomain } from "@/lib/routing";
-import { fetchMasterSsoUser } from "@/lib/developer-connection";
+import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-connection";
 import { querySparrowxCrossSystemAi, type CrossSystemAiResponse } from "@/lib/sparrowx-ai-brain";
 
 /** Returns the clean Vault base path for the current host and removes /f/:id from history. */
@@ -1371,12 +1371,11 @@ export function SparrowxDropEngine() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       clearSessionToken();
-                      localStorage.removeItem("sparrowx_vault_session");
-                      localStorage.removeItem("sparrowx_auth_user");
                       setVaultUser(null);
                       setIsVaultAuthenticated(false);
+                      await clearMasterSsoSession();
                     }}
                     className="text-[#64748B] hover:text-white transition-colors text-[11px] cursor-pointer"
                   >

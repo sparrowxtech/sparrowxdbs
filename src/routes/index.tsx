@@ -1508,12 +1508,12 @@ function Dashboard() {
     );
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     clearSessionToken();
-    void clearMasterSsoSession();
     setCurrentUser(null);
     setAuthSession({ role: "unauthenticated" });
     setMenuOpen(false);
+    await clearMasterSsoSession();
     showToast("Logged out of account");
   };
 
