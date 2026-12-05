@@ -644,13 +644,6 @@ export function SparrowxInfraEngine() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
               {/* Left Column */}
               <div className="lg:col-span-7 space-y-6 text-left">
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-300">
-                  <Globe className="size-3.5" aria-hidden="true" />
-                  <span>Unified APAC Pricing · Singapore &amp; Sydney, Australia</span>
-                  <span className="text-white/30">·</span>
-                  <span className="text-white font-bold">0% Sydney Surcharge</span>
-                </div>
-
                 <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
                   Honest APAC Cloud Compute. Matched to Your Exact Workload.
                 </h1>
