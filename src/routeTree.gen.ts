@@ -53,6 +53,7 @@ import { Route as ApiDbHealthRouteImport } from './routes/api/db/health'
 import { Route as ApiDbLifecycleRouteImport } from './routes/api/db/lifecycle'
 import { Route as ApiDbProvisionRouteImport } from './routes/api/db/provision'
 import { Route as ApiDbQueryRouteImport } from './routes/api/db/query'
+import { Route as ApiDbRealtimeRouteImport } from './routes/api/db/realtime'
 import { Route as ApiDbSummaryRouteImport } from './routes/api/db/summary'
 import { Route as ApiDeployDeploymentsRouteImport } from './routes/api/deploy/deployments'
 import { Route as ApiDeployDomainsRouteImport } from './routes/api/deploy/domains'
@@ -70,6 +71,7 @@ import { Route as ApiShieldDnsVerifyRouteImport } from './routes/api/shield/dns-
 import { Route as ApiShieldEdgeVerifyRouteImport } from './routes/api/shield/edge-verify'
 import { Route as ApiShieldTelemetryRouteImport } from './routes/api/shield/telemetry'
 import { Route as ApiSystemBackboneRouteImport } from './routes/api/system/backbone'
+import { Route as ApiSystemConfigStatusRouteImport } from './routes/api/system/config-status'
 import { Route as ApiTelemetryDiscordRouteImport } from './routes/api/telemetry/discord'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api/webhooks/github'
 import { Route as ApiAuthGithubCallbackRouteImport } from './routes/api/auth/github/callback'
@@ -309,6 +311,11 @@ const ApiDbQueryRoute = ApiDbQueryRouteImport.update({
   path: '/api/db/query',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDbRealtimeRoute = ApiDbRealtimeRouteImport.update({
+  id: '/api/db/realtime',
+  path: '/api/db/realtime',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDbSummaryRoute = ApiDbSummaryRouteImport.update({
   id: '/api/db/summary',
   path: '/api/db/summary',
@@ -393,6 +400,11 @@ const ApiShieldTelemetryRoute = ApiShieldTelemetryRouteImport.update({
 const ApiSystemBackboneRoute = ApiSystemBackboneRouteImport.update({
   id: '/api/system/backbone',
   path: '/api/system/backbone',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSystemConfigStatusRoute = ApiSystemConfigStatusRouteImport.update({
+  id: '/api/system/config-status',
+  path: '/api/system/config-status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTelemetryDiscordRoute = ApiTelemetryDiscordRouteImport.update({
@@ -524,6 +536,7 @@ export interface FileRoutesByFullPath {
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
   '/api/db/provision': typeof ApiDbProvisionRoute
   '/api/db/query': typeof ApiDbQueryRoute
+  '/api/db/realtime': typeof ApiDbRealtimeRoute
   '/api/db/summary': typeof ApiDbSummaryRoute
   '/api/deploy/deployments': typeof ApiDeployDeploymentsRouteWithChildren
   '/api/deploy/domains': typeof ApiDeployDomainsRoute
@@ -541,6 +554,7 @@ export interface FileRoutesByFullPath {
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
+  '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
@@ -603,6 +617,7 @@ export interface FileRoutesByTo {
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
   '/api/db/provision': typeof ApiDbProvisionRoute
   '/api/db/query': typeof ApiDbQueryRoute
+  '/api/db/realtime': typeof ApiDbRealtimeRoute
   '/api/db/summary': typeof ApiDbSummaryRoute
   '/api/deploy/deployments': typeof ApiDeployDeploymentsRouteWithChildren
   '/api/deploy/domains': typeof ApiDeployDomainsRoute
@@ -620,6 +635,7 @@ export interface FileRoutesByTo {
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
+  '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
@@ -683,6 +699,7 @@ export interface FileRoutesById {
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
   '/api/db/provision': typeof ApiDbProvisionRoute
   '/api/db/query': typeof ApiDbQueryRoute
+  '/api/db/realtime': typeof ApiDbRealtimeRoute
   '/api/db/summary': typeof ApiDbSummaryRoute
   '/api/deploy/deployments': typeof ApiDeployDeploymentsRouteWithChildren
   '/api/deploy/domains': typeof ApiDeployDomainsRoute
@@ -700,6 +717,7 @@ export interface FileRoutesById {
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
+  '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
@@ -764,6 +782,7 @@ export interface FileRouteTypes {
     | '/api/db/lifecycle'
     | '/api/db/provision'
     | '/api/db/query'
+    | '/api/db/realtime'
     | '/api/db/summary'
     | '/api/deploy/deployments'
     | '/api/deploy/domains'
@@ -781,6 +800,7 @@ export interface FileRouteTypes {
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
     | '/api/system/backbone'
+    | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
     | '/api/auth/github/callback'
@@ -843,6 +863,7 @@ export interface FileRouteTypes {
     | '/api/db/lifecycle'
     | '/api/db/provision'
     | '/api/db/query'
+    | '/api/db/realtime'
     | '/api/db/summary'
     | '/api/deploy/deployments'
     | '/api/deploy/domains'
@@ -860,6 +881,7 @@ export interface FileRouteTypes {
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
     | '/api/system/backbone'
+    | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
     | '/api/auth/github/callback'
@@ -922,6 +944,7 @@ export interface FileRouteTypes {
     | '/api/db/lifecycle'
     | '/api/db/provision'
     | '/api/db/query'
+    | '/api/db/realtime'
     | '/api/db/summary'
     | '/api/deploy/deployments'
     | '/api/deploy/domains'
@@ -939,6 +962,7 @@ export interface FileRouteTypes {
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
     | '/api/system/backbone'
+    | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
     | '/api/auth/github/callback'
@@ -1001,6 +1025,7 @@ export interface RootRouteChildren {
   ApiDbLifecycleRoute: typeof ApiDbLifecycleRoute
   ApiDbProvisionRoute: typeof ApiDbProvisionRoute
   ApiDbQueryRoute: typeof ApiDbQueryRoute
+  ApiDbRealtimeRoute: typeof ApiDbRealtimeRoute
   ApiDbSummaryRoute: typeof ApiDbSummaryRoute
   ApiDeployDeploymentsRoute: typeof ApiDeployDeploymentsRouteWithChildren
   ApiDeployDomainsRoute: typeof ApiDeployDomainsRoute
@@ -1018,6 +1043,7 @@ export interface RootRouteChildren {
   ApiShieldEdgeVerifyRoute: typeof ApiShieldEdgeVerifyRoute
   ApiShieldTelemetryRoute: typeof ApiShieldTelemetryRoute
   ApiSystemBackboneRoute: typeof ApiSystemBackboneRoute
+  ApiSystemConfigStatusRoute: typeof ApiSystemConfigStatusRoute
   ApiTelemetryDiscordRoute: typeof ApiTelemetryDiscordRoute
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   ApiAuthGithubCallbackRoute: typeof ApiAuthGithubCallbackRoute
@@ -1344,6 +1370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDbQueryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/db/realtime': {
+      id: '/api/db/realtime'
+      path: '/api/db/realtime'
+      fullPath: '/api/db/realtime'
+      preLoaderRoute: typeof ApiDbRealtimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/db/summary': {
       id: '/api/db/summary'
       path: '/api/db/summary'
@@ -1461,6 +1494,13 @@ declare module '@tanstack/react-router' {
       path: '/api/system/backbone'
       fullPath: '/api/system/backbone'
       preLoaderRoute: typeof ApiSystemBackboneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/system/config-status': {
+      id: '/api/system/config-status'
+      path: '/api/system/config-status'
+      fullPath: '/api/system/config-status'
+      preLoaderRoute: typeof ApiSystemConfigStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/telemetry/discord': {
@@ -1655,6 +1695,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDbLifecycleRoute: ApiDbLifecycleRoute,
   ApiDbProvisionRoute: ApiDbProvisionRoute,
   ApiDbQueryRoute: ApiDbQueryRoute,
+  ApiDbRealtimeRoute: ApiDbRealtimeRoute,
   ApiDbSummaryRoute: ApiDbSummaryRoute,
   ApiDeployDeploymentsRoute: ApiDeployDeploymentsRouteWithChildren,
   ApiDeployDomainsRoute: ApiDeployDomainsRoute,
@@ -1672,6 +1713,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShieldEdgeVerifyRoute: ApiShieldEdgeVerifyRoute,
   ApiShieldTelemetryRoute: ApiShieldTelemetryRoute,
   ApiSystemBackboneRoute: ApiSystemBackboneRoute,
+  ApiSystemConfigStatusRoute: ApiSystemConfigStatusRoute,
   ApiTelemetryDiscordRoute: ApiTelemetryDiscordRoute,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   ApiAuthGithubCallbackRoute: ApiAuthGithubCallbackRoute,

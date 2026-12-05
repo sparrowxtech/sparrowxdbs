@@ -34,6 +34,7 @@ import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayM
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
+import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import {
   clearMasterSsoSession,
   fetchMasterSsoUser,
@@ -512,6 +513,7 @@ export function SparrowxInfraDashboard() {
 
         {/* Right Workspace Content */}
         <main className="min-w-0 space-y-6">
+          <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
             <div className="rounded-2xl border border-white/10 bg-[#0C1018] p-12 text-center text-sm text-zinc-400">
               Checking your SparrowX Cloud Infrastructure fleet...

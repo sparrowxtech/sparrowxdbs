@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import os from "node:os";
 import pg from "pg";
 import {
   computeStorageUsagePct,
@@ -6,7 +7,7 @@ import {
   type DbPlanId,
 } from "../sparrowx-db-plans";
 
-const { Pool } = pg;
+const { Client, Pool } = pg;
 
 const SAFE_PG_IDENTIFIER_RE = /^[a-z][a-z0-9_]{2,54}$/;
 const DANGEROUS_SQL_RE =
@@ -103,10 +104,20 @@ export interface DbClusterHealth {
   version: string;
   pgvectorAvailable: boolean;
   pgcryptoAvailable: boolean;
+  realtimeAvailable: boolean;
   uptimeSeconds: number;
   totalDatabases: number;
   activeConnections: number;
+  maxConnections: number;
   clusterSizePretty: string;
+  walLsn: string;
+  xactCommit: number;
+  cacheHitPct: string;
+  hostCpuCores: number;
+  hostLoad1m: number;
+  hostMemTotalMb: number;
+  hostMemUsedMb: number;
+  hostMemUsedPct: number;
   latencyMs: number;
   sslMode: string;
   originRegion: string;
@@ -1044,7 +1055,7 @@ export async function getDbClusterHealth(): Promise<DbClusterHealth> {
   const started = Date.now();
   const adminPool = await openAdminPool();
   try {
-    const [verRes, uptimeRes, extRes, statsRes] = await Promise.all([
+    const [verRes, uptimeRes, extRes, statsRes, perfRes] = await Promise.all([
       adminPool.query<{ version: string }>("SELECT version() AS version"),
       adminPool.query<{ uptime: number }>(
         "SELECT EXTRACT(EPOCH FROM (NOW() - pg_postmaster_start_time()))::int AS uptime",
@@ -1062,30 +1073,326 @@ export async function getDbClusterHealth(): Promise<DbClusterHealth> {
           (SELECT COUNT(*)::text FROM pg_stat_activity) AS active_conns,
           (SELECT pg_size_pretty(COALESCE(SUM(pg_database_size(datname)), 0)) FROM pg_database WHERE NOT datistemplate) AS cluster_size
       `),
+      adminPool
+        .query<{
+          max_conns: string;
+          wal_lsn: string | null;
+          xact_commit: string;
+          cache_hit_pct: string;
+        }>(`
+          SELECT
+            current_setting('max_connections') AS max_conns,
+            CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn()::text ELSE pg_current_wal_lsn()::text END AS wal_lsn,
+            COALESCE(SUM(xact_commit), 0)::text AS xact_commit,
+            ROUND(
+              CASE
+                WHEN COALESCE(SUM(blks_hit + blks_read), 0) = 0 THEN 100
+                ELSE (SUM(blks_hit)::numeric / NULLIF(SUM(blks_hit + blks_read), 0)) * 100
+              END,
+              2
+            )::text AS cache_hit_pct
+          FROM pg_stat_database
+        `)
+        .catch(() => ({
+          rows: [{ max_conns: "100", wal_lsn: null, xact_commit: "0", cache_hit_pct: "100.00" }],
+        })),
     ]);
 
     const exts = new Set(extRes.rows.map((r) => r.name));
+    const totalMemBytes = os.totalmem();
+    const freeMemBytes = os.freemem();
+    const usedMemBytes = Math.max(0, totalMemBytes - freeMemBytes);
+    const hostMemTotalMb = Math.round(totalMemBytes / (1024 * 1024));
+    const hostMemUsedMb = Math.round(usedMemBytes / (1024 * 1024));
+    const hostMemUsedPct =
+      totalMemBytes > 0 ? Math.round((usedMemBytes / totalMemBytes) * 1000) / 10 : 0;
+    const load1m = Number((os.loadavg()[0] ?? 0).toFixed(2));
+    const perfRow = perfRes.rows[0];
+
     return {
       ok: true,
       engine: "PostgreSQL Sovereign Cluster",
       version: verRes.rows[0]?.version?.split(" on ")[0] || "PostgreSQL",
       pgvectorAvailable: exts.has("vector"),
       pgcryptoAvailable: exts.has("pgcrypto"),
+      realtimeAvailable: true,
       uptimeSeconds: uptimeRes.rows[0]?.uptime ?? 0,
       totalDatabases: Number(statsRes.rows[0]?.db_count ?? 0),
       activeConnections: Number(statsRes.rows[0]?.active_conns ?? 0),
+      maxConnections: Number(perfRow?.max_conns ?? 100),
       clusterSizePretty: statsRes.rows[0]?.cluster_size || "0 bytes",
+      walLsn: perfRow?.wal_lsn || "0/0",
+      xactCommit: Number(perfRow?.xact_commit ?? 0),
+      cacheHitPct: `${perfRow?.cache_hit_pct || "100.00"}%`,
+      hostCpuCores: os.cpus().length || 1,
+      hostLoad1m: load1m,
+      hostMemTotalMb,
+      hostMemUsedMb,
+      hostMemUsedPct,
       latencyMs: Date.now() - started,
       sslMode: process.env.NODE_ENV === "production" ? "prefer" : "local",
       originRegion: process.env.SPARROWX_ORIGIN_REGION || "ap-southeast-2",
       originLocation: process.env.SPARROWX_ORIGIN_LOCATION || "Sydney, Australia",
       originDatacenter:
-        process.env.SPARROWX_ORIGIN_DATACENTER || "SparrowX SYD-1 · OVH Australia Origin Node",
+        process.env.SPARROWX_ORIGIN_DATACENTER || "SparrowX SYD-1 · Sovereign PostgreSQL Node",
       checkedAt: new Date().toISOString(),
     };
   } finally {
     await adminPool.end().catch(() => {});
   }
+}
+
+export const REALTIME_NOTIFY_CHANNEL = "spx_realtime";
+
+async function openDedicatedPgClient(targetDatabase: string): Promise<pg.Client> {
+  const cfg = getPgAdminConfig();
+  const primary = new Client({
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: targetDatabase,
+    connectionTimeoutMillis: 3000,
+  });
+  try {
+    await primary.connect();
+    return primary;
+  } catch (err) {
+    await primary.end().catch(() => {});
+    if (cfg.host !== "127.0.0.1") {
+      const fallback = new Client({
+        host: "127.0.0.1",
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
+        database: targetDatabase,
+        connectionTimeoutMillis: 3000,
+      });
+      await fallback.connect();
+      return fallback;
+    }
+    throw err;
+  }
+}
+
+/** Lists all public tables in a tenant database that have real PostgreSQL LISTEN/NOTIFY triggers attached. */
+export async function listRealtimeTables(
+  dbName: string,
+  actor: string,
+  isAdmin = false,
+  actorTenantId?: string,
+): Promise<{ enabledTables: string[]; allPublicTables: string[] }> {
+  assertSafePgIdentifier(dbName);
+  const adminPool = await openAdminPool();
+  try {
+    await ensureProvisionRegistryTables(adminPool);
+    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+
+  const tenantPool = await openAdminPool(dbName);
+  try {
+    const [tablesRes, triggersRes] = await Promise.all([
+      tenantPool.query<{ tablename: string }>(
+        `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename ASC`,
+      ),
+      tenantPool.query<{ event_object_table: string }>(
+        `SELECT DISTINCT event_object_table
+         FROM information_schema.triggers
+         WHERE trigger_schema = 'public' AND trigger_name LIKE 'spx_rt_%'
+         ORDER BY event_object_table ASC`,
+      ),
+    ]);
+    return {
+      allPublicTables: tablesRes.rows.map((r) => r.tablename),
+      enabledTables: triggersRes.rows.map((r) => r.event_object_table),
+    };
+  } finally {
+    await tenantPool.end().catch(() => {});
+  }
+}
+
+/** Attaches or drops a real PostgreSQL AFTER INSERT/UPDATE/DELETE trigger that emits `pg_notify('spx_realtime', ...)`. */
+export async function setTableRealtimeEnabled(
+  dbName: string,
+  tableName: string,
+  enabled: boolean,
+  actor: string,
+  isAdmin = false,
+  actorTenantId?: string,
+): Promise<{ tableName: string; enabled: boolean }> {
+  assertSafePgIdentifier(dbName);
+  const cleanTable = tableName.trim().toLowerCase();
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(cleanTable)) {
+    throw new DbProvisionerError(400, `Invalid table name: ${tableName}`);
+  }
+
+  const adminPool = await openAdminPool();
+  try {
+    await ensureProvisionRegistryTables(adminPool);
+    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+
+  const tenantPool = await openAdminPool(dbName);
+  try {
+    const trigName = `spx_rt_${cleanTable}`.slice(0, 62);
+    if (enabled) {
+      await tenantPool.query(`
+        CREATE OR REPLACE FUNCTION public.spx_realtime_notify()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE
+          rec json;
+          payload text;
+        BEGIN
+          rec := CASE WHEN TG_OP = 'DELETE' THEN row_to_json(OLD) ELSE row_to_json(NEW) END;
+          payload := json_build_object(
+            'table', TG_TABLE_NAME,
+            'schema', TG_TABLE_SCHEMA,
+            'op', TG_OP,
+            'ts', NOW(),
+            'row', rec
+          )::text;
+          IF octet_length(payload) > 7500 THEN
+            payload := json_build_object(
+              'table', TG_TABLE_NAME,
+              'schema', TG_TABLE_SCHEMA,
+              'op', TG_OP,
+              'ts', NOW(),
+              'truncated', true
+            )::text;
+          END IF;
+          PERFORM pg_notify('${REALTIME_NOTIFY_CHANNEL}', payload);
+          RETURN COALESCE(NEW, OLD);
+        END;
+        $$;
+      `);
+      await tenantPool.query(`DROP TRIGGER IF EXISTS "${trigName}" ON "public"."${cleanTable}";`);
+      await tenantPool.query(
+        `CREATE TRIGGER "${trigName}"
+         AFTER INSERT OR UPDATE OR DELETE ON "public"."${cleanTable}"
+         FOR EACH ROW EXECUTE FUNCTION public.spx_realtime_notify();`,
+      );
+    } else {
+      await tenantPool.query(`DROP TRIGGER IF EXISTS "${trigName}" ON "public"."${cleanTable}";`);
+    }
+    return { tableName: cleanTable, enabled };
+  } finally {
+    await tenantPool.end().catch(() => {});
+  }
+}
+
+/** Sends a real PostgreSQL `pg_notify('spx_realtime', ...)` message on the tenant database. */
+export async function broadcastRealtimeEvent(
+  dbName: string,
+  payload: Record<string, unknown>,
+  actor: string,
+  isAdmin = false,
+  actorTenantId?: string,
+): Promise<{ ok: true; channel: string; sentAt: string }> {
+  assertSafePgIdentifier(dbName);
+  const adminPool = await openAdminPool();
+  try {
+    await ensureProvisionRegistryTables(adminPool);
+    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+
+  const sentAt = new Date().toISOString();
+  const serialized = JSON.stringify({
+    op: "BROADCAST",
+    table: String(payload.table || "channel"),
+    ts: sentAt,
+    row: payload,
+  }).slice(0, 7400);
+
+  const tenantPool = await openAdminPool(dbName);
+  try {
+    await tenantPool.query("SELECT pg_notify($1, $2)", [REALTIME_NOTIFY_CHANNEL, serialized]);
+    return { ok: true, channel: REALTIME_NOTIFY_CHANNEL, sentAt };
+  } finally {
+    await tenantPool.end().catch(() => {});
+  }
+}
+
+/** Opens a real dedicated PostgreSQL LISTEN client on the tenant DB for SSE streaming. */
+export async function openTenantRealtimeListener(
+  dbName: string,
+  actor: string,
+  isAdmin = false,
+  actorTenantId?: string,
+): Promise<{
+  client: pg.Client;
+  sampleDbMetrics: () => Promise<{
+    sizePretty: string;
+    activeConnections: number;
+    xactCommit: number;
+    cacheHitPct: string;
+    hostLoad1m: number;
+    hostMemUsedPct: number;
+    ts: string;
+  }>;
+  close: () => Promise<void>;
+}> {
+  assertSafePgIdentifier(dbName);
+  const adminPool = await openAdminPool();
+  try {
+    await ensureProvisionRegistryTables(adminPool);
+    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+
+  const client = await openDedicatedPgClient(dbName);
+  await client.query(`LISTEN "${REALTIME_NOTIFY_CHANNEL}"`);
+
+  const sampleDbMetrics = async () => {
+    const res = await client.query<{
+      size_pretty: string;
+      active_conns: number;
+      xact_commit: string;
+      cache_hit_pct: string;
+    }>(
+      `SELECT
+        pg_size_pretty(pg_database_size(current_database())) AS size_pretty,
+        (SELECT COUNT(*)::int FROM pg_stat_activity WHERE datname = current_database()) AS active_conns,
+        COALESCE(xact_commit, 0)::text AS xact_commit,
+        ROUND(
+          CASE WHEN COALESCE(blks_hit + blks_read, 0) = 0 THEN 100
+               ELSE (blks_hit::numeric / NULLIF(blks_hit + blks_read, 0)) * 100 END,
+          2
+        )::text AS cache_hit_pct
+       FROM pg_stat_database
+       WHERE datname = current_database()`,
+    );
+    const row = res.rows[0];
+    const totalMem = os.totalmem();
+    const usedMem = Math.max(0, totalMem - os.freemem());
+    return {
+      sizePretty: row?.size_pretty || "0 bytes",
+      activeConnections: Number(row?.active_conns ?? 1),
+      xactCommit: Number(row?.xact_commit ?? 0),
+      cacheHitPct: `${row?.cache_hit_pct || "100.00"}%`,
+      hostLoad1m: Number((os.loadavg()[0] ?? 0).toFixed(2)),
+      hostMemUsedPct: totalMem > 0 ? Math.round((usedMem / totalMem) * 1000) / 10 : 0,
+      ts: new Date().toISOString(),
+    };
+  };
+
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await client.query("UNLISTEN *").catch(() => {});
+    await client.end().catch(() => {});
+  };
+
+  return { client, sampleDbMetrics, close };
 }
 
 export async function listProvisionedDatabases(filter?: {

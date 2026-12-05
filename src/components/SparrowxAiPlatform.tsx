@@ -21,6 +21,7 @@ import {
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
@@ -447,6 +448,7 @@ export function SparrowxAiPlatform() {
 
             {(section === "overview" || section === "deployments") ? (
               <div className="space-y-6">
+                <ServiceConfigGuard required={["proxmox", "geminiAi", "upiBridge"]} compact />
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h1 className="text-2xl font-semibold tracking-tight text-white">

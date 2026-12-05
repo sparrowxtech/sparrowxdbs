@@ -1134,9 +1134,18 @@ const server = createServer(async (req, res) => {
         }
       }
 
+      const abortCtrl = new AbortController();
+      const onClientDisconnect = () => {
+        if (!res.writableFinished && !abortCtrl.signal.aborted) {
+          abortCtrl.abort();
+        }
+      };
+      res.on("close", onClientDisconnect);
+
       const webRequest = new Request(fullUrl, {
         method: req.method || "GET",
         headers,
+        signal: abortCtrl.signal,
         body:
           req.method !== "GET" && req.method !== "HEAD" && bodyBuffer.byteLength > 0
             ? bodyBuffer
@@ -1149,7 +1158,13 @@ const server = createServer(async (req, res) => {
         },
       };
 
-      const webResponse = await handler.fetch(webRequest, process.env, ctx);
+      let webResponse;
+      try {
+        webResponse = await handler.fetch(webRequest, process.env, ctx);
+      } catch (err) {
+        res.off("close", onClientDisconnect);
+        throw err;
+      }
 
       const resHeaders = { ...SECURITY_HEADERS };
       webResponse.headers.forEach((val, key) => {
@@ -1162,13 +1177,16 @@ const server = createServer(async (req, res) => {
       const respCacheControl = String(
         resHeaders["cache-control"] || resHeaders["Cache-Control"] || "",
       ).toLowerCase();
+      const isEventStream = respContentType.includes("text/event-stream");
       const isDynamicRoute =
         respContentType.includes("text/html") ||
         pathname.startsWith("/api/") ||
         pathname.startsWith("/_serverFn");
       if (isDynamicRoute && !respCacheControl.includes("public")) {
         delete resHeaders["cache-control"];
-        resHeaders["Cache-Control"] = "no-store, no-cache, must-revalidate, private";
+        resHeaders["Cache-Control"] = isEventStream
+          ? "no-store, no-cache, no-transform, private"
+          : "no-store, no-cache, must-revalidate, private";
         resHeaders["Pragma"] = "no-cache";
         resHeaders["Expires"] = "0";
         const existingVary = String(resHeaders["vary"] || resHeaders["Vary"] || "");
@@ -1194,8 +1212,38 @@ const server = createServer(async (req, res) => {
         if (singleCookie) resHeaders["set-cookie"] = singleCookie;
       }
 
+      if (isEventStream && webResponse.body) {
+        resHeaders["Connection"] = "keep-alive";
+        resHeaders["X-Accel-Buffering"] = "no";
+        res.writeHead(webResponse.status, resHeaders);
+        if (typeof res.flushHeaders === "function") res.flushHeaders();
+        const reader = webResponse.body.getReader();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done || res.writableEnded || res.destroyed) break;
+            if (value && value.byteLength > 0) {
+              res.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+            }
+          }
+        } catch {
+          // Client closed EventSource stream or aborted
+        } finally {
+          try {
+            await reader.cancel();
+          } catch {
+            // Ignore cancel error
+          }
+          reader.releaseLock();
+          res.off("close", onClientDisconnect);
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
+
       res.writeHead(webResponse.status, resHeaders);
       const arrayBuf = await webResponse.arrayBuffer();
+      res.off("close", onClientDisconnect);
       res.end(Buffer.from(arrayBuf));
     };
 

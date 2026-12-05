@@ -11,6 +11,7 @@ import { confirmTopup, redeemPromo, startTopup } from "@/lib/portal.functions";
 import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
 import { cn } from "@/lib/utils";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
 import { errorText, useRefreshAll } from "./hooks";
 
 const PRESETS = [100, 250, 500, 1000, 2000];
@@ -133,9 +134,18 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             <Button variant="discord" size="xl" className="w-full" disabled={pay.isPending || payDisabled || amount < 10 || amount > 50000} onClick={() => pay.mutate()}>
               {pay.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Pay ₹{amount.toLocaleString("en-IN")}
             </Button>
-            <p className="text-center text-[11px] text-muted-foreground">
-              {payDisabled ? "Pay directly via WhatsApp Support or redeem a promo code." : "Secured by Razorpay · UPI, cards, netbanking"}
-            </p>
+            {payDisabled ? (
+              <NotConfiguredNotice
+                compact
+                feature="Razorpay Automated Checkout"
+                envVars={["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]}
+                configureHint="Configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env to enable instant UPI/Card checkout, or use WhatsApp Support / Promo code below."
+              />
+            ) : (
+              <p className="text-center text-[11px] text-muted-foreground">
+                Secured by Razorpay · UPI, cards, netbanking
+              </p>
+            )}
             <a
               href={buildWhatsAppSupportUrl(
                 `Hi SparrowX, I want to add ${amount} SparrowCoins (₹${amount.toLocaleString("en-IN")}) to my account.`,

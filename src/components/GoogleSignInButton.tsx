@@ -1,4 +1,5 @@
 import React from "react";
+import { NotConfiguredBadge, useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
 
 interface OAuthButtonProps {
   nextPath?: string;
@@ -96,20 +97,34 @@ export function GoogleSignInButton({
   label = "Continue with Google",
   className = "",
 }: OAuthButtonProps) {
+  const { status } = useSystemConfigStatus();
+  const googleCfg = status?.integrations.googleOAuth;
+  const isNotConfigured = googleCfg !== undefined && !googleCfg.configured;
+
   const handleClick = () => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isNotConfigured) return;
     window.location.href = buildGoogleLoginHref(nextPath);
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm border border-zinc-200 shadow-sm transition-colors cursor-pointer ${className}`}
-    >
-      <GoogleBrandIcon className="size-4 shrink-0" />
-      <span>{label}</span>
-    </button>
+    <div className={className.includes("!w-auto") ? "inline-flex flex-col gap-1" : "w-full space-y-1"}>
+      <button
+        type="button"
+        disabled={isNotConfigured}
+        onClick={handleClick}
+        title={isNotConfigured ? googleCfg.configureHint : undefined}
+        className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm border border-zinc-200 shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
+      >
+        <GoogleBrandIcon className="size-4 shrink-0" />
+        <span>{label}</span>
+        {isNotConfigured && <NotConfiguredBadge label="Not Configured" />}
+      </button>
+      {isNotConfigured && !className.includes("!w-auto") && (
+        <p className="text-[11px] font-mono text-amber-300/90 px-1">
+          {googleCfg.configureHint}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -118,20 +133,34 @@ export function GitHubSignInButton({
   label = "Continue with GitHub",
   className = "",
 }: OAuthButtonProps) {
+  const { status } = useSystemConfigStatus();
+  const githubCfg = status?.integrations.githubOAuth;
+  const isNotConfigured = githubCfg !== undefined && !githubCfg.configured;
+
   const handleClick = () => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isNotConfigured) return;
     window.location.href = buildGithubLoginHref(nextPath);
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-[#161B22] hover:bg-[#1F2630] text-white font-semibold text-sm border border-white/15 shadow-sm transition-colors cursor-pointer ${className}`}
-    >
-      <GitHubBrandIcon className="size-4 shrink-0 text-white" />
-      <span>{label}</span>
-    </button>
+    <div className={className.includes("!w-auto") ? "inline-flex flex-col gap-1" : "w-full space-y-1"}>
+      <button
+        type="button"
+        disabled={isNotConfigured}
+        onClick={handleClick}
+        title={isNotConfigured ? githubCfg.configureHint : undefined}
+        className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-[#161B22] hover:bg-[#1F2630] text-white font-semibold text-sm border border-white/15 shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
+      >
+        <GitHubBrandIcon className="size-4 shrink-0 text-white" />
+        <span>{label}</span>
+        {isNotConfigured && <NotConfiguredBadge label="Not Configured" />}
+      </button>
+      {isNotConfigured && !className.includes("!w-auto") && (
+        <p className="text-[11px] font-mono text-amber-300/90 px-1">
+          {githubCfg.configureHint}
+        </p>
+      )}
+    </div>
   );
 }
 

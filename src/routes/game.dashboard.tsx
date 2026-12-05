@@ -20,6 +20,7 @@ import { ServerList } from "@/components/dashboard/ServerList";
 import { SubscriptionManager } from "@/components/dashboard/SubscriptionManager";
 import { Transactions } from "@/components/dashboard/Transactions";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
+import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import {
   errorText,
   isUnauthenticatedError,
@@ -266,6 +267,8 @@ function GameDashboard() {
         )}
 
         {data?.isAdmin && showAdminPanel && <AdminControlPanel />}
+
+        <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 
         <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
           <section className="surface-3d rim-sheen relative flex flex-col justify-between overflow-hidden rounded-3xl p-6">

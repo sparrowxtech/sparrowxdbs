@@ -40,6 +40,11 @@ import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { AnimatedCloudBackground } from "@/components/ui/AnimatedCloudBackground";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import {
+  NotConfiguredNotice,
+  ServiceConfigGuard,
+  SystemReadinessMatrix,
+} from "@/components/ui/NotConfiguredNotice";
 import { buildMasterHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import {
@@ -168,10 +173,20 @@ interface LiveClusterHealth {
   version: string;
   pgvectorAvailable: boolean;
   pgcryptoAvailable: boolean;
+  realtimeAvailable?: boolean;
   uptimeSeconds: number;
   totalDatabases: number;
   activeConnections: number;
+  maxConnections?: number;
   clusterSizePretty: string;
+  walLsn?: string;
+  xactCommit?: number;
+  cacheHitPct?: number;
+  hostCpuCores?: number;
+  hostLoad1m?: number;
+  hostMemTotalMb?: number;
+  hostMemUsedMb?: number;
+  hostMemUsedPct?: number;
   latencyMs: number;
   sslMode: string;
   originRegion: string;
@@ -179,6 +194,39 @@ interface LiveClusterHealth {
   originDatacenter: string;
   checkedAt: string;
   error?: string;
+}
+
+interface LiveRealtimeTableStatus {
+  tableName: string;
+  realtimeEnabled: boolean;
+  triggerName: string | null;
+}
+
+interface LiveRealtimeEventItem {
+  id: string;
+  channel: string;
+  processId?: number;
+  receivedAt: string;
+  op: string;
+  table: string;
+  payload: unknown;
+}
+
+interface LiveRealtimeMetricsSnap {
+  dbName: string;
+  sizeBytes: number;
+  sizePretty: string;
+  activeConnections: number;
+  xactCommit: number;
+  xactRollback: number;
+  cacheHitPct: number;
+  walLsn: string;
+  hostCpuCores: number;
+  hostLoad1m: number;
+  hostMemUsedPct: number;
+  hostMemUsedMb: number;
+  hostMemTotalMb: number;
+  sampledAt: string;
 }
 
 interface LiveDbSnapshot {
@@ -568,6 +616,9 @@ interface TopologyClusterPanelProps {
   tableCount?: number;
   totalRows?: number;
   host?: string;
+  clusterHealth?: LiveClusterHealth | null;
+  realtimeMetrics?: LiveRealtimeMetricsSnap | null;
+  realtimeConnected?: boolean;
 }
 
 function TopologyClusterPanel({
@@ -577,9 +628,20 @@ function TopologyClusterPanel({
   tableCount = 0,
   totalRows = 0,
   host = "db.sparrowx.net",
+  clusterHealth = null,
+  realtimeMetrics = null,
+  realtimeConnected = false,
 }: TopologyClusterPanelProps) {
   const [topologyMode, setTopologyMode] = useState<"topology" | "metrics">("topology");
-  const isLive = pingMs !== null;
+  const isLive = pingMs !== null || Boolean(clusterHealth?.ok);
+  const hostCpuCores = realtimeMetrics?.hostCpuCores ?? clusterHealth?.hostCpuCores ?? null;
+  const hostLoad1m = realtimeMetrics?.hostLoad1m ?? clusterHealth?.hostLoad1m ?? null;
+  const hostMemUsedMb = realtimeMetrics?.hostMemUsedMb ?? clusterHealth?.hostMemUsedMb ?? null;
+  const hostMemTotalMb = realtimeMetrics?.hostMemTotalMb ?? clusterHealth?.hostMemTotalMb ?? null;
+  const hostMemUsedPct = realtimeMetrics?.hostMemUsedPct ?? clusterHealth?.hostMemUsedPct ?? null;
+  const walLsn = realtimeMetrics?.walLsn ?? clusterHealth?.walLsn ?? null;
+  const cacheHitPct = realtimeMetrics?.cacheHitPct ?? clusterHealth?.cacheHitPct ?? null;
+  const xactCommit = realtimeMetrics?.xactCommit ?? clusterHealth?.xactCommit ?? null;
 
   return (
     <div className="space-y-4">
@@ -624,13 +686,13 @@ function TopologyClusterPanel({
                 <div className="text-xs font-semibold text-white">Primary Database</div>
                 <div className="text-[11px] font-mono text-zinc-400">{host}</div>
                 <div className="text-[10px] font-mono text-zinc-500">
-                  {region} • PostgREST • {envLabel}
+                  {region} • PostgreSQL 16 + Realtime • {envLabel}
                 </div>
               </div>
             </div>
             <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-lime-500/10 border border-lime-500/30 text-[10px] font-mono text-[#A3E635]">
               <span className="size-1.5 rounded-full bg-[#A3E635] animate-pulse" />
-              {isLive ? "LIVE" : "PROBING"}
+              {realtimeConnected ? "REALTIME LIVE" : isLive ? "LIVE" : "PROBING"}
             </span>
           </div>
 
@@ -640,7 +702,7 @@ function TopologyClusterPanel({
               "ap-southeast-2": {
                 city: "Sydney",
                 country: "Australia (Asia-Pacific)",
-                node: "SparrowX SYD-1 · OVH Australia Origin Node",
+                node: "SparrowX SYD-1 · Sovereign PostgreSQL Node",
               },
               "ap-south-1": {
                 city: "Mumbai / Chennai",
@@ -658,6 +720,10 @@ function TopologyClusterPanel({
               country: "SparrowX Cloud",
               node: "SparrowX Sovereign PostgreSQL Node",
             };
+            const nodeLabel =
+              clusterHealth?.originDatacenter && !/\bovh\b/i.test(clusterHealth.originDatacenter)
+                ? clusterHealth.originDatacenter
+                : loc.node;
             return (
               <div className="rounded-md border border-[#242424] bg-[#05060A]/90 px-3 py-2 space-y-1.5 text-[11px] font-mono">
                 <div className="flex items-center justify-between gap-2">
@@ -666,7 +732,7 @@ function TopologyClusterPanel({
                     <span>HOSTED IN</span>
                   </span>
                   <span className="text-zinc-100 font-semibold text-right">
-                    {loc.city}, {loc.country}
+                    {clusterHealth?.originLocation || `${loc.city}, ${loc.country}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -675,9 +741,15 @@ function TopologyClusterPanel({
                     <span>DATACENTER</span>
                   </span>
                   <span className="text-zinc-300 text-right truncate">
-                    {loc.node}
+                    {nodeLabel}
                   </span>
                 </div>
+                {topologyMode === "metrics" && walLsn && (
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+                    <span className="text-zinc-500">WAL LSN</span>
+                    <span className="text-[#A3E635]">{walLsn}</span>
+                  </div>
+                )}
               </div>
             );
           })()}
@@ -692,13 +764,13 @@ function TopologyClusterPanel({
         </div>
       </div>
 
-      {/* Measured API Telemetry & Honest Host Metric Status */}
+      {/* Live PostgreSQL Engine + Real-Time Host OS & WAL Metrics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
               <span className="size-1.5 rounded-full bg-[#A3E635]" />
-              <span>LIVE POSTGREST PROBE</span>
+              <span>LIVE POSTGRESQL &amp; REALTIME ENGINE</span>
             </div>
             <span className="text-xs font-mono text-[#A3E635]">
               {pingMs !== null ? `${pingMs} ms` : "Checking..."}
@@ -714,24 +786,65 @@ function TopologyClusterPanel({
               <div className="text-sm font-semibold text-white mt-0.5">{totalRows.toLocaleString()}</div>
             </div>
             <div className="rounded-lg border border-[#242424] bg-[#05060A] p-2.5">
-              <div className="text-[10px] text-zinc-500">REST STATUS</div>
-              <div className="text-sm font-semibold text-white mt-0.5">{isLive ? "OK" : "—"}</div>
+              <div className="text-[10px] text-zinc-500">REALTIME SSE</div>
+              <div className={`text-sm font-semibold mt-0.5 ${realtimeConnected ? "text-[#A3E635]" : isLive ? "text-sky-400" : "text-zinc-400"}`}>
+                {realtimeConnected ? "STREAMING" : isLive ? "READY" : "—"}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 space-y-2">
+        <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-              <span className="size-1.5 rounded-full bg-zinc-400" />
-              <span>HOST OS METRICS</span>
+              <span className={`size-1.5 rounded-full ${hostCpuCores !== null ? "bg-[#A3E635]" : "bg-amber-400"}`} />
+              <span>LIVE HOST OS &amp; WAL TELEMETRY</span>
             </div>
-            <span className="text-[10px] font-mono text-zinc-500">Not exposed via REST</span>
+            <span className={`text-[10px] font-mono ${realtimeConnected ? "text-[#A3E635]" : "text-zinc-400"}`}>
+              {realtimeConnected
+                ? "SSE 5s live stream"
+                : hostCpuCores !== null
+                  ? "Direct PG + OS probe"
+                  : "Not Configured"}
+            </span>
           </div>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            Host CPU, RAM, Disk, and WAL metrics are not exposed over the public PostgREST API.
-            Only live database tables, row counts, and measured REST latency are displayed here.
-          </p>
+          {hostCpuCores !== null ? (
+            <div className="grid grid-cols-3 gap-2 pt-1 font-mono">
+              <div className="rounded-lg border border-[#242424] bg-[#05060A] p-2.5">
+                <div className="text-[10px] text-zinc-500">HOST CPU / 1M</div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {hostCpuCores}c · {hostLoad1m !== null ? hostLoad1m.toFixed(2) : "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#242424] bg-[#05060A] p-2.5">
+                <div className="text-[10px] text-zinc-500">HOST RAM</div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {hostMemUsedPct !== null ? `${hostMemUsedPct}%` : "—"}
+                </div>
+                {hostMemUsedMb !== null && hostMemTotalMb !== null && (
+                  <div className="text-[10px] text-zinc-500 truncate">
+                    {(hostMemUsedMb / 1024).toFixed(1)}/{(hostMemTotalMb / 1024).toFixed(1)} GB
+                  </div>
+                )}
+              </div>
+              <div className="rounded-lg border border-[#242424] bg-[#05060A] p-2.5">
+                <div className="text-[10px] text-zinc-500">CACHE / WAL</div>
+                <div className="text-sm font-semibold text-[#A3E635] mt-0.5">
+                  {cacheHitPct !== null ? `${cacheHitPct}%` : "—"}
+                </div>
+                <div className="text-[10px] text-zinc-500 truncate" title={walLsn || undefined}>
+                  {walLsn ? `LSN ${walLsn}` : xactCommit !== null ? `${xactCommit.toLocaleString()} tx` : "pg_stat"}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <NotConfiguredNotice
+              compact
+              feature="PostgreSQL Cluster & Host Metrics"
+              envVars={["DATABASE_URL", "PG_ADMIN_HOST", "PG_ADMIN_PASSWORD"]}
+              configureHint="Configure your PostgreSQL admin connection in .env to stream live Host CPU, RAM, WAL LSN, and Realtime events."
+            />
+          )}
         </div>
       </div>
     </div>
@@ -895,6 +1008,7 @@ export function SovereignDatabaseStudio({
     | "tables"
     | "sql"
     | "database"
+    | "realtime"
     | "auth"
     | "sandbox"
     | "pooler"
@@ -1031,6 +1145,16 @@ export function SovereignDatabaseStudio({
     activeQueries: Array<Record<string, unknown>>;
     currentUser: string | null;
   }>({ cacheHitPct: null, activeQueries: [], currentUser: null });
+
+  // Live PostgreSQL LISTEN/NOTIFY Realtime Stream State (100% real SSE — zero fake events)
+  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
+  const [realtimeError, setRealtimeError] = useState<string | null>(null);
+  const [realtimeMetrics, setRealtimeMetrics] = useState<LiveRealtimeMetricsSnap | null>(null);
+  const [realtimeTables, setRealtimeTables] = useState<LiveRealtimeTableStatus[]>([]);
+  const [realtimeEvents, setRealtimeEvents] = useState<LiveRealtimeEventItem[]>([]);
+  const [realtimeBusyTable, setRealtimeBusyTable] = useState<string | null>(null);
+  const [realtimeBroadcastMsg, setRealtimeBroadcastMsg] = useState<string>("Hello from SparrowX Realtime");
+  const [realtimeBroadcasting, setRealtimeBroadcasting] = useState<boolean>(false);
   const [provisionedDb, setProvisionedDb] = useState<{
     dbName: string;
     dbUser: string;
@@ -1767,12 +1891,193 @@ export function SovereignDatabaseStudio({
     });
   }, [provisionedDb?.dbName, provisionedDb?.dbUser, runTenantSql]);
 
+  // Live PostgreSQL LISTEN/NOTIFY helpers + SSE stream
+  const loadRealtimeTables = useCallback(async () => {
+    if (!provisionedDb?.dbName || !sessionUser) return;
+    try {
+      const res = await fetch("/api/db/realtime", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "list_tables",
+          dbName: provisionedDb.dbName,
+          email: sessionUser.email,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        tables?: LiveRealtimeTableStatus[];
+        error?: string;
+      } | null;
+      if (res.ok && data?.ok && Array.isArray(data.tables)) {
+        setRealtimeTables(data.tables);
+        setRealtimeError(null);
+      } else if (data?.error) {
+        setRealtimeError(data.error);
+      }
+    } catch {
+      // ignore network error
+    }
+  }, [provisionedDb?.dbName, sessionUser]);
+
+  const handleToggleTableRealtime = useCallback(
+    async (tableName: string, enable: boolean) => {
+      if (!provisionedDb?.dbName || !sessionUser) return;
+      setRealtimeBusyTable(tableName);
+      try {
+        const res = await fetch("/api/db/realtime", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            action: enable ? "enable_table" : "disable_table",
+            dbName: provisionedDb.dbName,
+            tableName,
+            email: sessionUser.email,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (!res.ok || !data?.ok) {
+          setStatusBanner({
+            type: "error",
+            message: data?.error || `Failed to ${enable ? "enable" : "disable"} realtime on ${tableName}.`,
+          });
+        } else {
+          setStatusBanner({
+            type: "success",
+            message: enable
+              ? `PostgreSQL AFTER INSERT/UPDATE/DELETE trigger enabled on "${tableName}" (channel: spx_realtime).`
+              : `PostgreSQL Realtime trigger removed from "${tableName}".`,
+          });
+          await loadRealtimeTables();
+        }
+      } finally {
+        setRealtimeBusyTable(null);
+      }
+    },
+    [provisionedDb?.dbName, sessionUser, loadRealtimeTables],
+  );
+
+  const handleSendRealtimeBroadcast = useCallback(async () => {
+    if (!provisionedDb?.dbName || !sessionUser) return;
+    setRealtimeBroadcasting(true);
+    try {
+      const res = await fetch("/api/db/realtime", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "broadcast",
+          dbName: provisionedDb.dbName,
+          email: sessionUser.email,
+          payload: {
+            message: realtimeBroadcastMsg.trim() || "ping",
+            sender: sessionUser.email,
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        setStatusBanner({
+          type: "error",
+          message: data?.error || "Failed to send pg_notify broadcast.",
+        });
+      }
+    } finally {
+      setRealtimeBroadcasting(false);
+    }
+  }, [provisionedDb?.dbName, sessionUser, realtimeBroadcastMsg]);
+
+  // Persistent real-time PostgreSQL LISTEN/NOTIFY + 5s live metrics SSE stream while Studio is open
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof EventSource === "undefined" ||
+      viewMode !== "studio" ||
+      !provisionedDb?.dbName ||
+      !sessionUser?.email
+    ) {
+      setRealtimeConnected(false);
+      return;
+    }
+
+    const dbName = provisionedDb.dbName;
+    const url = `/api/db/realtime?dbName=${encodeURIComponent(dbName)}&email=${encodeURIComponent(sessionUser.email)}`;
+    const es = new EventSource(url, { withCredentials: true });
+
+    const onConnected = () => {
+      setRealtimeConnected(true);
+      setRealtimeError(null);
+    };
+
+    const onMetrics = (evt: MessageEvent) => {
+      try {
+        const snap = JSON.parse(evt.data) as LiveRealtimeMetricsSnap;
+        setRealtimeMetrics(snap);
+        setRealtimeConnected(true);
+        if (typeof snap.cacheHitPct === "number") {
+          setLiveDbStats((prev) => ({ ...prev, cacheHitPct: `${snap.cacheHitPct}%` }));
+        }
+      } catch {
+        // ignore malformed JSON
+      }
+    };
+
+    const onChange = (evt: MessageEvent) => {
+      try {
+        const data = JSON.parse(evt.data) as {
+          channel?: string;
+          processId?: number;
+          receivedAt?: string;
+          payload?: { op?: string; table?: string } & Record<string, unknown>;
+        };
+        const op = String(data.payload?.op || "NOTIFY").toUpperCase();
+        const table = String(data.payload?.table || "broadcast");
+        const item: LiveRealtimeEventItem = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          channel: data.channel || "spx_realtime",
+          ...(data.processId !== undefined ? { processId: data.processId } : {}),
+          receivedAt: data.receivedAt || new Date().toISOString(),
+          op,
+          table,
+          payload: data.payload ?? data,
+        };
+        setRealtimeEvents((prev) => [item, ...prev].slice(0, 100));
+        if (op === "INSERT" || op === "UPDATE" || op === "DELETE") {
+          void refreshLiveSchema(dbName);
+          if (selectedTable && table === selectedTable) {
+            void fetchTableRows(selectedTable, dbName);
+          }
+        }
+      } catch {
+        // ignore malformed payload
+      }
+    };
+
+    es.addEventListener("connected", onConnected);
+    es.addEventListener("metrics", onMetrics);
+    es.addEventListener("change", onChange);
+    es.onerror = () => {
+      setRealtimeConnected(false);
+    };
+
+    return () => {
+      es.removeEventListener("connected", onConnected);
+      es.removeEventListener("metrics", onMetrics);
+      es.removeEventListener("change", onChange);
+      es.close();
+      setRealtimeConnected(false);
+    };
+  }, [viewMode, provisionedDb?.dbName, sessionUser?.email, refreshLiveSchema, fetchTableRows, selectedTable]);
+
   // Whenever active real PostgreSQL database changes, introspect schema & load backups/audit
   useEffect(() => {
     if (!provisionedDb?.dbName || viewMode !== "studio") return;
     void refreshLiveSchema(provisionedDb.dbName);
     void loadBackupsAndAudit();
-  }, [provisionedDb?.dbName, viewMode, refreshLiveSchema, loadBackupsAndAudit]);
+    void loadRealtimeTables();
+  }, [provisionedDb?.dbName, viewMode, refreshLiveSchema, loadBackupsAndAudit, loadRealtimeTables]);
 
   // Whenever selectedTable changes, query real rows from PostgreSQL
   useEffect(() => {
@@ -1793,10 +2098,12 @@ export function SovereignDatabaseStudio({
       void loadCatalogSubTab(databaseSubTab);
     } else if (activeSection === "pooler" || activeSection === "overview") {
       void loadLiveObservability();
+    } else if (activeSection === "realtime") {
+      void loadRealtimeTables();
     } else if (activeSection === "backups" || databaseSubTab === "backups" || activeSection === "auth" || activeSection === "settings") {
       void loadBackupsAndAudit();
     }
-  }, [activeSection, databaseSubTab, viewMode, provisionedDb?.dbName, loadCatalogSubTab, loadLiveObservability, loadBackupsAndAudit]);
+  }, [activeSection, databaseSubTab, viewMode, provisionedDb?.dbName, loadCatalogSubTab, loadLiveObservability, loadBackupsAndAudit, loadRealtimeTables]);
 
   const activeTableMeta = useMemo<StudioTableMeta>(() => {
     return (
@@ -3138,7 +3445,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                 <ul className="space-y-1.5 text-zinc-300">
                   <li>• Focused startup engineering team rather than a mega-conglomerate.</li>
                   <li>• Purpose-built for PostgreSQL + pgvector workloads, not 50 legacy DB engines.</li>
-                  <li>• Primary compute cluster hosted in Sydney, Australia (OVH SYD-1) with global edge routing.</li>
+                  <li>• Primary compute cluster hosted in Sydney, Australia (SparrowX SYD-1) with global edge routing.</li>
                 </ul>
               </div>
             </div>
@@ -3514,6 +3821,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
       group: "Database",
       items: [
         { id: "database", label: "Database", icon: Database },
+        { id: "realtime", label: "Realtime", icon: Radio, ...(realtimeConnected ? { badge: "LIVE" } : {}) },
         { id: "backups", label: "Backups & DDL", icon: Archive },
         { id: "sandbox", label: "Connect & SDK", icon: Code2 },
       ],
@@ -4165,6 +4473,17 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
           {/* =============================================================== */}
           {activeSection === "overview" && (
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <ServiceConfigGuard required={["postgres", "postgrest", "smtp"]} compact />
+
+              {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
+                <NotConfiguredNotice
+                  compact
+                  feature="pgvector Vector Embeddings"
+                  envVars={["postgresql-16-pgvector"]}
+                  configureHint="Install postgresql-16-pgvector on your PostgreSQL node and run CREATE EXTENSION vector; to enable vector similarity search."
+                />
+              )}
+
               {!provisionedDb && (
                 <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-4">
                   <div className="space-y-1">
@@ -4275,7 +4594,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                   {
                     icon: HardDrive,
                     label: "DATABASE SIZE",
-                    value: activeDbSummary?.sizePretty || provisionedDb?.sizePretty || "—",
+                    value: realtimeMetrics?.sizePretty || activeDbSummary?.sizePretty || provisionedDb?.sizePretty || "—",
                     sub: activeDbSummary
                       ? `${activeDbSummary.usagePct}% of ${activeDbSummary.storageLimitMb} MB quota`
                       : provisionedDb?.dbName || "Not provisioned",
@@ -4285,9 +4604,11 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                     icon: Activity,
                     label: "CONNECTIONS",
                     value:
-                      activeDbSummary !== null
-                        ? `${activeDbSummary.activeConnections} / ${activeDbSummary.maxConnections}`
-                        : `0 / ${activeProject.maxPoolSize}`,
+                      realtimeMetrics !== null
+                        ? `${realtimeMetrics.activeConnections} / ${activeDbSummary?.maxConnections ?? activeProject.maxPoolSize}`
+                        : activeDbSummary !== null
+                          ? `${activeDbSummary.activeConnections} / ${activeDbSummary.maxConnections}`
+                          : `0 / ${activeProject.maxPoolSize}`,
                     sub: liveDbStats.cacheHitPct
                       ? `Cache hit ${liveDbStats.cacheHitPct}`
                       : "Isolated tenant role",
@@ -4322,6 +4643,9 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                 tableCount={studioTables.length}
                 totalRows={Object.values(tableCounts).reduce((a, b) => a + b, 0)}
                 host={activeProject.host}
+                clusterHealth={clusterHealth}
+                realtimeMetrics={realtimeMetrics}
+                realtimeConnected={realtimeConnected}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -5927,7 +6251,274 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                 tableCount={studioTables.length}
                 totalRows={Object.values(tableCounts).reduce((a, b) => a + b, 0)}
                 host={activeProject.host}
+                clusterHealth={clusterHealth}
+                realtimeMetrics={realtimeMetrics}
+                realtimeConnected={realtimeConnected}
               />
+            </div>
+          )}
+
+          {/* =============================================================== */}
+          {/* VIEW: REALTIME (LIVE POSTGRESQL LISTEN/NOTIFY + SSE)            */}
+          {/* =============================================================== */}
+          {activeSection === "realtime" && (
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-lg font-bold text-white tracking-tight">
+                      PostgreSQL Realtime Engine (LISTEN / NOTIFY)
+                    </h2>
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-mono border ${
+                        realtimeConnected
+                          ? "bg-lime-500/15 border-lime-500/40 text-[#A3E635]"
+                          : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          realtimeConnected ? "bg-[#A3E635] animate-pulse" : "bg-amber-400"
+                        }`}
+                      />
+                      {realtimeConnected ? "STREAMING LIVE" : "CONNECTING"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    Native PostgreSQL <span className="font-mono text-zinc-200">AFTER INSERT / UPDATE / DELETE</span> triggers streaming live row mutations over Server-Sent Events on channel <span className="font-mono text-[#A3E635]">spx_realtime</span> — zero polling, zero third-party brokers.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void loadRealtimeTables()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2E2E2E] bg-[#0C0F17] hover:bg-[#1B2030] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer"
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>Refresh Tables</span>
+                </button>
+              </div>
+
+              {!provisionedDb ? (
+                <NotConfiguredNotice
+                  feature="Database Realtime"
+                  envVars={["DATABASE_URL", "PG_ADMIN_PASSWORD"]}
+                  configureHint="Provision an isolated PostgreSQL database from Project Overview first to attach real LISTEN/NOTIFY triggers."
+                />
+              ) : (
+                <>
+                  {realtimeError && (
+                    <NotConfiguredNotice
+                      compact
+                      feature="PostgreSQL Realtime Listener"
+                      envVars={["PG_ADMIN_HOST", "PG_ADMIN_PASSWORD"]}
+                      configureHint={realtimeError}
+                    />
+                  )}
+
+                  {/* Live Broadcast Tester + Metrics Bar */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div className="lg:col-span-2 rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 space-y-3">
+                      <div className="text-xs font-mono uppercase tracking-wider text-zinc-400">
+                        Live pg_notify Broadcast Test ({provisionedDb.dbName})
+                      </div>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={realtimeBroadcastMsg}
+                          onChange={(e) => setRealtimeBroadcastMsg(e.target.value)}
+                          placeholder="Enter live pg_notify message..."
+                          className="flex-1 h-9 rounded-md border border-[#2E2E2E] bg-[#05060A] px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-[#A3E635]"
+                        />
+                        <button
+                          type="button"
+                          disabled={realtimeBroadcasting}
+                          onClick={() => void handleSendRealtimeBroadcast()}
+                          className="h-9 px-4 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Send className="size-3.5" />
+                          <span>{realtimeBroadcasting ? "Sending..." : "Emit pg_notify"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 font-mono space-y-1.5">
+                      <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                        Live WAL &amp; Host Heartbeat
+                      </div>
+                      <div className="text-sm font-bold text-[#A3E635]">
+                        {realtimeMetrics?.walLsn ? `LSN ${realtimeMetrics.walLsn}` : "Awaiting heartbeat..."}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {realtimeMetrics
+                          ? `${realtimeMetrics.activeConnections} active conn • ${realtimeMetrics.cacheHitPct}% cache • RAM ${realtimeMetrics.hostMemUsedPct}%`
+                          : "Streams live every 5 seconds over SSE"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Table Trigger Toggles */}
+                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] overflow-hidden">
+                    <div className="px-4 py-3 border-b border-[#242428] flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-white">
+                          Public Schema Tables — Realtime Triggers
+                        </div>
+                        <div className="text-[11px] text-zinc-400">
+                          Enable to attach a native PostgreSQL trigger firing JSON row diffs on INSERT, UPDATE, and DELETE.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigateStudioSection("tables")}
+                        className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#101520] hover:text-[#A3E635] text-xs cursor-pointer"
+                      >
+                        Open Table Editor →
+                      </button>
+                    </div>
+                    {realtimeTables.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-zinc-400 space-y-2">
+                        <div>No tables in <span className="font-mono text-zinc-200">public</span> schema yet.</div>
+                        <button
+                          type="button"
+                          onClick={() => setShowCreateTableModal(true)}
+                          className="px-3 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-semibold text-xs cursor-pointer"
+                        >
+                          + Create Your First Table
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#232327]">
+                        {realtimeTables.map((tbl) => (
+                          <div
+                            key={tbl.tableName}
+                            className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <Table2 className="size-3.5 text-[#A3E635]" />
+                              <span className="text-white font-semibold">public.{tbl.tableName}</span>
+                              {tbl.realtimeEnabled ? (
+                                <span className="px-2 py-0.5 rounded bg-lime-500/15 border border-lime-500/30 text-[10px] text-[#A3E635]">
+                                  TRIGGER ACTIVE
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[10px] text-zinc-400">
+                                  OFF
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={realtimeBusyTable === tbl.tableName}
+                              onClick={() => void handleToggleTableRealtime(tbl.tableName, !tbl.realtimeEnabled)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                                tbl.realtimeEnabled
+                                  ? "border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                                  : "bg-[#A3E635] text-[#11181C] hover:bg-[#84CC16]"
+                              }`}
+                            >
+                              {realtimeBusyTable === tbl.tableName
+                                ? "Updating..."
+                                : tbl.realtimeEnabled
+                                  ? "Disable Realtime"
+                                  : "Enable Realtime"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Incoming Events Feed (Always Live) */}
+                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] overflow-hidden">
+                    <div className="px-4 py-2.5 border-b border-[#242428] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-mono text-white font-semibold">
+                        <Radio className="size-3.5 text-[#A3E635]" />
+                        <span>Live PostgreSQL Events ({realtimeEvents.length})</span>
+                      </div>
+                      {realtimeEvents.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setRealtimeEvents([])}
+                          className="text-[11px] font-mono text-zinc-400 hover:text-white cursor-pointer"
+                        >
+                          Clear log
+                        </button>
+                      )}
+                    </div>
+                    {realtimeEvents.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-zinc-500 font-mono">
+                        Listening on PostgreSQL channel <span className="text-[#A3E635]">spx_realtime</span>... Click &ldquo;Emit pg_notify&rdquo; above or insert/update a row in any enabled table to see live events appear instantly.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#1E222D] max-h-96 overflow-y-auto font-mono text-xs">
+                        {realtimeEvents.map((ev) => (
+                          <div key={ev.id} className="p-3.5 space-y-1.5 hover:bg-white/[0.02]">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    ev.op === "INSERT"
+                                      ? "bg-emerald-500/20 text-emerald-300"
+                                      : ev.op === "UPDATE"
+                                        ? "bg-sky-500/20 text-sky-300"
+                                        : ev.op === "DELETE"
+                                          ? "bg-red-500/20 text-red-300"
+                                          : "bg-lime-500/20 text-[#A3E635]"
+                                  }`}
+                                >
+                                  {ev.op}
+                                </span>
+                                <span className="text-white font-semibold">{ev.table}</span>
+                                {ev.processId && (
+                                  <span className="text-[10px] text-zinc-500">PID {ev.processId}</span>
+                                )}
+                              </div>
+                              <span className="text-[10px] text-zinc-500">
+                                {ev.receivedAt.replace("T", " ").slice(0, 19)} UTC
+                              </span>
+                            </div>
+                            <pre className="rounded bg-[#05060A] border border-white/5 p-2.5 text-[11px] text-zinc-300 overflow-x-auto">
+                              {JSON.stringify(ev.payload, null, 2)}
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Client Subscribe Snippet */}
+                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-white">
+                        Subscribe from JavaScript / TypeScript (Native SSE — Zero SDK Bloat)
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            "realtime-snippet",
+                            `const stream = new EventSource("https://db.sparrowx.net/api/db/realtime?dbName=${provisionedDb.dbName}", { withCredentials: true });\nstream.addEventListener("change", (event) => {\n  const change = JSON.parse(event.data);\n  console.log("Live PostgreSQL change:", change.payload);\n});`,
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded border border-[#2E2E2E] bg-[#151822] px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                      >
+                        {copiedKey === "realtime-snippet" ? (
+                          <Check className="size-3 text-[#A3E635]" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                        <span>Copy</span>
+                      </button>
+                    </div>
+                    <pre className="rounded-lg border border-white/5 bg-[#05060A] p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto">{`const stream = new EventSource("https://db.sparrowx.net/api/db/realtime?dbName=${provisionedDb.dbName}", { withCredentials: true });
+stream.addEventListener("change", (event) => {
+  const change = JSON.parse(event.data);
+  console.log("Live PostgreSQL change:", change.payload);
+});`}</pre>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -6135,6 +6726,8 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                         </button>
                       </div>
                     </div>
+
+                    <SystemReadinessMatrix title="Platform Configuration & Integration Status" />
                   </div>
                 </div>
               )}
@@ -6155,7 +6748,11 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                     tableCount={studioTables.length}
                     totalRows={Object.values(tableCounts).reduce((a, b) => a + b, 0)}
                     host={activeProject.host}
+                    clusterHealth={clusterHealth}
+                    realtimeMetrics={realtimeMetrics}
+                    realtimeConnected={realtimeConnected}
                   />
+                  <SystemReadinessMatrix title="Platform Configuration & Integration Status" />
                 </div>
               )}
 

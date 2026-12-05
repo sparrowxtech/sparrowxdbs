@@ -60,6 +60,7 @@ import {
 } from "@/components/GrowthAndMonetizationHub";
 import { PaymentGatewayModal } from "@/components/PaymentGatewayModal";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import { SystemReadinessMatrix } from "@/components/ui/NotConfiguredNotice";
 import type {
   UnifiedClientOverview,
   UnifiedServiceItem,
@@ -3253,6 +3254,8 @@ export function AdminPortalView({
             onConvertProspectToTenant={onCreateTenant}
             showToast={(msg) => emitEngineToast(msg)}
           />
+
+          <SystemReadinessMatrix title="Platform Configuration & Integration Status" />
 
           <form
             className="flex flex-col gap-3 border border-border bg-card p-5"

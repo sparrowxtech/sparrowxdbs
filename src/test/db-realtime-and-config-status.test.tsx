@@ -1,0 +1,159 @@
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSystemConfigStatus } from "@/lib/server/system-config-status.server";
+import {
+  NotConfiguredNotice,
+  ServiceConfigGuard,
+  SystemReadinessMatrix,
+  resetSystemConfigStatusCache,
+} from "@/components/ui/NotConfiguredNotice";
+import {
+  REALTIME_NOTIFY_CHANNEL,
+  setTableRealtimeEnabled,
+} from "@/lib/server/pg-provisioner.server";
+
+describe("System Configuration Status & Not Configured UI", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+  const watchedKeys = [
+    "DATABASE_URL",
+    "POSTGRES_HOST",
+    "PGHOST",
+    "POSTGRES_PASSWORD",
+    "PGPASSWORD",
+    "POSTGREST_URL",
+    "POSTGREST_INTERNAL_URL",
+    "SPARROWX_DB_REST_URL",
+    "PROXMOX_API_URL",
+    "PROXMOX_TOKEN_ID",
+    "PROXMOX_TOKEN_SECRET",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "GEMINI_API_KEY",
+    "GOOGLE_AI_API_KEY",
+  ];
+
+  beforeEach(() => {
+    resetSystemConfigStatusCache();
+    for (const k of watchedKeys) {
+      savedEnv[k] = process.env[k];
+      delete process.env[k];
+    }
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    resetSystemConfigStatusCache();
+    for (const k of watchedKeys) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+  });
+
+  it("reports unconfigured integrations honestly with exact envVars and never exposes secrets", () => {
+    const status = getSystemConfigStatus();
+    expect(status.ok).toBe(true);
+    expect(status.totalCount).toBe(14);
+    expect(status.integrations.proxmox.configured).toBe(false);
+    expect(status.integrations.proxmox.envVars).toContain("PROXMOX_API_URL");
+    expect(status.integrations.proxmox.configureHint).toContain("PROXMOX_API_URL");
+    expect(status.integrations.razorpay.configured).toBe(false);
+
+    process.env.PROXMOX_API_URL = "https://pve.internal:8006";
+    process.env.PROXMOX_TOKEN_ID = "root@pam!spx";
+    process.env.PROXMOX_TOKEN_SECRET = "super-secret-value-never-leak";
+
+    const updated = getSystemConfigStatus();
+    expect(updated.integrations.proxmox.configured).toBe(true);
+    expect(JSON.stringify(updated)).not.toContain("super-secret-value-never-leak");
+  });
+
+  it("renders NotConfiguredNotice with badge, env vars, and configure instruction", () => {
+    render(
+      <NotConfiguredNotice
+        feature="Proxmox VE KVM"
+        envVars={["PROXMOX_API_URL", "PROXMOX_TOKEN_SECRET"]}
+        configureHint="Configure PROXMOX_API_URL and PROXMOX_TOKEN_SECRET in .env to provision live VMs."
+      />,
+    );
+
+    expect(screen.getByText("Proxmox VE KVM")).toBeTruthy();
+    expect(screen.getByText("Not Configured")).toBeTruthy();
+    expect(screen.getByText("PROXMOX_API_URL")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Configure PROXMOX_API_URL and PROXMOX_TOKEN_SECRET in .env to provision live VMs.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("ServiceConfigGuard renders Not Configured notices for missing dependencies and hides configured ones", async () => {
+    const mockPayload = getSystemConfigStatus();
+    mockPayload.integrations.postgres.configured = true;
+    mockPayload.integrations.proxmox.configured = false;
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<ServiceConfigGuard required={["postgres", "proxmox"]} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Proxmox VE KVM Hypervisor API/i)).toBeTruthy();
+    });
+    expect(screen.getByText("Not Configured")).toBeTruthy();
+    expect(screen.queryByText(/PostgreSQL Primary Cluster/i)).toBeNull();
+  });
+
+  it("SystemReadinessMatrix displays live configured vs Not Configured counts", async () => {
+    const mockPayload = getSystemConfigStatus();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<SystemReadinessMatrix title="Master Platform Status" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Master Platform Status")).toBeTruthy();
+    });
+    expect(screen.getAllByText("Not Configured").length).toBeGreaterThan(0);
+  });
+});
+
+describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
+  it("exposes native PostgreSQL LISTEN/NOTIFY channel and rejects invalid table identifiers", async () => {
+    expect(REALTIME_NOTIFY_CHANNEL).toBe("spx_realtime");
+    await expect(
+      setTableRealtimeEnabled("spx_db_test", "users; DROP TABLE users;--", true, "admin@test.com", true),
+    ).rejects.toThrow(/Invalid table name/i);
+  });
+
+  it("streams text/event-stream responses incrementally in ovh/node-server.mjs without buffering", () => {
+    const nodeServerSource = fs.readFileSync(
+      path.resolve(process.cwd(), "ovh/node-server.mjs"),
+      "utf-8",
+    );
+    expect(nodeServerSource).toContain('respContentType.includes("text/event-stream")');
+    expect(nodeServerSource).toContain("webResponse.body.getReader()");
+    expect(nodeServerSource).toContain("X-Accel-Buffering");
+  });
+
+  it("removes upstream provider leaks and 'Not exposed via REST' placeholder from Cloud DB Studio", () => {
+    const studioSource = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/SovereignDatabaseStudio.tsx"),
+      "utf-8",
+    );
+    expect(studioSource).not.toContain("OVH Australia Origin Node");
+    expect(studioSource).not.toContain("Not exposed via REST");
+    expect(studioSource).toContain("/api/db/realtime");
+  });
+});

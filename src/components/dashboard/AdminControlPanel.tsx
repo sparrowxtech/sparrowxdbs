@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SystemReadinessMatrix } from "@/components/ui/NotConfiguredNotice";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import {
   adminAdjustCoins,
@@ -37,7 +38,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { errorText, useRefreshAll } from "./hooks";
 
-type AdminTab = "users" | "subscriptions" | "ledger";
+type AdminTab = "users" | "subscriptions" | "ledger" | "config";
 
 const ALL_ADMIN_PLAN_GROUPS = Object.values(EGG_RESOURCE_PROFILES).map((profile) => ({
   groupLabel: `${profile.label} (${profile.ramRangeLabel})`,
@@ -364,6 +365,7 @@ export function AdminControlPanel() {
             { id: "users" as const, label: `Users & Coins (${data.clients.length})`, icon: Users },
             { id: "subscriptions" as const, label: `Subscriptions & Plans (${data.subscriptions.length})`, icon: Sliders },
             { id: "ledger" as const, label: `Coin Audit Log (${data.recentTransactions.length})`, icon: History },
+            { id: "config" as const, label: "System Config Status", icon: Server },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -715,6 +717,11 @@ export function AdminControlPanel() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* TAB 4: SYSTEM CONFIG & INTEGRATION STATUS */}
+      <div role="tabpanel" aria-labelledby={`${baseId}-tab-config`} hidden={tab !== "config"} className="space-y-4">
+        <SystemReadinessMatrix title="Platform Configuration & Integration Status" />
       </div>
 
       {/* MODAL 1: ADJUST USER COINS */}

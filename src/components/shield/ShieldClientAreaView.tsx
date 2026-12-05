@@ -31,6 +31,7 @@ import { ShieldEdgeCheckingPage } from "./ShieldEdgeCheckingPage";
 import { getSavedWebhooks } from "@/lib/advanced-features";
 import { validateSafePublicTarget } from "@/components/GrowthAndMonetizationHub";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 
 export interface ShieldClientAreaViewProps {
@@ -254,6 +255,7 @@ export function ShieldClientAreaView({
       </header>
 
       <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <ServiceConfigGuard required={["discordWebhook", "geminiAi"]} compact />
         {/* Welcome Banner + Prominent Dashboard Button */}
         <section className="relative overflow-hidden rounded-2xl border border-[#F9103A]/30 bg-gradient-to-br from-[#140E16] via-[#0D1017] to-[#0A1116] p-6 sm:p-8 shadow-2xl">
           <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-[#F9103A]/15 blur-3xl" />

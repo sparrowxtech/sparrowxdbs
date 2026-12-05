@@ -28,6 +28,7 @@ import { Toaster } from "sonner";
 import { clearSessionToken } from "@/lib/advanced-features";
 import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
+import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
 
 export interface CommandPaletteProject {
@@ -358,6 +359,7 @@ export function DeployAppShell({
 
         {/* Main Workspace Canvas */}
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] mx-auto w-full">
+          <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
           {children}
         </main>
       </div>

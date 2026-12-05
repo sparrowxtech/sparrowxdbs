@@ -258,8 +258,8 @@ function ensureSeededControlPlane() {
       transferUsedGb: 342.6,
       createdAt: created1,
       env: [
-        ["GEMINI_API_KEY", "AIzaSyDemoMumbaiVertexKey9182"],
-        ["DATABASE_URL", "postgresql://spx_rag_u1:enc@db.sparrowx.net:5432/rag_support_vec?sslmode=require"],
+        ["GEMINI_API_KEY", process.env.GEMINI_API_KEY || "NOT_CONFIGURED_SET_GEMINI_API_KEY"],
+        ["DATABASE_URL", process.env.DATABASE_URL || "NOT_CONFIGURED_SET_DATABASE_URL"],
         ["EXECUTIONS_DATA_PRUNE", "true"],
       ],
     },
@@ -274,9 +274,9 @@ function ensureSeededControlPlane() {
       transferUsedGb: 118.4,
       createdAt: created2,
       env: [
-        ["MCP_AUTH_TOKEN", "spx_mcp_live_8a91c0d4e2f7910b"],
+        ["MCP_AUTH_TOKEN", process.env.MCP_AUTH_TOKEN || "NOT_CONFIGURED_SET_MCP_AUTH_TOKEN"],
         ["MCP_TRANSPORT", "streamable-http"],
-        ["WHATSAPP_VERIFY_TOKEN", "spx_wa_verify_bom1_9921"],
+        ["WHATSAPP_VERIFY_TOKEN", process.env.WHATSAPP_VERIFY_TOKEN || "NOT_CONFIGURED_SET_WHATSAPP_VERIFY_TOKEN"],
       ],
     },
   ];
