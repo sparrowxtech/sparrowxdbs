@@ -8,7 +8,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { confirmTopup, redeemPromo, startTopup } from "@/lib/portal.functions";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { cn } from "@/lib/utils";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
@@ -101,9 +106,9 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             />
           </picture>
           <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-semibold text-white">Universal SparrowX Ecosystem Wallet</p>
+            <p className="text-xs font-semibold text-white">SparrowX Game Hosting Wallet</p>
             <p className="text-[11px] text-zinc-400 leading-snug">
-              Instant UPI / Card top-up. Spend seamlessly across Game Hosting, VPS, DB &amp; AI.
+              Instant UPI / Card top-up. Spend SparrowCoins on game servers, renewals, and upgrades.
             </p>
           </div>
         </div>
@@ -137,26 +142,37 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             {payDisabled ? (
               <NotConfiguredNotice
                 compact
-                feature="Razorpay Automated Checkout"
+                feature="SparrowX Pay Checkout"
                 envVars={["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]}
-                configureHint="Configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env to enable instant UPI/Card checkout, or use WhatsApp Support / Promo code below."
+                configureHint="Configure SparrowX Pay checkout keys (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) in .env to enable instant UPI/Card checkout, or use WhatsApp Support / Promo code below."
               />
             ) : (
               <p className="text-center text-[11px] text-muted-foreground">
                 Secured by Razorpay · UPI, cards, netbanking
               </p>
             )}
-            <a
-              href={buildWhatsAppSupportUrl(
-                `Hi SparrowX, I want to add ${amount} SparrowCoins (₹${amount.toLocaleString("en-IN")}) to my account.`,
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-colors"
-            >
-              <MessageCircle className="size-4" />
-              <span>Pay / Connect on WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
-            </a>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a
+                href={DISCORD_SUPPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 px-3 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-[#5865F2]/28 transition-colors"
+              >
+                <DiscordLogo className="size-4 text-[#8B95FF]" />
+                <span>Discord Support</span>
+              </a>
+              <a
+                href={buildWhatsAppSupportUrl(
+                  `Hi SparrowX, I want to add ${amount} SparrowCoins (₹${amount.toLocaleString("en-IN")}) to my account.`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+              >
+                <MessageCircle className="size-4" />
+                <span>WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
+              </a>
+            </div>
           </TabsContent>
           <TabsContent value="promo" className="mt-4 space-y-4">
             <Input placeholder="Enter promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="bg-background/50 font-mono uppercase" />

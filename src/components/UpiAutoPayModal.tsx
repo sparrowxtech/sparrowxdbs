@@ -12,8 +12,14 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
 export type CheckoutPayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
@@ -21,7 +27,7 @@ export type CheckoutPayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep
 export interface UpiCheckoutOrder {
   orderId: string;
   method?: CheckoutPayMethod;
-  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy";
+  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy" | "ai" | "agents" | "dpdp" | "gateway";
   planId: string;
   planName: string;
   amountInr: number;
@@ -194,7 +200,9 @@ export function UpiAutoPayModal({
     return () => {
       active = false;
     };
-  }, [open, payMethod, service, planId, planName, amountInr, customerEmail, metadata]);
+    // Stabilize metadata via JSON value so inline object literals never loop order creation
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, payMethod, service, planId, planName, amountInr, customerEmail, JSON.stringify(metadata ?? null)]);
 
   // Automatic 4s server-side status polling (UPI bank ledger + Binance Spot Read-Only API)
   useEffect(() => {
@@ -341,7 +349,7 @@ export function UpiAutoPayModal({
               <CheckCircle2 className="size-7 text-emerald-400 shrink-0" aria-hidden="true" />
               <div>
                 <div className="text-base font-bold text-white">
-                  UPI Payment Auto-Confirmed
+                  {order.currency === "USDT" ? "Transfer Confirmed" : "Payment Confirmed"}
                 </div>
                 <div className="text-xs text-emerald-200/80 tabular-nums">
                   Order {order.orderId} · UTR {order.utr} · ₹{order.exactAmountInr}
@@ -352,7 +360,7 @@ export function UpiAutoPayModal({
             {order.provisionedServer && (
               <div className="rounded-lg border border-white/12 bg-[#070A10] p-4 space-y-1.5 text-xs">
                 <div className="font-semibold text-white">
-                  Proxmox VE Instance Provisioned
+                  SparrowX Infra Instance Provisioned
                 </div>
                 <div className="text-zinc-300">
                   Server: <span className="text-white font-medium">{order.provisionedServer.name}</span>
@@ -366,10 +374,24 @@ export function UpiAutoPayModal({
 
             <div className="flex flex-wrap gap-2.5 pt-1">
               <a
-                href="/infra/dashboard"
+                href={
+                  service === "infra"
+                    ? "/infra/dashboard"
+                    : service === "game"
+                      ? "/game/dashboard"
+                      : service === "ai"
+                        ? "/ai"
+                        : service === "deploy"
+                          ? "/deploy"
+                          : service === "db"
+                            ? "/db"
+                            : service === "shield"
+                              ? "/shield"
+                              : "/"
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 py-2 text-sm font-semibold text-black"
               >
-                <span>Open Cloud Management Panel</span>
+                <span>Open Service Dashboard</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
               <button
@@ -387,15 +409,16 @@ export function UpiAutoPayModal({
           <div className="space-y-6">
             {/* Spacious 2-Column Checkout Layout (Zero Horizontal Overflow) */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-              {/* Left Column: Elevated QR Code & Exact Amount Stage */}
+              {/* Left Column: Elevated Local QR Code & Exact Amount Stage (no 3rd-party QR API leakage) */}
               <div className="md:col-span-5 rounded-2xl border border-white/10 bg-[#05070B] p-6 flex flex-col items-center justify-center text-center gap-4">
                 <div className="rounded-2xl bg-white p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&ecc=M&data=${encodeURIComponent(qrPayload)}`}
-                    alt={`Scannable payment QR code for order ${order.orderId}`}
-                    width={184}
-                    height={184}
+                  <QRCodeSVG
+                    value={qrPayload || order.orderId}
+                    size={184}
+                    level="M"
+                    includeMargin={false}
                     className="size-44 sm:size-48 block rounded-lg"
+                    aria-label={`Scannable payment QR code for order ${order.orderId}`}
                   />
                 </div>
 
@@ -433,8 +456,8 @@ export function UpiAutoPayModal({
                   <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                   <span>
                     {order.currency === "USDT"
-                      ? `Watching Binance (${order.network})`
-                      : "Watching Bank Ledger"}
+                      ? `Verifying ${order.network} Transfer…`
+                      : "Verifying Payment…"}
                   </span>
                 </div>
               </div>
@@ -459,7 +482,7 @@ export function UpiAutoPayModal({
                 <div className="space-y-2 min-w-0">
                   <span className="text-xs font-medium text-zinc-400 block">
                     {order.currency === "USDT"
-                      ? `Binance ${order.network} Deposit Address`
+                      ? `USDT ${order.network} Deposit Address`
                       : "Merchant UPI ID (GPay · PhonePe · Paytm · BHIM)"}
                   </span>
                   <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#05070B] px-3.5 py-3 min-w-0">
@@ -499,17 +522,28 @@ export function UpiAutoPayModal({
                     </a>
                   )}
 
-                  <a
-                    href={buildWhatsAppSupportUrl(
-                      `Hi SparrowX, I am paying for ${order.planName} (${order.currency === "USDT" ? `${order.exactAmount} USDT ${order.network}` : `₹${order.exactAmountInr}`}, Order: ${order.orderId}, Email: ${customerEmail}).`,
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] hover:bg-emerald-500/10 hover:border-emerald-500/35 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:text-emerald-300 transition-colors"
-                  >
-                    <WhatsAppLogo className="size-4 text-[#25D366] shrink-0" />
-                    <span className="truncate">Need help? WhatsApp {WHATSAPP_SUPPORT_DISPLAY}</span>
-                  </a>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <a
+                      href={DISCORD_SUPPORT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-2 text-xs font-semibold text-indigo-100 hover:text-white transition-colors"
+                    >
+                      <DiscordLogo className="size-4 text-[#8B95FF] shrink-0" />
+                      <span className="truncate">Discord Support</span>
+                    </a>
+                    <a
+                      href={buildWhatsAppSupportUrl(
+                        `Hi SparrowX, I am paying for ${order.planName} (${order.currency === "USDT" ? `${order.exactAmount} USDT ${order.network}` : `₹${order.exactAmountInr}`}, Order: ${order.orderId}, Email: ${customerEmail}).`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] hover:bg-emerald-500/10 hover:border-emerald-500/35 px-3 py-2 text-xs font-semibold text-zinc-200 hover:text-emerald-300 transition-colors"
+                    >
+                      <WhatsAppLogo className="size-4 text-[#25D366] shrink-0" />
+                      <span className="truncate">WhatsApp {WHATSAPP_SUPPORT_DISPLAY}</span>
+                    </a>
+                  </div>
                 </div>
 
                 <p className="text-xs text-zinc-400 leading-relaxed flex items-start gap-2">
@@ -536,7 +570,7 @@ export function UpiAutoPayModal({
                     disabled={verifyingUtr}
                     className="min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-5 py-2.5 text-xs sm:text-sm font-bold text-black cursor-pointer shrink-0"
                   >
-                    {verifyingUtr ? "Checking Binance..." : "Check Binance Deposit Now"}
+                    {verifyingUtr ? "Verifying Transfer…" : "Verify Transfer Now"}
                   </button>
                 </div>
               ) : (

@@ -47,8 +47,8 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
   const items: SystemIntegrationCheck[] = [
     {
       id: "postgres",
-      service: "Cloud DB",
-      label: "PostgreSQL Primary Cluster",
+      service: "SparrowX DB",
+      label: "SparrowX DB Engine",
       configured: Boolean(
         env("DATABASE_URL") ||
           env("POSTGRES_HOST") ||
@@ -58,23 +58,23 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       ),
       envVars: ["POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"],
       configureHint:
-        "Configure POSTGRES_HOST, POSTGRES_USER, and POSTGRES_PASSWORD in /opt/sparrowxdbs/.env to use Cloud DB provisioning, SQL Editor, and Realtime.",
+        "Configure SparrowX DB credentials (POSTGRES_HOST, POSTGRES_USER, POSTGRES_PASSWORD) in /opt/sparrowxdbs/.env to activate database provisioning, SQL Studio, and Realtime.",
     },
     {
       id: "postgrest",
-      service: "Cloud DB & API Gateway",
-      label: "PostgREST Instant Data API",
+      service: "SparrowX API",
+      label: "SparrowX Data API",
       configured: Boolean(
         env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL"),
       ),
       envVars: ["POSTGREST_INTERNAL_URL", "POSTGREST_URL"],
       configureHint:
-        "Configure POSTGREST_INTERNAL_URL (e.g. http://sparrowx-postgrest:3001) in .env to use auto-generated REST endpoints.",
+        "Configure SparrowX API endpoint (POSTGREST_INTERNAL_URL) in .env to enable instant REST data endpoints.",
     },
     {
       id: "googleOAuth",
-      service: "Authentication",
-      label: "Google OAuth 2.0 Sign-In",
+      service: "SparrowX Auth",
+      label: "Google Sign-In",
       configured: Boolean(google.clientId && google.clientSecret),
       envVars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
       configureHint:
@@ -82,8 +82,8 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
     },
     {
       id: "githubOAuth",
-      service: "Authentication & Deploy",
-      label: "GitHub OAuth & Repo Import",
+      service: "SparrowX Auth",
+      label: "GitHub Sign-In & Repo Sync",
       configured: Boolean(github.clientId && github.clientSecret),
       envVars: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
       configureHint:
@@ -91,35 +91,35 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
     },
     {
       id: "smtp",
-      service: "Email & Auth OTP",
-      label: "SMTP Transactional Email",
+      service: "SparrowX Mail",
+      label: "SparrowX Mail Delivery",
       configured: Boolean(env("SMTP_HOST") && env("SMTP_USER") && env("SMTP_PASS")),
       envVars: ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS"],
       configureHint:
-        "Configure SMTP_HOST, SMTP_USER, and SMTP_PASS (or run deploy/smtp-setup.sh) to send verification OTP emails and security alerts.",
+        "Configure SparrowX Mail credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) in .env to send verification codes and security alerts.",
     },
     {
       id: "pterodactyl",
-      service: "Game Hosting",
-      label: "Game Panel Provisioning API",
+      service: "SparrowX Game",
+      label: "SparrowX Game Engine",
       configured: Boolean(env("PTERO_URL") && env("PTERO_APPLICATION_API_KEY")),
       envVars: ["PTERO_URL", "PTERO_APPLICATION_API_KEY"],
       configureHint:
-        "Configure PTERO_URL and PTERO_APPLICATION_API_KEY in .env to provision and manage live game servers.",
+        "Configure SparrowX Game node keys (PTERO_URL, PTERO_APPLICATION_API_KEY) in .env to provision and manage live game servers.",
     },
     {
       id: "pteroLiveUsage",
-      service: "Game Hosting",
-      label: "Game Panel Live Power & Metrics",
+      service: "SparrowX Game",
+      label: "SparrowX Game Telemetry",
       configured: Boolean(env("PTERO_CLIENT_API_KEY")),
       envVars: ["PTERO_CLIENT_API_KEY"],
       configureHint:
-        "Configure PTERO_CLIENT_API_KEY in .env to enable live CPU/RAM usage telemetry and remote start/restart controls.",
+        "Configure SparrowX Game telemetry key (PTERO_CLIENT_API_KEY) in .env to enable live resource metrics and power controls.",
     },
     {
       id: "proxmox",
-      service: "Cloud Infra & AI Hosting",
-      label: "Proxmox VE KVM Hypervisor API",
+      service: "SparrowX Infra",
+      label: "SparrowX Infra Compute",
       configured: Boolean(
         (env("PROXMOX_API_URL") || env("PVE_URL")) &&
           (env("PROXMOX_TOKEN_ID") || env("PVE_TOKEN_ID")) &&
@@ -127,39 +127,39 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       ),
       envVars: ["PROXMOX_API_URL", "PROXMOX_TOKEN_ID", "PROXMOX_TOKEN_SECRET"],
       configureHint:
-        "Configure PROXMOX_API_URL, PROXMOX_TOKEN_ID, and PROXMOX_TOKEN_SECRET in .env to provision live KVM VMs and AI containers.",
+        "Configure SparrowX Infra compute keys (PROXMOX_API_URL, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET) in .env to provision live VMs and AI containers.",
     },
     {
       id: "redis",
-      service: "Deploy PaaS",
-      label: "Redis Build Queue Worker",
+      service: "SparrowX Deploy",
+      label: "SparrowX Deploy Queue",
       configured: Boolean(env("REDIS_URL")),
       envVars: ["REDIS_URL"],
       configureHint:
-        "Configure REDIS_URL in .env to run distributed BullMQ build workers (falls back to single-node local builds when unconfigured).",
+        "Configure SparrowX Deploy queue URL (REDIS_URL) in .env to run distributed build workers.",
     },
     {
       id: "razorpay",
-      service: "Billing",
-      label: "Razorpay Automated Checkout",
+      service: "SparrowX Pay",
+      label: "SparrowX Pay Checkout",
       configured: Boolean(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET")),
       envVars: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
       configureHint:
-        "Configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env to accept automated Razorpay card and UPI mandate payments.",
+        "Configure SparrowX Pay checkout keys (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) in .env to accept instant card and UPI payments.",
     },
     {
       id: "upiBridge",
-      service: "Billing",
-      label: "Direct UPI Auto-Verification Bridge",
+      service: "SparrowX Pay",
+      label: "SparrowX Pay Direct UPI",
       configured: Boolean(env("SPARROWX_UPI_ID") && env("SPARROWX_UPI_BRIDGE_SECRET")),
       envVars: ["SPARROWX_UPI_ID", "SPARROWX_UPI_BRIDGE_SECRET"],
       configureHint:
-        "Configure SPARROWX_UPI_ID and SPARROWX_UPI_BRIDGE_SECRET in .env to auto-verify instant UPI QR payments.",
+        "Configure SparrowX Pay UPI keys (SPARROWX_UPI_ID, SPARROWX_UPI_BRIDGE_SECRET) in .env to verify instant UPI QR payments automatically.",
     },
     {
       id: "binancePay",
-      service: "Billing",
-      label: "Binance USDT Deposit Verification",
+      service: "SparrowX Pay",
+      label: "SparrowX Pay USDT",
       configured: Boolean(
         env("SPARROWX_BINANCE_API_KEY") &&
           env("SPARROWX_BINANCE_API_SECRET") &&
@@ -171,25 +171,25 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
         "SPARROWX_BINANCE_USDT_TRC20",
       ],
       configureHint:
-        "Configure SPARROWX_BINANCE_API_KEY, SPARROWX_BINANCE_API_SECRET, and a USDT deposit address in .env to accept crypto top-ups.",
+        "Configure SparrowX Pay USDT keys and deposit address in .env to verify crypto top-ups automatically.",
     },
     {
       id: "geminiAi",
-      service: "AI Brain & Guardrails",
-      label: "Gemini AI Security & SQL Copilot",
+      service: "SparrowX AI",
+      label: "SparrowX AI Engine",
       configured: Boolean(env("GEMINI_API_KEY") || env("GOOGLE_AI_API_KEY")),
       envVars: ["GEMINI_API_KEY"],
       configureHint:
-        "Configure GEMINI_API_KEY in .env (or AI Brain Settings) to enable live LLM security analysis and SQL generation.",
+        "Configure SparrowX AI key (GEMINI_API_KEY) in .env to enable live AI security analysis and assistant features.",
     },
     {
       id: "discordWebhook",
-      service: "Shield SOC & Alerts",
-      label: "Discord Live Telemetry Webhook",
+      service: "SparrowX Shield",
+      label: "SparrowX Alert Webhook",
       configured: Boolean((env("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL") && env("SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL")) || env("SPARROWX_DISCORD_WEBHOOK_URL")),
       envVars: ["SPARROWX_DISCORD_SECURITY_WEBHOOK_URL", "SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL"],
       configureHint:
-        "Configure SPARROWX_DISCORD_WEBHOOK_URL in .env to stream real-time WAF blocks and billing alerts to Discord.",
+        "Configure SparrowX Alert webhook URLs in .env to stream live security and billing alerts.",
     },
   ];
 

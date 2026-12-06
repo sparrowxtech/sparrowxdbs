@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { provisionServerFromPaidOrder, type ManagedInfraServer } from "./proxmox.server";
+import { emitServerTelemetry } from "./discord-webhook.server";
 
 export type PayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
 export type PayOrderStatus = "PENDING" | "PAID" | "EXPIRED";
@@ -13,7 +14,11 @@ export type PayService =
   | "shield"
   | "netsec"
   | "drop"
-  | "deploy";
+  | "deploy"
+  | "ai"
+  | "agents"
+  | "dpdp"
+  | "gateway";
 
 export interface SparrowxPayOrder {
   orderId: string;
@@ -315,6 +320,23 @@ async function finalizePaidOrder(
   }
 
   writeLedger(ledger);
+  emitServerTelemetry({
+    category: "billing",
+    severity: "info",
+    title: `Payment Received · ${order.planName}`,
+    service: `SparrowX ${order.service}`,
+    dedupeKey: `pay-paid:${order.orderId}`,
+    fields: {
+      "Order ID": order.orderId,
+      Service: order.service,
+      Plan: `${order.planName} (${order.planId})`,
+      Amount: `₹${order.amountInr} (${order.exactAmount} ${order.currency})`,
+      Customer: order.customerEmail,
+      Method: order.method,
+      "Confirmed Via": confirmedVia ?? "manual",
+      Provisioned: order.provisionedServer ? order.provisionedServer.hostname : "n/a",
+    },
+  });
   return order;
 }
 
@@ -434,13 +456,13 @@ export async function verifySubmittedUtr(
       verified: false,
       order,
       message:
-        "UTR not matched in bank credit ledger yet. Waiting for bank alert confirmation (usually 5–15 seconds).",
+        "Payment reference not matched yet. Verifying your transfer (usually 5–15 seconds).",
     };
   }
 
   receipt.matchedOrderId = order.orderId;
   const finalized = await finalizePaidOrder(ledger, order, cleanUtr, "upi_bank_bridge");
-  return { verified: true, order: finalized, message: "Payment verified via bank ledger." };
+  return { verified: true, order: finalized, message: "Payment verified." };
 }
 
 export function buildBinanceSignedQuery(params: Record<string, string | number>, secret: string): string {
@@ -490,7 +512,7 @@ export async function pollBinanceDepositForOrder(
     return {
       verified: false,
       order,
-      message: "Binance Read-Only API key not configured on server yet.",
+      message: "SparrowX Pay USDT verification is not configured on this server yet.",
     };
   }
 
@@ -539,7 +561,7 @@ export async function pollBinanceDepositForOrder(
     return {
       verified: false,
       order,
-      message: `Waiting for ${order.exactAmount} USDT (${order.network}) confirmation on Binance...`,
+      message: `Verifying ${order.exactAmount} USDT (${order.network}) transfer…`,
     };
   }
 
@@ -547,7 +569,7 @@ export async function pollBinanceDepositForOrder(
   return {
     verified: true,
     order: finalized,
-    message: `Confirmed ${order.exactAmount} USDT via Binance (${match.txId.slice(0, 12)}...).`,
+    message: `Verified ${order.exactAmount} USDT transfer (${match.txId.slice(0, 12)}…).`,
   };
 }
 
@@ -556,6 +578,14 @@ export function getSparrowxPayOrder(orderId: string): SparrowxPayOrder | null {
   const changed = expireStaleOrders(ledger);
   if (changed) writeLedger(ledger);
   return ledger.orders.find((o) => o.orderId === orderId.trim().toUpperCase()) ?? null;
+}
+
+/** Lists orders owned by an email (server-side lookup for entitlements & "my orders"). */
+export function listSparrowxPayOrdersByEmail(email: string): SparrowxPayOrder[] {
+  const clean = (email || "").trim().toLowerCase();
+  if (!clean) return [];
+  const ledger = readLedger();
+  return ledger.orders.filter((o) => o.customerEmail === clean);
 }
 
 export function clearPayLedgerForTests(): void {

@@ -31,6 +31,7 @@ import {
 import { INFRA_OS_IMAGES } from "@/lib/infra-plans";
 import { buildMasterHref } from "@/lib/routing";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
@@ -59,7 +60,7 @@ const SIDEBAR_ITEMS: Array<{ id: PanelSection; label: string; icon: React.Compon
   { id: "os", label: "OS & Reinstall", icon: Layers },
   { id: "snapshots", label: "Snapshots & Backups", icon: Camera },
   { id: "billing", label: "UPI Billing & Wallet", icon: CreditCard },
-  { id: "proxmox", label: "Proxmox VE Link", icon: Settings },
+  { id: "proxmox", label: "SparrowX Infra Setup", icon: Settings },
 ];
 
 function formatUptime(seconds: number): string {
@@ -87,7 +88,7 @@ export function SparrowxInfraDashboard() {
   const [sshKeyPub, setSshKeyPub] = useState("");
   const [rotatedPass, setRotatedPass] = useState("");
   const [consoleLines, setConsoleLines] = useState<string[]>([
-    "SparrowX Physical Control Plane: Terminal commands execute on real hardware via SSH or Proxmox VE termproxy.",
+    "SparrowX Infra Console: Terminal commands execute directly on your live server over SSH.",
   ]);
   const [terminalCmd, setTerminalCmd] = useState("");
   const [consoleConnected, setConsoleConnected] = useState(false);
@@ -152,7 +153,8 @@ export function SparrowxInfraDashboard() {
 
   const fetchUpiOrders = useCallback(async () => {
     try {
-      const res = await fetch("/api/payments/upi/orders");
+      const res = await fetch("/api/pay/order?mine=1", { credentials: "include" });
+      if (!res.ok) return;
       const json = (await res.json()) as { ok?: boolean; orders?: UpiCheckoutOrder[] };
       if (json.ok && Array.isArray(json.orders)) {
         setRecentOrders(json.orders);
@@ -234,7 +236,7 @@ export function SparrowxInfraDashboard() {
         notify("err", json.message || "Server action failed.");
       }
     } catch {
-      notify("err", "Network error communicating with Proxmox control plane.");
+      notify("err", "Network error communicating with SparrowX Infra control plane.");
     } finally {
       setActionBusy("");
     }
@@ -260,21 +262,21 @@ export function SparrowxInfraDashboard() {
       if (json.ok && json.mode === "live") {
         setConsoleConnected(true);
         setConsoleLines([
-          `[Proxmox VE termproxy :: LIVE] Connected to ${activeServer.hostname}`,
+          `[SparrowX Infra :: LIVE] Connected to ${activeServer.hostname}`,
           `Direct SSH: ${json.sshCommand}`,
           `Console Port: ${json.consolePort}`,
           `root@${activeServer.hostname.split(".")[0]}:~# `,
         ]);
       } else {
-        notify("err", json.error || "Proxmox VE hypervisor is not configured.");
+        notify("err", json.error || "SparrowX Infra compute node is not configured.");
         setConsoleLines([
-          `[Terminal Notice] ${json.error || "No backend Proxmox VE hypervisor connected."}`,
-          `Mock terminal simulation is disabled. Real terminal access requires live PVE credentials (PVE_URL, PVE_TOKEN_ID) in server environment.`,
+          `[Terminal Notice] ${json.error || "SparrowX Infra compute node is not configured."}`,
+          `Real terminal access requires live SparrowX Infra credentials (PROXMOX_API_URL, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET) in .env.`,
           `To manage your host directly: ${json.sshCommand || `ssh ${activeServer.sshUser}@${activeServer.ipv4}`}`,
         ]);
       }
     } catch {
-      notify("err", "Could not reach Proxmox control plane.");
+      notify("err", "Could not reach SparrowX Infra control plane.");
     } finally {
       setActionBusy("");
     }
@@ -324,7 +326,7 @@ export function SparrowxInfraDashboard() {
                 className="size-7.5 object-contain"
               />
               <span className="text-base font-bold tracking-tight text-white">
-                SparrowX <span className="text-sky-400">hPanel</span>
+                SparrowX <span className="text-sky-400">Infra</span>
               </span>
             </a>
 
@@ -349,7 +351,7 @@ export function SparrowxInfraDashboard() {
             {proxmox?.configured && (
               <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                <span>Proxmox VE Live ({proxmox.node})</span>
+                <span>SparrowX Infra Live ({proxmox.node})</span>
               </span>
             )}
 
@@ -498,6 +500,12 @@ export function SparrowxInfraDashboard() {
 
         {/* Right Workspace Content */}
         <main className="min-w-0 space-y-6">
+          <ServiceDemoGate
+            service="infra"
+            serviceName="SparrowX Cloud Infra"
+            embedded
+            description="Launch dedicated Ryzen 9 9950X & Intel Xeon Gold KVM VPS/VDS nodes across Singapore and Sydney. Contact our team on Discord or WhatsApp for a live demo and instant activation."
+          >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
             <div className="rounded-2xl border border-white/10 bg-[#0C1018] p-12 text-center text-sm text-zinc-400">
@@ -615,7 +623,7 @@ export function SparrowxInfraDashboard() {
                         />
                       </div>
                       <div className="text-xs text-zinc-400">
-                        {activeServer.cpuCores} dedicated threads · Proxmox KVM
+                        {activeServer.cpuCores} dedicated threads · SparrowX Infra KVM
                       </div>
                     </div>
 
@@ -763,7 +771,7 @@ export function SparrowxInfraDashboard() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
-                          Proxmox VE Browser SSH &amp; TermProxy Console
+                          SparrowX Infra Browser SSH Console
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5">
                           Direct interactive shell access to {activeServer.hostname} (VMID {activeServer.vmid})
@@ -1027,7 +1035,7 @@ export function SparrowxInfraDashboard() {
                       1-Click Cloud-Init OS Reinstall
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      Re-image {activeServer.name} directly from your Proxmox VE template catalog. Your IPv4, IPv6, and SSH keys are preserved automatically.
+                      Re-image {activeServer.name} directly from your SparrowX Infra OS image catalog. Your IPv4, IPv6, and SSH keys are preserved automatically.
                     </p>
                   </div>
 
@@ -1145,7 +1153,7 @@ export function SparrowxInfraDashboard() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
-                          Proxmox VE Live Snapshots
+                          SparrowX Infra Live Snapshots
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5">
                           Capture point-in-time NVMe state before kernel or database upgrades.
@@ -1280,32 +1288,32 @@ export function SparrowxInfraDashboard() {
                 </div>
               )}
 
-              {/* SECTION: PROXMOX VE & UPI BRIDGE CONFIGURATION */}
+              {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION */}
               {section === "proxmox" && (
                 <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
                   <div>
                     <h2 className="text-base font-semibold text-white">
-                      Proxmox VE Cluster &amp; UPI Auto-Confirm Webhook Setup (.env)
+                      SparrowX Infra &amp; SparrowX Pay Production Setup (.env)
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      Add these keys to <code className="text-zinc-200">/opt/sparrowxdbs/.env</code> on your OVH server to enable live Proxmox VE provisioning and instant bank/gateway UPI webhooks.
+                      Add these keys to <code className="text-zinc-200">/opt/sparrowxdbs/.env</code> on your production server to activate live SparrowX Infra provisioning and automated SparrowX Pay verification.
                     </p>
                   </div>
 
                   <pre className="rounded-xl border border-white/10 bg-[#04060A] p-4 text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed">
-{`# Proxmox VE API Token (Datacenter -> Permissions -> API Tokens)
+{`# SparrowX Infra Compute Node Credentials
 PROXMOX_API_URL="https://pve.sparrowx.net:8006"
 PROXMOX_NODE="pve"
 PROXMOX_TOKEN_ID="root@pam!sparrowx"
-PROXMOX_TOKEN_SECRET="your-proxmox-api-token-secret"
+PROXMOX_TOKEN_SECRET="your-compute-api-token-secret"
 PVE_TEMPLATE_VMID="9000"
 
-# Unified SparrowX UPI Auto-Confirmation (All Services)
+# Unified SparrowX Pay Auto-Verification (All Services)
 SPARROWX_UPI_ID="yourmerchant@okaxis"
 SPARROWX_MERCHANT_NAME="SparrowX Cloud"
-# Option A: 0%-Fee Android UPI Notification Bridge Webhook
+# Option A: Direct UPI Notification Bridge Webhook
 SPARROWX_UPI_BRIDGE_SECRET="generate-32-char-hmac-secret"
-# Option B: Official Razorpay UPI Webhook (optional)
+# Option B: Official Razorpay Webhook (optional)
 RAZORPAY_KEY_ID="rzp_live_..."
 RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
                   </pre>
@@ -1327,6 +1335,7 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
               )}
             </>
           )}
+          </ServiceDemoGate>
         </main>
       </div>
 
@@ -1338,7 +1347,7 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
         planId={activeServer?.planId ?? "vps-starter"}
         planName={activeServer ? `${activeServer.name} Renewal` : "SparrowX Cloud Balance"}
         amountInr={topupAmount}
-        customerEmail="ops@sparrowx.net"
+        customerEmail={ssoUser?.email || ""}
         metadata={
           activeServer
             ? {

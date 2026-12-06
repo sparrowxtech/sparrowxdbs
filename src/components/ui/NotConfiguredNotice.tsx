@@ -156,7 +156,11 @@ export function ServiceConfigGuard({
       {missing.map((item) => (
         <NotConfiguredNotice
           key={item.id}
-          feature={`${item.service} · ${item.label}`}
+          feature={
+            item.label.toLowerCase().startsWith(item.service.toLowerCase())
+              ? item.label
+              : `${item.service} · ${item.label}`
+          }
           requirement={item.configureHint}
           envVars={item.envVars}
           compact={compact}

@@ -683,16 +683,16 @@ function TopologyClusterPanel({
                 <Database className="size-4" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-white">Primary Database</div>
+                <div className="text-xs font-semibold text-white">SparrowX DB Primary</div>
                 <div className="text-[11px] font-mono text-zinc-400">{host}</div>
                 <div className="text-[10px] font-mono text-zinc-500">
-                  {region} • PostgreSQL 16 + Realtime • {envLabel}
+                  {region} • SparrowX DB Realtime • {envLabel}
                 </div>
               </div>
             </div>
             <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-lime-500/10 border border-lime-500/30 text-[10px] font-mono text-[#A3E635]">
               <span className="size-1.5 rounded-full bg-[#A3E635] animate-pulse" />
-              {realtimeConnected ? "REALTIME LIVE" : isLive ? "LIVE" : "PROBING"}
+              {realtimeConnected ? "SPARROWX DB LIVE" : isLive ? "ONLINE" : "CONNECTING"}
             </span>
           </div>
 
@@ -770,7 +770,7 @@ function TopologyClusterPanel({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
               <span className="size-1.5 rounded-full bg-[#A3E635]" />
-              <span>LIVE POSTGRESQL &amp; REALTIME ENGINE</span>
+              <span>SPARROWX DB ENGINE</span>
             </div>
             <span className="text-xs font-mono text-[#A3E635]">
               {pingMs !== null ? `${pingMs} ms` : "Checking..."}
@@ -786,9 +786,9 @@ function TopologyClusterPanel({
               <div className="text-sm font-semibold text-white mt-0.5">{totalRows.toLocaleString()}</div>
             </div>
             <div className="rounded-lg border border-[#242424] bg-[#05060A] p-2.5">
-              <div className="text-[10px] text-zinc-500">REALTIME SSE</div>
+              <div className="text-[10px] text-zinc-500">REALTIME</div>
               <div className={`text-sm font-semibold mt-0.5 ${realtimeConnected ? "text-[#A3E635]" : isLive ? "text-sky-400" : "text-zinc-400"}`}>
-                {realtimeConnected ? "STREAMING" : isLive ? "READY" : "—"}
+                {realtimeConnected ? "LIVE" : isLive ? "READY" : "—"}
               </div>
             </div>
           </div>
@@ -798,13 +798,13 @@ function TopologyClusterPanel({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
               <span className={`size-1.5 rounded-full ${hostCpuCores !== null ? "bg-[#A3E635]" : "bg-amber-400"}`} />
-              <span>LIVE HOST OS &amp; WAL TELEMETRY</span>
+              <span>SPARROWX DB NODE TELEMETRY</span>
             </div>
             <span className={`text-[10px] font-mono ${realtimeConnected ? "text-[#A3E635]" : "text-zinc-400"}`}>
               {realtimeConnected
-                ? "SSE 5s live stream"
+                ? "SparrowX DB Live Stream"
                 : hostCpuCores !== null
-                  ? "Direct PG + OS probe"
+                  ? "SparrowX DB Live"
                   : "Not Configured"}
             </span>
           </div>
@@ -840,9 +840,9 @@ function TopologyClusterPanel({
           ) : (
             <NotConfiguredNotice
               compact
-              feature="PostgreSQL Cluster & Host Metrics"
+              feature="SparrowX DB Node Telemetry"
               envVars={["DATABASE_URL", "PG_ADMIN_HOST", "PG_ADMIN_PASSWORD"]}
-              configureHint="Configure your PostgreSQL admin connection in .env to stream live Host CPU, RAM, WAL LSN, and Realtime events."
+              configureHint="Configure SparrowX DB credentials in .env to stream live node CPU, RAM, and Realtime events."
             />
           )}
         </div>
@@ -4478,9 +4478,9 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
               {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
                 <NotConfiguredNotice
                   compact
-                  feature="pgvector Vector Embeddings"
+                  feature="SparrowX DB Vector Engine"
                   envVars={["postgresql-16-pgvector"]}
-                  configureHint="Install postgresql-16-pgvector on your PostgreSQL node and run CREATE EXTENSION vector; to enable vector similarity search."
+                  configureHint="Enable the vector extension on your SparrowX DB node (CREATE EXTENSION vector;) to activate AI vector search."
                 />
               )}
 
@@ -4578,10 +4578,10 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                   {
                     icon: CheckCircle2,
                     label: "CLUSTER STATUS",
-                    value: clusterHealth?.ok ? "Online" : clusterHealth ? "Offline" : "Probing...",
+                    value: clusterHealth?.ok ? "SparrowX DB Live" : clusterHealth ? "Offline" : "Connecting…",
                     sub: clusterHealth?.ok
-                      ? `${clusterHealth.latencyMs}ms PG latency`
-                      : clusterHealth?.error || "Checking /api/db/health",
+                      ? `${clusterHealth.latencyMs}ms latency`
+                      : clusterHealth?.error || "Verifying SparrowX DB…",
                     accent: clusterHealth?.ok ? "text-[#A3E635]" : "text-amber-300",
                   },
                   {
@@ -6267,7 +6267,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
                     <h2 className="text-lg font-bold text-white tracking-tight">
-                      PostgreSQL Realtime Engine (LISTEN / NOTIFY)
+                      SparrowX DB Realtime Engine
                     </h2>
                     <span
                       className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-mono border ${
@@ -6434,7 +6434,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                     <div className="px-4 py-2.5 border-b border-[#242428] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-mono text-white font-semibold">
                         <Radio className="size-3.5 text-[#A3E635]" />
-                        <span>Live PostgreSQL Events ({realtimeEvents.length})</span>
+                        <span>Live SparrowX DB Events ({realtimeEvents.length})</span>
                       </div>
                       {realtimeEvents.length > 0 && (
                         <button

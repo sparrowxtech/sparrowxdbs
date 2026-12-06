@@ -105,10 +105,10 @@ describe("System Configuration Status & Not Configured UI", () => {
     render(<ServiceConfigGuard required={["postgres", "proxmox"]} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Proxmox VE KVM Hypervisor API/i)).toBeTruthy();
+      expect(screen.getByText("SparrowX Infra Compute")).toBeTruthy();
     });
     expect(screen.getByText("Not Configured")).toBeTruthy();
-    expect(screen.queryByText(/PostgreSQL Primary Cluster/i)).toBeNull();
+    expect(screen.queryByText(/SparrowX DB Engine/i)).toBeNull();
   });
 
   it("SystemReadinessMatrix displays live configured vs Not Configured counts", async () => {
@@ -147,7 +147,7 @@ describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
     expect(nodeServerSource).toContain("X-Accel-Buffering");
   });
 
-  it("removes upstream provider leaks and 'Not exposed via REST' placeholder from Cloud DB Studio", () => {
+  it("removes upstream provider leaks, sandbox badges, and ledger jargon across UI components", () => {
     const studioSource = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/SovereignDatabaseStudio.tsx"),
       "utf-8",
@@ -155,5 +155,21 @@ describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
     expect(studioSource).not.toContain("OVH Australia Origin Node");
     expect(studioSource).not.toContain("Not exposed via REST");
     expect(studioSource).toContain("/api/db/realtime");
+    expect(studioSource).toContain("SPARROWX DB ENGINE");
+
+    const infraDash = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/SparrowxInfraDashboard.tsx"),
+      "utf-8",
+    );
+    expect(infraDash).not.toContain("Proxmox VE Sandbox Ready");
+    expect(infraDash).not.toContain("Proxmox VE Link");
+    expect(infraDash).toContain("SparrowX Infra Live");
+
+    const payModal = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/UpiAutoPayModal.tsx"),
+      "utf-8",
+    );
+    expect(payModal).not.toContain("Watching Bank Ledger");
+    expect(payModal).toContain("Verifying Payment");
   });
 });
