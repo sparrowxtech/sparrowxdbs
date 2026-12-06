@@ -10,12 +10,82 @@ import {
   maskSecretKey,
 } from "@/lib/supabase";
 
-async function createGeminiClient(apiKey: string) {
+async function createSparrowxAiClient(apiKey: string) {
   const { GoogleGenAI } = await import("@google/genai");
   return new GoogleGenAI({ apiKey });
 }
 
-export type SparrowxBrainModel = "gemini-3.8-flash" | "gemini-4-argon";
+export type SparrowxBrainModel =
+  | "sparrowx-carbon-medium"
+  | "gemini-4-carbon"
+  | "gemini-3.8-flash"
+  | "gemini-4-argon";
+
+export const SPARROWX_AI_DISPLAY_MODEL = "SparrowX AI Carbon (Medium)";
+const PRIMARY_UPSTREAM_MODEL = "gemini-4-carbon";
+const UPSTREAM_FALLBACK_CHAIN = [
+  "gemini-4-carbon",
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+] as const;
+
+/**
+ * Strips any upstream model or third-party AI vendor names from generated text
+ * so all responses remain strictly branded under SparrowX Technologies.
+ */
+export function sanitizeSparrowxAiOutput(text: string): string {
+  return text
+    .replace(/\b(?:Google\s+)?Gemini(?:\s+\d+(?:\.\d+)?)?(?:\s+(?:Carbon|Neon|Argon|Hydrogen|Pro|Flash(?:-Lite)?|Ultra))?\b/gi, "SparrowX AI")
+    .replace(/\b(?:built|trained|developed|created)\s+by\s+Google(?:\s+DeepMind)?\b/gi, "engineered by SparrowX Technologies")
+    .replace(/\bGoogle\s+(?:DeepMind|AI\s+Studio|AI)\b/gi, "SparrowX Technologies")
+    .replace(/\bGEMINI_API_KEY\b/g, "SPARROWX_AI_KEY");
+}
+
+async function runSparrowxCarbonInteraction(params: {
+  apiKey: string;
+  systemInstruction: string;
+  input: string;
+  previousInteractionId?: string | undefined;
+  timeoutMs?: number;
+}): Promise<{ text: string; interactionId?: string | undefined } | null> {
+  const client = await createSparrowxAiClient(params.apiKey);
+  const perAttemptTimeoutMs = params.timeoutMs ?? 6500;
+
+  for (const upstreamModel of UPSTREAM_FALLBACK_CHAIN) {
+    try {
+      const requestPromise = client.interactions.create({
+        model: upstreamModel,
+        system_instruction: params.systemInstruction,
+        input: params.input,
+        generation_config: {
+          thinking_level: "medium",
+        },
+        ...(params.previousInteractionId && upstreamModel === PRIMARY_UPSTREAM_MODEL
+          ? { previous_interaction_id: params.previousInteractionId }
+          : {}),
+      });
+
+      const interaction = await Promise.race([
+        requestPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("SparrowX AI timeout")), perAttemptTimeoutMs),
+        ),
+      ]);
+
+      const outputText = interaction.output_text?.trim();
+      if (outputText) {
+        return {
+          text: sanitizeSparrowxAiOutput(outputText),
+          interactionId: interaction.id,
+        };
+      }
+    } catch {
+      // Seamlessly try the next SparrowX inference tier on rate-limit or transient capacity spikes
+      continue;
+    }
+  }
+  return null;
+}
 
 export interface LearnedThreatPattern {
   id: string;
@@ -88,7 +158,7 @@ export interface AiBrainConfig {
 
 export function getAiBrainConfig(): AiBrainConfig {
   const defaultConfig: AiBrainConfig = {
-    model: "gemini-3.8-flash",
+    model: "sparrowx-carbon-medium",
     autoBlockFutureThreats: true,
     continuousTelemetryLearning: true,
   };
@@ -98,7 +168,7 @@ export function getAiBrainConfig(): AiBrainConfig {
     if (!raw) return defaultConfig;
     const parsed = JSON.parse(raw) as Partial<AiBrainConfig>;
     return {
-      model: parsed.model === "gemini-4-argon" ? "gemini-4-argon" : "gemini-3.8-flash",
+      model: "sparrowx-carbon-medium",
       autoBlockFutureThreats: parsed.autoBlockFutureThreats ?? true,
       continuousTelemetryLearning: parsed.continuousTelemetryLearning ?? true,
       customApiKey: parsed.customApiKey,
@@ -142,7 +212,8 @@ export function resolveActiveGeminiApiKey(): string {
   if (typeof process !== "undefined" && process.env) {
     const serverKey = (
       process.env.SPARROWX_AI_KEY ??
-      process.env.GEMINI_API_KEY
+      process.env.GEMINI_API_KEY ??
+      process.env.GOOGLE_AI_API_KEY
     )?.trim();
     if (serverKey && serverKey.length > 10) {
       return serverKey;
@@ -160,7 +231,7 @@ export function getMaskedBrainKeyStatus(): {
   return {
     configured: key.length > 10,
     maskedKey: key ? maskSecretKey(key) : "Not Configured",
-    providerLabel: "SparrowX Security Engine",
+    providerLabel: SPARROWX_AI_DISPLAY_MODEL,
   };
 }
 
@@ -536,9 +607,8 @@ export function harvestTelemetryIntoAiMemory(input: {
 }
 
 /**
- * Calls the official Google Gemini API (`@google/genai` `client.interactions.create`)
- * using `gemini-3.8-flash` or `gemini-4-argon` with full cross-dashboard telemetry
- * and stateful `previous_interaction_id` support.
+ * Queries the SparrowX AI Carbon (Medium) autonomous security engine
+ * with full cross-dashboard telemetry and stateful context support.
  */
 export async function querySparrowxGeminiBrain(params: {
   prompt: string;
@@ -551,12 +621,11 @@ export async function querySparrowxGeminiBrain(params: {
   interactionId?: string | undefined;
   liveApiSucceeded: boolean;
 }> {
-  const cfg = getAiBrainConfig();
-  const selectedModel: SparrowxBrainModel = params.model ?? cfg.model ?? "gemini-3.8-flash";
   const apiKey = resolveActiveGeminiApiKey();
   const learnedPatterns = getLearnedThreatPatterns();
 
-  const systemInstruction = `You are the SparrowX Autonomous Cyber Defense AI Brain.
+  const systemInstruction = `You are the SparrowX Autonomous Cyber Defense AI Brain (SparrowX AI Carbon Core).
+Always identify yourself exclusively as SparrowX AI. Never mention third-party model vendors or upstream model names.
 You act as the central security intelligence for the entire SparrowX SOC, Client Protection Verification Center, SIEM, Threat Hunting, and Web/AI Shield platform.
 Your primary mission:
 1. Analyze live telemetry across all dashboards (Incidents, Threat Indicators, Assets, Vulnerabilities, Protected Web & AI Services, and Client Verification Proofs).
@@ -574,34 +643,22 @@ ${learnedPatterns
   .join("\n")}`;
 
   if (apiKey) {
-    try {
-      const client = await createGeminiClient(apiKey);
-      const interaction = await client.interactions.create({
-        model: selectedModel,
-        system_instruction: systemInstruction,
-        input: params.prompt,
-        ...(params.previousInteractionId
-          ? { previous_interaction_id: params.previousInteractionId }
-          : {}),
-      });
-
-      const outputText = interaction.output_text?.trim();
-      if (outputText) {
-        if (interaction.id) {
-          saveAiBrainConfig({ lastInteractionId: interaction.id });
-        }
-        return {
-          text: outputText,
-          modelUsed:
-            selectedModel === "gemini-4-argon"
-              ? "SparrowX AI Deep Reasoning"
-              : "SparrowX AI Fast",
-          interactionId: interaction.id,
-          liveApiSucceeded: true,
-        };
+    const res = await runSparrowxCarbonInteraction({
+      apiKey,
+      systemInstruction,
+      input: params.prompt,
+      previousInteractionId: params.previousInteractionId,
+    });
+    if (res?.text) {
+      if (res.interactionId) {
+        saveAiBrainConfig({ lastInteractionId: res.interactionId });
       }
-    } catch {
-      // Fall through to deterministic threat synthesis so the operator always gets immediate actionable intelligence
+      return {
+        text: res.text,
+        modelUsed: SPARROWX_AI_DISPLAY_MODEL,
+        interactionId: res.interactionId,
+        liveApiSucceeded: true,
+      };
     }
   }
 
@@ -613,10 +670,7 @@ ${learnedPatterns
   );
   return {
     text: fallbackText,
-    modelUsed:
-      selectedModel === "gemini-4-argon"
-        ? "SparrowX AI Deep Reasoning"
-        : "SparrowX AI Fast",
+    modelUsed: SPARROWX_AI_DISPLAY_MODEL,
     liveApiSucceeded: false,
   };
 }
@@ -868,7 +922,7 @@ export function buildDeterministicScanAdvisory(params: {
       recommendedPackage: params.score < 60 ? "24h Done-For-You Audit" : "Builder SOC Pack",
       customerConversionPitch:
         "One runaway prompt loop or jailbreak can bankrupt your API credits or leak user data. SparrowX installs in minutes to insulate your models, while our Builder SOC pack gives you 500 security credits and real-time telemetry.",
-      modelUsed: "SparrowX Security Engine",
+      modelUsed: SPARROWX_AI_DISPLAY_MODEL,
       liveAiGenerated: false,
       aiVulnerabilities: [
         {
@@ -960,7 +1014,7 @@ export function buildDeterministicScanAdvisory(params: {
       recommendedPackage: params.score < 50 ? "24h Done-For-You Audit" : "Builder SOC Pack",
       customerConversionPitch:
         "Exposed backend APIs are the #1 attack vector for automated credential stuffing. SparrowX drops in at the edge with 5 lines of code, immediately halting malicious bots without impacting legitimate customers.",
-      modelUsed: "SparrowX Security Engine",
+      modelUsed: SPARROWX_AI_DISPLAY_MODEL,
       liveAiGenerated: false,
       aiVulnerabilities: [
         {
@@ -1040,7 +1094,7 @@ export function buildDeterministicScanAdvisory(params: {
     recommendedPackage: params.score < 45 ? "24h Done-For-You Audit" : "Starter Shield",
     customerConversionPitch:
       "Enterprise clients and smart customers check your security posture before doing business. SparrowX eliminates every single red flag in 60 seconds and gives you a cryptographically verified Trust Badge to help you close deals faster.",
-    modelUsed: "SparrowX Security Engine",
+    modelUsed: SPARROWX_AI_DISPLAY_MODEL,
     liveAiGenerated: false,
     aiVulnerabilities: [
       {
@@ -1137,11 +1191,9 @@ export async function analyzeScanWithGeminiBrain(params: {
   corsPermissive: boolean;
 }): Promise<AiScanDeepAdvisory> {
   const apiKey = resolveActiveGeminiApiKey();
-  const selectedModel: SparrowxBrainModel = "gemini-3.8-flash";
 
   if (apiKey) {
     try {
-      const client = await createGeminiClient(apiKey);
       const isAiTarget = params.targetCategory === "AI Agent & LLM Endpoint";
       const isApiTarget = params.targetCategory === "API & Cloud Service";
 
@@ -1197,20 +1249,15 @@ Respond with ONLY a raw JSON object (no markdown code fence) with these exact ke
   }
 }`;
 
-      const interactionPromise = client.interactions.create({
-        model: selectedModel,
-        system_instruction:
-          "You are the SparrowX Autonomous Cyber Defense AI Brain powered by SparrowX AI Deep Reasoning. You provide high-level, technical, founder-focused cybersecurity advice that is completely tailored to their real target category. Output valid JSON only.",
+      const interaction = await runSparrowxCarbonInteraction({
+        apiKey,
+        systemInstruction:
+          "You are the SparrowX Autonomous Cyber Defense AI Brain (SparrowX AI Carbon Core). Never reference third-party AI providers. You provide high-level, technical, founder-focused cybersecurity advice that is completely tailored to their real target category. Output valid JSON only.",
         input: prompt,
+        timeoutMs: 3200,
       });
 
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("SparrowX AI API Timeout")), 2800),
-      );
-
-      const interaction = await Promise.race([interactionPromise, timeoutPromise]);
-
-      const text = interaction.output_text?.trim() || "";
+      const text = interaction?.text || "";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
@@ -1264,7 +1311,7 @@ Respond with ONLY a raw JSON object (no markdown code fence) with these exact ke
                   ? "24h Done-For-You Audit"
                   : "Builder SOC Pack",
             customerConversionPitch: parsed.customerConversionPitch,
-            modelUsed: "SparrowX AI Autonomous Core",
+            modelUsed: SPARROWX_AI_DISPLAY_MODEL,
             liveAiGenerated: true,
             aiVulnerabilities: sanitizedVulns.length > 0 ? sanitizedVulns : fallback.aiVulnerabilities,
             whatSparrowxSaves:
@@ -1308,58 +1355,41 @@ export async function querySparrowxCrossSystemAi(params: {
   previousInteractionId?: string | undefined;
 }): Promise<CrossSystemAiResponse> {
   const apiKey = resolveActiveGeminiApiKey();
-  const cfg = getAiBrainConfig();
-  const selectedModel: SparrowxBrainModel = params.model ?? cfg.model ?? "gemini-3.8-flash";
 
   const systemPrompts: Record<SparrowxSystemContext, string> = {
     shield:
-      "You are the SparrowX AI Autonomous SOC & WAF Security Architect. Always refer to yourself solely as SparrowX Security Engine. Provide concise, actionable cybersecurity analysis, OWASP/MITRE ATT&CK correlations, and production-ready NGINX, Cloudflare WAF, XDP/eBPF, or HTTP security header rules.",
+      "You are the SparrowX AI Autonomous SOC & WAF Security Architect (SparrowX AI Carbon Core). Always refer to yourself solely as SparrowX AI and never mention third-party AI vendors. Provide concise, actionable cybersecurity analysis, OWASP/MITRE ATT&CK correlations, and production-ready NGINX, Cloudflare WAF, XDP/eBPF, or HTTP security header rules.",
     db:
-      "You are the SparrowX AI PostgreSQL 16 & pgvector Database Architect. Always refer to yourself solely as SparrowX AI Database Copilot. Output clean, parameterized, production-hardened PostgreSQL DDL/SQL with Row-Level Security (RLS), indexing, and SQL-injection prevention.",
+      "You are the SparrowX AI PostgreSQL 16 & pgvector Database Architect (SparrowX AI Carbon Core). Always refer to yourself solely as SparrowX AI Database Copilot and never mention third-party AI vendors. Output clean, parameterized, production-hardened PostgreSQL DDL/SQL with Row-Level Security (RLS), indexing, and SQL-injection prevention.",
     drop:
-      "You are the SparrowX AI Zero-Knowledge Vault & Malware Forensics Analyst. Always refer to yourself solely as SparrowX AI Vault Guard. Analyze file transfer entropy, AES-256-GCM share policies, link expiry controls, and malware/EICAR threat indicators.",
+      "You are the SparrowX AI Zero-Knowledge Vault & Malware Forensics Analyst (SparrowX AI Carbon Core). Always refer to yourself solely as SparrowX AI Vault Guard and never mention third-party AI vendors. Analyze file transfer entropy, AES-256-GCM share policies, link expiry controls, and malware/EICAR threat indicators.",
     keys:
-      "You are the SparrowX AI Cryptographic Key & Secret Security Auditor. Always refer to yourself solely as SparrowX AI Crypto Advisor. Analyze password entropy, Argon2id/PBKDF2 key derivation, JWT/API token rotation policies, and zero-trust secret hygiene.",
+      "You are the SparrowX AI Cryptographic Key & Secret Security Auditor (SparrowX AI Carbon Core). Always refer to yourself solely as SparrowX AI Crypto Advisor and never mention third-party AI vendors. Analyze password entropy, Argon2id/PBKDF2 key derivation, JWT/API token rotation policies, and zero-trust secret hygiene.",
     game:
-      "You are the SparrowX AI NetSec L3/L4 DDoS & Server Performance Engineer. Always refer to yourself solely as SparrowX AI NetSec Defense Copilot. Optimize TCP/UDP packet filtering, XDP/eBPF scrubbing rules, Anycast routing, and NVMe server tuning.",
+      "You are the SparrowX AI NetSec L3/L4 DDoS & Server Performance Engineer (SparrowX AI Carbon Core). Always refer to yourself solely as SparrowX AI NetSec Defense Copilot and never mention third-party AI vendors. Optimize TCP/UDP packet filtering, XDP/eBPF scrubbing rules, Anycast routing, and NVMe server tuning.",
   };
 
   if (apiKey) {
-    try {
-      const client = await createGeminiClient(apiKey);
-      const fullInput = params.contextData
-        ? `[LIVE SYSTEM TELEMETRY / CONTEXT]\n${params.contextData}\n\n[OPERATOR REQUEST]\n${params.prompt}`
-        : params.prompt;
+    const fullInput = params.contextData
+      ? `[LIVE SYSTEM TELEMETRY / CONTEXT]\n${params.contextData}\n\n[OPERATOR REQUEST]\n${params.prompt}`
+      : params.prompt;
 
-      const timeoutMs = import.meta.env?.MODE === "test" ? 800 : 4500;
-      const interaction = await Promise.race([
-        client.interactions.create({
-          model: selectedModel,
-          system_instruction: systemPrompts[params.system],
-          input: fullInput,
-          ...(params.previousInteractionId
-            ? { previous_interaction_id: params.previousInteractionId }
-            : {}),
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("AI timeout")), timeoutMs),
-        ),
-      ]);
+    const timeoutMs = import.meta.env?.MODE === "test" ? 800 : 5000;
+    const interaction = await runSparrowxCarbonInteraction({
+      apiKey,
+      systemInstruction: systemPrompts[params.system],
+      input: fullInput,
+      previousInteractionId: params.previousInteractionId,
+      timeoutMs,
+    });
 
-      const outputText = interaction.output_text?.trim();
-      if (outputText) {
-        return {
-          text: outputText,
-          modelUsed:
-            selectedModel === "gemini-4-argon"
-              ? "SparrowX AI Deep Reasoning"
-              : "SparrowX AI Fast",
-          liveAiGenerated: true,
-          interactionId: interaction.id,
-        };
-      }
-    } catch {
-      // Fall through to deterministic synthesis so the operator always gets an immediate expert response
+    if (interaction?.text) {
+      return {
+        text: interaction.text,
+        modelUsed: SPARROWX_AI_DISPLAY_MODEL,
+        liveAiGenerated: true,
+        interactionId: interaction.interactionId,
+      };
     }
   }
 
@@ -1379,27 +1409,27 @@ function buildDeterministicCrossSystemResponse(
     return {
       text: `SparrowX AI Database Copilot synthesized a hardened PostgreSQL 16 schema with Row-Level Security (RLS) and parameterized indexing:\n\n\`\`\`sql\n${sql}\n\`\`\``,
       codeSnippet: sql,
-      modelUsed: "SparrowX Security Engine",
+      modelUsed: SPARROWX_AI_DISPLAY_MODEL,
       liveAiGenerated: false,
     };
   }
   if (system === "keys") {
     return {
       text: `SparrowX AI Crypto Advisor Audit:\n• Recommendation: Enforce 256-bit CSPRNG entropy (≥ 32 characters) with Argon2id key stretching and 90-day automated rotation.\n• Zero-Trust Hygiene: Bind API tokens to explicit CIDR allowlists and enable automatic revocation on anomalous ASN hops.`,
-      modelUsed: "SparrowX Security Engine",
+      modelUsed: SPARROWX_AI_DISPLAY_MODEL,
       liveAiGenerated: false,
     };
   }
   if (system === "drop") {
     return {
       text: `SparrowX AI Vault Guard Assessment:\n• Encryption Posture: Client-side AES-256-GCM authenticated encryption verified before chunk upload.\n• Transfer Hardening: Enforce 1-download burn-after-reading links and SHA-256 payload integrity verification for sensitive artifacts.`,
-      modelUsed: "SparrowX Security Engine",
+      modelUsed: SPARROWX_AI_DISPLAY_MODEL,
       liveAiGenerated: false,
     };
   }
   return {
     text: `SparrowX Security Engine Analysis:\n• Context Analyzed: ${contextData ? contextData.slice(0, 140) : "Live Edge & SOC Perimeter"}\n• Actionable Hardening: Enforce TLS 1.3, HSTS Preload (max-age=63072000; includeSubDomains; preload), strict Content-Security-Policy, X-Frame-Options: DENY, DNS CAA records, and automated edge rate-limiting.`,
-    modelUsed: "SparrowX Security Engine",
+    modelUsed: SPARROWX_AI_DISPLAY_MODEL,
     liveAiGenerated: false,
   };
 }

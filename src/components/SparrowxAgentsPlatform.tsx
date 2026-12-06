@@ -76,7 +76,7 @@ const AGENT_TEMPLATES: Array<Omit<AutonomousAgent, "id" | "runsCount" | "lastRun
   {
     name: "SOC Incident Responder",
     role: "Autonomous L7 WAF & DDoS Triage",
-    model: "sparrowx/gemini-2.5-flash",
+    model: "sparrowx/carbon-medium",
     trigger: "Event Stream",
     memory: "pgvector (Persistent)",
     status: "Active",
@@ -87,7 +87,7 @@ const AGENT_TEMPLATES: Array<Omit<AutonomousAgent, "id" | "runsCount" | "lastRun
   {
     name: "DPDP Compliance Auditor",
     role: "India DPDP Act 2023 Continuous Reviewer",
-    model: "sparrowx/gemini-2.5-pro",
+    model: "sparrowx/carbon-medium",
     trigger: "Cron (5m)",
     memory: "pgvector (Persistent)",
     status: "Active",
@@ -98,7 +98,7 @@ const AGENT_TEMPLATES: Array<Omit<AutonomousAgent, "id" | "runsCount" | "lastRun
   {
     name: "PostgreSQL Query Optimizer",
     role: "Index & Slow-Query Advisor",
-    model: "sparrowx/llama-3.3-70b",
+    model: "sparrowx/carbon-medium",
     trigger: "Webhook",
     memory: "pgvector (Persistent)",
     status: "Active",
@@ -109,7 +109,7 @@ const AGENT_TEMPLATES: Array<Omit<AutonomousAgent, "id" | "runsCount" | "lastRun
   {
     name: "Uptime & SSL Watchdog",
     role: "Subdomain TLS & Origin Health Monitor",
-    model: "sparrowx/gemini-2.5-flash",
+    model: "sparrowx/carbon-medium",
     trigger: "Cron (5m)",
     memory: "Ephemeral RAM",
     status: "Active",
@@ -134,7 +134,7 @@ export function SparrowxAgentsPlatform() {
   const [showDeployModal, setShowDeployModal] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftRole, setDraftRole] = useState("");
-  const [draftModel, setDraftModel] = useState("sparrowx/gemini-2.5-flash");
+  const [draftModel, setDraftModel] = useState("sparrowx/carbon-medium");
   const [draftTrigger, setDraftTrigger] = useState<AutonomousAgent["trigger"]>("Webhook");
   const [draftInstructions, setDraftInstructions] = useState("");
   const [draftTools, setDraftTools] = useState<string[]>(["http_fetch", "guardrail_filter"]);
@@ -629,9 +629,7 @@ export function SparrowxAgentsPlatform() {
                     }
                     className="w-full rounded-md border border-[#262626] bg-[#000] px-3 py-2 text-white font-mono"
                   >
-                    <option value="sparrowx/gemini-2.5-flash">sparrowx/gemini-2.5-flash</option>
-                    <option value="sparrowx/gemini-2.5-pro">sparrowx/gemini-2.5-pro</option>
-                    <option value="sparrowx/llama-3.3-70b">sparrowx/llama-3.3-70b</option>
+                    <option value="sparrowx/carbon-medium">sparrowx/carbon-medium (SparrowX AI Carbon)</option>
                   </select>
                 </label>
 
@@ -878,9 +876,7 @@ export function SparrowxAgentsPlatform() {
                 onChange={(e) => setDraftModel(e.target.value)}
                 className="rounded-md border border-[#262626] bg-[#000] px-3 py-2 text-white font-mono"
               >
-                <option value="sparrowx/gemini-2.5-flash">gemini-2.5-flash</option>
-                <option value="sparrowx/gemini-2.5-pro">gemini-2.5-pro</option>
-                <option value="sparrowx/llama-3.3-70b">llama-3.3-70b</option>
+                <option value="sparrowx/carbon-medium">SparrowX AI Carbon (Medium)</option>
               </select>
               <select
                 value={draftTrigger}

@@ -258,7 +258,7 @@ function ensureSeededControlPlane() {
       transferUsedGb: 342.6,
       createdAt: created1,
       env: [
-        ["GEMINI_API_KEY", "NOT_CONFIGURED_SET_GEMINI_API_KEY"],
+        ["SPARROWX_AI_KEY", "NOT_CONFIGURED_SET_SPARROWX_AI_KEY"],
         ["DATABASE_URL", "NOT_CONFIGURED_SET_DATABASE_URL"],
         ["EXECUTIONS_DATA_PRUNE", "true"],
       ],

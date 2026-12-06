@@ -12,7 +12,10 @@ networks:
 
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: ovh/Dockerfile.postgres
+    image: sparrowx-postgres-pgvector:16-alpine
     container_name: sparrowx-postgres
     restart: unless-stopped
     environment:
@@ -111,6 +114,8 @@ services:
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_FROM: ${SMTP_FROM:-SparrowX Security <noreply@${SPARROWX_DOMAIN:-sparrowx.net}>}
       SMTP_HELO_DOMAIN: ${SPARROWX_DOMAIN:-sparrowx.net}
+      # Distributed Build Queue (Redis 7)
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     volumes:
       - sparrowx_appdata:/app/data
     ports:
@@ -163,6 +168,19 @@ services:
           - phpmyadmin
           - sparrowx-phpmyadmin
 
+  redis:
+    image: redis:7-alpine
+    container_name: sparrowx-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - sparrowx_redisdata:/data
+    networks:
+      sparrowx_net:
+        aliases:
+          - redis
+          - sparrowx-redis
+
   nginx:
     image: nginx:1.27-alpine
     container_name: sparrowx-nginx
@@ -189,3 +207,4 @@ services:
 volumes:
   sparrowx_pgdata:
   sparrowx_appdata:
+  sparrowx_redisdata:

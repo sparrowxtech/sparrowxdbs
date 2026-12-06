@@ -43,6 +43,14 @@ export interface SystemConfigStatusPayload {
 export function getSystemConfigStatus(): SystemConfigStatusPayload {
   const google = googleOAuthCredentials();
   const github = githubOAuthCredentials();
+  const smtpHost = (env("SMTP_HOST") || "").trim().toLowerCase();
+  const isInternalSelfHostedSmtp = [
+    "smtp",
+    "sparrowx-smtp",
+    "mail",
+    "127.0.0.1",
+    "localhost",
+  ].includes(smtpHost);
 
   const items: SystemIntegrationCheck[] = [
     {
@@ -93,10 +101,12 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       id: "smtp",
       service: "SparrowX Mail",
       label: "SparrowX Mail Delivery",
-      configured: Boolean(env("SMTP_HOST") && env("SMTP_USER") && env("SMTP_PASS")),
-      envVars: ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS"],
+      configured: Boolean(
+        smtpHost && (isInternalSelfHostedSmtp || (env("SMTP_USER") && env("SMTP_PASS"))),
+      ),
+      envVars: ["SMTP_HOST", "SMTP_PORT"],
       configureHint:
-        "Configure SparrowX Mail credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) in .env to send verification codes and security alerts.",
+        "Configure self-hosted SparrowX Mail (SMTP_HOST=smtp) or external SMTP credentials in /etc/sparrowx/app.env to send verification codes and security alerts.",
     },
     {
       id: "pterodactyl",
@@ -177,10 +187,12 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       id: "geminiAi",
       service: "SparrowX AI",
       label: "SparrowX AI Engine",
-      configured: Boolean(env("GEMINI_API_KEY") || env("GOOGLE_AI_API_KEY")),
-      envVars: ["GEMINI_API_KEY"],
+      configured: Boolean(
+        env("SPARROWX_AI_KEY") || env("GEMINI_API_KEY") || env("GOOGLE_AI_API_KEY"),
+      ),
+      envVars: ["SPARROWX_AI_KEY"],
       configureHint:
-        "Configure SparrowX AI key (GEMINI_API_KEY) in .env to enable live AI security analysis and assistant features.",
+        "Configure SparrowX AI Engine key (SPARROWX_AI_KEY) in /etc/sparrowx/app.env to enable live SparrowX AI Carbon analysis and assistant features.",
     },
     {
       id: "discordWebhook",

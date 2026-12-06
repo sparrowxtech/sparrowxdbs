@@ -435,35 +435,17 @@ export function SparrowxAiBrainCenter({
           <div className="mt-5 pt-4 border-t border-[#1F1F1F] grid gap-4 lg:grid-cols-12 items-end">
             <div className="lg:col-span-5 space-y-1.5">
               <span className="text-xs font-semibold text-white block">
-                Select Active SparrowX AI Engine Mode
+                Active SparrowX AI Engine Tier
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleModelSwitch("gemini-3.8-flash")}
-                  className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                    config.model === "gemini-3.8-flash"
-                      ? "border-primary bg-primary/15 text-white"
-                      : "border-[#262626] bg-black text-zinc-400 hover:text-white"
-                  }`}
+                  onClick={() => handleModelSwitch("sparrowx-carbon-medium")}
+                  className="rounded-xl border border-primary bg-primary/15 p-2.5 text-left text-white transition-all cursor-pointer"
                 >
-                  <div className="text-xs font-bold">SparrowX AI Fast</div>
-                  <div className="text-[10px] text-zinc-400">
-                    1M Context · Sub-second Agentic SOC Brain
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleModelSwitch("gemini-4-argon")}
-                  className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                    config.model === "gemini-4-argon"
-                      ? "border-primary bg-primary/15 text-white"
-                      : "border-[#262626] bg-black text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  <div className="text-xs font-bold">SparrowX AI Deep Reasoning</div>
-                  <div className="text-[10px] text-zinc-400">
-                    1M Context · Deep Threat Reasoning & Research
+                  <div className="text-xs font-bold">SparrowX AI Carbon (Medium)</div>
+                  <div className="text-[10px] text-zinc-300">
+                    1M Context · Balanced Frontier Reasoning &amp; Autonomous Defense
                   </div>
                 </button>
               </div>

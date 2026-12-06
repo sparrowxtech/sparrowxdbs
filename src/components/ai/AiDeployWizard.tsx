@@ -64,7 +64,7 @@ export function AiDeployWizard({
   const [subdomainTouched, setSubdomainTouched] = useState(false);
 
   const [envRows, setEnvRows] = useState<Array<{ key: string; value: string; isSecret: boolean }>>([
-    { key: "GEMINI_API_KEY", value: "", isSecret: true },
+    { key: "SPARROWX_AI_KEY", value: "", isSecret: true },
     { key: "EXECUTIONS_DATA_PRUNE", value: "true", isSecret: false },
   ]);
   const [bulkEnvOpen, setBulkEnvOpen] = useState(false);
@@ -606,7 +606,7 @@ export function AiDeployWizard({
                     rows={4}
                     value={bulkEnvText}
                     onChange={(e) => setBulkEnvText(e.target.value)}
-                    placeholder={"GEMINI_API_KEY=AIza...\nOPENAI_API_KEY=sk-...\nWHATSAPP_TOKEN=EAAG..."}
+                    placeholder={"SPARROWX_AI_KEY=spx_ai_...\nDATABASE_URL=postgres://...\nWEBHOOK_SECRET=..."}
                     className="w-full rounded border border-white/10 bg-[#05060A] p-2.5 text-xs font-mono text-zinc-100 focus:border-white/25 focus:outline-none"
                   />
                   <button

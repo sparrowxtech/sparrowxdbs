@@ -1,0 +1,15 @@
+# ============================================================================
+# SparrowX Sovereign PostgreSQL 16 + pgvector (Alpine musl drop-in compatible)
+# Preserves 100% binary & collation compatibility with existing postgres:16-alpine
+# volumes while adding native pgvector v0.8.0 support for AI embeddings & search.
+# ============================================================================
+FROM postgres:16-alpine
+
+RUN apk add --no-cache --virtual .pgvector-build git build-base \
+    && git clone --branch v0.8.0 --depth 1 https://github.com/pgvector/pgvector.git /tmp/pgvector \
+    && cd /tmp/pgvector \
+    && make OPTFLAGS="" with_llvm=no \
+    && make install with_llvm=no \
+    && cd / \
+    && rm -rf /tmp/pgvector \
+    && apk del .pgvector-build

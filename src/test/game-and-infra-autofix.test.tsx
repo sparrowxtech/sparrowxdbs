@@ -226,7 +226,7 @@ describe("SparrowX Game Master Auto-Diagnostic Engine (All 321+ Eggs)", () => {
     );
 
     const srv: ServerView = {
-      id: 42,
+      id: "42",
       identifier: "a1b2c3d4",
       name: "Survival SMP",
       service: "minecraft",
@@ -240,8 +240,7 @@ describe("SparrowX Game Master Auto-Diagnostic Engine (All 321+ Eggs)", () => {
       ramUsedMb: 0,
       cpuUsed: 0,
       expiresAt: null,
-      panelUrl: "https://game.panel.sparrowx.net",
-      subscriptionId: null,
+      manageUrl: "https://game.panel.sparrowx.net/server/a1b2c3d4",
     };
 
     render(<GameDiagnosticsPanel servers={[srv]} />);

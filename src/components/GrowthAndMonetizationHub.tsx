@@ -255,7 +255,7 @@ export async function runLivePublicDomainScan(
         return serverRes;
       }
     } catch {
-      // Fall back to direct browser DoH + Gemini AI scanner if server RPC is unreachable
+      // Fall back to direct browser DoH + SparrowX AI Carbon scanner if server RPC is unreachable
     }
   }
 
@@ -661,7 +661,7 @@ export async function runLivePublicDomainScan(
 
   onProgress?.(92, "Running SparrowX Security Engine for deep threat analysis & advisory...");
 
-  // Generate deep AI advisory using Gemini 3.8 Flash
+  // Generate deep AI advisory using SparrowX AI Carbon (Medium)
   let advisory: AiScanDeepAdvisory | undefined;
   try {
     advisory = await analyzeScanWithGeminiBrain({

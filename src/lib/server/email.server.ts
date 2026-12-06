@@ -200,7 +200,15 @@ export async function sendSmtpEmail(input: SendMailInput): Promise<SendMailResul
   const timeoutMs = 12_000;
 
   try {
-    const rejectUnauthorized = process.env.SMTP_TLS_INSECURE !== "true";
+    const isInternalSelfHostedRelay = [
+      "smtp",
+      "sparrowx-smtp",
+      "mail",
+      "127.0.0.1",
+      "localhost",
+    ].includes(cfg.host.trim().toLowerCase());
+    const rejectUnauthorized =
+      !isInternalSelfHostedRelay && process.env.SMTP_TLS_INSECURE !== "true";
     socket = await new Promise<net.Socket | tls.TLSSocket>((resolve, reject) => {
       const s = cfg.secure
         ? tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host, rejectUnauthorized })

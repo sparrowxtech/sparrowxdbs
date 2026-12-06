@@ -158,7 +158,9 @@ const aiQuerySchema = z.object({
   system: z.enum(["shield", "db", "drop", "keys", "game"]),
   prompt: z.string().min(1).max(8000),
   contextData: z.string().optional(),
-  model: z.enum(["gemini-3.8-flash", "gemini-4-argon"]).optional(),
+  model: z
+    .enum(["sparrowx-carbon-medium", "gemini-4-carbon", "gemini-3.8-flash", "gemini-4-argon"])
+    .optional(),
   previousInteractionId: z.string().optional(),
 });
 

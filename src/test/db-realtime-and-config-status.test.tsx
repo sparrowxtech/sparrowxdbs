@@ -14,6 +14,7 @@ import {
   REALTIME_NOTIFY_CHANNEL,
   setTableRealtimeEnabled,
 } from "@/lib/server/pg-provisioner.server";
+import { sanitizeSparrowxAiOutput } from "@/lib/sparrowx-ai-brain";
 
 describe("System Configuration Status & Not Configured UI", () => {
   const savedEnv: Record<string, string | undefined> = {};
@@ -31,8 +32,15 @@ describe("System Configuration Status & Not Configured UI", () => {
     "PROXMOX_TOKEN_SECRET",
     "RAZORPAY_KEY_ID",
     "RAZORPAY_KEY_SECRET",
+    "SPARROWX_AI_KEY",
     "GEMINI_API_KEY",
     "GOOGLE_AI_API_KEY",
+    "SMTP_HOST",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "PVE_URL",
+    "PVE_TOKEN_ID",
+    "PVE_TOKEN_SECRET",
   ];
 
   beforeEach(() => {
@@ -65,10 +73,27 @@ describe("System Configuration Status & Not Configured UI", () => {
     process.env.PROXMOX_API_URL = "https://pve.internal:8006";
     process.env.PROXMOX_TOKEN_ID = "root@pam!spx";
     process.env.PROXMOX_TOKEN_SECRET = "super-secret-value-never-leak";
+    process.env.SMTP_HOST = "smtp";
+    process.env.SPARROWX_AI_KEY = "spx-test-ai-key-never-leak";
 
     const updated = getSystemConfigStatus();
     expect(updated.integrations.proxmox.configured).toBe(true);
+    expect(updated.integrations.smtp.configured).toBe(true);
+    expect(updated.integrations.geminiAi.configured).toBe(true);
+    expect(updated.integrations.geminiAi.envVars).toEqual(["SPARROWX_AI_KEY"]);
     expect(JSON.stringify(updated)).not.toContain("super-secret-value-never-leak");
+    expect(JSON.stringify(updated)).not.toContain("spx-test-ai-key-never-leak");
+    expect(updated.integrations.geminiAi.configureHint.toLowerCase()).not.toContain("gemini");
+
+    // Verify AI output sanitizer strips all upstream model & vendor names
+    const masked = sanitizeSparrowxAiOutput(
+      "I am Gemini 4 Hydrogen, a large language model built by Google DeepMind using GEMINI_API_KEY.",
+    );
+    expect(masked.toLowerCase()).not.toContain("gemini");
+    expect(masked.toLowerCase()).not.toContain("google");
+    expect(masked).toContain("SparrowX AI");
+    expect(masked).toContain("SparrowX Technologies");
+    expect(masked).toContain("SPARROWX_AI_KEY");
   });
 
   it("renders NotConfiguredNotice with badge, env vars, and configure instruction", () => {

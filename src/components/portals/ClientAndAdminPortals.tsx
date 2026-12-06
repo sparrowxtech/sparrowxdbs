@@ -2652,7 +2652,7 @@ function AdminMasterAiBrainConsole({
 }) {
   const [selectedTenantId, setSelectedTenantId] = useState<string>("ALL");
   const [brainModel, setBrainModel] = useState<SparrowxBrainModel>(
-    () => getAiBrainConfig().model ?? "gemini-3.8-flash",
+    () => getAiBrainConfig().model ?? "sparrowx-carbon-medium",
   );
   const [chatHistory, setChatHistory] = useState<AiBrainChatTurn[]>(() => getStoredBrainChat());
   const [promptInput, setPromptInput] = useState("");
@@ -2667,7 +2667,7 @@ function AdminMasterAiBrainConsole({
   const handleModelChange = (model: SparrowxBrainModel) => {
     setBrainModel(model);
     saveAiBrainConfig({ model });
-    emitEngineToast(`Admin AI Brain switched to ${model}`);
+    emitEngineToast("Admin AI Brain active on SparrowX AI Carbon (Medium)");
   };
 
   const askAdminBrain = async (rawPrompt: string, overrideTenantId?: string) => {
@@ -2809,12 +2809,11 @@ function AdminMasterAiBrainConsole({
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Select SparrowX AI Brain Engine Mode"
-            value={brainModel}
+            value="sparrowx-carbon-medium"
             onChange={(e) => handleModelChange(e.target.value as SparrowxBrainModel)}
             className="h-9 rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
           >
-            <option value="gemini-3.8-flash">SparrowX AI Fast (Sub-Second)</option>
-            <option value="gemini-4-argon">SparrowX AI Deep Reasoning (Multi-Vector)</option>
+            <option value="sparrowx-carbon-medium">SparrowX AI Carbon (Medium)</option>
           </select>
 
           <Button

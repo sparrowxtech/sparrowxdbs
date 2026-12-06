@@ -400,7 +400,9 @@ function GameDashboard() {
               <GameDiagnosticsPanel
                 servers={servers ?? []}
                 initialServerIdentifier={diagServerIdentifier}
-                onRefreshServers={refresh}
+                onRefreshServers={() => {
+                  void refresh();
+                }}
               />
             )}
           </div>
