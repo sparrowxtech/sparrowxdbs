@@ -1370,7 +1370,7 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
         }}
       />
 
-      <SparrowxFooter inPageAnchors={false} />
+      <SparrowxFooter service="infra" inPageAnchors={false} />
     </div>
   );
 }

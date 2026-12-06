@@ -694,7 +694,7 @@ print(response.json())`;
       </main>
 
       {/* Footer */}
-      <SparrowxFooter />
+      <SparrowxFooter service="api" />
     </div>
   );
 }

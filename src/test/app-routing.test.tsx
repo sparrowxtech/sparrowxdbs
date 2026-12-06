@@ -254,4 +254,14 @@ describe("App routing", () => {
     expect(allHrefs).not.toContain("https://gamesec.sparrowx.net");
     expect(allHrefs).not.toContain("https://php.sparrowx.net");
   });
+
+  it("renders a service-only footer without listing all 12 services when service prop is set", () => {
+    render(<SparrowxFooter service="infra" />);
+
+    expect(screen.getByText("SPARROWX INFRA")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /VPS & Dedicated VDS Plans/i })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Game Hosting/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Drop File Vault/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Password & Keys/i })).toBeNull();
+  });
 });

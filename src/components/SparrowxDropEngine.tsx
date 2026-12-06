@@ -2068,7 +2068,7 @@ export function SparrowxDropEngine() {
         </div>
       </section>
 
-      <SparrowxFooter />
+      <SparrowxFooter service="file" />
     </div>
   );
 }

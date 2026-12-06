@@ -909,7 +909,7 @@ export function SparrowxAgentsPlatform() {
         </div>
       )}
 
-      <SparrowxFooter />
+      <SparrowxFooter service="agents" />
     </div>
   );
 }

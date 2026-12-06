@@ -800,7 +800,7 @@ export function SparrowxKeysEngine() {
       </main>
 
       {/* FOOTER */}
-      <SparrowxFooter />
+      <SparrowxFooter service="password" />
     </div>
   );
 }

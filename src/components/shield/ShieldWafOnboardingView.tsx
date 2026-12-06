@@ -1683,6 +1683,7 @@ export function ShieldWafOnboardingView({
       ) : null}
 
       <SparrowxFooter
+        service="sec"
         isAuthenticated={true}
         onSignOut={onSignOut}
       />

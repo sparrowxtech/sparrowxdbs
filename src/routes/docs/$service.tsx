@@ -191,7 +191,29 @@ function ServiceDocsPage() {
         </main>
       </div>
 
-      <SparrowxFooter />
+      <SparrowxFooter
+        service={
+          (
+            {
+              infra: "infra",
+              db: "db",
+              shield: "sec",
+              sec: "sec",
+              ai: "ai",
+              agents: "agents",
+              api: "api",
+              gateway: "api",
+              dpdp: "dpdp",
+              drop: "file",
+              file: "file",
+              password: "password",
+              keys: "password",
+              deploy: "deploy",
+              game: "game",
+            } as Record<string, "infra" | "db" | "sec" | "ai" | "agents" | "api" | "dpdp" | "file" | "password" | "deploy" | "game">
+          )[doc.id]
+        }
+      />
     </div>
   );
 }

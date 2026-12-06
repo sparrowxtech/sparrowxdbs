@@ -859,7 +859,7 @@ export function SparrowxAiPlatform() {
         </div>
       )}
 
-      <SparrowxFooter />
+      <SparrowxFooter service="ai" />
 
       {/* Cmd/Ctrl + K Native Dialog Command Palette */}
       <AiCommandPalette

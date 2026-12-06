@@ -865,7 +865,7 @@ export function SparrowxInfraConfigurator({
         </div>
       </main>
 
-      <SparrowxFooter />
+      <SparrowxFooter service="infra" />
 
       <UpiAutoPayModal
         open={showUpiCheckout}

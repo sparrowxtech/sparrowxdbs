@@ -3763,7 +3763,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
           </section>
         </main>
 
-        <SparrowxFooter />
+        <SparrowxFooter service="db" />
       </div>
     );
   }

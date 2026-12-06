@@ -1983,7 +1983,7 @@ server {
           </SpotlightCard>
         </main>
 
-        <SparrowxFooter isAuthenticated={true} onSignIn={() => {}} onSignOut={onSignOut} />
+        <SparrowxFooter service="sec" isAuthenticated={true} onSignIn={() => {}} onSignOut={onSignOut} />
       </div>
 
       {/* GLOBAL ⌘K COMMAND PALETTE */}

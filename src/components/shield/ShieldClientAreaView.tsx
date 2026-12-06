@@ -551,6 +551,7 @@ export function ShieldClientAreaView({
       ) : null}
 
       <SparrowxFooter
+        service="sec"
         isAuthenticated={true}
         onSignIn={() => {}}
         onSignOut={onSignOut}

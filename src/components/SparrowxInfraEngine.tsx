@@ -1542,7 +1542,7 @@ export function SparrowxInfraEngine() {
         <SparrowxPoweredByTech service="infra" title="Powered & Protected by" />
       </main>
 
-      <SparrowxFooter inPageAnchors={false} />
+      <SparrowxFooter service="infra" inPageAnchors={false} />
     </div>
   );
 }

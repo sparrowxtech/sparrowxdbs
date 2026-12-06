@@ -938,7 +938,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
         )}
       </main>
 
-      <SparrowxFooter />
+      <SparrowxFooter service="dpdp" />
     </div>
   );
 }

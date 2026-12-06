@@ -745,6 +745,7 @@ export function ShieldLandingView({
       </main>
 
       <SparrowxFooter
+        service="sec"
         isAuthenticated={Boolean(activeUser)}
         onSignIn={() => onOpenAuthModal("signin")}
         onSignOut={onSignOut}
