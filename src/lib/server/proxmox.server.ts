@@ -62,10 +62,10 @@ export function clearInfraServerStoreForTests(): void {
 }
 
 export function getProxmoxConfigStatus(): ProxmoxConfigStatus {
-  const url = (process.env.PVE_URL || "").trim().replace(/\/+$/, "");
-  const tokenId = (process.env.PVE_TOKEN_ID || "").trim();
-  const tokenSecret = (process.env.PVE_TOKEN_SECRET || "").trim();
-  const node = (process.env.PVE_NODE || "pve").trim();
+  const url = (process.env.PROXMOX_API_URL || process.env.PVE_URL || "").trim().replace(/\/+$/, "");
+  const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID || "").trim();
+  const tokenSecret = (process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET || "").trim();
+  const node = (process.env.PROXMOX_NODE || process.env.PVE_NODE || "pve").trim();
   const configured = Boolean(url && tokenId && tokenSecret);
 
   return {
@@ -89,8 +89,8 @@ async function callProxmoxApi(
     return { ok: false, error: "Proxmox API credentials not configured in .env" };
   }
 
-  const tokenId = process.env.PVE_TOKEN_ID!.trim();
-  const tokenSecret = process.env.PVE_TOKEN_SECRET!.trim();
+  const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID)!.trim();
+  const tokenSecret = (process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET)!.trim();
   const target = `${cfg.url}/api2/json${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
 
   try {

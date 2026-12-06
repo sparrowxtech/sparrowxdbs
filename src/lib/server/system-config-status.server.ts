@@ -121,7 +121,9 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       service: "Cloud Infra & AI Hosting",
       label: "Proxmox VE KVM Hypervisor API",
       configured: Boolean(
-        env("PROXMOX_API_URL") && env("PROXMOX_TOKEN_ID") && env("PROXMOX_TOKEN_SECRET"),
+        (env("PROXMOX_API_URL") || env("PVE_URL")) &&
+          (env("PROXMOX_TOKEN_ID") || env("PVE_TOKEN_ID")) &&
+          (env("PROXMOX_TOKEN_SECRET") || env("PVE_TOKEN_SECRET")),
       ),
       envVars: ["PROXMOX_API_URL", "PROXMOX_TOKEN_ID", "PROXMOX_TOKEN_SECRET"],
       configureHint:
@@ -184,8 +186,8 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
       id: "discordWebhook",
       service: "Shield SOC & Alerts",
       label: "Discord Live Telemetry Webhook",
-      configured: Boolean(env("SPARROWX_DISCORD_WEBHOOK_URL")),
-      envVars: ["SPARROWX_DISCORD_WEBHOOK_URL"],
+      configured: Boolean((env("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL") && env("SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL")) || env("SPARROWX_DISCORD_WEBHOOK_URL")),
+      envVars: ["SPARROWX_DISCORD_SECURITY_WEBHOOK_URL", "SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL"],
       configureHint:
         "Configure SPARROWX_DISCORD_WEBHOOK_URL in .env to stream real-time WAF blocks and billing alerts to Discord.",
     },

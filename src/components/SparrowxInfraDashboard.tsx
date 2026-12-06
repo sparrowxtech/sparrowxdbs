@@ -346,25 +346,10 @@ export function SparrowxInfraDashboard() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {proxmox && (
-              <span
-                className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                  proxmox.configured
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                    : "border-amber-500/35 bg-amber-500/10 text-amber-200"
-                }`}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${
-                    proxmox.configured ? "bg-emerald-400" : "bg-amber-400"
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {proxmox.configured
-                    ? `Proxmox VE Live (${proxmox.node})`
-                    : "Proxmox VE Sandbox Ready"}
-                </span>
+            {proxmox?.configured && (
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+                <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                <span>Proxmox VE Live ({proxmox.node})</span>
               </span>
             )}
 
@@ -1303,16 +1288,16 @@ export function SparrowxInfraDashboard() {
                       Proxmox VE Cluster &amp; UPI Auto-Confirm Webhook Setup (.env)
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      Add these keys to <code className="text-zinc-200">/opt/sparrowxdbs/.env</code> on your OVH server to switch from sandbox mode to live Proxmox VE provisioning and instant bank/gateway UPI webhooks.
+                      Add these keys to <code className="text-zinc-200">/opt/sparrowxdbs/.env</code> on your OVH server to enable live Proxmox VE provisioning and instant bank/gateway UPI webhooks.
                     </p>
                   </div>
 
                   <pre className="rounded-xl border border-white/10 bg-[#04060A] p-4 text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed">
 {`# Proxmox VE API Token (Datacenter -> Permissions -> API Tokens)
-PVE_URL="https://pve.sparrowx.net:8006"
-PVE_NODE="pve"
-PVE_TOKEN_ID="root@pam!sparrowx"
-PVE_TOKEN_SECRET="your-proxmox-api-token-secret"
+PROXMOX_API_URL="https://pve.sparrowx.net:8006"
+PROXMOX_NODE="pve"
+PROXMOX_TOKEN_ID="root@pam!sparrowx"
+PROXMOX_TOKEN_SECRET="your-proxmox-api-token-secret"
 PVE_TEMPLATE_VMID="9000"
 
 # Unified SparrowX UPI Auto-Confirmation (All Services)
