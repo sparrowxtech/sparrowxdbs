@@ -1290,23 +1290,110 @@ export function SparrowxInfraDashboard() {
 
               {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION */}
               {section === "proxmox" && (
-                <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
+                <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">
+                        SparrowX Infra Compute Node Status &amp; Production Setup
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        Live server-side verification against your configured hypervisor node and automated SparrowX Pay bridge.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchServers()}
+                      disabled={loading}
+                      className="px-3.5 py-2 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {loading ? "Checking..." : "Test Live Connection"}
+                    </button>
+                  </div>
+
+                  {/* Live Hypervisor Health Telemetry Card */}
+                  <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono text-zinc-500 uppercase">Connection</div>
+                      <div className="flex items-center gap-2 font-semibold">
+                        <span
+                          className={`size-2 rounded-full ${
+                            proxmox?.nodeOnline
+                              ? "bg-emerald-400"
+                              : proxmox?.configured
+                                ? "bg-amber-400"
+                                : "bg-zinc-500"
+                          }`}
+                        />
+                        <span
+                          className={
+                            proxmox?.nodeOnline
+                              ? "text-emerald-300"
+                              : proxmox?.configured
+                                ? "text-amber-300"
+                                : "text-zinc-400"
+                          }
+                        >
+                          {proxmox?.nodeOnline
+                            ? "Live & Online"
+                            : proxmox?.configured
+                              ? "Configured (Unreachable)"
+                              : "Not Configured"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono text-zinc-500 uppercase">Node &amp; TLS</div>
+                      <div className="font-mono text-zinc-100">
+                        {proxmox?.node || "—"}
+                        {proxmox?.tlsPinned ? (
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            TLS Pinned
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono text-zinc-500 uppercase">Host Capacity</div>
+                      <div className="font-mono text-zinc-100">
+                        {proxmox?.nodeCpuCores
+                          ? `${proxmox.nodeCpuCores} vCPU · ${proxmox.nodeRamUsedGb ?? 0}/${proxmox.nodeRamTotalGb ?? 0} GB RAM`
+                          : "Awaiting live node probe"}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono text-zinc-500 uppercase">API Token</div>
+                      <div className="font-mono text-zinc-300 truncate">
+                        {proxmox?.tokenIdMasked || "Not configured"}
+                      </div>
+                    </div>
+
+                    {proxmox?.lastError ? (
+                      <div className="col-span-full rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-rose-200 font-mono text-[11px]">
+                        Last error: {proxmox.lastError}
+                      </div>
+                    ) : null}
+                  </div>
+
                   <div>
-                    <h2 className="text-base font-semibold text-white">
-                      SparrowX Infra &amp; SparrowX Pay Production Setup (.env)
-                    </h2>
-                    <p className="text-xs text-zinc-400 mt-1">
-                      Add these keys to <code className="text-zinc-200">/opt/sparrowxdbs/.env</code> on your production server to activate live SparrowX Infra provisioning and automated SparrowX Pay verification.
+                    <p className="text-xs text-zinc-400">
+                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning and automated SparrowX Pay verification.
                     </p>
                   </div>
 
                   <pre className="rounded-xl border border-white/10 bg-[#04060A] p-4 text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed">
 {`# SparrowX Infra Compute Node Credentials
-PROXMOX_API_URL="https://pve.sparrowx.net:8006"
-PROXMOX_NODE="pve"
-PROXMOX_TOKEN_ID="root@pam!sparrowx"
+PROXMOX_API_URL="https://<your-pve-host>:8006"
+PROXMOX_NODE="spa"
+PROXMOX_TOKEN_ID="dashboard@pve!webapp"
 PROXMOX_TOKEN_SECRET="your-compute-api-token-secret"
-PVE_TEMPLATE_VMID="9000"
+PROXMOX_TLS_FINGERPRINT="your-pve-node-sha256-cert-fingerprint"
+PROXMOX_BRIDGE="vmbr0"
+PROXMOX_GATEWAY="192.168.29.1"
+PROXMOX_STORAGE="local-lvm"
+PROXMOX_TEMPLATE_VMID="9000"
 
 # Unified SparrowX Pay Auto-Verification (All Services)
 SPARROWX_UPI_ID="yourmerchant@okaxis"
@@ -1322,7 +1409,7 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
                     <div>
                       Webhook receiver URL:{" "}
                       <code className="text-emerald-300">
-                        https://infra.sparrowx.net/api/payments/upi/webhook
+                        https://infra.sparrowx.net/api/pay/upi-ingest
                       </code>
                     </div>
                     <div>

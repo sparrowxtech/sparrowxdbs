@@ -45,8 +45,9 @@ export const Route = createFileRoute("/api/system/backbone")({
         const postgrestUrl = process.env.POSTGREST_INTERNAL_URL || "http://127.0.0.1:3001";
         const smtpHost = process.env.SMTP_HOST || "127.0.0.1";
         const smtpPort = Number(process.env.SMTP_PORT || 587);
+        const { getProxmoxConfigStatus } = await import("@/lib/server/proxmox.server");
         const pteroUrl = process.env.PTERO_URL || "";
-        const pveUrl = process.env.PVE_URL || "";
+        const proxmoxStatus = getProxmoxConfigStatus();
 
         const [pgUp, postgrest, smtpUp, pma] = await Promise.all([
           probeTcp(pgHost, pgPort),
@@ -85,7 +86,7 @@ export const Route = createFileRoute("/api/system/backbone")({
               postgrest: { connected: postgrest.ok, status: postgrest.status },
               phpmyadmin: { connected: pma.ok, status: pma.status },
               smtp: { connected: smtpUp, host: `${smtpHost}:${smtpPort}` },
-              proxmox: { configured: Boolean(pveUrl && process.env.PVE_TOKEN_ID) },
+              proxmox: { configured: proxmoxStatus.configured, node: proxmoxStatus.node },
               pterodactyl: { configured: Boolean(pteroUrl && process.env.PTERO_APPLICATION_API_KEY) },
               googleOAuth: { configured: googleOAuthConfigured },
               deployRunner: { active: true },

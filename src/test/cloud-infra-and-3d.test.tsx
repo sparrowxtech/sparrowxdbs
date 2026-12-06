@@ -182,6 +182,17 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
   });
 
   it("starts with an empty server list (zero mock data), then provisions on UPI webhook auto-confirmation", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    try {
     clearInfraServerStoreForTests();
     const initialFleet = await listManagedInfraServers();
     expect(initialFleet.servers).toHaveLength(0);
@@ -234,5 +245,11 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     });
     expect(snapRes.ok).toBe(true);
     expect(snapRes.server?.snapshots[0]?.name).toBe("post-deploy");
+    } finally {
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });
