@@ -130,8 +130,9 @@ const WAF_SIGNATURES: ReadonlyArray<{
   },
 ];
 
+// Verified search/social crawlers only — never allow raw CLI HTTP clients (curl, wget, node-fetch, undici)
 const GOOD_BOT_UA_RE =
-  /(?:googlebot|bingbot|duckduckbot|yandexbot|baiduspider|applebot|slurp|facebookexternalhit|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|uptimerobot|pingdom|curl\/|wget\/|node-fetch|undici)/i;
+  /(?:googlebot|bingbot|duckduckbot|yandexbot|baiduspider|applebot|slurp|facebookexternalhit|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|uptimerobot|pingdom)/i;
 
 const EXEMPT_HOST_PREFIXES = [
   "sec.",
@@ -143,13 +144,18 @@ const EXEMPT_HOST_PREFIXES = [
   "game.panel.",
 ];
 
+let ephemeralWafSecret: string | null = null;
+
 function getWafSecret(): string {
-  return (
+  const configured =
     process.env.SPARROWX_MASTER_SSO_SECRET ||
     process.env.SPARROWX_JWT_SECRET ||
-    process.env.SESSION_SECRET ||
-    "sparrowx_edge_waf_default_signing_key_2026"
-  );
+    process.env.SESSION_SECRET;
+  if (configured && configured.trim()) return configured.trim();
+  if (!ephemeralWafSecret) {
+    ephemeralWafSecret = randomBytes(32).toString("hex");
+  }
+  return ephemeralWafSecret;
 }
 
 export function normalizeWafDomain(raw: string | null | undefined): string {
@@ -165,12 +171,15 @@ export function normalizeWafDomain(raw: string | null | undefined): string {
 }
 
 function getClientIp(request: Request): string {
+  const trustCf = process.env.SPARROWX_TRUST_CLOUDFLARE === "true";
   const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp;
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (xff) return xff;
+  if (trustCf && cfIp) return cfIp;
+  if (process.env.SPARROWX_TRUST_PROXY !== "false") {
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+    const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (xff) return xff;
+  }
   return "127.0.0.1";
 }
 
@@ -381,10 +390,9 @@ export function verifyEdgeChallengeAndIssueClearance(
     if (proof.captchaPassed === false) {
       return { ok: false, error: "Human verification checkbox required" };
     }
-    if (typeof proof.powNonce === "string" && proof.powNonce.trim().length > 0) {
-      if (!verifyEdgePowNonce(token, proof.powNonce)) {
-        return { ok: false, error: "Cryptographic proof-of-work verification failed" };
-      }
+    const nonce = typeof proof.powNonce === "string" ? proof.powNonce.trim() : "";
+    if (!nonce || !verifyEdgePowNonce(token, nonce)) {
+      return { ok: false, error: "Cryptographic proof-of-work verification failed" };
     }
   }
 
@@ -617,9 +625,23 @@ function renderEdgeCheckingHtml(params: {
 }): string {
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const jsToken = JSON.stringify(params.challengeToken);
-  const jsDomain = JSON.stringify(params.domain);
-  const jsNext = JSON.stringify(params.nextUrl);
+  // Escape HTML/script breakouts (</script>, <, >, &, line/paragraph separators) inside inline <script>
+  const safeInlineJson = (v: unknown) =>
+    JSON.stringify(v)
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e")
+      .replace(/&/g, "\\u0026")
+      .replace(/\u2028/g, "\\u2028")
+      .replace(/\u2029/g, "\\u2029");
+  // Reject protocol-relative (//evil.example) or backslash open redirects
+  const rawNext = String(params.nextUrl || "/");
+  const safeNextUrl =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\")
+      ? rawNext
+      : "/";
+  const jsToken = safeInlineJson(params.challengeToken);
+  const jsDomain = safeInlineJson(params.domain);
+  const jsNext = safeInlineJson(safeNextUrl);
 
   return `<!DOCTYPE html>
 <html lang="en">

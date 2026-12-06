@@ -1,5 +1,6 @@
 import { emitEngineActivity, emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { useState, useEffect } from "react";
 import {
   Activity,
@@ -1445,7 +1446,7 @@ export function ClientPortalView({
                       </div>
                     )}
                     <p className="mt-2.5 text-xs text-zinc-300 max-w-xl leading-relaxed">
-                      Unified platform currency powering all <strong>SparrowX departments</strong>: Autonomous Shield Defense, Sovereign PostgreSQL Databases, Cloud NVMe VPS/VDS, AI Agents, Deploy PaaS, and Game Hosting.
+                      SparrowX Coins power instant Game Hosting server deployments and renewals. Need a live demo or activation for Cloud Infra, Shield WAF, Deploy PaaS, AI, or Managed DB? Contact our team on Discord or WhatsApp.
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Button
@@ -1458,6 +1459,15 @@ export function ClientPortalView({
                       >
                         <SparrowxCoinIcon className="size-4 mr-1.5" /> Top-Up SparrowX Coins
                       </Button>
+                    </div>
+                    <div className="mt-3 max-w-md">
+                      <SupportChannelButtons
+                        size="sm"
+                        compact
+                        discordLabel="Book Demo · Discord"
+                        whatsappLabel="Demo · WhatsApp"
+                        whatsappMessage={`Hi SparrowX, I'd like a live demo and plan activation (${currentUser?.email || "client"}).`}
+                      />
                     </div>
                   </div>
 

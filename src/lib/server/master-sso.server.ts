@@ -4,10 +4,11 @@
  * so logging in on the Master Portal authenticates linked subdomains (`netsec.sparrowx.net`,
  * `db.sparrowx.net`, etc.) and binds the caller to their Developer Connection.
  */
+import nodeCrypto from "node:crypto";
 import pg from "pg";
 import { env } from "./config.server";
-import { hmacSha256Hex, timingSafeEqual } from "./crypto.server";
-import { hashSecretPassword, verifyPasswordMatch } from "../password-digest";
+import { hashPasswordScrypt, hmacSha256Hex, isScryptHash, timingSafeEqual, verifyPasswordScrypt } from "./crypto.server";
+import { verifyPasswordMatch } from "../password-digest";
 
 const { Pool } = pg;
 
@@ -15,8 +16,25 @@ export const MASTER_SSO_COOKIE_NAME = "spx_master_sso";
 export const MASTER_SSO_TTL_SECONDS = 60 * 60 * 24 * 7;
 export const BOOTSTRAP_PRIMARY_ADMIN_EMAIL = "atchukriz@gmail.com";
 
+export function getBootstrapAdminEmails(): string[] {
+  const configured = env("SPARROWX_BOOTSTRAP_ADMIN_EMAILS");
+  if (configured) {
+    return configured
+      .split(/[,\s;]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => e.includes("@"));
+  }
+  return [BOOTSTRAP_PRIMARY_ADMIN_EMAIL, "atchukris@gmail.com"];
+}
+
+export function isBootstrapAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  return getBootstrapAdminEmails().includes(clean);
+}
+
 // In-memory mirror of appointed admin emails (synced with PostgreSQL `public.app_users.admin`)
-const runtimeAppointedAdmins = new Set<string>([BOOTSTRAP_PRIMARY_ADMIN_EMAIL]);
+const runtimeAppointedAdmins = new Set<string>(getBootstrapAdminEmails());
 const runtimeRevokedAdmins = new Set<string>();
 
 export interface MasterSsoUser {
@@ -25,6 +43,7 @@ export interface MasterSsoUser {
   fullName: string;
   role: "admin" | "client";
   tenantId: string | null;
+  isNewUser?: boolean | undefined;
 }
 
 export interface MasterSsoClaims {
@@ -442,21 +461,35 @@ export async function authenticateMasterCredentialsInDb(input: {
 
       const row = appRes.rows[0];
       if (row) {
-        let verified = verifyPasswordMatch(input.password, row.password || "");
-        if (!verified && isBcryptHash(row.password || "")) {
+        const storedHash = row.password || "";
+        let verified = verifyPasswordScrypt(input.password, storedHash);
+        let needsScryptUpgrade = false;
+        if (!verified && verifyPasswordMatch(input.password, storedHash)) {
+          verified = true;
+          needsScryptUpgrade = true;
+        }
+        if (!verified && isBcryptHash(storedHash)) {
           const cryptCheck = await pool
-            .query<{ ok: boolean }>(`SELECT (crypt($1, $2) = $2) AS ok`, [input.password, row.password])
+            .query<{ ok: boolean }>(`SELECT (crypt($1, $2) = $2) AS ok`, [input.password, storedHash])
             .catch(() => ({ rows: [{ ok: false }] }));
           verified = Boolean(cryptCheck.rows[0]?.ok);
         }
         if (verified) {
+          if (needsScryptUpgrade && !isScryptHash(storedHash)) {
+            const upgraded = hashPasswordScrypt(input.password);
+            await pool
+              .query(`UPDATE public.app_users SET password = $2 WHERE id = $1`, [row.id, upgraded])
+              .catch(() => {});
+          }
+          const isAdminRole =
+            isBootstrapAdminEmail(row.email) || String(row.admin || "no").toLowerCase() === "yes";
           return {
             source: "postgres",
             user: {
               id: row.id,
               email: row.email.trim().toLowerCase(),
               fullName: row.full_name || row.email.split("@")[0] || "Developer",
-              role: String(row.admin || "no").toLowerCase() === "yes" ? "admin" : "client",
+              role: isAdminRole ? "admin" : "client",
               tenantId: row.tenant_id || null,
             },
           };
@@ -569,8 +602,8 @@ export async function authenticateMasterCredentialsInDb(input: {
         const fullName =
           input.registerIfMissing.fullName?.trim() || emailClean.split("@")[0] || "Developer";
         // Security invariant: public self-registration never auto-grants admin privileges.
-        const roleAdmin = "no";
-        const digest = hashSecretPassword(input.password);
+        const roleAdmin = isBootstrapAdminEmail(emailClean) ? "yes" : "no";
+        const digest = hashPasswordScrypt(input.password);
         const inserted = await pool.query<{
           id: string;
           email: string;
@@ -612,20 +645,28 @@ export async function authenticateMasterCredentialsInDb(input: {
   if (pgrstUrl) {
     try {
       const res = await fetch(
-        `${pgrstUrl.replace(/\/+$/, "")}/app_users?email=ilike.${encodeURIComponent(emailClean)}&limit=1`,
+        `${pgrstUrl.replace(/\/+$/, "")}/app_users?email=eq.${encodeURIComponent(emailClean)}&limit=1`,
         { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(2000) },
       );
       if (res.ok) {
         const rows = (await res.json()) as Array<Record<string, unknown>>;
         const r = rows[0];
-        if (r && verifyPasswordMatch(input.password, String(r.password ?? ""))) {
+        const stored = String(r?.password ?? "");
+        if (
+          r &&
+          (verifyPasswordScrypt(input.password, stored) || verifyPasswordMatch(input.password, stored))
+        ) {
+          const em = String(r.email ?? emailClean).toLowerCase();
           return {
             source: "postgrest",
             user: {
               id: String(r.id ?? ""),
-              email: String(r.email ?? emailClean).toLowerCase(),
+              email: em,
               fullName: String(r.full_name ?? emailClean.split("@")[0] ?? "Developer"),
-              role: String(r.admin ?? "no").toLowerCase() === "yes" ? "admin" : "client",
+              role:
+                isBootstrapAdminEmail(em) || String(r.admin ?? "no").toLowerCase() === "yes"
+                  ? "admin"
+                  : "client",
               tenantId: r.tenant_id ? String(r.tenant_id) : null,
             },
           };
@@ -756,11 +797,14 @@ export async function upsertGoogleSsoUserInDb(profile: {
   const emailClean = profile.email.trim().toLowerCase();
   const fallbackName = (profile.fullName || emailClean.split("@")[0] || "SparrowX User").trim();
   const slug = emailClean.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase() || "USER";
-  const generatedId = `USR-G-${Date.now().toString(36).toUpperCase()}`;
-  const generatedTenantId = `TNT-${slug}`;
-  const googlePlaceholderDigest = hashSecretPassword(
-    `google_oauth_verified::${profile.googleSub || emailClean}::${getMasterSsoSecret().slice(0, 8)}`,
+  const entropy = nodeCrypto.randomBytes(4).toString("hex").toUpperCase();
+  const generatedId = `USR-G-${Date.now().toString(36).toUpperCase()}-${entropy.slice(0, 4)}`;
+  // Collision-free tenant ID (prevents two users sharing an 8-char email prefix from merging tenants)
+  const generatedTenantId = `TNT-${slug}-${entropy}`;
+  const googlePlaceholderDigest = hashPasswordScrypt(
+    `oauth_verified::${profile.googleSub || emailClean}::${nodeCrypto.randomBytes(16).toString("hex")}`,
   );
+  const isBootstrapAdmin = isBootstrapAdminEmail(emailClean);
 
   // 1. Primary sovereign PostgreSQL store
   try {
@@ -780,7 +824,6 @@ export async function upsertGoogleSsoUserInDb(profile: {
           LIMIT 1`,
         [emailClean],
       );
-      const isBootstrapAdmin = emailClean === BOOTSTRAP_PRIMARY_ADMIN_EMAIL;
       const row = existing.rows[0];
       if (row) {
         const effectiveAdmin =
@@ -802,6 +845,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
           fullName: row.full_name || fallbackName,
           role: effectiveAdmin ? "admin" : "client",
           tenantId: row.tenant_id || generatedTenantId,
+          isNewUser: false,
         };
       }
 
@@ -835,6 +879,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
           fullName: created.full_name || fallbackName,
           role: String(created.admin || "no").toLowerCase() === "yes" ? "admin" : "client",
           tenantId: created.tenant_id || generatedTenantId,
+          isNewUser: true,
         };
       }
     } finally {
@@ -871,8 +916,12 @@ export async function upsertGoogleSsoUserInDb(profile: {
         id: match.id,
         email: emailClean,
         fullName: match.full_name || fallbackName,
-        role: String(match.admin || "no").toLowerCase() === "yes" ? "admin" : "client",
+        role:
+          isBootstrapAdmin || String(match.admin || "no").toLowerCase() === "yes"
+            ? "admin"
+            : "client",
         tenantId: match.tenant_id || generatedTenantId,
+        isNewUser: false,
       };
     }
     const newRow = {
@@ -880,7 +929,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
       email: emailClean,
       password: googlePlaceholderDigest,
       full_name: fallbackName,
-      admin: "no",
+      admin: isBootstrapAdmin ? "yes" : "no",
       tenant_id: generatedTenantId,
       created_at: new Date().toISOString(),
     };
@@ -891,8 +940,9 @@ export async function upsertGoogleSsoUserInDb(profile: {
       id: newRow.id,
       email: emailClean,
       fullName: fallbackName,
-      role: "client",
+      role: isBootstrapAdmin ? "admin" : "client",
       tenantId: generatedTenantId,
+      isNewUser: true,
     };
   } catch {
     // Final safe fallback
@@ -902,8 +952,9 @@ export async function upsertGoogleSsoUserInDb(profile: {
     id: generatedId,
     email: emailClean,
     fullName: fallbackName,
-    role: emailClean === BOOTSTRAP_PRIMARY_ADMIN_EMAIL ? "admin" : "client",
+    role: isBootstrapAdmin ? "admin" : "client",
     tenantId: generatedTenantId,
+    isNewUser: true,
   };
 }
 
@@ -912,7 +963,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
  * (always including the bootstrap primary admin `atchukriz@gmail.com`).
  */
 export async function listAppointedAdminEmailsInDb(): Promise<string[]> {
-  const admins = new Set<string>([BOOTSTRAP_PRIMARY_ADMIN_EMAIL]);
+  const admins = new Set<string>(getBootstrapAdminEmails());
   for (const em of runtimeAppointedAdmins) admins.add(em);
 
   try {

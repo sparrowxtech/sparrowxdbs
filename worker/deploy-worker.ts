@@ -581,15 +581,23 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
           });
         } else {
           // Synthesize deterministic zero-config BuildKit Dockerfile for Node/Python/Static
-          // Defense-in-depth: strictly validate commands & port before writing Dockerfile
-          const SAFE_CMD_RE = /^[a-zA-Z0-9._:/@\-=+\s]*$/;
+          // Defense-in-depth (C-05): single-line allowlist (NO \r/\n newline injection!)
+          const SAFE_CMD_RE = /^[a-zA-Z0-9._:/@\-=+ ]*$/;
           const safePort = Number.isInteger(project.port) && project.port >= 80 && project.port <= 65535 ? project.port : 3000;
           const rawBuild = (project.buildCommand || "").trim();
           const rawStart = (project.startCommand || "").trim();
           if ((rawBuild && !SAFE_CMD_RE.test(rawBuild)) || (rawStart && !SAFE_CMD_RE.test(rawStart))) {
             throw new Error("Build or start command failed security validation.");
           }
-          const autoDockerfile = path.join(buildDir, ".Dockerfile.sparrowx");
+          const realBuildDir = fs.realpathSync(buildDir);
+          const autoDockerfile = path.join(realBuildDir, ".Dockerfile.sparrowx");
+          // Reject/remove any pre-existing committed symlink at .Dockerfile.sparrowx before writing
+          try {
+            const st = fs.lstatSync(autoDockerfile);
+            if (st.isSymbolicLink()) fs.unlinkSync(autoDockerfile);
+          } catch {
+            // File does not exist yet
+          }
           const isPython =
             project.framework === "python" ||
             fs.existsSync(path.join(buildDir, "requirements.txt"));

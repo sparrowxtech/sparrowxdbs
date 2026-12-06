@@ -1,6 +1,10 @@
 import React from "react";
-import { buildMasterHref } from "@/lib/routing";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import { buildMasterHref, buildProductHref } from "@/lib/routing";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
 import { DotGridMiniIcon } from "@/components/landing/DotMatrixArt";
 
 export type SparrowxServiceKey =
@@ -320,11 +324,7 @@ export function SparrowxFooter({
 }: SparrowxFooterProps) {
   const masterHomeHref = buildMasterHref("/");
   const statusHref = inPageAnchors ? "#status" : buildMasterHref("/#status");
-  const infraHref =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-      ? "/infra"
-      : "https://infra.sparrowx.net";
+  const infraHref = buildProductHref("infra");
   const activeServiceProfile =
     service && service !== "master" ? SERVICE_FOOTER_PROFILES[service] : null;
 
@@ -523,6 +523,19 @@ export function SparrowxFooter({
                     className={LINK_CLASSES}
                   >
                     Contact Engineering
+                  </a>
+                </li>
+                <li className="min-w-0">
+                  <a
+                    href={DISCORD_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${LINK_CLASSES} text-indigo-300/90 hover:text-indigo-200`}
+                  >
+                    <span>Discord Support Desk</span>
+                    <span className="text-xs text-[#94A3B8] font-mono">
+                      discord.gg/NhQT4gfhAP
+                    </span>
                   </a>
                 </li>
                 <li className="min-w-0">

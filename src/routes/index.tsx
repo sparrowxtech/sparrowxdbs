@@ -511,9 +511,13 @@ function Dashboard() {
           setAuthSession({ role: "unauthenticated" });
           return;
         }
+        // Security (C-10): ALWAYS overwrite local UI role/tenantId with server-verified values
+        // so tampering with `role: "admin"` in localStorage can never grant Admin UI access.
         if (
           ssoStatus.status === "authenticated" &&
-          ssoStatus.user.email.toLowerCase() !== storedSession.email.toLowerCase()
+          (ssoStatus.user.email.toLowerCase() !== storedSession.email.toLowerCase() ||
+            ssoStatus.user.role !== storedSession.role ||
+            (ssoStatus.user.tenantId ?? null) !== (storedSession.tenantId ?? null))
         ) {
           const ssoUser = ssoStatus.user;
           issueSignedSessionToken({

@@ -1,5 +1,6 @@
 import { Brand, LOGIN_HREF } from "./Navbar";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
+import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
 
 export function Footer() {
   return (
@@ -18,6 +19,8 @@ export function Footer() {
           <a href={LOGIN_HREF} className="hover:text-white transition-colors">Client Area</a>
           <a href={buildProductHref("shield")} className="hover:text-white transition-colors">DDoS Shield</a>
           <a href={buildMasterHref("/")} className="hover:text-white transition-colors">SparrowX Cloud</a>
+          <a href={DISCORD_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="text-indigo-300 hover:text-indigo-200 transition-colors">Discord Support</a>
+          <a href={buildWhatsAppSupportUrl("Hi SparrowX, I need help with Game Hosting.")} target="_blank" rel="noopener noreferrer" className="text-emerald-300 hover:text-emerald-200 transition-colors">WhatsApp Support</a>
         </nav>
       </div>
       <p className="pb-8 text-center text-sm text-slate-500">

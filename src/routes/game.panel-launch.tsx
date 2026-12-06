@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Terminal,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getPanelLaunchContext, resetPanelPassword, revealPanelPassword } from "@/lib/portal.functions";
 
@@ -271,6 +271,7 @@ function PanelLaunchPage() {
           ) : null}
         </div>
       </div>
+      <Toaster theme="dark" position="bottom-right" richColors />
     </div>
   );
 }

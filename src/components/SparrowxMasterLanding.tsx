@@ -54,7 +54,7 @@ import {
   type DeveloperDbConnectionInfo,
 } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { buildWhatsAppSupportUrl } from "@/lib/whatsapp-support";
+import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
 
 interface SparrowxMasterLandingProps {
   onOpenLogin: () => void;
@@ -2344,8 +2344,8 @@ export function SparrowxMasterLanding({
                     Community &amp; Support
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Direct founder and engineering access—India WhatsApp support, architecture
-                    reviews, custom bare-metal quotes, and rapid incident response.
+                    Direct founder and engineering access—Discord Support Desk, India WhatsApp
+                    support, architecture reviews, custom bare-metal quotes, and rapid incident response.
                   </p>
                   <div className="rounded-lg border border-white/[0.08] bg-[#07080C]/80 p-3.5 space-y-1.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between text-zinc-300">
@@ -2359,6 +2359,14 @@ export function SparrowxMasterLanding({
                 </div>
 
                 <div className="relative z-10 pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono">
+                  <a
+                    href={DISCORD_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-300 hover:text-indigo-200 underline underline-offset-4 decoration-indigo-400/40 transition-colors"
+                  >
+                    Discord
+                  </a>
                   <a
                     href={whatsAppUrl}
                     target="_blank"

@@ -432,6 +432,24 @@ export async function renewSubscription(subscriptionId: string, days = RENEWAL_D
     await ptero.unsuspendServer(sub.pteroServerId).catch(() => {});
   }
 
+  void import("./discord-webhook.server")
+    .then(({ emitServerTelemetry }) =>
+      emitServerTelemetry({
+        category: "billing",
+        severity: "info",
+        service: "SparrowX Game Hosting",
+        title: `Subscription Renewed · ${sub.planName} (+${days}d)`,
+        fields: {
+          Customer: client.email ?? claims.email,
+          Plan: sub.planName,
+          "Coins Spent": cost,
+          "New Expiry": nextExpiry,
+          "Remaining Balance": balance,
+        },
+      }),
+    )
+    .catch(() => {});
+
   return { coins: balance, subscription: updated };
 }
 
@@ -687,6 +705,23 @@ export async function deploy(
         }),
       )
       .catch(() => {});
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "billing",
+          severity: "info",
+          service: "SparrowX Game Hosting",
+          title: `Game Server Subscription Purchased · ${plan.name}`,
+          fields: {
+            Customer: client.email ?? claims.email,
+            "Server Name": name,
+            Plan: plan.name,
+            "Coins Spent": cost,
+            "Remaining Balance": balance,
+          },
+        }),
+      )
+      .catch(() => {});
     return { coins: balance, serverName: name };
   } catch (e) {
     const refund = await db.creditCoins(
@@ -697,6 +732,23 @@ export async function deploy(
       `refund:${uid()}`,
     );
     console.error("Deploy failed, refunded", e);
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "error",
+          severity: "high",
+          service: "SparrowX Game Hosting",
+          title: `Game Deploy Failed (Refunded ${cost} Coins) · ${plan.name}`,
+          description: ptero.formatPteroError(e),
+          fields: {
+            Customer: client.email ?? claims.email,
+            Plan: plan.name,
+            "Refunded Coins": cost,
+            "Balance After Refund": refund.balance,
+          },
+        }),
+      )
+      .catch(() => {});
     throw new PortalError(
       "UNAVAILABLE",
       `Deployment failed and ${cost} coins were refunded (balance ${refund.balance}). ${ptero.formatPteroError(e)}`,
@@ -721,6 +773,17 @@ export async function redeemPromo(rawCode: string) {
     `promo:${code}:${client.id}`,
   );
   if (!r.applied) throw new PortalError("BAD_REQUEST", "You've already redeemed this code");
+  void import("./discord-webhook.server")
+    .then(({ emitServerTelemetry }) =>
+      emitServerTelemetry({
+        category: "billing",
+        severity: "info",
+        service: "SparrowX Game Hosting",
+        title: `Promo Code Redeemed · ${code} (+${promo.coins} Coins)`,
+        fields: { Customer: client.email ?? claims.email, Code: code, Coins: promo.coins, Balance: r.balance },
+      }),
+    )
+    .catch(() => {});
   return { coins: r.balance, added: promo.coins };
 }
 
@@ -1045,6 +1108,24 @@ export async function adminAdjustClientCoins(input: {
       newCoins = await db.spendCoins(client.id, Math.abs(delta), cleanNote);
     }
 
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "audit",
+          severity: "medium",
+          service: "SparrowX Admin Billing",
+          title: `Admin Adjusted Client Coins (${delta >= 0 ? "+" : ""}${delta})`,
+          fields: {
+            Admin: admin.email,
+            Client: client.email ?? client.id,
+            Previous: prev,
+            New: newCoins,
+            Note: cleanNote,
+          },
+        }),
+      )
+      .catch(() => {});
+
     return {
       ok: true,
       clientId: client.id,
@@ -1216,6 +1297,23 @@ export async function adminGrantSubscription(input: {
       expires_at: daysFromNow(input.days),
     });
 
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "billing",
+          severity: "info",
+          service: "SparrowX Admin Subscriptions",
+          title: `Admin Granted Subscription · ${created.planName}`,
+          fields: {
+            Client: client.email ?? client.id,
+            Service: found.service.id,
+            Plan: created.planName,
+            Days: input.days,
+          },
+        }),
+      )
+      .catch(() => {});
+
     return { ok: true, subscription: created };
   } catch (err) {
     rethrowAdminDbError("Failed to grant subscription", err);
@@ -1251,6 +1349,22 @@ export async function adminSetClientAdminRole(input: {
       fullName: client.discord_username,
       makeAdmin: input.makeAdmin,
     });
+
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "security",
+          severity: "high",
+          service: "SparrowX Admin IAM",
+          title: `Admin Role ${input.makeAdmin ? "Granted" : "Revoked"} · ${targetEmail}`,
+          fields: {
+            "Acting Admin": actingAdmin.email,
+            "Target User": targetEmail,
+            "Is Admin": String(input.makeAdmin),
+          },
+        }),
+      )
+      .catch(() => {});
 
     return {
       ok: true,

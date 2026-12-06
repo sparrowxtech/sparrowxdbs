@@ -225,6 +225,23 @@ function useDeferredAdSense() {
     if (typeof window === "undefined" || typeof document === "undefined") return;
     if (document.querySelector('script[data-spx-adsense="true"]')) return;
 
+    // Security & privacy (H-11): NEVER inject third-party ad scripts on authenticated workspaces,
+    // privacy utilities (/keys, /drop), security/DB consoles, login pages, or product subdomains.
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    const isPublicMarketingHost = host === "sparrowx.net" || host === "www.sparrowx.net";
+    const isPublicMarketingPath =
+      path === "/" ||
+      path === "/story" ||
+      path === "/docs" ||
+      path.startsWith("/docs/") ||
+      path === "/terms" ||
+      path === "/refund" ||
+      path === "/security";
+    const hasSessionCookie =
+      document.cookie.includes("spx_unified_session=") || document.cookie.includes("spx_master_sso=");
+    if (!isPublicMarketingHost || !isPublicMarketingPath || hasSessionCookie) return;
+
     let cancelled = false;
     let idleId: number | null = null;
     let timerId: number | null = null;

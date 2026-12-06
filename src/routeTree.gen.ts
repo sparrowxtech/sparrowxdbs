@@ -48,6 +48,7 @@ import { Route as ApiAuthMasterSsoRouteImport } from './routes/api/auth/master-s
 import { Route as ApiAuthVerifyEmailRouteImport } from './routes/api/auth/verify-email'
 import { Route as ApiClientProtectGenerateRouteImport } from './routes/api/client-protect/generate'
 import { Route as ApiClientProtectHeartbeatRouteImport } from './routes/api/client-protect/heartbeat'
+import { Route as ApiClientEntitlementsRouteImport } from './routes/api/client/entitlements'
 import { Route as ApiClientOverviewRouteImport } from './routes/api/client/overview'
 import { Route as ApiDbHealthRouteImport } from './routes/api/db/health'
 import { Route as ApiDbLifecycleRouteImport } from './routes/api/db/lifecycle'
@@ -286,6 +287,11 @@ const ApiClientProtectHeartbeatRoute =
     path: '/api/client-protect/heartbeat',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiClientEntitlementsRoute = ApiClientEntitlementsRouteImport.update({
+  id: '/api/client/entitlements',
+  path: '/api/client/entitlements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiClientOverviewRoute = ApiClientOverviewRouteImport.update({
   id: '/api/client/overview',
   path: '/api/client/overview',
@@ -531,6 +537,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
+  '/api/client/entitlements': typeof ApiClientEntitlementsRoute
   '/api/client/overview': typeof ApiClientOverviewRoute
   '/api/db/health': typeof ApiDbHealthRoute
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
@@ -612,6 +619,7 @@ export interface FileRoutesByTo {
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
+  '/api/client/entitlements': typeof ApiClientEntitlementsRoute
   '/api/client/overview': typeof ApiClientOverviewRoute
   '/api/db/health': typeof ApiDbHealthRoute
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
@@ -694,6 +702,7 @@ export interface FileRoutesById {
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
+  '/api/client/entitlements': typeof ApiClientEntitlementsRoute
   '/api/client/overview': typeof ApiClientOverviewRoute
   '/api/db/health': typeof ApiDbHealthRoute
   '/api/db/lifecycle': typeof ApiDbLifecycleRoute
@@ -777,6 +786,7 @@ export interface FileRouteTypes {
     | '/api/auth/verify-email'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
+    | '/api/client/entitlements'
     | '/api/client/overview'
     | '/api/db/health'
     | '/api/db/lifecycle'
@@ -858,6 +868,7 @@ export interface FileRouteTypes {
     | '/api/auth/verify-email'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
+    | '/api/client/entitlements'
     | '/api/client/overview'
     | '/api/db/health'
     | '/api/db/lifecycle'
@@ -939,6 +950,7 @@ export interface FileRouteTypes {
     | '/api/auth/verify-email'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
+    | '/api/client/entitlements'
     | '/api/client/overview'
     | '/api/db/health'
     | '/api/db/lifecycle'
@@ -1020,6 +1032,7 @@ export interface RootRouteChildren {
   ApiAuthVerifyEmailRoute: typeof ApiAuthVerifyEmailRoute
   ApiClientProtectGenerateRoute: typeof ApiClientProtectGenerateRoute
   ApiClientProtectHeartbeatRoute: typeof ApiClientProtectHeartbeatRoute
+  ApiClientEntitlementsRoute: typeof ApiClientEntitlementsRoute
   ApiClientOverviewRoute: typeof ApiClientOverviewRoute
   ApiDbHealthRoute: typeof ApiDbHealthRoute
   ApiDbLifecycleRoute: typeof ApiDbLifecycleRoute
@@ -1333,6 +1346,13 @@ declare module '@tanstack/react-router' {
       path: '/api/client-protect/heartbeat'
       fullPath: '/api/client-protect/heartbeat'
       preLoaderRoute: typeof ApiClientProtectHeartbeatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/client/entitlements': {
+      id: '/api/client/entitlements'
+      path: '/api/client/entitlements'
+      fullPath: '/api/client/entitlements'
+      preLoaderRoute: typeof ApiClientEntitlementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client/overview': {
@@ -1690,6 +1710,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthVerifyEmailRoute: ApiAuthVerifyEmailRoute,
   ApiClientProtectGenerateRoute: ApiClientProtectGenerateRoute,
   ApiClientProtectHeartbeatRoute: ApiClientProtectHeartbeatRoute,
+  ApiClientEntitlementsRoute: ApiClientEntitlementsRoute,
   ApiClientOverviewRoute: ApiClientOverviewRoute,
   ApiDbHealthRoute: ApiDbHealthRoute,
   ApiDbLifecycleRoute: ApiDbLifecycleRoute,

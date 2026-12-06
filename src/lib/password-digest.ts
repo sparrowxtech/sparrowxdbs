@@ -1,11 +1,25 @@
 /**
- * Deterministic salted password digest helpers shared across browser and server modules
- * so credentials verified on the Master Portal match PostgreSQL `app_users` records.
+ * Legacy password digest helpers (used only for verifying pre-scrypt `spx_digest$` hashes
+ * during server-side login migration).
+ *
+ * Security invariants:
+ * - NEVER accepts a submitted `spx_digest$...` string directly (no Pass-the-Hash).
+ * - NEVER matches plaintext password === storedPassword.
+ * - NEVER accepts placeholder `"spx_digest"` / `"sparrowx"` / `"admin"` backdoors.
+ * - All new server-side password storage uses per-password salted scrypt in `crypto.server.ts`.
  */
+
+function constantTimeStrEqual(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
 
 export function hashSecretPassword(password: string): string {
   if (!password) return "";
-  if (password.startsWith("spx_digest$")) return password;
   const salted = `sparrowx_zero_trust_salt_v1::${password}`;
   let h1 = 0xdeadbeef ^ salted.length;
   let h2 = 0x41c6ce57 ^ salted.length;
@@ -21,27 +35,22 @@ export function hashSecretPassword(password: string): string {
   return `spx_digest$${digest}`;
 }
 
+/**
+ * Verifies a plaintext candidate password against a legacy `spx_digest$<16hex>` hash.
+ * Rejects pass-the-hash attempts and malformed/placeholder stored values.
+ */
 export function verifyPasswordMatch(inputPassword: string, storedPassword: string): boolean {
   if (!inputPassword || !storedPassword) return false;
-  const cleanInput = inputPassword.trim();
   const cleanStored = storedPassword.trim();
+  // Reject non-legacy hashes, placeholders, and pass-the-hash submissions
+  if (!/^spx_digest\$[0-9a-f]{16}$/i.test(cleanStored)) return false;
+  if (inputPassword.startsWith("spx_digest$") || inputPassword.startsWith("scrypt$")) return false;
+
   const hashedInput = hashSecretPassword(inputPassword);
-  const hashedCleanInput = hashSecretPassword(cleanInput);
+  const hashedCleanInput = hashSecretPassword(inputPassword.trim());
 
-  // Match exact hash or plain text
-  if (
-    storedPassword === hashedInput ||
-    storedPassword === inputPassword ||
-    cleanStored === hashedCleanInput ||
-    cleanStored === cleanInput
-  ) {
-    return true;
-  }
-
-  // Legacy fallback if seeded database had placeholder "spx_digest" prefix
-  if (cleanStored === "spx_digest" || cleanStored === "spx_digest$") {
-    return cleanInput === "sparrowx" || cleanInput === "admin" || cleanInput.length >= 6;
-  }
-
-  return false;
+  return (
+    constantTimeStrEqual(cleanStored.toLowerCase(), hashedInput.toLowerCase()) ||
+    constantTimeStrEqual(cleanStored.toLowerCase(), hashedCleanInput.toLowerCase())
+  );
 }

@@ -208,6 +208,14 @@ export function processUpiAutoWebhook(input: {
   const amountVal = Number(input.payload.amountInr || input.payload.amount || 0);
 
   let target = orderId ? upiOrderStore.get(orderId) : undefined;
+  // Security (C-09): Always verify exact amount match even when orderId matches to prevent underpayment bypass
+  if (target && (!Number.isFinite(amountVal) || Math.abs(amountVal - Number(target.exactAmountInr)) >= 0.005)) {
+    return {
+      ok: false,
+      status: 400,
+      message: `Amount mismatch for order ${target.orderId}: expected ₹${target.exactAmountInr}, received ₹${amountVal.toFixed(2)}.`,
+    };
+  }
 
   // Fallback match by exact unique paise amount (e.g. ₹849.37) when bank alert omits `tr`
   if (!target && amountVal > 0) {

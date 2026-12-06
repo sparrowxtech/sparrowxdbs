@@ -24,6 +24,15 @@ export const Route = createFileRoute("/api/pay/upi-ingest")({
           const mod = await import("@/lib/server/sparrowx-pay.server");
 
           if (!mod.verifyUpiBridgeHmac(rawBody, signature)) {
+            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            emitServerTelemetry({
+              category: "security",
+              severity: "high",
+              service: "SparrowX UPI Bridge",
+              title: "Invalid X-SparrowX-Signature HMAC rejected on /api/pay/upi-ingest",
+              ip,
+              dedupeKey: `upi-ingest-bad-hmac:${ip}`,
+            });
             return Response.json(
               { ok: false, error: "Invalid or missing X-SparrowX-Signature HMAC." },
               { status: 401, headers: { "Cache-Control": "no-store" } },

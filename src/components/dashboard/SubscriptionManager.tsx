@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { renewSubscription } from "@/lib/portal.functions";
 import { SERVICES } from "@/lib/services";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { errorText, useRefreshAll, useSubscriptions } from "./hooks";
 
 const COIN_PACKS = [
@@ -83,6 +88,15 @@ export function SubscriptionManager({
               <p className="text-sm text-muted-foreground">
                 No active server subscriptions yet. Deploy a game server below to start a 30-day SparrowCoins subscription, or message us directly on WhatsApp for instant setup.
               </p>
+              <a
+                href={DISCORD_SUPPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 px-4 py-2 text-xs font-semibold text-indigo-200 hover:bg-[#5865F2]/28 transition-colors"
+              >
+                <DiscordLogo className="size-3.5 text-[#8B95FF]" />
+                <span>Book Demo / Support on Discord</span>
+              </a>
               <a
                 href={buildWhatsAppSupportUrl("Hi SparrowX, I want to start a new server subscription and need assistance.")}
                 target="_blank"
@@ -230,6 +244,15 @@ export function SubscriptionManager({
           >
             <Sparkles className="size-4" /> Open SparrowCoins Top-Up Store
           </Button>
+          <a
+            href={DISCORD_SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 px-4 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-[#5865F2]/28 transition-colors"
+          >
+            <DiscordLogo className="size-4 text-[#8B95FF]" />
+            <span>Discord Support Desk</span>
+          </a>
           <a
             href={buildWhatsAppSupportUrl("Hi SparrowX Support, I want to buy SparrowCoins or start a subscription.")}
             target="_blank"

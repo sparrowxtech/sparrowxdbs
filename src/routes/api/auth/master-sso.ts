@@ -148,19 +148,31 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           );
         }
 
+        const authFields = {
+          Email: authResult.user.email,
+          FullName: authResult.user.fullName,
+          Role: authResult.user.role,
+          "Tenant ID": authResult.user.tenantId ?? "—",
+          Source: authResult.source,
+        };
         void sendDiscordTelemetry({
           category: "auth",
           severity: "info",
           service: "Master SSO Auth",
           title: body.mode === "register" ? "New User Registered" : "User Signed In",
           ip,
-          fields: {
-            Email: authResult.user.email,
-            FullName: authResult.user.fullName,
-            Role: authResult.user.role,
-            Source: authResult.source,
-          },
+          fields: authFields,
         });
+        if (body.mode === "register") {
+          void sendDiscordTelemetry({
+            category: "account",
+            severity: "info",
+            service: "SparrowX Account Registration",
+            title: `New Account Registered — ${authResult.user.email}`,
+            ip,
+            fields: authFields,
+          });
+        }
 
         // Proactively provision/link Pterodactyl Game Panel user on signup / sign-in
         await import("@/lib/server/portal.server")

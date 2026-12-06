@@ -2,8 +2,11 @@ export type ClientTelemetryCategory =
   | "emergency"
   | "security"
   | "error"
+  | "system"
   | "auth"
   | "form"
+  | "account"
+  | "billing"
   | "audit";
 
 export type ClientTelemetrySeverity = "critical" | "high" | "medium" | "info";

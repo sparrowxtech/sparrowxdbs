@@ -1,4 +1,41 @@
+import nodeCrypto from "node:crypto";
 import { sessionSecret } from "./config.server";
+
+/**
+ * Cryptographic per-password salted scrypt KDF (`scrypt$N$r$p$saltHex$keyHex`).
+ * Used for all newly created and migrated server-side password hashes.
+ */
+export function hashPasswordScrypt(password: string): string {
+  const salt = nodeCrypto.randomBytes(16);
+  const N = 16384;
+  const r = 8;
+  const p = 1;
+  const key = nodeCrypto.scryptSync(password, salt, 32, { N, r, p });
+  return `scrypt$${N}$${r}$${p}$${salt.toString("hex")}$${key.toString("hex")}`;
+}
+
+export function isScryptHash(stored: string): boolean {
+  return /^scrypt\$\d+\$\d+\$\d+\$[0-9a-f]{32}\$[0-9a-f]{64}$/i.test(stored.trim());
+}
+
+export function verifyPasswordScrypt(password: string, stored: string): boolean {
+  if (!password || !isScryptHash(stored)) return false;
+  const parts = stored.trim().split("$");
+  const N = Number(parts[1]);
+  const r = Number(parts[2]);
+  const p = Number(parts[3]);
+  const saltHex = parts[4];
+  const expectedHex = parts[5];
+  if (!saltHex || !expectedHex || !Number.isFinite(N) || N < 1024 || N > 65536) return false;
+  try {
+    const salt = Buffer.from(saltHex, "hex");
+    const expected = Buffer.from(expectedHex, "hex");
+    const actual = nodeCrypto.scryptSync(password, salt, expected.length, { N, r, p });
+    return actual.length === expected.length && nodeCrypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

@@ -22,31 +22,32 @@ const MAX_RATE_BUCKETS = 10_000;
 
 function isLoopbackRequest(request: Request): boolean {
   try {
+    // Use request.url hostname (bound to local listener in dev), never the spoofable Host header alone
     const reqHost = new URL(request.url).hostname.toLowerCase();
-    const hdrHost = (request.headers.get("host") || "").split(":")[0]?.toLowerCase() || "";
-    const effective = hdrHost || reqHost;
-    return effective === "localhost" || effective === "127.0.0.1" || effective === "::1" || effective === "[::1]";
+    return reqHost === "localhost" || reqHost === "127.0.0.1" || reqHost === "::1" || reqHost === "[::1]";
   } catch {
     return false;
   }
 }
 
 export function extractClientIp(request: Request): string {
-  // Only trust CF-Connecting-IP when explicitly configured behind Cloudflare proxy;
-  // otherwise prefer X-Real-IP set authoritatively by Nginx $remote_addr to prevent rate-limit spoofing.
+  // Trust CF-Connecting-IP only when explicitly behind Cloudflare.
   const trustCf = env("SPARROWX_TRUST_CLOUDFLARE") === "true";
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (trustCf && cfIp?.trim()) return cfIp.trim();
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp?.trim()) return realIp.trim();
-  if (cfIp?.trim()) return cfIp.trim();
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const hops = xff
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (hops.length > 0) return hops[hops.length - 1]!;
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (trustCf && cfIp) return cfIp;
+
+  // Trust reverse-proxy headers unless explicitly disabled.
+  if (env("SPARROWX_TRUST_PROXY") !== "false") {
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+    const xff = request.headers.get("x-forwarded-for");
+    if (xff) {
+      const hops = xff
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (hops.length > 0) return hops[hops.length - 1]!;
+    }
   }
   return "127.0.0.1";
 }
@@ -127,8 +128,13 @@ export async function authorizeDbRequest(
       };
     }
     const configured = env("SPARROWX_ADMIN_API_KEY") || env("SPARROWX_SERVICE_KEY");
-    // Only allow unauthenticated admin inspection on non-production loopback dev without a configured admin key.
-    if (process.env.NODE_ENV === "production" || configured || !isLoopbackRequest(request)) {
+    // Only allow unauthenticated local-dev admin inspection when explicitly opted in via env on loopback.
+    const allowLocalDevAdmin =
+      process.env.NODE_ENV !== "production" &&
+      !configured &&
+      env("SPARROWX_ALLOW_LOCAL_DEV_ADMIN") === "true" &&
+      isLoopbackRequest(request);
+    if (!allowLocalDevAdmin) {
       return {
         authorized: false,
         isAdmin: false,
@@ -157,17 +163,21 @@ export async function authorizeDbRequest(
           reason: "Forbidden: target email does not match authenticated Master SSO account.",
         };
       }
-      if (
-        options?.targetTenantId &&
-        masterSso.tenantId &&
-        options.targetTenantId.trim() !== masterSso.tenantId.trim()
-      ) {
-        return {
-          authorized: false,
-          isAdmin: false,
-          actorId: masterSso.sub,
-          reason: "Forbidden: target tenant does not match authenticated Master SSO tenant.",
-        };
+      if (options?.targetTenantId) {
+        const cleanTargetTenant = options.targetTenantId.trim();
+        if (
+          !masterSso.tenantId ||
+          cleanTargetTenant.toLowerCase() === "all" ||
+          cleanTargetTenant.toLowerCase() === "tnt-system" ||
+          cleanTargetTenant !== masterSso.tenantId.trim()
+        ) {
+          return {
+            authorized: false,
+            isAdmin: false,
+            actorId: masterSso.sub,
+            reason: "Forbidden: target tenant does not match authenticated Master SSO tenant.",
+          };
+        }
       }
     }
     const resolvedTenantId = isAdmin
@@ -183,20 +193,44 @@ export async function authorizeDbRequest(
   }
 
   const session = await getAppSession().catch(() => null);
-  const sessionEmail = session?.data?.demo?.email || undefined;
+  let sessionEmail = session?.data?.demo?.email?.trim().toLowerCase() || undefined;
   const sessionUserId = session?.data?.clientId || session?.data?.discordId || undefined;
 
   if (sessionUserId) {
-    if (
-      sessionEmail &&
-      options?.targetEmail &&
-      options.targetEmail.trim().toLowerCase() !== sessionEmail.trim().toLowerCase()
-    ) {
+    if (!sessionEmail && session?.data?.clientId) {
+      try {
+        const { getClient } = await import("./db.server");
+        const clientRow = await getClient(session.data.clientId);
+        if (clientRow?.email) sessionEmail = clientRow.email.trim().toLowerCase();
+      } catch {
+        // fail closed below if email/tenant is required
+      }
+    }
+    // Fail closed if caller targets a specific email/tenant we cannot verify ownership of
+    if (options?.targetTenantId) {
       return {
         authorized: false,
         isAdmin: false,
         actorId: sessionUserId,
-        reason: "Forbidden: target email does not match authenticated session.",
+        reason: "Forbidden: Master SSO session required for tenant-scoped database access.",
+      };
+    }
+    if (options?.targetEmail) {
+      if (!sessionEmail || options.targetEmail.trim().toLowerCase() !== sessionEmail) {
+        return {
+          authorized: false,
+          isAdmin: false,
+          actorId: sessionUserId,
+          reason: "Forbidden: target email does not match authenticated session.",
+        };
+      }
+    }
+    if (!sessionEmail) {
+      return {
+        authorized: false,
+        isAdmin: false,
+        actorId: sessionUserId,
+        reason: "Forbidden: verified account email required.",
       };
     }
     return {
@@ -208,10 +242,10 @@ export async function authorizeDbRequest(
   }
 
   // Fail closed in production (never allow env override to disable auth in production).
-  const strictFlag = env("SPARROWX_STRICT_DB_AUTH");
   const isLocalDevOverride =
     process.env.NODE_ENV !== "production" &&
-    (strictFlag === "false" || (strictFlag !== "true" && isLoopbackRequest(request)));
+    env("SPARROWX_STRICT_DB_AUTH") === "false" &&
+    isLoopbackRequest(request);
 
   if (!isLocalDevOverride) {
     return {

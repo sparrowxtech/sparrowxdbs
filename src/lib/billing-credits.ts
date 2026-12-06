@@ -609,16 +609,36 @@ export function refundBillingTransaction(
   return { refundedTx: refundRecord, newBalance: nextBal };
 }
 
+function escapeInvoiceHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function downloadPrintableInvoiceHtml(
   tx: BillingTransaction,
   customerEmail?: string,
   tenantName?: string,
 ): void {
+  const esc = escapeInvoiceHtml;
+  const safeReceipt = esc(tx.receiptNumber);
+  const safeStatus = esc((tx.status ?? "completed").toUpperCase());
+  const safeTenant = esc(tenantName ?? "Protected Workspace");
+  const safeEmail = esc(customerEmail ?? tx.userEmail ?? "client@workspace");
+  const safeId = esc(tx.id);
+  const safeTime = esc(tx.timestamp);
+  const safeMethod = esc(tx.paymentMethod);
+  const safeTitle = esc(tx.title);
+  const safeDesc = esc(tx.description);
+  const safeSig = esc(tx.verificationSignature ?? "SPX-SIG-VERIFIED");
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>SparrowX Official Tax Invoice — ${tx.receiptNumber}</title>
+  <title>SparrowX Official Tax Invoice — ${safeReceipt}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; padding: 40px; }
     .card { max-width: 720px; margin: 0 auto; border: 1px solid #27272a; border-radius: 16px; background: #121215; padding: 36px; }
@@ -635,24 +655,24 @@ export function downloadPrintableInvoiceHtml(
     <div class="header">
       <div>
         <h1 style="margin:0;font-size:22px;color:#fff;">SparrowX Autonomous Security</h1>
-        <p style="margin:4px 0 0;font-size:12px;color:#a1a1aa;">Official Tax Invoice & Cryptographic Ledger Receipt</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#a1a1aa;">Official Tax Invoice &amp; Cryptographic Ledger Receipt</p>
       </div>
       <div style="text-align:right;">
-        <span class="badge">${(tx.status ?? "completed").toUpperCase()}</span>
-        <p style="margin:6px 0 0;font-family:monospace;font-size:12px;color:#e4e4e7;">${tx.receiptNumber}</p>
+        <span class="badge">${safeStatus}</span>
+        <p style="margin:6px 0 0;font-family:monospace;font-size:12px;color:#e4e4e7;">${safeReceipt}</p>
       </div>
     </div>
     <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:13px;">
       <div>
         <div style="color:#a1a1aa;font-size:11px;">BILLED TO</div>
-        <div style="font-weight:600;margin-top:4px;">${tenantName ?? "Protected Workspace"}</div>
-        <div style="color:#a1a1aa;">${customerEmail ?? tx.userEmail ?? "client@workspace"}</div>
+        <div style="font-weight:600;margin-top:4px;">${safeTenant}</div>
+        <div style="color:#a1a1aa;">${safeEmail}</div>
       </div>
       <div style="text-align:right;">
         <div style="color:#a1a1aa;font-size:11px;">TRANSACTION DETAILS</div>
-        <div style="margin-top:4px;">ID: <code>${tx.id}</code></div>
-        <div style="color:#a1a1aa;">Date: ${tx.timestamp}</div>
-        <div style="color:#a1a1aa;">Method: ${tx.paymentMethod}</div>
+        <div style="margin-top:4px;">ID: <code>${safeId}</code></div>
+        <div style="color:#a1a1aa;">Date: ${safeTime}</div>
+        <div style="color:#a1a1aa;">Method: ${safeMethod}</div>
       </div>
     </div>
     <table>
@@ -666,8 +686,8 @@ export function downloadPrintableInvoiceHtml(
       <tbody>
         <tr>
           <td>
-            <strong>${tx.title}</strong><br/>
-            <span style="color:#a1a1aa;font-size:12px;">${tx.description}</span>
+            <strong>${safeTitle}</strong><br/>
+            <span style="color:#a1a1aa;font-size:12px;">${safeDesc}</span>
           </td>
           <td style="font-family:monospace;font-weight:700;">${tx.credits >= 0 ? "+" : ""}${tx.credits} Cr</td>
           <td style="font-family:monospace;font-weight:700;">${tx.costUsd !== undefined ? `$${tx.costUsd.toFixed(2)}` : "Included"}</td>
@@ -675,7 +695,7 @@ export function downloadPrintableInvoiceHtml(
       </tbody>
     </table>
     <div class="sig">
-      Cryptographic Verification Signature: ${tx.verificationSignature ?? "SPX-SIG-VERIFIED"}
+      Cryptographic Verification Signature: ${safeSig}
     </div>
   </div>
 </body>
@@ -685,7 +705,7 @@ export function downloadPrintableInvoiceHtml(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `sparrowx-invoice-${tx.receiptNumber}.html`;
+  a.download = `sparrowx-invoice-${String(tx.receiptNumber).replace(/[^a-zA-Z0-9_-]/g, "")}.html`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

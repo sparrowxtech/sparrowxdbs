@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { buildMasterHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 
 type DpdpTab = "overview" | "consent" | "dsar" | "breach" | "inventory";
@@ -177,7 +178,15 @@ function loadStored<T>(key: string, fallback: T): T {
 }
 
 export function SparrowxDpdpPlatform() {
-  const [activeTab, setActiveTab] = useState<DpdpTab>("overview");
+  const [activeTab, setActiveTab] = useState<DpdpTab>(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "overview" || tab === "consent" || tab === "dsar" || tab === "inventory" || tab === "breach") {
+        return tab;
+      }
+    }
+    return "overview";
+  });
   const [controls, setControls] = useState<ComplianceControl[]>(DEFAULT_CONTROLS);
   const [dsarList, setDsarList] = useState<DsarRequest[]>(DEFAULT_DSAR);
   const [inventory, setInventory] = useState<DataAssetRow[]>(DEFAULT_INVENTORY);
@@ -329,6 +338,24 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
       notes: newNotes.trim() || "Submitted via SparrowX DPDP Rights Desk.",
     };
     persistDsar([item, ...dsarList]);
+    void import("@/lib/discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "form",
+          severity: "info",
+          service: "SparrowX DPDP Rights Desk",
+          title: `DSAR Request · ${item.type} (${item.id})`,
+          description: item.notes,
+          fields: {
+            "DSAR ID": item.id,
+            Principal: item.principalName,
+            Email: item.principalEmail,
+            Type: item.type,
+            "Due Date": item.dueDate,
+          },
+        }),
+      )
+      .catch(() => {});
     setNewName("");
     setNewEmail("");
     setNewNotes("");
@@ -346,18 +373,32 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
   const handleAddInventory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!assetSystem.trim() || !assetCategory.trim()) return;
-    persistInventory([
-      {
-        id: `inv-${Date.now().toString(36)}`,
-        system: assetSystem.trim(),
-        category: assetCategory.trim(),
-        purpose: assetPurpose.trim() || "Core service delivery",
-        region: assetRegion,
-        retentionDays: 365,
-        encrypted: true,
-      },
-      ...inventory,
-    ]);
+    const added = {
+      id: `inv-${Date.now().toString(36)}`,
+      system: assetSystem.trim(),
+      category: assetCategory.trim(),
+      purpose: assetPurpose.trim() || "Core service delivery",
+      region: assetRegion,
+      retentionDays: 365,
+      encrypted: true,
+    };
+    persistInventory([added, ...inventory]);
+    void import("@/lib/discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "form",
+          severity: "info",
+          service: "SparrowX DPDP Data Inventory",
+          title: `Data Asset Registered · ${added.system}`,
+          fields: {
+            System: added.system,
+            Category: added.category,
+            Purpose: added.purpose,
+            Region: added.region,
+          },
+        }),
+      )
+      .catch(() => {});
     setAssetSystem("");
     setAssetCategory("");
     setAssetPurpose("");
@@ -443,6 +484,12 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <ServiceDemoGate
+          service="dpdp"
+          serviceName="SparrowX DPDP Compliance"
+          embedded
+          description="Automate India DPDP Act 2023 consent notices, DSAR workflows, and 72-hour breach readiness. Contact our team on Discord or WhatsApp for a live walkthrough."
+        >
         {/* OVERVIEW TAB (Landing Hero + Live Readiness Controls) */}
         {activeTab === "overview" && (
           <div className="space-y-6">
@@ -936,6 +983,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
             </div>
           </div>
         )}
+        </ServiceDemoGate>
       </main>
 
       <SparrowxFooter service="dpdp" />

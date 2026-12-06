@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import {
   AlertTriangle,
   ArrowRight,
@@ -353,6 +354,11 @@ export function SparrowxShieldEngine({
   return (
     <>
       {shouldShowWafOnboarding && activeUser ? (
+        <ServiceDemoGate
+          service="shield"
+          serviceName="SparrowX Shield WAF & SOC"
+          description="Protect your origins with L7 WAF, eBPF/XDP DDoS mitigation, and live SOC telemetry. Contact us on Discord or WhatsApp for a live Shield demo."
+        >
         <ShieldWafOnboardingView
           activeUser={activeUser}
           onDomainConnected={({ tenant, service, asset }) => {
@@ -393,7 +399,13 @@ export function SparrowxShieldEngine({
           }}
           onSignOut={handleShieldSignOut}
         />
+        </ServiceDemoGate>
       ) : viewStage === "dashboard" && activeUser ? (
+        <ServiceDemoGate
+          service="shield"
+          serviceName="SparrowX Shield WAF & SOC"
+          description="Protect your origins with L7 WAF, eBPF/XDP DDoS mitigation, and live SOC telemetry. Contact us on Discord or WhatsApp for a live Shield demo."
+        >
         <ShieldSocDashboardView
           activeUser={activeUser}
           tenants={tenants}
@@ -416,7 +428,13 @@ export function SparrowxShieldEngine({
           }}
           onSignOut={handleShieldSignOut}
         />
+        </ServiceDemoGate>
       ) : viewStage === "client-area" && activeUser ? (
+        <ServiceDemoGate
+          service="shield"
+          serviceName="SparrowX Shield WAF & SOC"
+          description="Protect your origins with L7 WAF, eBPF/XDP DDoS mitigation, and live SOC telemetry. Contact us on Discord or WhatsApp for a live Shield demo."
+        >
         <ShieldClientAreaView
           activeUser={activeUser}
           tenants={tenants}
@@ -444,6 +462,7 @@ export function SparrowxShieldEngine({
           }}
           onSignOut={handleShieldSignOut}
         />
+        </ServiceDemoGate>
       ) : (
         <ShieldLandingView
           activeUser={activeUser}

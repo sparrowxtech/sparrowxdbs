@@ -145,6 +145,36 @@ export function appendAuditLog(params: {
   };
 
   GLOBAL_AUDIT_CHAIN.push(entry);
+
+  // Forward SOC audit and high/critical security events to SparrowX Security Discord channel
+  void import("./discord-webhook.server")
+    .then(({ emitServerTelemetry }) => {
+      const sev = params.severity.toLowerCase();
+      const isAlert = sev === "critical" || sev === "high";
+      emitServerTelemetry({
+        category: isAlert ? "security" : "audit",
+        severity:
+          sev === "critical"
+            ? "critical"
+            : sev === "high"
+              ? "high"
+              : sev === "medium"
+                ? "medium"
+                : "info",
+        service: "SparrowX SOC",
+        title: `${params.action} · ${params.target}`,
+        dedupeKey: `soc-audit:${params.tenantId}:${params.action}:${params.target}`,
+        fields: {
+          "Audit ID": id,
+          Tenant: params.tenantId,
+          Actor: `${params.actor} (${params.role})`,
+          Target: params.target,
+          ...(params.details ?? {}),
+        },
+      });
+    })
+    .catch(() => {});
+
   return entry;
 }
 

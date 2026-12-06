@@ -269,11 +269,25 @@ export default function Auth({ setToken, initialTab = 'login' }) {
   const masterUrl = providers.masterUrl || 'https://sparrowx.net';
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-dark)', color: 'var(--text-main)', fontFamily: 'var(--font-body)', overflowX: 'clip' }}>
-      {/* Ambient Background Glows */}
-      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, pointerEvents: 'none' }}>
-        <div style={{ position: 'absolute', top: '-20%', left: '-10%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(255, 34, 58, 0.08) 0%, transparent 70%)', filter: 'blur(60px)' }} />
-        <div style={{ position: 'absolute', bottom: '-20%', right: '-10%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(34, 211, 238, 0.06) 0%, transparent 70%)', filter: 'blur(60px)' }} />
+    <div style={{ minHeight: '100vh', background: '#000000', color: 'var(--text-main)', fontFamily: 'var(--font-body)', overflowX: 'clip', position: 'relative' }}>
+      {/* GameSec Black / Ash-Silver / Crimson Tactical Grid & Scanlines */}
+      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage:
+              'linear-gradient(to right, rgba(194, 198, 206, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(194, 198, 206, 0.08) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'radial-gradient(ellipse at 50% 15%, rgba(194, 198, 206, 0.09) 0%, rgba(255, 36, 54, 0.05) 38%, rgba(0, 0, 0, 0.92) 78%)',
+          }}
+        />
       </div>
 
       {/* Navbar */}
@@ -283,10 +297,10 @@ export default function Auth({ setToken, initialTab = 'login' }) {
           top: 0,
           width: '100%',
           zIndex: 50,
-          padding: scrolled ? '14px 36px' : '20px 36px',
-          background: scrolled ? 'rgba(3, 5, 8, 0.92)' : 'rgba(3, 5, 8, 0.72)',
-          backdropFilter: 'blur(16px)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          padding: scrolled ? '14px 36px' : '18px 36px',
+          background: scrolled ? 'rgba(0, 0, 0, 0.92)' : 'rgba(0, 0, 0, 0.78)',
+          backdropFilter: 'blur(18px)',
+          borderBottom: '1px solid #2b2e35',
           transition: 'all 0.25s ease',
           display: 'flex',
           justifyContent: 'space-between',
@@ -299,51 +313,50 @@ export default function Auth({ setToken, initialTab = 'login' }) {
           onClick={() => navigate('/')}
           style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}
         >
-          <img
-            src="/logo.png?v=3d"
-            alt="SparrowX NetSec"
-            style={{ width: '40px', height: '40px', objectFit: 'contain', filter: 'drop-shadow(0 0 12px rgba(255,34,58,0.5))' }}
-          />
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: '800', letterSpacing: '0.03em' }}>
-              SPARROWX <span style={{ color: '#ff223a' }}>NETSEC</span>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', border: '1px solid #2b2e35', background: 'rgba(0,0,0,0.75)', padding: '5px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 16px rgba(255,36,54,0.22)' }}>
+            <img
+              src="/logo.png?v=3d"
+              alt="SparrowX NetSec"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.12 }}>
+            <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: '900', letterSpacing: '0.14em', color: '#e6e8ec' }}>
+              SPARROWX
             </span>
-            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', letterSpacing: '0.16em', fontFamily: 'var(--font-mono)' }}>
-              XDP · L3/L4/L7 SHIELD
+            <span style={{ fontSize: '0.6rem', color: 'rgba(255, 36, 54, 0.92)', letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>
+              THE LAST LINE THEY&apos;LL NEVER CROSS.
             </span>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '22px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '18px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="secondary-button"
             onClick={() => navigate('/')}
-            style={{ padding: '8px 14px', fontSize: '0.82rem' }}
+            style={{ padding: '8px 14px', fontSize: '0.78rem' }}
           >
-            Overview
+            Home
           </button>
-          <a href="#services" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: '500' }}>
+          <a href="#services" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.86rem', fontWeight: '500' }}>
             Services
           </a>
-          <a href="#architecture" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: '500' }}>
+          <a href="#architecture" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.86rem', fontWeight: '500' }}>
             Architecture
           </a>
           <button
             type="button"
             className="secondary-button"
             onClick={() => navigate('/docs')}
-            style={{ padding: '8px 14px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            style={{ padding: '8px 14px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <BookOpen size={14} /> Docs
           </button>
-          <a href="https://gamesec.sparrowx.net" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.84rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
-            GameSec L4
-          </a>
           <a href={masterUrl} style={{ color: 'var(--text-soft)', textDecoration: 'none', fontSize: '0.84rem', fontWeight: '600', whiteSpace: 'nowrap' }}>
-            Master Portal
+            SparrowX Cloud
           </a>
-          <button type="button" onClick={scrollToAuth} style={{ padding: '8px 14px', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
-            {tab === 'register' ? 'Create Account' : 'Operator Login'}
+          <button type="button" onClick={scrollToAuth} style={{ padding: '8px 14px', fontSize: '0.78rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {tab === 'register' ? 'Create Account' : 'Client Login'}
           </button>
         </div>
       </nav>
@@ -352,24 +365,25 @@ export default function Auth({ setToken, initialTab = 'login' }) {
         {/* Hero Section */}
         <section style={{ padding: '56px 36px', maxWidth: '1400px', margin: '0 auto', display: 'flex', alignItems: 'center', minHeight: '80vh', gap: '56px', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 480px' }}>
-            <div style={{ display: 'inline-block', padding: '6px 14px', background: 'rgba(255, 34, 58, 0.14)', border: '1px solid rgba(255, 34, 58, 0.35)', borderRadius: '999px', color: '#ff4d61', fontSize: '0.78rem', fontWeight: '700', letterSpacing: '1.2px', marginBottom: '22px', textTransform: 'uppercase' }}>
-              Autonomous XDP / eBPF Scrubbing Cloud
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: '#090b10', border: '1px solid #2b2e35', color: '#c2c6ce', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.16em', marginBottom: '22px', textTransform: 'uppercase' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#cfd3da' }} />
+              ASIA-PACIFIC · L3/L4/L7 XDP SCRUBBING PANEL
             </div>
-            <h1 style={{ fontSize: 'clamp(2.5rem, 4.6vw, 4.1rem)', lineHeight: '1.1', marginBottom: '22px' }}>
-              Defend Your Network with <span className="glow-text">Wire-Speed XDP</span>
+            <h1 style={{ fontSize: 'clamp(2.3rem, 4.4vw, 3.8rem)', lineHeight: '1.08', marginBottom: '22px', fontWeight: '900', textTransform: 'uppercase' }}>
+              STOP DDOS ATTACKS <span className="glow-text">BEFORE</span> IMPACT
             </h1>
-            <p style={{ fontSize: '1.05rem', color: 'var(--text-muted)', lineHeight: '1.65', marginBottom: '32px', maxWidth: '580px' }}>
-              Deploy kernel-level XDP/eBPF scrubbing agents across your Linux and game server fleet, synchronize with your SparrowX Master account, and drop volumetric floods in sub-millisecond time.
+            <p style={{ fontSize: '1.02rem', color: 'var(--text-muted)', lineHeight: '1.65', marginBottom: '32px', maxWidth: '580px' }}>
+              Sign in to the SparrowX NetSec Guard console to manage your Asia-Pacific scrubbing tunnels, kernel eBPF/XDP rulesets, live threat radar, and remote terminal access.
             </p>
-            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-              <button type="button" onClick={scrollToAuth} style={{ padding: '14px 28px', fontSize: '0.95rem' }}>
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={scrollToAuth} style={{ padding: '14px 28px', fontSize: '0.84rem' }}>
                 {tab === 'register' ? 'Complete Registration' : 'Sign In to Console'}
               </button>
               <button
                 type="button"
                 className="secondary-button"
                 onClick={() => navigate('/docs')}
-                style={{ padding: '14px 24px', fontSize: '0.95rem' }}
+                style={{ padding: '14px 24px', fontSize: '0.84rem' }}
               >
                 Read XDP Documentation
               </button>
@@ -607,7 +621,7 @@ export default function Auth({ setToken, initialTab = 'login' }) {
                   <summary>Need help accessing your credentials?</summary>
                   <p>
                     Enter the email and password registered on NetSec or on{' '}
-                    <a href={masterUrl} style={{ color: '#22d3ee' }}>
+                    <a href={masterUrl} style={{ color: '#e6e8ec', textDecoration: 'underline' }}>
                       sparrowx.net
                     </a>
                     . You can also switch to the REGISTER tab above to provision a new operator account with instant activation.
@@ -628,43 +642,43 @@ export default function Auth({ setToken, initialTab = 'login' }) {
         </section>
 
         {/* Services Section */}
-        <section id="services" style={{ padding: '90px 36px', background: 'rgba(5, 7, 12, 0.5)', borderTop: '1px solid rgba(255, 255, 255, 0.05)', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+        <section id="services" style={{ padding: '90px 36px', background: '#000000', borderTop: '1px solid #2b2e35', borderBottom: '1px solid #2b2e35' }}>
           <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: '70px' }}>
-              <h2 style={{ fontSize: '2.7rem', marginBottom: '18px' }}>
+              <h2 style={{ fontSize: '2.4rem', marginBottom: '18px' }}>
                 Comprehensive <span className="text-cyan">Protection</span>
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem', maxWidth: '680px', margin: '0 auto' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '1.05rem', maxWidth: '680px', margin: '0 auto' }}>
                 SparrowX NetSec delivers kernel-accelerated defense tools to shield your Linux and game server environments from volumetric floods and unauthorized access.
               </p>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '28px' }}>
-              <div className="glass-panel" style={{ padding: '36px' }}>
-                <div style={{ background: 'rgba(255, 34, 58, 0.12)', width: '56px', height: '56px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '22px', color: 'var(--accent-cyan)' }}>
-                  <Zap size={28} />
+              <div className="glass-panel" style={{ padding: '32px', borderTop: '2px solid #c2c6ce' }}>
+                <div style={{ background: 'rgba(194, 198, 206, 0.08)', border: '1px solid #2b2e35', width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', color: '#c2c6ce' }}>
+                  <Zap size={24} />
                 </div>
-                <h3 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>XDP Instant Mitigation</h3>
+                <h3 style={{ fontSize: '1.2rem', marginBottom: '12px' }}>XDP Instant Mitigation</h3>
                 <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                   Drops spoofed SYN, UDP amplification, and botnet floods inside the NIC driver ring buffer before kernel socket allocation.
                 </p>
               </div>
 
-              <div className="glass-panel" style={{ padding: '36px' }}>
-                <div style={{ background: 'rgba(34, 211, 238, 0.12)', width: '56px', height: '56px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '22px', color: '#22d3ee' }}>
-                  <Activity size={28} />
+              <div className="glass-panel" style={{ padding: '32px', borderTop: '2px solid #c2c6ce' }}>
+                <div style={{ background: 'rgba(194, 198, 206, 0.08)', border: '1px solid #2b2e35', width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', color: '#e6e8ec' }}>
+                  <Activity size={24} />
                 </div>
-                <h3 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>Sub-Second Telemetry</h3>
+                <h3 style={{ fontSize: '1.2rem', marginBottom: '12px' }}>Sub-Second Telemetry</h3>
                 <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                   Stream live PPS, Mbps, SYN rate, and per-IP threat radar scores over encrypted WebSockets with zero polling lag.
                 </p>
               </div>
 
-              <div className="glass-panel" style={{ padding: '36px' }}>
-                <div style={{ background: 'rgba(255, 34, 58, 0.12)', width: '56px', height: '56px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '22px', color: 'var(--accent-cyan)' }}>
-                  <Terminal size={28} />
+              <div className="glass-panel" style={{ padding: '32px', borderTop: '2px solid #ff2436' }}>
+                <div style={{ background: 'rgba(255, 36, 54, 0.1)', border: '1px solid rgba(255, 36, 54, 0.35)', width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', color: '#ff2436' }}>
+                  <Terminal size={24} />
                 </div>
-                <h3 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>Zero-SSH Remote Console</h3>
+                <h3 style={{ fontSize: '1.2rem', marginBottom: '12px' }}>Zero-SSH Remote Console</h3>
                 <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                   Inspect nftables rulesets, trigger automated self-healing, and execute remote diagnostics without exposing public SSH ports.
                 </p>
@@ -677,16 +691,16 @@ export default function Auth({ setToken, initialTab = 'login' }) {
         <section id="architecture" style={{ padding: '90px 36px', position: 'relative' }}>
           <div style={{ maxWidth: '1400px', margin: '0 auto', display: 'flex', gap: '72px', flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ flex: '1 1 480px' }}>
-              <h2 style={{ fontSize: '2.4rem', marginBottom: '28px' }}>
+              <h2 style={{ fontSize: '2.2rem', marginBottom: '28px' }}>
                 5-Stage <span className="text-red">Scrubbing Architecture</span>
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
                 <div style={{ display: 'flex', gap: '18px', alignItems: 'flex-start' }}>
-                  <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                    <Server size={22} color="#ff223a" />
+                  <div style={{ padding: '14px', background: '#090b10', border: '1px solid #2b2e35' }}>
+                    <Server size={22} color="#ff2436" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '1.15rem', marginBottom: '8px' }}>The SparrowX NetSec Agent</h4>
+                    <h4 style={{ fontSize: '1.1rem', marginBottom: '8px' }}>The SparrowX NetSec Agent</h4>
                     <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                       A lightweight daemon that hooks into eBPF/XDP and nftables on your Linux host, streaming live `/proc/net/dev` packet counters and enforcing instant bans.
                     </p>
@@ -694,11 +708,11 @@ export default function Auth({ setToken, initialTab = 'login' }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '18px', alignItems: 'flex-start' }}>
-                  <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                    <Globe size={22} color="#22d3ee" />
+                  <div style={{ padding: '14px', background: '#090b10', border: '1px solid #2b2e35' }}>
+                    <Globe size={22} color="#c2c6ce" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '1.15rem', marginBottom: '8px' }}>SparrowGuard WireGuard Clean Pipe</h4>
+                    <h4 style={{ fontSize: '1.1rem', marginBottom: '8px' }}>SparrowGuard WireGuard Clean Pipe</h4>
                     <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                       Route ingress traffic through the guard scrubbing node and forward only verified, clean packets to your origin server over an encrypted WireGuard tunnel.
                     </p>
@@ -706,11 +720,11 @@ export default function Auth({ setToken, initialTab = 'login' }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '18px', alignItems: 'flex-start' }}>
-                  <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                    <Lock size={22} color="#10b981" />
+                  <div style={{ padding: '14px', background: '#090b10', border: '1px solid #2b2e35' }}>
+                    <Lock size={22} color="#e6e8ec" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '1.15rem', marginBottom: '8px' }}>Zero-Trust Master Sync</h4>
+                    <h4 style={{ fontSize: '1.1rem', marginBottom: '8px' }}>Zero-Trust Master Sync</h4>
                     <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
                       Credentials and developer databases synchronize directly across sovereign PostgreSQL clusters with HMAC-signed session tokens.
                     </p>
@@ -721,27 +735,27 @@ export default function Auth({ setToken, initialTab = 'login' }) {
 
             <div style={{ flex: '1 1 460px' }}>
               <div className="glass-panel" style={{ padding: '28px', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #ff223a, #22d3ee)' }} />
-                <h4 style={{ color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.82rem', marginBottom: '18px' }}>
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: 'linear-gradient(90deg, #ff2436, #c2c6ce)' }} />
+                <h4 style={{ color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.78rem', marginBottom: '18px', fontFamily: 'var(--font-mono)' }}>
                   Live Scrubbing Telemetry Benchmark
                 </h4>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: 'var(--font-mono)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', borderRadius: '10px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', background: '#000000', border: '1px solid #2b2e35' }}>
                     <span style={{ color: 'var(--text-muted)' }}>XDP Driver Hook</span>
-                    <span style={{ color: '#10b981' }}>● ARMED (XDP_DROP)</span>
+                    <span style={{ color: '#cfd3da' }}>● ARMED (XDP_DROP)</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', borderRadius: '10px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', background: '#000000', border: '1px solid #2b2e35' }}>
                     <span style={{ color: 'var(--text-muted)' }}>Scrubbing Latency</span>
-                    <span style={{ color: '#22d3ee' }}>&lt; 0.38 ms</span>
+                    <span style={{ color: '#e6e8ec' }}>&lt; 0.38 ms</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', borderRadius: '10px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', background: '#000000', border: '1px solid #2b2e35' }}>
                     <span style={{ color: 'var(--text-muted)' }}>eBPF Blacklist Capacity</span>
-                    <span style={{ color: '#ff223a' }}>2,000,000+ IPs</span>
+                    <span style={{ color: '#ff2436' }}>2,000,000+ IPs</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', borderRadius: '10px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px', background: '#000000', border: '1px solid #2b2e35' }}>
                     <span style={{ color: 'var(--text-muted)' }}>Kernel CPU Overhead</span>
-                    <span style={{ color: '#f59e0b' }}>&lt; 1.8% @ 10Mpps</span>
+                    <span style={{ color: '#ff5a68' }}>&lt; 1.8% @ 10Mpps</span>
                   </div>
                 </div>
               </div>
@@ -751,15 +765,15 @@ export default function Auth({ setToken, initialTab = 'login' }) {
       </main>
 
       {/* Footer */}
-      <footer style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '36px', background: 'rgba(3, 5, 8, 0.9)', textAlign: 'center', position: 'relative', zIndex: 10 }}>
+      <footer style={{ borderTop: '1px solid #2b2e35', padding: '36px', background: '#000000', textAlign: 'center', position: 'relative', zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '12px' }}>
           <img src="/logo.png?v=3d" alt="SparrowX NetSec" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-main)' }}>
-            SPARROWX <span style={{ color: '#ff223a' }}>NETSEC</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: '900', letterSpacing: '0.14em', color: '#e6e8ec' }}>
+            SPARROWX <span style={{ color: '#c2c6ce' }}>NETSEC</span>
           </span>
         </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-          &copy; {new Date().getFullYear()} SparrowX Sovereign Network Security (`netsec.sparrowx.net`). All rights reserved.
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>
+          &copy; {new Date().getFullYear()} SPARROWX NETSEC (NETSEC.SPARROWX.NET) · THE LAST LINE THEY&apos;LL NEVER CROSS.
         </p>
       </footer>
     </div>

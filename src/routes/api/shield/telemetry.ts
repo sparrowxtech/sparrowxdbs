@@ -5,8 +5,23 @@ export const Route = createFileRoute("/api/shield/telemetry")({
     handlers: {
       GET: async ({ request }) => {
         try {
+          const { authorizeDbRequest } = await import("@/lib/server/db-auth.server");
+          const auth = await authorizeDbRequest(request);
+          if (!auth.authorized) {
+            return Response.json(
+              { ok: false, error: auth.reason || "Authentication required" },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           const url = new URL(request.url);
           const domain = url.searchParams.get("domain");
+          // Non-admins must scope telemetry reads to a specific domain rather than dumping all tenants
+          if (!auth.isAdmin && !domain) {
+            return Response.json(
+              { ok: false, error: "Specify a domain you own or sign in as administrator." },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           const { getLiveWafTelemetry } = await import("@/lib/server/edge-waf.server");
           const snapshot = await getLiveWafTelemetry(domain);
           return Response.json(snapshot, {
@@ -25,7 +40,8 @@ export const Route = createFileRoute("/api/shield/telemetry")({
 
       POST: async ({ request }) => {
         try {
-          const { authorizeDbRequest } = await import("@/lib/server/db-auth.server");
+          const { authorizeDbRequest, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
           const auth = await authorizeDbRequest(request);
           if (!auth.authorized) {
             return Response.json(
@@ -52,13 +68,26 @@ export const Route = createFileRoute("/api/shield/telemetry")({
           }
 
           const waf = await import("@/lib/server/edge-waf.server");
+          const normalizedDom = waf.normalizeWafDomain(domain);
+          const isPlatformDomain =
+            normalizedDom === "sparrowx.net" || normalizedDom.endsWith(".sparrowx.net");
+          if (isPlatformDomain && !auth.isAdmin) {
+            emitServerTelemetry({
+              category: "security",
+              severity: "high",
+              service: "SparrowX Shield WAF",
+              title: `Non-admin attempted WAF policy change on platform domain (${normalizedDom})`,
+              ip: extractClientIp(request),
+              fields: { Actor: auth.actorEmail || auth.actorId, Action: action },
+            });
+            return Response.json(
+              { ok: false, error: "Administrator privileges required for SparrowX platform domains." },
+              { status: 403 },
+            );
+          }
 
           if (action === "test_waf_block") {
-            const ip =
-              request.headers.get("cf-connecting-ip")?.trim() ||
-              request.headers.get("x-real-ip")?.trim() ||
-              request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-              "127.0.0.1";
+            const ip = extractClientIp(request);
             const ua = request.headers.get("user-agent") || "SparrowX-SOC-Probe/1.0";
             const probe = await waf.runLiveWafTestProbe({ domain, ip, userAgent: ua });
             const telemetry = await waf.getLiveWafTelemetry(domain);
@@ -70,6 +99,19 @@ export const Route = createFileRoute("/api/shield/telemetry")({
             wafMode: body?.wafMode,
             edgeCheckEnabled: body?.edgeCheckEnabled,
             sensorKey: body?.sensorKey,
+          });
+          emitServerTelemetry({
+            category: "audit",
+            severity: "medium",
+            service: "SparrowX Shield WAF",
+            title: `WAF policy updated · ${policy.domain}`,
+            ip: extractClientIp(request),
+            fields: {
+              Domain: policy.domain,
+              Mode: policy.wafMode,
+              "Edge Check": String(policy.edgeCheckEnabled),
+              Actor: auth.actorEmail || auth.actorId,
+            },
           });
           const telemetry = await waf.getLiveWafTelemetry(policy.domain);
           return Response.json({ ok: true, policy, telemetry });

@@ -126,6 +126,26 @@ function SparrowxLoginPage() {
     : rawGithubUrl;
   const googleUrl = buildGoogleLoginHref(nextPath);
   const isGameLogin = nextPath.startsWith("/game");
+  const isDeployLogin = nextPath.startsWith("/deploy") || nextPath.startsWith("/projects");
+  const loginServiceTitle = isGameLogin
+    ? "SparrowX Game Hosting"
+    : nextPath.startsWith("/infra")
+      ? "SparrowX Cloud Infra"
+      : nextPath.startsWith("/shield")
+        ? "SparrowX Shield WAF"
+        : nextPath.startsWith("/db")
+          ? "SparrowX Cloud DB"
+          : nextPath.startsWith("/ai")
+            ? "SparrowX AI Hosting"
+            : nextPath.startsWith("/agents")
+              ? "SparrowX Agents"
+              : nextPath.startsWith("/dpdp")
+                ? "SparrowX DPDP"
+                : nextPath.startsWith("/gateway")
+                  ? "SparrowX API Gateway"
+                  : isDeployLogin
+                    ? "SparrowX Deploy"
+                    : "SparrowX Cloud";
 
   return (
     <div className="min-h-screen bg-[#05060A] text-[#E2E8F0] font-sans antialiased flex flex-col justify-between p-4 sm:p-6">
@@ -137,12 +157,12 @@ function SparrowxLoginPage() {
             </svg>
           </span>
           <span className="text-sm font-semibold tracking-tight text-white">
-            {isGameLogin ? "SparrowX Game Hosting" : "SparrowX Deploy"}
+            {loginServiceTitle}
           </span>
         </a>
         <span className="inline-flex items-center gap-1.5 text-[11px] spx-mono text-zinc-400">
           <span className="size-1.5 rounded-full bg-emerald-400" />
-          <span>OVH Mumbai Edge</span>
+          <span>SparrowX APAC Edge</span>
         </span>
       </header>
 
@@ -155,12 +175,8 @@ function SparrowxLoginPage() {
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">
               {mode === "signin"
-                ? isGameLogin
-                  ? "Sign in to Game Client Area"
-                  : "Sign in to SparrowX Deploy"
-                : isGameLogin
-                  ? "Create your Game Hosting account"
-                  : "Create your Deploy account"}
+                ? `Sign in to ${loginServiceTitle}`
+                : `Create your ${loginServiceTitle} account`}
             </h1>
             <p className="text-xs text-zinc-400 leading-relaxed">
               {isGameLogin ? (
@@ -168,11 +184,17 @@ function SparrowxLoginPage() {
                   Launch any of our 321+ games, bots, databases, and runtimes with smart 5-tier sizing and instant{" "}
                   <span className="spx-mono text-zinc-200">game.panel.sparrowx.net</span> SSO.
                 </>
-              ) : (
+              ) : isDeployLogin ? (
                 <>
                   Deploy Git repositories with Railpack zero-config builds, instant{" "}
                   <span className="spx-mono text-zinc-200">*.deploy.sparrowx.net</span> SSL, and live
                   build logs.
+                </>
+              ) : (
+                <>
+                  Sign in once with your SparrowX account to access your infrastructure, databases,
+                  security controls, and support desk across{" "}
+                  <span className="spx-mono text-zinc-200">sparrowx.net</span>.
                 </>
               )}
             </p>

@@ -380,7 +380,7 @@ export function submitProblemReport(
     saveDiagnosticEvents(updated);
   }
 
-  // Also log to backend audit log
+  // Also log to backend audit log + SparrowX Business Forms Discord channel
   void persistAuditLogToBackend({
     id: `AUD-RPT-${Date.now().toString().slice(-6)}`,
     actor: userEmail || "Anonymous User",
@@ -390,6 +390,22 @@ export function submitProblemReport(
     severity: "Warning",
     timestamp: "Just now",
   });
+
+  void import("./discord-telemetry")
+    .then(({ emitDiscordTelemetry }) =>
+      emitDiscordTelemetry({
+        category: "form",
+        severity: "medium",
+        service: "SparrowX Error Support Desk",
+        title: `Problem Report · ${referenceId}`,
+        description: description.slice(0, 700),
+        fields: {
+          "Reference ID": referenceId,
+          Email: userEmail || "Anonymous",
+        },
+      }),
+    )
+    .catch(() => {});
 
   return true;
 }

@@ -38,6 +38,10 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
           let boundPlanId = String(body.planId || "vps-starter");
           let boundPlanName = String(body.planName || "VPS-Builder NVMe");
           let boundPriceInr = Number(body.monthlyPriceInr || 849);
+          let boundCategory: "bare-metal" | "dedicated" | "vps" =
+            body.category === "bare-metal" || body.category === "dedicated" || body.category === "vps"
+              ? body.category
+              : "vps";
           let boundOwnerEmail = claims?.email?.trim().toLowerCase();
 
           // Non-admin callers MUST present a verified, unredeemed PAID infra payment order owned by their account
@@ -80,10 +84,12 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
                 { status: 403, headers: { "Cache-Control": "no-store" } },
               );
             }
-            // Bind server specs strictly to the verified PAID order (prevent price/plan tampering)
+            // Bind server specs strictly to the verified PAID order (prevent price/plan/category tampering)
             boundPlanId = verifiedOrder.planId;
             boundPlanName = verifiedOrder.planName;
             boundPriceInr = verifiedOrder.amountInr;
+            boundCategory =
+              ("metadata" in verifiedOrder && verifiedOrder.metadata?.category) || "vps";
             boundOwnerEmail = verifiedOrder.customerEmail.toLowerCase();
           }
 
@@ -92,7 +98,7 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
             ownerEmail: boundOwnerEmail,
             planId: boundPlanId,
             planName: boundPlanName,
-            category: body.category || "vps",
+            category: boundCategory,
             hostname: String(body.hostname || "node-01.sparrowx.net"),
             region: String(body.region || "Mumbai IN-1"),
             os: String(body.os || "Ubuntu 24.04 LTS (Hardened)"),

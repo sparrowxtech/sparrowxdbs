@@ -202,15 +202,23 @@ export function SparrowxKeysEngine() {
     generateDevSecrets();
   }, [generatePassword, generatePassphrase, generateDevSecrets]);
 
-  // Spacebar hotkey listener
+  // Spacebar hotkey listener (never hijack native buttons, links, form controls, or scrolling)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if focus is inside an input, textarea or select
-      const active = document.activeElement;
-      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) {
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.tagName === "SELECT" ||
+          active.tagName === "BUTTON" ||
+          active.tagName === "A" ||
+          active.isContentEditable ||
+          active.getAttribute("role") === "button")
+      ) {
         return;
       }
-      if (e.code === "Space") {
+      if (e.code === "Space" && e.shiftKey) {
         e.preventDefault();
         if (mode === "password") generatePassword();
         else if (mode === "diceware") generatePassphrase();
@@ -221,15 +229,14 @@ export function SparrowxKeysEngine() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mode, generatePassword, generatePassphrase, generateDevSecrets]);
 
-  // Shannon Entropy & Crack Time Calculations
+  // Shannon Entropy & Crack Time Calculations (accurate per-set ambiguous char subtraction)
   const entropyBits = useMemo(() => {
     if (mode === "password") {
       let poolSize = 0;
-      if (useLower) poolSize += 26;
-      if (useUpper) poolSize += 26;
-      if (useNumbers) poolSize += 10;
+      if (useLower) poolSize += excludeAmbiguous ? 24 : 26; // excludes i, l
+      if (useUpper) poolSize += excludeAmbiguous ? 24 : 26; // excludes I, O
+      if (useNumbers) poolSize += excludeAmbiguous ? 8 : 10; // excludes 0, 1
       if (useSymbols) poolSize += 28;
-      if (excludeAmbiguous) poolSize -= 7;
       if (poolSize <= 1) return 0;
       return Math.round(pwdLength * (Math.log(poolSize) / Math.LN2));
     }

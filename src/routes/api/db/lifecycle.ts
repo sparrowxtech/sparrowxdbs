@@ -116,6 +116,23 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                   { status: 400 },
                 );
               }
+              const targetPlan = body.planId.trim().toLowerCase();
+              const isFreePlan =
+                targetPlan === "db-free" || targetPlan === "free" || targetPlan === "sandbox";
+              if (!auth.isAdmin && !isFreePlan) {
+                const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+                const ent = await hasServiceEntitlement(request, "db");
+                if (!ent.allowed) {
+                  return Response.json(
+                    {
+                      ok: false,
+                      error:
+                        "Active Cloud DB subscription required to upgrade plans. Contact SparrowX on Discord or WhatsApp to activate.",
+                    },
+                    { status: 402, headers: { "Cache-Control": "no-store" } },
+                  );
+                }
+              }
               const updated = await provisioner.updateDatabasePlanOrStatus(
                 dbName,
                 { planId: body.planId },
@@ -123,6 +140,15 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "billing",
+                severity: "info",
+                service: "SparrowX Cloud DB",
+                title: `DB Plan Updated · ${dbName} -> ${body.planId}`,
+                ip,
+                fields: { Database: dbName, Plan: body.planId, Actor: actor },
+              });
               return Response.json({ ok: true, database: updated });
             }
             case "suspend": {
@@ -136,6 +162,15 @@ export const Route = createFileRoute("/api/db/lifecycle")({
               return Response.json({ ok: true, database: updated });
             }
             case "resume": {
+              if (!auth.isAdmin) {
+                return Response.json(
+                  {
+                    ok: false,
+                    error: "Resuming a suspended database requires administrator review.",
+                  },
+                  { status: 403, headers: { "Cache-Control": "no-store" } },
+                );
+              }
               const updated = await provisioner.updateDatabasePlanOrStatus(
                 dbName,
                 { status: "Active" },
@@ -152,6 +187,15 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: "medium",
+                service: "SparrowX Cloud DB",
+                title: `DB Deprovisioned · ${dbName}`,
+                ip,
+                fields: { Database: dbName, Actor: actor },
+              });
               return Response.json({ ok: true, ...result });
             }
             case "list_audit": {

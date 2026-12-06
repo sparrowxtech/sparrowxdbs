@@ -171,10 +171,8 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             verifiedEmail = (primaryVerified?.email || anyVerified?.email || "").trim().toLowerCase();
           }
 
-          if (!verifiedEmail && profile.email) {
-            verifiedEmail = profile.email.trim().toLowerCase();
-          }
-
+          // Security (H-05): ONLY accept explicitly verified emails from GitHub /user/emails.
+          // Never fall back to unverified `profile.email` which can be arbitrarily set on GitHub profiles.
           if (!verifiedEmail) {
             return failRedirect("Your GitHub account must have a verified email address.");
           }
@@ -216,24 +214,42 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           dest.searchParams.set("google_auth", "1");
 
           void import("@/lib/server/discord-webhook.server")
-            .then(({ sendDiscordTelemetry }) =>
-              sendDiscordTelemetry({
-                category: "auth",
-                severity: "info",
-                service: "SparrowX GitHub OAuth SSO",
-                title: `User Signed In (GitHub) — ${user.email}`,
-                ip,
-                userAgent: request.headers.get("user-agent") || undefined,
-                url: dest.toString(),
-                fields: {
-                  Email: user.email,
-                  Name: user.fullName,
-                  Role: user.role,
-                  "User ID": user.id,
-                  Destination: dest.hostname + dest.pathname,
-                },
-              }),
-            )
+            .then(({ sendDiscordTelemetry }) => {
+              const fields = {
+                Email: user.email,
+                Name: user.fullName,
+                Role: user.role,
+                "User ID": user.id,
+                "Tenant ID": user.tenantId ?? "—",
+                Provider: "GitHub OAuth",
+                Destination: dest.hostname + dest.pathname,
+              };
+              const tasks = [
+                sendDiscordTelemetry({
+                  category: "auth",
+                  severity: "info",
+                  service: "SparrowX GitHub OAuth SSO",
+                  title: `User Signed In (GitHub) — ${user.email}`,
+                  ip,
+                  userAgent: request.headers.get("user-agent") || undefined,
+                  url: dest.toString(),
+                  fields,
+                }),
+              ];
+              if (user.isNewUser) {
+                tasks.push(
+                  sendDiscordTelemetry({
+                    category: "account",
+                    severity: "info",
+                    service: "SparrowX Account Registration",
+                    title: `New Account Created (GitHub) — ${user.email}`,
+                    ip,
+                    fields,
+                  }),
+                );
+              }
+              return Promise.all(tasks);
+            })
             .catch(() => {});
 
           const headers = new Headers();

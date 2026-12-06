@@ -28,22 +28,51 @@ export const Route = createFileRoute("/api/pay/verify")({
           }
 
           const mod = await import("@/lib/server/sparrowx-pay.server");
+          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const claims = await readMasterSsoFromRequest(request);
+          const isAdmin = hasValidAdminKey(request) || claims?.role === "admin";
+
           const existing = mod.getSparrowxPayOrder(orderId);
           if (!existing) {
             return Response.json({ ok: false, error: "Order not found" }, { status: 404 });
           }
 
+          const isOwner = Boolean(
+            isAdmin ||
+              (claims?.email &&
+                existing.customerEmail.toLowerCase() === claims.email.toLowerCase()),
+          );
+          const sanitize = (ord: typeof existing | undefined) => {
+            if (!ord || isOwner) return ord;
+            const [l, d] = ord.customerEmail.split("@");
+            const { provisionedServer: _ps, verifiedRef: _vr, ...rest } = ord;
+            return { ...rest, customerEmail: l && d ? `${l.slice(0, 2)}***@${d}` : "***" };
+          };
+
           if (existing.currency === "USDT") {
             const check = await mod.pollBinanceDepositForOrder(orderId);
             return Response.json(
-              { ok: check.verified, ...check },
+              { ok: check.verified, ...check, ...(check.order ? { order: sanitize(check.order) } : {}) },
               { headers: { "Cache-Control": "no-store" } },
             );
           }
 
           const check = await mod.verifySubmittedUtr(orderId, utr);
+          if (!check.verified) {
+            emitServerTelemetry({
+              category: "security",
+              severity: "info",
+              service: "SparrowX Pay Verify",
+              title: `UTR verification pending/failed · ${orderId}`,
+              ip,
+              dedupeKey: `utr-fail:${orderId}:${ip}`,
+              fields: { "Order ID": orderId, Message: check.message },
+            });
+          }
           return Response.json(
-            { ok: check.verified, ...check },
+            { ok: check.verified, ...check, ...(check.order ? { order: sanitize(check.order) } : {}) },
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {

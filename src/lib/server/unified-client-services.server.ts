@@ -312,9 +312,9 @@ export async function getUnifiedClientOverview(
   if (deployRes.status === "fulfilled") {
     connectors.deploy = "connected";
     for (const p of deployRes.value.projects ?? []) {
-      const domain =
-        p.customDomain ||
-        `${p.slug}.${deployRes.value.hostDomain || "deploy.sparrowx.net"}`;
+      const rawHost = deployRes.value.hostDomain || "sparrowx.net";
+      const deployBase = rawHost.startsWith("deploy.") ? rawHost : `deploy.${rawHost}`;
+      const domain = p.customDomain || `${p.slug}.${deployBase}`;
       services.push({
         id: `deploy-${p.id}`,
         kind: "deploy",

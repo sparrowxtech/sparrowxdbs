@@ -200,9 +200,10 @@ export async function sendSmtpEmail(input: SendMailInput): Promise<SendMailResul
   const timeoutMs = 12_000;
 
   try {
+    const rejectUnauthorized = process.env.SMTP_TLS_INSECURE !== "true";
     socket = await new Promise<net.Socket | tls.TLSSocket>((resolve, reject) => {
       const s = cfg.secure
-        ? tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host, rejectUnauthorized: false })
+        ? tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host, rejectUnauthorized })
         : net.createConnection({ host: cfg.host, port: cfg.port });
       s.setTimeout(timeoutMs, () => {
         s.destroy(new Error(`SMTP connection timed out after ${timeoutMs}ms`));
@@ -241,7 +242,7 @@ export async function sendSmtpEmail(input: SendMailInput): Promise<SendMailResul
           const upgraded = tls.connect({
             socket: plainSocket,
             servername: cfg.host,
-            rejectUnauthorized: false,
+            rejectUnauthorized,
           });
           upgraded.once("error", reject);
           upgraded.once("secureConnect", () => {

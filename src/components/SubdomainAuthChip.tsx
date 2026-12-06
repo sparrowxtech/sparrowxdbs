@@ -50,9 +50,9 @@ export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
 
   if (user) {
     return (
-      <div className="hidden md:inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-mono text-emerald-200">
-        <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-        <span className="max-w-[150px] truncate">{user.email}</span>
+      <div className="inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-mono text-emerald-200">
+        <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+        <span className="hidden sm:inline max-w-[140px] truncate">{user.email}</span>
         <button
           type="button"
           onClick={async () => {
@@ -60,11 +60,11 @@ export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
             setUser(null);
             await clearMasterSsoSession();
           }}
-          title="Sign out"
+          title={`Sign out (${user.email})`}
           aria-label="Sign out"
-          className="text-zinc-400 hover:text-white cursor-pointer"
+          className="text-zinc-300 hover:text-white cursor-pointer"
         >
-          <LogOut className="size-3" />
+          <LogOut className="size-3.5" />
         </button>
       </div>
     );
@@ -77,7 +77,7 @@ export function SubdomainAuthChip({ nextPath }: { nextPath: string }) {
       compact
       googleLabel="Google"
       githubLabel="GitHub"
-      className="hidden sm:flex"
+      className="flex"
     />
   );
 }

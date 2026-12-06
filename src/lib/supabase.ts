@@ -1,4 +1,3 @@
-import migratedSeedData from "./migrated-seed.json";
 import { hashSecretPassword, verifyPasswordMatch } from "./password-digest";
 
 export { hashSecretPassword, verifyPasswordMatch };
@@ -1643,42 +1642,13 @@ export async function authenticateAppUserFromBackend(
     }
   }
 
-  // 3. Check local migrated seed snapshot (100% disconnected from Cloud Supabase)
-  const seedUsers = Array.isArray((migratedSeedData as Record<string, unknown>).app_users)
-    ? ((migratedSeedData as Record<string, Array<Record<string, unknown>>>).app_users ?? [])
-    : [];
-  for (const seedMatch of seedUsers) {
-    if (matchesIdentifier(seedMatch.email, seedMatch.full_name)) {
-      candidates.push({
-        storedPassword: String(seedMatch.password ?? ""),
-        user: {
-          id: String(seedMatch.id ?? ""),
-          email: String(seedMatch.email ?? "").trim().toLowerCase(),
-          password: "",
-          fullName: String(seedMatch.full_name ?? ""),
-          admin: String(seedMatch.admin ?? "no").toLowerCase() === "yes" ? "yes" : "no",
-          tenantId: seedMatch.tenant_id ? String(seedMatch.tenant_id) : null,
-        },
-      });
-    }
-  }
-
-  // 4. Check browser local cache
-  const cachedUsers = readLocalCache<AppUser>(STORAGE_KEYS.users);
-  for (const matched of cachedUsers) {
-    if (matchesIdentifier(matched.email, matched.fullName)) {
-      candidates.push({
-        storedPassword: String(matched.password ?? ""),
-        user: { ...matched, password: "" },
-      });
-    }
-  }
-
+  // Security: never bundle or authenticate against static seed hashes or localStorage password copies.
+  // Credential authentication must always verify against the server (`/api/auth/master-sso`).
   if (candidates.length === 0) {
     return {
       user: null,
       error:
-        "No account found with this email. Please create an account to onboard your organization.",
+        "Unable to verify credentials locally. Please sign in through the SparrowX Master SSO server.",
     };
   }
 
@@ -1734,23 +1704,6 @@ export async function fetchAppUserByEmailFromBackend(email: string): Promise<App
     } catch {
       // Fall through to seed / local cache
     }
-  }
-
-  const seedUsers = Array.isArray((migratedSeedData as Record<string, unknown>).app_users)
-    ? ((migratedSeedData as Record<string, Array<Record<string, unknown>>>).app_users ?? [])
-    : [];
-  const seedMatch = seedUsers.find(
-    (u) => String(u.email ?? "").trim().toLowerCase() === normalizedEmail,
-  );
-  if (seedMatch) {
-    return {
-      id: String(seedMatch.id ?? ""),
-      email: String(seedMatch.email ?? "").trim().toLowerCase(),
-      password: "",
-      fullName: String(seedMatch.full_name ?? ""),
-      admin: normalizeAdminFlag(seedMatch.admin),
-      tenantId: seedMatch.tenant_id ? String(seedMatch.tenant_id) : null,
-    };
   }
 
   const cachedUsers = readLocalCache<AppUser>(STORAGE_KEYS.users);

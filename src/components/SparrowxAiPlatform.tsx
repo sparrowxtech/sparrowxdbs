@@ -24,6 +24,7 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { verifySessionToken } from "@/lib/advanced-features";
 import {
@@ -106,7 +107,7 @@ export function SparrowxAiPlatform() {
   const [instances, setInstances] = useState<AiInstanceRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AiAuditLogRecord[]>([]);
   const [invoices, setInvoices] = useState<AiInvoiceRecord[]>([]);
-  const [walletBalanceInr, setWalletBalanceInr] = useState(3450);
+  const [walletBalanceInr, setWalletBalanceInr] = useState(0);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
 
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
@@ -116,18 +117,10 @@ export function SparrowxAiPlatform() {
   // UPI Checkout Modal state
   const [upiModalPlan, setUpiModalPlan] = useState<AiComputePlan | null>(null);
 
-  // Platform API Keys
-  const [apiKeys, setApiKeys] = useState<PlatformApiKey[]>([
-    {
-      id: "k-bom1-prod",
-      label: "CI/CD Deploy Token (GitHub Actions)",
-      token: "spx_ai_deploy_8f2c91a4e0b77d31f92c11a8",
-      scope: "deploy:write",
-      createdAt: "2026-11-18",
-    },
-  ]);
+  // Platform API Keys (populated only for authenticated sessions — no dummy keys)
+  const [apiKeys, setApiKeys] = useState<PlatformApiKey[]>([]);
   const [newKeyLabel, setNewKeyLabel] = useState("");
-  const [userEmail, setUserEmail] = useState("developer@sparrowx.net");
+  const [userEmail, setUserEmail] = useState("");
 
   const loadWorkspace = useCallback(async () => {
     setLoadingWorkspace(true);
@@ -417,6 +410,12 @@ export function SparrowxAiPlatform() {
 
           {/* Console Viewport */}
           <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+            <ServiceDemoGate
+              service="ai"
+              serviceName="SparrowX AI Hosting"
+              embedded
+              description="Deploy private Langflow, MCP servers, and AI agent runtimes on sovereign infrastructure. Contact our team on Discord or WhatsApp for a live demo."
+            >
             {section === "new" ? (
               <AiDeployWizard
                 {...(wizardTemplateId !== undefined ? { initialTemplateId: wizardTemplateId } : {})}
@@ -855,6 +854,7 @@ export function SparrowxAiPlatform() {
             {section === "admin" ? (
               <AiFounderAdminView onInstancesMutated={() => void loadWorkspace()} />
             ) : null}
+            </ServiceDemoGate>
           </main>
         </div>
       )}
@@ -874,7 +874,7 @@ export function SparrowxAiPlatform() {
         <UpiAutoPayModal
           open={Boolean(upiModalPlan)}
           onClose={() => setUpiModalPlan(null)}
-          service="deploy"
+          service="ai"
           planId={`ai-${upiModalPlan.id}`}
           planName={`SparrowX AI — ${upiModalPlan.name} (${upiModalPlan.vcpu} vCPU / ${upiModalPlan.ramGb} GB)`}
           amountInr={upiModalPlan.monthlyInr}

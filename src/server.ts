@@ -15,6 +15,7 @@ import {
   extractClientIp,
 } from "./lib/server/db-auth.server";
 import { timingSafeEqual } from "./lib/server/crypto.server";
+import { sendDiscordTelemetry } from "./lib/server/discord-webhook.server";
 import {
   createUpiOrder,
   getUpiGatewayConfig,
@@ -45,7 +46,26 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// Strict origin-validated CORS headers (no wildcard '*' on authenticated APIs)
+// Explicit first-party SparrowX hosts allowed for credentialed CORS.
+// Untrusted tenant app subdomains (*.deploy.sparrowx.net, *.ai.sparrowx.net) are strictly excluded.
+const FIRST_PARTY_CORS_HOSTS = new Set([
+  "sparrowx.net",
+  "www.sparrowx.net",
+  "db.sparrowx.net",
+  "sec.sparrowx.net",
+  "file.sparrowx.net",
+  "password.sparrowx.net",
+  "api.sparrowx.net",
+  "infra.sparrowx.net",
+  "deploy.sparrowx.net",
+  "ai.sparrowx.net",
+  "agents.sparrowx.net",
+  "dpdp.sparrowx.net",
+  "netsec.sparrowx.net",
+  "game.sparrowx.net",
+  "game.panel.sparrowx.net",
+]);
+
 function buildCorsHeaders(request: Request): Record<string, string> {
   const origin = (request.headers.get("origin") || "").trim();
   const base: Record<string, string> = {
@@ -58,8 +78,10 @@ function buildCorsHeaders(request: Request): Record<string, string> {
       const parsed = new URL(origin);
       const h = parsed.hostname.toLowerCase();
       const allowed =
-        (parsed.protocol === "https:" && (h === "sparrowx.net" || h.endsWith(".sparrowx.net"))) ||
-        (parsed.protocol === "http:" && (h === "localhost" || h === "127.0.0.1"));
+        (parsed.protocol === "https:" && FIRST_PARTY_CORS_HOSTS.has(h)) ||
+        (process.env.NODE_ENV !== "production" &&
+          parsed.protocol === "http:" &&
+          (h === "localhost" || h === "127.0.0.1"));
       if (allowed) {
         base["Access-Control-Allow-Origin"] = origin;
         base["Access-Control-Allow-Credentials"] = "true";
@@ -71,6 +93,7 @@ function buildCorsHeaders(request: Request): Record<string, string> {
   return base;
 }
 
+// Strict table allowlist for non-admin reads & writes (replaces bypassable blocklist)
 const SENSITIVE_REST_TABLES = new Set([
   "app_users",
   "client_tenants",
@@ -81,13 +104,44 @@ const SENSITIVE_REST_TABLES = new Set([
   "email_verification_codes",
   "tenant_ips",
   "incidents",
+  "clients",
+  "subscriptions",
+  "coin_transactions",
+  "promo_codes",
+  "billing_credits",
+  "billing_transactions",
+  "deploy_users",
+  "deploy_sessions",
+  "deploy_oauth_accounts",
+  "deploy_env_vars",
+  "protected_services",
+  "team_members",
+  "user_profiles",
+  "sbs_users",
+  "audit_logs",
 ]);
+
+const NON_ADMIN_ALLOWED_READ_TABLES = new Set([
+  "app_users",
+  "client_tenants",
+  "contact_inquiries",
+  "incidents",
+  "tenant_ips",
+  "protected_services",
+  "threat_indicators",
+  "assets",
+  "vulnerabilities",
+  "integrations",
+  "audit_logs",
+]);
+
+const SECRET_COLUMN_RE =
+  /^(password|password_hash|token_hash|tokenhash|api_key|webhook_secret|ptero_password_enc|access_token_enc|refresh_token_enc|value_enc|code_hash|secret|private_key)$/i;
 
 function stripSecretColumns(row: Record<string, unknown>): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
-    const lk = k.toLowerCase();
-    if (lk === "password" || lk === "password_hash" || lk === "token_hash" || lk === "tokenhash") {
+    if (SECRET_COLUMN_RE.test(k)) {
       continue;
     }
     clean[k] = v;
@@ -208,6 +262,15 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
 
     // Strict account/tenant row isolation for non-admin callers
     if (auth && !auth.isAdmin) {
+      if (!NON_ADMIN_ALLOWED_READ_TABLES.has(tableName)) {
+        return new Response(
+          JSON.stringify({ error: "Forbidden: administrator privileges required for this table." }),
+          {
+            status: 403,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+          },
+        );
+      }
       const actorEmail = (auth.actorEmail || "").toLowerCase();
       const actorTenant = auth.tenantId || "";
       if (tableName === "app_users") {
@@ -224,7 +287,7 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
         combinedRows = combinedRows.filter(
           (r) => actorEmail && String(r.email ?? "").toLowerCase() === actorEmail,
         );
-      } else if (tableName === "incidents" || tableName === "tenant_ips") {
+      } else if (tableName === "incidents" || tableName === "tenant_ips" || tableName === "audit_logs") {
         combinedRows = combinedRows.filter(
           (r) => actorTenant && String(r.tenant_id ?? r.tenantId ?? "") === actorTenant,
         );
@@ -257,17 +320,19 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
   }
 
   // Enforce strict RBAC & tenant isolation on ALL write operations (POST / PATCH / DELETE)
-  const ADMIN_ONLY_WRITE_TABLES = new Set([
-    "app_users",
-    "client_tenants",
-    "provisioned_databases",
-    "provisioned_db_backups",
-    "provisioned_db_audit_logs",
-    "email_verification_codes",
-  ]);
+  const NON_ADMIN_WRITABLE_TABLES = new Set(["incidents", "tenant_ips", "contact_inquiries", "audit_logs"]);
 
   if (auth && !auth.isAdmin) {
-    if (ADMIN_ONLY_WRITE_TABLES.has(tableName)) {
+    if (!NON_ADMIN_WRITABLE_TABLES.has(tableName)) {
+      void sendDiscordTelemetry({
+        category: "security",
+        severity: "high",
+        service: "SparrowX REST API",
+        title: `Blocked non-admin write to protected table: ${tableName}`,
+        ip: extractClientIp(request),
+        dedupeKey: `rest-403-write:${tableName}:${auth.actorEmail || auth.actorId}`,
+        fields: { Table: tableName, Method: request.method, Actor: auth.actorEmail || auth.actorId },
+      });
       return new Response(
         JSON.stringify({ error: "Forbidden: direct mutations on protected tables require admin privileges." }),
         {
@@ -797,14 +862,32 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
       const payload = (await request.json()) as {
         referenceId?: string;
         code?: string;
+        message?: string;
+        route?: string;
+        severity?: string;
       };
 
       const refId = String(payload.referenceId || `SPX-ERR-${Date.now()}`).slice(0, 64);
+      const code = String(payload.code || "UNKNOWN").slice(0, 32);
+      void sendDiscordTelemetry({
+        category: "error",
+        severity: payload.severity === "critical" ? "critical" : "medium",
+        service: "SparrowX Diagnostics Ingest",
+        title: `Diagnostic Report · ${code} (${refId})`,
+        description: payload.message ? String(payload.message).slice(0, 600) : undefined,
+        ip,
+        dedupeKey: `diag:${code}:${refId}`,
+        fields: {
+          "Reference ID": refId,
+          Code: code,
+          Route: payload.route ? String(payload.route).slice(0, 140) : undefined,
+        },
+      });
       return new Response(
         JSON.stringify({
           status: "received",
           referenceId: refId,
-          code: String(payload.code || "UNKNOWN").slice(0, 32),
+          code,
           timestamp: new Date().toISOString(),
         }),
         {
@@ -1059,7 +1142,16 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  const capturedErr = consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`);
+  console.error(capturedErr);
+  void sendDiscordTelemetry({
+    category: "error",
+    severity: "high",
+    service: "SparrowX SSR Server",
+    title: `Unhandled SSR 500: ${capturedErr instanceof Error ? capturedErr.message.slice(0, 120) : "HTTPError"}`,
+    description: capturedErr instanceof Error ? capturedErr.stack?.slice(0, 800) : body.slice(0, 400),
+    dedupeKey: `ssr-500:${capturedErr instanceof Error ? capturedErr.message.slice(0, 80) : "h3"}`,
+  });
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -1127,6 +1219,7 @@ export default {
           "- https://sparrowx.net/docs — Documentation",
           "- https://sparrowx.net/security — Security & Sovereignty",
           "- https://wa.me/919025056678 — WhatsApp Support (+91 90250 56678)",
+          "- https://discord.gg/NhQT4gfhAP — Discord Support Desk",
           "",
         ].join("\n");
         return new Response(llmsBody, {
@@ -1199,6 +1292,13 @@ export default {
         headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
         headers.set("X-SparrowX-Ray", wafResult.rayId);
       }
+      // Baseline HTTP security headers across all served pages and APIs
+      if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+      if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN");
+      if (!headers.has("Permissions-Policy")) {
+        headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      }
       return new Response(normalized.body, {
         status: normalized.status,
         statusText: normalized.statusText,
@@ -1206,6 +1306,14 @@ export default {
       });
     } catch (error) {
       console.error(error);
+      void sendDiscordTelemetry({
+        category: "error",
+        severity: "critical",
+        service: "SparrowX Edge Server",
+        title: `Uncaught Server Fetch Error: ${error instanceof Error ? error.message.slice(0, 120) : "Unknown"}`,
+        description: error instanceof Error ? error.stack?.slice(0, 800) : String(error).slice(0, 400),
+        dedupeKey: `server-fetch-500:${error instanceof Error ? error.message.slice(0, 80) : "unknown"}`,
+      });
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },

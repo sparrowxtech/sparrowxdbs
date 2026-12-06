@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ShieldCheck,
   AlertTriangle,
@@ -28,6 +28,9 @@ export function SparrowxLegalCenter({
   initialTab = "terms",
 }: SparrowxLegalCenterProps) {
   const [activeTab, setActiveTab] = useState<LegalTabKey>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [activeService, setActiveService] = useState<
     "infra" | "db" | "shield" | "drop" | "keys" | "gateway" | "game"
   >("infra");

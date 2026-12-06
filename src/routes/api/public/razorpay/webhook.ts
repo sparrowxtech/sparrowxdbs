@@ -51,7 +51,23 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
         if (!/^[0-9a-f-]{36}$/i.test(clientId)) return new Response("bad client", { status: 400 });
         try {
           const { creditTopup } = await import("@/lib/server/portal.server");
-          const r = await creditTopup(clientId, Math.floor(p.amount / 100), p.id);
+          const amountInr = Math.floor(p.amount / 100);
+          const r = await creditTopup(clientId, amountInr, p.id);
+          if (r.applied) {
+            void sendDiscordTelemetry({
+              category: "billing",
+              severity: "info",
+              service: "Razorpay Billing Webhook",
+              title: `Razorpay Coin Top-Up Captured · ₹${amountInr}`,
+              dedupeKey: `razorpay-paid:${p.id}`,
+              fields: {
+                "Payment ID": p.id,
+                "Client ID": clientId,
+                "Coins Credited": amountInr,
+                "New Balance": r.balance,
+              },
+            });
+          }
           return Response.json({ ok: true, applied: r.applied });
         } catch (err) {
           const message = err instanceof Error ? err.message : "Failed to apply topup";

@@ -11,7 +11,11 @@ import {
 } from "lucide-react";
 import { CONTACT_TOPICS } from "@/lib/contact-inquiry";
 import { emitDiscordTelemetry } from "@/lib/discord-telemetry";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type FieldErrors = Partial<Record<"name" | "email" | "topic" | "message", string>>;
@@ -92,19 +96,7 @@ export function ContactSection() {
       if (res.status === 201 && data.ticketId) {
         setTicketId(data.ticketId);
         setStatus("success");
-        void emitDiscordTelemetry({
-          category: "form",
-          severity: "info",
-          service: "SparrowX Contact Form",
-          title: `Contact Inquiry: ${form.topic}`,
-          description: form.message,
-          fields: {
-            Name: form.name,
-            Email: form.email,
-            Topic: form.topic,
-            TicketID: data.ticketId,
-          },
-        });
+        // Note: server `/api/v1/contact` authoritatively dispatches to the SparrowX Business Forms Discord webhook.
         return;
       }
       if (res.status === 422 && data.fields) setErrors(data.fields);
@@ -182,6 +174,27 @@ export function ContactSection() {
                     className="px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[11px] shrink-0 transition-colors"
                   >
                     Chat
+                  </a>
+                </div>
+                <div className="p-3 rounded bg-[#090B10] border border-[#5865F2]/40 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-indigo-300 block uppercase">Discord Support Desk</span>
+                    <a
+                      href={DISCORD_SUPPORT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-white hover:text-indigo-200 font-semibold truncate block"
+                    >
+                      discord.gg/NhQT4gfhAP
+                    </a>
+                  </div>
+                  <a
+                    href={DISCORD_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1.5 rounded bg-[#5865F2] hover:bg-[#6D78FF] text-white font-semibold text-[11px] shrink-0 transition-colors"
+                  >
+                    Join
                   </a>
                 </div>
                 <div className="p-3 rounded bg-[#05060A] border border-white/15 space-y-1">

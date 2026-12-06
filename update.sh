@@ -339,184 +339,15 @@ EOF_NATIVE
 ensure_gamesec_landing_running() {
   local gamesec_domain="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN:-sparrowx.net}}"
   local netsec_domain="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN:-sparrowx.net}}"
-  local gamesec_dir="${GAMESEC_DIR:-/opt/sparrowx-gamesec}"
-  local gamesec_repo="${GAMESEC_REPO_URL:-https://github.com/cybersync-fxfx/sbs-detrion-landing.git}"
-  local gamesec_p="${GAMESEC_PORT:-3005}"
 
-  if [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-    log_ok "Game DDoS Defense (${gamesec_domain}) configured for external upstream ${GAMESEC_UPSTREAM_URL}"
-    return 0
+  # GameSec landing has been consolidated into netsec.sparrowx.net — retire legacy container/service
+  if command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
+    docker rm -f sparrowx-gamesec >/dev/null 2>&1 || true
   fi
-
-  if ! command -v git >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get install -y -qq git >/dev/null 2>&1 || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now sparrowx-gamesec.service >/dev/null 2>&1 || true
   fi
-  if ! command -v git >/dev/null 2>&1; then
-    log_warn "git unavailable; skipping ${gamesec_domain} source deployment"
-    return 1
-  fi
-
-  mkdir -p "$(dirname "${gamesec_dir}")" 2>/dev/null || true
-  if [ ! -d "${gamesec_dir}/.git" ]; then
-    if [ -d "${gamesec_dir}" ] && [ ! -f "${gamesec_dir}/package.json" ]; then
-      rm -rf "${gamesec_dir}" 2>/dev/null || true
-    fi
-    if [ ! -d "${gamesec_dir}" ]; then
-      log_info "Cloning Game DDoS Defense portal (${gamesec_repo}) -> ${gamesec_dir}..."
-      git clone --depth 1 "${gamesec_repo}" "${gamesec_dir}" >/dev/null 2>&1 || \
-        log_warn "Failed to clone ${gamesec_repo}; preserving any existing ${gamesec_dir} bundle"
-    fi
-  else
-    git config --global --add safe.directory "${gamesec_dir}" >/dev/null 2>&1 || true
-    git -C "${gamesec_dir}" checkout -- vite.config.ts package-lock.json src >/dev/null 2>&1 || true
-    git -C "${gamesec_dir}" pull --ff-only >/dev/null 2>&1 || true
-  fi
-
-  if [ ! -f "${gamesec_dir}/package.json" ]; then
-    log_warn "Missing ${gamesec_dir}/package.json; cannot build ${gamesec_domain} portal"
-    return 1
-  fi
-
-  local cur_rev="" built_rev="" build_stamp="" need_build="no"
-  cur_rev="$(git -C "${gamesec_dir}" rev-parse HEAD 2>/dev/null || echo 'local')"
-  build_stamp="${cur_rev}:${netsec_domain}"
-  [ -f "${gamesec_dir}/.sparrowx-built-rev" ] && built_rev="$(cat "${gamesec_dir}/.sparrowx-built-rev" 2>/dev/null | tr -d '[:space:]' || true)"
-  if [ ! -s "${gamesec_dir}/.output/server/index.mjs" ] || [ "${build_stamp}" != "${built_rev}" ] || [ "${GAMESEC_REBUILD:-0}" = "1" ] || grep -rq 'sparrowx\.sbs' "${gamesec_dir}/.output" 2>/dev/null; then
-    need_build="yes"
-  fi
-
-  local docker_ok="no"
-  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    docker_ok="yes"
-  fi
-
-  if [ "${need_build}" = "yes" ]; then
-    log_info "Building ${gamesec_domain} (sbs-detrion-landing) with Nitro node-server preset..."
-    if [ -f "${gamesec_dir}/vite.config.ts" ]; then
-      cp -f "${gamesec_dir}/vite.config.ts" "${gamesec_dir}/.vite.config.ts.bak" 2>/dev/null || true
-      sed -i -E 's/preset:[[:space:]]*["'\'']vercel["'\'']/preset: "node-server"/g' "${gamesec_dir}/vite.config.ts"
-    fi
-    if [ -d "${gamesec_dir}/src" ]; then
-      find "${gamesec_dir}/src" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) -exec sed -i -E "s|https?://sparrowx\.sbs|https://${netsec_domain}|g" {} + 2>/dev/null || true
-    fi
-
-    local build_rc=1
-    if [ "${docker_ok}" = "yes" ]; then
-      if docker run --rm \
-        -e NODE_OPTIONS="--max-old-space-size=1536" \
-        -v "${gamesec_dir}:/app" -w /app \
-        node:22-slim sh -c 'npm install --legacy-peer-deps --no-audit --no-fund && npm run build' >/dev/null 2>&1; then
-        build_rc=0
-      fi
-    fi
-
-    if [ "${build_rc}" -ne 0 ]; then
-      if { ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 20 ] || ! command -v npm >/dev/null 2>&1; } && command -v apt-get >/dev/null 2>&1; then
-        export DEBIAN_FRONTEND=noninteractive
-        curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 || true
-        apt-get install -y -qq nodejs npm >/dev/null 2>&1 || apt-get install -y -qq nodejs >/dev/null 2>&1 || true
-      fi
-      if command -v npm >/dev/null 2>&1; then
-        (cd "${gamesec_dir}" && NODE_OPTIONS="--max-old-space-size=1536" npm install --legacy-peer-deps --no-audit --no-fund && npm run build) >/dev/null 2>&1 && build_rc=0 || true
-      fi
-    fi
-
-    if [ -f "${gamesec_dir}/.vite.config.ts.bak" ]; then
-      mv -f "${gamesec_dir}/.vite.config.ts.bak" "${gamesec_dir}/vite.config.ts" 2>/dev/null || true
-    elif [ -d "${gamesec_dir}/.git" ]; then
-      git -C "${gamesec_dir}" checkout -- vite.config.ts >/dev/null 2>&1 || true
-    fi
-    if [ -d "${gamesec_dir}/.git" ]; then
-      git -C "${gamesec_dir}" checkout -- src >/dev/null 2>&1 || true
-    fi
-
-    if [ "${build_rc}" -eq 0 ] && [ -s "${gamesec_dir}/.output/server/index.mjs" ]; then
-      echo "${build_stamp}" > "${gamesec_dir}/.sparrowx-built-rev"
-      log_ok "Built ${gamesec_domain} Nitro server bundle (.output/server/index.mjs)"
-    else
-      log_warn "Build failed for ${gamesec_dir}; preserving previous build if present"
-      [ -s "${gamesec_dir}/.output/server/index.mjs" ] || return 1
-    fi
-  fi
-
-  local env_args=()
-  [ -s "${gamesec_dir}/.env" ] && env_args=(--env-file "${gamesec_dir}/.env")
-
-  local edge_net="sparrowx_net"
-  if [ "${docker_ok}" = "yes" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
-    local detected_net=""
-    detected_net="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' sparrowx-nginx 2>/dev/null | awk 'NF {print; exit}' || true)"
-    [ -n "${detected_net}" ] && edge_net="${detected_net}"
-  fi
-
-  local gamesec_started="no"
-  if [ "${docker_ok}" = "yes" ]; then
-    if [ "${need_build}" != "yes" ] && \
-       docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec" && \
-       docker inspect -f '{{json .NetworkSettings.Networks}}' sparrowx-gamesec 2>/dev/null | grep -q "\"${edge_net}\"" && \
-       curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${gamesec_p}/" 2>/dev/null; then
-      gamesec_started="yes"
-      log_ok "Game DDoS Defense (${gamesec_domain}) container sparrowx-gamesec already healthy on :${gamesec_p}"
-    else
-      docker network create "${edge_net}" >/dev/null 2>&1 || true
-      docker rm -f sparrowx-gamesec >/dev/null 2>&1 || true
-      free_docker_port_conflicts "${gamesec_p}" "sparrowx-gamesec"
-      systemctl stop sparrowx-gamesec.service >/dev/null 2>&1 || true
-      if docker run -d --name sparrowx-gamesec --restart unless-stopped \
-        --network "${edge_net}" --network-alias sparrowx-gamesec \
-        -p "127.0.0.1:${gamesec_p}:3000" \
-        -e NODE_ENV=production -e HOST=0.0.0.0 -e PORT=3000 -e NITRO_HOST=0.0.0.0 -e NITRO_PORT=3000 \
-        "${env_args[@]}" \
-        -v "${gamesec_dir}:/app" -w /app \
-        node:22-slim node .output/server/index.mjs >/dev/null 2>&1; then
-        sleep 2
-        if docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
-          gamesec_started="yes"
-          log_ok "Game DDoS Defense (${gamesec_domain}) container live on ${edge_net} & 127.0.0.1:${gamesec_p}"
-        fi
-      fi
-    fi
-  fi
-
-  if [ "${gamesec_started}" != "yes" ]; then
-    if { ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 20 ]; } && command -v apt-get >/dev/null 2>&1; then
-      export DEBIAN_FRONTEND=noninteractive
-      curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 || true
-      apt-get install -y -qq nodejs >/dev/null 2>&1 || true
-    fi
-    local node_bin=""
-    node_bin="$(command -v node || echo /usr/bin/node)"
-    if [ -x "${node_bin}" ] && [ -s "${gamesec_dir}/.output/server/index.mjs" ]; then
-      if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-        cat > /etc/systemd/system/sparrowx-gamesec.service <<EOF_GAMESEC
-[Unit]
-Description=SparrowX Game DDoS Defense Portal (${gamesec_domain})
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=${gamesec_dir}
-EnvironmentFile=-${gamesec_dir}/.env
-Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
-Environment=PORT=${gamesec_p}
-Environment=NITRO_HOST=0.0.0.0
-Environment=NITRO_PORT=${gamesec_p}
-ExecStart=${node_bin} ${gamesec_dir}/.output/server/index.mjs
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF_GAMESEC
-        systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable --now sparrowx-gamesec.service >/dev/null 2>&1 || systemctl restart sparrowx-gamesec.service >/dev/null 2>&1 || true
-        gamesec_started="yes"
-        log_ok "Game DDoS Defense (${gamesec_domain}) systemd service live on :${gamesec_p}"
-      fi
-    fi
-  fi
+  log_ok "Retired legacy ${gamesec_domain} container — 301 redirecting to https://${netsec_domain}"
 }
 
 upsert_env_kv_file() {
@@ -589,10 +420,19 @@ ensure_netsec_dashboard_running() {
       if [ -f "${local_sbs_src}/frontend/src/pages/Landing.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/pages/Landing.jsx" "${netsec_dir}/frontend/src/pages/Landing.jsx" 2>/dev/null; then
         sbs_assets_changed="yes"
       fi
+      if [ -f "${local_sbs_src}/frontend/src/pages/Landing.css" ] && ! cmp -s "${local_sbs_src}/frontend/src/pages/Landing.css" "${netsec_dir}/frontend/src/pages/Landing.css" 2>/dev/null; then
+        sbs_assets_changed="yes"
+      fi
       if [ -f "${local_sbs_src}/frontend/src/pages/Dashboard.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/pages/Dashboard.jsx" "${netsec_dir}/frontend/src/pages/Dashboard.jsx" 2>/dev/null; then
         sbs_assets_changed="yes"
       fi
       if [ -f "${local_sbs_src}/frontend/src/pages/Auth.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/pages/Auth.jsx" "${netsec_dir}/frontend/src/pages/Auth.jsx" 2>/dev/null; then
+        sbs_assets_changed="yes"
+      fi
+      if [ -f "${local_sbs_src}/frontend/src/components/Layout.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/components/Layout.jsx" "${netsec_dir}/frontend/src/components/Layout.jsx" 2>/dev/null; then
+        sbs_assets_changed="yes"
+      fi
+      if [ -f "${local_sbs_src}/frontend/src/App.jsx" ] && ! cmp -s "${local_sbs_src}/frontend/src/App.jsx" "${netsec_dir}/frontend/src/App.jsx" 2>/dev/null; then
         sbs_assets_changed="yes"
       fi
       if [ -f "${local_sbs_src}/frontend/src/index.css" ] && ! cmp -s "${local_sbs_src}/frontend/src/index.css" "${netsec_dir}/frontend/src/index.css" 2>/dev/null; then
@@ -2295,53 +2135,14 @@ render_sparrowx_nginx_conf() {
     game_dash_ssl_key="/etc/nginx/ssl/game-dash-privkey.pem"
   fi
   local gamesec_domain="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN:-sparrowx.local}}"
-  local gamesec_p="${GAMESEC_PORT:-3005}"
   local gamesec_ssl_cert="/etc/nginx/ssl/fullchain.pem"
   local gamesec_ssl_key="/etc/nginx/ssl/privkey.pem"
   if [ -s "${INSTALL_DIR}/ovh/ssl/gamesec-fullchain.pem" ] && [ -s "${INSTALL_DIR}/ovh/ssl/gamesec-privkey.pem" ]; then
     gamesec_ssl_cert="/etc/nginx/ssl/gamesec-fullchain.pem"
     gamesec_ssl_key="/etc/nginx/ssl/gamesec-privkey.pem"
   fi
-  local gamesec_backend=""
-  if [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-    gamesec_backend="    location / {
-        proxy_pass ${GAMESEC_UPSTREAM_URL};
-        proxy_http_version 1.1;
-        proxy_ssl_server_name on;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$proxy_host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }"
-  else
-    gamesec_backend="    location / {
-        set \$upstream_gamesec http://sparrowx-gamesec:3000;
-        proxy_pass \$upstream_gamesec;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_intercept_errors on;
-        error_page 502 503 504 = @gamesec_host_fallback;
-    }
-
-    location @gamesec_host_fallback {
-        set \$fallback_gamesec http://${docker_host_ip}:${gamesec_p};
-        proxy_pass \$fallback_gamesec;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }"
-  fi
+  local gamesec_redirect_target="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN:-sparrowx.net}}"
+  local gamesec_backend="    return 301 https://${gamesec_redirect_target}\$request_uri;"
   local infra_domain="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN:-sparrowx.local}}"
   local infra_ssl_cert="/etc/nginx/ssl/fullchain.pem"
   local infra_ssl_key="/etc/nginx/ssl/privkey.pem"
@@ -3520,19 +3321,7 @@ DEPLOY_EDGE_CODE="$(probe_platform_domain "${DOMAIN_DEPLOY}")"
 DPDP_EDGE_CODE="$(probe_platform_domain "${DOMAIN_DPDP}")"
 PLAT_SUITE_STATUS="INFRA:${INFRA_EDGE_CODE} AI:${AI_EDGE_CODE} DEPLOY:${DEPLOY_EDGE_CODE} DPDP:${DPDP_EDGE_CODE}"
 
-GAMESEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAMESEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
-if ! echo "${GAMESEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
-  ensure_gamesec_landing_running || true
-  sleep 2
-  GAMESEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAMESEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
-fi
-if echo "${GAMESEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
-  GAMESEC_STATUS="ONLINE (HTTP ${GAMESEC_EDGE_CODE} -> :${GAMESEC_PORT})"
-elif [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-  GAMESEC_STATUS="CHECK UPSTREAM (HTTP ${GAMESEC_EDGE_CODE})"
-else
-  GAMESEC_STATUS="CHECK (HTTP ${GAMESEC_EDGE_CODE} -> :${GAMESEC_PORT})"
-fi
+GAMESEC_STATUS="RETIRED -> 301 https://${DOMAIN_NETSEC}"
 NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
 if ! echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
   ensure_netsec_dashboard_running || true

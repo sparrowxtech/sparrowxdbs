@@ -8,8 +8,11 @@ const ALLOWED_CATEGORIES = new Set<DiscordTelemetryCategory>([
   "emergency",
   "security",
   "error",
+  "system",
   "auth",
   "form",
+  "account",
+  "billing",
   "audit",
 ]);
 
@@ -108,9 +111,18 @@ export const Route = createFileRoute("/api/telemetry/discord")({
         )
           ? (body.category as DiscordTelemetryCategory)
           : "audit";
-        // Unauthenticated browser callers cannot forge emergency alerts
-        const category: DiscordTelemetryCategory =
-          !isTrustedCaller && requestedCategory === "emergency" ? "form" : requestedCategory;
+        // Unauthenticated callers may raise an Under-Attack SOS (strictly 2/10min per IP) but
+        // can never forge account/billing records (those are emitted server-side only).
+        let category: DiscordTelemetryCategory = requestedCategory;
+        if (!isAdminKey && (requestedCategory === "account" || requestedCategory === "billing")) {
+          category = "form";
+        }
+        if (!isTrustedCaller) {
+          if (requestedCategory === "emergency") {
+            const sosRate = checkDbRateLimit(`discord-telemetry-sos:${ip}`, 2, 600_000);
+            if (!sosRate.allowed) category = "security";
+          }
+        }
 
         const requestedSeverity: DiscordTelemetrySeverity = ALLOWED_SEVERITIES.has(
           body.severity as DiscordTelemetrySeverity,

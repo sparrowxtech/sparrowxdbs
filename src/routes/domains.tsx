@@ -72,12 +72,21 @@ function GlobalDomainsPage() {
   };
 
   const deleteDomain = async (domainId: string) => {
-    await fetch(`/api/deploy/domains?id=${encodeURIComponent(domainId)}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
-    toast.success("Domain removed.");
-    await loadDomains();
+    try {
+      const res = await fetch(`/api/deploy/domains?id=${encodeURIComponent(domainId)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d?.error || "Could not remove domain.");
+        return;
+      }
+      toast.success("Domain removed.");
+      await loadDomains();
+    } catch {
+      toast.error("Network error while removing domain.");
+    }
   };
 
   const copyVal = (k: string, val: string) => {

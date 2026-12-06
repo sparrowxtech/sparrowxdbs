@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { analyzePromptInSandbox } from "@/lib/advanced-features";
@@ -218,6 +219,23 @@ export function SparrowxAgentsPlatform() {
       lastRunAt: "Never",
     };
     persistAgents([created, ...agents]);
+    void import("@/lib/discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "form",
+          severity: "info",
+          service: "SparrowX Agents",
+          title: `Agent Configuration Submitted · ${created.name}`,
+          fields: {
+            "Agent ID": created.id,
+            Role: created.role,
+            Model: created.model,
+            Trigger: created.trigger,
+            Tools: created.tools.join(", "),
+          },
+        }),
+      )
+      .catch(() => {});
     setSelectedAgentId(created.id);
     setShowDeployModal(false);
     setDraftName("");
@@ -406,6 +424,12 @@ export function SparrowxAgentsPlatform() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <ServiceDemoGate
+          service="agents"
+          serviceName="SparrowX Autonomous Agents"
+          embedded
+          description="Orchestrate sovereign AI agents with isolated tool execution and live audit traces. Contact our team on Discord or WhatsApp for a tailored live demo."
+        >
         {/* FLEET TAB (Landing Hero + Agent Cards) */}
         {activeTab === "fleet" && (
           <div className="space-y-6">
@@ -815,6 +839,7 @@ export function SparrowxAgentsPlatform() {
             </pre>
           </div>
         )}
+        </ServiceDemoGate>
       </main>
 
       {/* Deploy New Agent Modal */}

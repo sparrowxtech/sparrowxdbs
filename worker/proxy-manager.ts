@@ -18,16 +18,41 @@ export interface ProxyRouteConfig {
  * - Preferred: Caddy Admin API (dynamic JSON routes + automatic On-Demand Let's Encrypt TLS)
  * - Fallback: Atomic Nginx server config + `nginx -t && nginx -s reload`
  */
+const STRICT_FQDN_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const RESERVED_PLATFORM_HOSTS = new Set([
+  "sparrowx.net",
+  "www.sparrowx.net",
+  "api.sparrowx.net",
+  "db.sparrowx.net",
+  "sec.sparrowx.net",
+  "netsec.sparrowx.net",
+  "infra.sparrowx.net",
+  "deploy.sparrowx.net",
+  "ai.sparrowx.net",
+  "file.sparrowx.net",
+  "password.sparrowx.net",
+  "agents.sparrowx.net",
+  "dpdp.sparrowx.net",
+  "game.sparrowx.net",
+  "game.panel.sparrowx.net",
+]);
+
 export async function upsertProjectProxyRoute(config: ProxyRouteConfig): Promise<{
   provider: "caddy" | "nginx" | "none";
   detail: string;
 }> {
   const caddyAdminUrl = process.env.CADDY_ADMIN_URL?.trim();
+  // Strict FQDN validation prevents Nginx config injection (C-14) and reserved platform hijacking
   const safeDomains = Array.from(
-    new Set(config.domains.map((d) => d.trim().toLowerCase()).filter(Boolean)),
+    new Set(
+      config.domains
+        .map((d) => d.trim().toLowerCase())
+        .filter((d) => d.length <= 253 && STRICT_FQDN_RE.test(d) && !RESERVED_PLATFORM_HOSTS.has(d)),
+    ),
   );
   if (safeDomains.length === 0) {
-    return { provider: "none", detail: "No hostnames configured for route." };
+    return { provider: "none", detail: "No valid hostnames configured for route." };
   }
 
   if (caddyAdminUrl) {
@@ -45,6 +70,7 @@ export async function upsertProjectProxyRoute(config: ProxyRouteConfig): Promise
                 "X-Real-IP": ["{http.request.remote.host}"],
                 "X-Forwarded-Proto": ["{http.request.scheme}"],
               },
+              delete: ["Cookie", "Authorization"],
             },
           },
         },
@@ -82,6 +108,9 @@ export async function upsertProjectProxyRoute(config: ProxyRouteConfig): Promise
   if (nginxDir) {
     fs.mkdirSync(nginxDir, { recursive: true });
     const safeSlug = config.slug.replace(/[^a-z0-9-]/g, "");
+    if (!safeSlug || !/^[a-z0-9-]+$/.test(safeSlug)) {
+      throw new Error("Invalid project slug for Nginx route generation.");
+    }
     const targetPath = path.join(nginxDir, `app-${safeSlug}.conf`);
     const tmpPath = `${targetPath}.tmp`;
     const serverNames = safeDomains.join(" ");
@@ -108,6 +137,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
     }
 }
 `;

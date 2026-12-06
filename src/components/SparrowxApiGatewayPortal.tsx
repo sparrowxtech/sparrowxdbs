@@ -34,6 +34,7 @@ import {
   clearSessionToken,
 } from "@/lib/advanced-features";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
@@ -485,6 +486,12 @@ print(response.json())`;
 
       {/* Main Two-Pane Technical Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <ServiceDemoGate
+          service="gateway"
+          serviceName="SparrowX API Gateway"
+          embedded
+          description="Expose your hosted PostgreSQL tables over authenticated REST APIs with scoped credentials. Contact our team on Discord or WhatsApp for a live walkthrough."
+        >
         {/* Top Technical Banner & Personal Key Generator */}
         <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -684,13 +691,14 @@ print(response.json())`;
                 ) : (
                   <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-1">
                     <Terminal className="size-4 text-[#64748B]" />
-                    <span>Click &quot;Execute (0.8ms)&quot; above to inspect the live JSON response.</span>
+                    <span>Click &quot;Execute Query&quot; above to inspect the live JSON response.</span>
                   </div>
                 )}
               </div>
             </div>
           </div>
         </div>
+        </ServiceDemoGate>
       </main>
 
       {/* Footer */}

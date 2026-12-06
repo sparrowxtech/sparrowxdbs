@@ -87,11 +87,17 @@ export function ShieldEdgeCheckingPage({
 
         if (!previewMode && redirectUrl) {
           try {
-            const parsed = new URL(redirectUrl);
-            if (
+            const parsed = new URL(redirectUrl, window.location.origin);
+            const targetHost = normalizeShieldDomain(parsed.hostname);
+            const currentHost = normalizeShieldDomain(window.location.hostname);
+            // Security (H-09): prevent phishing open-redirect to arbitrary third-party domains.
+            // Only auto-redirect within the current origin or verified first-party sparrowx.net hosts.
+            const isTrustedAutoRedirect =
               (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-              normalizeShieldDomain(parsed.hostname) === cleanDomain
-            ) {
+              (targetHost === currentHost ||
+                targetHost === "sparrowx.net" ||
+                targetHost.endsWith(".sparrowx.net"));
+            if (isTrustedAutoRedirect) {
               document.cookie = `__spx_edge_clearance_${cleanDomain.replace(/[^a-z0-9]/g, "_")}=verified; path=/; max-age=1800; SameSite=Lax`;
               redirectTimerRef.current = setTimeout(() => {
                 window.location.replace(parsed.toString());

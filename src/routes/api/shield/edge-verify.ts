@@ -20,11 +20,9 @@ export const Route = createFileRoute("/api/shield/edge-verify")({
             new URL(request.url).hostname;
           const domain = String(body?.domain || reqHost).trim();
           const ua = request.headers.get("user-agent") || "";
-          const ip =
-            request.headers.get("cf-connecting-ip")?.trim() ||
-            request.headers.get("x-real-ip")?.trim() ||
-            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-            "127.0.0.1";
+          const { extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const ip = extractClientIp(request);
 
           if (!token) {
             return Response.json(
@@ -36,27 +34,21 @@ export const Route = createFileRoute("/api/shield/edge-verify")({
           const { verifyEdgeChallengeAndIssueClearance } = await import(
             "@/lib/server/edge-waf.server"
           );
-          const hasProofFields =
-            body !== null &&
-            (body.powNonce !== undefined ||
-              body.captchaPassed !== undefined ||
-              body.interactionMs !== undefined);
-          const result = verifyEdgeChallengeAndIssueClearance(
-            token,
-            domain,
-            ua,
-            ip,
-            hasProofFields
-              ? {
-                  powNonce: typeof body?.powNonce === "string" ? body.powNonce : undefined,
-                  captchaPassed:
-                    typeof body?.captchaPassed === "boolean" ? body.captchaPassed : undefined,
-                  interactionMs:
-                    typeof body?.interactionMs === "number" ? body.interactionMs : undefined,
-                }
-              : undefined,
-          );
+          const result = verifyEdgeChallengeAndIssueClearance(token, domain, ua, ip, {
+            powNonce: typeof body?.powNonce === "string" ? body.powNonce : "",
+            captchaPassed: typeof body?.captchaPassed === "boolean" ? body.captchaPassed : false,
+            interactionMs: typeof body?.interactionMs === "number" ? body.interactionMs : 0,
+          });
           if (!result.ok || !result.cookieHeader) {
+            emitServerTelemetry({
+              category: "security",
+              severity: "medium",
+              service: "SparrowX Shield Edge WAF",
+              title: `Edge challenge verification failed (${domain})`,
+              ip,
+              dedupeKey: `edge-verify-fail:${ip}:${domain}`,
+              fields: { Domain: domain, Reason: result.error || "Verification failed" },
+            });
             return Response.json(
               { ok: false, error: result.error || "Edge verification failed" },
               { status: 403 },

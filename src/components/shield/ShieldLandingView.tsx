@@ -679,7 +679,7 @@ export function ShieldLandingView({
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {SPARROWX_PLANS.map((plan) => {
-              const popular = plan.id === "STARTUP_SHIELD" || plan.id === "AI_AGENT_SHIELD";
+              const popular = plan.code === "STARTUP_SHIELD" || plan.code === "AI_AGENT_SHIELD";
               return (
                 <div
                   key={plan.id}

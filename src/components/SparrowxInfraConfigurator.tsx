@@ -53,8 +53,10 @@ import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import {
   buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 
 export interface SparrowxInfraConfiguratorProps {
   initialPlanId?: string | undefined;
@@ -271,6 +273,17 @@ export function SparrowxInfraConfigurator({
                 </button>
               ))}
             </div>
+
+            <a
+              href={DISCORD_SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#5865F2]/45 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition-colors"
+            >
+              <DiscordLogo className="size-4 text-[#8B95FF]" />
+              <span className="hidden sm:inline">Discord Support</span>
+              <span className="sm:hidden">Discord</span>
+            </a>
 
             <a
               href={customPlanWhatsAppUrl}
@@ -716,6 +729,15 @@ export function SparrowxInfraConfigurator({
                   className="flex-1 rounded-xl border border-emerald-500/30 bg-black/50 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
                 />
                 <a
+                  href={DISCORD_SUPPORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 px-4 py-2.5 text-xs sm:text-sm font-bold text-indigo-100 hover:text-white transition-colors shrink-0"
+                >
+                  <DiscordLogo className="size-[18px] text-[#8B95FF]" />
+                  <span>Join Discord</span>
+                </a>
+                <a
                   href={customPlanWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -836,15 +858,26 @@ export function SparrowxInfraConfigurator({
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
 
-                <a
-                  href={directOrderWhatsAppUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
-                >
-                  <WhatsAppLogo className="size-4 text-[#25D366]" />
-                  <span>Order or Custom Quote on WhatsApp</span>
-                </a>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <a
+                    href={DISCORD_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-2.5 text-xs font-semibold text-indigo-100 hover:text-white transition-colors"
+                  >
+                    <DiscordLogo className="size-4 text-[#8B95FF]" />
+                    <span>Ask on Discord</span>
+                  </a>
+                  <a
+                    href={directOrderWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
+                  >
+                    <WhatsAppLogo className="size-4 text-[#25D366]" />
+                    <span>WhatsApp Quote</span>
+                  </a>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 pt-1">
@@ -853,7 +886,7 @@ export function SparrowxInfraConfigurator({
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1 text-amber-300">
-                  <RefreshCw className="size-3.5" /> 7-Day Refund + Free Migration
+                  <RefreshCw className="size-3.5" /> Free Initial Migration
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1">

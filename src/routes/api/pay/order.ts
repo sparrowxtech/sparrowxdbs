@@ -1,20 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { PayService, SparrowxPayOrder } from "@/lib/server/sparrowx-pay.server";
 
-function maskOrderForCaller<T extends { customerEmail: string }>(
-  order: T,
+function sanitizeOrderForCaller(
+  order: SparrowxPayOrder,
   callerEmail?: string,
   isAdmin = false,
-): T {
+): SparrowxPayOrder {
   if (isAdmin) return order;
   if (callerEmail && order.customerEmail.toLowerCase() === callerEmail.toLowerCase()) {
     return order;
   }
   const [local, domain] = order.customerEmail.split("@");
-  const masked =
-    local && domain
-      ? `${local.slice(0, 2)}***@${domain}`
-      : "***";
-  return { ...order, customerEmail: masked };
+  const masked = local && domain ? `${local.slice(0, 2)}***@${domain}` : "***";
+  // Security (H-10): never leak provisioned server IPs/VMIDs or bank UTRs to unauthenticated callers
+  const { provisionedServer: _ps, verifiedRef: _vr, ...rest } = order;
+  return { ...rest, customerEmail: masked };
 }
 
 export const Route = createFileRoute("/api/pay/order")({
@@ -44,6 +44,25 @@ export const Route = createFileRoute("/api/pay/order")({
             );
           }
 
+          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const claims = await readMasterSsoFromRequest(request);
+          const isAdmin = hasValidAdminKey(request) || claims?.role === "admin";
+
+          // Authenticated customer order history (`GET /api/pay/order?mine=1`)
+          if (url.searchParams.get("mine") === "1") {
+            if (!claims) {
+              return Response.json(
+                { ok: false, error: "Authentication required." },
+                { status: 401, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const orders = mod.listSparrowxPayOrdersByEmail(claims.email).slice(0, 50);
+            return Response.json(
+              { ok: true, orders },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           const orderId = url.searchParams.get("orderId") || "";
           if (!orderId) {
             return Response.json({ ok: false, error: "Missing orderId" }, { status: 400 });
@@ -60,11 +79,8 @@ export const Route = createFileRoute("/api/pay/order")({
             if (check.order) order = check.order;
           }
 
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-          const claims = await readMasterSsoFromRequest(request);
-          const isAdmin = hasValidAdminKey(request) || claims?.role === "admin";
           return Response.json(
-            { ok: true, order: maskOrderForCaller(order, claims?.email, isAdmin) },
+            { ok: true, order: sanitizeOrderForCaller(order, claims?.email, isAdmin) },
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {
@@ -78,6 +94,7 @@ export const Route = createFileRoute("/api/pay/order")({
       POST: async ({ request }) => {
         try {
           const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-order-post:${ip}`, 15, 60_000);
           if (!rate.allowed) {
@@ -96,7 +113,44 @@ export const Route = createFileRoute("/api/pay/order")({
             body.method === "binance_usdt_trc20" || body.method === "binance_usdt_bep20"
               ? body.method
               : "upi";
-          const amountInr = Number(body.amountInr) || 0;
+          const rawService = typeof body.service === "string" ? body.service.trim() : "wallet";
+          const planId = typeof body.planId === "string" ? body.planId.trim() : "coins-topup";
+          let planName = typeof body.planName === "string" ? body.planName.trim() : "SparrowX Coins";
+          let amountInr = Number(body.amountInr) || 0;
+          const rawMeta =
+            typeof body.metadata === "object" && body.metadata
+              ? (body.metadata as Record<string, unknown>)
+              : {};
+
+          // Security (C-09): Authoritative server-side SKU floor pricing for known Infra & DB plans
+          // prevents client-side price tampering (e.g. paying ₹1 for a ₹16,799 VDS).
+          let verifiedCategory: "bare-metal" | "dedicated" | "vps" | undefined =
+            rawMeta.category === "bare-metal" || rawMeta.category === "dedicated" || rawMeta.category === "vps"
+              ? rawMeta.category
+              : undefined;
+          if (rawService === "infra") {
+            const { INFRA_PLANS } = await import("@/lib/infra-plans");
+            const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
+            if (matchedPlan) {
+              planName = matchedPlan.name;
+              verifiedCategory = matchedPlan.category === "vds" ? "dedicated" : "vps";
+              // Allow up to 20% annual discount floor + optional add-ons, never below discounted monthly base
+              const minAllowedInr = Math.floor(matchedPlan.priceMonthlyInr * 0.8);
+              if (amountInr < minAllowedInr) {
+                amountInr = matchedPlan.priceMonthlyInr;
+              }
+            }
+          } else if (rawService === "db") {
+            const { SPARROWX_DB_PLANS } = await import("@/lib/sparrowx-db-plans");
+            const matchedDb = Object.values(SPARROWX_DB_PLANS).find((p) => p.id === planId);
+            if (matchedDb && matchedDb.priceInrMonthly > 0) {
+              planName = matchedDb.name;
+              if (amountInr < matchedDb.priceInrMonthly) {
+                amountInr = matchedDb.priceInrMonthly;
+              }
+            }
+          }
+
           if (!Number.isFinite(amountInr) || amountInr < 1 || amountInr > 500_000) {
             return Response.json(
               { ok: false, error: "Payment amount must be between ₹1 and ₹500,000." },
@@ -106,13 +160,37 @@ export const Route = createFileRoute("/api/pay/order")({
 
           const order = mod.createSparrowxPayOrder({
             method,
-            service: (typeof body.service === "string" ? body.service : "wallet") as any,
-            planId: typeof body.planId === "string" ? body.planId : "coins-topup",
-            planName: typeof body.planName === "string" ? body.planName : "SparrowX Coins",
+            service: rawService as PayService,
+            planId,
+            planName,
             amountInr,
             customerEmail:
               claims?.email || (typeof body.customerEmail === "string" ? body.customerEmail : ""),
-            metadata: typeof body.metadata === "object" && body.metadata ? (body.metadata as any) : undefined,
+            metadata: {
+              ...(verifiedCategory ? { category: verifiedCategory } : {}),
+              ...(typeof rawMeta.hostname === "string" ? { hostname: rawMeta.hostname.slice(0, 120) } : {}),
+              ...(typeof rawMeta.region === "string" ? { region: rawMeta.region.slice(0, 64) } : {}),
+              ...(typeof rawMeta.os === "string" ? { os: rawMeta.os.slice(0, 64) } : {}),
+              // Security (C-09): ALWAYS derive coinsToCredit server-side from verified amountInr
+              coinsToCredit: Math.round(amountInr),
+            },
+          });
+
+          emitServerTelemetry({
+            category: "billing",
+            severity: "info",
+            service: `SparrowX ${order.service}`,
+            title: `Checkout Order Created · ${order.planName}`,
+            ip,
+            dedupeKey: `pay-order-created:${order.orderId}`,
+            fields: {
+              "Order ID": order.orderId,
+              Service: order.service,
+              Plan: `${order.planName} (${order.planId})`,
+              Amount: `₹${order.amountInr} (${order.exactAmount} ${order.currency})`,
+              Method: order.method,
+              Customer: order.customerEmail,
+            },
           });
 
           return Response.json(

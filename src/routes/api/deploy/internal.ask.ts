@@ -24,8 +24,28 @@ export const Route = createFileRoute("/api/deploy/internal/ask")({
         const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
           "@/lib/server/db-auth.server"
         );
+        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
+        const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
         const ip = extractClientIp(request);
-        if (!hasValidAdminKey(request) && !isPrivateOrLoopbackIp(ip)) {
+        const configuredSecret = (process.env.SPARROWX_INTERNAL_ASK_SECRET || "").trim();
+        const providedSecret = (request.headers.get("x-sparrowx-internal-secret") || "").trim();
+        const hasInternalSecret = Boolean(
+          configuredSecret && providedSecret && timingSafeEqual(providedSecret, configuredSecret),
+        );
+        // Require explicit shared secret when configured (or in production); only fall back to loopback in dev
+        const authorized =
+          hasValidAdminKey(request) ||
+          hasInternalSecret ||
+          (!configuredSecret && process.env.NODE_ENV !== "production" && isPrivateOrLoopbackIp(ip));
+        if (!authorized) {
+          emitServerTelemetry({
+            category: "security",
+            severity: "medium",
+            service: "SparrowX Deploy TLS Ask",
+            title: "Blocked unauthorized Caddy On-Demand TLS ask probe",
+            ip,
+            dedupeKey: `tls-ask-denied:${ip}`,
+          });
           return new Response("forbidden", {
             status: 403,
             headers: { "Cache-Control": "no-store" },

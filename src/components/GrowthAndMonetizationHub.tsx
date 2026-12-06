@@ -1207,6 +1207,23 @@ export function LandingLiveSecurityScanner({
       severity: "Info",
       timestamp: "Just now",
     });
+    void import("@/lib/discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "form",
+          severity: "info",
+          service: "SparrowX Security Scanner",
+          title: `Security Audit Lead · ${scanResult.cleanHost}`,
+          fields: {
+            Name: leadName.trim() || "Founder",
+            Email: leadEmail.trim(),
+            Company: org,
+            Domain: scanResult.cleanHost,
+            Score: `${scanResult.score}/100`,
+          },
+        }),
+      )
+      .catch(() => {});
     setLeadCaptured(true);
     downloadBrandedHtmlSecurityReport(scanResult);
   };
@@ -2253,6 +2270,25 @@ export function LandingPricingSection({
       severity: "Info",
       timestamp: "Just now",
     });
+
+    void import("@/lib/discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "form",
+          severity: "info",
+          service: "SparrowX Security Contact Desk",
+          title: `Security Inquiry · ${contactTopic}`,
+          description: contactMessage.trim().slice(0, 700) || undefined,
+          fields: {
+            "Ticket ID": ticketId,
+            Name: contactName.trim(),
+            Email: contactEmail.trim().toLowerCase(),
+            Organization: contactOrg.trim() || "—",
+            Domain: cleanHost,
+          },
+        }),
+      )
+      .catch(() => {});
 
     setIsSubmitting(false);
     setSubmittedTicketId(ticketId);

@@ -49,7 +49,7 @@ export default function Layout({ user, setToken }) {
     { path: '/docs', name: 'Documentation', icon: <BookOpen size={18} />, caption: 'XDP/eBPF setup guides and API runbooks' },
     { section: 'Ecosystem' },
     { path: 'https://sparrowx.net', name: 'SparrowX Master Cloud', icon: <Database size={18} />, caption: 'Managed PostgreSQL, Vault & Cloud Console', isExternal: true },
-    { path: 'https://gamesec.sparrowx.net', name: 'GameSec L4 DDoS', icon: <Shield size={18} />, caption: 'Anycast L3/L4 Game DDoS Protection', isExternal: true },
+    { path: 'https://sec.sparrowx.net', name: 'Web & API Shield', icon: <Shield size={18} />, caption: 'Layer-7 Edge WAF & Security Audits', isExternal: true },
     { path: 'https://game.sparrowx.net', name: 'Game Server Hosting', icon: <Sparkles size={18} />, caption: 'FiveM, Minecraft, SA-MP & Discord Bots', isExternal: true },
   ];
 
@@ -61,11 +61,11 @@ export default function Layout({ user, setToken }) {
         <div className="brand-lockup" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
           <img src="/logo.png?v=3d" alt="SparrowX NetSec Logo" className="brand-logo" />
           <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-            <span className="brand-title" style={{ fontSize: '0.96rem', letterSpacing: '0.04em' }}>
+            <span className="brand-title" style={{ fontSize: '0.96rem', letterSpacing: '0.1em' }}>
               SPARROWX <span style={{ color: 'var(--accent-cyan)' }}>NETSEC</span>
             </span>
-            <span className="brand-subtitle" style={{ fontSize: '0.58rem', letterSpacing: '0.18em' }}>
-              XDP · L3/L4/L7 SHIELD
+            <span className="brand-subtitle" style={{ fontSize: '0.58rem', letterSpacing: '0.18em', color: 'var(--danger-red)' }}>
+              THE LAST LINE THEY&apos;LL NEVER CROSS.
             </span>
           </div>
         </div>

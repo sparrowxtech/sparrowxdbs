@@ -229,7 +229,20 @@ async function executeServerDeployPipeline(record: DeployProjectRecord): Promise
     fs.mkdirSync(path.dirname(workDir), { recursive: true });
     await execFileAsync(
       "git",
-      ["clone", "--depth", "1", "--branch", safeBranch, "--", record.repoUrl, workDir],
+      [
+        "-c",
+        "http.followRedirects=false",
+        "-c",
+        "core.symlinks=false",
+        "clone",
+        "--depth",
+        "1",
+        "--branch",
+        safeBranch,
+        "--",
+        record.repoUrl,
+        workDir,
+      ],
       {
         timeout: 60_000,
         windowsHide: true,
@@ -253,12 +266,22 @@ async function executeServerDeployPipeline(record: DeployProjectRecord): Promise
     return { status: "Failed", logs };
   }
 
-  // Resolve safe rootDir inside workDir (strict path separator boundary)
-  const resolvedWorkDir = path.resolve(workDir);
+  // Resolve safe rootDir inside workDir using realpathSync to prevent symlink escape (C-04)
+  const resolvedWorkDir = fs.realpathSync(path.resolve(workDir));
   const relRoot = (record.rootDir || ".").replace(/^\/+/, "");
-  const projectDir = path.resolve(resolvedWorkDir, relRoot);
-  if (projectDir !== resolvedWorkDir && !projectDir.startsWith(resolvedWorkDir + path.sep)) {
+  const candidateProjectDir = path.resolve(resolvedWorkDir, relRoot);
+  if (
+    candidateProjectDir !== resolvedWorkDir &&
+    !candidateProjectDir.startsWith(resolvedWorkDir + path.sep)
+  ) {
     log("Security block: rootDir escaped repository workspace.");
+    return { status: "Failed", ...(commitSha ? { commitSha } : {}), logs };
+  }
+  const projectDir = fs.existsSync(candidateProjectDir)
+    ? fs.realpathSync(candidateProjectDir)
+    : candidateProjectDir;
+  if (projectDir !== resolvedWorkDir && !projectDir.startsWith(resolvedWorkDir + path.sep)) {
+    log("Security block: symlink rootDir escaped repository workspace.");
     return { status: "Failed", ...(commitSha ? { commitSha } : {}), logs };
   }
 
@@ -291,9 +314,11 @@ async function executeServerDeployPipeline(record: DeployProjectRecord): Promise
       log("Dependencies installed.");
 
       if (record.buildCommand && record.buildCommand.trim()) {
-        // Only allow safe npm run <script> execution without shell injection
+        // Security (C-04): Never execute untrusted repository scripts on the control-plane host
+        // unless explicitly opted in; route builds to the isolated Docker worker instead.
+        const allowHostBuilds = process.env.SPARROWX_DEPLOY_ALLOW_HOST_BUILDS === "true";
         const buildMatch = record.buildCommand.trim().match(/^npm\s+run\s+([a-zA-Z0-9:_-]+)$/);
-        if (buildMatch && buildMatch[1]) {
+        if (allowHostBuilds && buildMatch && buildMatch[1]) {
           log(`Running npm run ${buildMatch[1]}...`);
           const { stdout } = await execFileAsync(npmBin, ["run", buildMatch[1]], {
             cwd: projectDir,
@@ -308,7 +333,7 @@ async function executeServerDeployPipeline(record: DeployProjectRecord): Promise
             .filter(Boolean);
           for (const l of lastLines) log(l);
         } else {
-          log(`Build command "${record.buildCommand}" queued for container runner.`);
+          log(`Build command "${record.buildCommand}" queued for isolated container runner.`);
         }
       }
     } catch (err) {
@@ -318,14 +343,19 @@ async function executeServerDeployPipeline(record: DeployProjectRecord): Promise
     }
   }
 
-  // 3. Publish real output directory to hosted site directory (strict path separator boundary)
+  // 3. Publish real output directory to hosted site directory (realpath check blocks symlink escapes)
   const relOut = (record.outputDir || "dist").replace(/^\/+/, "");
   const outSource = path.resolve(projectDir, relOut);
-  const publishSource =
-    (outSource === resolvedWorkDir || outSource.startsWith(resolvedWorkDir + path.sep)) &&
-    fs.existsSync(outSource)
-      ? outSource
-      : projectDir;
+  let publishSource = projectDir;
+  if (fs.existsSync(outSource)) {
+    const realOut = fs.realpathSync(outSource);
+    if (realOut === resolvedWorkDir || realOut.startsWith(resolvedWorkDir + path.sep)) {
+      publishSource = realOut;
+    } else {
+      log("Security block: outputDir symlink escaped repository workspace.");
+      return { status: "Failed", ...(commitSha ? { commitSha } : {}), logs };
+    }
+  }
 
   try {
     fs.rmSync(siteDir, { recursive: true, force: true });

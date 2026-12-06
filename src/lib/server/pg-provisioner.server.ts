@@ -10,8 +10,10 @@ import {
 const { Client, Pool } = pg;
 
 const SAFE_PG_IDENTIFIER_RE = /^[a-z][a-z0-9_]{2,54}$/;
+// Defense-in-depth blocklist preventing privilege escalation (SET/RESET ROLE, set_config,
+// DO blocks, SECURITY DEFINER functions, COPY PROGRAM, server filesystem / dblink access).
 const DANGEROUS_SQL_RE =
-  /\b(alter\s+system|drop\s+database|create\s+database|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|pg_execute_server_program|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|lo_import|lo_export|dblink|create\s+role|alter\s+role|drop\s+role|set\s+(?:local\s+)?role|reset\s+role|reset\s+all|discard\s+all|set\s+(?:local\s+)?session\s+authorization|reset\s+session\s+authorization|security\s+definer|create\s+language|create\s+extension\s+(?:if\s+not\s+exists\s+)?(?:dblink|file_fdw|adminpack|plperlu|plpython3u|pltclu))\b|copy\s+.+\s+program\b|\bsuperuser\b|\bdo\s*\$/i;
+  /\b(alter\s+system|drop\s+database|create\s+database|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|pg_execute_server_program|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|lo_import|lo_export|lo_get|lo_put|dblink|create\s+role|alter\s+role|drop\s+role|set\s+(?:local\s+|session\s+)?role|reset\s+role|reset\s+all|discard\s+all|set\s+(?:local\s+|session\s+)?session\s+authorization|reset\s+session\s+authorization|set_config\s*\(|security\s+definer|create\s+(?:or\s+replace\s+)?(?:function|procedure)|create\s+language|create\s+extension\s+(?:if\s+not\s+exists\s+)?(?:dblink|file_fdw|adminpack|plperlu|plpython3u|pltclu|plpgsql))\b|copy\s+[\s\S]+?\s+(?:from|to)\s+program\b|\bcopy\s+[\s\S]+?\s+(?:from|to)\s+'|\bsuperuser\b|\bdo\s*(?:\$|\b(?:language|'|"|\$\$))/i;
 
 export interface ProvisionDbRequest {
   tenantId: string;
@@ -881,11 +883,13 @@ export async function executeTenantSqlQuery(
   const started = Date.now();
   const client = await tenantPool.connect();
   try {
-    await client.query(`SET statement_timeout = '${plan.statementTimeoutMs}ms';`);
+    await client.query("BEGIN");
+    await client.query(`SET LOCAL statement_timeout = '${plan.statementTimeoutMs}ms';`);
     if (tenantRole && !isAdmin) {
-      await client.query(`SET ROLE "${tenantRole}";`);
+      await client.query(`SET LOCAL ROLE "${tenantRole}";`);
     }
     const rawResult = (await client.query(safeSql)) as pg.QueryResult | pg.QueryResult[];
+    await client.query("COMMIT");
     const durationMs = Date.now() - started;
 
     const resultList = Array.isArray(rawResult) ? rawResult : [rawResult];
@@ -926,6 +930,7 @@ export async function executeTenantSqlQuery(
       statementCount: resultList.length,
     };
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     if (err instanceof DbProvisionerError) throw err;
     const pgErr = err as {
       message?: string;

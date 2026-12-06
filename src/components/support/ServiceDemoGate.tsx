@@ -1,0 +1,344 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowRight, CalendarCheck, Loader2, Lock, LogIn, RefreshCw, Sparkles } from "lucide-react";
+import { emitDiscordTelemetry } from "@/lib/discord-telemetry";
+import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
+
+/** Paid SparrowX services that require an active subscription/entitlement. */
+export type EntitledServiceKey =
+  | "game"
+  | "infra"
+  | "db"
+  | "shield"
+  | "gateway"
+  | "deploy"
+  | "ai"
+  | "agents"
+  | "dpdp";
+
+export interface ServiceEntitlementInfo {
+  active: boolean;
+  plan?: string | undefined;
+  expiresAt?: string | undefined;
+  source?: string | undefined;
+}
+
+/** Contract of GET /api/client/entitlements (server-verified, never trusts localStorage). */
+export interface EntitlementsResponse {
+  authenticated: boolean;
+  isAdmin: boolean;
+  email: string | null;
+  services: Partial<Record<EntitledServiceKey, ServiceEntitlementInfo>>;
+}
+
+export type EntitlementStatus =
+  | "loading"
+  | "unauthenticated"
+  | "entitled"
+  | "admin"
+  | "no-subscription"
+  | "error";
+
+let cachedEntitlements: { at: number; data: EntitlementsResponse } | null = null;
+const CACHE_MS = 30_000;
+
+export async function fetchEntitlements(force = false): Promise<EntitlementsResponse> {
+  if (!force && cachedEntitlements && Date.now() - cachedEntitlements.at < CACHE_MS) {
+    return cachedEntitlements.data;
+  }
+  const res = await fetch("/api/client/entitlements", {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (res.status === 401) {
+    const data: EntitlementsResponse = {
+      authenticated: false,
+      isAdmin: false,
+      email: null,
+      services: {},
+    };
+    cachedEntitlements = { at: Date.now(), data };
+    return data;
+  }
+  if (!res.ok) throw new Error(`Entitlement check failed (${res.status})`);
+  const data = (await res.json()) as EntitlementsResponse;
+  cachedEntitlements = { at: Date.now(), data };
+  return data;
+}
+
+export function invalidateEntitlementsCache() {
+  cachedEntitlements = null;
+}
+
+/** Server-verified entitlement hook. Fails closed (never grants access on error). */
+export function useServiceEntitlement(service: EntitledServiceKey) {
+  const [status, setStatus] = useState<EntitlementStatus>("loading");
+  const [data, setData] = useState<EntitlementsResponse | null>(null);
+
+  const load = useCallback(
+    async (force = false) => {
+      setStatus("loading");
+      try {
+        const result = await fetchEntitlements(force);
+        setData(result);
+        if (!result.authenticated) setStatus("unauthenticated");
+        else if (result.isAdmin) setStatus("admin");
+        else if (result.services[service]?.active) setStatus("entitled");
+        else setStatus("no-subscription");
+      } catch {
+        setStatus("error");
+      }
+    },
+    [service],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return {
+    status,
+    data,
+    allowed: status === "entitled" || status === "admin",
+    reload: () => load(true),
+  };
+}
+
+export interface ServiceDemoGateProps {
+  service: EntitledServiceKey;
+  serviceName: string;
+  children: React.ReactNode;
+  /** Optional custom sign-in action; defaults to /login?next=<current path>. */
+  onSignIn?: (() => void) | undefined;
+  /** Short description shown on the demo screen. */
+  description?: string | undefined;
+  /** Render without full-height wrapper (for embedding inside an existing shell). */
+  embedded?: boolean | undefined;
+}
+
+function DemoRequestForm({ service, serviceName, email }: { service: string; serviceName: string; email: string | null }) {
+  const [name, setName] = useState("");
+  const [contactEmail, setContactEmail] = useState(email ?? "");
+  const [company, setCompany] = useState("");
+  const [message, setMessage] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (state === "sending") return;
+    if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contactEmail.trim())) {
+      setState("error");
+      return;
+    }
+    setState("sending");
+    const result = await emitDiscordTelemetry({
+      category: "form",
+      severity: "info",
+      service: serviceName,
+      title: `Demo Request · ${serviceName}`,
+      description: message.trim().slice(0, 700) || undefined,
+      fields: {
+        Name: name.trim().slice(0, 80),
+        Email: contactEmail.trim().slice(0, 120),
+        Company: company.trim().slice(0, 120) || undefined,
+        "Service Key": service,
+      },
+    });
+    setState(result.ok ? "sent" : "error");
+  };
+
+  if (state === "sent") {
+    return (
+      <div role="status" className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+        Thanks! Our team received your {serviceName} demo request and will reach out shortly. For a faster reply, ping us on Discord or WhatsApp.
+      </div>
+    );
+  }
+
+  const inputCls =
+    "w-full rounded-lg border border-white/12 bg-[#05070C] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/20";
+
+  return (
+    <form onSubmit={submit} className="space-y-2.5 text-left" noValidate>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label className="space-y-1">
+          <span className="text-[11px] font-medium text-zinc-400">Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" className={inputCls} placeholder="Your name" />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[11px] font-medium text-zinc-400">Work email</span>
+          <input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required type="email" autoComplete="email" className={inputCls} placeholder="you@company.com" />
+        </label>
+      </div>
+      <label className="block space-y-1">
+        <span className="text-[11px] font-medium text-zinc-400">Company (optional)</span>
+        <input value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" className={inputCls} placeholder="Company or project" />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-[11px] font-medium text-zinc-400">What would you like to see? (optional)</span>
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={700} className={`${inputCls} resize-none`} placeholder="Workload, team size, timeline…" />
+      </label>
+      {state === "error" && (
+        <p role="alert" className="text-xs text-rose-300">
+          Please enter your name and a valid email — or reach us instantly on Discord / WhatsApp below.
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={state === "sending"}
+        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 text-black font-semibold px-5 py-2.5 text-sm transition-colors cursor-pointer"
+      >
+        {state === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CalendarCheck className="size-4" aria-hidden="true" />}
+        <span>{state === "sending" ? "Sending…" : "Request a Live Demo"}</span>
+        <ArrowRight className="size-4" aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
+
+export function ServiceDemoContactCard({
+  service,
+  serviceName,
+  description,
+  email,
+}: {
+  service: EntitledServiceKey;
+  serviceName: string;
+  description?: string | undefined;
+  email: string | null;
+}) {
+  return (
+    <div
+      data-testid="service-demo-gate"
+      role="region"
+      aria-label={`${serviceName} — Contact us for a demo`}
+      className="w-full max-w-xl mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 backdrop-blur-xl p-6 sm:p-8 text-center shadow-[0_24px_80px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] space-y-5"
+    >
+      <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-3.5 py-1 text-xs font-semibold text-amber-200">
+        <Lock className="size-3.5" aria-hidden="true" />
+        <span>No active {serviceName} subscription</span>
+      </div>
+      <div className="space-y-2">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Contact us for a {serviceName} demo
+        </h2>
+        <p className="text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
+          {description ??
+            `Your account doesn't have an active ${serviceName} plan yet. Our engineers will walk you through a live demo, size the right plan, and activate your dashboard.`}
+        </p>
+      </div>
+      <SupportChannelButtons
+        whatsappMessage={`Hi SparrowX, I'd like a demo of ${serviceName}${email ? ` (account: ${email})` : ""}.`}
+        discordLabel="Book Demo on Discord"
+        whatsappLabel="Demo on WhatsApp"
+        compact
+      />
+      <div className="relative py-1">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-white/10" />
+        </div>
+        <span className="relative bg-[#090C14] px-3 text-[11px] uppercase tracking-wider text-zinc-500">
+          or send a demo request
+        </span>
+      </div>
+      <DemoRequestForm service={service} serviceName={serviceName} email={email} />
+    </div>
+  );
+}
+
+/**
+ * Wraps a paid service dashboard. Shows:
+ *  - sign-in prompt when logged out
+ *  - "Contact us for a demo" (Discord + WhatsApp + demo form) when no active subscription
+ *  - the dashboard for entitled users and admins
+ * Fails closed: network/server errors never unlock the dashboard.
+ */
+export function ServiceDemoGate({
+  service,
+  serviceName,
+  children,
+  onSignIn,
+  description,
+  embedded = false,
+}: ServiceDemoGateProps) {
+  const { status, data, reload } = useServiceEntitlement(service);
+
+  if (status === "entitled" || status === "admin") return <>{children}</>;
+
+  const wrap = (node: React.ReactNode) => (
+    <div className={embedded ? "py-8 px-4" : "min-h-[70vh] flex items-center justify-center px-4 py-12 bg-[#05070B]"}>
+      {node}
+    </div>
+  );
+
+  if (status === "loading") {
+    return wrap(
+      <div role="status" className="inline-flex items-center gap-2 text-sm text-zinc-400">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        <span>Verifying your {serviceName} subscription…</span>
+      </div>,
+    );
+  }
+
+  if (status === "unauthenticated") {
+    const handleSignIn = () => {
+      if (onSignIn) return onSignIn();
+      if (typeof window === "undefined") return;
+      const next = `${window.location.pathname}${window.location.search}`;
+      window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+    };
+    return wrap(
+      <div data-testid="service-signin-gate" className="w-full max-w-md mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 p-7 text-center space-y-5">
+        <div className="mx-auto size-12 rounded-2xl border border-white/15 bg-white/[0.04] grid place-items-center">
+          <LogIn className="size-6 text-sky-300" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-bold text-white">Sign in to open {serviceName}</h2>
+          <p className="text-sm text-zinc-400">Use your SparrowX account to access your dashboard.</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleSignIn}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold px-5 py-2.5 text-sm cursor-pointer"
+        >
+          <span>Sign in</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </button>
+        <div className="pt-3 border-t border-white/10 space-y-2">
+          <p className="text-xs text-zinc-500 inline-flex items-center gap-1.5">
+            <Sparkles className="size-3.5 text-amber-300" aria-hidden="true" />
+            New to SparrowX? Ask for a demo.
+          </p>
+          <SupportChannelButtons size="sm" compact whatsappMessage={`Hi SparrowX, I'd like a demo of ${serviceName}.`} />
+        </div>
+      </div>,
+    );
+  }
+
+  if (status === "error") {
+    return wrap(
+      <div className="w-full max-w-md mx-auto rounded-2xl border border-rose-500/30 bg-[#0D0A0E] p-7 text-center space-y-4">
+        <h2 className="text-lg font-bold text-white">We couldn't verify your {serviceName} subscription</h2>
+        <p className="text-sm text-zinc-400">Please retry. If this keeps happening, contact our support desk.</p>
+        <button
+          type="button"
+          onClick={() => void reload()}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-4 py-2 text-sm text-white cursor-pointer"
+        >
+          <RefreshCw className="size-4" aria-hidden="true" />
+          <span>Retry</span>
+        </button>
+        <SupportChannelButtons size="sm" compact />
+      </div>,
+    );
+  }
+
+  return wrap(
+    <ServiceDemoContactCard
+      service={service}
+      serviceName={serviceName}
+      description={description}
+      email={data?.email ?? null}
+    />,
+  );
+}

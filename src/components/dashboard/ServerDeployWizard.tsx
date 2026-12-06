@@ -39,7 +39,12 @@ import {
   validateAnalyzedVariables,
   type AnalyzedEggVariable,
 } from "@/lib/egg-variable-intelligence";
-import { buildWhatsAppSupportUrl, WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import {
+  buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
+  WHATSAPP_SUPPORT_DISPLAY,
+} from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
 import { cn } from "@/lib/utils";
 import { errorText, useRefreshAll } from "./hooks";
@@ -1064,17 +1069,28 @@ export function ServerDeployWizard({
             </Button>
           )}
           {step === 3 && (
-            <a
-              href={buildWhatsAppSupportUrl(
-                `Hi SparrowX, I want help launching ${eggTitle} - ${activePlan.name} (${cost} Coins / 30d, Server: ${serverName || eggTitle}).`,
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
-            >
-              <MessageCircle className="size-3.5" />
-              <span>WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
-            </a>
+            <div className="hidden sm:inline-flex items-center gap-2">
+              <a
+                href={DISCORD_SUPPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-3 py-2 text-xs font-medium text-indigo-200 hover:bg-[#5865F2]/28"
+              >
+                <DiscordLogo className="size-3.5 text-[#8B95FF]" />
+                <span>Discord Support</span>
+              </a>
+              <a
+                href={buildWhatsAppSupportUrl(
+                  `Hi SparrowX, I want help launching ${eggTitle} - ${activePlan.name} (${cost} Coins / 30d, Server: ${serverName || eggTitle}).`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <MessageCircle className="size-3.5" />
+                <span>WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
+              </a>
+            </div>
           )}
         </div>
 

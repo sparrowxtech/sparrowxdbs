@@ -66,11 +66,11 @@ export default function Dashboard({ token, user }) {
     labels: Array(CHART_POINTS).fill(''),
     datasets: [
       {
-        label: 'CPU %', borderColor: '#ff223a', backgroundColor: 'rgba(255,34,58,0.14)',
+        label: 'CPU %', borderColor: '#ff2436', backgroundColor: 'rgba(255,36,54,0.14)',
         borderWidth: 1.8, tension: 0.4, fill: true, data: cpuHistory.cpu, pointRadius: 0,
       },
       {
-        label: 'MEM %', borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.1)',
+        label: 'MEM %', borderColor: '#c2c6ce', backgroundColor: 'rgba(194,198,206,0.12)',
         borderWidth: 1.8, tension: 0.4, fill: true, data: cpuHistory.mem, pointRadius: 0,
       },
     ],
@@ -80,11 +80,11 @@ export default function Dashboard({ token, user }) {
     labels: Array(CHART_POINTS).fill(''),
     datasets: [
       {
-        label: 'In (Mbps)', borderColor: '#ff223a', backgroundColor: 'rgba(255,34,58,0.14)',
+        label: 'In (Mbps)', borderColor: '#ff2436', backgroundColor: 'rgba(255,36,54,0.14)',
         borderWidth: 1.8, tension: 0.4, fill: true, data: netHistory.inb, pointRadius: 0,
       },
       {
-        label: 'Out (Mbps)', borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.1)',
+        label: 'Out (Mbps)', borderColor: '#e6e8ec', backgroundColor: 'rgba(230,232,236,0.1)',
         borderWidth: 1.8, tension: 0.4, fill: true, data: netHistory.out, pointRadius: 0,
       },
     ],
@@ -94,7 +94,7 @@ export default function Dashboard({ token, user }) {
     labels: Array(CHART_POINTS).fill(''),
     datasets: [
       {
-        label: 'Established TCP', borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.08)',
+        label: 'Established TCP', borderColor: '#c2c6ce', backgroundColor: 'rgba(194,198,206,0.1)',
         borderWidth: 1.5, tension: 0.4, fill: true, data: connHistory.tcp, pointRadius: 0,
       },
     ],
@@ -104,7 +104,7 @@ export default function Dashboard({ token, user }) {
     labels: Array(CHART_POINTS).fill(''),
     datasets: [
       {
-        label: 'UDP Connections', borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.08)',
+        label: 'UDP Connections', borderColor: '#ff5a68', backgroundColor: 'rgba(255,90,104,0.1)',
         borderWidth: 1.5, tension: 0.4, fill: true, data: connHistory.udp, pointRadius: 0,
       },
     ],

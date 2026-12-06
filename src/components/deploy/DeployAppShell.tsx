@@ -29,6 +29,7 @@ import { clearSessionToken } from "@/lib/advanced-features";
 import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
 
 export interface CommandPaletteProject {
@@ -159,7 +160,7 @@ export function DeployAppShell({
           {/* Right: Docs + User Avatar Menu */}
           <div className="flex items-center gap-2 shrink-0 relative">
             <a
-              href={buildMasterHref("/docs/infra")}
+              href={buildMasterHref("/docs")}
               className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg spx-ghost-btn px-2.5 text-xs font-medium"
             >
               <BookOpen className="size-3.5 text-zinc-400" />
@@ -359,8 +360,15 @@ export function DeployAppShell({
 
         {/* Main Workspace Canvas */}
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] mx-auto w-full">
-          <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
-          {children}
+          <ServiceDemoGate
+            service="deploy"
+            serviceName="SparrowX Deploy PaaS"
+            embedded
+            description="Ship Git repositories with zero-config builds, instant TLS, and managed PostgreSQL. Contact our engineering team on Discord or WhatsApp for a live demo."
+          >
+            <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
+            {children}
+          </ServiceDemoGate>
         </main>
       </div>
 

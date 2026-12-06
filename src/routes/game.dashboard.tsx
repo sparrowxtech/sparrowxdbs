@@ -352,7 +352,7 @@ function GameDashboard() {
         <DashboardSubscriptionLock
           serviceName="SparrowX Game Hosting"
           mode="overlay"
-          locked={Boolean(data && servers && servers.length === 0)}
+          locked={Boolean(data && !data.isAdmin && servers && servers.length === 0)}
           onChoosePlan={() =>
             document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" })
           }

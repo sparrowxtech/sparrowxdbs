@@ -477,8 +477,34 @@ export async function createProjectForActor(rawInput: unknown, actor: DeployActo
     throw new DeployQuotaExceededError(ownedProjects.length, limit);
   }
 
+  // Security (H-04): Non-admin starter workspaces cannot self-upgrade to paid growth/scale tiers
+  // or attach Managed Postgres without an active paid workspace plan.
+  const effectiveTier =
+    workspace.plan === "starter" && parsed.tier !== "starter" ? "starter" : parsed.tier;
+  const effectiveAttachPostgres =
+    workspace.plan === "starter" ? false : parsed.attachManagedPostgres;
+
   const name = parsed.name || sanitizeSlug(parsed.repoUrl);
   let slug = sanitizeSlug(parsed.slug || name);
+  const RESERVED_SLUGS = new Set([
+    "admin",
+    "api",
+    "auth",
+    "console",
+    "dashboard",
+    "login",
+    "panel",
+    "root",
+    "sec",
+    "shield",
+    "www",
+    "mail",
+    "status",
+    "billing",
+  ]);
+  if (RESERVED_SLUGS.has(slug)) {
+    slug = `app-${slug}-${crypto.randomBytes(3).toString("hex")}`;
+  }
   const slugConflict = await db
     .select({ id: deployProjects.id })
     .from(deployProjects)
@@ -513,14 +539,14 @@ export async function createProjectForActor(rawInput: unknown, actor: DeployActo
       port: parsed.port,
       healthcheckPath: parsed.healthcheckPath,
       region: parsed.region,
-      tier: parsed.tier,
+      tier: effectiveTier,
       status: "Queued",
       autoDeploy: parsed.autoDeploy,
       webhookSecret,
       activeDeploymentId: deploymentId,
       livePath: `/api/deploy/site?slug=${encodeURIComponent(slug)}`,
       commitMessage: `Queued initial build from ${parsed.branch}`,
-      managedPostgresAttached: parsed.attachManagedPostgres,
+      managedPostgresAttached: effectiveAttachPostgres,
     })
     .returning();
 
@@ -537,7 +563,7 @@ export async function createProjectForActor(rawInput: unknown, actor: DeployActo
 
   // Encrypt and persist environment variables (+ Managed Postgres DATABASE_URL if toggled)
   const envToInsert = [...parsed.envVars];
-  if (parsed.attachManagedPostgres && !envToInsert.some((v) => v.key === "DATABASE_URL")) {
+  if (effectiveAttachPostgres && !envToInsert.some((v) => v.key === "DATABASE_URL")) {
     const dbHost = `db.${hostDomain}`;
     const pgUser = `spx_${slug.replace(/-/g, "_").slice(0, 16)}`;
     const pgPass = crypto.randomBytes(12).toString("hex");

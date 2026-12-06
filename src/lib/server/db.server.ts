@@ -538,7 +538,7 @@ export async function findClientByEmail(email: string): Promise<ClientRow | null
     );
     return res.rows[0] ? normalizeClientRow(res.rows[0]) : null;
   }
-  const rows = await pgRest<ClientRow[]>(`/clients?email=ilike.${q(clean)}&limit=1`);
+  const rows = await pgRest<ClientRow[]>(`/clients?email=eq.${q(clean)}&limit=1`);
   return rows[0] ?? null;
 }
 

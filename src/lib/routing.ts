@@ -173,7 +173,7 @@ const CANONICAL_PRODUCT_TARGETS: Record<
   game: { prodBase: "https://sparrowx.net/game", localPath: "/game" },
   "game-dash": { prodBase: "https://sparrowx.net/game/dashboard", localPath: "/game/dashboard" },
   netsec: { prodBase: "https://netsec.sparrowx.net", localPath: "https://netsec.sparrowx.net" },
-  gamesec: { prodBase: "https://gamesec.sparrowx.net", localPath: "https://gamesec.sparrowx.net" },
+  gamesec: { prodBase: "https://netsec.sparrowx.net", localPath: "https://netsec.sparrowx.net" },
 };
 
 /**

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Phone, X } from "lucide-react";
 import {
   buildWhatsAppSupportUrl,
+  DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DIGITS,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 
 export function WhatsAppLogo({ className }: { className?: string }) {
   return (
@@ -222,14 +224,24 @@ export function WhatsAppPlansToaster() {
     `Hi SparrowX Team! I'm checking out ${serviceLabel} plans on the website and would love help choosing the right plan.`,
   );
 
-  // If the user dismissed the card, leave a subtle compact launcher pill so they can still reach WhatsApp anytime
+  // If the user dismissed the card, leave compact Support Desk pills (Discord + WhatsApp)
   if (!visible) {
     if (!dismissed) return null;
     return (
       <div
         data-whatsapp-toaster="pill"
-        className="fixed bottom-4 right-4 z-30"
+        className="fixed bottom-4 right-4 z-30 flex items-center gap-2"
       >
+        <a
+          href={DISCORD_SUPPORT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#5865F2]/45 bg-[#0B0D1D]/92 px-3 py-1.5 text-[11px] font-medium text-indigo-200 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur-md transition-[border-color,background-color] hover:border-[#5865F2] hover:bg-[#141736]"
+          aria-label="Join SparrowX Discord Support Desk"
+        >
+          <DiscordLogo className="size-3.5 text-[#8B95FF]" />
+          <span>Discord</span>
+        </a>
         <a
           href={whatsappUrl}
           target="_blank"
@@ -302,22 +314,33 @@ export function WhatsAppPlansToaster() {
           </a>
         </div>
 
-        <div className="relative mt-3 flex items-center gap-2">
+        <div className="relative mt-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-slate-950 transition-all hover:bg-[#2ee573] shadow-[0_6px_20px_rgba(37,211,102,0.35)]"
+            >
+              <WhatsAppLogo className="size-[18px]" />
+              <span>Chat on WhatsApp</span>
+            </a>
+            <a
+              href={`tel:+${WHATSAPP_SUPPORT_DIGITS}`}
+              className="inline-flex items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+              title={`Call ${WHATSAPP_SUPPORT_DISPLAY}`}
+            >
+              <Phone className="size-3.5" />
+            </a>
+          </div>
           <a
-            href={whatsappUrl}
+            href={DISCORD_SUPPORT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-slate-950 transition-all hover:bg-[#2ee573] shadow-[0_6px_20px_rgba(37,211,102,0.35)]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 px-3.5 py-2 text-xs font-bold text-indigo-100 hover:text-white transition-colors"
           >
-            <WhatsAppLogo className="size-[18px]" />
-            <span>Chat on WhatsApp Now</span>
-          </a>
-          <a
-            href={`tel:+${WHATSAPP_SUPPORT_DIGITS}`}
-            className="inline-flex items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
-            title={`Call ${WHATSAPP_SUPPORT_DISPLAY}`}
-          >
-            <Phone className="size-3.5" />
+            <DiscordLogo className="size-4 text-[#8B95FF]" />
+            <span>Join Discord Support Desk</span>
           </a>
         </div>
       </div>

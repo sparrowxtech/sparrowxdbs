@@ -23,7 +23,8 @@ import {
   type InfraRegionId,
   type InfraServerPlan,
 } from "@/lib/infra-plans";
-import { buildWhatsAppSupportUrl } from "@/lib/whatsapp-support";
+import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
+import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import {
@@ -376,15 +377,26 @@ export function IntelXeonGoldPricingSection({
                     <span>Deploy {plan.name}</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
-                  >
-                    <MessageCircle className="size-3.5" aria-hidden="true" />
-                    <span>Order on WhatsApp</span>
-                  </a>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={DISCORD_SUPPORT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/10 px-2.5 py-2 text-xs font-medium text-indigo-200 transition-colors hover:border-[#5865F2]/65 hover:bg-[#5865F2]/25 hover:text-white"
+                    >
+                      <DiscordLogo className="size-3.5 text-[#8B95FF]" />
+                      <span>Discord</span>
+                    </a>
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-2.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
+                    >
+                      <MessageCircle className="size-3.5" aria-hidden="true" />
+                      <span>WhatsApp</span>
+                    </a>
+                  </div>
                 </div>
               </article>
             );

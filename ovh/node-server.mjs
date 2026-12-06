@@ -185,6 +185,24 @@ const SECURITY_HEADERS = {
     "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https:; frame-ancestors 'self'; base-uri 'self'",
 };
 
+const FIRST_PARTY_CORS_HOSTS = new Set([
+  "sparrowx.net",
+  "www.sparrowx.net",
+  "db.sparrowx.net",
+  "sec.sparrowx.net",
+  "file.sparrowx.net",
+  "password.sparrowx.net",
+  "api.sparrowx.net",
+  "infra.sparrowx.net",
+  "deploy.sparrowx.net",
+  "ai.sparrowx.net",
+  "agents.sparrowx.net",
+  "dpdp.sparrowx.net",
+  "netsec.sparrowx.net",
+  "game.sparrowx.net",
+  "game.panel.sparrowx.net",
+]);
+
 function getSafeCorsHeaders(req) {
   const origin = String(req.headers.origin || "").trim();
   const base = {
@@ -197,8 +215,10 @@ function getSafeCorsHeaders(req) {
       const parsed = new URL(origin);
       const h = parsed.hostname.toLowerCase();
       const allowed =
-        (parsed.protocol === "https:" && (h === "sparrowx.net" || h.endsWith(".sparrowx.net"))) ||
-        (parsed.protocol === "http:" && (h === "localhost" || h === "127.0.0.1"));
+        (parsed.protocol === "https:" && FIRST_PARTY_CORS_HOSTS.has(h)) ||
+        (process.env.NODE_ENV !== "production" &&
+          parsed.protocol === "http:" &&
+          (h === "localhost" || h === "127.0.0.1"));
       if (allowed) {
         base["Access-Control-Allow-Origin"] = origin;
         base["Access-Control-Allow-Credentials"] = "true";
@@ -1327,23 +1347,25 @@ const server = createServer(async (req, res) => {
           String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "")
       ).trim();
 
+      // Security (C-02/C-15): NEVER accept public VITE_SUPABASE_ANON_KEY as a server auth secret,
+      // and NEVER allow direct PostgREST passthrough for unauthenticated HEAD or non-admin cookies.
       const configuredServiceKey = (
         process.env.SPARROWX_ADMIN_API_KEY ||
         process.env.SPARROWX_SERVICE_KEY ||
-        process.env.VITE_SUPABASE_ANON_KEY ||
         ""
       ).trim();
+      const ssoClaims = verifyMasterSsoCookie(req);
       const isAuthorizedGateway =
         hasValidAdminHeader(req) ||
-        Boolean(verifyMasterSsoCookie(req)) ||
+        Boolean(ssoClaims && ssoClaims.role === "admin") ||
         (configuredServiceKey && safeEqualStrings(apiKey, configuredServiceKey)) ||
         verifyHs256Jwt(apiKey);
 
-      if (req.method !== "HEAD" && !isAuthorizedGateway) {
+      if (!isAuthorizedGateway) {
         res.writeHead(401, { "Content-Type": "application/json", ...SECURITY_HEADERS });
         res.end(
           JSON.stringify({
-            error: "Unauthorized: valid API key or authenticated session required.",
+            error: "Unauthorized: valid admin API key or authenticated admin session required.",
           })
         );
         return;
@@ -1359,7 +1381,8 @@ const server = createServer(async (req, res) => {
 
     // Default: Render via SSR
     await handleViaAppEngine();
-  } catch {
+  } catch (err) {
+    console.error("[SparrowX Node Server] Unhandled request error:", err);
     if (!res.headersSent) {
       res.writeHead(500, { "Content-Type": "application/json", ...SECURITY_HEADERS });
       res.end(JSON.stringify({ error: "Internal Server Error" }));
@@ -1371,6 +1394,8 @@ server.listen(PORT, HOST, () => {
   console.log(
     `[SparrowX Sovereign Server] Listening on http://${HOST}:${PORT} (Self-Hosted OVH Mode)`,
   );
-  // Automatically shift/sync existing cloud Supabase records into local OVH DB on boot
-  migrateCloudSupabaseToLocal().catch(() => {});
+  // Security (C-01): Legacy static seed import is disabled by default so static hashes are never re-inserted on boot.
+  if (process.env.SPARROWX_ENABLE_LEGACY_SEED_MIGRATION === "true") {
+    migrateCloudSupabaseToLocal().catch(() => {});
+  }
 });

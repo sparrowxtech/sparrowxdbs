@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight, CreditCard, Database, FileUp, KeyRound, Lock, ShieldCheck } from "lucide-react";
 import { buildMasterHref, buildProductHref, type CanonicalProductKey } from "@/lib/routing";
+import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 
 export interface DashboardSubscriptionLockProps {
   serviceName: string;
@@ -48,12 +49,20 @@ function LockCard({
 
       <div className="space-y-2.5">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-          Activate a Plan to Unlock Your {serviceName} Dashboard
+          Contact Us for a {serviceName} Demo
         </h2>
         <p className="text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
-          Select a subscription plan and complete payment to activate full controls, live telemetry, and deployments.
+          No active {serviceName} subscription found on your account yet. Reach out on Discord or
+          WhatsApp for a live walkthrough, custom sizing, or instant activation.
         </p>
       </div>
+
+      <SupportChannelButtons
+        whatsappMessage={`Hi SparrowX, I'd like a demo and plan details for ${serviceName}.`}
+        discordLabel="Contact on Discord"
+        whatsappLabel="Demo on WhatsApp"
+        compact
+      />
 
       <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
         {onChoosePlan ? (

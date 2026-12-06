@@ -386,6 +386,30 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
     overallStatus = "degraded";
   }
 
+  if (overallStatus !== "operational" && typeof window !== "undefined") {
+    const affected = results
+      .filter((s) => s.status !== "operational")
+      .map((s) => `${s.name}:${s.status}`)
+      .slice(0, 6)
+      .join(", ");
+    void import("./discord-telemetry")
+      .then(({ emitDiscordTelemetry }) =>
+        emitDiscordTelemetry({
+          category: "system",
+          severity: overallStatus === "major_outage" ? "critical" : "high",
+          service: "SparrowX System Health Probe",
+          title: `Subsystem Health Alert · ${overallStatus.toUpperCase()}`,
+          description: affected || undefined,
+          fields: {
+            Operational: operationalCount,
+            Degraded: degradedCount,
+            Outages: outageCount,
+          },
+        }),
+      )
+      .catch(() => {});
+  }
+
   return {
     overallStatus,
     operationalCount,

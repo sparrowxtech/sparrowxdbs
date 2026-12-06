@@ -309,11 +309,12 @@ export interface ClientSubscriptionRecord {
   priceUsd: number;
   startDate: string;
   nextRenewalDate: string;
-  status: "active" | "cancelled" | "past_due";
+  status: "active" | "inactive" | "cancelled" | "past_due";
   paymentMethod: string;
   receiptNumber: string;
   maxDomains: number;
   requestQuotaMonthly: number;
+  verifiedPayment?: boolean | undefined;
 }
 
 export function getPlanById(planId: string): SparrowxPlan {
@@ -324,51 +325,39 @@ export function getPlanById(planId: string): SparrowxPlan {
 }
 
 export function getClientActiveSubscription(tenantId?: string): ClientSubscriptionRecord {
+  const freeTier = SPARROWX_PLANS[0]!;
+  const noSubscriptionFallback: ClientSubscriptionRecord = {
+    tenantId: tenantId ?? "default-tenant",
+    planId: "none",
+    planName: "No Active Subscription (Demo Required)",
+    billingCycle: "monthly",
+    priceUsd: 0,
+    startDate: new Date().toISOString(),
+    nextRenewalDate: "Contact Support for Demo",
+    status: "inactive",
+    paymentMethod: "Pending Activation",
+    receiptNumber: "UNSUBSCRIBED",
+    maxDomains: freeTier.maxDomains,
+    requestQuotaMonthly: 0,
+    verifiedPayment: false,
+  };
+
   if (typeof window === "undefined") {
-    const defaultPlan = SPARROWX_PLANS[1]!;
-    return {
-      tenantId: tenantId ?? "default-tenant",
-      planId: defaultPlan.id,
-      planName: defaultPlan.name,
-      billingCycle: "monthly",
-      priceUsd: defaultPlan.monthlyPrice,
-      startDate: new Date().toISOString(),
-      nextRenewalDate: new Date(Date.now() + 30 * 24 * 3600 * 1000).toLocaleDateString(),
-      status: "active",
-      paymentMethod: "Credit Card / Auto-Pay",
-      receiptNumber: `REC-${new Date().getFullYear()}-SPX882`,
-      maxDomains: defaultPlan.maxDomains,
-      requestQuotaMonthly: defaultPlan.requestQuotaMonthly,
-    };
+    return noSubscriptionFallback;
   }
 
   try {
     const raw = window.localStorage.getItem(ACTIVE_SUBSCRIPTION_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ClientSubscriptionRecord;
-      if (parsed && parsed.planId) return parsed;
+      // Only honor records explicitly marked as verified (never auto-seed fake paid subscriptions)
+      if (parsed && parsed.planId && parsed.verifiedPayment === true) return parsed;
     }
   } catch {
     // fallback
   }
 
-  const defaultPlan = SPARROWX_PLANS[1]!; // Default Startup Shield
-  const initial: ClientSubscriptionRecord = {
-    tenantId: tenantId ?? "default-tenant",
-    planId: defaultPlan.id,
-    planName: defaultPlan.name,
-    billingCycle: "monthly",
-    priceUsd: defaultPlan.monthlyPrice,
-    startDate: new Date().toISOString(),
-    nextRenewalDate: new Date(Date.now() + 30 * 24 * 3600 * 1000).toLocaleDateString(),
-    status: "active",
-    paymentMethod: "Credit Card / Auto-Pay",
-    receiptNumber: `REC-${new Date().getFullYear()}-SPX882`,
-    maxDomains: defaultPlan.maxDomains,
-    requestQuotaMonthly: defaultPlan.requestQuotaMonthly,
-  };
-  saveClientActiveSubscription(initial);
-  return initial;
+  return noSubscriptionFallback;
 }
 
 export function saveClientActiveSubscription(sub: ClientSubscriptionRecord): void {

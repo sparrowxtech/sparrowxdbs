@@ -70,6 +70,21 @@ export const Route = createFileRoute("/api/ai/instances")({
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
 
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "ai");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                error:
+                  "Active SparrowX AI subscription required to deploy instances. Contact us on Discord or WhatsApp for a live demo.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
+
         const { createAiInstance } = await import("@/lib/server/ai-hosting.server");
         let raw: unknown;
         try {
@@ -93,6 +108,20 @@ export const Route = createFileRoute("/api/ai/instances")({
         }
         try {
           const instance = createAiInstance(parsed.data, auth.email, auth.ip);
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          emitServerTelemetry({
+            category: "deploy",
+            severity: "info",
+            service: "SparrowX AI Hosting",
+            title: `AI Instance Deployed · ${instance.name}`,
+            ip: auth.ip,
+            fields: {
+              Instance: instance.id,
+              Plan: instance.planId,
+              Template: instance.templateId,
+              Owner: auth.email,
+            },
+          });
           return Response.json(
             { ok: true, instance },
             { status: 201, headers: { "Cache-Control": "no-store" } },
