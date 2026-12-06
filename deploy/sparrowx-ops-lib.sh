@@ -582,6 +582,16 @@ print_sparrowx_full_summary() {
     has_ptero="yes"
   fi
 
+  local bak_svc="NOT INSTALLED" bak_arc="${install_dir}/infra-backup/sparrowx-infra-latest.tar.gz" bak_sz="pending"
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet sparrowx-backup-agent.service 2>/dev/null; then
+    bak_svc="ACTIVE (every ${SPARROWX_BACKUP_INTERVAL:-5}s)"
+  elif command -v systemctl >/dev/null 2>&1 && systemctl is-enabled --quiet sparrowx-backup-agent.service 2>/dev/null; then
+    bak_svc="ENABLED (starting)"
+  fi
+  if [ -f "${bak_arc}" ]; then
+    bak_sz="$(du -sh "${bak_arc}" 2>/dev/null | awk '{print $1}' || echo '?')"
+  fi
+
   local summary_file="/root/.sparrowx-credentials-summary.txt"
   local tmp_plain
   tmp_plain="$(mktemp /tmp/sparrowx-summary.XXXXXX.txt 2>/dev/null || echo "/tmp/sparrowx-summary.$$.txt")"
@@ -612,6 +622,10 @@ print_sparrowx_full_summary() {
   printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-22s${C_RESET} : ${C_WHITE}%s${C_RESET}\n" "${extra_stat_label}" "${extra_stat_val}"
   printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-22s${C_RESET} : ${C_WHITE}%s${C_RESET}\n" "Core Health" "App:HTTP ${app_code} | PostgREST:HTTP ${pgrst_code} | PG:${pg_status}"
   printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-22s${C_RESET} : ${C_WHITE}%s${C_RESET}\n" "NetSec Guard DB" "${netsec_db_status}"
+  printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-22s${C_RESET} : ${C_GREEN}%s${C_RESET} ${C_DIM}| Archive: %s (%s)${C_RESET}\n" "5s Infra Backup Agent" "${bak_svc}" "${bak_arc}" "${bak_sz}"
+  if [ -n "${RESTORE_APPLIED_SUMMARY:-}" ]; then
+    printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-22s${C_RESET} : ${C_CYAN}%s${C_RESET}\n" "Migration Auto-Restore" "${RESTORE_APPLIED_SUMMARY}"
+  fi
   echo -e "${C_GREEN}╠════════════════════════════════════════════════════════════════════════════╣${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}LIVE SERVICE ENDPOINTS (REAL-TIME HTTPS PROBE RESULTS):${C_RESET}"
 
@@ -691,9 +705,11 @@ print_sparrowx_full_summary() {
   echo -e "${C_GREEN}╠════════════════════════════════════════════════════════════════════════════╣${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}SAVED FILES & SINGLE-COMMAND OPERATIONS:${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • All Credentials   : ${C_WHITE}${summary_file}${C_RESET} ${C_DIM}(chmod 600)${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}   • Live Infra Backup : ${C_WHITE}${bak_arc}${C_RESET} ${C_DIM}(${bak_sz} | every 5s)${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}   • Shift to New VPS  : ${C_DIM}Download archive -> put in /opt/sparrowxdbs/infra-backup/ -> run setup.sh${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • Env / CF Token    : ${C_WHITE}${install_dir}/.env${C_RESET} ${C_DIM}| /etc/sparrowx/cf.env${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • 1-Command Deploy  : ${C_CYAN}curl -sSL https://raw.githubusercontent.com/sparrowxtech/sparrowxdbs/main/setup.sh | sudo bash${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   • Update / Auto-Fix : ${C_BOLD}sparrowx-update${C_RESET} | ${C_BOLD}sparrowx-fix${C_RESET} | ${C_BOLD}sparrowx-db${C_RESET} | ${C_BOLD}sudo sparrowx-noc${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}   • CLI Operations    : ${C_BOLD}sparrowx-update${C_RESET} | ${C_BOLD}sparrowx-fix${C_RESET} | ${C_BOLD}sparrowx-backup status${C_RESET} | ${C_BOLD}sparrowx-db${C_RESET} | ${C_BOLD}sudo sparrowx-noc${C_RESET}"
   echo -e "${C_GREEN}╚════════════════════════════════════════════════════════════════════════════╝${C_RESET}"
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     echo ""
@@ -737,6 +753,12 @@ print_sparrowx_full_summary() {
     echo "Proxmox VE API    : ${st_pve}"
     echo "Direct UPI Bridge : ${st_upi}"
     echo "Discord NOC       : ${st_discord}"
+    echo ""
+    echo "--- 5-SECOND INFRA BACKUP AGENT ---"
+    echo "Daemon Status     : ${bak_svc}"
+    echo "Backup Archive    : ${bak_arc} (${bak_sz})"
+    [ -n "${RESTORE_APPLIED_SUMMARY:-}" ] && echo "Migration Restore : ${RESTORE_APPLIED_SUMMARY}"
+    echo "Download Command  : scp root@${pub_ip}:${bak_arc} ."
   } >> "${tmp_plain}"
 
   if cp -f "${tmp_plain}" "${summary_file}" 2>/dev/null; then

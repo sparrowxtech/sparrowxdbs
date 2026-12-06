@@ -2044,6 +2044,7 @@ if [ -d "/usr/local/bin" ]; then
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/update.sh" /usr/local/bin/sparrowx-update 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/manage-db.sh" /usr/local/bin/sparrowx-db 2>/dev/null || true
+  [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
@@ -3712,6 +3713,17 @@ EOF
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl enable --now sparrowx-autoupdate.timer >/dev/null 2>&1 || true
   log_ok "Systemd auto-update timer verified for ${INSTALL_DIR}"
+fi
+
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+  mkdir -p "${INSTALL_DIR}/infra-backup" 2>/dev/null || true
+  chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null || true
+  if ! systemctl is-active --quiet sparrowx-backup-agent.service 2>/dev/null; then
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" install-daemon >/dev/null 2>&1 || true
+    log_fix "Activated 5-second Continuous Infra Backup Agent (sparrowx-backup-agent.service)"
+  else
+    log_ok "5-second Continuous Infra Backup Agent active (infra-backup/sparrowx-infra-latest.tar.gz)"
+  fi
 fi
 
 # ==============================================================================

@@ -23,8 +23,13 @@ INSTALL_PTERO="ask"
 INTERACTIVE_PTERO="false"
 XDP_SETUP_MODE="auto"
 FORCE_REBUILD="false"
+RESTORE_FROM_ARG="${SPARROWX_RESTORE_FILE:-}"
+MIGRATION_ARCHIVE_ORIGIN=""
+MIGRATION_ARCHIVE_STAGED=""
+RESTORE_APPLIED_SUMMARY=""
 
-for arg in "$@"; do
+while [ "$#" -gt 0 ]; do
+  arg="$1"
   case "${arg}" in
     --auto|-y|--yes) AUTO_MODE="true" ;;
     --ptero|--with-ptero|--pterodactyl) INSTALL_PTERO="yes" ;;
@@ -33,6 +38,13 @@ for arg in "$@"; do
     --ddos|--xdp) XDP_SETUP_MODE="auto" ;;
     --no-xdp) XDP_SETUP_MODE="off" ;;
     --rebuild) FORCE_REBUILD="true" ;;
+    --restore-from)
+      shift || true
+      RESTORE_FROM_ARG="${1:-}"
+      ;;
+    --restore-from=*)
+      RESTORE_FROM_ARG="${arg#--restore-from=}"
+      ;;
     --help|-h)
       cat <<'HELP'
 SparrowX Blueprint Installer & Pterodactyl Port-Flow Manager (setup.sh)
@@ -41,18 +53,20 @@ Usage:
   ./setup.sh [options]
 
 Options:
-  --ptero             Install or heal Pterodactyl Game Panel (game.<domain>)
-  --interactive-ptero Launch upstream interactive pterodactyl-installer prompts
-  --no-ptero          Skip automatic Pterodactyl installation
-  --ddos, --xdp       Ensure L3/L4 XDP/eBPF DDoS kernel protection is compiled & attached
-  --no-xdp            Skip XDP/eBPF attach (still applies sysctl, UFW & Fail2Ban)
-  --rebuild           Force container image rebuild even if stack already passes ping audit
-  --auto, -y          Non-interactive mode (accept saved .env / smart defaults)
-  --help, -h          Show this help screen
+  --ptero                 Install or heal Pterodactyl Game Panel (game.<domain>)
+  --interactive-ptero     Launch upstream interactive pterodactyl-installer prompts
+  --no-ptero              Skip automatic Pterodactyl installation
+  --ddos, --xdp           Ensure L3/L4 XDP/eBPF DDoS kernel protection is compiled & attached
+  --no-xdp                Skip XDP/eBPF attach (still applies sysctl, UFW & Fail2Ban)
+  --rebuild               Force container image rebuild even if stack already passes ping audit
+  --restore-from <file>   Explicitly restore users, DBs, files & secrets from a backup .tar.gz
+  --auto, -y              Non-interactive mode (accept saved .env / smart defaults)
+  --help, -h              Show this help screen
 HELP
       exit 0
       ;;
   esac
+  shift || true
 done
 
 # Terminal Colors
@@ -2327,6 +2341,74 @@ else
 fi
 
 # ==============================================================================
+# AUTO-DISCOVER INFRA BACKUP ARCHIVE FOR ZERO-DATA-LOSS VPS MIGRATION
+# ==============================================================================
+# Runs BEFORE Step 2 & Step 3 so an uploaded archive inside /opt/sparrowxdbs/infra-backup/
+# (or /root/infra-backup/, /root/, ./infra-backup/, /tmp/) is safely staged BEFORE git clone!
+_IS_FRESH_VPS="yes"
+if [ -f "${INSTALL_DIR}/data/.db_initialized" ]; then
+  _IS_FRESH_VPS="no"
+elif command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
+  _IS_FRESH_VPS="no"
+fi
+
+if [ -n "${RESTORE_FROM_ARG}" ] || [ "${_IS_FRESH_VPS}" = "yes" ]; then
+  _found_bak=""
+  _check_bak_file() {
+    local cand="$1"
+    [ -f "${cand}" ] && [ -s "${cand}" ] || return 1
+    tar -tzf "${cand}" 2>/dev/null | grep -Eq '^(./)?MANIFEST\.json$'
+  }
+  if [ -n "${RESTORE_FROM_ARG}" ] && _check_bak_file "${RESTORE_FROM_ARG}"; then
+    _found_bak="$(readlink -f "${RESTORE_FROM_ARG}" 2>/dev/null || echo "${RESTORE_FROM_ARG}")"
+  else
+    for _bdir in "${INSTALL_DIR}/infra-backup" "$(pwd)/infra-backup" "/opt/sparrowxdbs/infra-backup" "/opt/sparrowx/infra-backup" "/root/infra-backup" "/root" "/var/backups/sparrowx-mirror" "/tmp"; do
+      [ -d "${_bdir}" ] || continue
+      for _bf in "${_bdir}/sparrowx-infra-latest.tar.gz" "${_bdir}/latest.tar.gz"; do
+        if _check_bak_file "${_bf}"; then
+          _found_bak="$(readlink -f "${_bf}" 2>/dev/null || echo "${_bf}")"
+          break 2
+        fi
+      done
+      while IFS= read -r _bf; do
+        [ -n "${_bf}" ] || continue
+        if _check_bak_file "${_bf}"; then
+          _found_bak="$(readlink -f "${_bf}" 2>/dev/null || echo "${_bf}")"
+          break 2
+        fi
+      done < <(ls -1t "${_bdir}"/sparrowx-infra-*.tar.gz "${_bdir}"/sparrowx-mirror-*.tar.gz 2>/dev/null || true)
+    done
+  fi
+
+  if [ -n "${_found_bak}" ]; then
+    MIGRATION_ARCHIVE_ORIGIN="${_found_bak}"
+    MIGRATION_ARCHIVE_STAGED="/tmp/sparrowx-restore-upload.tar.gz"
+    cp -f "${_found_bak}" "${MIGRATION_ARCHIVE_STAGED}"
+    chmod 600 "${MIGRATION_ARCHIVE_STAGED}" 2>/dev/null || true
+    _peek_dir="/tmp/sparrowx-restore-prepeek"
+    rm -rf "${_peek_dir}" 2>/dev/null || true
+    mkdir -p "${_peek_dir}"
+    tar -xzf "${MIGRATION_ARCHIVE_STAGED}" -C "${_peek_dir}" MANIFEST.json ./MANIFEST.json env/repo.env ./env/repo.env env/etc-sparrowx ./env/etc-sparrowx 2>/dev/null || true
+    _bak_sz="$(du -sh "${MIGRATION_ARCHIVE_STAGED}" 2>/dev/null | awk '{print $1}' || echo '?')"
+    _bak_dom="$(grep -oE '"source_domain"[[:space:]]*:[[:space:]]*"[^"]+"' "${_peek_dir}/MANIFEST.json" 2>/dev/null | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' || true)"
+    _bak_users="$(grep -oE '"users_count"[[:space:]]*:[[:space:]]*[0-9]+' "${_peek_dir}/MANIFEST.json" 2>/dev/null | head -n1 | awk -F: '{print $2}' | tr -d ' ' || true)"
+    _bak_dbs="$(grep -oE '"databases_count"[[:space:]]*:[[:space:]]*[0-9]+' "${_peek_dir}/MANIFEST.json" 2>/dev/null | head -n1 | awk -F: '{print $2}' | tr -d ' ' || true)"
+    echo ""
+    echo -e "  ${C_GREEN}╔════════════════════════════════════════════════════════════════════╗${C_RESET}"
+    echo -e "  ${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}📦 MIGRATION BACKUP DETECTED — AUTO-RESTORE ARMED (ZERO DATA LOSS)${C_RESET}"
+    echo -e "  ${C_GREEN}╠════════════════════════════════════════════════════════════════════╣${C_RESET}"
+    echo -e "  ${C_GREEN}║${C_RESET}  Archive : ${C_WHITE}${MIGRATION_ARCHIVE_ORIGIN}${C_RESET} (${_bak_sz})"
+    [ -n "${_bak_dom}" ] && echo -e "  ${C_GREEN}║${C_RESET}  Domain  : ${C_CYAN}${_bak_dom}${C_RESET} | Users: ${C_GREEN}${_bak_users:-all}${C_RESET} | DBs: ${C_GREEN}${_bak_dbs:-all}${C_RESET}"
+    echo -e "  ${C_GREEN}║${C_RESET}  Action  : ${C_DIM}Restoring secrets, CF token, SSL, Postgres users/DBs, NetSec & files${C_RESET}"
+    echo -e "  ${C_GREEN}╚════════════════════════════════════════════════════════════════════╝${C_RESET}"
+    # Pre-load backed-up .env so Step 2 wizard auto-defaults to exact domain/secrets (IP still uses NEW VPS DETECTED_IP!)
+    [ -f "${_peek_dir}/env/etc-sparrowx/app.env" ] && source "${_peek_dir}/env/etc-sparrowx/app.env" 2>/dev/null || true
+    [ -f "${_peek_dir}/env/repo.env" ] && source "${_peek_dir}/env/repo.env" 2>/dev/null || true
+    export MIGRATION_ARCHIVE_ORIGIN MIGRATION_ARCHIVE_STAGED
+  fi
+fi
+
+# ==============================================================================
 # STEP 2: INTERACTIVE SPARROWX + PTERODACTYL BLUEPRINT WIZARD
 # ==============================================================================
 step_banner 2 10 "Interactive Multi-Domain & Pterodactyl Panel Wizard"
@@ -2487,7 +2569,7 @@ if [ ! -e "/opt/sparrowx" ] && [ "${INSTALL_DIR}" != "/opt/sparrowx" ]; then
   ln -sfn "${INSTALL_DIR}" /opt/sparrowx 2>/dev/null || true
 fi
 
-mkdir -p ./ovh/dns ./ovh/ssl ./ovh/certbot-www/.well-known/acme-challenge ./data/storage ./data/users ./data/backups ./backups ./deploy/xdp ./public/xdp
+mkdir -p ./ovh/dns ./ovh/ssl ./ovh/certbot-www/.well-known/acme-challenge ./data/storage ./data/users ./data/backups ./backups ./infra-backup ./deploy/xdp ./public/xdp
 chmod +x ./setup.sh ./update.sh ./fix.sh ./manage-db.sh ./ovh/*.sh ./deploy/*.sh ./deploy/xdp/*.sh ./init-scripts/*.sh ./public/*.sh ./public/xdp/*.sh 2>/dev/null || true
 
 # Source full shared ops library (live heartbeat runner, smart IPv4, interactive Cloudflare DNS sync, full summary)
@@ -2497,7 +2579,19 @@ if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
   source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh"
 fi
 
-# Prompt for Cloudflare API token (if not saved) & auto-sync all DNS records BEFORE SSL issuance!
+# If a migration backup archive was detected on this new VPS, pre-restore .env, /etc/sparrowx (CF token!), SSL & files BEFORE DNS/SSL!
+if [ -n "${MIGRATION_ARCHIVE_STAGED:-}" ] && [ -f "${MIGRATION_ARCHIVE_STAGED}" ] && [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+  _NEW_VPS_IP="${SPARROWX_PUBLIC_IP}"
+  run_live_step "Pre-restoring secrets, Cloudflare token, SSL & NetSec config from backup" \
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" restore-pre "${MIGRATION_ARCHIVE_STAGED}" "${INSTALL_DIR}" "${_NEW_VPS_IP}" || \
+    log_warn "Backup pre-restore reported a non-fatal warning; continuing setup..."
+  [ -f "/etc/sparrowx/app.env" ] && source "/etc/sparrowx/app.env" 2>/dev/null || true
+  [ -f "${INSTALL_DIR}/.env" ] && source "${INSTALL_DIR}/.env" 2>/dev/null || true
+  SPARROWX_PUBLIC_IP="${_NEW_VPS_IP}"
+  export SPARROWX_PUBLIC_IP
+fi
+
+# Prompt for Cloudflare API token (if not saved/restored) & auto-sync all DNS records BEFORE SSL issuance!
 if declare -F prompt_and_sync_cloudflare_dns >/dev/null 2>&1; then
   prompt_and_sync_cloudflare_dns || true
 fi
@@ -2993,6 +3087,19 @@ if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
       log_ok "Synchronized PostgreSQL 16 role password, ovh/schema.sql & PostgREST cleanly."
     fi
 
+    # Post-deploy Migration Restore: import ALL PostgreSQL users/accounts/DBs, appdata volume & MariaDB/Pterodactyl from backup!
+    if [ -n "${MIGRATION_ARCHIVE_STAGED:-}" ] && [ -d "/tmp/sparrowx-restore-staged" ] && [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+      if run_live_step "Restoring ALL PostgreSQL users, accounts, databases, vault & Pterodactyl from migration backup" \
+        bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" restore-post "/tmp/sparrowx-restore-staged" "${INSTALL_DIR}"; then
+        RESTORE_APPLIED_SUMMARY="Restored from $(basename "${MIGRATION_ARCHIVE_ORIGIN:-backup}")"
+        export RESTORE_APPLIED_SUMMARY
+        log_ok "Migration data restore completed — all users, accounts, DBs & files live on this VPS!"
+      else
+        log_warn "Migration post-restore reported warnings — check /var/log/sparrowx-backup-agent.log"
+      fi
+      rm -rf "/tmp/sparrowx-restore-upload.tar.gz" "/tmp/sparrowx-restore-prepeek" 2>/dev/null || true
+    fi
+
     # Pre-create persistent runtime data directories (Shield Edge WAF policies, File Vault storage, DB backups)
     mkdir -p "${INSTALL_DIR}/data/storage" "${INSTALL_DIR}/backups" 2>/dev/null || true
     chmod 755 "${INSTALL_DIR}/data" "${INSTALL_DIR}/data/storage" 2>/dev/null || true
@@ -3094,8 +3201,16 @@ ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-fix 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
 [ -f "${INSTALL_DIR}/verification.sh" ] && ln -sf "${INSTALL_DIR}/verification.sh" /usr/local/bin/sparrowx-verify 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/deploy/watchdog.sh" /usr/local/bin/sparrowx-heal 2>/dev/null || true
+[ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+  run_live_step "Binding 5-second Continuous Infra Backup Agent (sparrowx-backup-agent.service)" \
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" install-daemon || \
+    log_warn "Backup agent daemon setup reported a non-fatal warning"
+  run_live_step "Capturing initial infra backup archive (infra-backup/sparrowx-infra-latest.tar.gz)" \
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" now || true
+fi
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
   sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true
   chmod 755 "${INSTALL_DIR}/deploy/sparrowx-noc.py" 2>/dev/null || true

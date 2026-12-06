@@ -196,3 +196,12 @@ if systemctl is-enabled --quiet sparrowx-noc-alerts.service 2>/dev/null; then
     systemctl restart sparrowx-noc-alerts.service >/dev/null 2>&1 || true
   fi
 fi
+
+# 11. 5-Second Continuous Infra Backup Agent keepalive
+if systemctl is-enabled --quiet sparrowx-backup-agent.service 2>/dev/null; then
+  if ! systemctl is-active --quiet sparrowx-backup-agent.service 2>/dev/null; then
+    log_wd "HEAL: Restarting sparrowx-backup-agent.service (5-second infra backup daemon)..."
+    [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null || true
+    systemctl restart sparrowx-backup-agent.service >/dev/null 2>&1 || true
+  fi
+fi

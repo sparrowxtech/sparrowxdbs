@@ -1735,6 +1735,7 @@ if [ -d "/usr/local/bin" ]; then
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-fix 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
   [ -f "${INSTALL_DIR}/mirror.sh" ] && ln -sf "${INSTALL_DIR}/mirror.sh" /usr/local/bin/sparrowx-mirror 2>/dev/null || true
+  [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ] && chmod +x "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" /usr/local/bin/sparrowx-eggs 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
@@ -2933,7 +2934,15 @@ EOF
   fi
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl enable --now sparrowx-autoupdate.timer >/dev/null 2>&1 || true
-  log_ok "Auto-upgrade timer active; CLIs linked (sparrowx-update, sparrowx-fix, sparrowx-db)"
+  log_ok "Auto-upgrade timer active; CLIs linked (sparrowx-update, sparrowx-fix, sparrowx-db, sparrowx-backup)"
+fi
+
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+  mkdir -p "${INSTALL_DIR}/infra-backup" 2>/dev/null || true
+  chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null || true
+  run_live_step "Binding 5-second Continuous Infra Backup Agent (sparrowx-backup-agent.service)" \
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" install-daemon || \
+    log_warn "Backup agent daemon refresh reported a non-fatal warning"
 fi
 
 # ==============================================================================
@@ -3376,6 +3385,11 @@ elif [ ! -s "${NETSEC_DIR}/.env" ] || { ! grep -qE '^DATABASE_URL=.+' "${NETSEC_
   NETSEC_STATUS="NEEDS DB CONFIG (${NETSEC_DIR}/.env)"
 else
   NETSEC_STATUS="CHECK (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
+fi
+
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
+  run_live_step "Refreshing live infra backup archive (infra-backup/sparrowx-infra-latest.tar.gz)" \
+    bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" now || true
 fi
 
 if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then

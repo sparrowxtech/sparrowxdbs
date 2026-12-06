@@ -34,6 +34,8 @@ dist-ssr
 # Local persistent data directory (root only; allow public/data/ bundled catalogs)
 /data/
 backups/
+/infra-backup/*
+!/infra-backup/README.md
 *.tar.gz
 *.tar.zst
 *.enc
