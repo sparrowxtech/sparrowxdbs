@@ -1,306 +1,806 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
-  Cpu,
-  Database,
-  FileUp,
-  KeyRound,
-  Lock,
-  Shield,
-  Sparkles,
+  Globe,
+  HeartHandshake,
+  Scale,
+  ShieldCheck,
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxAmbientBackdrop } from "@/components/landing/SparrowxAmbientBackdrop";
+import {
+  DotMatrixSparrowBackdrop,
+  DotMatrixWash,
+  HalftoneHorizonArc,
+} from "@/components/landing/DotMatrixArt";
+import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 
+const STORY_CHAPTERS = [
+  {
+    id: "origin",
+    label: "3:14 AM Origin",
+    ambient: "hero",
+    dotClass: "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.85)]",
+  },
+  {
+    id: "frustration",
+    label: "The Frustration",
+    ambient: "chapter-isolation",
+    dotClass: "bg-violet-400 shadow-[0_0_10px_rgba(167,139,250,0.85)]",
+  },
+  {
+    id: "hard-lessons",
+    label: "Hard Lessons",
+    ambient: "story",
+    dotClass: "bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.85)]",
+  },
+  {
+    id: "why-sparrowx",
+    label: "Why SparrowX",
+    ambient: "chapter-deploy",
+    dotClass: "bg-[#5B87FF] shadow-[0_0_10px_rgba(91,135,255,0.9)]",
+  },
+  {
+    id: "promises",
+    label: "Four Promises",
+    ambient: "chapter-security",
+    dotClass: "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.85)]",
+  },
+  {
+    id: "beginning",
+    label: "Only the Beginning",
+    ambient: "hero",
+    dotClass: "bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.9)]",
+  },
+] as const;
+
+const PROMISES = [
+  {
+    title: "Radical Honesty Over Marketing Hype",
+    heart: "🤍",
+    icon: Scale,
+    accentText: "text-[#FDE68A]",
+    accentBorder: "hover:border-amber-400/40",
+    spotColor: "rgba(245, 158, 11, 0.14)",
+    body: "If a plan uses fair-share vCPUs, we tell you. If a plan gives you 1:1 pinned dedicated cores, we guarantee it. If bandwidth has a monthly limit, we state it upfront with soft throttling—never surprise overage bills that drain your account overnight.",
+  },
+  {
+    title: "Strategic Footprint Across India, Singapore & Sydney",
+    heart: "💙",
+    icon: Globe,
+    accentText: "text-[#93B4FF]",
+    accentBorder: "hover:border-[#5B87FF]/45",
+    spotColor: "rgba(91, 135, 255, 0.16)",
+    body: "Whether your users need ultra-low-latency domestic routing in India, a central Southeast Asian hub in Singapore, or fast Oceania connectivity in Sydney, we place your workloads close to the people who actually use them.",
+  },
+  {
+    title: "Security Baked Into the Network",
+    heart: "❤️‍🔥",
+    icon: ShieldCheck,
+    accentText: "text-emerald-300",
+    accentBorder: "hover:border-emerald-400/40",
+    spotColor: "rgba(16, 185, 129, 0.15)",
+    body: "We live and breathe cybersecurity. Your servers aren’t just thrown onto the open internet and left to fend for themselves; we engineer our network layers to shield your workloads from common attacks before they ever reach your application.",
+  },
+  {
+    title: "Support From Humans Who Actually Care",
+    heart: "❤️",
+    icon: HeartHandshake,
+    accentText: "text-rose-300",
+    accentBorder: "hover:border-rose-400/45",
+    spotColor: "rgba(244, 63, 94, 0.16)",
+    body: "When you message SparrowX, you aren’t talking to a script. You are talking to the people who built the network—people who know what it feels like to stay up all night making a project work, and who treat your uptime like our own reputation depends on it. Because it does.",
+  },
+] as const;
+
 export function SparrowxStoryPage() {
+  const [activeChapter, setActiveChapter] = useState<string>("origin");
+  const [ambientChapter, setAmbientChapter] = useState<string>("hero");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
+  const scrollProgressRef = useRef<HTMLDivElement | null>(null);
+
+  // Subtle pointer-reactive glow matching SparrowxMasterLanding
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = heroRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    el.style.setProperty("--hx", `${x.toFixed(1)}%`);
+    el.style.setProperty("--hy", `${y.toFixed(1)}%`);
+  };
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${(e.clientX - rect.left).toFixed(0)}px`);
+    el.style.setProperty("--my", `${(e.clientY - rect.top).toFixed(0)}px`);
+  };
+
+  // Active chapter tracker synced with SparrowxAmbientBackdrop
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const match = STORY_CHAPTERS.find((c) => c.id === entry.target.id);
+            if (match) {
+              setActiveChapter(match.id);
+              setAmbientChapter(match.ambient);
+            }
+          }
+        }
+      },
+      { rootMargin: "-28% 0px -54% 0px" },
+    );
+
+    STORY_CHAPTERS.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  // Progressive fallback for browsers without CSS Scroll-Driven Animations
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hasCssSupports =
+      typeof CSS !== "undefined" && typeof CSS.supports === "function";
+
+    const supportsScrollTimeline =
+      hasCssSupports && CSS.supports("animation-timeline", "scroll()");
+    let cleanupScrollProgress: (() => void) | undefined;
+
+    if (!supportsScrollTimeline && !reduced && scrollProgressRef.current) {
+      const bar = scrollProgressRef.current;
+      const updateBar = () => {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = scrollable > 0 ? Math.max(0, Math.min(1, window.scrollY / scrollable)) : 0;
+        bar.style.transform = `scaleX(${pct.toFixed(4)})`;
+      };
+      updateBar();
+      window.addEventListener("scroll", updateBar, { passive: true });
+      cleanupScrollProgress = () => window.removeEventListener("scroll", updateBar);
+    }
+
+    const supportsViewTimeline =
+      hasCssSupports &&
+      CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
+    let cleanupRevealObserver: (() => void) | undefined;
+    const root = rootRef.current;
+
+    if (root) {
+      const nodes = Array.from(
+        root.querySelectorAll<HTMLElement>(".spx-scroll-reveal, .spx-scroll-reveal-visual"),
+      );
+      if (reduced || supportsViewTimeline || typeof IntersectionObserver === "undefined") {
+        nodes.forEach((el) => {
+          el.classList.remove("spx-io-pending");
+          el.classList.remove("spx-io-visible");
+        });
+      } else {
+        const revealObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.remove("spx-io-pending");
+                entry.target.classList.add("spx-io-visible");
+                revealObserver.unobserve(entry.target);
+              }
+            }
+          },
+          { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+        );
+        nodes.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.92) {
+            el.classList.add("spx-io-pending");
+            revealObserver.observe(el);
+          }
+        });
+        cleanupRevealObserver = () => revealObserver.disconnect();
+      }
+    }
+
+    return () => {
+      cleanupScrollProgress?.();
+      cleanupRevealObserver?.();
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#070A12] text-[#F3F4F6] font-sans antialiased selection:bg-sky-500 selection:text-black flex flex-col">
-      {/* Sticky Header */}
-      <header className="border-b border-sky-500/15 bg-[#0B1020]/95 px-4 sm:px-6 py-3.5 sticky top-0 z-40 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <a href={buildMasterHref("/")} className="flex items-center gap-2.5 shrink-0">
-            <div className="size-9 rounded-lg overflow-hidden border border-sky-400/30 bg-[#060B18] shrink-0 drop-shadow-[0_4px_12px_rgba(56,189,248,0.25)]">
-              <img
-                src="/logos/sparrowx-network.jpg"
-                alt="SparrowX"
-                className="size-full object-cover scale-110"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm sm:text-base tracking-tight text-white">
-                SPARROWX
-              </span>
-            </div>
+    <div
+      ref={rootRef}
+      data-spx-motion="active"
+      className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+    >
+      {/* Matching Master Landing Sovereign Ambient Canvas Backdrop */}
+      <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
+
+      {/* Minimal Architectural Top Navbar (Matches SparrowxMasterLanding) */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/85 backdrop-blur-md">
+        <div
+          ref={scrollProgressRef}
+          aria-hidden="true"
+          className="spx-scroll-progress-bar"
+        />
+        <div className="max-w-[1280px] mx-auto min-h-14 py-2 px-4 sm:px-6 flex items-center justify-between gap-4 border-x border-white/[0.08]">
+          <a href={buildMasterHref("/")} className="flex items-center gap-2.5 shrink-0 group">
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX Technologies Logo"
+              width={28}
+              height={28}
+              fetchPriority="high"
+              decoding="async"
+              className="size-7 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="font-display font-bold text-xs tracking-[0.14em] text-white uppercase">
+              SPARROWX
+            </span>
           </a>
 
           <nav
             aria-label="Story sections"
-            className="hidden lg:flex items-center gap-5 text-xs font-mono text-[#A3B1C6]"
+            className="hidden lg:flex items-center gap-6 text-xs text-zinc-400"
           >
-            <a href="#origin" className="hover:text-white transition-colors">
-              Why We Started
-            </a>
-            <a href="#security" className="hover:text-white transition-colors">
-              Security
-            </a>
-            <a href="#files" className="hover:text-white transition-colors">
-              Private File Sharing
-            </a>
-            <a href="#database" className="hover:text-white transition-colors">
-              Low-Cost DB &amp; Cloud
-            </a>
-            <a href="#pledge" className="hover:text-white transition-colors">
-              Our Pledge
-            </a>
+            {STORY_CHAPTERS.map((chapter) => (
+              <a
+                key={chapter.id}
+                href={`#${chapter.id}`}
+                onClick={() => {
+                  setActiveChapter(chapter.id);
+                  setAmbientChapter(chapter.ambient);
+                }}
+                className={`py-1 transition-colors ${
+                  activeChapter === chapter.id
+                    ? "text-white font-medium"
+                    : "hover:text-white"
+                }`}
+              >
+                {chapter.label}
+              </a>
+            ))}
           </nav>
 
           <a
             href={buildMasterHref("/")}
-            className="px-3.5 py-1.5 rounded bg-[#111A30] border border-sky-500/25 hover:border-sky-400 text-xs font-mono text-white transition-all inline-flex items-center gap-1.5 shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 min-h-[2.125rem] rounded-md border border-white/[0.14] bg-[#0B0D14] hover:bg-[#131723] hover:border-white/[0.24] text-xs font-medium text-zinc-100 transition-colors shrink-0"
           >
-            <ArrowLeft className="size-3.5 text-sky-400" />
+            <ArrowLeft className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
             <span>Back to Home</span>
           </a>
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* Hero & Emotional Origin Story */}
+      <main className="flex-1 relative z-10">
+        {/* =================================================================
+            HERO: 3:14 AM — WARM AMBER + SAPPHIRE OBSIDIAN PORTAL
+           ================================================================= */}
         <section
+          ref={heroRef}
           id="origin"
-          className="scroll-mt-24 px-4 sm:px-6 pt-14 pb-12 border-b border-sky-500/15 bg-gradient-to-b from-[#0B1122] to-[#070A12]"
+          onPointerMove={handleHeroPointerMove}
+          className="scroll-mt-14 relative bg-[#06070A]/80 border-b border-white/[0.08] overflow-hidden"
         >
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div className="space-y-4">
-              <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-[1.12]">
-                Why We Started SparrowX: Cloud Infrastructure Built with Heart, Not Billing Traps
+          {/* Warm Pointer-Reactive Ambient Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-85 transition-opacity duration-300"
+            style={{
+              background:
+                "radial-gradient(640px circle at var(--hx, 50%) var(--hy, 32%), rgba(245, 158, 11, 0.12), rgba(91, 135, 255, 0.08) 44%, transparent 72%)",
+            }}
+          />
+
+          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-16 sm:pt-24 pb-24 sm:pb-28 px-4 sm:px-8">
+            {/* Warm Sunrise-Amber + Sapphire Breathing Aura */}
+            <div
+              aria-hidden="true"
+              className="spx-warm-aura pointer-events-none absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 w-[min(780px,92vw)] h-[360px] rounded-full blur-[90px]"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, rgba(245, 158, 11, 0.16) 0%, rgba(91, 135, 255, 0.18) 46%, transparent 74%)",
+              }}
+            />
+
+            {/* Master Landing Dot-Matrix Sparrow Silhouette */}
+            <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-10 sm:top-14 mx-auto w-full max-w-[680px] h-[340px] opacity-85 pointer-events-none" />
+
+            {/* Editorial Headline & Opening 3:14 AM Narrative */}
+            <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-[#0A0D16]/90 px-4 py-1.5 text-xs font-mono text-zinc-300 backdrop-blur-md">
+                <span className="text-[#FDE68A] font-semibold">03:14 AM</span>
+                <span className="text-zinc-600" aria-hidden="true">·</span>
+                <span>India · Singapore · Sydney</span>
+                <span className="text-zinc-600" aria-hidden="true">·</span>
+                <span className="text-rose-300">Built with Heart ❤️</span>
+              </div>
+
+              <h1
+                className="font-display font-bold tracking-[-0.035em] leading-[1.06] text-balance"
+                style={{ fontSize: "clamp(2.15rem, 1.4rem + 3.1vw, 4.25rem)" }}
+              >
+                <span className="block text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.65)]">
+                  Our Story: Built in the Dark,
+                </span>
+                <span className="block bg-gradient-to-r from-[#FDE68A] via-[#A5C0FF] to-[#5B87FF] bg-clip-text text-transparent">
+                  Made for Builders Like You ❤️
+                </span>
               </h1>
-              <p className="text-base sm:text-lg text-sky-300/90 font-medium leading-relaxed">
-                Every big cloud platform started small—until spreadsheets, investors, and artificial paywalls forgot the builders who keep the internet alive.
-              </p>
             </div>
 
-            <div className="rounded-xl border border-sky-500/25 bg-[#0D1526] p-6 sm:p-10 space-y-5 text-sm sm:text-base text-[#C2CEE0] leading-relaxed shadow-2xl">
-              <p>
-                SparrowX wasn&apos;t born inside a boardroom chasing enterprise contracts. It started at 2:00 AM after watching another independent launch—months of passion, weekend commits, and stubborn belief—get buried under the weight of modern cloud complexity. Just to put a small app online safely, we were forced through twenty confusing dashboards, handed an unpredictable bandwidth meter, and told that basic protection against getting knocked offline cost hundreds or thousands of dollars a month.
-              </p>
-              <p>
-                What hurt even more was watching how ordinary developer trust was treated as a monetization funnel. Want to generate a clean high-entropy key? A website demanded an email newsletter sign-up. Want to hand a teammate a 50 MB build archive or an environment config? You had to create an account, accept tracking cookies, and leave a plain copy sitting on someone else&apos;s storage bucket indefinitely. Want a real PostgreSQL database for a side project that might earn fifty dollars in its first year? Prepare for a surprise month-end egress tax that costs more than the server itself.
-              </p>
-              <p>
-                We asked ourselves a simple, human question: <span className="text-white font-semibold">what if cloud tools still respected the person on the other side of the screen?</span> SparrowX is our promise in code. Small, direct, fiercely independent infrastructure—where security is a right, private file sharing leaves zero trace, and databases stay affordable enough for a student, a solo founder, or a bootstrap team building out of sheer grit.
-              </p>
+            {/* 3:14 AM Opening Glass Card */}
+            <div
+              onPointerMove={handleCardPointerMove}
+              style={{ "--spot-color": "rgba(245, 158, 11, 0.12)" } as React.CSSProperties}
+              className="spx-reactive-card relative z-10 mt-10 sm:mt-12 max-w-3xl mx-auto rounded-2xl border border-white/[0.1] bg-[#080A11]/92 backdrop-blur-md p-6 sm:p-10 shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
+            >
+              <div className="max-w-[65ch] mx-auto space-y-5 text-base sm:text-[1.0625rem] leading-[1.75] text-zinc-300 text-pretty break-words">
+                <p className="text-zinc-100 font-medium">
+                  It was 3:14 AM. The room was dead quiet except for the steady hum of cooling fans and the glow of a terminal screen reflecting off tired eyes.
+                </p>
+                <p>
+                  Outside, everyone else was asleep. Inside, another configuration had just failed, another packet route was dropping under load, and there was no multi-million-dollar engineering team to call for backup. No venture capital cushion. No corporate safety net. Just one stubborn belief:{" "}
+                  <strong className="text-white font-semibold">
+                    reliable, secure infrastructure shouldn&apos;t belong only to people with massive budgets.
+                  </strong>
+                </p>
+                <p className="text-zinc-100">
+                  That night—and a hundred nights just like it—is where{" "}
+                  <strong className="text-[#FDE68A] font-semibold">SparrowX</strong> was born. 🖤
+                </p>
+              </div>
             </div>
+
+            {/* Matching Master Landing Warm-Sapphire Halftone Horizon */}
+            <HalftoneHorizonArc
+              warm
+              className="absolute inset-x-0 bottom-0 h-[135px] sm:h-[185px] pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2px] bg-gradient-to-r from-transparent via-amber-300/75 via-50% to-transparent shadow-[0_0_24px_rgba(91,135,255,0.85)]"
+            />
           </div>
         </section>
 
-        {/* Deep Dive Sections */}
-        <section className="px-4 sm:px-6 py-14 space-y-10 max-w-4xl mx-auto">
-          {/* Pillar 1: Security */}
-          <article
-            id="security"
-            className="scroll-mt-24 rounded-xl border border-orange-500/25 bg-[#0B101D] p-6 sm:p-9 space-y-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-orange-400 uppercase tracking-wider font-bold">
-                <Shield className="size-4" />
-                <span>Pillar 01 · Security Without Ransom</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href="https://sec.sparrowx.net"
-                  className="text-xs font-mono text-orange-300 hover:text-white inline-flex items-center gap-1 border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 rounded transition-colors"
-                >
-                  <span>sec.sparrowx.net</span>
-                  <ArrowUpRight className="size-3" />
-                </a>
-                <a
-                  href="https://password.sparrowx.net"
-                  className="text-xs font-mono text-amber-300 hover:text-white inline-flex items-center gap-1 border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 rounded transition-colors"
-                >
-                  <span>password.sparrowx.net</span>
-                  <ArrowUpRight className="size-3" />
-                </a>
-              </div>
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Security as a Basic Right—Not an Enterprise Upsell
-            </h2>
-
-            <div className="space-y-4 text-sm sm:text-base text-[#B8C5D9] leading-relaxed">
-              <p>
-                Nothing is more demoralizing than finally shipping your product to the world, only for an automated botnet or credential stuffing wave to bring it down while legacy security vendors gate real protection behind &ldquo;Contact Sales&rdquo; calls. Small teams shouldn&apos;t have to choose between staying exposed or paying a corporate ransom just to keep their origin IP hidden.
-              </p>
-              <p>
-                That is why we built <strong className="text-white">SparrowX Shield (<span className="font-mono text-orange-300">sec.sparrowx.net</span>)</strong>—real-time Layer-7 WAF filtering, origin IP cloaking, and an instant live threat radar designed for everyday builders. You can audit a domain&apos;s exposed origin records in seconds without a credit card, deploy edge scrubbing with transparent flat rates, and sleep knowing a midnight traffic spike won&apos;t wreck your server or your wallet.
-              </p>
-              <p>
-                And because real security starts before code ever hits production, <strong className="text-white">SparrowX Keys (<span className="font-mono text-amber-300">password.sparrowx.net</span>)</strong> gives anyone instant access to kernel-seeded WebCrypto CSPRNG passwords, Diceware passphrases, and API secrets—100% offline inside your browser&apos;s volatile heap. No accounts, no analytics scripts, and zero server round-trips: close the tab, and even we never know a key existed.
-              </p>
-            </div>
-          </article>
-
-          {/* Pillar 2: Private File Sharing */}
-          <article
-            id="files"
-            className="scroll-mt-24 rounded-xl border border-emerald-500/25 bg-[#0B101D] p-6 sm:p-9 space-y-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400 uppercase tracking-wider font-bold">
-                <FileUp className="size-4" />
-                <span>Pillar 02 · Zero-Knowledge File Sharing</span>
-              </div>
-              <a
-                href="https://file.sparrowx.net"
-                className="text-xs font-mono text-emerald-300 hover:text-white inline-flex items-center gap-1 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 rounded transition-colors"
+        {/* =================================================================
+            ARCHITECTURAL STICKY LEFT-RAIL STORY CHAPTERS
+           ================================================================= */}
+        <section
+          aria-label="SparrowX Story Chapters"
+          className="border-b border-white/[0.08] bg-[#06070A]/88"
+        >
+          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] grid grid-cols-1 lg:grid-cols-[220px_1fr]">
+            {/* Sticky Left Chapter Rail (Matches SparrowxMasterLanding) */}
+            <aside className="hidden lg:block border-r border-white/[0.08] bg-[#06070A]/75">
+              <nav
+                aria-label="Story Chapters"
+                className="sticky top-24 px-5 py-8 space-y-1.5"
               >
-                <span>file.sparrowx.net</span>
-                <ArrowUpRight className="size-3" />
-              </a>
+                <div className="pb-2 mb-2 border-b border-white/[0.07] font-mono text-[0.6875rem] tracking-wider text-zinc-500 uppercase">
+                  Chapters ❤️
+                </div>
+                {STORY_CHAPTERS.map((chapter) => {
+                  const isActive = activeChapter === chapter.id;
+                  return (
+                    <a
+                      key={chapter.id}
+                      href={`#${chapter.id}`}
+                      onClick={() => {
+                        setActiveChapter(chapter.id);
+                        setAmbientChapter(chapter.ambient);
+                      }}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`group flex items-center gap-3 py-2 text-[0.8125rem] transition-colors ${
+                        isActive ? "text-white font-medium" : "text-zinc-500 hover:text-zinc-300"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 shrink-0 transition-all duration-200 ${
+                          isActive
+                            ? `rotate-45 rounded-[1px] ${chapter.dotClass}`
+                            : "rounded-[1px] border border-zinc-700 group-hover:border-zinc-500 bg-transparent"
+                        }`}
+                      />
+                      <span>{chapter.label}</span>
+                    </a>
+                  );
+                })}
+              </nav>
+            </aside>
+
+            {/* Mobile Horizontal Chapter Jump Bar */}
+            <div className="lg:hidden border-b border-white/[0.08] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+              {STORY_CHAPTERS.map((chapter) => {
+                const isActive = activeChapter === chapter.id;
+                return (
+                  <a
+                    key={chapter.id}
+                    href={`#${chapter.id}`}
+                    onClick={() => {
+                      setActiveChapter(chapter.id);
+                      setAmbientChapter(chapter.ambient);
+                    }}
+                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-mono transition-colors ${
+                      isActive
+                        ? "border-white/25 bg-white/[0.07] text-white"
+                        : "border-white/[0.08] bg-[#090B11] text-zinc-400"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 rounded-full ${isActive ? chapter.dotClass : "bg-zinc-600"}`}
+                    />
+                    <span>{chapter.label}</span>
+                  </a>
+                );
+              })}
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Send Sensitive Files Like Whispering in a Locked Room
-            </h2>
-
-            <div className="space-y-4 text-sm sm:text-base text-[#B8C5D9] leading-relaxed">
-              <p>
-                Think about how often developers paste database credentials, signing certificates, client contracts, or private release zips into chat apps just because proper file transfer takes too many clicks. Once uploaded there, those files live forever in searchable cloud backups you don&apos;t control. Privacy fails most often not because people don&apos;t care, but because safe tools made them jump through too many hoops.
-              </p>
-              <p>
-                <strong className="text-white">SparrowX Drop (<span className="font-mono text-emerald-300">file.sparrowx.net</span>)</strong> removes the friction while keeping cryptographic custody strictly in your hands. Every file you drag onto the page is sealed locally inside your browser using <strong className="text-white">AES-256-GCM</strong> before a single byte touches the wire. The decryption key stays in the URL fragment or your chosen passcode—our servers only relay opaque ciphertext we couldn&apos;t read even if forced to.
-              </p>
-              <p>
-                For quick one-off handoffs, Ephemeral RAM mode needs zero login, holds payloads strictly in volatile memory, and burns them cleanly after download or timeout. And when a startup needs durable encrypted links with download counters and instant revocation, every user gets a <strong className="text-white">free 10 GB persistent vault</strong>—upgradable cleanly without egress traps.
-              </p>
-            </div>
-          </article>
-
-          {/* Pillar 3: Low-Cost Cloud DB & VPS */}
-          <article
-            id="database"
-            className="scroll-mt-24 rounded-xl border border-sky-500/25 bg-[#0B101D] p-6 sm:p-9 space-y-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-sky-400 uppercase tracking-wider font-bold">
-                <Database className="size-4" />
-                <span>Pillar 03 · Low-Cost Cloud DB &amp; NVMe Compute</span>
-              </div>
-              <a
-                href="https://db.sparrowx.net"
-                className="text-xs font-mono text-sky-300 hover:text-white inline-flex items-center gap-1 border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 rounded transition-colors"
+            {/* Right Story Content Column */}
+            <div className="divide-y divide-white/[0.08]">
+              {/* CHAPTER 1: THE FRUSTRATION THAT STARTED EVERYTHING */}
+              <article
+                id="frustration"
+                className="spx-scroll-reveal scroll-mt-20 relative overflow-hidden px-5 sm:px-10 lg:px-14 py-14 sm:py-20"
               >
-                <span>db.sparrowx.net</span>
-                <ArrowUpRight className="size-3" />
-              </a>
-            </div>
+                <DotMatrixWash
+                  tone="violet"
+                  variant="radial"
+                  className="absolute inset-y-0 right-0 w-1/2 opacity-45 pointer-events-none"
+                />
+                <div className="relative z-10 max-w-[65ch] space-y-6">
+                  <div className="inline-flex items-center gap-2 font-mono text-xs text-violet-300">
+                    <span className="size-1.5 rounded-full bg-violet-400" aria-hidden="true" />
+                    <span>Chapter 01 · The Spark</span>
+                  </div>
 
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Honest Low-Cost Databases &amp; Fast NVMe Compute—With Zero Egress Shock
-            </h2>
+                  <h2
+                    className="font-display font-bold tracking-[-0.03em] leading-[1.12] text-white text-balance"
+                    style={{ fontSize: "clamp(1.625rem, 1.25rem + 1.5vw, 2.5rem)" }}
+                  >
+                    The Frustration That Started Everything
+                  </h2>
 
-            <div className="space-y-4 text-sm sm:text-base text-[#B8C5D9] leading-relaxed">
-              <p>
-                The biggest hidden tax in modern software isn&apos;t compute—it&apos;s fear of the invoice. Too many brilliant prototypes die on localhost because hosted PostgreSQL providers quickly jump from a restrictive free hobby box to $50–$100/month minimums, then tack on per-GB bandwidth overages if your app goes viral overnight.
-              </p>
-              <p>
-                <strong className="text-white">SparrowX Cloud DB (<span className="font-mono text-sky-300">db.sparrowx.net</span>)</strong> puts real, uncompromising bare-metal <strong className="text-white">PostgreSQL + pgvector</strong> within reach of every builder. You get a clean SQL studio, instant PostgREST REST APIs, and isolated tenant databases without bloated cold starts or predatory egress meters. Start learning and prototyping in the developer sandbox for free, and scale cleanly when revenue—not arbitrary row limits—actually grows.
-              </p>
-              <p>
-                And when you need dedicated Linux compute right alongside your database, <strong className="text-white">SparrowX Compute VPS</strong> runs on ECC memory and high-speed NVMe drives starting at a flat <strong className="text-white">$4/mo ({"\u20B9"}340/mo)</strong> with generous included Anycast bandwidth. No surprise multipliers, no quiet renewal hikes—just raw speed priced honestly in both USD and INR.
-              </p>
-            </div>
-          </article>
-
-          {/* Section 4: The Builder's Pledge */}
-          <article
-            id="pledge"
-            className="scroll-mt-24 rounded-xl border border-sky-500/30 bg-gradient-to-br from-[#0F182E] to-[#090F1E] p-6 sm:p-10 space-y-6 shadow-2xl"
-          >
-            <div className="inline-flex items-center gap-2 text-xs font-mono text-sky-400">
-              <Sparkles className="size-4" />
-              <span>THE SPARROWX BUILDER&apos;S PLEDGE</span>
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              No Dark Patterns. No Surprise Bills. Built for People Who Make Things.
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="rounded-lg border border-white/10 bg-black/25 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-orange-300 font-mono font-bold">
-                  <Lock className="size-3.5" />
-                  <span>Privacy First</span>
+                  <div className="space-y-5 text-base leading-[1.75] text-zinc-300 text-pretty break-words">
+                    <p className="text-zinc-100 font-medium">
+                      Before SparrowX was a company, it was a problem we lived through ourselves.
+                    </p>
+                    <p>
+                      If you have ever tried to launch a game server, deploy an app, or host a project on a tight budget, you already know how the hosting industry treats small builders. You pay for resources that feel sluggish the moment real traffic hits. You get lured in by &ldquo;unlimited&rdquo; promises that quietly throttle you when you actually use them. You are forced to choose between high latency overseas or overpriced local hosting. And when something breaks at midnight, you are handed a ticket number and a copy-pasted reply from someone who has never touched a real server in their life.
+                    </p>
+                    <p>
+                      We got tired of watching passionate developers, indie studios, and young creators give up on great ideas simply because the infrastructure underneath them was either overpriced or broken.
+                    </p>
+                    <p>
+                      We kept asking a simple question:{" "}
+                      <em className="text-[#FDE68A] not-italic font-medium">
+                        What if someone built a cloud and server platform the way an engineer actually wants to use it—honest about every spec, obsessed with security, and priced so real people can afford to grow?
+                      </em>
+                    </p>
+                    <p className="text-white font-medium">
+                      Nobody around us was building that. So we decided to build it ourselves. ❤️‍🔥
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[#A3B1C6] leading-relaxed">
-                  Zero ad trackers, offline password keys, and browser-encrypted file transit by default.
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-black/25 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-emerald-300 font-mono font-bold">
-                  <KeyRound className="size-3.5" />
-                  <span>Zero Lock-In</span>
-                </div>
-                <p className="text-[#A3B1C6] leading-relaxed">
-                  Standard PostgreSQL dumps, standard REST APIs, and instant tools that work without begging support.
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-black/25 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-sky-300 font-mono font-bold">
-                  <Cpu className="size-3.5" />
-                  <span>Honest Pricing</span>
-                </div>
-                <p className="text-[#A3B1C6] leading-relaxed">
-                  Free forever utilities plus flat low-cost DB and NVMe compute starting at $4/mo ({"\u20B9"}340/mo).
-                </p>
-              </div>
-            </div>
+              </article>
 
-            <div className="pt-4 border-t border-sky-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="font-mono text-xs space-y-0.5">
-                <div className="text-white font-bold">— The SparrowX Team</div>
-                <div className="text-sky-400">Built with passion for builders</div>
-              </div>
+              {/* CHAPTER 2: NO INVESTORS. NO SHORTCUTS. JUST HARD LESSONS. */}
+              <article
+                id="hard-lessons"
+                className="spx-scroll-reveal scroll-mt-20 relative overflow-hidden px-5 sm:px-10 lg:px-14 py-14 sm:py-20 bg-[#07080D]/80"
+              >
+                <DotMatrixWash
+                  tone="rose"
+                  variant="diagonal"
+                  className="absolute inset-0 opacity-45 pointer-events-none"
+                />
+                <div className="relative z-10 max-w-[65ch] space-y-6">
+                  <div className="inline-flex items-center gap-2 font-mono text-xs text-rose-300">
+                    <span className="size-1.5 rounded-full bg-rose-400" aria-hidden="true" />
+                    <span>Chapter 02 · Earned in the Trenches</span>
+                  </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-                <a
-                  href={buildMasterHref("/")}
-                  className="px-4 py-2 rounded bg-sky-500 hover:bg-sky-400 text-black font-bold transition-colors"
-                >
-                  Explore All Services
-                </a>
-                <a
-                  href={buildProductHref("db")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded bg-[#111A30] border border-sky-500/30 hover:border-sky-400 text-white transition-colors inline-flex items-center gap-1"
-                >
-                  <span>Cloud DB</span>
-                  <ArrowUpRight className="size-3" />
-                </a>
-                <a
-                  href={buildProductHref("drop")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded bg-[#111A30] border border-emerald-500/30 hover:border-emerald-400 text-white transition-colors inline-flex items-center gap-1"
-                >
-                  <span>Drop</span>
-                  <ArrowUpRight className="size-3" />
-                </a>
-                <a
-                  href={buildProductHref("shield")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded bg-[#111A30] border border-orange-500/30 hover:border-orange-400 text-white transition-colors inline-flex items-center gap-1"
-                >
-                  <span>Shield</span>
-                  <ArrowUpRight className="size-3" />
-                </a>
-              </div>
+                  <h2
+                    className="font-display font-bold tracking-[-0.03em] leading-[1.12] text-white text-balance"
+                    style={{ fontSize: "clamp(1.625rem, 1.25rem + 1.5vw, 2.5rem)" }}
+                  >
+                    No Investors. No Shortcuts. Just Hard Lessons.
+                  </h2>
+
+                  <div className="space-y-5 text-base leading-[1.75] text-zinc-300 text-pretty break-words">
+                    <p>
+                      People love stories where a startup raises millions overnight and moves into a glass office. Ours doesn&apos;t look anything like that.
+                    </p>
+                    <p>
+                      SparrowX started from the ground up with zero outside funding—just every rupee we could save, long days of work, and nights spent tearing down and rebuilding Linux kernels, firewall rules, and network routes from scratch. While others saw a risky obsession, we saw a craft.
+                    </p>
+                    <p className="text-white font-semibold">
+                      The early days were brutal.
+                    </p>
+                    <p>
+                      There were weeks when everything that could go wrong did. Power fluctuations tested our battery backups. Routing bottlenecks forced us to rethink how packets travel across the Asia-Pacific corridor between{" "}
+                      <strong className="text-white font-semibold">India, Singapore, and Sydney</strong>. Automated bots and DDoS floods hit our test nodes at the worst possible hours, teaching us cybersecurity not from a textbook, but in the trenches—packet by packet, rule by rule.
+                    </p>
+                  </div>
+
+                  {/* Pull Quote */}
+                  <blockquote
+                    onPointerMove={handleCardPointerMove}
+                    style={{ "--spot-color": "rgba(244, 63, 94, 0.14)" } as React.CSSProperties}
+                    className="spx-reactive-card rounded-xl border border-rose-400/25 bg-[#090B12]/95 p-6 sm:p-7 relative overflow-hidden"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-amber-300 via-rose-400 to-[#5B87FF]"
+                    />
+                    <p className="pl-3 text-base sm:text-[1.0625rem] leading-[1.7] text-white font-medium text-pretty">
+                      &ldquo;When you don&apos;t have a billion-dollar safety net, you can&apos;t afford to be lazy. Every single millisecond of latency, every firewall rule, and every hardware check has your personal name written on it.&rdquo; ❤️
+                    </p>
+                  </blockquote>
+
+                  <p className="text-base leading-[1.75] text-zinc-300 text-pretty break-words">
+                    Every failure forced us to become sharper. When a setup broke, we didn&apos;t patch over it—we stayed up until we understood{" "}
+                    <em className="text-zinc-100">why</em> it broke and engineered it so it wouldn&apos;t happen again. Slowly, the late-night crashes turned into rock-solid uptime. High latency turned into clean, low-ping paths spanning{" "}
+                    <strong className="text-white font-semibold">India, Singapore, and Sydney</strong>. Fragile setups turned into hardened, battle-tested infrastructure.
+                  </p>
+                </div>
+              </article>
+
+              {/* CHAPTER 3: WHY WE NAMED IT SPARROWX */}
+              <article
+                id="why-sparrowx"
+                className="spx-scroll-reveal scroll-mt-20 relative overflow-hidden px-5 sm:px-10 lg:px-14 py-14 sm:py-20"
+              >
+                <DotMatrixWash
+                  tone="blue"
+                  variant="streaks"
+                  className="absolute inset-y-0 right-0 w-2/3 opacity-45 pointer-events-none"
+                />
+                <div className="relative z-10 space-y-8">
+                  <div className="max-w-[65ch] space-y-6">
+                    <div className="inline-flex items-center gap-2 font-mono text-xs text-[#93B4FF]">
+                      <span className="size-1.5 rounded-full bg-[#5B87FF]" aria-hidden="true" />
+                      <span>Chapter 03 · The Name</span>
+                    </div>
+
+                    <h2
+                      className="font-display font-bold tracking-[-0.03em] leading-[1.12] text-white text-balance"
+                      style={{ fontSize: "clamp(1.625rem, 1.25rem + 1.5vw, 2.5rem)" }}
+                    >
+                      Why We Named It SparrowX 💙
+                    </h2>
+
+                    <div className="space-y-5 text-base leading-[1.75] text-zinc-300 text-pretty break-words">
+                      <p>
+                        People often ask why we chose a sparrow instead of an eagle, a lion, or a giant mythological beast.
+                      </p>
+                      <p>
+                        Look at a sparrow. It isn&apos;t the biggest bird in the sky. It doesn&apos;t rely on sheer size to survive. Instead, it is{" "}
+                        <strong className="text-white font-semibold">
+                          fast, agile, sharp, and relentlessly resilient
+                        </strong>
+                        —able to adapt and thrive in environments where larger creatures struggle.
+                      </p>
+                      <p className="text-zinc-100 font-medium">
+                        That is who we are, and that is who we build for.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Architectural Two-Card Breakdown: Sparrow + X */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+                    <div
+                      onPointerMove={handleCardPointerMove}
+                      style={{ "--spot-color": "rgba(245, 158, 11, 0.14)" } as React.CSSProperties}
+                      className="spx-reactive-card rounded-xl border border-white/[0.1] hover:border-amber-400/35 bg-[#090B11]/92 p-6 space-y-2.5 transition-colors"
+                    >
+                      <div className="font-mono text-xs text-[#FDE68A] font-semibold">
+                        SPARROW · AGILITY &amp; GRIT 🤍
+                      </div>
+                      <p className="text-sm leading-[1.65] text-zinc-300 text-pretty">
+                        Fast, agile, sharp, and relentlessly resilient—engineered to thrive under pressure without bloated enterprise weight.
+                      </p>
+                    </div>
+
+                    <div
+                      onPointerMove={handleCardPointerMove}
+                      style={{ "--spot-color": "rgba(91, 135, 255, 0.16)" } as React.CSSProperties}
+                      className="spx-reactive-card rounded-xl border border-white/[0.1] hover:border-[#5B87FF]/45 bg-[#090B11]/92 p-6 space-y-2.5 transition-colors"
+                    >
+                      <div className="font-mono text-xs text-[#93B4FF] font-semibold">
+                        THE X · THE MULTIPLIER 💙
+                      </div>
+                      <p className="text-sm leading-[1.65] text-zinc-300 text-pretty">
+                        The <strong className="text-white font-semibold">X</strong> stands for the multiplier: taking lean, independent engineering and turning it into enterprise-grade performance, network-level protection, and raw compute power that punches far above its weight.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              {/* CHAPTER 4: WHAT WE ARE TRYING TO DO TODAY (FOUR PROMISES) */}
+              <article
+                id="promises"
+                className="spx-scroll-reveal scroll-mt-20 relative overflow-hidden px-5 sm:px-10 lg:px-14 py-14 sm:py-20 bg-[#07090F]/82"
+              >
+                <DotMatrixWash
+                  tone="emerald"
+                  variant="orbit"
+                  className="absolute inset-0 opacity-40 pointer-events-none"
+                />
+                <div className="relative z-10 space-y-8">
+                  <div className="max-w-[65ch] space-y-4">
+                    <div className="inline-flex items-center gap-2 font-mono text-xs text-emerald-300">
+                      <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                      <span>Chapter 04 · Our Four Promises</span>
+                    </div>
+
+                    <h2
+                      className="font-display font-bold tracking-[-0.03em] leading-[1.12] text-white text-balance"
+                      style={{ fontSize: "clamp(1.625rem, 1.25rem + 1.5vw, 2.5rem)" }}
+                    >
+                      What We Are Trying to Do Today
+                    </h2>
+
+                    <p className="text-base leading-[1.75] text-zinc-300 text-pretty">
+                      We aren&apos;t trying to be the biggest cloud provider on earth. We are trying to be the{" "}
+                      <strong className="text-white font-semibold">
+                        most honest one you ever deploy on
+                      </strong>
+                      . Every decision at SparrowX comes back to four promises we refuse to break:
+                    </p>
+                  </div>
+
+                  {/* 2x2 Reactive Bento Promise Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {PROMISES.map((promise, index) => {
+                      const Icon = promise.icon;
+                      return (
+                        <div
+                          key={promise.title}
+                          onPointerMove={handleCardPointerMove}
+                          style={{ "--spot-color": promise.spotColor } as React.CSSProperties}
+                          className={`spx-reactive-card rounded-xl border border-white/[0.1] ${promise.accentBorder} bg-[#090B11]/92 p-6 space-y-3.5 transition-all duration-200 hover:-translate-y-0.5`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className={`inline-flex items-center gap-2 font-mono text-xs font-semibold ${promise.accentText}`}>
+                              <Icon className="size-4 shrink-0" aria-hidden="true" />
+                              <span>Promise 0{index + 1}</span>
+                            </div>
+                            <span className="text-base leading-none" aria-hidden="true">
+                              {promise.heart}
+                            </span>
+                          </div>
+
+                          <h3 className="font-display text-lg font-bold text-white tracking-tight text-balance">
+                            {promise.title}
+                          </h3>
+
+                          <p className="text-sm leading-[1.7] text-zinc-300 text-pretty break-words">
+                            {promise.body}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </article>
+
+              {/* CHAPTER 5: THIS IS ONLY THE BEGINNING */}
+              <article
+                id="beginning"
+                className="spx-scroll-reveal scroll-mt-20 relative overflow-hidden px-5 sm:px-10 lg:px-14 py-16 sm:py-24"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(680px,92vw)] h-[320px] rounded-full blur-[95px]"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at center, rgba(244, 63, 94, 0.12) 0%, rgba(245, 158, 11, 0.11) 42%, rgba(91, 135, 255, 0.14) 75%, transparent 100%)",
+                  }}
+                />
+
+                <div className="relative z-10 rounded-2xl border border-white/[0.12] bg-[#080A11]/94 p-6 sm:p-10 lg:p-12 space-y-8 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
+                  <div className="max-w-[65ch] space-y-5">
+                    <div className="inline-flex items-center gap-2 font-mono text-xs text-rose-300">
+                      <span className="size-1.5 rounded-full bg-rose-400" aria-hidden="true" />
+                      <span>Chapter 05 · Forward Together ❤️</span>
+                    </div>
+
+                    <h2
+                      className="font-display font-bold tracking-[-0.03em] leading-[1.1] text-balance"
+                      style={{ fontSize: "clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem)" }}
+                    >
+                      <span className="text-white">This Is Only </span>
+                      <span className="bg-gradient-to-r from-[#FDE68A] via-[#A5C0FF] to-[#5B87FF] bg-clip-text text-transparent">
+                        the Beginning
+                      </span>
+                    </h2>
+
+                    <div className="space-y-4 text-base leading-[1.75] text-zinc-300 text-pretty break-words">
+                      <p>
+                        SparrowX is still growing, still learning, and still driven by the exact same hunger that kept us awake at 3:14 AM when this was nothing more than a dream on a dark screen.
+                      </p>
+                      <p>
+                        Whether you are launching your very first server, hosting a community of hundreds of players, or scaling a business across{" "}
+                        <strong className="text-white font-semibold">
+                          India, Singapore, and Sydney
+                        </strong>
+                        , you shouldn&apos;t have to fight your hosting provider just to build something great.
+                      </p>
+                      <p className="text-white font-semibold text-lg">
+                        Come build with us. Let&apos;s make something unstoppable together. ❤️
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Founder Sign-Off + Action Bar */}
+                  <div className="pt-6 border-t border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div className="space-y-1">
+                      <div className="font-display text-base font-bold text-white">
+                        — Founder, SparrowX Technologies ❤️
+                      </div>
+                      <div className="font-mono text-xs text-zinc-400">
+                        Built in the dark · India, Singapore &amp; Sydney APAC
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <a
+                        href={buildMasterHref("/")}
+                        className="group px-5 py-2.5 min-h-[2.625rem] rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-xs sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.4)] inline-flex items-center gap-2"
+                      >
+                        <span>Explore All Platforms</span>
+                        <ArrowRight
+                          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </a>
+                      <a
+                        href={buildProductHref("infra")}
+                        className="px-4 py-2.5 min-h-[2.625rem] rounded-xl border border-white/[0.14] bg-[#0B0E17] hover:bg-[#131828] hover:border-amber-300/40 text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <span>Cloud Infra</span>
+                        <ArrowUpRight className="size-3.5 text-[#FDE68A]" aria-hidden="true" />
+                      </a>
+                      <a
+                        href={buildProductHref("db")}
+                        className="px-4 py-2.5 min-h-[2.625rem] rounded-xl border border-white/[0.14] bg-[#0B0E17] hover:bg-[#131828] hover:border-[#5B87FF]/45 text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <span>Cloud DB</span>
+                        <ArrowUpRight className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Direct Human Support Channels (Discord + WhatsApp) */}
+                  <div className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs font-mono text-zinc-400">
+                      Want to talk directly to the engineers who built SparrowX?
+                    </p>
+                    <SupportChannelButtons
+                      compact
+                      whatsappMessage="Hi SparrowX team! I just read your story and would love to talk about building with SparrowX."
+                      discordLabel="Join Discord"
+                      whatsappLabel="Chat on WhatsApp"
+                    />
+                  </div>
+                </div>
+              </article>
             </div>
-          </article>
+          </div>
         </section>
       </main>
 

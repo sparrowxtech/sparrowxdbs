@@ -5,33 +5,33 @@ import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 export const Route = createFileRoute("/story")({
   head: () => ({
     meta: [
-      { title: "Our Story & Mission — Why We Built SparrowX Sovereign Cloud" },
+      { title: "Our Story: Built in the Dark, Made for Builders Like You — SparrowX" },
       {
         name: "description",
         content:
-          "Discover why independent builders founded SparrowX: honest DDoS defense, zero-login encrypted file sharing, offline password generation, and low-cost NVMe PostgreSQL databases with zero bandwidth egress taxes.",
+          "How SparrowX started at 3:14 AM with zero outside funding—building radically honest, security-first cloud and server infrastructure across India, Singapore, and Sydney.",
       },
       {
         name: "keywords",
         content:
-          "sparrowx story, indie cloud infrastructure, low cost postgresql hosting, zero login file sharing, honest ddos protection, no egress fee cloud, sovereign developer tools, transparent cloud pricing",
+          "sparrowx story, built in the dark, indie cloud infrastructure, india singapore sydney servers, honest vps vds pricing, ddos protected hosting, sparrowx technologies",
       },
-      { property: "og:title", content: "Our Story & Mission — Why We Built SparrowX" },
+      { property: "og:title", content: "Our Story: Built in the Dark, Made for Builders Like You — SparrowX" },
       {
         property: "og:description",
         content:
-          "Why we built an independent cloud without surprise bandwidth taxes, enterprise security ransoms, or forced sign-ups.",
+          "No investors. No shortcuts. How SparrowX was engineered from the ground up across India, Singapore, and Sydney for builders who deserve radical honesty.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://sparrowx.net/story" },
       { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-network.jpg" },
-      { property: "og:image:alt", content: "SparrowX Sovereign Cloud Mission & Story" },
+      { property: "og:image:alt", content: "SparrowX — Built in the Dark, Made for Builders Like You" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Why We Built SparrowX Sovereign Cloud" },
+      { name: "twitter:title", content: "Our Story: Built in the Dark — SparrowX" },
       {
         name: "twitter:description",
         content:
-          "An independent cloud for builders without surprise bandwidth taxes, enterprise security ransoms, or forced sign-ups.",
+          "Born at 3:14 AM with zero outside funding: radically honest cloud and server infrastructure across India, Singapore, and Sydney.",
       },
       { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-network.jpg" },
       { name: "twitter:image:alt", content: "SparrowX Sovereign Cloud Mission & Story" },
@@ -48,10 +48,10 @@ export const Route = createFileRoute("/story")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "AboutPage",
-          "name": "About SparrowX and Our Mission",
+          "name": "Our Story: Built in the Dark, Made for Builders Like You",
           "url": "https://sparrowx.net/story",
           "description":
-            "The mission and core principles behind SparrowX: independent, transparent, and sovereign developer infrastructure with zero egress traps.",
+            "Born at 3:14 AM with zero outside funding: radically honest, security-first cloud and server infrastructure spanning India, Singapore, and Sydney.",
           "publisher": {
             "@type": "Organization",
             "name": "SparrowX Technologies",
