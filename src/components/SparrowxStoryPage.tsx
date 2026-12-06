@@ -5,8 +5,10 @@ import {
   ArrowUpRight,
   Globe,
   HeartHandshake,
+  Menu,
   Scale,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxAmbientBackdrop } from "@/components/landing/SparrowxAmbientBackdrop";
@@ -99,9 +101,14 @@ const PROMISES = [
 export function SparrowxStoryPage() {
   const [activeChapter, setActiveChapter] = useState<string>("origin");
   const [ambientChapter, setAmbientChapter] = useState<string>("hero");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
   const scrollProgressRef = useRef<HTMLDivElement | null>(null);
+
+  const masterHomeHref = buildMasterHref("/");
+  const platformsHref = `${masterHomeHref}#products`;
+  const contactHref = `${masterHomeHref}#contact`;
 
   // Subtle pointer-reactive glow matching SparrowxMasterLanding
   const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -120,6 +127,16 @@ export function SparrowxStoryPage() {
     el.style.setProperty("--mx", `${(e.clientX - rect.left).toFixed(0)}px`);
     el.style.setProperty("--my", `${(e.clientY - rect.top).toFixed(0)}px`);
   };
+
+  // Close mobile nav drawer on Escape
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   // Active chapter tracker synced with SparrowxAmbientBackdrop
   useEffect(() => {
@@ -225,7 +242,9 @@ export function SparrowxStoryPage() {
       {/* Matching Master Landing Sovereign Ambient Canvas Backdrop */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
 
-      {/* Minimal Architectural Top Navbar (Matches SparrowxMasterLanding) */}
+      {/* =====================================================================
+          CLEAN ARCHITECTURAL TOP NAVBAR (Matches SparrowxMasterLanding)
+         ===================================================================== */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/85 backdrop-blur-md">
         <div
           ref={scrollProgressRef}
@@ -233,57 +252,126 @@ export function SparrowxStoryPage() {
           className="spx-scroll-progress-bar"
         />
         <div className="max-w-[1280px] mx-auto min-h-14 py-2 px-4 sm:px-6 flex items-center justify-between gap-4 border-x border-white/[0.08]">
-          <a href={buildMasterHref("/")} className="flex items-center gap-2.5 shrink-0 group">
-            <img
-              src="/sparrowx-logo.png"
-              alt="SparrowX Technologies Logo"
-              width={28}
-              height={28}
-              fetchPriority="high"
-              decoding="async"
-              className="size-7 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
-            />
-            <span className="font-display font-bold text-xs tracking-[0.14em] text-white uppercase">
-              SPARROWX
-            </span>
-          </a>
+          {/* Left: Official Master Landing Logo + Primary Site Links */}
+          <div className="flex items-center gap-7 min-w-0">
+            <a href={masterHomeHref} className="flex items-center gap-2.5 shrink-0 group">
+              <img
+                src="/sparrowx-logo.png"
+                alt="SparrowX Technologies Logo"
+                width={28}
+                height={28}
+                fetchPriority="high"
+                decoding="async"
+                className="size-7 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
+              />
+              <span className="font-display font-bold text-[0.8125rem] tracking-[0.14em] text-white uppercase">
+                SPARROWX
+              </span>
+            </a>
 
-          <nav
-            aria-label="Story sections"
-            className="hidden lg:flex items-center gap-6 text-xs text-zinc-400"
-          >
-            {STORY_CHAPTERS.map((chapter) => (
-              <a
-                key={chapter.id}
-                href={`#${chapter.id}`}
-                onClick={() => {
-                  setActiveChapter(chapter.id);
-                  setAmbientChapter(chapter.ambient);
-                }}
-                className={`py-1 transition-colors ${
-                  activeChapter === chapter.id
-                    ? "text-white font-medium"
-                    : "hover:text-white"
-                }`}
-              >
-                {chapter.label}
+            <nav
+              aria-label="Main Navigation"
+              className="hidden md:flex items-center gap-6 text-[0.8125rem] text-zinc-400"
+            >
+              <a href={masterHomeHref} className="hover:text-white transition-colors">
+                Home
               </a>
-            ))}
-          </nav>
+              <a href={platformsHref} className="hover:text-white transition-colors">
+                Platforms
+              </a>
+              <a href="/docs" className="hover:text-white transition-colors">
+                Docs
+              </a>
+              <a
+                href="/story"
+                aria-current="page"
+                className="text-white font-medium inline-flex items-center gap-1.5"
+              >
+                <span>Our Story</span>
+                <span className="size-1.5 rounded-full bg-rose-400" aria-hidden="true" />
+              </a>
+              <a href={contactHref} className="hover:text-white transition-colors">
+                Contact
+              </a>
+            </nav>
+          </div>
 
-          <a
-            href={buildMasterHref("/")}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 min-h-[2.125rem] rounded-md border border-white/[0.14] bg-[#0B0D14] hover:bg-[#131723] hover:border-white/[0.24] text-xs font-medium text-zinc-100 transition-colors shrink-0"
-          >
-            <ArrowLeft className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
-            <span>Back to Home</span>
-          </a>
+          {/* Right: Clean Action Bar */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <a
+              href={masterHomeHref}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[2.125rem] rounded-md border border-white/[0.12] bg-[#0B0D14] hover:bg-[#131723] hover:border-white/[0.24] text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
+              <span>Home</span>
+            </a>
+            <a
+              href={platformsHref}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[2.125rem] rounded-md bg-[#F4F4F5] hover:bg-white text-[#06070A] font-semibold text-xs transition-colors"
+            >
+              <span>Explore Cloud</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>
+
+            {/* Mobile Drawer Trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden size-9 rounded-md bg-[#0B0D14] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="size-4" aria-hidden="true" />
+              ) : (
+                <Menu className="size-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Clean Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-white/[0.08] bg-[#06070A]/98 backdrop-blur-xl px-4 py-4 space-y-2 text-xs font-mono">
+            <a
+              href={masterHomeHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+            >
+              <span>Home</span>
+              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+            </a>
+            <a
+              href={platformsHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+            >
+              <span>12 Platforms</span>
+              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+            </a>
+            <a
+              href="/docs"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+            >
+              <span>Documentation</span>
+              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+            </a>
+            <a
+              href={contactHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+            >
+              <span>Contact Engineering</span>
+              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </header>
 
       <main className="flex-1 relative z-10">
         {/* =================================================================
-            HERO: 3:14 AM — WARM AMBER + SAPPHIRE OBSIDIAN PORTAL
+            HERO: 3:14 AM — MASTER LOGO EMBLEM + WARM AMBER-SAPPHIRE PORTAL
            ================================================================= */}
         <section
           ref={heroRef}
@@ -301,7 +389,7 @@ export function SparrowxStoryPage() {
             }}
           />
 
-          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-16 sm:pt-24 pb-24 sm:pb-28 px-4 sm:px-8">
+          <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] relative pt-14 sm:pt-20 pb-24 sm:pb-28 px-4 sm:px-8">
             {/* Warm Sunrise-Amber + Sapphire Breathing Aura */}
             <div
               aria-hidden="true"
@@ -313,16 +401,30 @@ export function SparrowxStoryPage() {
             />
 
             {/* Master Landing Dot-Matrix Sparrow Silhouette */}
-            <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-10 sm:top-14 mx-auto w-full max-w-[680px] h-[340px] opacity-85 pointer-events-none" />
+            <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-10 sm:top-14 mx-auto w-full max-w-[680px] h-[340px] opacity-80 pointer-events-none" />
 
-            {/* Editorial Headline & Opening 3:14 AM Narrative */}
+            {/* Editorial Headline + Official Master Logo Emblem */}
             <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
-              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-[#0A0D16]/90 px-4 py-1.5 text-xs font-mono text-zinc-300 backdrop-blur-md">
-                <span className="text-[#FDE68A] font-semibold">03:14 AM</span>
-                <span className="text-zinc-600" aria-hidden="true">·</span>
-                <span>India · Singapore · Sydney</span>
-                <span className="text-zinc-600" aria-hidden="true">·</span>
-                <span className="text-rose-300">Built with Heart ❤️</span>
+              <div className="flex flex-col items-center gap-4">
+                <div className="size-16 sm:size-[4.5rem] rounded-2xl border border-white/[0.14] bg-[#080B13]/92 backdrop-blur-md flex items-center justify-center shadow-[0_12px_40px_rgba(91,135,255,0.22),0_0_24px_rgba(245,158,11,0.14)]">
+                  <img
+                    src="/sparrowx-logo.png"
+                    alt="SparrowX Official Logo"
+                    width={48}
+                    height={48}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="size-10 sm:size-12 object-contain"
+                  />
+                </div>
+
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.1] bg-[#090C14]/88 px-4 py-1.5 text-xs font-mono text-zinc-300 backdrop-blur-md">
+                  <span className="text-[#FDE68A] font-semibold">03:14 AM</span>
+                  <span className="text-zinc-600" aria-hidden="true">·</span>
+                  <span>India · Singapore · Sydney</span>
+                  <span className="text-zinc-600" aria-hidden="true">·</span>
+                  <span className="text-rose-300">Built with Heart ❤️</span>
+                </div>
               </div>
 
               <h1
@@ -458,7 +560,7 @@ export function SparrowxStoryPage() {
                 <DotMatrixWash
                   tone="violet"
                   variant="radial"
-                  className="absolute inset-y-0 right-0 w-1/2 opacity-45 pointer-events-none"
+                  className="absolute inset-y-0 right-0 w-1/2 opacity-40 pointer-events-none"
                 />
                 <div className="relative z-10 max-w-[65ch] space-y-6">
                   <div className="inline-flex items-center gap-2 font-mono text-xs text-violet-300">
@@ -504,7 +606,7 @@ export function SparrowxStoryPage() {
                 <DotMatrixWash
                   tone="rose"
                   variant="diagonal"
-                  className="absolute inset-0 opacity-45 pointer-events-none"
+                  className="absolute inset-0 opacity-40 pointer-events-none"
                 />
                 <div className="relative z-10 max-w-[65ch] space-y-6">
                   <div className="inline-flex items-center gap-2 font-mono text-xs text-rose-300">
@@ -566,7 +668,7 @@ export function SparrowxStoryPage() {
                 <DotMatrixWash
                   tone="blue"
                   variant="streaks"
-                  className="absolute inset-y-0 right-0 w-2/3 opacity-45 pointer-events-none"
+                  className="absolute inset-y-0 right-0 w-2/3 opacity-40 pointer-events-none"
                 />
                 <div className="relative z-10 space-y-8">
                   <div className="max-w-[65ch] space-y-6">
@@ -638,7 +740,7 @@ export function SparrowxStoryPage() {
                 <DotMatrixWash
                   tone="emerald"
                   variant="orbit"
-                  className="absolute inset-0 opacity-40 pointer-events-none"
+                  className="absolute inset-0 opacity-35 pointer-events-none"
                 />
                 <div className="relative z-10 space-y-8">
                   <div className="max-w-[65ch] space-y-4">
@@ -746,20 +848,33 @@ export function SparrowxStoryPage() {
                     </div>
                   </div>
 
-                  {/* Founder Sign-Off + Action Bar */}
+                  {/* Founder Sign-Off with Master Logo Seal + Action Bar */}
                   <div className="pt-6 border-t border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    <div className="space-y-1">
-                      <div className="font-display text-base font-bold text-white">
-                        — Founder, SparrowX Technologies ❤️
+                    <div className="flex items-center gap-3.5">
+                      <div className="size-11 rounded-xl border border-white/[0.12] bg-[#0B0E17] flex items-center justify-center shrink-0">
+                        <img
+                          src="/sparrowx-logo.png"
+                          alt="SparrowX Logo"
+                          width={28}
+                          height={28}
+                          loading="lazy"
+                          decoding="async"
+                          className="size-7 object-contain"
+                        />
                       </div>
-                      <div className="font-mono text-xs text-zinc-400">
-                        Built in the dark · India, Singapore &amp; Sydney APAC
+                      <div className="space-y-0.5">
+                        <div className="font-display text-base font-bold text-white">
+                          — Founder, SparrowX Technologies ❤️
+                        </div>
+                        <div className="font-mono text-xs text-zinc-400">
+                          Built in the dark · India, Singapore &amp; Sydney APAC
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
                       <a
-                        href={buildMasterHref("/")}
+                        href={platformsHref}
                         className="group px-5 py-2.5 min-h-[2.625rem] rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-xs sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.4)] inline-flex items-center gap-2"
                       >
                         <span>Explore All Platforms</span>

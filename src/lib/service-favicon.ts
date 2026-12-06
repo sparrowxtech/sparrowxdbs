@@ -64,7 +64,7 @@ export function resolveServiceFavicon(
   }
 
   if (path === "/story") {
-    return { href: "/logos/sparrowx-network.png", type: "image/png" };
+    return { href: "/sparrowx-logo.png", type: "image/png" };
   }
 
   return { href: "/logos/sparrowx-silver.png", type: "image/png" };
