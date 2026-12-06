@@ -1428,7 +1428,6 @@ ensure_game_letsencrypt_ssl() {
   fi
   issue_le_cert_to_ovh_ssl "${game_web_domain}" "game-web"
   issue_le_cert_to_ovh_ssl "${game_dash_domain}" "game-dash"
-  issue_le_cert_to_ovh_ssl "${gamesec_domain}" "gamesec"
   issue_le_cert_to_ovh_ssl "${netsec_domain}" "netsec"
   issue_le_cert_to_ovh_ssl "${infra_domain}" "infra"
   issue_le_cert_to_ovh_ssl "${php_domain}" "php"
@@ -1487,7 +1486,6 @@ ensure_core_letsencrypt_ssl() {
     "game.dash.${root_domain}"
     "game.panel.${root_domain}"
     "panel.${root_domain}"
-    "gamesec.${root_domain}"
     "netsec.${root_domain}"
   )
 
@@ -3102,6 +3100,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     docker cp sparrowx-app:/app/.output "${INSTALL_DIR}/.output" >/dev/null 2>&1 || true
   fi
 
+  if [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
+    INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
+      bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
+  fi
   ensure_gamesec_landing_running || true
   ensure_netsec_dashboard_running || true
   ensure_game_letsencrypt_ssl
@@ -3123,6 +3125,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   fi
 else
   log_info "Docker unavailable — rebuilding native Node.js SparrowX server..."
+  if [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
+    INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
+      bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
+  fi
   ensure_native_fallback_running || true
   ensure_gamesec_landing_running || true
   ensure_netsec_dashboard_running || true

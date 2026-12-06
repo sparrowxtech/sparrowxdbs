@@ -166,20 +166,20 @@ a_hosts = [
     f"panel.{domain}",
     f"php.{domain}",
     f"netsec.{domain}",
-    f"gamesec.{domain}",
 ]
 
 counts = {"created": 0, "updated": 0, "ok": 0, "deleted": 0, "failed": 0}
 for h in a_hosts:
-    # Force proxied=False for edge target, wildcards, php, panel, ingest, netsec, gamesec
-    force_direct = h.startswith("*.") or h.split(".")[0] in ("edge", "php", "panel", "ingest", "netsec", "gamesec")
+    # Force proxied=False for edge target, wildcards, php, panel, ingest, netsec
+    force_direct = h.startswith("*.") or h.split(".")[0] in ("edge", "php", "panel", "ingest", "netsec")
     res = ensure_record("A", h, target_ip, proxied=False if force_direct else None)
     counts[res] += 1
 
-# 3b. Auto-delete stale unmapped subdomains (admin / console) that used to fall back to Master Landing
+# 3b. Auto-delete stale/retired subdomains (console, admin, retired gamesec consolidated into netsec)
 stale_hosts = [
     f"console.{domain}",
     f"admin.{domain}",
+    f"gamesec.{domain}",
 ]
 for sh in stale_hosts:
     for rtype in ("A", "AAAA", "CNAME"):
