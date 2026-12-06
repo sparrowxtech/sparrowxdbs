@@ -18,7 +18,7 @@ import {
   HalftoneHorizonArc,
 } from "@/components/landing/DotMatrixArt";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
-import { buildMasterHref, buildProductHref } from "@/lib/routing";
+import { buildMasterHref } from "@/lib/routing";
 
 const STORY_CHAPTERS = [
   {
@@ -826,55 +826,19 @@ export function SparrowxStoryPage() {
                     </div>
                   </div>
 
-                  {/* Founder Sign-Off with Master Logo Seal + Action Bar */}
-                  <div className="pt-6 border-t border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    <div className="flex items-center gap-3.5">
-                      <div className="size-11 rounded-xl border border-white/[0.12] bg-[#0B0E17] flex items-center justify-center shrink-0">
-                        <img
-                          src="/sparrowx-logo.png"
-                          alt="SparrowX Logo"
-                          width={28}
-                          height={28}
-                          loading="lazy"
-                          decoding="async"
-                          className="size-7 object-contain"
-                        />
-                      </div>
-                      <div className="space-y-0.5">
-                        <div className="font-display text-base font-bold text-white">
-                          — Founder, SparrowX Technologies ❤️
-                        </div>
-                        <div className="font-mono text-xs text-zinc-400">
-                          Built in the dark · India, Singapore &amp; Sydney APAC
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <a
-                        href={platformsHref}
-                        className="group px-5 py-2.5 min-h-[2.625rem] rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-xs sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.4)] inline-flex items-center gap-2"
-                      >
-                        <span>Explore All Platforms</span>
-                        <ArrowRight
-                          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </a>
-                      <a
-                        href={buildProductHref("infra")}
-                        className="px-4 py-2.5 min-h-[2.625rem] rounded-xl border border-white/[0.14] bg-[#0B0E17] hover:bg-[#131828] hover:border-amber-300/40 text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <span>Cloud Infra</span>
-                        <ArrowUpRight className="size-3.5 text-[#FDE68A]" aria-hidden="true" />
-                      </a>
-                      <a
-                        href={buildProductHref("db")}
-                        className="px-4 py-2.5 min-h-[2.625rem] rounded-xl border border-white/[0.14] bg-[#0B0E17] hover:bg-[#131828] hover:border-[#5B87FF]/45 text-xs sm:text-sm font-semibold text-zinc-100 hover:text-white transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <span>Cloud DB</span>
-                        <ArrowUpRight className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
-                      </a>
+                  {/* Founder Sign-Off with Free-Floating 3D Master Logo */}
+                  <div className="pt-6 border-t border-white/[0.08] flex items-center gap-3.5">
+                    <img
+                      src="/sparrowx-logo.png"
+                      alt="SparrowX Technologies 3D Emblem"
+                      width={40}
+                      height={40}
+                      loading="lazy"
+                      decoding="async"
+                      className="size-10 object-contain shrink-0 select-none [transform:perspective(240px)_rotateY(-14deg)_rotateX(7deg)] drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] drop-shadow-[0_8px_18px_rgba(91,135,255,0.42)] transition-transform duration-300 hover:[transform:perspective(240px)_rotateY(-4deg)_rotateX(2deg)_scale(1.06)]"
+                    />
+                    <div className="font-display text-base font-bold text-white">
+                      — Founder, SparrowX Technologies ❤️
                     </div>
                   </div>
 
