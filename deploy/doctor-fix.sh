@@ -212,6 +212,16 @@ echo -e "${C_CYAN}╚═══════════════════�
 echo -e "  ${C_DIM}Workspace: ${INSTALL_DIR} • Kernel: $(uname -r 2>/dev/null || echo Linux) • Host: $(hostname 2>/dev/null || echo ovh)${C_RESET}"
 
 # Helper functions
+# Load shared SparrowX ops UX library (live heartbeat runner, smart IPv4, Cloudflare DNS prompt, full summary)
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh"
+fi
+if ! declare -F run_live_step >/dev/null 2>&1; then
+  run_live_step() { local _lbl="$1"; shift; echo -e "  [RUN ] ${_lbl}..."; "$@"; }
+  run_live_shell() { local _lbl="$1"; shift; echo -e "  [RUN ] ${_lbl}..."; bash -c "$1"; }
+fi
+
 ensure_env_key() {
   local key="$1"
   local val="$2"
@@ -1413,7 +1423,6 @@ ensure_game_letsencrypt_ssl() {
   fi
   issue_le_cert_to_ovh_ssl "${game_web_domain}" "game-web"
   issue_le_cert_to_ovh_ssl "${game_dash_domain}" "game-dash"
-  issue_le_cert_to_ovh_ssl "${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN}}" "gamesec"
   issue_le_cert_to_ovh_ssl "${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN}}" "netsec"
   issue_le_cert_to_ovh_ssl "${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN}}" "infra"
   issue_le_cert_to_ovh_ssl "${DOMAIN_PHP:-php.${SPARROWX_DOMAIN}}" "php"
@@ -1429,184 +1438,16 @@ ensure_game_letsencrypt_ssl() {
 ensure_gamesec_landing_running() {
   local gamesec_domain="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN:-sparrowx.net}}"
   local netsec_domain="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN:-sparrowx.net}}"
-  local gamesec_dir="${GAMESEC_DIR:-/opt/sparrowx-gamesec}"
-  local gamesec_repo="${GAMESEC_REPO_URL:-https://github.com/cybersync-fxfx/sbs-detrion-landing.git}"
-  local gamesec_p="${GAMESEC_PORT:-3005}"
 
-  if [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-    log_ok "Game DDoS Defense (${gamesec_domain}) configured for external upstream ${GAMESEC_UPSTREAM_URL}"
-    return 0
+  # GameSec landing has been consolidated into netsec.sparrowx.net — retire legacy container/service
+  if command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
+    docker rm -f sparrowx-gamesec >/dev/null 2>&1 || true
+    log_fix "Removed retired sparrowx-gamesec container (consolidated into ${netsec_domain})"
   fi
-
-  if ! command -v git >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get install -y -qq git >/dev/null 2>&1 || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now sparrowx-gamesec.service >/dev/null 2>&1 || true
   fi
-  if ! command -v git >/dev/null 2>&1; then
-    log_warn "git unavailable; skipping ${gamesec_domain} source deployment"
-    return 1
-  fi
-
-  mkdir -p "$(dirname "${gamesec_dir}")" 2>/dev/null || true
-  if [ ! -d "${gamesec_dir}/.git" ]; then
-    if [ -d "${gamesec_dir}" ] && [ ! -f "${gamesec_dir}/package.json" ]; then
-      rm -rf "${gamesec_dir}" 2>/dev/null || true
-    fi
-    if [ ! -d "${gamesec_dir}" ]; then
-      log_info "Cloning Game DDoS Defense portal (${gamesec_repo}) -> ${gamesec_dir}..."
-      git clone --depth 1 "${gamesec_repo}" "${gamesec_dir}" >/dev/null 2>&1 || \
-        log_warn "Failed to clone ${gamesec_repo}; preserving any existing ${gamesec_dir} bundle"
-    fi
-  else
-    git config --global --add safe.directory "${gamesec_dir}" >/dev/null 2>&1 || true
-    git -C "${gamesec_dir}" checkout -- vite.config.ts package-lock.json src >/dev/null 2>&1 || true
-    git -C "${gamesec_dir}" pull --ff-only >/dev/null 2>&1 || true
-  fi
-
-  if [ ! -f "${gamesec_dir}/package.json" ]; then
-    log_warn "Missing ${gamesec_dir}/package.json; cannot build ${gamesec_domain} portal"
-    return 1
-  fi
-
-  local cur_rev="" built_rev="" build_stamp="" need_build="no"
-  cur_rev="$(git -C "${gamesec_dir}" rev-parse HEAD 2>/dev/null || echo 'local')"
-  build_stamp="${cur_rev}:${netsec_domain}"
-  [ -f "${gamesec_dir}/.sparrowx-built-rev" ] && built_rev="$(cat "${gamesec_dir}/.sparrowx-built-rev" 2>/dev/null | tr -d '[:space:]' || true)"
-  if [ ! -s "${gamesec_dir}/.output/server/index.mjs" ] || [ "${build_stamp}" != "${built_rev}" ] || [ "${GAMESEC_REBUILD:-0}" = "1" ] || grep -rq 'sparrowx\.sbs' "${gamesec_dir}/.output" 2>/dev/null; then
-    need_build="yes"
-  fi
-
-  local docker_ok="no"
-  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    docker_ok="yes"
-  fi
-
-  if [ "${need_build}" = "yes" ]; then
-    log_info "Building ${gamesec_domain} (sbs-detrion-landing) with Nitro node-server preset..."
-    if [ -f "${gamesec_dir}/vite.config.ts" ]; then
-      cp -f "${gamesec_dir}/vite.config.ts" "${gamesec_dir}/.vite.config.ts.bak" 2>/dev/null || true
-      sed -i -E 's/preset:[[:space:]]*["'\'']vercel["'\'']/preset: "node-server"/g' "${gamesec_dir}/vite.config.ts"
-    fi
-    if [ -d "${gamesec_dir}/src" ]; then
-      find "${gamesec_dir}/src" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) -exec sed -i -E "s|https?://sparrowx\.sbs|https://${netsec_domain}|g" {} + 2>/dev/null || true
-    fi
-
-    local build_rc=1
-    if [ "${docker_ok}" = "yes" ]; then
-      if docker run --rm \
-        -e NODE_OPTIONS="--max-old-space-size=1536" \
-        -v "${gamesec_dir}:/app" -w /app \
-        node:22-slim sh -c 'npm install --legacy-peer-deps --no-audit --no-fund && npm run build' >/dev/null 2>&1; then
-        build_rc=0
-      fi
-    fi
-
-    if [ "${build_rc}" -ne 0 ]; then
-      if { ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 20 ] || ! command -v npm >/dev/null 2>&1; } && command -v apt-get >/dev/null 2>&1; then
-        export DEBIAN_FRONTEND=noninteractive
-        curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 || true
-        apt-get install -y -qq nodejs npm >/dev/null 2>&1 || apt-get install -y -qq nodejs >/dev/null 2>&1 || true
-      fi
-      if command -v npm >/dev/null 2>&1; then
-        (cd "${gamesec_dir}" && NODE_OPTIONS="--max-old-space-size=1536" npm install --legacy-peer-deps --no-audit --no-fund && npm run build) >/dev/null 2>&1 && build_rc=0 || true
-      fi
-    fi
-
-    if [ -f "${gamesec_dir}/.vite.config.ts.bak" ]; then
-      mv -f "${gamesec_dir}/.vite.config.ts.bak" "${gamesec_dir}/vite.config.ts" 2>/dev/null || true
-    elif [ -d "${gamesec_dir}/.git" ]; then
-      git -C "${gamesec_dir}" checkout -- vite.config.ts >/dev/null 2>&1 || true
-    fi
-    if [ -d "${gamesec_dir}/.git" ]; then
-      git -C "${gamesec_dir}" checkout -- src >/dev/null 2>&1 || true
-    fi
-
-    if [ "${build_rc}" -eq 0 ] && [ -s "${gamesec_dir}/.output/server/index.mjs" ]; then
-      echo "${build_stamp}" > "${gamesec_dir}/.sparrowx-built-rev"
-      log_ok "Built ${gamesec_domain} Nitro server bundle (.output/server/index.mjs)"
-    else
-      log_warn "Build failed for ${gamesec_dir}; preserving previous build if present"
-      [ -s "${gamesec_dir}/.output/server/index.mjs" ] || return 1
-    fi
-  fi
-
-  local env_args=()
-  [ -s "${gamesec_dir}/.env" ] && env_args=(--env-file "${gamesec_dir}/.env")
-
-  local edge_net="sparrowx_net"
-  if [ "${docker_ok}" = "yes" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "${EDGE_CTR:-sparrowx-nginx}"; then
-    local detected_net=""
-    detected_net="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "${EDGE_CTR:-sparrowx-nginx}" 2>/dev/null | awk 'NF {print; exit}' || true)"
-    [ -n "${detected_net}" ] && edge_net="${detected_net}"
-  fi
-
-  local gamesec_started="no"
-  if [ "${docker_ok}" = "yes" ]; then
-    if [ "${need_build}" != "yes" ] && \
-       docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec" && \
-       docker inspect -f '{{json .NetworkSettings.Networks}}' sparrowx-gamesec 2>/dev/null | grep -q "\"${edge_net}\"" && \
-       curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${gamesec_p}/" 2>/dev/null; then
-      gamesec_started="yes"
-      log_ok "Game DDoS Defense (${gamesec_domain}) container sparrowx-gamesec already healthy on :${gamesec_p}"
-    else
-      docker network create "${edge_net}" >/dev/null 2>&1 || true
-      docker rm -f sparrowx-gamesec >/dev/null 2>&1 || true
-      free_docker_port_conflicts "${gamesec_p}" "sparrowx-gamesec"
-      systemctl stop sparrowx-gamesec.service >/dev/null 2>&1 || true
-      if docker run -d --name sparrowx-gamesec --restart unless-stopped \
-        --network "${edge_net}" --network-alias sparrowx-gamesec \
-        -p "127.0.0.1:${gamesec_p}:3000" \
-        -e NODE_ENV=production -e HOST=0.0.0.0 -e PORT=3000 -e NITRO_HOST=0.0.0.0 -e NITRO_PORT=3000 \
-        "${env_args[@]}" \
-        -v "${gamesec_dir}:/app" -w /app \
-        node:22-slim node .output/server/index.mjs >/dev/null 2>&1; then
-        sleep 2
-        if docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
-          gamesec_started="yes"
-          log_fix "Started Game DDoS Defense (${gamesec_domain}) container on ${edge_net} & 127.0.0.1:${gamesec_p}"
-        fi
-      fi
-    fi
-  fi
-
-  if [ "${gamesec_started}" != "yes" ]; then
-    if { ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 20 ]; } && command -v apt-get >/dev/null 2>&1; then
-      export DEBIAN_FRONTEND=noninteractive
-      curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 || true
-      apt-get install -y -qq nodejs >/dev/null 2>&1 || true
-    fi
-    local node_bin=""
-    node_bin="$(command -v node || echo /usr/bin/node)"
-    if [ -x "${node_bin}" ] && [ -s "${gamesec_dir}/.output/server/index.mjs" ]; then
-      if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-        cat > /etc/systemd/system/sparrowx-gamesec.service <<EOF_GAMESEC
-[Unit]
-Description=SparrowX Game DDoS Defense Portal (${gamesec_domain})
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=${gamesec_dir}
-EnvironmentFile=-${gamesec_dir}/.env
-Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
-Environment=PORT=${gamesec_p}
-Environment=NITRO_HOST=0.0.0.0
-Environment=NITRO_PORT=${gamesec_p}
-ExecStart=${node_bin} ${gamesec_dir}/.output/server/index.mjs
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF_GAMESEC
-        systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable --now sparrowx-gamesec.service >/dev/null 2>&1 || systemctl restart sparrowx-gamesec.service >/dev/null 2>&1 || true
-        gamesec_started="yes"
-        log_fix "Started Game DDoS Defense (${gamesec_domain}) systemd service on :${gamesec_p}"
-      fi
-    fi
-  fi
+  log_ok "Retired legacy ${gamesec_domain} container — 301 redirecting to https://${netsec_domain}"
 }
 
 upsert_env_kv_file() {
@@ -1670,7 +1511,7 @@ ensure_netsec_dashboard_running() {
     cp -f "${local_sbs_src}/package.json" "${netsec_dir}/package.json" 2>/dev/null || true
     cp -f "${local_sbs_src}/.env.example" "${netsec_dir}/.env.example" 2>/dev/null || true
     if [ -d "${local_sbs_src}/frontend" ]; then
-      for _chk_f in "frontend/public/logo.png" "frontend/index.html" "frontend/package.json" "frontend/src/index.css" "frontend/src/pages/Landing.jsx" "frontend/src/pages/Dashboard.jsx" "frontend/src/pages/Auth.jsx"; do
+      for _chk_f in "frontend/public/logo.png" "frontend/index.html" "frontend/package.json" "frontend/src/index.css" "frontend/src/App.jsx" "frontend/src/components/Layout.jsx" "frontend/src/pages/Landing.jsx" "frontend/src/pages/Landing.css" "frontend/src/pages/Dashboard.jsx" "frontend/src/pages/Auth.jsx"; do
         if [ -f "${local_sbs_src}/${_chk_f}" ] && ! cmp -s "${local_sbs_src}/${_chk_f}" "${netsec_dir}/${_chk_f}" 2>/dev/null; then
           sbs_assets_changed="yes"
         fi
@@ -1708,13 +1549,13 @@ ensure_netsec_dashboard_running() {
   fi
 
   if [ "${need_build}" = "yes" ]; then
-    echo "  [SCAN]     Building ${netsec_domain} (saprrowx.sbs) backend + React frontend..."
     local build_rc=1
     if [ "${docker_ok}" = "yes" ]; then
-      if docker run --rm \
+      if run_live_step "Building NetSec (${netsec_domain}) backend + React frontend via node:22-slim" \
+        docker run --rm \
         -e NODE_OPTIONS="--max-old-space-size=1536" \
         -v "${netsec_dir}:/app" -w /app \
-        node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ >/dev/null 2>&1 && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build' >/dev/null 2>&1; then
+        node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build'; then
         build_rc=0
       fi
     fi
@@ -1726,7 +1567,8 @@ ensure_netsec_dashboard_running() {
         apt-get install -y -qq nodejs npm build-essential >/dev/null 2>&1 || apt-get install -y -qq nodejs >/dev/null 2>&1 || true
       fi
       if command -v npm >/dev/null 2>&1; then
-        (cd "${netsec_dir}" && NODE_OPTIONS="--max-old-space-size=1536" npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build) >/dev/null 2>&1 && build_rc=0 || true
+        run_live_shell "Building NetSec (${netsec_domain}) via host Node.js" \
+          "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
       fi
     fi
 
@@ -1781,16 +1623,18 @@ ensure_netsec_dashboard_running() {
 
   local install_env="${INSTALL_DIR:-/opt/sparrowxdbs}/.env"
   local pg_user="${POSTGRES_USER:-}" pg_pass="${POSTGRES_PASSWORD:-}" pg_db="${POSTGRES_DB:-}" pg_host_port="${PG_HOST_PORT:-}" spx_jwt="${SPARROWX_JWT_SECRET:-}" root_dom="${SPARROWX_DOMAIN:-sparrowx.net}"
-  if [ -s "${install_env}" ]; then
-    [ -z "${pg_user}" ] && pg_user="$(awk -F= '/^POSTGRES_USER=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_pass}" ] && pg_pass="$(awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_db}" ] && pg_db="$(awk -F= '/^POSTGRES_DB=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${pg_host_port}" ] && pg_host_port="$(awk -F= '/^PG_HOST_PORT=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -z "${spx_jwt}" ] && spx_jwt="$(awk -F= '/^SPARROWX_JWT_SECRET=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    local env_dom=""
-    env_dom="$(awk -F= '/^SPARROWX_DOMAIN=/{sub(/^[^=]*=/,""); print; exit}' "${install_env}" 2>/dev/null | tr -d "\"'\r" || true)"
-    [ -n "${env_dom}" ] && root_dom="${env_dom}"
-  fi
+  for _env_src in "${install_env}" "/etc/sparrowx/app.env"; do
+    if [ -s "${_env_src}" ]; then
+      [ -z "${pg_user}" ] && pg_user="$(awk -F= '/^POSTGRES_USER=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_pass}" ] && pg_pass="$(awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_db}" ] && pg_db="$(awk -F= '/^POSTGRES_DB=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${pg_host_port}" ] && pg_host_port="$(awk -F= '/^PG_HOST_PORT=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -z "${spx_jwt}" ] && spx_jwt="$(awk -F= '/^SPARROWX_JWT_SECRET=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      local env_dom=""
+      env_dom="$(awk -F= '/^SPARROWX_DOMAIN=/{sub(/^[^=]*=/,""); print; exit}' "${_env_src}" 2>/dev/null | tr -d "\"'\r" || true)"
+      [ -n "${env_dom}" ] && root_dom="${env_dom}"
+    fi
+  done
   pg_user="${pg_user:-sparrowx}"
   if [ -z "${pg_pass}" ] && [ "${docker_ok}" = "yes" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
     pg_pass="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' | tr -d "\"'\r" || true)"
@@ -1808,6 +1652,10 @@ ensure_netsec_dashboard_running() {
       docker start sparrowx-postgres >/dev/null 2>&1 || true
       pg_host="sparrowx-postgres"
       pg_port="5432"
+      for _pgw in 1 2 3 4 5 6 7 8 9 10; do
+        docker exec sparrowx-postgres pg_isready -q >/dev/null 2>&1 && break
+        sleep 1
+      done
       local _ns_esc_pass="${pg_pass//\'/\'\'}"
       for _pg_cand in "${pg_user}" "sparrowx" "postgres"; do
         if docker exec -u postgres sparrowx-postgres psql -U "${_pg_cand}" -d postgres -tAc "SELECT 1;" >/dev/null 2>&1; then
@@ -1841,11 +1689,17 @@ ensure_netsec_dashboard_running() {
   upsert_env_kv_file "${netsec_env}" "SPARROWX_DOMAIN" "${netsec_domain}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_URL" "https://${root_dom}"
   upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "${pg_url}"
+  upsert_env_kv_file "${netsec_env}" "SBS_DATABASE_URL" "${pg_url}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_HOST" "${pg_host}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_PORT" "${pg_port}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_USER" "${pg_user}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_PASSWORD" "${pg_pass}"
   upsert_env_kv_file "${netsec_env}" "POSTGRES_DB" "${pg_db}"
+  upsert_env_kv_file "${netsec_env}" "PGHOST" "${pg_host}"
+  upsert_env_kv_file "${netsec_env}" "PGPORT" "${pg_port}"
+  upsert_env_kv_file "${netsec_env}" "PGUSER" "${pg_user}"
+  upsert_env_kv_file "${netsec_env}" "PGPASSWORD" "${pg_pass}"
+  upsert_env_kv_file "${netsec_env}" "PGDATABASE" "${pg_db}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_JWT_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_SSO_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "${NETSEC_AUTO_APPROVE:-true}"
@@ -1881,9 +1735,10 @@ ensure_netsec_dashboard_running() {
        docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-netsec" && \
        docker inspect -f '{{json .NetworkSettings.Networks}}' sparrowx-netsec 2>/dev/null | grep -q "\"${edge_net}\"" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "POSTGRES_HOST=${pg_host}" && \
+       docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "POSTGRES_PASSWORD=${pg_pass}" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "DATABASE_URL=${pg_url}" && \
        docker exec sparrowx-netsec env 2>/dev/null | grep -Fxq "SPARROWX_MASTER_SSO_SECRET=${ns_sso_secret}" && \
-       docker exec sparrowx-netsec node -e "const s=require('net').connect(${pg_port},'${pg_host}');s.setTimeout(2000);s.on('connect',()=>{s.destroy();process.exit(0)});s.on('error',()=>process.exit(1));s.on('timeout',()=>process.exit(1))" 2>/dev/null && \
+       docker exec sparrowx-netsec node -e "const {Client}=require('pg');const c=new Client({host:process.env.POSTGRES_HOST,port:Number(process.env.POSTGRES_PORT||5432),user:process.env.POSTGRES_USER,password:process.env.POSTGRES_PASSWORD,database:process.env.POSTGRES_DB,connectionTimeoutMillis:3000});c.connect().then(()=>c.query('SELECT 1')).then(()=>c.end()).then(()=>process.exit(0)).catch(()=>process.exit(1));" 2>/dev/null && \
        curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${netsec_p}/api/health" 2>/dev/null; then
       netsec_started="yes"
       log_ok "Network DDoS Dashboard (${netsec_domain}) container sparrowx-netsec already healthy on :${netsec_p} (DB: ${pg_host}:${pg_port})"
@@ -1915,7 +1770,10 @@ ensure_netsec_dashboard_running() {
   if [ "${netsec_started}" != "yes" ]; then
     upsert_env_kv_file "${netsec_env}" "POSTGRES_HOST" "127.0.0.1"
     upsert_env_kv_file "${netsec_env}" "POSTGRES_PORT" "${pg_host_port}"
-    upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "postgresql://${pg_user}:${pg_pass}@127.0.0.1:${pg_host_port}/${pg_db}"
+    upsert_env_kv_file "${netsec_env}" "PGHOST" "127.0.0.1"
+    upsert_env_kv_file "${netsec_env}" "PGPORT" "${pg_host_port}"
+    upsert_env_kv_file "${netsec_env}" "DATABASE_URL" "postgresql://${pg_user}:${pg_pass_enc}@127.0.0.1:${pg_host_port}/${pg_db}"
+    upsert_env_kv_file "${netsec_env}" "SBS_DATABASE_URL" "postgresql://${pg_user}:${pg_pass_enc}@127.0.0.1:${pg_host_port}/${pg_db}"
     if [ "${ns_url}" = "http://host.docker.internal:8000" ]; then
       upsert_env_kv_file "${netsec_env}" "SUPABASE_URL" "http://127.0.0.1:8000"
     fi
@@ -2002,7 +1860,6 @@ ensure_core_letsencrypt_ssl() {
     "game.dash.${root_domain}"
     "game.panel.${root_domain}"
     "panel.${root_domain}"
-    "gamesec.${root_domain}"
     "netsec.${root_domain}"
   )
 
@@ -2344,9 +2201,13 @@ if [ -f "${INSTALL_DIR}/.env" ]; then
   source "${INSTALL_DIR}/.env" 2>/dev/null || true
 fi
 
-DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
-SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP:-${DETECTED_IP}}"
-[ -z "${SPARROWX_PUBLIC_IP}" ] && SPARROWX_PUBLIC_IP="${DETECTED_IP}"
+if declare -F detect_public_ipv4_smart >/dev/null 2>&1; then
+  detect_public_ipv4_smart
+else
+  DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
+  SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP:-${DETECTED_IP}}"
+  [ -z "${SPARROWX_PUBLIC_IP}" ] && SPARROWX_PUBLIC_IP="${DETECTED_IP}"
+fi
 
 if [ -z "${SPARROWX_DOMAIN:-}" ]; then
   EXISTING_ZONE="$(ls -1 "${INSTALL_DIR}"/ovh/dns/db.* /etc/bind/zones/db.* 2>/dev/null | head -n 1 || true)"
@@ -2786,46 +2647,8 @@ render_sparrowx_nginx_conf() {
     gamesec_ssl_cert="/etc/nginx/ssl/gamesec-fullchain.pem"
     gamesec_ssl_key="/etc/nginx/ssl/gamesec-privkey.pem"
   fi
-  local gamesec_backend_block=""
-  if [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-    gamesec_backend_block="    location / {
-        proxy_pass ${GAMESEC_UPSTREAM_URL};
-        proxy_http_version 1.1;
-        proxy_ssl_server_name on;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$proxy_host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }"
-  else
-    gamesec_backend_block="    location / {
-        set \$upstream_gamesec http://sparrowx-gamesec:3000;
-        proxy_pass \$upstream_gamesec;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_intercept_errors on;
-        error_page 502 503 504 = @gamesec_host_fallback;
-    }
-
-    location @gamesec_host_fallback {
-        set \$fallback_gamesec http://${docker_host_ip}:${gamesec_p};
-        proxy_pass \$fallback_gamesec;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection \"upgrade\";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }"
-  fi
+  local gamesec_redirect_target="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN:-sparrowx.net}}"
+  local gamesec_backend_block="    return 301 https://${gamesec_redirect_target}\$request_uri;"
   local infra_domain="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN:-sparrowx.local}}"
   local infra_ssl_cert="/etc/nginx/ssl/fullchain.pem"
   local infra_ssl_key="/etc/nginx/ssl/privkey.pem"
@@ -3560,9 +3383,8 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   BUILD_FAILED="false"
   log_scan "Starting container stack via $(basename "${COMPOSE_FILE}") (${STACK_MODE} mode)..."
   compose_err_file="$(mktemp)"
-  if ! compose_cmd -f "${COMPOSE_FILE}" up "${COMPOSE_ARGS[@]}" >"${compose_err_file}" 2>&1; then
-    c_err_tail="$(tail -n 10 "${compose_err_file}" 2>/dev/null | tr '\n' ' ' || true)"
-    log_fix "Compose startup hit an error (${c_err_tail:0:180}) — tearing down conflicting containers/networks & healing ports"
+  if ! run_live_step "Launching Docker Compose fleet ($(basename "${COMPOSE_FILE}"))" compose_cmd -f "${COMPOSE_FILE}" up "${COMPOSE_ARGS[@]}"; then
+    log_fix "Compose startup hit an error — tearing down conflicting containers/networks & healing ports"
     compose_cmd -f "${COMPOSE_FILE}" down --remove-orphans >/dev/null 2>&1 || true
     docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
     docker rm -f "${PG_CTR}" "${PGRST_CTR}" "${APP_CTR}" "${EDGE_CTR}" sparrowx-postgres sparrowx-postgrest sparrowx-app sparrowx-smtp sparrowx-phpmyadmin sparrowx-traefik sparrowx-nginx >/dev/null 2>&1 || true
@@ -3612,9 +3434,8 @@ if [ "${HAS_DOCKER}" = "true" ]; then
       log_fix "Reassigned APP_HOST_PORT=${APP_HOST_PORT} after cleanup"
     fi
 
-    if ! compose_cmd -f "${COMPOSE_FILE}" up -d --build --remove-orphans >"${compose_err_file}" 2>&1; then
-      c_err_tail="$(tail -n 10 "${compose_err_file}" 2>/dev/null | tr '\n' ' ' || true)"
-      log_warn "Compose recovery up failed (${c_err_tail:0:180}); starting core infra & nginx independently"
+    if ! run_live_step "Retrying Docker Compose recovery build & launch" compose_cmd -f "${COMPOSE_FILE}" up -d --build --remove-orphans; then
+      log_warn "Compose recovery up failed; starting core infra & nginx independently"
       BUILD_FAILED="true"
       for svc in "${COMPOSE_SERVICES[@]}"; do
         if [ "${svc}" != "${APP_SVC}" ]; then
@@ -3680,7 +3501,13 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     ensure_native_fallback_running || true
   fi
 
-  # Ensure Let's Encrypt SSL certificates via port 80 for all SparrowX core + game domains
+  # Sync Cloudflare DNS (prompts interactively for API token if missing), retire GameSec, launch NetSec & issue SSL
+  if declare -F prompt_and_sync_cloudflare_dns >/dev/null 2>&1; then
+    prompt_and_sync_cloudflare_dns || true
+  elif [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
+    INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
+      bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
+  fi
   ensure_gamesec_landing_running || true
   ensure_netsec_dashboard_running || true
   ensure_game_letsencrypt_ssl
@@ -3691,10 +3518,13 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     systemctl start wings >/dev/null 2>&1 || true
   fi
   if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
-    bash "${INSTALL_DIR}/deploy/ssl-renew.sh" >/dev/null 2>&1 || true
+    run_live_step "Refreshing Let's Encrypt SSL certificates" bash "${INSTALL_DIR}/deploy/ssl-renew.sh" || true
   fi
 else
   log_scan "Healing native Node.js build..."
+  if declare -F prompt_and_sync_cloudflare_dns >/dev/null 2>&1; then
+    prompt_and_sync_cloudflare_dns || true
+  fi
   ensure_native_fallback_running || true
   ensure_gamesec_landing_running || true
   ensure_netsec_dashboard_running || true
@@ -4041,31 +3871,8 @@ server {
     ssl_certificate ${MIN_GS_CERT};
     ssl_certificate_key ${MIN_GS_KEY};
     ssl_protocols TLSv1.2 TLSv1.3;
-    resolver 127.0.0.11 valid=5s ipv6=off;
     location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; allow all; }
-    location / {
-        set \$upstream_gamesec http://sparrowx-gamesec:3000;
-        proxy_pass \$upstream_gamesec;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_intercept_errors on;
-        error_page 502 503 504 = @gamesec_host_fallback;
-    }
-    location @gamesec_host_fallback {
-        proxy_pass http://${MIN_HOST_IP}:${GAMESEC_PORT:-3005};
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
+    return 301 https://${DOMAIN_NETSEC}\$request_uri;
 }
 server {
     listen 80;
@@ -4204,30 +4011,7 @@ DEPLOY_CODE="$(probe_fix_domain "${DOMAIN_DEPLOY}")"
 DPDP_CODE="$(probe_fix_domain "${DOMAIN_DPDP}")"
 PLAT_SUITE_HEALTH="INFRA:${INFRA_CODE} AI:${AI_CODE} DEPLOY:${DEPLOY_CODE} DPDP:${DPDP_CODE}"
 
-echo ""
-echo -e "${C_GREEN}╔══════════════════════════════════════════════════════════════════════════╗${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}✅ SPARROWX DIAGNOSTIC & AUTO-HEAL COMPLETE${C_RESET}                             ${C_GREEN}║${C_RESET}"
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Stack Architecture" "${STACK_MODE} ($(basename "${COMPOSE_FILE}"))"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Issues Auto-Fixed" "${FIXED_COUNT} issue(s) healed (${WARN_COUNT} warnings)"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "PostgreSQL 16" "$([ "${PG_READY}" = "true" ] && echo "ONLINE (127.0.0.1:${PG_HOST_PORT})" || echo "CHECK LOGS")"
-if [ "${STACK_MODE}" = "standalone" ]; then
-  printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "PgBouncer Pooler" "${PGB_HEALTH}"
-  printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Threat Cache (Redis)" "${REDIS_HEALTH}"
-fi
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "PostgREST API" "${PGRST_HEALTH}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "SparrowX Web App" "${APP_HEALTH}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Nginx Edge HTTP / HTTPS" "${EDGE_HTTP_HEALTH} / ${EDGE_HTTPS_HEALTH}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Platform Subdomains" "${PLAT_SUITE_HEALTH:0:42}"
-GAMESEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAMESEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
-if echo "${GAMESEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
-  GAMESEC_HEALTH="ONLINE (HTTP ${GAMESEC_EDGE_CODE} -> :${GAMESEC_PORT})"
-elif [ -n "${GAMESEC_UPSTREAM_URL:-}" ]; then
-  GAMESEC_HEALTH="CHECK UPSTREAM (HTTP ${GAMESEC_EDGE_CODE})"
-else
-  GAMESEC_HEALTH="CHECK (${GAMESEC_EDGE_CODE} -> :${GAMESEC_PORT})"
-fi
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Game DDoS Defense" "${GAMESEC_HEALTH}"
+GAMESEC_HEALTH="RETIRED -> 301 https://${DOMAIN_NETSEC}"
 NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
 if echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
   NETSEC_HEALTH="ONLINE (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
@@ -4238,58 +4022,23 @@ elif [ ! -s "${NETSEC_DIR}/.env" ] || { ! grep -qE '^DATABASE_URL=.+' "${NETSEC_
 else
   NETSEC_HEALTH="CHECK (${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
 fi
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Network DDoS Dashboard" "${NETSEC_HEALTH}"
-if is_pterodactyl_installed; then
-  printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-26s${C_RESET} : %-42s ${C_GREEN}║${C_RESET}\n" "Pterodactyl Game Panel" "${PTERO_HEALTH}"
-fi
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-if [ "${#FIXED_LOG[@]}" -gt 0 ]; then
-  echo -e "${C_GREEN}║${C_RESET}  ${C_YELLOW}${C_BOLD}Auto-Healed Actions:${C_RESET}                                                    ${C_GREEN}║${C_RESET}"
-  for entry in "${FIXED_LOG[@]}"; do
-    printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} %-68s ${C_GREEN}║${C_RESET}\n" "${entry:0:68}"
-  done
-  echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-fi
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}Live Service Endpoints (${SPARROWX_PUBLIC_IP}):${C_RESET}                               ${C_GREEN}║${C_RESET}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Master Portal    : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} DB Studio        : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://db.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Drop Vault       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://file.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Password Vault   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://password.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_BLUE}•${C_RESET} Shield WAF/SOC   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://sec.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} REST API Gateway : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://api.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Cloud Infra      : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_INFRA}"
-printf "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} AI Gateway       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_AI}"
-printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Deploy PaaS      : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_DEPLOY}"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} DPDP Compliance  : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_DPDP} (alias: dpd.)"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Agents Runtime   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_AGENTS}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game Hosting     : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME_WEB}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game Client Dash : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME_DASH}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game DDoS Portal : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAMESEC}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Net DDoS Dash    : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_NETSEC}"
-printf "${C_GREEN}║${C_RESET}   ${C_DIM}•${C_RESET} phpMyAdmin       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_PHP}"
-if is_pterodactyl_installed; then
-  printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Game Panel       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME}"
-fi
+
 write_ptero_credentials_file
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_YELLOW}All Credentials & Database Info Used (Saved to /root/.sparrowx-ptero-credentials.txt):${C_RESET}"
-if is_pterodactyl_installed; then
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Login URL  : ${C_WHITE}https://${DOMAIN_GAME}${C_RESET} ${C_DIM}(Internal :${PTERO_PORT})${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin Email: ${C_CYAN}${PTERO_ADMIN_EMAIL}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin User : ${C_CYAN}${PTERO_ADMIN_USER}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin Pass : ${C_YELLOW}${PTERO_ADMIN_PASSWORD}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL Host : ${C_WHITE}127.0.0.1:3306${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL DB   : ${C_WHITE}${PTERO_DB_NAME}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL User : ${C_WHITE}${PTERO_DB_USER}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL Pass : ${C_YELLOW}${PTERO_DB_PASSWORD}${C_RESET}"
+if [ "${#FIXED_LOG[@]}" -gt 0 ]; then
+  echo ""
+  echo -e "  ${C_YELLOW}${C_BOLD}Auto-Healed Actions (${FIXED_COUNT}):${C_RESET}"
+  for entry in "${FIXED_LOG[@]}"; do
+    echo -e "   ${C_YELLOW}•${C_RESET} ${entry}"
+  done
 fi
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres Host    : ${C_WHITE}127.0.0.1:${PG_HOST_PORT}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres DB/User : ${C_WHITE}${POSTGRES_DB} / ${POSTGRES_USER}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres Pass    : ${C_YELLOW}${POSTGRES_PASSWORD}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Credentials File : ${C_WHITE}/root/.sparrowx-ptero-credentials.txt${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Full Run Log     : ${C_WHITE}${FIX_FULL_LOG}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Error Bundle Log : ${C_WHITE}${FIX_ERROR_LOG}${C_RESET}"
-echo -e "${C_GREEN}╚══════════════════════════════════════════════════════════════════════════╝${C_RESET}"
+if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then
+  print_sparrowx_full_summary \
+    "SPARROWX DIAGNOSTIC & AUTO-HEAL COMPLETE (${STACK_MODE} mode)" \
+    "Issues Auto-Fixed" \
+    "${FIXED_COUNT} issue(s) healed (${WARN_COUNT} warnings) | Log: ${FIX_FULL_LOG}"
+else
+  echo -e "${C_GREEN}✅ SPARROWX DIAGNOSTIC & AUTO-HEAL COMPLETE (${FIXED_COUNT} healed, ${WARN_COUNT} warnings)${C_RESET}"
+fi
 
 # Collect any services/checks that remained unfixed after all healing passes
 [ "${PG_READY:-false}" != "true" ] && UNFIXED_LOG+=("PostgreSQL 16 not ready on 127.0.0.1:${PG_HOST_PORT}")
@@ -4371,10 +4120,4 @@ if [ "${#UNFIXED_LOG[@]}" -gt 0 ]; then
     echo -e "  ${C_RED}✗${C_RESET} ${u_item}"
   done
   echo -e "  ${C_DIM}Full error bundle saved to: ${FIX_ERROR_LOG}${C_RESET}"
-fi
-
-if [ "${HAS_DOCKER}" = "true" ]; then
-  echo ""
-  echo -e "${C_BOLD}Container Fleet Snapshot:${C_RESET}"
-  docker ps --filter name=sparrowx --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || true
 fi

@@ -83,7 +83,6 @@ CANDIDATE_DOMAINS=(
   "${DOMAIN_GAME_DASH}"
   "${DOMAIN_GAME}"
   "panel.${DOMAIN_ROOT}"
-  "${DOMAIN_GAMESEC}"
   "${DOMAIN_NETSEC}"
 )
 
@@ -240,9 +239,6 @@ if [ -n "${DOMAIN_GAME_WEB}" ] && [[ "${DOMAIN_GAME_WEB}" != *.local ]] && [[ " 
 fi
 if [ -n "${DOMAIN_GAME_DASH}" ] && [[ "${DOMAIN_GAME_DASH}" != *.local ]] && [[ " ${VALID_DOMAINS[*]:-} " =~ " ${DOMAIN_GAME_DASH} " ]]; then
   renew_dedicated_game_cert "${DOMAIN_GAME_DASH}" "game-dash" "# 6\\. Game Client Dashboard"
-fi
-if [ -n "${DOMAIN_GAMESEC:-}" ] && [[ "${DOMAIN_GAMESEC}" != *.local ]] && [[ " ${VALID_DOMAINS[*]:-} " =~ " ${DOMAIN_GAMESEC} " ]]; then
-  renew_dedicated_game_cert "${DOMAIN_GAMESEC}" "gamesec" "# 7\\. Game DDoS Defense"
 fi
 if [ -n "${DOMAIN_NETSEC:-}" ] && [[ "${DOMAIN_NETSEC}" != *.local ]] && [[ " ${VALID_DOMAINS[*]:-} " =~ " ${DOMAIN_NETSEC} " ]]; then
   renew_dedicated_game_cert "${DOMAIN_NETSEC}" "netsec" "# 8\\. Network DDoS Dashboard"

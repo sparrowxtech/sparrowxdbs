@@ -157,17 +157,14 @@ if systemctl is-enabled --quiet sparrowx-native.service 2>/dev/null; then
   fi
 fi
 
-# 7. Game DDoS Defense portal (sparrowx-gamesec) keepalive
+# 7. Retire legacy GameSec container/service (consolidated into netsec.sparrowx.net)
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
-  if ! docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-gamesec"; then
-    log_wd "HEAL: Starting stopped sparrowx-gamesec container..."
-    docker start sparrowx-gamesec >/dev/null 2>&1 || true
-  fi
-elif systemctl is-enabled --quiet sparrowx-gamesec.service 2>/dev/null; then
-  if ! systemctl is-active --quiet sparrowx-gamesec.service 2>/dev/null; then
-    log_wd "HEAL: Restarting sparrowx-gamesec.service..."
-    systemctl restart sparrowx-gamesec.service >/dev/null 2>&1 || true
-  fi
+  log_wd "HEAL: Removing retired sparrowx-gamesec container (consolidated into sparrowx-netsec)..."
+  docker rm -f sparrowx-gamesec >/dev/null 2>&1 || true
+fi
+if systemctl is-enabled --quiet sparrowx-gamesec.service 2>/dev/null || systemctl is-active --quiet sparrowx-gamesec.service 2>/dev/null; then
+  log_wd "HEAL: Disabling retired sparrowx-gamesec.service..."
+  systemctl disable --now sparrowx-gamesec.service >/dev/null 2>&1 || true
 fi
 
 # 8. Network DDoS Dashboard (sparrowx-netsec) keepalive

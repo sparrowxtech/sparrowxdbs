@@ -136,6 +136,16 @@ draw_progress() {
   echo -e "${C_BLUE}└──────────────────────────────────────────────────────────────────────┘${C_RESET}"
 }
 
+# Load shared SparrowX ops UX library (live heartbeat runner, smart IPv4, Cloudflare DNS prompt, full summary)
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh"
+fi
+if ! declare -F run_live_step >/dev/null 2>&1; then
+  run_live_step() { local _lbl="$1"; shift; echo -e "  [RUN ] ${_lbl}..."; "$@"; }
+  run_live_shell() { local _lbl="$1"; shift; echo -e "  [RUN ] ${_lbl}..."; bash -c "$1"; }
+fi
+
 ensure_env_key() {
   local key="$1"
   local val="$2"
@@ -477,11 +487,21 @@ ensure_netsec_dashboard_running() {
     log_info "Building ${netsec_domain} (saprrowx.sbs) backend + React frontend..."
     local build_rc=1
     if [ "${docker_ok}" = "yes" ]; then
-      if docker run --rm \
-        -e NODE_OPTIONS="--max-old-space-size=1536" \
-        -v "${netsec_dir}:/app" -w /app \
-        node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ >/dev/null 2>&1 && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build' >/dev/null 2>&1; then
-        build_rc=0
+      if declare -F run_live_step >/dev/null 2>&1; then
+        if run_live_step "Building NetSec (${netsec_domain}) backend + React frontend via node:22-slim" \
+          docker run --rm \
+          -e NODE_OPTIONS="--max-old-space-size=1536" \
+          -v "${netsec_dir}:/app" -w /app \
+          node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build'; then
+          build_rc=0
+        fi
+      else
+        if docker run --rm \
+          -e NODE_OPTIONS="--max-old-space-size=1536" \
+          -v "${netsec_dir}:/app" -w /app \
+          node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ >/dev/null 2>&1 && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build' >/dev/null 2>&1; then
+          build_rc=0
+        fi
       fi
     fi
 
@@ -492,7 +512,12 @@ ensure_netsec_dashboard_running() {
         apt-get install -y -qq nodejs npm build-essential >/dev/null 2>&1 || apt-get install -y -qq nodejs >/dev/null 2>&1 || true
       fi
       if command -v npm >/dev/null 2>&1; then
-        (cd "${netsec_dir}" && NODE_OPTIONS="--max-old-space-size=1536" npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build) >/dev/null 2>&1 && build_rc=0 || true
+        if declare -F run_live_shell >/dev/null 2>&1; then
+          run_live_shell "Building NetSec (${netsec_domain}) via host Node.js" \
+            "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
+        else
+          (cd "${netsec_dir}" && NODE_OPTIONS="--max-old-space-size=1536" npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build) >/dev/null 2>&1 && build_rc=0 || true
+        fi
       fi
     fi
 
@@ -1530,12 +1555,12 @@ ensure_core_letsencrypt_ssl() {
 
   if [ ! -s "${live_dir}/fullchain.pem" ] || [ ! -s "${live_dir}/privkey.pem" ] || [ "${missing_san}" = "true" ]; then
     log_info "Requesting/expanding Let's Encrypt SAN SSL for ${root_domain} (${#resolved_domains[@]} resolved domains) via HTTP-01..."
-    if certbot certonly \
+    if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (webroot)" certbot certonly \
       --webroot -w "${webroot}" \
       --non-interactive --agree-tos --expand \
       -m "${ssl_email}" \
       --cert-name "${root_domain}" \
-      "${domain_args[@]}" >/dev/null 2>&1; then
+      "${domain_args[@]}"; then
       log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via port 80 webroot"
     else
       log_warn "Webroot challenge deferred; retrying ${root_domain} via standalone port 80 listener..."
@@ -1546,20 +1571,20 @@ ensure_core_letsencrypt_ssl() {
       fi
       sleep 1
 
-      if certbot certonly \
+      if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (standalone)" certbot certonly \
         --standalone --preferred-challenges http \
         --non-interactive --agree-tos --expand \
         -m "${ssl_email}" \
         --cert-name "${root_domain}" \
-        "${domain_args[@]}" >/dev/null 2>&1; then
+        "${domain_args[@]}"; then
         log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via standalone port 80 challenge"
       else
-        certbot certonly \
+        run_live_step "Issuing Let's Encrypt SSL for ${root_domain} (root fallback)" certbot certonly \
           --standalone --preferred-challenges http \
           --non-interactive --agree-tos \
           -m "${ssl_email}" \
           --cert-name "${root_domain}" \
-          -d "${root_domain}" >/dev/null 2>&1 || true
+          -d "${root_domain}" || true
       fi
 
       if is_pterodactyl_installed; then
@@ -1767,9 +1792,13 @@ EOF_NOCSVC
   fi
 fi
 
-DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
-SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP:-${DETECTED_IP}}"
-[ -z "${SPARROWX_PUBLIC_IP}" ] && SPARROWX_PUBLIC_IP="${DETECTED_IP}"
+if declare -F detect_public_ipv4_smart >/dev/null 2>&1; then
+  detect_public_ipv4_smart
+else
+  DETECTED_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
+  SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP:-${DETECTED_IP}}"
+  [ -z "${SPARROWX_PUBLIC_IP}" ] && SPARROWX_PUBLIC_IP="${DETECTED_IP}"
+fi
 
 if [ -z "${SPARROWX_DOMAIN:-}" ]; then
   EXISTING_ZONE="$(ls -1 "${INSTALL_DIR}"/ovh/dns/db.* /etc/bind/zones/db.* 2>/dev/null | head -n 1 || true)"
@@ -1976,7 +2005,7 @@ if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
 
   git -C "${INSTALL_DIR}" config core.fileMode false 2>/dev/null || true
   BEFORE_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
-  if git fetch origin main --depth=1 && git reset --hard origin/main; then
+  if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main"; then
     AFTER_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
     log_ok "Repository synced to commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     strip_crlf_all
@@ -2017,8 +2046,8 @@ if command -v apt-get >/dev/null 2>&1; then
 fi
 
 if [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
-  log_info "Synchronizing L3/L4 kernel sysctl, Fail2Ban, UFW ports & XDP/eBPF DDoS scrubber (mode=${XDP_SETUP_MODE})..."
-  bash "${INSTALL_DIR}/deploy/ddos-setup.sh" --auto --xdp-mode "${XDP_SETUP_MODE}" || \
+  run_live_step "Synchronizing L3/L4 kernel sysctl, Fail2Ban, UFW & XDP DDoS (mode=${XDP_SETUP_MODE})" \
+    bash "${INSTALL_DIR}/deploy/ddos-setup.sh" --auto --xdp-mode "${XDP_SETUP_MODE}" || \
     log_warn "DDoS/XDP refresh reported a warning; verifying baseline sysctl profile"
 fi
 
@@ -3033,12 +3062,12 @@ if [ "${HAS_DOCKER}" = "true" ]; then
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
     log_info "PostgreSQL & PostgREST running cleanly — rebuilding ${APP_SERVICE} container..."
-    if compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+    if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
+      if ! run_live_step "Starting updated Docker container fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
         log_warn "Compose recreate hit stale container conflict — clearing stale containers & retrying without rebuilding"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker rm -f sparrowx-app sparrowx-phpmyadmin sparrowx-smtp sparrowx-traefik sparrowx-nginx >/dev/null 2>&1 || true
-        if ! compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+        if ! run_live_step "Retrying Docker container fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
           BUILD_FAILED="true"
         fi
       fi
@@ -3064,8 +3093,8 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     fi
 
     log_info "Building ${APP_SERVICE} image & launching Full-Stack Docker fleet via $(basename "${COMPOSE_FILE}")..."
-    if compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+    if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
+      if ! run_live_step "Launching Full-Stack Docker fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
         log_warn "Initial Compose startup hit conflict — cleaning bridge networks, stale containers & retrying (reusing built image)"
         compose_cmd -f "${COMPOSE_FILE}" down --remove-orphans >/dev/null 2>&1 || true
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
@@ -3081,7 +3110,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
             log_warn "Assigned clean PG_HOST_PORT=${PG_HOST_PORT}"
           fi
         fi
-        if ! compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+        if ! run_live_step "Retrying Full-Stack Docker fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
           BUILD_FAILED="true"
         fi
       fi
@@ -3100,7 +3129,9 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     docker cp sparrowx-app:/app/.output "${INSTALL_DIR}/.output" >/dev/null 2>&1 || true
   fi
 
-  if [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
+  if declare -F prompt_and_sync_cloudflare_dns >/dev/null 2>&1; then
+    prompt_and_sync_cloudflare_dns || true
+  elif [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
     INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
       bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
   fi
@@ -3111,7 +3142,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   render_sparrowx_nginx_conf
   docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
   if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
-    bash "${INSTALL_DIR}/deploy/ssl-renew.sh" >/dev/null 2>&1 || true
+    run_live_step "Refreshing Let's Encrypt SSL certificates" bash "${INSTALL_DIR}/deploy/ssl-renew.sh" || true
   fi
 
   if [ "${BUILD_FAILED}" = "true" ]; then
@@ -3125,7 +3156,9 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   fi
 else
   log_info "Docker unavailable — rebuilding native Node.js SparrowX server..."
-  if [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
+  if declare -F prompt_and_sync_cloudflare_dns >/dev/null 2>&1; then
+    prompt_and_sync_cloudflare_dns || true
+  elif [ -f "${INSTALL_DIR}/deploy/cf-dns-sync.sh" ]; then
     INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
       bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
   fi
@@ -3234,9 +3267,10 @@ fi
 PGRST_STATUS="$(curl -fsS "http://127.0.0.1:${PGRST_HOST_PORT}/" >/dev/null 2>&1 && echo "ONLINE" || echo "STARTING")"
 EDGE_STATUS="$(curl -fsS -o /dev/null -w "%{http_code}" "http://127.0.0.1:${HTTP_PORT}/api/v1/health" 2>/dev/null | grep -qE "^(200|301|302)$" && echo "ONLINE" || echo "CHECK")"
 if [ -f "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" ]; then
-  log_info "Applying SparrowX Performance Optimizations (BBR, PHP-FPM, OPcache, MariaDB, Laravel Cache) & 2-min Watchdog..."
-  bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --optimize || log_warn "Optimizer completed with non-fatal warnings."
-  bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --install-daemon || log_warn "Maintainer timer install had warnings."
+  run_live_step "Applying SparrowX performance tuning (BBR, PHP-FPM, OPcache, MariaDB)" \
+    bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --optimize || log_warn "Optimizer completed with non-fatal warnings."
+  run_live_step "Installing 2-minute autonomous maintainer daemon" \
+    bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --install-daemon || log_warn "Maintainer timer install had warnings."
 fi
 
 PTERO_STATUS="NOT INSTALLED"
@@ -3344,63 +3378,12 @@ else
   NETSEC_STATUS="CHECK (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
 fi
 
-echo ""
-echo -e "${C_GREEN}╔══════════════════════════════════════════════════════════════════════════╗${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}✅ ALL UPDATES APPLIED & FULL-STACK OVH SYSTEM IS LIVE (A-TO-Z)${C_RESET}         ${C_GREEN}║${C_RESET}"
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Git Commit" "$(git rev-parse --short HEAD 2>/dev/null || echo local) (origin/main)"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Auto-Healed Fixes" "${HEALED_COUNT} issue(s) resolved automatically"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Web / PostgREST / Edge" "$([ "${HEALTH_OK}" = "true" ] && echo "ONLINE" || echo "WARN") / ${PGRST_STATUS} / ${EDGE_STATUS}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Platform Domains" "${PLAT_SUITE_STATUS:0:44}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Game DDoS Defense" "${GAMESEC_STATUS}"
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Net DDoS Dashboard" "${NETSEC_STATUS}"
-if is_pterodactyl_installed; then
-  printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Pterodactyl Panel" "${PTERO_STATUS}"
+if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then
+  print_sparrowx_full_summary \
+    "ALL UPDATES APPLIED & FULL-STACK SPARROWX SYSTEM IS LIVE (A-TO-Z)" \
+    "Auto-Healed Fixes" \
+    "${HEALED_COUNT} issue(s) resolved automatically"
+else
+  echo ""
+  echo -e "${C_GREEN}✅ ALL UPDATES APPLIED (${SPARROWX_DOMAIN} @ ${SPARROWX_PUBLIC_IP})${C_RESET}"
 fi
-printf "${C_GREEN}║${C_RESET}  ${C_BOLD}%-24s${C_RESET} : %-44s ${C_GREEN}║${C_RESET}\n" "Port Bindings" "PG:${PG_HOST_PORT} PGRST:${PGRST_HOST_PORT} APP:${APP_HOST_PORT} WEB:${HTTP_PORT}/${HTTPS_PORT}"
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}Dedicated Service Websites:${C_RESET}                                             ${C_GREEN}║${C_RESET}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Master Portal    : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} DB Studio        : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://db.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Drop Vault       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://file.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Password Vault   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://password.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_BLUE}•${C_RESET} Shield WAF/SOC   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://sec.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} REST API Gateway : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://api.${SPARROWX_DOMAIN}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Cloud Infra      : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_INFRA}"
-printf "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} AI Gateway       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_AI}"
-printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Deploy PaaS      : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_DEPLOY}"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} DPDP Compliance  : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_DPDP} (alias: dpd.)"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Agents Runtime   : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_AGENTS}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game Hosting     : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME_WEB}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game Client Dash : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME_DASH}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Game DDoS Portal : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAMESEC}"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Net DDoS Dash    : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_NETSEC}"
-printf "${C_GREEN}║${C_RESET}   ${C_DIM}•${C_RESET} phpMyAdmin       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_PHP}"
-if is_pterodactyl_installed; then
-  printf "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Game Panel       : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${DOMAIN_GAME}"
-fi
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_YELLOW}Credentials & Database Info Used:${C_RESET}"
-if is_pterodactyl_installed; then
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Login URL  : ${C_WHITE}https://${DOMAIN_GAME}${C_RESET} ${C_DIM}(Internal :${PTERO_PORT})${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin Email: ${C_CYAN}${PTERO_ADMIN_EMAIL}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin User : ${C_CYAN}${PTERO_ADMIN_USER}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Panel Admin Pass : ${C_YELLOW}${PTERO_ADMIN_PASSWORD:-(run ./fix.sh to sync/reset)}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL Host : ${C_WHITE}127.0.0.1:3306${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL DB   : ${C_WHITE}${PTERO_DB_NAME}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL User : ${C_WHITE}${PTERO_DB_USER}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   ${C_GREEN}•${C_RESET} Ptero MySQL Pass : ${C_YELLOW}${PTERO_DB_PASSWORD:-(check /var/www/pterodactyl/.env)}${C_RESET}"
-fi
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres Host    : ${C_WHITE}127.0.0.1:${PG_HOST_PORT}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres DB/User : ${C_WHITE}${POSTGRES_DB} / ${POSTGRES_USER}${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}•${C_RESET} Postgres Pass    : ${C_YELLOW}${POSTGRES_PASSWORD}${C_RESET}"
-echo -e "${C_GREEN}╠══════════════════════════════════════════════════════════════════════════╣${C_RESET}"
-echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}Quick Operations CLI & Setup Links:${C_RESET}                                     ${C_GREEN}║${C_RESET}"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Full Update      : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "./update.sh  (or: sparrowx-update)"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Auto-Heal Doctor : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "./fix.sh     (or: sparrowx-fix / sparrowx-doctor)"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} DDoS / XDP Setup : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "sparrowx-ddos (or: sparrowx-xdp --status)"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Linux Master NOC : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "sudo sparrowx-noc (or: sparrowx-master)"
-printf "${C_GREEN}║${C_RESET}   ${C_YELLOW}•${C_RESET} Database TUI     : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "./manage-db.sh (or: sparrowx-db)"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} Single-File DDoS : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${SPARROWX_DOMAIN}/ddos-setup.sh"
-printf "${C_GREEN}║${C_RESET}   ${C_CYAN}•${C_RESET} XDP C / Setup    : ${C_WHITE}%-49s${C_RESET} ${C_GREEN}║${C_RESET}\n" "https://${SPARROWX_DOMAIN}/setup.sh"
-echo -e "${C_GREEN}╚══════════════════════════════════════════════════════════════════════════╝${C_RESET}"

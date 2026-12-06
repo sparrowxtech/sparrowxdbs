@@ -36,10 +36,16 @@ if [[ -z "${CF_DNS_API_TOKEN:-}" ]]; then
   exit 0
 fi
 
-# Detect public IPv4 if missing or loopback
+# Detect public IPv4 if missing or loopback/private
 TARGET_IP="${SPARROWX_PUBLIC_IP:-}"
-if [[ -z "$TARGET_IP" || "$TARGET_IP" == "127.0.0.1" ]]; then
-  TARGET_IP="$(curl -4 -fsS --max-time 6 https://api.ipify.org 2>/dev/null || curl -4 -fsS --max-time 6 https://ifconfig.me 2>/dev/null || true)"
+if [[ -z "$TARGET_IP" || "$TARGET_IP" == "127.0.0.1" || "$TARGET_IP" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.) ]]; then
+  for _ip_url in https://api.ipify.org https://ipv4.icanhazip.com https://ifconfig.me/ip https://checkip.amazonaws.com; do
+    _cand="$(curl -4 -fsS --max-time 5 "$_ip_url" 2>/dev/null | tr -d '[:space:]' || true)"
+    if [[ "$_cand" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] && [[ ! "$_cand" =~ ^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.|0\.) ]]; then
+      TARGET_IP="$_cand"
+      break
+    fi
+  done
 fi
 
 if [[ -z "$TARGET_IP" ]]; then
@@ -86,10 +92,10 @@ if not zdata.get("success") or not zdata.get("result"):
     errs = zdata.get("errors") or []
     msg = errs[0].get("message", f"HTTP {status}") if errs else f"Zone {domain} not found (HTTP {status})"
     print(f"  [CF-DNS] WARN: Cloudflare API rejected token or zone lookup failed: {msg}")
-    sys.exit(0)
+    sys.exit(2)
 
 zone_id = zdata["result"][0]["id"]
-print(f"  [CF-DNS] Resolved zone {domain} (id={zone_id})")
+print(f"  [CF-DNS] Resolved zone {domain} (id={zone_id}, HTTP {status})")
 
 # 2. Fetch existing DNS records
 existing = {}
@@ -152,6 +158,7 @@ a_hosts = [
     f"db.{domain}",
     f"sec.{domain}",
     f"dpdp.{domain}",
+    f"dpd.{domain}",
     f"ingest.sec.{domain}",
     f"ingest.dpdp.{domain}",
     f"file.{domain}",
@@ -163,6 +170,9 @@ a_hosts = [
     f"deploy.{domain}",
     f"*.deploy.{domain}",
     f"agents.{domain}",
+    f"game.{domain}",
+    f"game.dash.{domain}",
+    f"game.panel.{domain}",
     f"panel.{domain}",
     f"php.{domain}",
     f"netsec.{domain}",
@@ -170,8 +180,12 @@ a_hosts = [
 
 counts = {"created": 0, "updated": 0, "ok": 0, "deleted": 0, "failed": 0}
 for h in a_hosts:
-    # Force proxied=False for edge target, wildcards, php, panel, ingest, netsec
-    force_direct = h.startswith("*.") or h.split(".")[0] in ("edge", "php", "panel", "ingest", "netsec")
+    # Force proxied=False for edge target, wildcards, php, panel, game.panel, ingest, netsec
+    force_direct = (
+        h.startswith("*.")
+        or h == f"game.panel.{domain}"
+        or h.split(".")[0] in ("edge", "php", "panel", "ingest", "netsec")
+    )
     res = ensure_record("A", h, target_ip, proxied=False if force_direct else None)
     counts[res] += 1
 
