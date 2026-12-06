@@ -165,30 +165,30 @@ function ProxmoxOfficialDarkIcon({ className = "size-6" }: { className?: string 
 
 function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
   if (item.kind === "proxmox-svg") {
-    return <ProxmoxOfficialDarkIcon className="size-6 shrink-0" />;
+    return <ProxmoxOfficialDarkIcon className="size-9 sm:size-10 shrink-0" />;
   }
   if (item.kind === "ubuntu") {
-    return <SiUbuntu className="size-6 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
+    return <SiUbuntu className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
   }
   if (item.kind === "debian") {
-    return <SiDebian className="size-6 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
+    return <SiDebian className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
   }
   if (item.kind === "intel") {
-    return <SiIntel className="size-7 shrink-0" style={{ color: "#38BDF8" }} aria-hidden="true" />;
+    return <SiIntel className="size-10 sm:size-11 shrink-0" style={{ color: "#38BDF8" }} aria-hidden="true" />;
   }
   if (item.kind === "redis") {
-    return <SiRedis className="size-6 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
+    return <SiRedis className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
   }
   return (
     <img
       src={item.src}
       alt=""
       aria-hidden="true"
-      width={26}
-      height={26}
+      width={40}
+      height={40}
       loading="lazy"
       decoding="async"
-      className="size-6 object-contain shrink-0"
+      className="size-9 sm:size-10 object-contain shrink-0"
     />
   );
 }
@@ -196,6 +196,22 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
 export function SoftwareStackMarquee() {
   const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
   const trackItems = [...RUNNING_SOFTWARE_STACK, ...RUNNING_SOFTWARE_STACK];
+
+  const handle3dTiltMove = (e: React.PointerEvent<HTMLLIElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    el.style.setProperty("--ry", `${(nx * 28).toFixed(1)}deg`);
+    el.style.setProperty("--rx", `${(-ny * 22).toFixed(1)}deg`);
+  };
+
+  const handle3dTiltLeave = (e: React.PointerEvent<HTMLLIElement>) => {
+    const el = e.currentTarget;
+    el.style.removeProperty("--rx");
+    el.style.removeProperty("--ry");
+    setHoveredItem(null);
+  };
 
   return (
     <section
@@ -221,34 +237,30 @@ export function SoftwareStackMarquee() {
 
           <div className="inline-flex items-center gap-2 text-zinc-400 min-h-[18px]">
             {hoveredItem ? (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors"
-                style={{
-                  borderColor: `${hoveredItem.brandColor}55`,
-                  backgroundColor: `${hoveredItem.brandColor}16`,
-                  color: "#F4F6FA",
-                }}
-              >
+              <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#F4F6FA] transition-opacity">
                 <span
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: hoveredItem.brandColor }}
+                  className="size-2 rounded-full"
+                  style={{
+                    backgroundColor: hoveredItem.brandColor,
+                    boxShadow: `0 0 12px ${hoveredItem.brandColor}`,
+                  }}
                   aria-hidden="true"
                 />
                 <span>{hoveredItem.name}</span>
-                <span className="text-zinc-400">·</span>
-                <span className="text-zinc-300">{hoveredItem.role}</span>
+                <span className="text-zinc-600">·</span>
+                <span className="text-zinc-300 font-normal">{hoveredItem.role}</span>
               </span>
             ) : (
               <span className="text-zinc-500 hidden sm:inline">
-                Hover any technology to inspect · Running in production
+                Hover any 3D emblem to inspect · Running in production
               </span>
             )}
           </div>
         </div>
 
-        {/* Seamless Masked Infinite Running Logo Strip */}
+        {/* Seamless Masked Infinite Unboxed 3D Floating Logo Strip */}
         <div className="spx-software-marquee-mask relative overflow-hidden">
-          <ul className="spx-software-marquee-track flex w-max items-center gap-3 sm:gap-4 px-3 py-1 list-none m-0">
+          <ul className="spx-software-marquee-track flex w-max items-center gap-8 sm:gap-11 px-6 py-4 list-none m-0">
             {trackItems.map((item, idx) => {
               const isDuplicate = idx >= RUNNING_SOFTWARE_STACK.length;
               return (
@@ -256,8 +268,9 @@ export function SoftwareStackMarquee() {
                   key={`${item.id}-${idx}`}
                   aria-hidden={isDuplicate ? "true" : undefined}
                   onMouseEnter={() => setHoveredItem(item)}
-                  onMouseLeave={() => setHoveredItem(null)}
-                  className="group relative flex shrink-0 items-center gap-3 rounded-xl border border-white/[0.09] bg-[#0B0E17]/88 px-3.5 py-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#111625] cursor-default select-none"
+                  onPointerMove={handle3dTiltMove}
+                  onPointerLeave={handle3dTiltLeave}
+                  className="spx-logo-3d-item group relative flex shrink-0 items-center gap-3.5 px-1 py-1 cursor-default select-none"
                   style={
                     {
                       "--brand-glow": item.glowRgba,
@@ -265,31 +278,46 @@ export function SoftwareStackMarquee() {
                     } as React.CSSProperties
                   }
                 >
-                  {/* Hover brand rim shimmer */}
+                  {/* Floating Unboxed 3D Logo Stage (zero card or icon border) */}
                   <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-                    style={{
-                      boxShadow: `inset 0 0 0 1px ${item.brandColor}66, 0 8px 24px -8px ${item.glowRgba}`,
-                    }}
-                  />
-
-                  <span
-                    className="relative z-10 grid size-9 place-items-center rounded-lg border border-white/[0.11] transition-transform duration-200 group-hover:scale-105"
-                    style={{
-                      background:
-                        "radial-gradient(circle at 50% 44%, rgba(255,255,255,0.13) 0%, rgba(12,16,28,0.92) 72%)",
-                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.12), 0 0 16px -6px ${item.glowRgba}`,
-                    }}
+                    className="spx-logo-3d-bob relative grid size-12 place-items-center shrink-0"
+                    style={{ animationDelay: `${(idx % 7) * 0.45}s` }}
                   >
-                    <SoftwareOfficialLogo item={item} />
+                    {/* Soft volumetric brand light halo behind logo */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2 rounded-full blur-xl opacity-40 transition-opacity duration-300 group-hover:opacity-85"
+                      style={{
+                        background: `radial-gradient(circle, ${item.glowRgba} 0%, transparent 72%)`,
+                      }}
+                    />
+
+                    {/* Soft 3D ground shadow ellipse underneath floating logo */}
+                    <span
+                      aria-hidden="true"
+                      className="spx-logo-3d-shadow pointer-events-none absolute bottom-0 inset-x-1 h-3 rounded-full blur-md opacity-70"
+                      style={{
+                        background: `radial-gradient(ellipse at center, rgba(0,0,0,0.95) 0%, ${item.glowRgba} 55%, transparent 80%)`,
+                      }}
+                    />
+
+                    {/* Extruded 3D Floating Emblem */}
+                    <span className="spx-logo-3d-emblem relative z-10 grid place-items-center">
+                      <SoftwareOfficialLogo item={item} />
+                    </span>
                   </span>
 
-                  <div className="relative z-10 pr-1">
-                    <div className="text-xs sm:text-[13px] font-bold tracking-tight text-zinc-100 group-hover:text-white whitespace-nowrap leading-tight">
+                  {/* Clean Borderless Typography Lockup */}
+                  <div className="relative z-10 transition-transform duration-300 group-hover:translate-x-0.5">
+                    <div
+                      className="text-xs sm:text-[13px] font-bold tracking-tight text-zinc-100 group-hover:text-white whitespace-nowrap leading-tight transition-colors"
+                      style={{
+                        textShadow: "0 2px 10px rgba(0, 0, 0, 0.75)",
+                      }}
+                    >
                       {item.name}
                     </div>
-                    <div className="font-mono text-[10px] text-zinc-500 group-hover:text-zinc-300 whitespace-nowrap mt-0.5 leading-tight">
+                    <div className="font-mono text-[10px] text-zinc-500 group-hover:text-zinc-300 whitespace-nowrap mt-0.5 leading-tight transition-colors">
                       {item.role}
                     </div>
                   </div>

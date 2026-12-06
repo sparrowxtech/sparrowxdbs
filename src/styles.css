@@ -1677,10 +1677,60 @@ dialog.spx-ai-dialog::backdrop {
   overflow: clip;
 }
 
-/* Official Software Stack Masked Marquee */
+/* Official Software Stack Masked Marquee — Unboxed 3D Floating Emblems */
 .spx-software-marquee-mask {
   mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent);
+}
+
+.spx-software-marquee-mask:hover .spx-software-marquee-track {
+  animation-play-state: paused;
+}
+
+.spx-logo-3d-item {
+  perspective: 720px;
+  transform-style: preserve-3d;
+}
+
+.spx-logo-3d-emblem {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 10deg)) rotateY(var(--ry, -14deg)) translate3d(0, 0, 14px);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22))
+    drop-shadow(0 3px 0 rgba(0, 0, 0, 0.85))
+    drop-shadow(0 9px 14px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 14px var(--brand-glow, rgba(91, 135, 255, 0.35)));
+}
+
+.spx-logo-3d-item:hover .spx-logo-3d-emblem {
+  transform: rotateX(var(--rx, -8deg)) rotateY(var(--ry, 14deg)) translate3d(0, -6px, 28px) scale(1.18);
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.35))
+    drop-shadow(0 5px 0 rgba(0, 0, 0, 0.85))
+    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.78))
+    drop-shadow(0 0 24px var(--brand-glow, rgba(91, 135, 255, 0.55)));
+}
+
+.spx-logo-3d-shadow {
+  transform: translate3d(0, 12px, -8px) scaleX(0.9) scaleY(0.26);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+}
+
+.spx-logo-3d-item:hover .spx-logo-3d-shadow {
+  transform: translate3d(0, 16px, -12px) scaleX(0.72) scaleY(0.22);
+  opacity: 0.9;
+}
+
+@keyframes spx-logo-3d-bob-kf {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3.5px, 0);
+  }
 }
 
 /* Interactive Pointer-Reactive Card Spotlight */
@@ -1750,6 +1800,11 @@ dialog.spx-ai-dialog::backdrop {
 
   .spx-software-marquee-track {
     animation: spx-software-marquee-kf 34s linear infinite;
+    will-change: transform;
+  }
+
+  .spx-logo-3d-bob {
+    animation: spx-logo-3d-bob-kf 4.2s ease-in-out infinite;
     will-change: transform;
   }
 
