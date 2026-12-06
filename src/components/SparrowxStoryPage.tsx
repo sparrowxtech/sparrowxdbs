@@ -403,30 +403,8 @@ export function SparrowxStoryPage() {
             {/* Master Landing Dot-Matrix Sparrow Silhouette */}
             <DotMatrixSparrowBackdrop className="absolute inset-x-0 top-10 sm:top-14 mx-auto w-full max-w-[680px] h-[340px] opacity-80 pointer-events-none" />
 
-            {/* Editorial Headline + Official Master Logo Emblem */}
-            <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
-              <div className="flex flex-col items-center gap-4">
-                <div className="size-16 sm:size-[4.5rem] rounded-2xl border border-white/[0.14] bg-[#080B13]/92 backdrop-blur-md flex items-center justify-center shadow-[0_12px_40px_rgba(91,135,255,0.22),0_0_24px_rgba(245,158,11,0.14)]">
-                  <img
-                    src="/sparrowx-logo.png"
-                    alt="SparrowX Official Logo"
-                    width={48}
-                    height={48}
-                    fetchPriority="high"
-                    decoding="async"
-                    className="size-10 sm:size-12 object-contain"
-                  />
-                </div>
-
-                <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.1] bg-[#090C14]/88 px-4 py-1.5 text-xs font-mono text-zinc-300 backdrop-blur-md">
-                  <span className="text-[#FDE68A] font-semibold">03:14 AM</span>
-                  <span className="text-zinc-600" aria-hidden="true">·</span>
-                  <span>India · Singapore · Sydney</span>
-                  <span className="text-zinc-600" aria-hidden="true">·</span>
-                  <span className="text-rose-300">Built with Heart ❤️</span>
-                </div>
-              </div>
-
+            {/* Editorial Headline */}
+            <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6 pt-4">
               <h1
                 className="font-display font-bold tracking-[-0.035em] leading-[1.06] text-balance"
                 style={{ fontSize: "clamp(2.15rem, 1.4rem + 3.1vw, 4.25rem)" }}
