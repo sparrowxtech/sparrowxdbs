@@ -1,0 +1,100 @@
+import { createFileRoute } from "@tanstack/react-router";
+import type { InfraFixAction } from "@/lib/server/infra-autofix.server";
+
+const ALLOWED_INFRA_ACTIONS = new Set<InfraFixAction>([
+  "unlock_vm",
+  "power_recover_vm",
+  "clean_disk_space",
+  "recover_memory",
+  "repair_ssh",
+  "repair_rdp",
+  "repair_network_dns",
+  "graceful_reboot",
+  "cloudinit_reboot",
+  "fix_all",
+]);
+
+export const Route = createFileRoute("/api/infra/diagnostics")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        try {
+          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const { getManagedInfraServerById } = await import("@/lib/server/proxmox.server");
+          const { diagnoseInfraServer, executeInfraAutoFix } = await import(
+            "@/lib/server/infra-autofix.server"
+          );
+
+          const isAdminKey = hasValidAdminKey(request);
+          const claims = await readMasterSsoFromRequest(request);
+          if (!isAdminKey && !claims) {
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const body = (await request.json().catch(() => null)) as {
+            action?: "diagnose" | "autofix";
+            serverId?: string;
+            fixAction?: InfraFixAction;
+            includeRdpCheck?: boolean;
+          } | null;
+
+          const action = body?.action;
+          const serverId = String(body?.serverId || "").trim();
+          if ((action !== "diagnose" && action !== "autofix") || !serverId) {
+            return Response.json(
+              { ok: false, error: "Valid action and serverId are required." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const server = await getManagedInfraServerById(serverId);
+          if (!server) {
+            return Response.json(
+              { ok: false, error: "Server instance not found." },
+              { status: 404, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const isAdmin = isAdminKey || claims?.role === "admin";
+          const callerEmail = claims?.email?.trim().toLowerCase() || "";
+          if (!isAdmin && (!callerEmail || (server.ownerEmail || "").toLowerCase() !== callerEmail)) {
+            return Response.json(
+              { ok: false, error: "Forbidden: server belongs to another account." },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const opts = { includeRdpCheck: Boolean(body?.includeRdpCheck) };
+          if (action === "diagnose") {
+            const report = await diagnoseInfraServer(server, opts);
+            return Response.json(report, { headers: { "Cache-Control": "no-store" } });
+          }
+
+          const fixAction = body?.fixAction;
+          if (!fixAction || !ALLOWED_INFRA_ACTIONS.has(fixAction)) {
+            return Response.json(
+              { ok: false, error: "Invalid auto-fix action." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const result = await executeInfraAutoFix(server, fixAction, opts);
+          return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+        } catch (err) {
+          return Response.json(
+            {
+              ok: false,
+              error:
+                err instanceof Error ? err.message : "SparrowX Infra diagnostic request failed.",
+            },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
+    },
+  },
+});

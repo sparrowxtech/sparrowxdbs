@@ -27,6 +27,7 @@ import {
   Terminal,
   Trash2,
   Wifi,
+  Wrench,
 } from "lucide-react";
 import { INFRA_OS_IMAGES } from "@/lib/infra-plans";
 import { buildMasterHref } from "@/lib/routing";
@@ -35,6 +36,7 @@ import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
+import { InfraDiagnosticsPanel } from "@/components/InfraDiagnosticsPanel";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import {
   clearMasterSsoSession,
@@ -46,6 +48,7 @@ import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxm
 
 type PanelSection =
   | "overview"
+  | "diagnostics"
   | "ssh"
   | "network"
   | "os"
@@ -55,6 +58,7 @@ type PanelSection =
 
 const SIDEBAR_ITEMS: Array<{ id: PanelSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "overview", label: "Overview", icon: Activity },
+  { id: "diagnostics", label: "Diagnostics & Auto-Fix", icon: Wrench },
   { id: "ssh", label: "SSH & Web Terminal", icon: Terminal },
   { id: "network", label: "IP & Networking", icon: Network },
   { id: "os", label: "OS & Reinstall", icon: Layers },
@@ -590,6 +594,15 @@ export function SparrowxInfraDashboard() {
 
                   <button
                     type="button"
+                    onClick={() => setSection("diagnostics")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer"
+                  >
+                    <Wrench className="size-3.5" aria-hidden="true" />
+                    <span>Diagnose &amp; Auto-Fix</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => {
                       setSection("ssh");
                       void handleConnectConsole();
@@ -601,6 +614,14 @@ export function SparrowxInfraDashboard() {
                   </button>
                 </div>
               </div>
+              )}
+
+              {/* SECTION: ULTRA-SMART DIAGNOSTICS & AUTO-FIX (VPS / VDS / RDP) */}
+              {activeServer && section === "diagnostics" && (
+                <InfraDiagnosticsPanel
+                  server={activeServer}
+                  onServerRecovered={fetchServers}
+                />
               )}
 
               {/* SECTION: OVERVIEW */}

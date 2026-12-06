@@ -17,6 +17,7 @@ import {
   Sliders,
   Square,
   Terminal,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,7 +67,13 @@ const CARD_QUICK_SSO = [
   { id: "backups", label: "Backups", subpath: "/backups", icon: Archive },
 ] as const;
 
-function ServerCard({ s }: { s: ServerView }) {
+function ServerCard({
+  s,
+  onDiagnoseServer,
+}: {
+  s: ServerView;
+  onDiagnoseServer?: ((identifier: string) => void) | undefined;
+}) {
   const svc = s.service ? SERVICES[s.service] : null;
   const refresh = useRefreshAll();
   const [installing, setInstalling] = useState(false);
@@ -254,6 +261,18 @@ function ServerCard({ s }: { s: ServerView }) {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onDiagnoseServer && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-8 rounded-lg px-2.5 text-xs border border-emerald-500/35 text-emerald-200 hover:bg-emerald-500/15"
+                onClick={() => onDiagnoseServer(s.identifier)}
+                title="Run diagnostics and auto-fix errors"
+              >
+                <Wrench className="size-3.5" /> Auto-Fix
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"
@@ -304,7 +323,11 @@ function ServerCard({ s }: { s: ServerView }) {
   );
 }
 
-export function ServerList() {
+export function ServerList({
+  onDiagnoseServer,
+}: {
+  onDiagnoseServer?: ((identifier: string) => void) | undefined;
+} = {}) {
   const { data, isLoading, error } = useServers();
   return (
     <section id="servers" className="surface-3d scroll-mt-24 rounded-3xl p-6">
@@ -312,7 +335,7 @@ export function ServerList() {
         <div>
           <h2 className="font-display text-lg font-semibold">Your Servers · Live Panel Control</h2>
           <p className="text-xs text-muted-foreground">
-            Edit startup variables, switch among 321 eggs, or jump straight into Console, Files, Databases &amp; Backups with 1-click Panel SSO.
+            Edit startup variables, switch among 321 eggs, run auto-diagnostics, or jump straight into Console, Files, Databases &amp; Backups with 1-click Panel SSO.
           </p>
         </div>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -328,7 +351,7 @@ export function ServerList() {
           </p>
         )}
         {data?.map((s) => (
-          <ServerCard key={s.id} s={s} />
+          <ServerCard key={s.id} s={s} onDiagnoseServer={onDiagnoseServer} />
         ))}
       </div>
     </section>

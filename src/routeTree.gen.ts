@@ -61,8 +61,10 @@ import { Route as ApiDeployDomainsRouteImport } from './routes/api/deploy/domain
 import { Route as ApiDeployProjectsRouteImport } from './routes/api/deploy/projects'
 import { Route as ApiDeploySiteRouteImport } from './routes/api/deploy/site'
 import { Route as ApiDeployUsageRouteImport } from './routes/api/deploy/usage'
+import { Route as ApiGameDiagnosticsRouteImport } from './routes/api/game/diagnostics'
 import { Route as ApiGameEggsCatalogRouteImport } from './routes/api/game/eggs-catalog'
 import { Route as ApiGamePanelSsoRouteImport } from './routes/api/game/panel-sso'
+import { Route as ApiInfraDiagnosticsRouteImport } from './routes/api/infra/diagnostics'
 import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/latency-probe'
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
@@ -352,6 +354,11 @@ const ApiDeployUsageRoute = ApiDeployUsageRouteImport.update({
   path: '/api/deploy/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGameDiagnosticsRoute = ApiGameDiagnosticsRouteImport.update({
+  id: '/api/game/diagnostics',
+  path: '/api/game/diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGameEggsCatalogRoute = ApiGameEggsCatalogRouteImport.update({
   id: '/api/game/eggs-catalog',
   path: '/api/game/eggs-catalog',
@@ -360,6 +367,11 @@ const ApiGameEggsCatalogRoute = ApiGameEggsCatalogRouteImport.update({
 const ApiGamePanelSsoRoute = ApiGamePanelSsoRouteImport.update({
   id: '/api/game/panel-sso',
   path: '/api/game/panel-sso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInfraDiagnosticsRoute = ApiInfraDiagnosticsRouteImport.update({
+  id: '/api/infra/diagnostics',
+  path: '/api/infra/diagnostics',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiInfraLatencyProbeRoute = ApiInfraLatencyProbeRouteImport.update({
@@ -550,8 +562,10 @@ export interface FileRoutesByFullPath {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
+  '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -632,8 +646,10 @@ export interface FileRoutesByTo {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
+  '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -715,8 +731,10 @@ export interface FileRoutesById {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
+  '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -799,8 +817,10 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
+    | '/api/infra/diagnostics'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -881,8 +901,10 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
+    | '/api/infra/diagnostics'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -963,8 +985,10 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
+    | '/api/infra/diagnostics'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -1045,8 +1069,10 @@ export interface RootRouteChildren {
   ApiDeployProjectsRoute: typeof ApiDeployProjectsRouteWithChildren
   ApiDeploySiteRoute: typeof ApiDeploySiteRoute
   ApiDeployUsageRoute: typeof ApiDeployUsageRoute
+  ApiGameDiagnosticsRoute: typeof ApiGameDiagnosticsRoute
   ApiGameEggsCatalogRoute: typeof ApiGameEggsCatalogRoute
   ApiGamePanelSsoRoute: typeof ApiGamePanelSsoRoute
+  ApiInfraDiagnosticsRoute: typeof ApiInfraDiagnosticsRoute
   ApiInfraLatencyProbeRoute: typeof ApiInfraLatencyProbeRoute
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
@@ -1439,6 +1465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDeployUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/game/diagnostics': {
+      id: '/api/game/diagnostics'
+      path: '/api/game/diagnostics'
+      fullPath: '/api/game/diagnostics'
+      preLoaderRoute: typeof ApiGameDiagnosticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/game/eggs-catalog': {
       id: '/api/game/eggs-catalog'
       path: '/api/game/eggs-catalog'
@@ -1451,6 +1484,13 @@ declare module '@tanstack/react-router' {
       path: '/api/game/panel-sso'
       fullPath: '/api/game/panel-sso'
       preLoaderRoute: typeof ApiGamePanelSsoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/infra/diagnostics': {
+      id: '/api/infra/diagnostics'
+      path: '/api/infra/diagnostics'
+      fullPath: '/api/infra/diagnostics'
+      preLoaderRoute: typeof ApiInfraDiagnosticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/infra/latency-probe': {
@@ -1723,8 +1763,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeployProjectsRoute: ApiDeployProjectsRouteWithChildren,
   ApiDeploySiteRoute: ApiDeploySiteRoute,
   ApiDeployUsageRoute: ApiDeployUsageRoute,
+  ApiGameDiagnosticsRoute: ApiGameDiagnosticsRoute,
   ApiGameEggsCatalogRoute: ApiGameEggsCatalogRoute,
   ApiGamePanelSsoRoute: ApiGamePanelSsoRoute,
+  ApiInfraDiagnosticsRoute: ApiInfraDiagnosticsRoute,
   ApiInfraLatencyProbeRoute: ApiInfraLatencyProbeRoute,
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,

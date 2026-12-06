@@ -744,3 +744,297 @@ export async function sendServerPower(
     throw new Error(`Pterodactyl power ${res.status}: ${text.slice(0, 180)}`);
   }
 }
+
+export interface PteroClientResources {
+  state: string;
+  isSuspended: boolean;
+  memoryBytes: number;
+  memoryMb: number;
+  cpuAbsolute: number;
+  diskBytes: number;
+  diskMb: number;
+  uptimeMs: number;
+}
+
+export interface PteroFileEntry {
+  name: string;
+  size: number;
+  isFile: boolean;
+  modifiedAt: string;
+}
+
+function assertValidIdentifier(identifier: string): string {
+  const clean = identifier.trim();
+  if (!/^[a-z0-9]{6,16}$/i.test(clean)) {
+    throw new Error("Invalid server identifier");
+  }
+  return clean;
+}
+
+export async function getClientServerResources(
+  identifier: string,
+): Promise<PteroClientResources | null> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) return null;
+  const cleanId = assertValidIdentifier(identifier);
+  try {
+    const res = await fetchPteroEndpoint(
+      `/servers/${cleanId}/resources`,
+      { method: "GET" },
+      key,
+      "/api/client",
+    );
+    if (!res.ok) return null;
+    const j = (await res.json()) as {
+      attributes?: {
+        current_state?: string;
+        is_suspended?: boolean;
+        resources?: {
+          memory_bytes?: number;
+          cpu_absolute?: number;
+          disk_bytes?: number;
+          uptime?: number;
+        };
+      };
+    };
+    const attr = j.attributes;
+    if (!attr) return null;
+    const memBytes = Number(attr.resources?.memory_bytes ?? 0);
+    const diskBytes = Number(attr.resources?.disk_bytes ?? 0);
+    return {
+      state: String(attr.current_state || "offline"),
+      isSuspended: Boolean(attr.is_suspended),
+      memoryBytes: memBytes,
+      memoryMb: Math.round(memBytes / 1048576),
+      cpuAbsolute: Math.round(Number(attr.resources?.cpu_absolute ?? 0)),
+      diskBytes,
+      diskMb: Math.round(diskBytes / 1048576),
+      uptimeMs: Number(attr.resources?.uptime ?? 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function listServerFiles(
+  identifier: string,
+  directory = "/",
+): Promise<PteroFileEntry[] | null> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) return null;
+  const cleanId = assertValidIdentifier(identifier);
+  try {
+    const res = await fetchPteroEndpoint(
+      `/servers/${cleanId}/files/list?directory=${encodeURIComponent(directory)}`,
+      { method: "GET" },
+      key,
+      "/api/client",
+    );
+    if (!res.ok) return null;
+    const j = (await res.json()) as {
+      data?: Array<{
+        attributes?: {
+          name?: string;
+          size?: number;
+          is_file?: boolean;
+          modified_at?: string;
+        };
+      }>;
+    };
+    return (j.data ?? [])
+      .map((item) => item.attributes)
+      .filter((a): a is NonNullable<typeof a> => Boolean(a?.name))
+      .map((a) => ({
+        name: String(a.name),
+        size: Number(a.size ?? 0),
+        isFile: Boolean(a.is_file),
+        modifiedAt: String(a.modified_at ?? ""),
+      }));
+  } catch {
+    return null;
+  }
+}
+
+export async function readServerFile(
+  identifier: string,
+  filePath: string,
+): Promise<string | null> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) return null;
+  const cleanId = assertValidIdentifier(identifier);
+  try {
+    const res = await fetchPteroEndpoint(
+      `/servers/${cleanId}/files/contents?file=${encodeURIComponent(filePath)}`,
+      { method: "GET" },
+      key,
+      "/api/client",
+    );
+    if (!res.ok) return null;
+    const text = await res.text();
+    return text.length > 65_536 ? text.slice(-65_536) : text;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeServerFile(
+  identifier: string,
+  filePath: string,
+  content: string,
+): Promise<void> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) {
+    throw new Error("PTERO_CLIENT_API_KEY is not configured for file auto-fix");
+  }
+  const cleanId = assertValidIdentifier(identifier);
+  const publicBase = panelUrl();
+  const internalBase = env("PTERO_INTERNAL_URL")?.replace(/\/+$/, "") || "";
+  const publicHost = (() => {
+    try {
+      return new URL(publicBase).host;
+    } catch {
+      return "game.panel.sparrowx.net";
+    }
+  })();
+
+  const writePath = `/api/client/servers/${cleanId}/files/write?file=${encodeURIComponent(filePath)}`;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${key}`,
+    Accept: "Application/vnd.pterodactyl.v1+json",
+    "Content-Type": "text/plain; charset=utf-8",
+  };
+
+  let res: Response | null = null;
+  if (internalBase) {
+    try {
+      const internalRes = await fetch(`${internalBase}${writePath}`, {
+        method: "POST",
+        headers: {
+          ...headers,
+          Host: publicHost,
+          "X-Forwarded-Host": publicHost,
+          "X-Forwarded-Proto": "https",
+        },
+        body: content,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (internalRes.status !== 502 && internalRes.status !== 503 && internalRes.status !== 504) {
+        res = internalRes;
+      }
+    } catch {
+      // fall through to public URL
+    }
+  }
+  if (!res) {
+    res = await fetch(`${publicBase}${writePath}`, {
+      method: "POST",
+      headers,
+      body: content,
+      signal: AbortSignal.timeout(10000),
+    });
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`File write failed [${res.status}]: ${body.slice(0, 180)}`);
+  }
+}
+
+export async function deleteServerFiles(
+  identifier: string,
+  root: string,
+  files: string[],
+): Promise<void> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) {
+    throw new Error("PTERO_CLIENT_API_KEY is not configured for file cleanup");
+  }
+  if (files.length === 0) return;
+  const cleanId = assertValidIdentifier(identifier);
+  const res = await fetchPteroEndpoint(
+    `/servers/${cleanId}/files/delete`,
+    {
+      method: "POST",
+      body: JSON.stringify({ root, files }),
+    },
+    key,
+    "/api/client",
+  );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`File cleanup failed [${res.status}]: ${body.slice(0, 180)}`);
+  }
+}
+
+const ALLOWED_PULL_HOSTS = new Set([
+  "api.papermc.io",
+  "fill-data.papermc.io",
+  "api.purpurmc.org",
+  "meta.fabricmc.net",
+  "maven.minecraftforge.net",
+  "launchermeta.mojang.com",
+  "piston-data.mojang.com",
+  "runtime.fivem.net",
+  "github.com",
+  "objects.githubusercontent.com",
+  "releases.githubusercontent.com",
+  "raw.githubusercontent.com",
+  "cdn.modrinth.com",
+  "api.modrinth.com",
+  "ci.codemc.io",
+]);
+
+export async function pullServerFileFromUrl(
+  identifier: string,
+  url: string,
+  directory = "/",
+  filename?: string,
+): Promise<void> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) {
+    throw new Error("PTERO_CLIENT_API_KEY is not configured for remote artifact import");
+  }
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" || !ALLOWED_PULL_HOSTS.has(parsed.hostname.toLowerCase())) {
+    throw new Error(`Blocked pull from untrusted host: ${parsed.hostname}`);
+  }
+  const cleanId = assertValidIdentifier(identifier);
+  const res = await fetchPteroEndpoint(
+    `/servers/${cleanId}/files/pull`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        url,
+        directory,
+        ...(filename ? { filename } : {}),
+        foreground: true,
+      }),
+    },
+    key,
+    "/api/client",
+  );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Remote artifact import failed [${res.status}]: ${body.slice(0, 180)}`);
+  }
+}
+
+export async function sendServerCommand(identifier: string, command: string): Promise<void> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) {
+    throw new Error("PTERO_CLIENT_API_KEY is not configured for console commands");
+  }
+  const cleanId = assertValidIdentifier(identifier);
+  const res = await fetchPteroEndpoint(
+    `/servers/${cleanId}/command`,
+    {
+      method: "POST",
+      body: JSON.stringify({ command }),
+    },
+    key,
+    "/api/client",
+  );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Console command failed [${res.status}]: ${body.slice(0, 180)}`);
+  }
+}

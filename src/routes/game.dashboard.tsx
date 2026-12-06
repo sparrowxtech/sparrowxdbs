@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Database, ExternalLink, Gift, Loader2, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Database, ExternalLink, Gift, Loader2, LogOut, Plus, ShieldCheck, Wrench } from "lucide-react";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { TopUpDialog } from "@/components/dashboard/TopUpDialog";
 import { DeployPlans } from "@/components/dashboard/DeployPlans";
 import { EggCatalogSection } from "@/components/dashboard/EggCatalogSection";
 import { AdminControlPanel } from "@/components/dashboard/AdminControlPanel";
+import { GameDiagnosticsPanel } from "@/components/dashboard/GameDiagnosticsPanel";
 import { ServerList } from "@/components/dashboard/ServerList";
 import { SubscriptionManager } from "@/components/dashboard/SubscriptionManager";
 import { Transactions } from "@/components/dashboard/Transactions";
@@ -117,6 +118,8 @@ function GameDashboard() {
   const [promoCode, setPromoCode] = useState("");
   const [selectedDeployEgg, setSelectedDeployEgg] = useState<EggCatalogItem | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [serverWorkspaceTab, setServerWorkspaceTab] = useState<"servers" | "diagnostics">("servers");
+  const [diagServerIdentifier, setDiagServerIdentifier] = useState<string | null>(null);
   const qc = useQueryClient();
   const refresh = useRefreshAll();
   const navigate = useNavigate();
@@ -359,7 +362,48 @@ function GameDashboard() {
           secondaryActionLabel="Add SparrowCoins"
           onSecondaryAction={() => setTopUp(true)}
         >
-          <ServerList />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setServerWorkspaceTab("servers")}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  serverWorkspaceTab === "servers"
+                    ? "border-sheen/60 bg-primary/20 text-white"
+                    : "border-border bg-card/60 text-muted-foreground hover:text-white"
+                }`}
+              >
+                <span>My Servers ({servers?.length ?? 0})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setServerWorkspaceTab("diagnostics")}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  serverWorkspaceTab === "diagnostics"
+                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                    : "border-border bg-card/60 text-muted-foreground hover:text-white"
+                }`}
+              >
+                <Wrench className="size-3.5" />
+                <span>Diagnostics &amp; Auto-Fix</span>
+              </button>
+            </div>
+
+            {serverWorkspaceTab === "servers" ? (
+              <ServerList
+                onDiagnoseServer={(identifier) => {
+                  setDiagServerIdentifier(identifier);
+                  setServerWorkspaceTab("diagnostics");
+                }}
+              />
+            ) : (
+              <GameDiagnosticsPanel
+                servers={servers ?? []}
+                initialServerIdentifier={diagServerIdentifier}
+                onRefreshServers={refresh}
+              />
+            )}
+          </div>
         </DashboardSubscriptionLock>
         {data && (
           <SubscriptionManager

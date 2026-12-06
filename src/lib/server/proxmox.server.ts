@@ -771,6 +771,177 @@ export async function createServerConsoleSession(
     ok: false,
     sshCommand,
     mode: "unconfigured",
-    error: res.error || "Proxmox termproxy could not be initialized on the node.",
+    error: res.error || "SparrowX Infra terminal could not be initialized on the node.",
   };
+}
+
+export interface ProxmoxVmLiveStatus {
+  status: string;
+  qmpstatus?: string;
+  lock?: string;
+  cpuPct: number;
+  ramUsedGb: number;
+  ramTotalGb: number;
+  ramPct: number;
+  diskUsedGb: number;
+  diskTotalGb: number;
+  diskPct: number;
+  uptimeSeconds: number;
+  agentConfigured: boolean;
+}
+
+export async function getManagedInfraServerById(
+  serverId: string,
+): Promise<ManagedInfraServer | null> {
+  const existing = serverStore.get(serverId);
+  if (existing) return existing;
+  const listed = await listManagedInfraServers();
+  return listed.servers.find((s) => s.id === serverId) ?? null;
+}
+
+export async function getProxmoxVmLiveStatus(
+  node: string,
+  vmid: number,
+): Promise<{ ok: boolean; status?: ProxmoxVmLiveStatus; error?: string }> {
+  const res = await callProxmoxApi(
+    "GET",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/current`,
+  );
+  if (!res.ok || !res.data || typeof res.data !== "object") {
+    return { ok: false, error: res.error || "Unable to fetch live VM status." };
+  }
+  const d = res.data as Record<string, unknown>;
+  const mem = Number(d.mem || 0);
+  const maxmem = Number(d.maxmem || 0);
+  const disk = Number(d.disk || 0);
+  const maxdisk = Number(d.maxdisk || 0);
+  return {
+    ok: true,
+    status: {
+      status: String(d.status || "unknown"),
+      ...(typeof d.qmpstatus === "string" ? { qmpstatus: d.qmpstatus } : {}),
+      ...(typeof d.lock === "string" && d.lock.trim() ? { lock: d.lock.trim() } : {}),
+      cpuPct: Math.min(100, Math.max(0, Math.round(Number(d.cpu || 0) * 100))),
+      ramUsedGb: Number((mem / 1024 ** 3).toFixed(2)),
+      ramTotalGb: Number((maxmem / 1024 ** 3).toFixed(2)),
+      ramPct: maxmem > 0 ? Math.min(100, Math.round((mem / maxmem) * 100)) : 0,
+      diskUsedGb: Number((disk / 1024 ** 3).toFixed(2)),
+      diskTotalGb: Number((maxdisk / 1024 ** 3).toFixed(2)),
+      diskPct: maxdisk > 0 ? Math.min(100, Math.round((disk / maxdisk) * 100)) : 0,
+      uptimeSeconds: Number(d.uptime || 0),
+      agentConfigured: Boolean(d.agent),
+    },
+  };
+}
+
+export async function getProxmoxVmLiveConfig(
+  node: string,
+  vmid: number,
+): Promise<{ ok: boolean; config?: Record<string, unknown>; error?: string }> {
+  const res = await callProxmoxApi(
+    "GET",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`,
+  );
+  if (!res.ok || !res.data || typeof res.data !== "object") {
+    return { ok: false, error: res.error || "Unable to read VM configuration." };
+  }
+  return { ok: true, config: res.data as Record<string, unknown> };
+}
+
+export async function pingProxmoxGuestAgent(node: string, vmid: number): Promise<boolean> {
+  const res = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/ping`,
+  );
+  return res.ok;
+}
+
+export async function execProxmoxGuestAgent(
+  node: string,
+  vmid: number,
+  command: string,
+): Promise<{ ok: boolean; exitcode?: number; stdout?: string; stderr?: string; error?: string }> {
+  const execRes = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec`,
+    { command },
+  );
+  if (!execRes.ok || !execRes.data || typeof execRes.data !== "object") {
+    return { ok: false, error: execRes.error || "Guest agent exec failed." };
+  }
+  const pid = Number((execRes.data as { pid?: number }).pid || 0);
+  if (!pid) {
+    return { ok: false, error: "Guest agent did not return a process ID." };
+  }
+
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    const st = await callProxmoxApi(
+      "GET",
+      `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec-status?pid=${pid}`,
+    );
+    if (!st.ok || !st.data || typeof st.data !== "object") continue;
+    const data = st.data as {
+      exited?: number;
+      exitcode?: number;
+      "out-data"?: string;
+      "err-data"?: string;
+    };
+    if (data.exited === 1) {
+      return {
+        ok: Number(data.exitcode ?? 1) === 0,
+        exitcode: Number(data.exitcode ?? 0),
+        stdout: String(data["out-data"] ?? ""),
+        stderr: String(data["err-data"] ?? ""),
+      };
+    }
+  }
+
+  return { ok: false, error: "Guest agent command timed out waiting for exit." };
+}
+
+export async function unlockProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const res = await callProxmoxApi(
+    "PUT",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`,
+    { delete: "lock" },
+  );
+  return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to clear VM lock." };
+}
+
+export async function resumeProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const res = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/resume`,
+  );
+  return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to resume VM." };
+}
+
+export async function startProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const res = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/start`,
+  );
+  return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to start VM." };
+}
+
+export async function rebootProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const res = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/reboot`,
+  );
+  return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to reboot VM." };
+}
+
+export async function regenerateProxmoxCloudInit(
+  node: string,
+  vmid: number,
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await callProxmoxApi(
+    "PUT",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/cloudinit`,
+  );
+  return res.ok
+    ? { ok: true }
+    : { ok: false, error: res.error || "Failed to regenerate Cloud-Init image." };
 }
