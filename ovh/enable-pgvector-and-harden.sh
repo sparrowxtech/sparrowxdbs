@@ -10,15 +10,46 @@ INSTALL_DIR="/opt/sparrowxdbs"
 cd "${INSTALL_DIR}"
 
 COMPOSE_FILE="${INSTALL_DIR}/docker-compose.ovh.yml"
-PG_USER="${POSTGRES_USER:-sparrowx}"
-PG_DB="${POSTGRES_DB:-sparrowx_db}"
+APP_ENV_FILE="/etc/sparrowx/app.env"
+LOCAL_ENV_FILE="${INSTALL_DIR}/.env"
 
-if [ -f "${INSTALL_DIR}/.env" ]; then
-  _u="$(awk -F= '/^POSTGRES_USER=/{print $2; exit}' "${INSTALL_DIR}/.env" | tr -d "\"'\r")"
-  _d="$(awk -F= '/^POSTGRES_DB=/{print $2; exit}' "${INSTALL_DIR}/.env" | tr -d "\"'\r")"
-  [ -n "${_u}" ] && PG_USER="${_u}"
-  [ -n "${_d}" ] && PG_DB="${_d}"
+# Load existing env files for Docker Compose interpolation
+set -a
+[ -f "${LOCAL_ENV_FILE}" ] && source "${LOCAL_ENV_FILE}" 2>/dev/null || true
+[ -f "${APP_ENV_FILE}" ] && source "${APP_ENV_FILE}" 2>/dev/null || true
+set +a
+
+# Auto-recover live POSTGRES_PASSWORD & SPARROWX_JWT_SECRET from running containers so we never break existing data/sessions
+if [ -z "${POSTGRES_PASSWORD:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-postgres"; then
+  POSTGRES_PASSWORD="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_PASSWORD=/{sub(/^[^=]+=/,""); print; exit}' | tr -d '\r')"
 fi
+if [ -z "${POSTGRES_USER:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-postgres"; then
+  POSTGRES_USER="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_USER=/{sub(/^[^=]+=/,""); print; exit}' | tr -d '\r')"
+fi
+if [ -z "${POSTGRES_DB:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-postgres"; then
+  POSTGRES_DB="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-postgres 2>/dev/null | awk -F= '/^POSTGRES_DB=/{sub(/^[^=]+=/,""); print; exit}' | tr -d '\r')"
+fi
+if [ -z "${SPARROWX_JWT_SECRET:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-app"; then
+  SPARROWX_JWT_SECRET="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-app 2>/dev/null | awk -F= '/^SPARROWX_JWT_SECRET=/{sub(/^[^=]+=/,""); print; exit}' | tr -d '\r')"
+fi
+if [ -z "${SPARROWX_JWT_SECRET:-}" ]; then
+  SPARROWX_JWT_SECRET="$(openssl rand -hex 32)"
+fi
+
+export POSTGRES_USER="${POSTGRES_USER:-sparrowx}"
+export POSTGRES_DB="${POSTGRES_DB:-sparrowx_db}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-}"
+export SPARROWX_JWT_SECRET="${SPARROWX_JWT_SECRET}"
+export SPARROWX_MASTER_SSO_SECRET="${SPARROWX_MASTER_SSO_SECRET:-${SPARROWX_JWT_SECRET}}"
+
+# Preserve the existing Compose project name so Docker reuses the exact sparrowx_pgdata volume
+if [ -z "${COMPOSE_PROJECT_NAME:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-postgres"; then
+  _proj="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' sparrowx-postgres 2>/dev/null || true)"
+  [ -n "${_proj}" ] && export COMPOSE_PROJECT_NAME="${_proj}"
+fi
+
+PG_USER="${POSTGRES_USER}"
+PG_DB="${POSTGRES_DB}"
 
 echo "==> [1/4] Enabling SparrowX DB Vector Engine (pgvector)"
 if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-postgres"; then
