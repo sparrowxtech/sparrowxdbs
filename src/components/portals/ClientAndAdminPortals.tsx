@@ -61,6 +61,8 @@ import {
 } from "@/components/GrowthAndMonetizationHub";
 import { PaymentGatewayModal } from "@/components/PaymentGatewayModal";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
+import { LOGIN_SERVICE_PROFILES } from "@/lib/login-service-profiles";
 import { SystemReadinessMatrix } from "@/components/ui/NotConfiguredNotice";
 import type {
   UnifiedClientOverview,
@@ -3986,6 +3988,25 @@ export function PortalLoginScreen({
     </div>
   );
 
+  if (viewStage === "auth") {
+    return (
+      <SparrowxLoginLayout
+        profile={LOGIN_SERVICE_PROFILES.shield}
+        backAction={
+          <button
+            type="button"
+            onClick={() => setViewStage("landing")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors cursor-pointer"
+          >
+            <span>← Back to Landing Page</span>
+          </button>
+        }
+      >
+        {renderAuthCard()}
+      </SparrowxLoginLayout>
+    );
+  }
+
   return (
     <div className="relative min-h-svh w-full bg-black text-white selection:bg-primary/30 selection:text-white overflow-x-clip font-sans">
       {/* Subtle Matrix / Tactical Grid Overlay */}
@@ -4140,43 +4161,30 @@ export function PortalLoginScreen({
 
             {/* Right Action CTAs & Mobile Toggle */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-
-              {viewStage === "auth" ? (
-                <button
-                  type="button"
-                  onClick={() => setViewStage("landing")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:text-white whitespace-nowrap"
-                >
-                  <span>← Back to Landing Page</span>
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileNavOpen(false);
-                      openAuthGateway("signin");
-                    }}
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white whitespace-nowrap shadow-xs"
-                  >
-                    <LockKeyhole className="size-3.5 text-primary group-hover:text-orange-400 group-hover:rotate-[-6deg] transition-transform duration-200" />
-                    <span>Sign In</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileNavOpen(false);
-                      openAuthGateway("signup");
-                    }}
-                    className="relative group inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all hover:shadow-[0_0_28px_rgba(249,115,22,0.65)] hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap overflow-hidden"
-                  >
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out" />
-                    <Shield className="size-3.5 text-white shrink-0 group-hover:scale-110 transition-transform" />
-                    <span>Get Protected</span>
-                    <ArrowRight className="size-3.5 text-white/90 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  openAuthGateway("signin");
+                }}
+                className="group inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white whitespace-nowrap shadow-xs"
+              >
+                <LockKeyhole className="size-3.5 text-primary group-hover:text-orange-400 group-hover:rotate-[-6deg] transition-transform duration-200" />
+                <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  openAuthGateway("signup");
+                }}
+                className="relative group inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all hover:shadow-[0_0_28px_rgba(249,115,22,0.65)] hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap overflow-hidden"
+              >
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out" />
+                <Shield className="size-3.5 text-white shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Get Protected</span>
+                <ArrowRight className="size-3.5 text-white/90 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              </button>
 
               {/* Mobile Menu Hamburger Toggle */}
               {viewStage === "landing" && (
@@ -4319,31 +4327,8 @@ export function PortalLoginScreen({
         </div>
       </header>
 
-      {/* STAGE 1: DEDICATED AUTHENTICATION GATEWAY */}
-      {viewStage === "auth" ? (
-        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-8 pt-24 pb-12 lg:pt-28 lg:pb-16">
-          <div className="grid gap-10 lg:grid-cols-12 items-center">
-            {/* Left 5 Cols: Clean & Simple Welcome */}
-            <div className="lg:col-span-5 space-y-4">
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-[1.12]">
-                Step inside your{" "}
-                <span className="bg-gradient-to-r from-primary via-orange-400 to-amber-300 bg-clip-text text-transparent">
-                  cyber command center.
-                </span>
-              </h1>
-              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                Sign in or create your isolated workspace to manage your domains, connectors, and
-                autonomous edge security.
-              </p>
-            </div>
-
-            {/* Right 7 Cols: Auth Card */}
-            <div className="lg:col-span-7">{renderAuthCard()}</div>
-          </div>
-        </main>
-      ) : (
-        /* STAGE 2: EYE-CATCHING ANIMATED CYBER DEFENSE STARTUP LANDING PAGE */
-        <main className="relative z-10 pt-20 sm:pt-24">
+      {/* EYE-CATCHING ANIMATED CYBER DEFENSE STARTUP LANDING PAGE */}
+      <main className="relative z-10 pt-20 sm:pt-24">
           {/* TOP FIRST: LIVE PUBLIC DOMAIN & API VULNERABILITY SCANNER (FIRST THING VISITORS SEE & USE) */}
           <section id="free-scanner" className="mx-auto max-w-7xl px-4 sm:px-8 pt-4 pb-2 sm:pt-6 sm:pb-3 scroll-mt-24">
             <LandingLiveSecurityScanner
@@ -4678,7 +4663,6 @@ export function PortalLoginScreen({
             </div>
           </footer>
         </main>
-      )}
 
       {/* Instant Checkout Payment Modal on Landing Page */}
       {showLandingPaymentModal && (

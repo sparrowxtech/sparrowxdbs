@@ -40,6 +40,8 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
+import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
+import { LOGIN_SERVICE_PROFILES } from "@/lib/login-service-profiles";
 
 const API_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -356,81 +358,68 @@ print(response.json())`;
 
   if (!sessionUser) {
     return (
-      <div className="min-h-screen bg-[#08090C] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black">
-        <header className="border-b border-white/[0.08] bg-[#0E1015] px-4 sm:px-6 py-3.5">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <img
-                src="/sparrowx-logo.png"
-                alt="SparrowX Private Database API"
-                width={36}
-                height={36}
-                className="size-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.22)]"
-              />
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm sm:text-base tracking-tight text-white font-mono">
-                  SPARROWX // PRIVATE DATABASE API
-                </span>
+      <SparrowxLoginLayout
+        profile={LOGIN_SERVICE_PROFILES.gateway}
+        backAction={
+          <a
+            href={buildProductHref("db")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+          >
+            <span>Open DB Studio</span>
+          </a>
+        }
+      >
+        <div className="relative rounded-2xl border border-white/[0.12] bg-[#090B11]/92 backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-[0_28px_80px_rgba(0,0,0,0.85)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-[#FDE68A]/55 to-transparent"
+          />
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-emerald-300">
+                <Lock className="size-3" aria-hidden="true" />
+                <span>Private Database API</span>
               </div>
+              <img
+                src="/logos/sparrowx-network.png"
+                alt="SparrowX API Gateway Logo"
+                width={28}
+                height={28}
+                className="size-7 rounded object-contain shrink-0"
+              />
             </div>
 
-            <a
-              href={buildProductHref("db")}
-              className="px-3 py-1.5 rounded bg-[#14171F] border border-white/10 text-xs font-mono text-[#9CA3AF] hover:text-white transition-colors"
-            >
-              Open DB Studio
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold text-white tracking-tight">
+                Sign in to API Gateway
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                For your security, SparrowX does not expose database schemas, endpoints, or API
+                keys publicly. Sign in with your account to view and generate your personal API
+                credentials.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <OAuthSignInButtons nextPath="/gateway" />
+            <p className="text-[11px] text-center text-zinc-400 leading-relaxed">
+              Passwordless Google &amp; GitHub OAuth SSO — your isolated database API credentials
+              unlock automatically.
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-zinc-400">
+            <a href={buildMasterHref("/")} className="hover:text-white transition-colors">
+              ← sparrowx.net
+            </a>
+            <a href={buildProductHref("db")} className="text-emerald-400 hover:underline">
+              Manage in DB Studio →
             </a>
           </div>
-        </header>
-
-        <main className="relative flex-1 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-10 px-4 py-10 overflow-hidden">
-          <div className="relative z-10 w-full max-w-md border border-white/[0.1] bg-[#0E1015] rounded-lg p-6 sm:p-8 space-y-6 shadow-2xl">
-            <div className="space-y-2 text-center">
-              <div className="mx-auto size-11 rounded-lg bg-emerald-500/10 border border-emerald-500/30 grid place-items-center text-emerald-400">
-                <Lock className="size-5" />
-              </div>
-              <h1 className="text-xl font-bold text-white tracking-tight">
-                Private Database API — Account Sign-In Required
-              </h1>
-              <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                For your security, SparrowX does not expose database schemas, endpoints, or API keys publicly. Sign in with your account to view and generate your personal Database API credentials (also available in Dashboard Settings).
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <OAuthSignInButtons nextPath="/gateway" />
-              <p className="text-[11px] text-center text-[#94A3B8] leading-relaxed">
-                Passwordless Google &amp; GitHub OAuth SSO — your isolated database API credentials unlock automatically.
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
-              <a
-                href={buildMasterHref("/")}
-                className="hover:text-white transition-colors"
-              >
-                ← sparrowx.net
-              </a>
-              <a href={buildProductHref("db")} className="text-emerald-400 hover:underline">
-                Manage in DB Studio →
-              </a>
-            </div>
-          </div>
-
-          {/* Borderless Floating 3D API Gateway Side Object */}
-          <div className="w-48 sm:w-56 md:w-64 shrink-0">
-            <Floating3DVisual
-              src="/3d/api-gateway-nexus.svg"
-              alt="3D floating emerald API gateway router prism"
-              accent="emerald"
-              size="md"
-              priority="lcp"
-              width={320}
-              height={320}
-            />
-          </div>
-        </main>
-      </div>
+        </div>
+      </SparrowxLoginLayout>
     );
   }
 

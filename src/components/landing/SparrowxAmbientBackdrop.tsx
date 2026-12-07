@@ -40,7 +40,7 @@ const SIDE_TELEMETRY_NODES: ReadonlyArray<{
   sub: string;
   dot: string;
 }> = [
-  { side: "left", yFrac: 0.22, parallax: 0.08, tag: "PROXMOX KVM", sub: "linux-cgroups", dot: "#E57000" },
+  { side: "left", yFrac: 0.22, parallax: 0.08, tag: "SPARROWX INFRA", sub: "kvm-compute", dot: "#E57000" },
   { side: "right", yFrac: 0.28, parallax: 0.11, tag: "XDP · eBPF", sub: "kernel-filter", dot: "#10B981" },
   { side: "left", yFrac: 0.56, parallax: 0.14, tag: "RYZEN 9950X", sub: "5.7ghz-ddr5", dot: "#ED1C24" },
   { side: "right", yFrac: 0.62, parallax: 0.09, tag: "WG0 · mTLS", sub: "wireguard-mesh", dot: "#5B87FF" },
