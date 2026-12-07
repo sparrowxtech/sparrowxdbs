@@ -304,6 +304,7 @@ After=network.target
 Type=simple
 WorkingDirectory=${INSTALL_DIR}
 EnvironmentFile=-${INSTALL_DIR}/.env
+EnvironmentFile=-/etc/sparrowx/app.env
 Environment=NODE_ENV=production
 Environment=HOST=0.0.0.0
 Environment=PORT=${app_p}
@@ -1757,13 +1758,15 @@ fi
 mkdir -p "${INSTALL_DIR}/data/storage" "${INSTALL_DIR}/backups" 2>/dev/null || true
 chmod 755 "${INSTALL_DIR}/data" "${INSTALL_DIR}/data/storage" 2>/dev/null || true
 
-if [ -f "/etc/sparrowx/app.env" ]; then
-  # shellcheck disable=SC1091
-  source "/etc/sparrowx/app.env" 2>/dev/null || true
-fi
 if [ -f "${INSTALL_DIR}/.env" ]; then
   # shellcheck disable=SC1090
   source "${INSTALL_DIR}/.env" 2>/dev/null || true
+fi
+if [ -f "/etc/sparrowx/app.env" ]; then
+  # shellcheck disable=SC1091
+  # Load /etc/sparrowx/app.env LAST so operator production secrets (GitHub/Google OAuth, Proxmox, AI, SMTP)
+  # always override any blank template keys in ${INSTALL_DIR}/.env
+  source "/etc/sparrowx/app.env" 2>/dev/null || true
 fi
 
 # Self-heal sparrowx-noc-alerts.service (uses explicit /usr/bin/python3 to prevent status=203/EXEC forever)
