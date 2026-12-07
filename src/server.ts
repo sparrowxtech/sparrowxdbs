@@ -1203,26 +1203,60 @@ export default {
         const llmsBody = [
           "# SparrowX Technologies",
           "",
-          "> Independent sovereign cloud infrastructure, Dual Intel Xeon Gold & AMD Ryzen 9 VPS/VDS, managed PostgreSQL databases, autonomous eBPF/XDP DDoS defense, game hosting, and encrypted developer utilities.",
+          "> Independent sovereign cloud infrastructure: Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS, managed PostgreSQL 16 + Realtime Studio, Git-to-Edge Deploy PaaS, autonomous L7 Edge WAF & NetSec DDoS defense, low-latency game server hosting (321+ eggs), AI agent runtimes, and zero-knowledge developer utilities.",
           "",
           "## Platforms",
-          "- https://sparrowx.net/ — SparrowX Platform Hub & Client Area",
-          "- https://infra.sparrowx.net/ — Cloud Infra (KVM VPS, Dedicated VDS, Bare Metal)",
-          "- https://db.sparrowx.net/ — Managed PostgreSQL 16 & pgvector Studio",
-          "- https://sec.sparrowx.net/ — SparrowX Shield Edge WAF & DDoS Defense",
+          "- https://sparrowx.net/ — SparrowX Platform Hub, Documentation & Client Area",
+          "- https://infra.sparrowx.net/ — Cloud Infra (KVM VPS, Dedicated VDS, RDP & Auto-Heal Diagnostics)",
+          "- https://db.sparrowx.net/ — Managed PostgreSQL 16, Native Realtime SSE & pgvector Studio",
+          "- https://deploy.sparrowx.net/ — Zero-Config Git-to-Edge PaaS",
+          "- https://sec.sparrowx.net/ — SparrowX Shield Autonomous Edge WAF & SOC",
           "- https://netsec.sparrowx.net/ — NetSec Linux Firewall & WireGuard Guard",
-          "- https://sparrowx.net/game — Low-Latency FiveM, Minecraft & SA-MP Game Hosting",
-          "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Transfer",
-          "- https://password.sparrowx.net/ — SparrowX Keys Offline Password Generator",
+          "- https://sparrowx.net/game — Low-Latency APAC Game Hosting (321+ Eggs & Master Auto-Fix)",
+          "- https://ai.sparrowx.net/ — Dedicated AI Agent & MCP Server Hosting",
+          "- https://agents.sparrowx.net/ — Autonomous Multi-Agent Orchestration",
+          "- https://api.sparrowx.net/ — Sovereign PostgREST API Gateway",
+          "- https://dpdp.sparrowx.net/ — India DPDP Compliance Toolkit",
+          "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Vault",
+          "- https://password.sparrowx.net/ — SparrowX Keys Offline Cryptographic Generator",
           "",
-          "## Documentation & Support",
-          "- https://sparrowx.net/docs — Documentation",
-          "- https://sparrowx.net/security — Security & Sovereignty",
-          "- https://wa.me/919025056678 — WhatsApp Support (+91 90250 56678)",
-          "- https://discord.gg/NhQT4gfhAP — Discord Support Desk",
+          "## Documentation & Trust",
+          "- https://sparrowx.net/docs — Official Documentation",
+          "- https://sparrowx.net/story — About SparrowX",
+          "- https://sparrowx.net/security — Security, Privacy & Sovereignty",
+          "- https://sparrowx.net/terms — Terms of Service",
+          "- https://sparrowx.net/refund — Refund Policy",
+          "- https://sparrowx.net/.well-known/security.txt — Vulnerability Disclosure",
+          "",
+          "## Official Channels",
+          "- Discord: https://discord.gg/NhQT4gfhAP",
+          "- WhatsApp Support (India): https://wa.me/919025056678",
+          "- Instagram: https://www.instagram.com/sparrowxsec/",
+          "- Security Email: security@sparrowx.net",
           "",
         ].join("\n");
         return new Response(llmsBody, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=3600",
+          },
+        });
+      }
+
+      if (
+        url.pathname === "/.well-known/security.txt" &&
+        (request.method === "GET" || request.method === "HEAD")
+      ) {
+        const secTxt = [
+          "Contact: mailto:security@sparrowx.net",
+          "Expires: 2027-12-31T23:59:59.000Z",
+          "Preferred-Languages: en",
+          "Canonical: https://sparrowx.net/.well-known/security.txt",
+          "Policy: https://sparrowx.net/security",
+          "",
+        ].join("\n");
+        return new Response(secTxt, {
           status: 200,
           headers: {
             "Content-Type": "text/plain; charset=utf-8",
@@ -1294,6 +1328,7 @@ export default {
       }
       // Baseline HTTP security headers across all served pages and APIs
       if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+      if (!headers.has("X-XSS-Protection")) headers.set("X-XSS-Protection", "1; mode=block");
       if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
       if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN");
       if (!headers.has("Permissions-Policy")) {

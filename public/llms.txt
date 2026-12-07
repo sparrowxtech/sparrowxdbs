@@ -1,33 +1,40 @@
 # SparrowX Technologies
 
-> Independent sovereign cloud infrastructure, bare-metal & Intel Xeon Gold / AMD Ryzen 9 VPS & VDS hosting, managed PostgreSQL databases, autonomous eBPF/XDP DDoS defense, game server hosting, and zero-knowledge developer utilities.
+> Independent sovereign cloud infrastructure: Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS hosting, managed PostgreSQL 16 + native Realtime databases, Git-to-Edge Deploy PaaS, autonomous Edge WAF & NetSec DDoS defense, APAC game server hosting (321+ eggs with automated diagnostics), AI agent hosting, and zero-knowledge developer utilities.
 
 ## Core Platforms
 
-- [SparrowX Platform Hub](https://sparrowx.net/): Unified overview, live system status, documentation, and Client Area.
-- [SparrowX Cloud Infra](https://infra.sparrowx.net/): Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and Bare Metal servers in Mumbai, Singapore, Frankfurt, and Gravelines.
-- [SparrowX Cloud DB](https://db.sparrowx.net/): Managed PostgreSQL 16 + pgvector Studio with PostgREST API and PgBouncer connection pooling.
-- [SparrowX Shield](https://sec.sparrowx.net/): Autonomous Edge WAF, L7/L4 DDoS mitigation, origin IP cloaking, and SOC telemetry.
+- [SparrowX Platform Hub](https://sparrowx.net/): Unified overview, live system status, documentation, FAQ, and Client Area.
+- [SparrowX Cloud Infra](https://infra.sparrowx.net/): Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP instances across Singapore and Sydney APAC nodes with automated diagnostics and auto-fix.
+- [SparrowX Cloud DB](https://db.sparrowx.net/): Managed PostgreSQL 16 + pgvector Studio with native LISTEN/NOTIFY Realtime SSE, live host/WAL telemetry, and PgBouncer connection pooling.
+- [SparrowX Deploy PaaS](https://deploy.sparrowx.net/): Zero-config Git-to-Edge deployments for Node.js, React, TanStack, and Docker workloads.
+- [SparrowX Shield](https://sec.sparrowx.net/): Autonomous Edge WAF, L7 DDoS mitigation, human verification, origin IP cloaking, and SOC telemetry.
 - [SparrowX NetSec Guard](https://netsec.sparrowx.net/): Linux firewall agent, WireGuard Guard tunnels, nftables/XDP automation, and live threat radar.
-- [SparrowX Game Hosting](https://sparrowx.net/game): Low-latency Asia-IN NVMe game servers for FiveM, Minecraft, SA-MP, and Discord bots with Pterodactyl panel access.
-- [SparrowX GameSec L4](https://gamesec.sparrowx.net/): Stateful UDP/RakNet/ENet packet scrubbing for multiplayer game networks.
+- [SparrowX Game Hosting](https://sparrowx.net/game): Low-latency APAC NVMe game servers supporting 321+ eggs (Minecraft, FiveM, SA-MP/open.mp, Palworld, Rust, Discord bots) with Master Auto-Fix diagnostics.
+- [SparrowX AI Hosting](https://ai.sparrowx.net/): Dedicated bare-metal containers for LangFlow, MCP servers, and AI agents with AES-256-GCM secret vaults.
+- [SparrowX Autonomous Agents](https://agents.sparrowx.net/): Sandboxed multi-agent workflow orchestration with live traces.
+- [SparrowX API Gateway](https://api.sparrowx.net/): Instant PostgREST data APIs and edge routing.
+- [SparrowX DPDP Compliance](https://dpdp.sparrowx.net/): India DPDP Act consent ledgers and privacy compliance workflows.
 
 ## Free Zero-Knowledge Developer Utilities
 
-- [SparrowX Drop](https://file.sparrowx.net/): Zero-disk encrypted ephemeral file transfer and cloud vault.
+- [SparrowX Drop](https://file.sparrowx.net/): Zero-disk AES-256-GCM encrypted ephemeral file transfer and cloud vault.
 - [SparrowX Keys](https://password.sparrowx.net/): 100% client-side offline cryptographic password and key generator.
 
-## Documentation & Legal
+## Documentation, Security & Legal
 
-- [Documentation](https://sparrowx.net/docs): Setup guides, architecture references, and CLI tools (`sparrowx-noc`).
+- [Documentation](https://sparrowx.net/docs): Setup guides, architecture references, and CLI tools.
 - [Error Reference](https://sparrowx.net/docs/errors): Standardized error codes and troubleshooting.
-- [Security & Sovereignty](https://sparrowx.net/security): Infrastructure security practices and disclosures.
+- [About SparrowX](https://sparrowx.net/story): Independent engineering story and mission.
+- [Privacy & Data Security](https://sparrowx.net/security): Infrastructure security practices and disclosures.
 - [Terms of Service](https://sparrowx.net/terms): Terms governing SparrowX services.
 - [Refund Policy](https://sparrowx.net/refund): Billing and provisioning policy.
+- [Vulnerability Disclosure](https://sparrowx.net/.well-known/security.txt): RFC 9116 security contact.
 
-## Contact
+## Official Channels
 
+- Discord Support Desk: https://discord.gg/NhQT4gfhAP
+- WhatsApp Support (India): https://wa.me/919025056678
+- Instagram: https://www.instagram.com/sparrowxsec/
 - Engineering & Founder: founder@sparrowx.net
 - Security Disclosures: security@sparrowx.net
-- WhatsApp Support (India): https://wa.me/919025056678
-- Discord Support Desk: https://discord.gg/NhQT4gfhAP

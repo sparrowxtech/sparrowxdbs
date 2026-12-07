@@ -176,6 +176,7 @@ const handler = serverModule?.default ?? serverModule;
 const SECURITY_HEADERS = {
   "X-Frame-Options": "SAMEORIGIN",
   "X-Content-Type-Options": "nosniff",
+  "X-XSS-Protection": "1; mode=block",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -962,6 +963,7 @@ const server = createServer(async (req, res) => {
       !pathname.startsWith("/logos/") &&
       !pathname.startsWith("/3d/") &&
       !pathname.startsWith("/xdp/") &&
+      !pathname.startsWith("/.well-known/") &&
       !pathname.startsWith("/f/") &&
       !pathname.startsWith("/projects/") &&
       !/\.[a-z0-9]{1,8}$/i.test(pathname) &&
@@ -1113,7 +1115,8 @@ const server = createServer(async (req, res) => {
               const d = lev(normPath, cand);
               if (d < bestD) { bestD = d; best = cand; }
             }
-            fixedPath = best ? pathMap[best] : activeHome;
+            // Only auto-correct genuine close typos; unknown routes return a proper HTTP 404
+            fixedPath = best ? pathMap[best] : null;
           }
         }
 

@@ -32,7 +32,45 @@ export interface SeoProfile {
   jsonLd: Record<string, unknown>;
 }
 
-const LASTMOD = "2026-11-23";
+const LASTMOD = "2026-12-07";
+
+export const SPARROWX_INSTAGRAM_URL = "https://www.instagram.com/sparrowxsec/";
+export const SPARROWX_DISCORD_URL = "https://discord.gg/NhQT4gfhAP";
+export const SPARROWX_WHATSAPP_URL = "https://wa.me/919025056678";
+
+export const SPARROWX_OFFICIAL_SOCIALS = [
+  SPARROWX_DISCORD_URL,
+  SPARROWX_WHATSAPP_URL,
+  SPARROWX_INSTAGRAM_URL,
+] as const;
+
+export const MASTER_FAQ_ITEMS = [
+  {
+    question: "What cloud and security services are included in SparrowX?",
+    answer:
+      "SparrowX unites 12 sovereign platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), AI & Agent Hosting, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
+  },
+  {
+    question: "Where are SparrowX servers hosted and what currency is pricing in?",
+    answer:
+      "Primary Asia-Pacific compute and database nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+  },
+  {
+    question: "Does SparrowX include automated error diagnostics and DDoS protection?",
+    answer:
+      "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery), SparrowX Cloud Infra includes deep VPS/VDS/RDP diagnostics and one-click auto-repair, and SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation.",
+  },
+  {
+    question: "How can I contact SparrowX engineering support?",
+    answer:
+      "Reach our engineering team directly on Discord (discord.gg/NhQT4gfhAP), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+  },
+  {
+    question: "How does SparrowX protect user privacy and data security?",
+    answer:
+      "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+  },
+] as const;
 
 export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   /**
@@ -80,13 +118,27 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           description:
             "SparrowX Technologies builds independent, high-performance cloud products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
           email: "support@sparrowx.net",
-          sameAs: ["https://x.com/sparrowx", "https://github.com/cybersync-fxfx/sparrowxdbs"],
-          contactPoint: {
-            "@type": "ContactPoint",
-            email: "support@sparrowx.net",
-            contactType: "customer service",
-            availableLanguage: ["English"],
-          },
+          telephone: "+91-90250-56678",
+          foundingDate: "2025",
+          areaServed: ["IN", "SG", "AU", "DE", "Global"],
+          sameAs: [...SPARROWX_OFFICIAL_SOCIALS],
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              email: "support@sparrowx.net",
+              telephone: "+91-90250-56678",
+              url: SPARROWX_WHATSAPP_URL,
+              contactType: "customer service",
+              availableLanguage: ["English"],
+            },
+            {
+              "@type": "ContactPoint",
+              email: "security@sparrowx.net",
+              url: "https://sparrowx.net/.well-known/security.txt",
+              contactType: "security",
+              availableLanguage: ["English"],
+            },
+          ],
           hasOfferCatalog: {
             "@type": "OfferCatalog",
             name: "SparrowX Product Ecosystem",
@@ -154,7 +206,28 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://sparrowx.net/",
           name: "SparrowX",
           description: "Official SparrowX Technologies hub and unified client portal.",
+          inLanguage: "en",
           publisher: { "@id": "https://sparrowx.net/#organization" },
+          potentialAction: {
+            "@type": "SearchAction",
+            target: {
+              "@type": "EntryPoint",
+              urlTemplate: "https://sparrowx.net/docs?q={search_term_string}",
+            },
+            "query-input": "required name=search_term_string",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://sparrowx.net/#faq",
+          mainEntity: MASTER_FAQ_ITEMS.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.answer,
+            },
+          })),
         },
       ],
     },
@@ -892,9 +965,8 @@ export function buildRouteHeadFromProfile(profile: SeoProfile) {
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: profile.ogImageAlt },
+      { property: "article:modified_time", content: `${LASTMOD}T00:00:00Z` },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@sparrowx" },
-      { name: "twitter:creator", content: "@sparrowx" },
       { name: "twitter:title", content: profile.twitterTitle },
       { name: "twitter:description", content: profile.twitterDescription },
       { name: "twitter:image", content: profile.ogImage },
@@ -902,6 +974,9 @@ export function buildRouteHeadFromProfile(profile: SeoProfile) {
     ],
     links: [
       { rel: "canonical", href: profile.canonicalUrl },
+      { rel: "alternate", hrefLang: "en", href: profile.canonicalUrl },
+      { rel: "alternate", hrefLang: "x-default", href: profile.canonicalUrl },
+      { rel: "preload", as: "image", href: profile.iconHref },
       { rel: "icon", href: profile.iconHref, type: profile.iconHref.endsWith(".svg") ? "image/svg+xml" : "image/png" },
       { rel: "shortcut icon", href: profile.iconHref },
       { rel: "apple-touch-icon", href: profile.iconHref },
@@ -1031,13 +1106,49 @@ export function resolveCanonicalSubdomainRedirect(
 export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
   const key = resolveSeoProfileKeyForHost(rawHost);
 
+  const aiAndSearchCrawlers = [
+    "User-agent: Googlebot",
+    "Allow: /",
+    "",
+    "User-agent: Bingbot",
+    "Allow: /",
+    "",
+    "User-agent: GPTBot",
+    "Allow: /",
+    "",
+    "User-agent: OAI-SearchBot",
+    "Allow: /",
+    "",
+    "User-agent: ChatGPT-User",
+    "Allow: /",
+    "",
+    "User-agent: ClaudeBot",
+    "Allow: /",
+    "",
+    "User-agent: PerplexityBot",
+    "Allow: /",
+    "",
+    "User-agent: Google-Extended",
+    "Allow: /",
+    "",
+    "User-agent: Applebot",
+    "Allow: /",
+    "",
+  ];
+
   if (key === "master") {
     return [
+      ...aiAndSearchCrawlers,
       "User-agent: *",
       "Allow: /",
       "Allow: /game",
       "Allow: /story",
       "Allow: /docs",
+      "Allow: /security",
+      "Allow: /terms",
+      "Allow: /refund",
+      "Allow: /llms.txt",
+      "Allow: /.well-known/security.txt",
       "Disallow: /db",
       "Disallow: /shield",
       "Disallow: /drop",
@@ -1063,6 +1174,7 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
   const origin = profile.canonicalUrl.replace(/\/+$/, "");
 
   return [
+    ...aiAndSearchCrawlers,
     "User-agent: *",
     "Allow: /",
     "Disallow: /api/",

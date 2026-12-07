@@ -1,0 +1,102 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  buildHostRobotsTxt,
+  buildRouteHeadFromProfile,
+  MASTER_FAQ_ITEMS,
+  SEO_PROFILES,
+  SPARROWX_DISCORD_URL,
+  SPARROWX_INSTAGRAM_URL,
+  SPARROWX_OFFICIAL_SOCIALS,
+  SPARROWX_WHATSAPP_URL,
+} from "@/lib/seo-profiles";
+import { handleLiveEdgeWaf, upsertDomainWafPolicy } from "@/lib/server/edge-waf.server";
+
+describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
+  it("builds complete head metadata with canonical, hreflang, preload, OG, Twitter, freshness, and JSON-LD", () => {
+    const head = buildRouteHeadFromProfile(SEO_PROFILES.master);
+
+    expect(head.meta.some((m) => "name" in m && m.name === "description" && Boolean(m.content))).toBe(true);
+    expect(head.meta.some((m) => "name" in m && m.name === "robots" && String(m.content).includes("index"))).toBe(true);
+    expect(head.meta.some((m) => "property" in m && m.property === "og:image")).toBe(true);
+    expect(head.meta.some((m) => "property" in m && m.property === "article:modified_time")).toBe(true);
+    expect(head.meta.some((m) => "name" in m && m.name === "twitter:card")).toBe(true);
+
+    expect(head.links.some((l) => l.rel === "canonical" && l.href === "https://sparrowx.net/")).toBe(true);
+    expect(head.links.some((l) => l.rel === "alternate" && "hrefLang" in l && l.hrefLang === "en")).toBe(true);
+    expect(head.links.some((l) => l.rel === "alternate" && "hrefLang" in l && l.hrefLang === "x-default")).toBe(true);
+    expect(head.links.some((l) => l.rel === "preload")).toBe(true);
+
+    const ld = JSON.parse(head.scripts[0]!.children as string) as { "@graph": Array<Record<string, unknown>> };
+    const types = ld["@graph"].map((node) => node["@type"]);
+    expect(types).toContain("Organization");
+    expect(types).toContain("WebSite");
+    expect(types).toContain("FAQPage");
+
+    const org = ld["@graph"].find((n) => n["@type"] === "Organization")!;
+    expect(org.sameAs).toEqual([SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
+    expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(3);
+    expect(MASTER_FAQ_ITEMS.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("welcomes Search and AI Search crawlers in robots.txt and bypasses WAF interstitial for them", async () => {
+    const robots = buildHostRobotsTxt("sparrowx.net");
+    expect(robots).toContain("User-agent: GPTBot");
+    expect(robots).toContain("User-agent: ClaudeBot");
+    expect(robots).toContain("User-agent: PerplexityBot");
+    expect(robots).toContain("User-agent: OAI-SearchBot");
+    expect(robots).toContain("Sitemap: https://sparrowx.net/sitemap.xml");
+
+    upsertDomainWafPolicy({
+      domain: "sparrowx.net",
+      wafMode: "balanced",
+      edgeCheckEnabled: true,
+    });
+
+    for (const ua of [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
+      "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+      "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+      "Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36 Chrome-Lighthouse",
+    ]) {
+      const gate = await handleLiveEdgeWaf(
+        new Request("https://sparrowx.net/", {
+          method: "GET",
+          headers: { host: "sparrowx.net", accept: "text/html", "user-agent": ua },
+        }),
+      );
+      expect(gate.edgeStatus).toBe("ALLOW");
+      expect(gate.response).toBeUndefined();
+    }
+
+    // Metadata files always bypass WAF
+    for (const p of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known/security.txt"]) {
+      const gate = await handleLiveEdgeWaf(
+        new Request(`https://sparrowx.net${p}`, {
+          method: "GET",
+          headers: { host: "sparrowx.net", accept: "text/plain", "user-agent": "Mozilla/5.0 Chrome/134" },
+        }),
+      );
+      expect(gate.edgeStatus).toBe("BYPASS");
+    }
+  });
+
+  it("includes valid public/llms.txt, public/.well-known/security.txt, and X-XSS-Protection header", () => {
+    const llms = fs.readFileSync(path.resolve(process.cwd(), "public/llms.txt"), "utf-8");
+    expect(llms).toContain("https://discord.gg/NhQT4gfhAP");
+    expect(llms).toContain("https://wa.me/919025056678");
+    expect(llms).toContain("https://www.instagram.com/sparrowxsec/");
+    expect(llms).not.toMatch(/gamesec/i);
+
+    const secTxt = fs.readFileSync(
+      path.resolve(process.cwd(), "public/.well-known/security.txt"),
+      "utf-8",
+    );
+    expect(secTxt).toContain("Contact: mailto:security@sparrowx.net");
+    expect(secTxt).toContain("Canonical: https://sparrowx.net/.well-known/security.txt");
+
+    const nodeServer = fs.readFileSync(path.resolve(process.cwd(), "ovh/node-server.mjs"), "utf-8");
+    expect(nodeServer).toContain('"X-XSS-Protection": "1; mode=block"');
+  });
+});

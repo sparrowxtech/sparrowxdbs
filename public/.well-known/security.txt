@@ -2,4 +2,4 @@ Contact: mailto:security@sparrowx.net
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en
 Canonical: https://sparrowx.net/.well-known/security.txt
-Policy: https://sec.sparrowx.net
+Policy: https://sparrowx.net/security

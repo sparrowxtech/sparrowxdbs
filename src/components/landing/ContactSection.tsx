@@ -197,6 +197,27 @@ export function ContactSection() {
                     Join
                   </a>
                 </div>
+                <div className="p-3 rounded bg-[#090B10] border border-pink-500/35 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-pink-300 block uppercase">Instagram</span>
+                    <a
+                      href="https://www.instagram.com/sparrowxsec/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-white hover:text-pink-200 font-semibold truncate block"
+                    >
+                      @sparrowxsec
+                    </a>
+                  </div>
+                  <a
+                    href="https://www.instagram.com/sparrowxsec/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1.5 rounded bg-pink-500 hover:bg-pink-400 text-black font-semibold text-[11px] shrink-0 transition-colors"
+                  >
+                    Follow
+                  </a>
+                </div>
                 <div className="p-3 rounded bg-[#05060A] border border-white/15 space-y-1">
                   <div className="flex items-center gap-2 text-white font-semibold">
                     <span className="size-2 rounded-full bg-white shrink-0" aria-hidden="true" />

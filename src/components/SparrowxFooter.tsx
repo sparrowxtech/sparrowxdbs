@@ -514,7 +514,7 @@ export function SparrowxFooter({
               <ul role="list" className="list-none space-y-2 p-0 m-0">
                 <li className="min-w-0">
                   <a href={buildMasterHref("/story")} className={LINK_CLASSES}>
-                    Read Our Story
+                    About SparrowX
                   </a>
                 </li>
                 <li className="min-w-0">
@@ -548,6 +548,19 @@ export function SparrowxFooter({
                     <span>WhatsApp Support</span>
                     <span className="text-xs text-[#94A3B8] font-mono">
                       {WHATSAPP_SUPPORT_DISPLAY}
+                    </span>
+                  </a>
+                </li>
+                <li className="min-w-0">
+                  <a
+                    href="https://www.instagram.com/sparrowxsec/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${LINK_CLASSES} text-pink-300/90 hover:text-pink-200`}
+                  >
+                    <span>Instagram</span>
+                    <span className="text-xs text-[#94A3B8] font-mono">
+                      @sparrowxsec
                     </span>
                   </a>
                 </li>
@@ -611,6 +624,12 @@ export function SparrowxFooter({
               className="min-h-6 inline-flex items-center text-emerald-400 hover:text-emerald-300 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
             >
               Data Security
+            </a>
+            <a
+              href={buildMasterHref("/security")}
+              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+            >
+              Privacy Policy
             </a>
             <a
               href={buildMasterHref("/story")}

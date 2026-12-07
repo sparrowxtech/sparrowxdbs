@@ -130,9 +130,10 @@ const WAF_SIGNATURES: ReadonlyArray<{
   },
 ];
 
-// Verified search/social crawlers only — never allow raw CLI HTTP clients (curl, wget, node-fetch, undici)
+// Verified search, AI search, social preview, and SEO/performance audit crawlers —
+// never allow raw attack/CLI HTTP clients (curl, wget, sqlmap, nikto, etc.)
 const GOOD_BOT_UA_RE =
-  /(?:googlebot|bingbot|duckduckbot|yandexbot|baiduspider|applebot|slurp|facebookexternalhit|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|uptimerobot|pingdom)/i;
+  /(?:googlebot|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|slurp|qwantify|seznambot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|perplexitybot|perplexity-user|google-extended|amazonbot|meta-externalagent|ccbot|cohere-ai|youbot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|instagram|lighthouse|chrome-lighthouse|pagespeed|gtmetrix|ahrefsbot|semrushbot|screaming\s*frog|seokicks|siteaudit|seobility|uptimerobot|pingdom|statuscake|w3c_validator)/i;
 
 const EXEMPT_HOST_PREFIXES = [
   "sec.",
@@ -1331,7 +1332,10 @@ export async function handleLiveEdgeWaf(request: Request): Promise<EdgeWafGateRe
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
     pathname === "/llms.txt" ||
-    /\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|map|txt|xml|json)$/i.test(pathname)
+    pathname === "/llms-full.txt" ||
+    pathname === "/site.webmanifest" ||
+    pathname === "/manifest.json" ||
+    /\.(?:js|css|png|jpg|jpeg|webp|avif|svg|ico|woff2?|map|txt|xml|json|webmanifest)$/i.test(pathname)
   ) {
     return { rayId: makeRayId(), edgeStatus: "BYPASS", wafMode: "balanced" };
   }

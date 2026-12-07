@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { ContactSection } from "./landing/ContactSection";
+import { MASTER_FAQ_ITEMS, SPARROWX_INSTAGRAM_URL } from "@/lib/seo-profiles";
 import { SparrowxAmbientBackdrop } from "./landing/SparrowxAmbientBackdrop";
 import { SoftwareStackMarquee } from "./landing/SoftwareStackMarquee";
 import {
@@ -1246,7 +1247,7 @@ export function SparrowxMasterLanding({
         </section>
       )}
 
-      <main className="flex-1 relative z-10">
+      <main id="main-content" className="flex-1 relative z-10">
         {/* ===================================================================
             2. FULL-VIEWPORT WARM WELCOMING HERO + TELEPORT PORTAL SCROLL
            =================================================================== */}
@@ -2376,6 +2377,14 @@ export function SparrowxMasterLanding({
                     WhatsApp
                   </a>
                   <a
+                    href={SPARROWX_INSTAGRAM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-pink-300 hover:text-pink-200 underline underline-offset-4 decoration-pink-400/40 transition-colors"
+                  >
+                    Instagram
+                  </a>
+                  <a
                     href="#contact"
                     className="text-zinc-200 hover:text-amber-300 underline underline-offset-4 decoration-white/25 transition-colors"
                   >
@@ -2395,6 +2404,51 @@ export function SparrowxMasterLanding({
                   </a>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ===================================================================
+            6.5. FREQUENTLY ASKED QUESTIONS (#faq — THEME-MATCHED SEO & AI Q&A)
+           =================================================================== */}
+        <section
+          id="faq"
+          aria-labelledby="spx-faq-heading"
+          className="spx-master-defer border-b border-white/[0.08] bg-[#06070A]/88"
+        >
+          <div className="spx-scroll-reveal max-w-[1280px] mx-auto border-x border-white/[0.08] px-4 sm:px-8 py-14 sm:py-20 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+              <div className="space-y-2 max-w-2xl">
+                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.16em] text-[#93B4FF]">
+                  <DotGridMiniIcon tone="blue" className="size-2.5" />
+                  <span>Frequently Asked Questions</span>
+                </div>
+                <h2
+                  id="spx-faq-heading"
+                  className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white"
+                >
+                  Clear answers on SparrowX Cloud, Security &amp; Support
+                </h2>
+              </div>
+              <p className="text-xs font-mono text-zinc-400 shrink-0">
+                Updated <time dateTime="2026-12-07">December 7, 2026</time>
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {MASTER_FAQ_ITEMS.map((item) => (
+                <article
+                  key={item.question}
+                  className="rounded-xl border border-white/[0.08] bg-[#090B11]/90 p-5 sm:p-6 space-y-2.5"
+                >
+                  <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
+                    {item.question}
+                  </h3>
+                  <p className="text-sm text-zinc-300 leading-relaxed">
+                    {item.answer}
+                  </p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
