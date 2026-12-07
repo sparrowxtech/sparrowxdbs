@@ -22,22 +22,31 @@ export const Route = createFileRoute("/api/infra/servers/")({
           const data = await listManagedInfraServers();
           const isAdmin = isAdminKey || claims?.role === "admin";
           const callerEmail = claims?.email?.trim().toLowerCase() || "";
-          const visibleServers = isAdmin
-            ? data.servers
-            : data.servers.filter(
-                (s) => Boolean(callerEmail) && (s.ownerEmail || "").toLowerCase() === callerEmail,
-              );
+          const url = new URL(request.url);
+          const requestedScope = url.searchParams.get("scope");
+          const ownedServers = data.servers.filter(
+            (s) => Boolean(callerEmail) && (s.ownerEmail || "").toLowerCase() === callerEmail,
+          );
+          const scope: "mine" | "fleet" =
+            isAdmin && (requestedScope === "fleet" || (isAdminKey && !callerEmail))
+              ? "fleet"
+              : "mine";
+          const visibleServers = isAdmin && scope === "fleet" ? data.servers : ownedServers;
           return Response.json(
             {
               ok: true,
+              viewerRole: isAdmin ? "admin" : "client",
+              scope: isAdmin ? scope : "mine",
+              ownedCount: ownedServers.length,
+              fleetCount: isAdmin ? data.servers.length : ownedServers.length,
               proxmox: isAdmin
                 ? data.proxmox
                 : {
                     configured: data.proxmox.configured,
                     mode: data.proxmox.mode,
                     url: "",
-                    node: data.proxmox.configured ? "managed-cluster" : "unconfigured",
-                    tokenIdMasked: data.proxmox.configured ? "Configured" : "Not configured",
+                    node: "",
+                    tokenIdMasked: "",
                   },
               servers: visibleServers,
             },

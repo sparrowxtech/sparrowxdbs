@@ -137,13 +137,16 @@ export function ServiceConfigGuard({
   required,
   className = "",
   compact = true,
+  adminOnly = true,
 }: {
   required: SystemIntegrationId[];
   className?: string;
   compact?: boolean;
+  adminOnly?: boolean;
 }) {
   const { status } = useSystemConfigStatus();
   if (!status) return null;
+  if (adminOnly && !status.isAdmin) return null;
 
   const missing: SystemIntegrationCheck[] = required
     .map((id) => status.integrations[id])

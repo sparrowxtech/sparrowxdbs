@@ -56,7 +56,12 @@ type PanelSection =
   | "billing"
   | "proxmox";
 
-const SIDEBAR_ITEMS: Array<{ id: PanelSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const SIDEBAR_ITEMS: Array<{
+  id: PanelSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
+}> = [
   { id: "overview", label: "Overview", icon: Activity },
   { id: "diagnostics", label: "Diagnostics & Auto-Fix", icon: Wrench },
   { id: "ssh", label: "SSH & Web Terminal", icon: Terminal },
@@ -64,7 +69,7 @@ const SIDEBAR_ITEMS: Array<{ id: PanelSection; label: string; icon: React.Compon
   { id: "os", label: "OS & Reinstall", icon: Layers },
   { id: "snapshots", label: "Snapshots & Backups", icon: Camera },
   { id: "billing", label: "UPI Billing & Wallet", icon: CreditCard },
-  { id: "proxmox", label: "SparrowX Infra Setup", icon: Settings },
+  { id: "proxmox", label: "Infra Setup (Admin)", icon: Settings, adminOnly: true },
 ];
 
 function formatUptime(seconds: number): string {
@@ -107,6 +112,15 @@ export function SparrowxInfraDashboard() {
   const [upiModalOpen, setUpiModalOpen] = useState(false);
   const [topupAmount, setTopupAmount] = useState(849);
   const [ssoUser, setSsoUser] = useState<HydratedMasterSsoUser | null>(null);
+  const [viewerRole, setViewerRole] = useState<"admin" | "client">("client");
+  const [fleetScope, setFleetScope] = useState<"mine" | "fleet">("mine");
+  const [ownedCount, setOwnedCount] = useState<number>(0);
+  const [fleetCount, setFleetCount] = useState<number>(0);
+  const isAdmin = viewerRole === "admin" || ssoUser?.role === "admin";
+  const visibleSidebarItems = useMemo(
+    () => SIDEBAR_ITEMS.filter((item) => !item.adminOnly || isAdmin),
+    [isAdmin],
+  );
 
   useEffect(() => {
     let active = true;
@@ -131,15 +145,30 @@ export function SparrowxInfraDashboard() {
     window.setTimeout(() => setToastMsg(null), 4500);
   };
 
-  const fetchServers = useCallback(async () => {
+  const fetchServers = useCallback(async (overrideScope?: "mine" | "fleet") => {
     try {
-      const res = await fetch("/api/infra/servers");
+      const targetScope = overrideScope ?? fleetScope;
+      const res = await fetch(`/api/infra/servers?scope=${encodeURIComponent(targetScope)}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       const json = (await res.json()) as {
         ok?: boolean;
+        viewerRole?: "admin" | "client";
+        scope?: "mine" | "fleet";
+        ownedCount?: number;
+        fleetCount?: number;
         proxmox?: ProxmoxConfigStatus;
         servers?: ManagedInfraServer[];
       };
       if (json.ok && Array.isArray(json.servers)) {
+        const resolvedRole = json.viewerRole === "admin" ? "admin" : "client";
+        setViewerRole(resolvedRole);
+        setOwnedCount(typeof json.ownedCount === "number" ? json.ownedCount : json.servers.length);
+        setFleetCount(typeof json.fleetCount === "number" ? json.fleetCount : json.servers.length);
+        if (resolvedRole !== "admin" && section === "proxmox") {
+          setSection("overview");
+        }
         setServers(json.servers);
         if (json.proxmox) setProxmox(json.proxmox);
         setSelectedId((prev) =>
@@ -153,7 +182,7 @@ export function SparrowxInfraDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fleetScope, section]);
 
   const fetchUpiOrders = useCallback(async () => {
     try {
@@ -272,11 +301,15 @@ export function SparrowxInfraDashboard() {
           `root@${activeServer.hostname.split(".")[0]}:~# `,
         ]);
       } else {
-        notify("err", json.error || "SparrowX Infra compute node is not configured.");
+        notify("err", json.error || "Live web console is currently unavailable.");
         setConsoleLines([
-          `[Terminal Notice] ${json.error || "SparrowX Infra compute node is not configured."}`,
-          `Real terminal access requires live SparrowX Infra credentials (PROXMOX_API_URL, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET) in .env.`,
-          `To manage your host directly: ${json.sshCommand || `ssh ${activeServer.sshUser}@${activeServer.ipv4}`}`,
+          `[Terminal Notice] ${json.error || "Live web console is currently unavailable."}`,
+          ...(isAdmin
+            ? [
+                `Admin Note: Live web terminal requires SparrowX Infra compute node credentials in /etc/sparrowx/app.env.`,
+              ]
+            : []),
+          `To manage your server directly via SSH: ${json.sshCommand || `ssh ${activeServer.sshUser}@${activeServer.ipv4}`}`,
         ]);
       }
     } catch {
@@ -352,10 +385,10 @@ export function SparrowxInfraDashboard() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {proxmox?.configured && (
+            {isAdmin && proxmox?.configured && (
               <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                <span>SparrowX Infra Live ({proxmox.node})</span>
+                <span>Admin Node Live ({proxmox.node})</span>
               </span>
             )}
 
@@ -375,12 +408,22 @@ export function SparrowxInfraDashboard() {
               <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs">
                 <span className="size-2 rounded-full bg-emerald-400" />
                 <span className="text-zinc-200 max-w-[140px] truncate">{ssoUser.email}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                    isAdmin
+                      ? "bg-amber-500/15 text-amber-300 border border-amber-500/35"
+                      : "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                  }`}
+                >
+                  {isAdmin ? "Admin" : "Client"}
+                </span>
                 <button
                   type="button"
                   onClick={async () => {
                     clearSessionToken();
                     await clearMasterSsoSession();
                     setSsoUser(null);
+                    setViewerRole("client");
                   }}
                   className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
                 >
@@ -425,7 +468,9 @@ export function SparrowxInfraDashboard() {
                 htmlFor="spx-server-switcher"
                 className="text-xs font-medium text-zinc-400"
               >
-                Active server ({servers.length})
+                {isAdmin && fleetScope === "fleet"
+                  ? `Admin Fleet (${servers.length})`
+                  : `My servers (${servers.length})`}
               </label>
               <a
                 href="/infra#catalog"
@@ -435,6 +480,39 @@ export function SparrowxInfraDashboard() {
                 <span>Deploy</span>
               </a>
             </div>
+
+            {isAdmin && (
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#06080D] p-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFleetScope("mine");
+                    void fetchServers("mine");
+                  }}
+                  className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
+                    fleetScope === "mine"
+                      ? "bg-sky-500/20 text-sky-200 border border-sky-400/30"
+                      : "text-zinc-400 hover:text-white border border-transparent"
+                  }`}
+                >
+                  My Servers ({ownedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFleetScope("fleet");
+                    void fetchServers("fleet");
+                  }}
+                  className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
+                    fleetScope === "fleet"
+                      ? "bg-amber-500/20 text-amber-200 border border-amber-400/30"
+                      : "text-zinc-400 hover:text-white border border-transparent"
+                  }`}
+                >
+                  All Fleet ({fleetCount})
+                </button>
+              </div>
+            )}
 
             {servers.length === 0 ? (
               <div className="rounded-lg border border-dashed border-white/15 bg-[#06080D] px-3 py-2.5 text-xs text-zinc-400">
@@ -480,7 +558,7 @@ export function SparrowxInfraDashboard() {
             aria-label="Server management sections"
             className="rounded-xl border border-white/10 bg-[#0C1018] p-2 space-y-1"
           >
-            {SIDEBAR_ITEMS.map((item) => {
+            {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
               const isActive = section === item.id;
               return (
@@ -515,7 +593,7 @@ export function SparrowxInfraDashboard() {
             <div className="rounded-2xl border border-white/10 bg-[#0C1018] p-12 text-center text-sm text-zinc-400">
               Checking your SparrowX Cloud Infrastructure fleet...
             </div>
-          ) : !activeServer && section !== "billing" && section !== "proxmox" ? (
+          ) : !activeServer && section !== "billing" && !(isAdmin && section === "proxmox") ? (
             <DashboardSubscriptionLock
               serviceName="SparrowX Cloud Infra"
               mode="panel"
@@ -1309,8 +1387,8 @@ export function SparrowxInfraDashboard() {
                 </div>
               )}
 
-              {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION */}
-              {section === "proxmox" && (
+              {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION (ADMIN ONLY) */}
+              {isAdmin && section === "proxmox" && (
                 <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>

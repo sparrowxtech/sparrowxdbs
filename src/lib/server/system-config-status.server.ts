@@ -27,6 +27,7 @@ export interface SystemIntegrationCheck {
 
 export interface SystemConfigStatusPayload {
   ok: true;
+  isAdmin?: boolean;
   checkedAt: string;
   configuredCount: number;
   totalCount: number;
@@ -37,10 +38,12 @@ export interface SystemConfigStatusPayload {
 /**
  * Inspects real runtime environment variables across all SparrowX services.
  * Never exposes secret values — returns only live configured booleans and
- * clear operator setup instructions so unconfigured capabilities always display
- * an honest "Not Configured" status instead of failing silently or faking data.
+ * operator setup instructions (redacted for non-admin callers).
  */
-export function getSystemConfigStatus(): SystemConfigStatusPayload {
+export function getSystemConfigStatus(options?: {
+  isAdmin?: boolean;
+}): SystemConfigStatusPayload {
+  const isAdmin = options?.isAdmin ?? true;
   const google = googleOAuthCredentials();
   const github = githubOAuthCredentials();
   const smtpHost = (env("SMTP_HOST") || "").trim().toLowerCase();
@@ -205,19 +208,30 @@ export function getSystemConfigStatus(): SystemConfigStatusPayload {
     },
   ];
 
+  const safeItems: SystemIntegrationCheck[] = isAdmin
+    ? items
+    : items.map((item) => ({
+        ...item,
+        envVars: [],
+        configureHint: item.configured
+          ? "Configured"
+          : "This capability is currently unavailable. Please contact SparrowX support.",
+      }));
+
   const integrations = {} as Record<SystemIntegrationId, SystemIntegrationCheck>;
   let configuredCount = 0;
-  for (const item of items) {
+  for (const item of safeItems) {
     integrations[item.id] = item;
     if (item.configured) configuredCount += 1;
   }
 
   return {
     ok: true,
+    isAdmin,
     checkedAt: new Date().toISOString(),
     configuredCount,
-    totalCount: items.length,
+    totalCount: safeItems.length,
     integrations,
-    list: items,
+    list: safeItems,
   };
 }

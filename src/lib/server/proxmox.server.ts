@@ -1,9 +1,24 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
+import path from "node:path";
 import type { TLSSocket } from "node:tls";
+import { INFRA_PLANS } from "@/lib/infra-plans";
+import {
+  allocateOvhTunnelIp,
+  listOvhTunnelIps,
+  releaseOvhTunnelIp,
+} from "./ovh-ip-pool.server";
 
 export type ManagedServerStatus = "running" | "stopped" | "rebooting" | "provisioning";
+export type ProvisioningState = "ready" | "cloning" | "configuring" | "awaiting_ip" | "failed";
+
+export interface ProxmoxTemplateSummary {
+  vmid: number;
+  name: string;
+  osKey: string;
+}
 
 export interface ManagedInfraServer {
   id: string;
@@ -17,8 +32,12 @@ export interface ManagedInfraServer {
   planName: string;
   region: string;
   os: string;
+  osId?: string | undefined;
   status: ManagedServerStatus;
   ipv4: string;
+  tunnelPrivateIp?: string | undefined;
+  tunnelGateway?: string | undefined;
+  tunnelBridge?: string | undefined;
   extraIpv4s: string[];
   ipv6: string;
   rdns: string;
@@ -40,6 +59,9 @@ export interface ManagedInfraServer {
   monthlyPriceInr: number;
   nextDueDate: string;
   proxmoxBacked: boolean;
+  templateVmid?: number | undefined;
+  provisioningState?: ProvisioningState | undefined;
+  provisioningMessage?: string | undefined;
   snapshots: Array<{ id: string; name: string; createdAt: string; sizeGb: number }>;
 }
 
@@ -54,13 +76,71 @@ export interface ProxmoxConfigStatus {
   nodeCpuCores?: number;
   nodeRamTotalGb?: number;
   nodeRamUsedGb?: number;
+  templates?: ProxmoxTemplateSummary[];
   lastError?: string;
 }
 
 const serverStore = new Map<string, ManagedInfraServer>();
 const redeemedOrderIds = new Set<string>();
+let serverStoreLoadedFromDisk = false;
+
+function getServerRegistryPath(): string {
+  const dir = process.env.SPARROWX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
+  return path.join(dir, "infra-servers.json");
+}
+
+function hydrateServerStoreFromDisk(): void {
+  if (serverStoreLoadedFromDisk) return;
+  serverStoreLoadedFromDisk = true;
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return;
+  const fp = getServerRegistryPath();
+  try {
+    if (!fs.existsSync(fp)) return;
+    const raw = JSON.parse(fs.readFileSync(fp, "utf8")) as {
+      servers?: ManagedInfraServer[];
+      redeemedOrderIds?: string[];
+    };
+    if (Array.isArray(raw.servers)) {
+      for (const s of raw.servers) {
+        if (s?.id) serverStore.set(s.id, s);
+      }
+    }
+    if (Array.isArray(raw.redeemedOrderIds)) {
+      for (const oid of raw.redeemedOrderIds) {
+        if (oid) redeemedOrderIds.add(String(oid).toUpperCase());
+      }
+    }
+  } catch {
+    // Non-fatal if file does not exist or is unreadable
+  }
+}
+
+function persistServerStoreToDisk(): void {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return;
+  const fp = getServerRegistryPath();
+  try {
+    fs.mkdirSync(path.dirname(fp), { recursive: true });
+    const tmp = `${fp}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(
+      tmp,
+      JSON.stringify(
+        {
+          servers: Array.from(serverStore.values()),
+          redeemedOrderIds: Array.from(redeemedOrderIds.values()),
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+    fs.renameSync(tmp, fp);
+  } catch {
+    // Non-fatal on read-only environments
+  }
+}
 
 export function isInfraOrderProvisioned(orderId: string): boolean {
+  hydrateServerStoreFromDisk();
   const clean = orderId.trim().toUpperCase();
   return Boolean(clean && redeemedOrderIds.has(clean));
 }
@@ -68,6 +148,7 @@ export function isInfraOrderProvisioned(orderId: string): boolean {
 export function clearInfraServerStoreForTests(): void {
   serverStore.clear();
   redeemedOrderIds.clear();
+  serverStoreLoadedFromDisk = true;
 }
 
 function normalizeFingerprint(fp: string): string {
@@ -328,14 +409,142 @@ export async function probeProxmoxClusterHealth(): Promise<{
   };
 }
 
+export function isProxmoxTemplateVm(
+  vm: Record<string, unknown>,
+  configuredTemplateVmid?: number,
+): boolean {
+  if (vm.template === 1 || vm.template === "1" || vm.template === true) {
+    return true;
+  }
+  const vmid = Number(vm.vmid || 0);
+  if (configuredTemplateVmid && configuredTemplateVmid > 0 && vmid === configuredTemplateVmid) {
+    return true;
+  }
+  const name = String(vm.name || "").trim();
+  if (/^(tpl|template)[-_]/i.test(name)) {
+    return true;
+  }
+  return false;
+}
+
+function inferOsKeyFromTemplateName(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("ubuntu") && lower.includes("24")) return "ubuntu-24-04";
+  if (lower.includes("ubuntu") && lower.includes("22")) return "ubuntu-22-04";
+  if (lower.includes("debian")) return "debian-12";
+  if (lower.includes("alma")) return "almalinux-9";
+  if (lower.includes("rocky")) return "rocky-9";
+  if (lower.includes("fedora")) return "fedora-41";
+  if (lower.includes("centos")) return "centos-9";
+  if (lower.includes("windows")) return "windows";
+  return lower.replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "linux";
+}
+
+function normalizeRequestedOsKey(osId?: string, osLabel?: string): string {
+  const combined = `${osId || ""} ${osLabel || ""}`.toLowerCase();
+  if (combined.includes("ubuntu-24") || combined.includes("ubuntu 24")) return "ubuntu-24-04";
+  if (combined.includes("ubuntu-22") || combined.includes("ubuntu 22")) return "ubuntu-22-04";
+  if (combined.includes("debian")) return "debian-12";
+  if (combined.includes("alma")) return "almalinux-9";
+  if (combined.includes("rocky")) return "rocky-9";
+  if (combined.includes("fedora")) return "fedora-41";
+  if (combined.includes("centos")) return "centos-9";
+  return "ubuntu-24-04";
+}
+
+export function matchTemplateVmidForOs(
+  templates: ProxmoxTemplateSummary[],
+  osId?: string,
+  osLabel?: string,
+): number | null {
+  const key = normalizeRequestedOsKey(osId, osLabel);
+  const exact = templates.find((t) => t.osKey === key);
+  if (exact) return exact.vmid;
+
+  const envExplicit = Number(process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || 0);
+  if (envExplicit > 0) return envExplicit;
+
+  const ubuntuFallback = templates.find((t) => t.osKey === "ubuntu-24-04");
+  if (ubuntuFallback) return ubuntuFallback.vmid;
+  return templates[0]?.vmid ?? null;
+}
+
+export async function listProxmoxTemplates(node?: string): Promise<ProxmoxTemplateSummary[]> {
+  const cfg = getProxmoxConfigStatus();
+  if (!cfg.configured) return [];
+  const targetNode = (node || cfg.node || "spa").trim();
+  const configuredTemplateVmid = Number(
+    (process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || "").trim() || 0,
+  );
+  const res = await callProxmoxApi("GET", `/nodes/${encodeURIComponent(targetNode)}/qemu`);
+  if (!res.ok || !Array.isArray(res.data)) return [];
+
+  return (res.data as Array<Record<string, unknown>>)
+    .filter((vm) => Number(vm.vmid || 0) > 0 && isProxmoxTemplateVm(vm, configuredTemplateVmid))
+    .map((vm) => {
+      const vmid = Number(vm.vmid);
+      const name = String(vm.name || `template-${vmid}`);
+      return { vmid, name, osKey: inferOsKeyFromTemplateName(name) };
+    })
+    .sort((a, b) => a.vmid - b.vmid);
+}
+
+async function waitForProxmoxTask(
+  node: string,
+  upid: string,
+  timeoutMs = 90_000,
+): Promise<{ ok: boolean; exitstatus?: string; error?: string }> {
+  const started = Date.now();
+  const encNode = encodeURIComponent(node);
+  const encUpid = encodeURIComponent(upid);
+
+  while (Date.now() - started < timeoutMs) {
+    const res = await callProxmoxApi("GET", `/nodes/${encNode}/tasks/${encUpid}/status`);
+    if (res.ok && res.data && typeof res.data === "object") {
+      const d = res.data as { status?: string; exitstatus?: string };
+      if (d.status === "stopped") {
+        if (d.exitstatus === "OK") {
+          return { ok: true, exitstatus: d.exitstatus };
+        }
+        return {
+          ok: false,
+          ...(d.exitstatus ? { exitstatus: d.exitstatus } : {}),
+          error: `Proxmox task failed: ${d.exitstatus || "unknown error"}`,
+        };
+      }
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return { ok: false, error: "Proxmox task timed out waiting for completion." };
+}
+
+async function allocateNextProxmoxVmid(): Promise<number> {
+  const nextRes = await callProxmoxApi("GET", "/cluster/nextid");
+  const suggested = Number(nextRes.data || 0);
+  if (nextRes.ok && Number.isInteger(suggested) && suggested >= 100 && suggested < 9000) {
+    return suggested;
+  }
+  const existingIds = new Set(Array.from(serverStore.values()).map((s) => s.vmid));
+  for (let candidate = 200; candidate < 8999; candidate++) {
+    if (!existingIds.has(candidate)) return candidate;
+  }
+  return 200 + Math.floor(Math.random() * 5000);
+}
+
 export async function listManagedInfraServers(): Promise<{
   proxmox: ProxmoxConfigStatus;
   servers: ManagedInfraServer[];
 }> {
-  // Return empty array until live Proxmox VMs exist or a server is deployed
+  hydrateServerStoreFromDisk();
   const proxmox = getProxmoxConfigStatus();
+  const configuredTemplateVmid = Number(
+    (process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || "").trim() || 0,
+  );
+  const ipEntries = await listOvhTunnelIps().catch(() => []);
+  const ipByVmid = new Map(
+    ipEntries.filter((e) => e.assignedVmid).map((e) => [Number(e.assignedVmid), e]),
+  );
 
-  // If live Proxmox VE credentials exist, check node health and merge live QEMU VMs from the configured node
   let enrichedProxmox: ProxmoxConfigStatus = proxmox;
   if (proxmox.configured) {
     const [health, live] = await Promise.all([
@@ -343,58 +552,112 @@ export async function listManagedInfraServers(): Promise<{
       callProxmoxApi("GET", `/nodes/${encodeURIComponent(proxmox.node)}/qemu`),
     ]);
     enrichedProxmox = health.proxmox;
+
+    const discoveredTemplates: ProxmoxTemplateSummary[] = [];
+    const liveVmids = new Set<number>();
+
     if (live.ok && Array.isArray(live.data)) {
       for (const vm of live.data as Array<Record<string, unknown>>) {
         const vmid = Number(vm.vmid || 0);
         if (!vmid) continue;
-        const id = `pve-${proxmox.node}-${vmid}`;
-        const existing = serverStore.get(id);
-        const cpuPct = Math.round(Number(vm.cpu || 0) * 100);
+        const pveId = `pve-${proxmox.node}-${vmid}`;
+
+        // Never expose Proxmox VM templates (e.g. tpl-debian-12 / template=1) as active tenant servers
+        if (isProxmoxTemplateVm(vm, configuredTemplateVmid)) {
+          const tplName = String(vm.name || `template-${vmid}`);
+          discoveredTemplates.push({
+            vmid,
+            name: tplName,
+            osKey: inferOsKeyFromTemplateName(tplName),
+          });
+          serverStore.delete(pveId);
+          continue;
+        }
+
+        liveVmids.add(vmid);
+        const mappedIp = ipByVmid.get(vmid);
+        const existingByVmid = Array.from(serverStore.values()).find((s) => s.vmid === vmid);
+        const id = existingByVmid?.id || pveId;
+        const existing = existingByVmid || serverStore.get(id);
+
+        const cpuPct = Math.min(100, Math.max(0, Math.round(Number(vm.cpu || 0) * 100)));
         const ramTotalGb = Math.max(1, Math.round(Number(vm.maxmem || 0) / 1073741824));
-        const ramUsedGb = Number((Number(vm.mem || 0) / 1073741824).toFixed(1));
-        const diskTotalGb = Math.max(20, Math.round(Number(vm.maxdisk || 0) / 1073741824));
+        const ramUsedGb = Number((Number(vm.mem || 0) / 1073741824).toFixed(2));
+        const diskTotalGb = Math.max(1, Math.round(Number(vm.maxdisk || 0) / 1073741824));
+        const diskUsedGb = Number((Number(vm.disk || 0) / 1073741824).toFixed(2));
         const statusRaw = String(vm.status || "stopped").toLowerCase();
         const status: ManagedServerStatus =
-          statusRaw === "running" ? "running" : "stopped";
+          existing?.provisioningState === "cloning" || existing?.provisioningState === "configuring"
+            ? "provisioning"
+            : statusRaw === "running"
+              ? "running"
+              : "stopped";
 
         serverStore.set(id, {
           id,
+          ...(existing?.ownerEmail ? { ownerEmail: existing.ownerEmail } : {}),
           vmid,
           node: proxmox.node,
-          name: String(vm.name || `vm-${vmid}`),
+          name: existing?.name || String(vm.name || `vm-${vmid}`),
           hostname: existing?.hostname || `${String(vm.name || `vm-${vmid}`)}.sparrowx.net`,
           category: existing?.category || "vps",
-          planId: existing?.planId || "vps-pro",
+          planId: existing?.planId || "proxmox-vm",
           planName: existing?.planName || "SparrowX KVM Instance",
-          region: existing?.region || "Singapore APAC",
+          region: existing?.region || mappedIp?.region || "Singapore APAC",
           os: existing?.os || "Linux (Cloud-Init)",
+          ...(existing?.osId ? { osId: existing.osId } : {}),
           status,
-          ipv4: existing?.ipv4 || "10.66.0.100",
+          ipv4: existing?.ipv4 || mappedIp?.publicIpv4 || "Unassigned",
+          ...(existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp
+            ? { tunnelPrivateIp: existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp }
+            : {}),
+          ...(existing?.tunnelGateway || mappedIp?.gateway
+            ? { tunnelGateway: existing?.tunnelGateway || mappedIp?.gateway }
+            : {}),
+          ...(existing?.tunnelBridge || mappedIp?.bridge
+            ? { tunnelBridge: existing?.tunnelBridge || mappedIp?.bridge }
+            : {}),
           extraIpv4s: existing?.extraIpv4s || [],
-          ipv6: existing?.ipv6 || "2001:41d0:sparrowx::/64",
+          ipv6: existing?.ipv6 || "—",
           rdns: existing?.rdns || `${String(vm.name || `vm-${vmid}`)}.sparrowx.net`,
-          sshUser: "root",
-          sshPort: 22,
+          sshUser: existing?.sshUser || "root",
+          sshPort: existing?.sshPort || 22,
           sshKeys: existing?.sshKeys || [],
-          wireguardEnabled: existing?.wireguardEnabled ?? true,
-          wireguardIp: existing?.wireguardIp || `10.66.0.${(vmid % 200) + 10}/24`,
-          ddosMode: "XDP/eBPF Always-On",
-          cpuCores: Number(vm.cpus || 2),
+          wireguardEnabled: existing?.wireguardEnabled ?? Boolean(mappedIp),
+          wireguardIp:
+            existing?.wireguardIp ||
+            (mappedIp ? `${mappedIp.tunnelPrivateIp}/${mappedIp.cidrPrefix}` : "—"),
+          ddosMode: existing?.ddosMode || "XDP/eBPF Always-On",
+          cpuCores: Number(vm.cpus || existing?.cpuCores || 1),
           cpuUsagePct: cpuPct,
           ramTotalGb,
           ramUsedGb,
           diskTotalGb,
-          diskUsedGb: existing?.diskUsedGb ?? Math.round(diskTotalGb * 0.25),
-          bandwidthUsedTb: existing?.bandwidthUsedTb ?? 0.4,
+          diskUsedGb,
+          bandwidthUsedTb: existing?.bandwidthUsedTb ?? 0,
           bandwidthQuotaTb: existing?.bandwidthQuotaTb ?? 10,
           uptimeSeconds: Number(vm.uptime || 0),
-          monthlyPriceInr: existing?.monthlyPriceInr ?? 849,
-          nextDueDate: existing?.nextDueDate ?? "2026-12-21",
+          monthlyPriceInr: existing?.monthlyPriceInr ?? 0,
+          nextDueDate: existing?.nextDueDate ?? "—",
           proxmoxBacked: true,
+          ...(existing?.templateVmid ? { templateVmid: existing.templateVmid } : {}),
+          provisioningState: existing?.provisioningState || "ready",
+          ...(existing?.provisioningMessage ? { provisioningMessage: existing.provisioningMessage } : {}),
           snapshots: existing?.snapshots || [],
         });
       }
+
+      for (const [key, srv] of serverStore.entries()) {
+        if (key.startsWith(`pve-${proxmox.node}-`) && !liveVmids.has(srv.vmid)) {
+          serverStore.delete(key);
+        }
+      }
     }
+
+    enrichedProxmox = {
+      ...enrichedProxmox,
+      templates: discoveredTemplates.sort((a, b) => a.vmid - b.vmid),
+    };
   }
 
   return {
@@ -407,39 +670,71 @@ export async function setupProxmoxVmNetworkAndBridge(
   node: string,
   vmid: number,
   server: ManagedInfraServer,
+  options?: {
+    rootPassword?: string;
+    sshPublicKey?: string;
+    tunnelPrivateIp?: string;
+    tunnelCidrPrefix?: number;
+    tunnelGateway?: string;
+    bridge?: string;
+  },
 ): Promise<{ ok: boolean; error?: string }> {
   const encNode = encodeURIComponent(node);
   const encVmid = encodeURIComponent(String(vmid));
-  const bridge = process.env.PROXMOX_BRIDGE || process.env.PVE_BRIDGE || "vmbr0";
-  const gateway = process.env.PROXMOX_GATEWAY || process.env.PVE_GATEWAY || "192.168.29.1";
+  const bridge = options?.bridge || server.tunnelBridge || process.env.PROXMOX_BRIDGE || process.env.PVE_BRIDGE || "vmbr1";
+  const gateway = options?.tunnelGateway || server.tunnelGateway || process.env.PROXMOX_GATEWAY || process.env.PVE_GATEWAY || "10.10.10.1";
+  const vmIp = options?.tunnelPrivateIp || server.tunnelPrivateIp || server.ipv4;
+  const cidrPrefix = options?.tunnelCidrPrefix || 24;
 
-  // Configure Linux Bridge net0, Cloud-Init IP/GW, DNS, CPU cores, and RAM
-  const configRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/config`, {
+  const configPayload: Record<string, string | number> = {
     cores: server.cpuCores,
     memory: server.ramTotalGb * 1024,
     net0: `virtio,bridge=${bridge},firewall=1`,
-    ipconfig0: `ip=${server.ipv4}/24,gw=${gateway},ip6=${server.ipv6.replace("::/64", "::1/64")}`,
+    ipconfig0: `ip=${vmIp}/${cidrPrefix},gw=${gateway}`,
     nameserver: process.env.PROXMOX_NAMESERVERS || process.env.PVE_NAMESERVERS || "1.1.1.1 8.8.8.8",
     searchdomain: "sparrowx.net",
     onboot: 1,
+    agent: "enabled=1",
     ciuser: "root",
-  });
+    description: `SparrowX VPS | Order: ${server.id} | Owner: ${server.ownerEmail || "admin"} | OVH Public IP: ${server.ipv4} | Tunnel IP: ${vmIp}/${cidrPrefix} (${bridge})`,
+  };
 
-  // Resize root NVMe disk to plan specification
-  if (server.diskTotalGb > 20) {
-    await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/resize`, {
+  if (options?.rootPassword) {
+    configPayload.cipassword = options.rootPassword;
+  }
+  if (options?.sshPublicKey?.trim()) {
+    configPayload.sshkeys = encodeURIComponent(options.sshPublicKey.trim());
+  }
+
+  const configRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/config`, configPayload);
+  if (!configRes.ok) {
+    return { ok: false, error: configRes.error || "Failed to apply Proxmox Cloud-Init VM configuration." };
+  }
+
+  if (server.diskTotalGb > 10) {
+    const resizeRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/resize`, {
       disk: "scsi0",
       size: `${server.diskTotalGb}G`,
     });
+    if (!resizeRes.ok) {
+      console.warn(`[SparrowX Infra] Resize scsi0 to ${server.diskTotalGb}G warning:`, resizeRes.error);
+    }
   }
 
-  // Boot VM automatically once network bridge and storage are applied
-  await callProxmoxApi("POST", `/nodes/${encNode}/qemu/${encVmid}/status/start`);
+  await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/cloudinit`).catch(() => {});
 
-  return configRes;
+  const startRes = await callProxmoxApi("POST", `/nodes/${encNode}/qemu/${encVmid}/status/start`);
+  if (!startRes.ok) {
+    return { ok: false, error: startRes.error || "VM configured but failed to start on Proxmox." };
+  }
+  if (typeof startRes.data === "string" && startRes.data.startsWith("UPID:")) {
+    await waitForProxmoxTask(node, startRes.data, 30_000);
+  }
+
+  return { ok: true };
 }
 
-export function provisionServerFromPaidOrder(input: {
+export interface ProvisionServerInput {
   orderId: string;
   ownerEmail?: string | undefined;
   planId: string;
@@ -448,76 +743,281 @@ export function provisionServerFromPaidOrder(input: {
   hostname: string;
   region: string;
   os: string;
+  osId?: string | undefined;
+  sshPublicKey?: string | undefined;
   monthlyPriceInr: number;
   cpuCores?: number;
   ramTotalGb?: number;
   diskTotalGb?: number;
-}): ManagedInfraServer {
+  bandwidthQuotaTb?: number;
+}
+
+async function runAutomatedProxmoxDeployment(
+  server: ManagedInfraServer,
+  input: ProvisionServerInput,
+): Promise<ManagedInfraServer> {
+  const cfg = getProxmoxConfigStatus();
+  if (!cfg.configured) return server;
+
+  const node = cfg.node || server.node || "spa";
+  const storagePool = (process.env.PROXMOX_STORAGE || process.env.PVE_STORAGE || "local-lvm").trim();
+  let allocatedIpId: string | null = null;
+  let vmCloned = false;
+
+  try {
+    const vmid = await allocateNextProxmoxVmid();
+    const allocated = await allocateOvhTunnelIp({
+      serverId: server.id,
+      vmid,
+      ownerEmail: server.ownerEmail,
+      region: server.region,
+    });
+
+    if (!allocated) {
+      server.status = "provisioning";
+      server.provisioningState = "awaiting_ip";
+      server.provisioningMessage =
+        "No free OVH Tunnel IPv4 pair in IP Pool. Add an IP mapping in Infra Setup to deploy automatically.";
+      serverStore.set(server.id, server);
+      persistServerStoreToDisk();
+      return server;
+    }
+
+    allocatedIpId = allocated.id;
+    server.vmid = vmid;
+    server.node = node;
+    server.ipv4 = allocated.publicIpv4;
+    server.tunnelPrivateIp = allocated.tunnelPrivateIp;
+    server.tunnelGateway = allocated.gateway;
+    server.tunnelBridge = allocated.bridge;
+    server.wireguardEnabled = true;
+    server.wireguardIp = `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix}`;
+    server.provisioningState = "cloning";
+    server.provisioningMessage = `Cloning ${server.os} template onto ${node} (${storagePool})...`;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+
+    const templates = await listProxmoxTemplates(node);
+    const templateVmid = matchTemplateVmidForOs(templates, input.osId, input.os);
+    if (!templateVmid) {
+      throw new Error(
+        `No Proxmox Cloud-Init template found on node "${node}" for OS "${input.os}". Create a template or set PROXMOX_TEMPLATE_VMID.`,
+      );
+    }
+    server.templateVmid = templateVmid;
+
+    const cleanVmName =
+      server.hostname
+        .replace(/[^a-zA-Z0-9-]/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || `spx-vm-${vmid}`;
+
+    const cloneRes = await callProxmoxApi(
+      "POST",
+      `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(templateVmid))}/clone`,
+      {
+        newid: vmid,
+        name: cleanVmName,
+        full: 1,
+        storage: storagePool,
+      },
+    );
+    if (!cloneRes.ok) {
+      throw new Error(cloneRes.error || `Proxmox clone from template ${templateVmid} failed.`);
+    }
+    if (typeof cloneRes.data === "string" && cloneRes.data.startsWith("UPID:")) {
+      const wait = await waitForProxmoxTask(node, cloneRes.data, 90_000);
+      if (!wait.ok) {
+        throw new Error(wait.error || "Proxmox clone task failed.");
+      }
+    }
+    vmCloned = true;
+
+    server.provisioningState = "configuring";
+    server.provisioningMessage = `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe, and OVH tunnel IP ${allocated.publicIpv4}...`;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+
+    const rootPassword = `Spx!${crypto.randomBytes(12).toString("base64url")}9`;
+    const setupRes = await setupProxmoxVmNetworkAndBridge(node, vmid, server, {
+      rootPassword,
+      ...(input.sshPublicKey ? { sshPublicKey: input.sshPublicKey } : {}),
+      tunnelPrivateIp: allocated.tunnelPrivateIp,
+      tunnelCidrPrefix: allocated.cidrPrefix,
+      tunnelGateway: allocated.gateway,
+      bridge: allocated.bridge,
+    });
+    if (!setupRes.ok) {
+      throw new Error(setupRes.error || "Failed to configure and boot cloned Proxmox VM.");
+    }
+
+    server.status = "running";
+    server.provisioningState = "ready";
+    server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via OVH Tunnel ${allocated.publicIpv4} ↔ ${allocated.tunnelPrivateIp}`;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+
+    void import("./discord-webhook.server")
+      .then(({ sendDiscordTelemetry }) =>
+        sendDiscordTelemetry({
+          category: "deploy",
+          severity: "info",
+          service: "SparrowX Auto-Deploy (Proxmox + OVH Tunnel)",
+          title: `VPS Live — ${server.hostname} (VMID ${vmid})`,
+          fields: {
+            "Order ID": input.orderId,
+            Owner: server.ownerEmail || "admin",
+            Node: node,
+            VMID: String(vmid),
+            Template: String(templateVmid),
+            OS: server.os,
+            Specs: `${server.cpuCores} vCPU · ${server.ramTotalGb} GB RAM · ${server.diskTotalGb} GB NVMe`,
+            "OVH Public IPv4": allocated.publicIpv4,
+            "Tunnel IP (vmbr1)": `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} (gw ${allocated.gateway})`,
+          },
+        }),
+      )
+      .catch(() => {});
+
+    return server;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Automated Proxmox provisioning failed.";
+    if (allocatedIpId && !vmCloned) {
+      await releaseOvhTunnelIp(allocatedIpId).catch(() => {});
+      server.ipv4 = "Unassigned";
+      delete server.tunnelPrivateIp;
+    }
+    server.status = "stopped";
+    server.provisioningState = "failed";
+    server.provisioningMessage = message;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+
+    void import("./discord-webhook.server")
+      .then(({ sendDiscordTelemetry }) =>
+        sendDiscordTelemetry({
+          category: "deploy",
+          severity: "warning",
+          service: "SparrowX Auto-Deploy (Proxmox)",
+          title: `VPS Provisioning Failed — ${server.hostname}`,
+          fields: {
+            "Order ID": input.orderId,
+            Owner: server.ownerEmail || "admin",
+            Error: message,
+          },
+        }),
+      )
+      .catch(() => {});
+
+    return server;
+  }
+}
+
+export function provisionServerFromPaidOrder(input: ProvisionServerInput): ManagedInfraServer {
+  hydrateServerStoreFromDisk();
   const cleanOrderId = input.orderId.trim().toUpperCase();
-  const nextVmid = 400 + serverStore.size + 1;
-  const octet = 120 + (serverStore.size % 120);
+  const matchedPlan = INFRA_PLANS.find((p) => p.id === input.planId);
+
+  const cpuCores =
+    input.cpuCores ??
+    matchedPlan?.vcpu ??
+    (input.category === "bare-metal" ? 16 : input.category === "vds" ? 4 : input.category === "dedicated" ? 12 : 4);
+  const ramTotalGb =
+    input.ramTotalGb ??
+    matchedPlan?.ramGb ??
+    (input.category === "bare-metal" ? 128 : input.category === "vds" ? 12 : input.category === "dedicated" ? 64 : 8);
+  const diskTotalGb =
+    input.diskTotalGb ??
+    matchedPlan?.nvmeGb ??
+    (input.category === "bare-metal" ? 1920 : input.category === "vds" ? 300 : input.category === "dedicated" ? 960 : 100);
+  const bandwidthQuotaTb = input.bandwidthQuotaTb ?? matchedPlan?.bandwidthTb ?? (input.category === "vps" ? 5 : 20);
+
+  const provisionalVmid = 400 + serverStore.size + 1;
   const id = `srv-${cleanOrderId.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;
-  const cleanHost = input.hostname.trim() || `${input.planId}-${nextVmid}.sparrowx.net`;
+  const cleanHost = input.hostname.trim() || `${input.planId}-${provisionalVmid}.sparrowx.net`;
+  const proxmoxLive = getProxmoxConfigStatus().configured;
+
   const created: ManagedInfraServer = {
     id,
     ...(input.ownerEmail ? { ownerEmail: input.ownerEmail.trim().toLowerCase() } : {}),
-    vmid: nextVmid,
+    vmid: provisionalVmid,
     node: getProxmoxConfigStatus().node || "spa",
-    name: `${input.planName} (${nextVmid})`,
+    name: `${input.planName} (${cleanHost})`,
     hostname: cleanHost,
     category: input.category,
     planId: input.planId,
     planName: input.planName,
     region: input.region,
     os: input.os,
-    status: "running",
-    ipv4: `103.189.45.${octet}`,
+    ...(input.osId ? { osId: input.osId } : {}),
+    status: proxmoxLive ? "provisioning" : "running",
+    ipv4: proxmoxLive ? "Allocating OVH IP..." : `103.189.45.${120 + (serverStore.size % 120)}`,
     extraIpv4s: [],
-    ipv6: `2401:4900:8a12:${nextVmid}::/64`,
+    ipv6: "—",
     rdns: cleanHost,
     sshUser: "root",
     sshPort: 22,
-    sshKeys: [],
+    sshKeys: input.sshPublicKey?.trim()
+      ? [
+          {
+            id: `key-${Date.now()}`,
+            label: "Deploy SSH Key",
+            fingerprint: `SHA256:${crypto.createHash("sha256").update(input.sshPublicKey.trim()).digest("base64").slice(0, 32)}`,
+            addedAt: new Date().toISOString().slice(0, 10),
+          },
+        ]
+      : [],
     wireguardEnabled: true,
-    wireguardIp: `10.66.1.${octet}/24`,
+    wireguardIp: proxmoxLive ? "Allocating vmbr1..." : `10.10.10.${10 + (serverStore.size % 200)}/24`,
     ddosMode: input.category === "dedicated" || input.category === "vds" ? "NetSec L4 Strict" : "XDP/eBPF Always-On",
-    cpuCores: input.cpuCores ?? (input.category === "bare-metal" ? 16 : input.category === "vds" ? 4 : input.category === "dedicated" ? 12 : 4),
-    cpuUsagePct: 6,
-    ramTotalGb: input.ramTotalGb ?? (input.category === "bare-metal" ? 128 : input.category === "vds" ? 12 : input.category === "dedicated" ? 64 : 8),
-    ramUsedGb: 1.2,
-    diskTotalGb: input.diskTotalGb ?? (input.category === "bare-metal" ? 1920 : input.category === "vds" ? 300 : input.category === "dedicated" ? 960 : 100),
-    diskUsedGb: 8.4,
-    bandwidthUsedTb: 0.01,
-    bandwidthQuotaTb: input.category === "vps" ? 5 : 100,
-    uptimeSeconds: 12,
+    cpuCores,
+    cpuUsagePct: 0,
+    ramTotalGb,
+    ramUsedGb: 0,
+    diskTotalGb,
+    diskUsedGb: 0,
+    bandwidthUsedTb: 0,
+    bandwidthQuotaTb,
+    uptimeSeconds: 0,
     monthlyPriceInr: input.monthlyPriceInr,
     nextDueDate: new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10),
-    proxmoxBacked: getProxmoxConfigStatus().configured,
+    proxmoxBacked: proxmoxLive,
+    provisioningState: proxmoxLive ? "cloning" : "ready",
+    provisioningMessage: proxmoxLive
+      ? `Queued automated Proxmox clone (${input.os}, ${cpuCores} vCPU, ${ramTotalGb} GB RAM, ${diskTotalGb} GB NVMe)...`
+      : "Provisioned",
     snapshots: [],
   };
 
   serverStore.set(id, created);
   if (cleanOrderId) redeemedOrderIds.add(cleanOrderId);
+  persistServerStoreToDisk();
 
-  // Trigger real Proxmox Cloud-Init clone and bridge configuration asynchronously when live PVE credentials exist
-  const templateVmid = (process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || "").trim();
-  const storagePool = (process.env.PROXMOX_STORAGE || process.env.PVE_STORAGE || "local-lvm").trim();
-  if (getProxmoxConfigStatus().configured && templateVmid) {
-    const node = encodeURIComponent(created.node);
-    const tpl = encodeURIComponent(templateVmid);
-    void callProxmoxApi("POST", `/nodes/${node}/qemu/${tpl}/clone`, {
-      newid: nextVmid,
-      name: cleanHost.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 48),
-      full: 1,
-      storage: storagePool,
-    }).then(async (cloneRes) => {
-      if (cloneRes.ok) {
-        await setupProxmoxVmNetworkAndBridge(created.node, nextVmid, created);
-      }
-    });
+  if (proxmoxLive) {
+    void runAutomatedProxmoxDeployment(created, input);
   }
 
   return created;
+}
+
+export async function provisionServerFromPaidOrderAsync(
+  input: ProvisionServerInput,
+): Promise<ManagedInfraServer> {
+  const created = provisionServerFromPaidOrder(input);
+  if (!getProxmoxConfigStatus().configured) return created;
+  const started = Date.now();
+  while (Date.now() - started < 95_000) {
+    const latest = serverStore.get(created.id);
+    if (
+      latest &&
+      latest.provisioningState !== "cloning" &&
+      latest.provisioningState !== "configuring"
+    ) {
+      return latest;
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return serverStore.get(created.id) ?? created;
 }
 
 export async function executeServerAction(
