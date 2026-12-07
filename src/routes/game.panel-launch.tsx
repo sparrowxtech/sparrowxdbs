@@ -31,7 +31,15 @@ function sanitizeNext(raw?: string): string {
   return t;
 }
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/game/panel-launch")({
+  head: () =>
+    buildNoIndexHead(
+      "Launching Game Panel — SparrowX Game Hosting",
+      "Authenticating your single sign-on session for the SparrowX Game Server Control Panel.",
+      "/logos/sparrowx-main.png",
+    ),
   validateSearch: searchSchema,
   component: PanelLaunchPage,
 });

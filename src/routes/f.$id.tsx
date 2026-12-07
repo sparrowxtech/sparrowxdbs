@@ -1,29 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/f/$id")({
-  head: () => ({
-    meta: [
-      { title: "SparrowX Files — Secure Private File Download" },
-      {
-        name: "description",
-        content:
-          "Download file shared via SparrowX Files. Private, encrypted, and direct high-speed transfer with zero tracking.",
-      },
-      { property: "og:title", content: "SparrowX Files — Secure Private File Download" },
-      {
-        property: "og:description",
-        content:
-          "Download your shared file privately on SparrowX Files. 100% encrypted transfer.",
-      },
-    ],
-    links: [
-      { rel: "icon", href: "/logos/sparrowx-drop.png", type: "image/png" },
-      { rel: "shortcut icon", href: "/logos/sparrowx-drop.png" },
-      { rel: "apple-touch-icon", href: "/logos/sparrowx-drop.png" },
-    ],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "SparrowX Drop — Encrypted Private File Transfer",
+      "Download a zero-knowledge AES-256-GCM encrypted file shared privately via SparrowX Drop.",
+      "/logos/sparrowx-drop.png",
+    ),
   component: SparrowxFileDownloadRoute,
 });
 

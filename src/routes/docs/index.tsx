@@ -11,7 +11,67 @@ export const Route = createFileRoute("/docs/")({
       {
         name: "description",
         content:
-          "Dedicated technical documentation for SparrowX Cloud DB, Cloud Infra, Shield DDoS, Game Hosting, Drop Vault, Offline Keys, and Private API Gateway.",
+          "Dedicated technical documentation, quickstarts, SDKs, and setup guides for SparrowX Cloud DB, Cloud Infra, Shield WAF, Game Hosting, Drop Vault, Offline Keys, and API Gateway.",
+      },
+      {
+        name: "keywords",
+        content:
+          "sparrowx docs, sparrowx documentation, postgresql setup guide, vps ssh guide, edge waf setup, game hosting docs, sparrowx api sdk",
+      },
+      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+      { property: "og:site_name", content: "SparrowX Docs" },
+      { property: "og:title", content: "SparrowX Documentation Hub — Dedicated Guides Per Service" },
+      {
+        property: "og:description",
+        content:
+          "Quickstarts, CLI references, SDK snippets, and architecture guides for every SparrowX cloud and security platform.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://sparrowx.net/docs" },
+      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "SparrowX Documentation Hub" },
+      {
+        name: "twitter:description",
+        content: "Official quickstarts, SDK guides, and troubleshooting references for every SparrowX service.",
+      },
+    ],
+    links: [
+      { rel: "canonical", href: "https://sparrowx.net/docs" },
+      { rel: "icon", href: "/sparrowx-logo.png", type: "image/png" },
+      { rel: "shortcut icon", href: "/sparrowx-logo.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "CollectionPage",
+              name: "SparrowX Documentation Hub",
+              url: "https://sparrowx.net/docs",
+              description:
+                "Official per-service developer documentation for SparrowX cloud infrastructure, managed PostgreSQL, DDoS security, game hosting, and zero-knowledge utilities.",
+            },
+            {
+              "@type": "ItemList",
+              itemListElement: SERVICE_DOC_LIST.map((doc, idx) => ({
+                "@type": "ListItem",
+                position: idx + 1,
+                name: `${doc.name} Documentation`,
+                url: `https://sparrowx.net/docs/${doc.id}`,
+              })),
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                { "@type": "ListItem", position: 2, name: "Documentation", item: "https://sparrowx.net/docs" },
+              ],
+            },
+          ],
+        }),
       },
     ],
   }),

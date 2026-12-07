@@ -9,19 +9,41 @@ export const Route = createFileRoute("/refund")({
       {
         name: "description",
         content:
-          "Official Refund & Cancellation Policy for SparrowX Technologies. Strict no-refund policy once Cloud VPS, Dedicated VDS, or database nodes are deployed to customer accounts.",
+          "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, Game Hosting, and database deployments.",
       },
+      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+      { property: "og:site_name", content: "SparrowX" },
       { property: "og:title", content: "Refund & Cancellation Policy — SparrowX Technologies" },
       {
         property: "og:description",
-        content: "Once infrastructure is provisioned or deployed to your account, services are strictly non-refundable due to reserved hardware and carrier IP allocation.",
+        content: "Transparent refund and cancellation terms across SparrowX cloud, database, and security services.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://sparrowx.net/refund" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "canonical", href: "https://sparrowx.net/refund" },
       { rel: "icon", href: "/sparrowx-logo.png", type: "image/png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            { "@type": "WebPage", name: "Refund & Cancellation Policy — SparrowX Technologies", url: "https://sparrowx.net/refund" },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                { "@type": "ListItem", position: 2, name: "Refund Policy", item: "https://sparrowx.net/refund" },
+              ],
+            },
+          ],
+        }),
+      },
     ],
   }),
   component: RefundRoute,

@@ -23,10 +23,15 @@ import {
   type DeployFrameworkId,
 } from "@/components/deploy/deploy-ui";
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/deploy/new")({
-  head: () => ({
-    meta: [{ title: "New Project — SparrowX Deploy" }],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "New Project — SparrowX Deploy",
+      "Create and configure a new Git-to-Edge deployment on SparrowX Deploy.",
+      "/logos/sparrowx-network.png",
+    ),
   component: NewDeployProjectPage,
 });
 

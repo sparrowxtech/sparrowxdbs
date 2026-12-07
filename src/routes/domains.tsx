@@ -5,10 +5,15 @@ import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/domains")({
-  head: () => ({
-    meta: [{ title: "Domains & SSL — SparrowX Deploy" }],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "Domains & SSL — SparrowX Deploy",
+      "Manage custom domains and automatic TLS certificates on SparrowX Deploy.",
+      "/logos/sparrowx-network.png",
+    ),
   component: GlobalDomainsPage,
 });
 

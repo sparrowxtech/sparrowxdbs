@@ -35,10 +35,15 @@ import {
   useDeploySession,
 } from "@/components/deploy/deploy-ui";
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/projects/$id")({
-  head: () => ({
-    meta: [{ title: "Project Control Plane — SparrowX Deploy" }],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "Project Control Plane — SparrowX Deploy",
+      "Manage deployments, build logs, environment variables, and domains on SparrowX Deploy.",
+      "/logos/sparrowx-network.png",
+    ),
   component: ProjectControlPlanePage,
 });
 

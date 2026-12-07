@@ -5,10 +5,15 @@ import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/usage")({
-  head: () => ({
-    meta: [{ title: "Usage & Quotas — SparrowX Deploy" }],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "Usage & Quotas — SparrowX Deploy",
+      "Inspect compute, transfer, and project quota usage on SparrowX Deploy.",
+      "/logos/sparrowx-network.png",
+    ),
   component: UsageAndQuotasPage,
 });
 

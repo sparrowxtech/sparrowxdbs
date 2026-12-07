@@ -23,18 +23,71 @@ export const Route = createFileRoute("/docs/$service")({
   },
   head: ({ params }) => {
     const doc = isValidServiceDocId(params.service) ? SERVICE_DOCS[params.service] : null;
+    const canonical = doc ? `https://sparrowx.net/docs/${doc.id}` : "https://sparrowx.net/docs";
+    const title = doc
+      ? `${doc.name} Documentation & Quickstart Guide — SparrowX Docs`
+      : "SparrowX Service Documentation";
+    const description = doc
+      ? `${doc.tagline}. Official quickstart, CLI setup, API examples, and configuration reference for ${doc.name} (${doc.domain}).`
+      : "Official documentation for SparrowX cloud, database, security, and hosting services.";
+    const ogImage = doc ? `https://sparrowx.net${doc.logo}` : "https://sparrowx.net/logos/sparrowx-main.png";
     return {
       meta: [
+        { title },
+        { name: "description", content: description },
         {
-          title: doc
-            ? `${doc.name} Documentation — SparrowX Docs`
-            : "SparrowX Service Documentation",
-        },
-        {
-          name: "description",
+          name: "keywords",
           content: doc
-            ? doc.tagline
-            : "Official documentation for SparrowX cloud, database, security, and hosting services.",
+            ? `${doc.name.toLowerCase()}, ${doc.domain}, ${doc.id} documentation, ${doc.id} quickstart, sparrowx docs`
+            : "sparrowx documentation, sparrowx docs",
+        },
+        { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+        { property: "og:site_name", content: "SparrowX Docs" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: canonical },
+        { property: "og:image", content: ogImage },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: ogImage },
+      ],
+      links: [
+        { rel: "canonical", href: canonical },
+        { rel: "icon", href: doc ? doc.logo : "/sparrowx-logo.png", type: "image/png" },
+        { rel: "shortcut icon", href: doc ? doc.logo : "/sparrowx-logo.png" },
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "TechArticle",
+                headline: title,
+                description,
+                url: canonical,
+                image: ogImage,
+                publisher: {
+                  "@type": "Organization",
+                  name: "SparrowX Technologies",
+                  url: "https://sparrowx.net/",
+                },
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                  { "@type": "ListItem", position: 2, name: "Documentation", item: "https://sparrowx.net/docs" },
+                  ...(doc
+                    ? [{ "@type": "ListItem", position: 3, name: doc.name, item: canonical }]
+                    : []),
+                ],
+              },
+            ],
+          }),
         },
       ],
     };

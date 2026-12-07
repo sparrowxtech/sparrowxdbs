@@ -9,10 +9,15 @@ import {
   useDeploySession,
 } from "@/components/deploy/deploy-ui";
 
+import { buildNoIndexHead } from "@/lib/seo-profiles";
+
 export const Route = createFileRoute("/deployments")({
-  head: () => ({
-    meta: [{ title: "Deployments — SparrowX Deploy" }],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "Deployments — SparrowX Deploy",
+      "View and manage active Git-to-Edge deployments on SparrowX Deploy.",
+      "/logos/sparrowx-network.png",
+    ),
   component: GlobalDeploymentsPage,
 });
 

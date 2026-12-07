@@ -2,22 +2,10 @@ import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxAgentsPlatform } from "@/components/SparrowxAgentsPlatform";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/agents")({
-  head: () => ({
-    meta: [
-      { title: "SparrowX Agents — Autonomous AI Agent Runtime, Tools & Live Traces" },
-      {
-        name: "description",
-        content:
-          "Deploy autonomous AI agents with pgvector memory, authorized security & database tools, Sentinel guardrails, live execution traces, and webhook triggers.",
-      },
-    ],
-    links: [
-      { rel: "icon", href: "/logos/sparrowx-main.png", type: "image/png" },
-      { rel: "shortcut icon", href: "/logos/sparrowx-main.png" },
-    ],
-  }),
+  head: () => buildRouteHeadFromProfile(SEO_PROFILES.agents),
   component: SparrowxAgentsRoute,
 });
 

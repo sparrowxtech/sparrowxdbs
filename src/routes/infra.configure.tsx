@@ -41,8 +41,60 @@ export const Route = createFileRoute("/infra/configure")({
         content:
           "Configure your SparrowX Intel Xeon Gold or AMD Ryzen 9 9950X VPS or Dedicated VDS across Singapore and Sydney, Australia with unified APAC pricing, soft-cap bandwidth, and full root SSH.",
       },
+      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+      {
+        name: "keywords",
+        content:
+          "configure vps singapore, configure vds sydney, ryzen 9 9950x server configurator, intel xeon gold vps configurator, sparrowx infra",
+      },
+      { property: "og:site_name", content: "SparrowX Cloud Infra" },
+      { property: "og:title", content: "Configure Your Singapore or Sydney VPS / VDS — SparrowX Cloud Infra" },
+      {
+        property: "og:description",
+        content:
+          "Pick Intel Xeon Gold or AMD Ryzen 9 9950X, choose Singapore or Sydney at identical APAC pricing, and deploy with zero surprise overage fees.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://infra.sparrowx.net/infra/configure" },
+      { property: "og:image", content: "https://infra.sparrowx.net/logos/sparrowx-silver.png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Configure Singapore & Sydney VPS / VDS — SparrowX Cloud Infra" },
+      {
+        name: "twitter:description",
+        content:
+          "Custom Intel Xeon Gold & AMD Ryzen 9 9950X VPS and VDS configurator with unified APAC pricing.",
+      },
     ],
-    links: [{ rel: "icon", href: "/sparrowx-logo.png", type: "image/png" }],
+    links: [
+      { rel: "canonical", href: "https://infra.sparrowx.net/infra/configure" },
+      { rel: "icon", href: "/logos/sparrowx-silver.png", type: "image/png" },
+      { rel: "shortcut icon", href: "/logos/sparrowx-silver.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebPage",
+              name: "Configure Server — SparrowX Cloud Infra",
+              url: "https://infra.sparrowx.net/infra/configure",
+              description:
+                "Interactive server configurator for Intel Xeon Gold and AMD Ryzen 9 9950X VPS and Dedicated VDS plans across Singapore and Sydney, Australia.",
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                { "@type": "ListItem", position: 2, name: "Cloud Infra", item: "https://infra.sparrowx.net/" },
+                { "@type": "ListItem", position: 3, name: "Configure Server", item: "https://infra.sparrowx.net/infra/configure" },
+              ],
+            },
+          ],
+        }),
+      },
+    ],
   }),
   component: SparrowxInfraConfigureRoute,
 });

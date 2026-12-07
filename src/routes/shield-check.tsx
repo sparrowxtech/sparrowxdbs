@@ -1,20 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldEdgeCheckingPage } from "@/components/shield/ShieldEdgeCheckingPage";
+import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/shield-check")({
-  head: () => ({
-    meta: [
-      { title: "Just a moment... — SparrowX Shield Security Check" },
-      {
-        name: "description",
-        content:
-          "SparrowX Shield is verifying your browser connection before routing you to the origin server.",
-      },
-    ],
-    links: [
-      { rel: "icon", href: "/logos/sparrowx-shield.png", type: "image/png" },
-    ],
-  }),
+  head: () =>
+    buildNoIndexHead(
+      "Just a moment... — SparrowX Shield Security Check",
+      "SparrowX Shield is verifying your browser connection before routing you to the origin server.",
+      "/logos/sparrowx-shield.png",
+    ),
   component: ShieldCheckRoute,
 });
 

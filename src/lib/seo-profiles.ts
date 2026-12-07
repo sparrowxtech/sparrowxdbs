@@ -116,7 +116,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description:
-            "SparrowX Technologies builds independent, high-performance cloud products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
+            "SparrowX Technologies builds 12 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX Agents (agents.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -195,6 +195,60 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                   name: "SparrowX Keys",
                   url: "https://password.sparrowx.net/",
                   applicationCategory: "SecurityApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX NetSec Guard",
+                  url: "https://netsec.sparrowx.net/",
+                  applicationCategory: "SecurityApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX Deploy",
+                  url: "https://deploy.sparrowx.net/",
+                  applicationCategory: "DeveloperApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX AI",
+                  url: "https://ai.sparrowx.net/",
+                  applicationCategory: "DeveloperApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX Autonomous Agents",
+                  url: "https://agents.sparrowx.net/",
+                  applicationCategory: "DeveloperApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX API Gateway",
+                  url: "https://api.sparrowx.net/",
+                  applicationCategory: "DeveloperApplication",
+                },
+              },
+              {
+                "@type": "Offer",
+                itemOffered: {
+                  "@type": "SoftwareApplication",
+                  name: "SparrowX DPDP Compliance",
+                  url: "https://dpdp.sparrowx.net/",
+                  applicationCategory: "BusinessApplication",
                 },
               },
             ],
@@ -318,6 +372,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
           ],
         },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Shield", item: "https://sec.sparrowx.net/" },
+          ],
+        },
       ],
     },
   },
@@ -400,6 +461,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
           ],
         },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Game Hosting", item: "https://sparrowx.net/game" },
+          ],
+        },
       ],
     },
   },
@@ -472,6 +540,21 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                 text: "No. Every plan states its exact monthly transfer quota upfront (1 TB to 12 TB). If your quota is reached, port speed softly throttles to 10 Mbps until the next billing cycle with zero surprise overage bills.",
               },
             },
+            {
+              "@type": "Question",
+              name: "Should I choose Intel Xeon Gold or AMD Ryzen 9 9950X?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Choose Intel Xeon Gold for budget-friendly game server hosting, high-memory ECC stability, databases, and Docker stacks; choose AMD Ryzen 9 9950X (up to 5.7 GHz) for single-thread heavy workloads like high-tick Minecraft, FiveM, Rust, trading bots, and CI/CD runners.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Cloud Infra", item: "https://infra.sparrowx.net/" },
           ],
         },
       ],
@@ -548,6 +631,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
           ],
         },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Cloud DB", item: "https://db.sparrowx.net/" },
+          ],
+        },
       ],
     },
   },
@@ -620,6 +710,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                 text: "No account is required. Drag and drop files up to 2.5 GB in Ephemeral Mode with custom download limits and automatic expiration.",
               },
             },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Drop", item: "https://file.sparrowx.net/" },
           ],
         },
       ],
@@ -696,6 +793,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
           ],
         },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Keys", item: "https://password.sparrowx.net/" },
+          ],
+        },
       ],
     },
   },
@@ -709,10 +813,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://api.sparrowx.net/",
     title: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
     description:
-      "Query sovereign PostgreSQL databases over HTTPS with sub-millisecond PostgREST latency, scoped spx_db API keys, and ready-to-run TypeScript, Python, and cURL SDKs at api.sparrowx.net.",
+      "Query sovereign PostgreSQL databases over HTTPS with sub-millisecond PostgREST latency, scoped spx_db API keys, Row-Level Security, and TypeScript, Python & cURL SDKs at api.sparrowx.net.",
     keywords:
-      "postgresql rest api, postgrest hosting, hosted api gateway, database rest api, sparrowx api gateway, api.sparrowx.net, developer api keys, typescript sql sdk",
-    ogTitle: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API",
+      "postgresql rest api, postgrest hosting, hosted api gateway, database rest api, row level security api, instant crud api postgres, sparrowx api gateway, api.sparrowx.net, developer api keys, typescript sql sdk",
+    ogTitle: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
     ogDescription:
       "Sub-millisecond REST API over your sovereign PostgreSQL tables with scoped keys, automatic OpenAPI docs, and instant SDK snippets.",
     ogImage: "https://api.sparrowx.net/logos/sparrowx-network.png",
@@ -725,62 +829,150 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://api.sparrowx.net/#software",
-      name: "SparrowX API Gateway",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web, Linux, REST, HTTPS",
-      url: "https://api.sparrowx.net/",
-      image: "https://api.sparrowx.net/logos/sparrowx-network.png",
-      description:
-        "Instant RESTful PostgreSQL API gateway with scoped spx_db keys, row-level security, and ready-to-run cURL, TypeScript, and Python SDKs.",
-      provider: {
-        "@type": "Organization",
-        name: "SparrowX Technologies",
-        url: "https://sparrowx.net/",
-      },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://api.sparrowx.net/#software",
+          name: "SparrowX API Gateway",
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web, Linux, REST, HTTPS",
+          url: "https://api.sparrowx.net/",
+          image: "https://api.sparrowx.net/logos/sparrowx-network.png",
+          description:
+            "Instant RESTful PostgreSQL API gateway with scoped spx_db keys, row-level security, OpenAPI specs, and ready-to-run cURL, TypeScript, and Python SDKs.",
+          provider: {
+            "@type": "Organization",
+            name: "SparrowX Technologies",
+            url: "https://sparrowx.net/",
+          },
+          featureList: [
+            "Automatic RESTful CRUD Endpoints over PostgreSQL 16 Schemas",
+            "Scoped spx_db API Keys with Fine-Grained Role Permissions",
+            "Row-Level Security (RLS) Policy Enforcement",
+            "Auto-Generated TypeScript, Python, and cURL Client Snippets",
+          ],
+          offers: {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "How does SparrowX API Gateway expose my PostgreSQL tables?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "SparrowX API Gateway introspects your PostgreSQL 16 schema and exposes low-latency PostgREST HTTPS endpoints secured by scoped spx_db API keys and PostgreSQL Row-Level Security.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Which languages and SDKs work with SparrowX API Gateway?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Any HTTP client works out of the box, and the portal generates ready-to-paste TypeScript/JavaScript fetch, Python requests, and cURL examples for every table.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX API Gateway", item: "https://api.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 
   /**
-   * NETSEC GUARD OWNER — Autonomous Linux DDoS defense, WireGuard tunnels & eBPF/XDP radar.
+   * NETSEC GUARD OWNER — Autonomous Linux & Game Server DDoS defense, WireGuard tunnels & eBPF/XDP radar.
    */
   netsec: {
     key: "netsec",
     siteName: "SparrowX NetSec Guard",
     canonicalUrl: "https://netsec.sparrowx.net/",
-    title: "SparrowX NetSec Guard — Autonomous Linux DDoS Radar, XDP & WireGuard Tunnels",
+    title: "SparrowX NetSec — Asia-Pacific L3/L4/L7 DDoS Protection, XDP & WireGuard",
     description:
-      "Protect Linux servers with SparrowX NetSec Guard (netsec.sparrowx.net): kernel-level eBPF/XDP packet dropping, nftables automation, WireGuard origin cloaking, and real-time threat radar.",
+      "Stop DDoS attacks before they reach your server with SparrowX NetSec (netsec.sparrowx.net): 4 Asia-Pacific PoPs (Singapore, Mumbai, Tokyo, Sydney), kernel eBPF/XDP filtering, smart firewall, and WireGuard origin cloaking.",
     keywords:
-      "linux ddos protection, xdp firewall, ebpf ddos mitigation, wireguard tunnel protection, nftables automation, threat radar, sparrowx netsec, netsec.sparrowx.net",
-    ogTitle: "SparrowX NetSec Guard — Autonomous Linux XDP & WireGuard DDoS Defense",
+      "linux ddos protection, game server ddos protection, asia ddos mitigation, singapore ddos protection, india ddos protection, xdp firewall, ebpf ddos mitigation, wireguard tunnel protection, syn flood mitigation, udp flood protection, sparrowx netsec, netsec.sparrowx.net",
+    ogTitle: "SparrowX NetSec — Stop DDoS Attacks Before They Reach Your Server",
     ogDescription:
-      "Real-time threat radar, kernel eBPF/XDP packet filtering, and encrypted WireGuard origin cloaking for Linux servers.",
+      "Asia-Pacific L3/L4/L7 DDoS mitigation across Singapore, Mumbai, Tokyo, and Sydney with kernel eBPF/XDP scrubbing, WireGuard tunnels, and live threat radar.",
     ogImage: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
-    ogImageAlt: "SparrowX NetSec Guard — Autonomous Linux DDoS Defense Logo",
-    twitterTitle: "SparrowX NetSec Guard — Linux XDP & WireGuard DDoS Defense",
+    ogImageAlt: "SparrowX NetSec — Autonomous Linux & Game Server DDoS Protection",
+    twitterTitle: "SparrowX NetSec — APAC L3/L4/L7 DDoS Protection & XDP Shield",
     twitterDescription:
-      "Kernel-level eBPF/XDP packet dropping, WireGuard tunnels, and autonomous threat radar for Linux infrastructure.",
+      "Filter SYN, UDP, and HTTP floods across 4 Asia-Pacific PoPs with eBPF/XDP scrubbing and WireGuard origin cloaking.",
     iconHref: "/logos/sparrowx-netsec-3d.png",
     themeColor: "#FF223A",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://netsec.sparrowx.net/#software",
-      name: "SparrowX NetSec Guard",
-      applicationCategory: "SecurityApplication",
-      operatingSystem: "Linux, Ubuntu, Debian",
-      url: "https://netsec.sparrowx.net/",
-      image: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
-      description:
-        "Autonomous Linux infrastructure security panel with eBPF/XDP DDoS mitigation, nftables firewall orchestration, WireGuard tunnels, and live threat radar.",
-      provider: {
-        "@type": "Organization",
-        name: "SparrowX Technologies",
-        url: "https://sparrowx.net/",
-      },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://netsec.sparrowx.net/#software",
+          name: "SparrowX NetSec Guard",
+          applicationCategory: "SecurityApplication",
+          operatingSystem: "Linux, Ubuntu, Debian",
+          url: "https://netsec.sparrowx.net/",
+          image: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
+          description:
+            "Asia-Pacific L3/L4/L7 DDoS protection platform with 4 regional PoPs (Singapore, Mumbai, Tokyo, Sydney), eBPF/XDP scrubbing, smart firewall orchestration, WireGuard origin cloaking, and live threat radar.",
+          provider: {
+            "@type": "Organization",
+            name: "SparrowX Technologies",
+            url: "https://sparrowx.net/",
+          },
+          featureList: [
+            "Real-Time SYN, UDP, ICMP, and HTTP Flood Mitigation (<1s)",
+            "4 Asia-Pacific Scrubbing PoPs (Singapore, Mumbai, Tokyo, Sydney)",
+            "Encrypted WireGuard Origin IP Cloaking",
+            "Managed Smart Firewall, Rate Limits & Live Attack Telemetry Dashboard",
+          ],
+          offers: {
+            "@type": "AggregateOffer",
+            lowPrice: "3",
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "How does SparrowX NetSec protect game and Linux servers from DDoS attacks?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "SparrowX NetSec routes inbound traffic through our 4 Asia-Pacific edge PoPs (Singapore, Mumbai, Tokyo, Sydney), strips SYN/UDP/ICMP/HTTP floods at kernel eBPF/XDP speed, and forwards only clean traffic over an encrypted WireGuard tunnel so attackers never see your real IP.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "How fast can I connect my server to SparrowX NetSec?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Onboarding takes under 2 minutes from the NetSec dashboard with automated firewall rules, WireGuard setup, and live attack monitoring.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX NetSec", item: "https://netsec.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 
@@ -788,63 +980,157 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "deploy",
     siteName: "SparrowX Deploy",
     canonicalUrl: "https://deploy.sparrowx.net/",
-    title: "SparrowX Deploy — Git-to-Edge Cloud PaaS & Instant Web App Hosting",
+    title: "SparrowX Deploy — Zero-Config Git-to-Edge PaaS & Container Hosting",
     description:
-      "Deploy Next.js, Vite, React, Node.js, Python, and Docker apps with instant *.deploy.sparrowx.net HTTPS URLs, live build logs, and zero egress fees at deploy.sparrowx.net.",
+      "Deploy Next.js, Vite, React, Node.js, Python, and Docker apps from GitHub with instant *.deploy.sparrowx.net HTTPS URLs, automatic TLS, live build logs, and INR billing at deploy.sparrowx.net.",
     keywords:
-      "cloud paas, deploy web app india, git push hosting, nextjs hosting india, docker paas, sparrowx deploy, deploy.sparrowx.net",
-    ogTitle: "SparrowX Deploy — Git-to-Edge Cloud PaaS",
+      "cloud paas, deploy web app india, git push hosting, nextjs hosting india, nodejs hosting india, python web hosting, docker container paas, vercel alternative india, railway alternative india, sparrowx deploy, deploy.sparrowx.net",
+    ogTitle: "SparrowX Deploy — Zero-Config Git-to-Edge Cloud PaaS",
     ogDescription:
-      "Connect GitHub and ship full-stack apps to Indian bare-metal edge nodes with automatic SSL and live logs.",
+      "Connect GitHub and deploy React, Next.js, Node.js, Python, and Docker apps with automatic SSL, live build streaming, and zero egress fees.",
     ogImage: "https://deploy.sparrowx.net/logos/sparrowx-network.png",
     ogImageAlt: "SparrowX Deploy — Git-to-Edge Cloud PaaS",
-    twitterTitle: "SparrowX Deploy — Cloud PaaS",
+    twitterTitle: "SparrowX Deploy — Zero-Config Git-to-Edge PaaS",
     twitterDescription:
-      "Deploy React, Next.js, Node.js, Python, and Docker workloads on sovereign Indian bare metal.",
+      "Deploy Next.js, React, Node.js, Python, and Docker workloads with instant HTTPS subdomains and zero egress fees.",
     iconHref: "/logos/sparrowx-network.png",
     themeColor: "#000000",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://deploy.sparrowx.net/#software",
-      name: "SparrowX Deploy",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web, Linux, Docker",
-      url: "https://deploy.sparrowx.net/",
-      provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://deploy.sparrowx.net/#software",
+          name: "SparrowX Deploy",
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web, Linux, Docker",
+          url: "https://deploy.sparrowx.net/",
+          image: "https://deploy.sparrowx.net/logos/sparrowx-network.png",
+          description:
+            "Zero-config Git-to-Edge PaaS for Next.js, Vite, React, Node.js, Python, and Docker applications with automatic SSL, custom domains, and live build logs.",
+          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+          featureList: [
+            "1-Click GitHub Repository Import & Automatic Push Deployments",
+            "Auto-Detected Next.js, Vite, React, Node.js, Python & Dockerfile Builds",
+            "Instant *.deploy.sparrowx.net & Custom Domain Auto-HTTPS",
+            "Real-Time SSE Build Logs, Environment Vault & Zero Egress Fees",
+          ],
+          offers: {
+            "@type": "AggregateOffer",
+            lowPrice: "0",
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "Which frameworks and runtimes does SparrowX Deploy support?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "SparrowX Deploy auto-detects and builds Next.js, Vite, React, Node.js, Python (FastAPI/Django/Flask), Go, static sites, and custom Dockerfiles directly from GitHub.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Does SparrowX Deploy include automatic SSL and custom domains?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Yes. Every project receives an instant HTTPS URL on *.deploy.sparrowx.net plus on-demand TLS certificates when you attach custom domains.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Deploy", item: "https://deploy.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 
   ai: {
     key: "ai",
-    siteName: "SparrowX AI Gateway",
+    siteName: "SparrowX AI",
     canonicalUrl: "https://ai.sparrowx.net/",
-    title: "SparrowX AI — Unified LLM Gateway, Model Playground & Prompt Guardrails",
+    title: "SparrowX AI — Sovereign AI Hosting, Carbon Core & MCP Server Platform",
     description:
-      "OpenAI-compatible AI Gateway with live Model Playground, inline prompt-injection & PII guardrails, scoped API keys, and sovereign inference at ai.sparrowx.net.",
+      "Deploy 24/7 AI agents, Langflow workflows, private RAG stacks with pgvector, and MCP servers in 60 seconds powered by SparrowX AI Carbon with inline prompt guardrails and INR billing at ai.sparrowx.net.",
     keywords:
-      "llm gateway, openai compatible proxy, ai prompt guardrails, model playground, sparrowx ai, ai.sparrowx.net",
-    ogTitle: "SparrowX AI — Unified LLM Gateway & Prompt Guardrails",
+      "ai agent hosting india, mcp server hosting, private rag hosting, langflow hosting, sovereign ai gateway, ai prompt guardrails, sparrowx ai, sparrowx ai carbon, ai.sparrowx.net",
+    ogTitle: "SparrowX AI — Sovereign AI Hosting, RAG & MCP Server Platform",
     ogDescription:
-      "Route LLMs through one OpenAI-compatible gateway with inline prompt-injection blocking and INR metering.",
+      "Deploy 24/7 AI workloads, private pgvector RAG stacks, and MCP servers with SparrowX AI Carbon and inline prompt-injection protection.",
     ogImage: "https://ai.sparrowx.net/logos/sparrowx-main.png",
-    ogImageAlt: "SparrowX AI Gateway",
-    twitterTitle: "SparrowX AI Gateway",
+    ogImageAlt: "SparrowX AI — Sovereign AI & MCP Hosting Platform",
+    twitterTitle: "SparrowX AI — Sovereign AI Hosting & MCP Servers",
     twitterDescription:
-      "Unified OpenAI-compatible LLM gateway, model playground, and inline guardrails.",
+      "Host 24/7 AI agents, Langflow pipelines, private RAG stacks, and MCP servers with INR billing and prompt guardrails.",
     iconHref: "/logos/sparrowx-main.png",
     themeColor: "#8B5CF6",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://ai.sparrowx.net/#software",
-      name: "SparrowX AI Gateway",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web, REST",
-      url: "https://ai.sparrowx.net/",
-      provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://ai.sparrowx.net/#software",
+          name: "SparrowX AI",
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web, Linux, Docker, REST",
+          url: "https://ai.sparrowx.net/",
+          image: "https://ai.sparrowx.net/logos/sparrowx-main.png",
+          description:
+            "Sovereign AI hosting platform for 24/7 AI agents, Langflow visual pipelines, private PostgreSQL + pgvector RAG stacks, and Streamable HTTP/SSE MCP servers.",
+          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+          featureList: [
+            "Dedicated 24/7 Containers for Langflow, CrewAI, LangGraph & MCP Servers",
+            "1-Click Auto-Linked PostgreSQL 16 + pgvector RAG Memory",
+            "Inline Prompt-Injection & PII Output Guardrails",
+            "Transparent INR & USD Pricing with Zero Serverless Timeouts",
+          ],
+          offers: {
+            "@type": "AggregateOffer",
+            lowPrice: "799",
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "What AI workloads can I host on SparrowX AI?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "You can deploy 24/7 Langflow workflows, Streamable HTTP/SSE MCP servers, custom Python/Node AI bots (WhatsApp, Discord, Telegram), and private pgvector RAG stacks with persistent SSD storage.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Does SparrowX AI support persistent vector databases for RAG?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Yes. SparrowX AI links directly to isolated PostgreSQL 16 + pgvector databases on db.sparrowx.net with zero egress fees.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX AI", item: "https://ai.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 
@@ -854,29 +1140,76 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://agents.sparrowx.net/",
     title: "SparrowX Agents — Autonomous AI Agent Runtime, Tools & Live Traces",
     description:
-      "Deploy autonomous AI agents with pgvector memory, authorized security & database tools, Sentinel guardrails, live execution traces, and webhook triggers at agents.sparrowx.net.",
+      "Deploy autonomous AI agents powered by SparrowX AI Carbon with persistent pgvector memory, authorized security & database tools, Sentinel guardrails, cron/webhook triggers, and live execution traces at agents.sparrowx.net.",
     keywords:
-      "ai agent hosting, autonomous agents runtime, mcp hosting india, agent workflows, sparrowx agents, agents.sparrowx.net",
-    ogTitle: "SparrowX Agents — Autonomous AI Agent Runtime",
+      "autonomous ai agents, ai agent runtime, multi-agent orchestration, guardrailed ai agents, pgvector agent memory, webhook ai agents, sparrowx agents, agents.sparrowx.net",
+    ogTitle: "SparrowX Agents — Autonomous AI Agent Runtime & Orchestration",
     ogDescription:
-      "Deploy guardrailed AI agents with tools, pgvector memory, webhooks, and live traces.",
+      "Run guardrailed autonomous AI agents with pgvector memory, webhook/cron triggers, authorized tools, and live execution traces.",
     ogImage: "https://agents.sparrowx.net/logos/sparrowx-main.png",
-    ogImageAlt: "SparrowX Autonomous Agents",
-    twitterTitle: "SparrowX Autonomous Agents",
+    ogImageAlt: "SparrowX Autonomous Agents — Managed Agent Runtime",
+    twitterTitle: "SparrowX Agents — Autonomous AI Agent Runtime",
     twitterDescription:
-      "Managed runtime for autonomous AI agents with tools, memory, and webhooks.",
+      "Managed runtime for autonomous AI agents with pgvector memory, tools, guardrails, and live traces.",
     iconHref: "/logos/sparrowx-main.png",
     themeColor: "#10B981",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://agents.sparrowx.net/#software",
-      name: "SparrowX Autonomous Agents",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web, Linux",
-      url: "https://agents.sparrowx.net/",
-      provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://agents.sparrowx.net/#software",
+          name: "SparrowX Autonomous Agents",
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web, Linux",
+          url: "https://agents.sparrowx.net/",
+          image: "https://agents.sparrowx.net/logos/sparrowx-main.png",
+          description:
+            "Managed autonomous AI agent runtime with persistent pgvector memory, authorized security/database tools, Sentinel guardrails, cron/webhook triggers, and real-time execution traces.",
+          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+          featureList: [
+            "Autonomous Multi-Agent Fleet Orchestration (Webhook, Cron & Event Stream)",
+            "Persistent PostgreSQL + pgvector Long-Term Memory",
+            "Sandboxed Tool Execution with Sentinel Prompt & PII Guardrails",
+            "Real-Time Step-by-Step Execution Traces & Audit History",
+          ],
+          offers: {
+            "@type": "Offer",
+            price: "799",
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "How are SparrowX Autonomous Agents triggered and monitored?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Agents run on schedule (Cron), inbound webhooks, live event streams, or manual console triggers, with full step-by-step execution traces and latency metrics.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Can agents safely inspect databases and security telemetry?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Yes. Every agent runs with explicit tool permissions and Sentinel guardrails so read-only database inspection, compliance reviews, and SOC triage stay strictly within policy boundaries.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Agents", item: "https://agents.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 
@@ -884,31 +1217,78 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "dpdp",
     siteName: "SparrowX DPDP Compliance",
     canonicalUrl: "https://dpdp.sparrowx.net/",
-    title: "SparrowX DPDP — India Digital Personal Data Protection Act 2023 Suite",
+    title: "SparrowX DPDP — India DPDP Act 2023 Compliance, Consent & DSAR Suite",
     description:
-      "Automate India DPDP Act 2023 compliance: Section 6 consent notice builder, DSAR Data Principal rights desk, 72-hour breach console, and sovereign data inventory at dpdp.sparrowx.net.",
+      "Automate India Digital Personal Data Protection (DPDP) Act 2023 compliance: embeddable Section 6 consent widget, DSAR Data Principal rights desk, 72-hour breach console, and sovereign data inventory at dpdp.sparrowx.net.",
     keywords:
-      "dpdp act 2023 compliance, india data protection, dsar portal, consent notice builder, sparrowx dpdp, dpdp.sparrowx.net",
+      "dpdp act 2023 compliance, india data protection software, dpdp consent manager, dsar portal india, section 6 consent notice, cert-in breach reporting, data fiduciary compliance, sparrowx dpdp, dpdp.sparrowx.net",
     ogTitle: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
     ogDescription:
-      "Section 6 consent manager, DSAR rights desk, 72-hour breach console, and data inventory for Indian teams.",
+      "Embeddable Section 6 consent widget, DSAR Data Principal rights portal, 72-hour breach console, and sovereign data inventory.",
     ogImage: "https://dpdp.sparrowx.net/logos/sparrowx-shield.png",
-    ogImageAlt: "SparrowX DPDP Compliance Suite",
-    twitterTitle: "SparrowX DPDP Compliance Suite",
+    ogImageAlt: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
+    twitterTitle: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
     twitterDescription:
-      "Automate India DPDP Act 2023 consent, DSAR rights, and breach reporting.",
+      "Automate India DPDP Act 2023 Section 6 consent notices, DSAR rights workflows, and breach reporting.",
     iconHref: "/logos/sparrowx-shield.png",
     themeColor: "#10B981",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "@id": "https://dpdp.sparrowx.net/#software",
-      name: "SparrowX DPDP Compliance",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      url: "https://dpdp.sparrowx.net/",
-      provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://dpdp.sparrowx.net/#software",
+          name: "SparrowX DPDP Compliance",
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Web",
+          url: "https://dpdp.sparrowx.net/",
+          image: "https://dpdp.sparrowx.net/logos/sparrowx-shield.png",
+          description:
+            "End-to-end India DPDP Act 2023 compliance platform with embeddable Section 6 consent notices, DSAR rights automation, 72-hour breach intimation tracking, and immutable audit logs.",
+          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
+          featureList: [
+            "Drop-In Section 6 DPDP Consent Banner & Preference Widget",
+            "Data Principal DSAR Access, Correction & Erasure Portal",
+            "72-Hour Data Breach Intimation & Evidence Ledger",
+            "Sovereign Personal Data Inventory & Retention Policy Auditor",
+          ],
+          offers: {
+            "@type": "Offer",
+            price: "1499",
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "How does SparrowX DPDP help with India DPDP Act 2023 compliance?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "SparrowX DPDP provides an embeddable Section 6 consent notice widget, verifiable consent receipts, a Data Principal DSAR request desk, and a 72-hour breach reporting workflow.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Can I embed the SparrowX DPDP consent widget on any website?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Yes. Drop a single script tag into any React, Next.js, WordPress, or static site to collect itemized, revocable DPDP consent records.",
+              },
+            },
+          ],
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX DPDP Compliance", item: "https://dpdp.sparrowx.net/" },
+          ],
+        },
+      ],
     },
   },
 };
@@ -938,6 +1318,24 @@ export function resolveSeoProfileKeyForHost(rawHost: string | null | undefined):
 
 export function resolveSeoProfileForHost(rawHost: string | null | undefined): SeoProfile {
   return SEO_PROFILES[resolveSeoProfileKeyForHost(rawHost)];
+}
+
+export function buildNoIndexHead(
+  title: string,
+  description: string,
+  iconHref = "/sparrowx-logo.png",
+) {
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
+    ],
+    links: [
+      { rel: "icon", href: iconHref, type: "image/png" },
+      { rel: "shortcut icon", href: iconHref },
+    ],
+  };
 }
 
 export function buildRouteHeadFromProfile(profile: SeoProfile) {
@@ -1162,6 +1560,14 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Disallow: /game/dashboard",
       "Disallow: /game/panel-launch",
       "Disallow: /infra/dashboard",
+      "Disallow: /login",
+      "Disallow: /shield-check",
+      "Disallow: /deployments",
+      "Disallow: /domains",
+      "Disallow: /usage",
+      "Disallow: /projects/",
+      "Disallow: /deploy/new",
+      "Disallow: /f/",
       "Disallow: /api/",
       "Disallow: /rest/",
       "",
@@ -1179,9 +1585,17 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
     "Allow: /",
     "Disallow: /api/",
     "Disallow: /rest/",
+    "Disallow: /login",
+    "Disallow: /shield-check",
     "Disallow: /dashboard",
     "Disallow: /game/dashboard",
     "Disallow: /infra/dashboard",
+    "Disallow: /deployments",
+    "Disallow: /domains",
+    "Disallow: /usage",
+    "Disallow: /projects/",
+    "Disallow: /deploy/new",
+    "Disallow: /f/",
     "",
     `Sitemap: ${origin}/sitemap.xml`,
     "",
@@ -1247,6 +1661,48 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <loc>https://sparrowx.net/docs</loc>
     <lastmod>${LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/db</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/infra</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/shield</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/game</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/drop</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/keys</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/docs/api</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
@@ -1260,6 +1716,22 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
   }
 
   const profile = SEO_PROFILES[key];
+  const extraUrls =
+    key === "infra"
+      ? `  <url>
+    <loc>https://infra.sparrowx.net/infra/configure</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>\n`
+      : key === "netsec"
+        ? `  <url>
+    <loc>https://netsec.sparrowx.net/docs</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>\n`
+        : "";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
@@ -1273,6 +1745,6 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
       <image:title>${profile.ogImageAlt}</image:title>
     </image:image>
   </url>
-</urlset>
+${extraUrls}</urlset>
 `;
 }

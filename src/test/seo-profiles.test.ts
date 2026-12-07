@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildHostRobotsTxt,
   buildHostSitemapXml,
+  buildNoIndexHead,
   buildRouteHeadFromProfile,
   resolveCanonicalSubdomainRedirect,
   resolveSeoProfileForHost,
@@ -131,5 +132,46 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     expect(head.links.find((l) => l.rel === "canonical")?.href).toBe("https://sec.sparrowx.net/");
     expect(head.scripts[0]?.type).toBe("application/ld+json");
     expect(head.scripts[0]?.children).toContain("SparrowX Shield");
+  });
+
+  it("provides dedicated FAQPage, BreadcrumbList, unique descriptions, and zero banned vendor terms for every service profile", () => {
+    const profiles = Object.values(SEO_PROFILES);
+    const descriptions = new Set(profiles.map((p) => p.description));
+    expect(descriptions.size).toBe(profiles.length);
+
+    const masterGraph = (SEO_PROFILES.master.jsonLd as { "@graph": Array<Record<string, unknown>> })["@graph"];
+    const org = masterGraph.find((n) => n["@type"] === "Organization") as {
+      hasOfferCatalog?: { itemListElement?: unknown[] };
+    };
+    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(12);
+
+    for (const profile of profiles) {
+      const serialized = JSON.stringify(profile).toLowerCase();
+      expect(serialized).not.toContain("gemini");
+      expect(serialized).not.toContain("gamesec");
+      expect(serialized).not.toContain("proxmox");
+      expect(serialized).not.toContain("hetzner");
+
+      if (profile.key !== "master") {
+        const graph = (profile.jsonLd as { "@graph"?: Array<Record<string, unknown>> })["@graph"] ?? [];
+        const types = graph.map((n) => n["@type"]);
+        expect(types, `${profile.key} missing FAQPage`).toContain("FAQPage");
+        expect(types, `${profile.key} missing BreadcrumbList`).toContain("BreadcrumbList");
+      }
+    }
+
+    // Per-service docs URLs live in sparrowx.net sitemap & configurator lives in infra sitemap
+    const masterSitemap = buildHostSitemapXml("sparrowx.net");
+    for (const docSlug of ["db", "infra", "shield", "game", "drop", "keys", "api"]) {
+      expect(masterSitemap).toContain(`https://sparrowx.net/docs/${docSlug}`);
+    }
+    expect(buildHostSitemapXml("infra.sparrowx.net")).toContain("https://infra.sparrowx.net/infra/configure");
+    expect(buildHostSitemapXml("netsec.sparrowx.net")).toContain("https://netsec.sparrowx.net/docs");
+
+    // Private route helper strictly emits noindex, nofollow
+    const noIndex = buildNoIndexHead("Sign In — SparrowX", "Private login page");
+    const robotsMeta = noIndex.meta.find((m) => "name" in m && m.name === "robots");
+    expect(robotsMeta && "content" in robotsMeta ? robotsMeta.content : "").toContain("noindex");
+    expect(robotsMeta && "content" in robotsMeta ? robotsMeta.content : "").toContain("nofollow");
   });
 });

@@ -1,0 +1,37 @@
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: *
+Allow: /
+Allow: /docs
+Disallow: /login
+Disallow: /register
+Disallow: /dashboard
+Disallow: /terminal
+Disallow: /firewall
+Disallow: /blocklist
+Disallow: /install
+Disallow: /apikeys
+Disallow: /settings
+Disallow: /radar
+Disallow: /map
+Disallow: /security
+Disallow: /plans
+Disallow: /api/
+
+Sitemap: https://netsec.sparrowx.net/sitemap.xml

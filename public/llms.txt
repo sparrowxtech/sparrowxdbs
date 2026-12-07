@@ -23,8 +23,16 @@
 
 ## Documentation, Security & Legal
 
-- [Documentation](https://sparrowx.net/docs): Setup guides, architecture references, and CLI tools.
+- [Documentation Hub](https://sparrowx.net/docs): Dedicated setup guides, architecture references, and CLI tools.
+- [Cloud DB Docs](https://sparrowx.net/docs/db): PostgreSQL 16, PgBouncer, Realtime SSE, and pgvector guide.
+- [Cloud Infra Docs](https://sparrowx.net/docs/infra): Singapore & Sydney VPS/VDS SSH, Cloud-Init, and WireGuard guide.
+- [Shield WAF Docs](https://sparrowx.net/docs/shield): Edge WAF onboarding, middleware, and security headers guide.
+- [Game Hosting Docs](https://sparrowx.net/docs/game): FiveM, Minecraft, SA-MP, and Discord bot deployment guide.
+- [API Gateway Docs](https://sparrowx.net/docs/api): PostgREST endpoints, scoped spx_db keys, and SDK examples.
+- [Drop Vault Docs](https://sparrowx.net/docs/drop): AES-256-GCM zero-knowledge file transfer guide.
+- [Keys Docs](https://sparrowx.net/docs/keys): Offline WebCrypto CSPRNG password & secret generation guide.
 - [Error Reference](https://sparrowx.net/docs/errors): Standardized error codes and troubleshooting.
+- [Server Configurator](https://infra.sparrowx.net/infra/configure): Interactive Intel Xeon Gold & AMD Ryzen 9 9950X APAC server configurator.
 - [About SparrowX](https://sparrowx.net/story): Independent engineering story and mission.
 - [Privacy & Data Security](https://sparrowx.net/security): Infrastructure security practices and disclosures.
 - [Terms of Service](https://sparrowx.net/terms): Terms governing SparrowX services.
