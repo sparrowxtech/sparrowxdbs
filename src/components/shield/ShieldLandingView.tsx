@@ -186,11 +186,6 @@ export function ShieldLandingView({
           />
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-14 sm:py-20 grid gap-10 lg:grid-cols-[1.15fr_0.95fr] items-center relative">
             <div className="space-y-6 min-w-0">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#F9103A]/35 bg-[#F9103A]/10 px-3.5 py-1 text-[11px] font-medium text-[#F96246]">
-                <span className="size-1.5 rounded-full bg-[#10B981]" />
-                <span>SPARROWX SHIELD · EDGE WAF &amp; AUTONOMOUS SOC</span>
-              </div>
-
               <h1 className="text-3xl sm:text-5xl font-semibold tracking-[-0.03em] leading-[1.08] text-[#F4F6FA]">
                 Stop L7 floods, prompt exploits, and origin leaks before packets hit your app.
               </h1>
