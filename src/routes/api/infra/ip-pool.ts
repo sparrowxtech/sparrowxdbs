@@ -1,0 +1,160 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+async function requireAdmin(request: Request): Promise<
+  | { ok: true; email: string }
+  | { ok: false; response: Response }
+> {
+  const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const isAdminKey = hasValidAdminKey(request);
+  const claims = await readMasterSsoFromRequest(request);
+  const isAdmin = isAdminKey || claims?.role === "admin";
+  if (!isAdmin) {
+    return {
+      ok: false,
+      response: Response.json(
+        { ok: false, error: "Admin authorization required." },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      ),
+    };
+  }
+  return { ok: true, email: claims?.email || "admin@sparrowx.net" };
+}
+
+export const Route = createFileRoute("/api/infra/ip-pool")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+        try {
+          const { getOvhIpPoolSummary } = await import("@/lib/server/ovh-ip-pool.server");
+          const { listProxmoxTemplates } = await import("@/lib/server/proxmox.server");
+          const [summary, templates] = await Promise.all([
+            getOvhIpPoolSummary(),
+            listProxmoxTemplates().catch(() => []),
+          ]);
+          return Response.json(
+            { ok: true, ...summary, templates },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to load OVH Tunnel IP pool." },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
+
+      POST: async ({ request }) => {
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+        try {
+          const body = (await request.json()) as Record<string, unknown>;
+          const mod = await import("@/lib/server/ovh-ip-pool.server");
+
+          if (body.action === "release") {
+            const id = String(body.id || "").trim();
+            if (!id) {
+              return Response.json({ ok: false, error: "Missing IP entry id." }, { status: 400 });
+            }
+            const released = await mod.releaseOvhTunnelIp(id);
+            if (!released) {
+              return Response.json({ ok: false, error: "IP entry not found." }, { status: 404 });
+            }
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              { ok: true, released, ...summary },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "bulk" && typeof body.lines === "string") {
+            const result = await mod.bulkImportOvhTunnelIps(body.lines, {
+              ...(typeof body.gateway === "string" && body.gateway.trim()
+                ? { gateway: body.gateway.trim() }
+                : {}),
+              ...(typeof body.bridge === "string" && body.bridge.trim()
+                ? { bridge: body.bridge.trim() }
+                : {}),
+              ...(typeof body.region === "string" && body.region.trim()
+                ? { region: body.region.trim() }
+                : {}),
+            });
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              { ok: true, addedCount: result.added.length, skipped: result.skipped, ...summary },
+              { status: 201, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const added = await mod.addOvhTunnelIp({
+            publicIpv4: String(body.publicIpv4 || ""),
+            tunnelPrivateIp: String(body.tunnelPrivateIp || ""),
+            ...(body.cidrPrefix !== undefined ? { cidrPrefix: Number(body.cidrPrefix) } : {}),
+            ...(typeof body.gateway === "string" && body.gateway.trim()
+              ? { gateway: body.gateway.trim() }
+              : {}),
+            ...(typeof body.bridge === "string" && body.bridge.trim()
+              ? { bridge: body.bridge.trim() }
+              : {}),
+            ...(typeof body.region === "string" && body.region.trim()
+              ? { region: body.region.trim() }
+              : {}),
+            ...(typeof body.notes === "string" && body.notes.trim()
+              ? { notes: body.notes.trim() }
+              : {}),
+          });
+
+          if (!added.ok) {
+            return Response.json(
+              { ok: false, error: added.error || "Invalid IP pool entry." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const summary = await mod.getOvhIpPoolSummary();
+          return Response.json(
+            { ok: true, entry: added.entry, ...summary },
+            { status: 201, headers: { "Cache-Control": "no-store" } },
+          );
+        } catch {
+          return Response.json(
+            { ok: false, error: "Invalid request payload." },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
+
+      DELETE: async ({ request }) => {
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+        try {
+          const url = new URL(request.url);
+          const id = url.searchParams.get("id")?.trim() || "";
+          if (!id) {
+            return Response.json({ ok: false, error: "Missing id query parameter." }, { status: 400 });
+          }
+          const mod = await import("@/lib/server/ovh-ip-pool.server");
+          const res = await mod.deleteOvhTunnelIp(id);
+          if (!res.ok) {
+            return Response.json(
+              { ok: false, error: res.error || "Cannot delete IP entry." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const summary = await mod.getOvhIpPoolSummary();
+          return Response.json(
+            { ok: true, ...summary },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to delete IP entry." },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
+    },
+  },
+});

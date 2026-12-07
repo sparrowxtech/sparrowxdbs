@@ -122,18 +122,30 @@ export const Route = createFileRoute("/api/pay/order")({
               ? (body.metadata as Record<string, unknown>)
               : {};
 
-          // Security (C-09): Authoritative server-side SKU floor pricing for known Infra & DB plans
-          // prevents client-side price tampering (e.g. paying ₹1 for a ₹16,799 VDS).
-          let verifiedCategory: "bare-metal" | "dedicated" | "vps" | undefined =
-            rawMeta.category === "bare-metal" || rawMeta.category === "dedicated" || rawMeta.category === "vps"
+          // Security (C-09): Authoritative server-side SKU floor pricing & hardware specs for known Infra & DB plans
+          // prevents client-side price or resource tampering (e.g. paying ₹1 for a ₹16,799 VDS).
+          let verifiedCategory: "bare-metal" | "dedicated" | "vds" | "vps" | undefined =
+            rawMeta.category === "bare-metal" ||
+            rawMeta.category === "dedicated" ||
+            rawMeta.category === "vds" ||
+            rawMeta.category === "vps"
               ? rawMeta.category
               : undefined;
+          let verifiedCpuCores: number | undefined;
+          let verifiedRamTotalGb: number | undefined;
+          let verifiedDiskTotalGb: number | undefined;
+          let verifiedBandwidthQuotaTb: number | undefined;
           if (rawService === "infra") {
-            const { INFRA_PLANS } = await import("@/lib/infra-plans");
+            const { INFRA_PLANS, parsePlanHardwareSpecs } = await import("@/lib/infra-plans");
             const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
             if (matchedPlan) {
+              const specs = parsePlanHardwareSpecs(matchedPlan);
               planName = matchedPlan.name;
-              verifiedCategory = matchedPlan.category === "vds" ? "dedicated" : "vps";
+              verifiedCategory = matchedPlan.category;
+              verifiedCpuCores = specs.cpuCores;
+              verifiedRamTotalGb = specs.ramTotalGb;
+              verifiedDiskTotalGb = specs.diskTotalGb;
+              verifiedBandwidthQuotaTb = specs.bandwidthQuotaTb;
               // Allow up to 20% annual discount floor + optional add-ons, never below discounted monthly base
               const minAllowedInr = Math.floor(matchedPlan.priceMonthlyInr * 0.8);
               if (amountInr < minAllowedInr) {
@@ -158,6 +170,12 @@ export const Route = createFileRoute("/api/pay/order")({
             );
           }
 
+          const rawSshKey = typeof rawMeta.sshPublicKey === "string" ? rawMeta.sshPublicKey.trim() : "";
+          const safeSshKey =
+            rawSshKey && /^(ssh-(ed25519|rsa|ecdsa)|ecdsa-sha2-nistp\d+)\s+[A-Za-z0-9+/=]+/.test(rawSshKey)
+              ? rawSshKey.slice(0, 2048)
+              : undefined;
+
           const order = mod.createSparrowxPayOrder({
             method,
             service: rawService as PayService,
@@ -171,6 +189,12 @@ export const Route = createFileRoute("/api/pay/order")({
               ...(typeof rawMeta.hostname === "string" ? { hostname: rawMeta.hostname.slice(0, 120) } : {}),
               ...(typeof rawMeta.region === "string" ? { region: rawMeta.region.slice(0, 64) } : {}),
               ...(typeof rawMeta.os === "string" ? { os: rawMeta.os.slice(0, 64) } : {}),
+              ...(typeof rawMeta.osId === "string" ? { osId: rawMeta.osId.slice(0, 48) } : {}),
+              ...(safeSshKey ? { sshPublicKey: safeSshKey } : {}),
+              ...(verifiedCpuCores ? { cpuCores: verifiedCpuCores } : {}),
+              ...(verifiedRamTotalGb ? { ramTotalGb: verifiedRamTotalGb } : {}),
+              ...(verifiedDiskTotalGb ? { diskTotalGb: verifiedDiskTotalGb } : {}),
+              ...(verifiedBandwidthQuotaTb ? { bandwidthQuotaTb: verifiedBandwidthQuotaTb } : {}),
               // Security (C-09): ALWAYS derive coinsToCredit server-side from verified amountInr
               coinsToCredit: Math.round(amountInr),
             },

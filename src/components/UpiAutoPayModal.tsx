@@ -65,6 +65,12 @@ interface UpiAutoPayModalProps {
         hostname?: string;
         region?: string;
         os?: string;
+        osId?: string;
+        sshPublicKey?: string;
+        cpuCores?: number;
+        ramTotalGb?: number;
+        diskTotalGb?: number;
+        bandwidthQuotaTb?: number;
       }
     | undefined;
   onPaymentConfirmed?: (order: UpiCheckoutOrder) => void;

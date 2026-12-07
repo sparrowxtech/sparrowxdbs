@@ -1,0 +1,547 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import pg from "pg";
+import { env } from "./config.server";
+
+const { Pool } = pg;
+
+export type OvhIpStatus = "free" | "assigned" | "reserved";
+
+export interface OvhTunnelIpEntry {
+  id: string;
+  publicIpv4: string;
+  tunnelPrivateIp: string;
+  cidrPrefix: number;
+  gateway: string;
+  bridge: string;
+  region: string;
+  status: OvhIpStatus;
+  assignedServerId?: string | undefined;
+  assignedVmid?: number | undefined;
+  assignedOwnerEmail?: string | undefined;
+  notes?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface IpPoolDiskState {
+  entries: OvhTunnelIpEntry[];
+}
+
+const IPV4_REGEX = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const BRIDGE_REGEX = /^[a-z][a-z0-9._-]{1,24}$/i;
+
+let pgPoolInstance: pg.Pool | null = null;
+let pgSchemaReady = false;
+let envSeedApplied = false;
+
+function getDefaultBridge(): string {
+  return (env("PROXMOX_BRIDGE") || env("PVE_BRIDGE") || "vmbr1").trim();
+}
+
+function getDefaultGateway(): string {
+  return (env("PROXMOX_GATEWAY") || env("PVE_GATEWAY") || "10.10.10.1").trim();
+}
+
+function getDefaultCidrPrefix(): number {
+  const n = Number(env("PROXMOX_TUNNEL_CIDR_PREFIX") || 24);
+  return Number.isInteger(n) && n >= 8 && n <= 32 ? n : 24;
+}
+
+function getDiskPath(): string {
+  const dir = env("SPARROWX_DATA_DIR") || path.join(process.cwd(), "data");
+  return path.join(dir, "ovh-ip-pool.json");
+}
+
+export function isValidIpv4(ip: string): boolean {
+  return IPV4_REGEX.test(ip.trim());
+}
+
+function isValidBridge(bridge: string): boolean {
+  return BRIDGE_REGEX.test(bridge.trim());
+}
+
+function getPgPool(): pg.Pool | null {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return null;
+  if (pgPoolInstance) return pgPoolInstance;
+
+  const connStr = env("DATABASE_URL");
+  const pgHost = env("POSTGRES_HOST") || env("PGHOST");
+  const pgPassword = env("POSTGRES_PASSWORD") || env("PGPASSWORD");
+  if (!connStr && (!pgHost || !pgPassword)) return null;
+
+  pgPoolInstance = connStr
+    ? new Pool({ connectionString: connStr, max: 4, connectionTimeoutMillis: 2500 })
+    : new Pool({
+        host: pgHost,
+        port: Number(env("POSTGRES_PORT") || env("PGPORT") || 5432),
+        user: env("POSTGRES_USER") || env("PGUSER") || "sparrowx",
+        password: pgPassword,
+        database: env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db",
+        max: 4,
+        connectionTimeoutMillis: 2500,
+      });
+  pgPoolInstance.on("error", () => {
+    // Fallback to disk store transparently on transient DB disconnect
+  });
+  return pgPoolInstance;
+}
+
+async function ensurePgTable(pool: pg.Pool): Promise<boolean> {
+  if (pgSchemaReady) return true;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.infra_ip_pool (
+        id TEXT PRIMARY KEY,
+        public_ipv4 TEXT NOT NULL UNIQUE,
+        tunnel_private_ip TEXT NOT NULL UNIQUE,
+        cidr_prefix INTEGER NOT NULL DEFAULT 24,
+        gateway TEXT NOT NULL DEFAULT '10.10.10.1',
+        bridge TEXT NOT NULL DEFAULT 'vmbr1',
+        region TEXT NOT NULL DEFAULT 'sg-sin',
+        status TEXT NOT NULL DEFAULT 'free',
+        assigned_server_id TEXT,
+        assigned_vmid INTEGER,
+        assigned_owner_email TEXT,
+        notes TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    pgSchemaReady = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readDiskPool(): OvhTunnelIpEntry[] {
+  const fp = getDiskPath();
+  try {
+    if (!fs.existsSync(fp)) return [];
+    const parsed = JSON.parse(fs.readFileSync(fp, "utf8")) as Partial<IpPoolDiskState>;
+    return Array.isArray(parsed.entries) ? parsed.entries : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDiskPool(entries: OvhTunnelIpEntry[]): void {
+  const fp = getDiskPath();
+  try {
+    fs.mkdirSync(path.dirname(fp), { recursive: true });
+    const tmp = `${fp}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ entries }, null, 2), "utf8");
+    fs.renameSync(tmp, fp);
+  } catch {
+    // Non-fatal in read-only test/sandbox environments
+  }
+}
+
+function mapPgRow(row: Record<string, unknown>): OvhTunnelIpEntry {
+  return {
+    id: String(row.id),
+    publicIpv4: String(row.public_ipv4),
+    tunnelPrivateIp: String(row.tunnel_private_ip),
+    cidrPrefix: Number(row.cidr_prefix || 24),
+    gateway: String(row.gateway || getDefaultGateway()),
+    bridge: String(row.bridge || getDefaultBridge()),
+    region: String(row.region || "sg-sin"),
+    status:
+      row.status === "assigned" || row.status === "reserved" ? row.status : "free",
+    ...(row.assigned_server_id ? { assignedServerId: String(row.assigned_server_id) } : {}),
+    ...(row.assigned_vmid ? { assignedVmid: Number(row.assigned_vmid) } : {}),
+    ...(row.assigned_owner_email ? { assignedOwnerEmail: String(row.assigned_owner_email) } : {}),
+    ...(row.notes ? { notes: String(row.notes) } : {}),
+    createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
+    updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : new Date().toISOString(),
+  };
+}
+
+async function syncEntryToPg(entry: OvhTunnelIpEntry): Promise<void> {
+  const pool = getPgPool();
+  if (!pool || !(await ensurePgTable(pool))) return;
+  try {
+    await pool.query(
+      `
+      INSERT INTO public.infra_ip_pool (
+        id, public_ipv4, tunnel_private_ip, cidr_prefix, gateway, bridge, region,
+        status, assigned_server_id, assigned_vmid, assigned_owner_email, notes, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status,
+        assigned_server_id = EXCLUDED.assigned_server_id,
+        assigned_vmid = EXCLUDED.assigned_vmid,
+        assigned_owner_email = EXCLUDED.assigned_owner_email,
+        notes = EXCLUDED.notes,
+        updated_at = EXCLUDED.updated_at
+      `,
+      [
+        entry.id,
+        entry.publicIpv4,
+        entry.tunnelPrivateIp,
+        entry.cidrPrefix,
+        entry.gateway,
+        entry.bridge,
+        entry.region,
+        entry.status,
+        entry.assignedServerId ?? null,
+        entry.assignedVmid ?? null,
+        entry.assignedOwnerEmail ?? null,
+        entry.notes ?? null,
+        entry.createdAt,
+        entry.updatedAt,
+      ],
+    );
+  } catch {
+    // Disk store remains authoritative fallback
+  }
+}
+
+/**
+ * Parses bulk IP pair lines such as:
+ *   51.79.10.11=10.10.10.11
+ *   51.79.10.12,10.10.10.12,10.10.10.1,vmbr1,sg-sin
+ *   51.79.10.13:10.10.10.13
+ */
+export function parseOvhIpPoolLines(raw: string): Array<{
+  publicIpv4: string;
+  tunnelPrivateIp: string;
+  gateway?: string;
+  bridge?: string;
+  region?: string;
+  notes?: string;
+}> {
+  const results: Array<{
+    publicIpv4: string;
+    tunnelPrivateIp: string;
+    gateway?: string;
+    bridge?: string;
+    region?: string;
+    notes?: string;
+  }> = [];
+
+  const tokens = raw
+    .split(/[\r\n;]+/)
+    .flatMap((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) return [];
+      // Support comma-separated list of `pub=priv` pairs on a single env line
+      if (trimmed.includes("=") && trimmed.includes(",")) {
+        return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+      }
+      return [trimmed];
+    });
+
+  for (const line of tokens) {
+    const clean = line.trim();
+    if (!clean || clean.startsWith("#")) continue;
+
+    let parts: string[] = [];
+    if (clean.includes("=")) {
+      parts = clean.split(/[=\s]+/).filter(Boolean);
+    } else if (clean.includes("->")) {
+      parts = clean.split(/->/).map((s) => s.trim()).filter(Boolean);
+    } else if (clean.includes(":")) {
+      parts = clean.split(":").map((s) => s.trim()).filter(Boolean);
+    } else if (clean.includes(",")) {
+      parts = clean.split(",").map((s) => s.trim()).filter(Boolean);
+    } else {
+      parts = clean.split(/\s+/).filter(Boolean);
+    }
+
+    const [publicIpv4, tunnelPrivateIp, gateway, bridge, region, ...restNotes] = parts;
+    if (!publicIpv4 || !tunnelPrivateIp) continue;
+    if (!isValidIpv4(publicIpv4) || !isValidIpv4(tunnelPrivateIp)) continue;
+
+    results.push({
+      publicIpv4: publicIpv4.trim(),
+      tunnelPrivateIp: tunnelPrivateIp.trim(),
+      ...(gateway && isValidIpv4(gateway) ? { gateway: gateway.trim() } : {}),
+      ...(bridge && isValidBridge(bridge) ? { bridge: bridge.trim() } : {}),
+      ...(region ? { region: region.trim().slice(0, 32) } : {}),
+      ...(restNotes.length > 0 ? { notes: restNotes.join(" ").slice(0, 120) } : {}),
+    });
+  }
+
+  return results;
+}
+
+async function seedFromEnvIfNeeded(): Promise<void> {
+  if (envSeedApplied) return;
+  envSeedApplied = true;
+  const rawSeed = env("SPARROWX_OVH_IP_POOL");
+  if (!rawSeed) return;
+  const parsed = parseOvhIpPoolLines(rawSeed);
+  for (const item of parsed) {
+    await addOvhTunnelIp({
+      ...item,
+      notes: item.notes || "Seeded from SPARROWX_OVH_IP_POOL",
+    }).catch(() => {
+      // Ignore duplicates when re-seeding
+    });
+  }
+}
+
+export function resetOvhIpPoolForTests(): void {
+  envSeedApplied = false;
+  pgSchemaReady = false;
+  const fp = getDiskPath();
+  try {
+    if (fs.existsSync(fp)) fs.unlinkSync(fp);
+  } catch {
+    // ignore
+  }
+}
+
+export async function listOvhTunnelIps(): Promise<OvhTunnelIpEntry[]> {
+  await seedFromEnvIfNeeded();
+  const pool = getPgPool();
+  if (pool && (await ensurePgTable(pool))) {
+    try {
+      const res = await pool.query(
+        `SELECT * FROM public.infra_ip_pool ORDER BY status ASC, created_at ASC`,
+      );
+      const rows = res.rows.map((r) => mapPgRow(r as Record<string, unknown>));
+      // Mirror PostgreSQL state to disk cache for fast reads
+      if (rows.length > 0) {
+        writeDiskPool(rows);
+        return rows;
+      }
+      // If Postgres is empty but disk has entries, migrate them up
+      const disk = readDiskPool();
+      for (const entry of disk) {
+        await syncEntryToPg(entry);
+      }
+      return disk;
+    } catch {
+      return readDiskPool();
+    }
+  }
+  return readDiskPool();
+}
+
+export async function getOvhIpPoolSummary(): Promise<{
+  total: number;
+  free: number;
+  assigned: number;
+  reserved: number;
+  entries: OvhTunnelIpEntry[];
+}> {
+  const entries = await listOvhTunnelIps();
+  return {
+    total: entries.length,
+    free: entries.filter((e) => e.status === "free").length,
+    assigned: entries.filter((e) => e.status === "assigned").length,
+    reserved: entries.filter((e) => e.status === "reserved").length,
+    entries,
+  };
+}
+
+export async function addOvhTunnelIp(input: {
+  publicIpv4: string;
+  tunnelPrivateIp: string;
+  cidrPrefix?: number;
+  gateway?: string;
+  bridge?: string;
+  region?: string;
+  notes?: string;
+}): Promise<{ ok: boolean; entry?: OvhTunnelIpEntry; error?: string }> {
+  const publicIpv4 = input.publicIpv4.trim();
+  const tunnelPrivateIp = input.tunnelPrivateIp.trim();
+  const gateway = (input.gateway || getDefaultGateway()).trim();
+  const bridge = (input.bridge || getDefaultBridge()).trim();
+  const cidrPrefix =
+    typeof input.cidrPrefix === "number" && input.cidrPrefix >= 8 && input.cidrPrefix <= 32
+      ? Math.round(input.cidrPrefix)
+      : getDefaultCidrPrefix();
+  const region = (input.region || "sg-sin").trim().slice(0, 32);
+
+  if (!isValidIpv4(publicIpv4)) {
+    return { ok: false, error: `Invalid OVH Public IPv4 address: ${publicIpv4}` };
+  }
+  if (!isValidIpv4(tunnelPrivateIp)) {
+    return { ok: false, error: `Invalid Proxmox Tunnel Private IPv4 address: ${tunnelPrivateIp}` };
+  }
+  if (!isValidIpv4(gateway)) {
+    return { ok: false, error: `Invalid Tunnel Gateway IPv4 address: ${gateway}` };
+  }
+  if (!isValidBridge(bridge)) {
+    return { ok: false, error: `Invalid Proxmox bridge name: ${bridge}` };
+  }
+
+  const entries = await listOvhTunnelIps();
+  if (entries.some((e) => e.publicIpv4 === publicIpv4)) {
+    return { ok: false, error: `Public IPv4 ${publicIpv4} already exists in the OVH IP pool.` };
+  }
+  if (entries.some((e) => e.tunnelPrivateIp === tunnelPrivateIp)) {
+    return {
+      ok: false,
+      error: `Tunnel IP ${tunnelPrivateIp} is already mapped to another Public IPv4.`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const entry: OvhTunnelIpEntry = {
+    id: `ovhip_${crypto.randomBytes(6).toString("hex")}`,
+    publicIpv4,
+    tunnelPrivateIp,
+    cidrPrefix,
+    gateway,
+    bridge,
+    region,
+    status: "free",
+    ...(input.notes?.trim() ? { notes: input.notes.trim().slice(0, 140) } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  entries.push(entry);
+  writeDiskPool(entries);
+  await syncEntryToPg(entry);
+  return { ok: true, entry };
+}
+
+export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {
+  gateway?: string;
+  bridge?: string;
+  region?: string;
+}): Promise<{ added: OvhTunnelIpEntry[]; skipped: string[] }> {
+  const parsed = parseOvhIpPoolLines(rawText);
+  const added: OvhTunnelIpEntry[] = [];
+  const skipped: string[] = [];
+
+  for (const item of parsed) {
+    const res = await addOvhTunnelIp({
+      publicIpv4: item.publicIpv4,
+      tunnelPrivateIp: item.tunnelPrivateIp,
+      gateway: item.gateway || defaults?.gateway || getDefaultGateway(),
+      bridge: item.bridge || defaults?.bridge || getDefaultBridge(),
+      region: item.region || defaults?.region || "sg-sin",
+      ...(item.notes ? { notes: item.notes } : {}),
+    });
+    if (res.ok && res.entry) {
+      added.push(res.entry);
+    } else {
+      skipped.push(`${item.publicIpv4} (${res.error || "skipped"})`);
+    }
+  }
+
+  return { added, skipped };
+}
+
+/**
+ * Atomically allocates the next free OVH Public IPv4 <-> Proxmox Tunnel IP pair.
+ * Matches requested region first, then falls back to any free IP in the pool.
+ */
+export async function allocateOvhTunnelIp(input: {
+  serverId: string;
+  vmid: number;
+  ownerEmail?: string | undefined;
+  region?: string | undefined;
+}): Promise<OvhTunnelIpEntry | null> {
+  await seedFromEnvIfNeeded();
+  const now = new Date().toISOString();
+  const cleanOwner = input.ownerEmail?.trim().toLowerCase() || undefined;
+  const targetRegion = input.region?.trim().toLowerCase() || "";
+
+  // Atomic Postgres row-lock allocation when PostgreSQL is active
+  const pool = getPgPool();
+  if (pool && (await ensurePgTable(pool))) {
+    try {
+      const res = await pool.query(
+        `
+        WITH candidate AS (
+          SELECT id FROM public.infra_ip_pool
+          WHERE status = 'free'
+          ORDER BY (CASE WHEN LOWER(region) = $4 THEN 0 ELSE 1 END), created_at ASC
+          LIMIT 1
+          FOR UPDATE SKIP LOCKED
+        )
+        UPDATE public.infra_ip_pool p
+        SET status = 'assigned',
+            assigned_server_id = $1,
+            assigned_vmid = $2,
+            assigned_owner_email = $3,
+            updated_at = NOW()
+        FROM candidate
+        WHERE p.id = candidate.id
+        RETURNING p.*
+        `,
+        [input.serverId, input.vmid, cleanOwner ?? null, targetRegion],
+      );
+      if (res.rows[0]) {
+        const allocated = mapPgRow(res.rows[0] as Record<string, unknown>);
+        const all = await listOvhTunnelIps();
+        writeDiskPool(all);
+        return allocated;
+      }
+      // If Postgres table exists and has rows but none free, return null immediately
+      const countRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public.infra_ip_pool`);
+      if (Number(countRes.rows[0]?.cnt || 0) > 0) {
+        return null;
+      }
+    } catch {
+      // Fall through to disk pool allocation
+    }
+  }
+
+  const entries = readDiskPool();
+  const candidate =
+    entries.find(
+      (e) => e.status === "free" && targetRegion && e.region.toLowerCase() === targetRegion,
+    ) || entries.find((e) => e.status === "free");
+
+  if (!candidate) return null;
+
+  candidate.status = "assigned";
+  candidate.assignedServerId = input.serverId;
+  candidate.assignedVmid = input.vmid;
+  if (cleanOwner) candidate.assignedOwnerEmail = cleanOwner;
+  candidate.updatedAt = now;
+
+  writeDiskPool(entries);
+  await syncEntryToPg(candidate);
+  return candidate;
+}
+
+export async function releaseOvhTunnelIp(idOrServerId: string): Promise<OvhTunnelIpEntry | null> {
+  const key = idOrServerId.trim();
+  const entries = await listOvhTunnelIps();
+  const target = entries.find(
+    (e) => e.id === key || e.assignedServerId === key || e.publicIpv4 === key,
+  );
+  if (!target) return null;
+
+  target.status = "free";
+  delete target.assignedServerId;
+  delete target.assignedVmid;
+  delete target.assignedOwnerEmail;
+  target.updatedAt = new Date().toISOString();
+
+  writeDiskPool(entries);
+  await syncEntryToPg(target);
+  return target;
+}
+
+export async function deleteOvhTunnelIp(id: string): Promise<{ ok: boolean; error?: string }> {
+  const entries = await listOvhTunnelIps();
+  const target = entries.find((e) => e.id === id);
+  if (!target) return { ok: false, error: "IP entry not found." };
+  if (target.status !== "free") {
+    return {
+      ok: false,
+      error: `Cannot delete ${target.publicIpv4} while assigned to VMID ${target.assignedVmid ?? "active server"}. Release it first.`,
+    };
+  }
+
+  const remaining = entries.filter((e) => e.id !== id);
+  writeDiskPool(remaining);
+
+  const pool = getPgPool();
+  if (pool && (await ensurePgTable(pool))) {
+    await pool.query(`DELETE FROM public.infra_ip_pool WHERE id = $1`, [id]).catch(() => {});
+  }
+  return { ok: true };
+}

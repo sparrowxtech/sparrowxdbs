@@ -43,6 +43,7 @@ import {
   INFRA_OS_IMAGES,
   INFRA_PLANS,
   INFRA_REGIONS,
+  parsePlanHardwareSpecs,
   type BillingCycle,
   type InfraOsIconKey,
   type InfraOsImage,
@@ -912,7 +913,10 @@ export function SparrowxInfraConfigurator({
           category: selectedPlan.category,
           region,
           os: `${selectedOs.label} ${selectedOs.version}`,
-          hostname: hostnameInput || `${selectedPlan.id}.sparrowx.local`,
+          osId: selectedOs.id,
+          ...(sshPublicKey.trim() ? { sshPublicKey: sshPublicKey.trim() } : {}),
+          ...parsePlanHardwareSpecs(selectedPlan),
+          hostname: hostnameInput || `${selectedPlan.id}.sparrowx.net`,
         }}
       />
     </div>

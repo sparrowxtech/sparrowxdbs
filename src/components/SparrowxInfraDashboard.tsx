@@ -45,6 +45,7 @@ import {
 } from "@/lib/developer-connection";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
+import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
 
 type PanelSection =
   | "overview"
@@ -705,6 +706,24 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: OVERVIEW */}
               {activeServer && section === "overview" && (
                 <div className="space-y-6">
+                  {activeServer.provisioningState &&
+                    activeServer.provisioningState !== "ready" &&
+                    activeServer.provisioningMessage && (
+                      <div
+                        className={`rounded-xl border px-4 py-3 text-xs font-mono ${
+                          activeServer.provisioningState === "failed"
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                            : activeServer.provisioningState === "awaiting_ip"
+                              ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                              : "border-sky-500/35 bg-sky-500/10 text-sky-200"
+                        }`}
+                      >
+                        <strong className="uppercase mr-2">
+                          [{activeServer.provisioningState.replace("_", " ")}]
+                        </strong>
+                        <span>{activeServer.provisioningMessage}</span>
+                      </div>
+                    )}
                   {/* 4 Live Resource Gauges */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-2.5 tabular-nums">
@@ -1476,9 +1495,12 @@ export function SparrowxInfraDashboard() {
                     ) : null}
                   </div>
 
+                  {/* Live OVH Tunnel 1:1 NAT IP Pool & Auto-Deploy Templates Manager */}
+                  <OvhIpPoolManager initialTemplates={proxmox?.templates} />
+
                   <div>
                     <p className="text-xs text-zinc-400">
-                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning and automated SparrowX Pay verification.
+                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning, OVH Tunnel 1:1 NAT IP assignment, and automated SparrowX Pay verification.
                     </p>
                   </div>
 
@@ -1489,10 +1511,11 @@ PROXMOX_NODE="spa"
 PROXMOX_TOKEN_ID="dashboard@pve!webapp"
 PROXMOX_TOKEN_SECRET="your-compute-api-token-secret"
 PROXMOX_TLS_FINGERPRINT="your-pve-node-sha256-cert-fingerprint"
-PROXMOX_BRIDGE="vmbr0"
-PROXMOX_GATEWAY="192.168.29.1"
+PROXMOX_BRIDGE="vmbr1"
+PROXMOX_GATEWAY="10.10.10.1"
 PROXMOX_STORAGE="local-lvm"
-PROXMOX_TEMPLATE_VMID="9000"
+# Optional: seed OVH Public IPv4 <-> Proxmox Tunnel IP (10.10.10.x) pairs automatically
+SPARROWX_OVH_IP_POOL="51.79.10.11=10.10.10.11,51.79.10.12=10.10.10.12"
 
 # Unified SparrowX Pay Auto-Verification (All Services)
 SPARROWX_UPI_ID="yourmerchant@okaxis"

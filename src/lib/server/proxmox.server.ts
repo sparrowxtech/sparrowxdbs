@@ -4,7 +4,7 @@ import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import type { TLSSocket } from "node:tls";
-import { INFRA_PLANS } from "@/lib/infra-plans";
+import { INFRA_PLANS, parsePlanHardwareSpecs } from "@/lib/infra-plans";
 import {
   allocateOvhTunnelIp,
   listOvhTunnelIps,
@@ -897,7 +897,7 @@ async function runAutomatedProxmoxDeployment(
       .then(({ sendDiscordTelemetry }) =>
         sendDiscordTelemetry({
           category: "deploy",
-          severity: "warning",
+          severity: "high",
           service: "SparrowX Auto-Deploy (Proxmox)",
           title: `VPS Provisioning Failed — ${server.hostname}`,
           fields: {
@@ -917,20 +917,22 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
   hydrateServerStoreFromDisk();
   const cleanOrderId = input.orderId.trim().toUpperCase();
   const matchedPlan = INFRA_PLANS.find((p) => p.id === input.planId);
+  const parsedPlanSpecs = matchedPlan ? parsePlanHardwareSpecs(matchedPlan) : null;
 
   const cpuCores =
     input.cpuCores ??
-    matchedPlan?.vcpu ??
+    parsedPlanSpecs?.cpuCores ??
     (input.category === "bare-metal" ? 16 : input.category === "vds" ? 4 : input.category === "dedicated" ? 12 : 4);
   const ramTotalGb =
     input.ramTotalGb ??
-    matchedPlan?.ramGb ??
+    parsedPlanSpecs?.ramTotalGb ??
     (input.category === "bare-metal" ? 128 : input.category === "vds" ? 12 : input.category === "dedicated" ? 64 : 8);
   const diskTotalGb =
     input.diskTotalGb ??
-    matchedPlan?.nvmeGb ??
+    parsedPlanSpecs?.diskTotalGb ??
     (input.category === "bare-metal" ? 1920 : input.category === "vds" ? 300 : input.category === "dedicated" ? 960 : 100);
-  const bandwidthQuotaTb = input.bandwidthQuotaTb ?? matchedPlan?.bandwidthTb ?? (input.category === "vps" ? 5 : 20);
+  const bandwidthQuotaTb =
+    input.bandwidthQuotaTb ?? parsedPlanSpecs?.bandwidthQuotaTb ?? (input.category === "vps" ? 5 : 20);
 
   const provisionalVmid = 400 + serverStore.size + 1;
   const id = `srv-${cleanOrderId.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;

@@ -38,11 +38,20 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
           let boundPlanId = String(body.planId || "vps-starter");
           let boundPlanName = String(body.planName || "VPS-Builder NVMe");
           let boundPriceInr = Number(body.monthlyPriceInr || 849);
-          let boundCategory: "bare-metal" | "dedicated" | "vps" =
-            body.category === "bare-metal" || body.category === "dedicated" || body.category === "vps"
+          let boundCategory: "bare-metal" | "dedicated" | "vds" | "vps" =
+            body.category === "bare-metal" ||
+            body.category === "dedicated" ||
+            body.category === "vds" ||
+            body.category === "vps"
               ? body.category
               : "vps";
           let boundOwnerEmail = claims?.email?.trim().toLowerCase();
+          let boundOsId = typeof body.osId === "string" ? body.osId.trim() : undefined;
+          let boundSshKey = typeof body.sshPublicKey === "string" ? body.sshPublicKey.trim() : undefined;
+          let boundCpuCores = Number(body.cpuCores) || undefined;
+          let boundRamTotalGb = Number(body.ramTotalGb) || undefined;
+          let boundDiskTotalGb = Number(body.diskTotalGb) || undefined;
+          let boundBandwidthQuotaTb = Number(body.bandwidthQuotaTb) || undefined;
 
           // Non-admin callers MUST present a verified, unredeemed PAID infra payment order owned by their account
           if (!isAdmin) {
@@ -91,6 +100,12 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
             boundCategory =
               ("metadata" in verifiedOrder && verifiedOrder.metadata?.category) || "vps";
             boundOwnerEmail = verifiedOrder.customerEmail.toLowerCase();
+            boundOsId = verifiedOrder.metadata?.osId || boundOsId;
+            boundSshKey = verifiedOrder.metadata?.sshPublicKey || boundSshKey;
+            boundCpuCores = verifiedOrder.metadata?.cpuCores;
+            boundRamTotalGb = verifiedOrder.metadata?.ramTotalGb;
+            boundDiskTotalGb = verifiedOrder.metadata?.diskTotalGb;
+            boundBandwidthQuotaTb = verifiedOrder.metadata?.bandwidthQuotaTb;
           }
 
           const server = provisionServerFromPaidOrder({
@@ -100,8 +115,14 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
             planName: boundPlanName,
             category: boundCategory,
             hostname: String(body.hostname || "node-01.sparrowx.net"),
-            region: String(body.region || "Mumbai IN-1"),
-            os: String(body.os || "Ubuntu 24.04 LTS (Hardened)"),
+            region: String(body.region || "sg-sin"),
+            os: String(body.os || "Ubuntu 24.04 LTS"),
+            ...(boundOsId ? { osId: boundOsId } : {}),
+            ...(boundSshKey ? { sshPublicKey: boundSshKey } : {}),
+            ...(boundCpuCores ? { cpuCores: boundCpuCores } : {}),
+            ...(boundRamTotalGb ? { ramTotalGb: boundRamTotalGb } : {}),
+            ...(boundDiskTotalGb ? { diskTotalGb: boundDiskTotalGb } : {}),
+            ...(boundBandwidthQuotaTb ? { bandwidthQuotaTb: boundBandwidthQuotaTb } : {}),
             monthlyPriceInr: boundPriceInr,
           });
           void import("@/lib/server/discord-webhook.server")

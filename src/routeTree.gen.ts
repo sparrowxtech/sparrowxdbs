@@ -65,6 +65,7 @@ import { Route as ApiGameDiagnosticsRouteImport } from './routes/api/game/diagno
 import { Route as ApiGameEggsCatalogRouteImport } from './routes/api/game/eggs-catalog'
 import { Route as ApiGamePanelSsoRouteImport } from './routes/api/game/panel-sso'
 import { Route as ApiInfraDiagnosticsRouteImport } from './routes/api/infra/diagnostics'
+import { Route as ApiInfraIpPoolRouteImport } from './routes/api/infra/ip-pool'
 import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/latency-probe'
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
@@ -374,6 +375,11 @@ const ApiInfraDiagnosticsRoute = ApiInfraDiagnosticsRouteImport.update({
   path: '/api/infra/diagnostics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInfraIpPoolRoute = ApiInfraIpPoolRouteImport.update({
+  id: '/api/infra/ip-pool',
+  path: '/api/infra/ip-pool',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInfraLatencyProbeRoute = ApiInfraLatencyProbeRouteImport.update({
   id: '/api/infra/latency-probe',
   path: '/api/infra/latency-probe',
@@ -566,6 +572,7 @@ export interface FileRoutesByFullPath {
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
+  '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -650,6 +657,7 @@ export interface FileRoutesByTo {
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
+  '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -735,6 +743,7 @@ export interface FileRoutesById {
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
+  '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -821,6 +830,7 @@ export interface FileRouteTypes {
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
     | '/api/infra/diagnostics'
+    | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -905,6 +915,7 @@ export interface FileRouteTypes {
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
     | '/api/infra/diagnostics'
+    | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -989,6 +1000,7 @@ export interface FileRouteTypes {
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
     | '/api/infra/diagnostics'
+    | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -1073,6 +1085,7 @@ export interface RootRouteChildren {
   ApiGameEggsCatalogRoute: typeof ApiGameEggsCatalogRoute
   ApiGamePanelSsoRoute: typeof ApiGamePanelSsoRoute
   ApiInfraDiagnosticsRoute: typeof ApiInfraDiagnosticsRoute
+  ApiInfraIpPoolRoute: typeof ApiInfraIpPoolRoute
   ApiInfraLatencyProbeRoute: typeof ApiInfraLatencyProbeRoute
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
@@ -1493,6 +1506,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInfraDiagnosticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/infra/ip-pool': {
+      id: '/api/infra/ip-pool'
+      path: '/api/infra/ip-pool'
+      fullPath: '/api/infra/ip-pool'
+      preLoaderRoute: typeof ApiInfraIpPoolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/infra/latency-probe': {
       id: '/api/infra/latency-probe'
       path: '/api/infra/latency-probe'
@@ -1767,6 +1787,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGameEggsCatalogRoute: ApiGameEggsCatalogRoute,
   ApiGamePanelSsoRoute: ApiGamePanelSsoRoute,
   ApiInfraDiagnosticsRoute: ApiInfraDiagnosticsRoute,
+  ApiInfraIpPoolRoute: ApiInfraIpPoolRoute,
   ApiInfraLatencyProbeRoute: ApiInfraLatencyProbeRoute,
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,

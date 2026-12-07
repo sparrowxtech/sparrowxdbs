@@ -47,10 +47,16 @@ export interface SparrowxPayOrder {
   expiresAt: string;
   paidAt?: string;
   metadata?: {
-    category?: "bare-metal" | "dedicated" | "vps";
+    category?: "bare-metal" | "dedicated" | "vds" | "vps";
     hostname?: string;
     region?: string;
     os?: string;
+    osId?: string;
+    sshPublicKey?: string;
+    cpuCores?: number;
+    ramTotalGb?: number;
+    diskTotalGb?: number;
+    bandwidthQuotaTb?: number;
     coinsToCredit?: number;
   };
   provisionedServer?: ManagedInfraServer;
@@ -309,8 +315,14 @@ async function finalizePaidOrder(
         planName: order.planName,
         category: order.metadata?.category ?? "vps",
         hostname: order.metadata?.hostname ?? `${order.planId}.sparrowx.net`,
-        region: order.metadata?.region ?? "Mumbai IN-1",
+        region: order.metadata?.region ?? "sg-sin",
         os: order.metadata?.os ?? "Ubuntu 24.04 LTS",
+        ...(order.metadata?.osId ? { osId: order.metadata.osId } : {}),
+        ...(order.metadata?.sshPublicKey ? { sshPublicKey: order.metadata.sshPublicKey } : {}),
+        ...(order.metadata?.cpuCores ? { cpuCores: order.metadata.cpuCores } : {}),
+        ...(order.metadata?.ramTotalGb ? { ramTotalGb: order.metadata.ramTotalGb } : {}),
+        ...(order.metadata?.diskTotalGb ? { diskTotalGb: order.metadata.diskTotalGb } : {}),
+        ...(order.metadata?.bandwidthQuotaTb ? { bandwidthQuotaTb: order.metadata.bandwidthQuotaTb } : {}),
         monthlyPriceInr: order.amountInr,
       });
       order.provisionedServer = server;

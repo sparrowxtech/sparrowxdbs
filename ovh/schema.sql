@@ -266,6 +266,26 @@ CREATE INDEX IF NOT EXISTS idx_contact_inquiries_created_at ON public.contact_in
 REVOKE ALL ON public.contact_inquiries FROM web_anon;
 GRANT INSERT ON public.contact_inquiries TO web_anon;
 
+-- 15b. SparrowX Infra OVH Tunnel 1:1 NAT IPAM Pool (server-only, never exposed to web_anon)
+CREATE TABLE IF NOT EXISTS public.infra_ip_pool (
+  id TEXT PRIMARY KEY,
+  public_ipv4 TEXT NOT NULL UNIQUE,
+  tunnel_private_ip TEXT NOT NULL UNIQUE,
+  cidr_prefix INTEGER NOT NULL DEFAULT 24,
+  gateway TEXT NOT NULL DEFAULT '10.10.10.1',
+  bridge TEXT NOT NULL DEFAULT 'vmbr1',
+  region TEXT NOT NULL DEFAULT 'sg-sin',
+  status TEXT NOT NULL DEFAULT 'free',
+  assigned_server_id TEXT,
+  assigned_vmid INTEGER,
+  assigned_owner_email TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_infra_ip_pool_status ON public.infra_ip_pool (status, region);
+REVOKE ALL ON public.infra_ip_pool FROM web_anon;
+
 -- 16. SparrowX Game Hosting Portal (/game & /game/dashboard)
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 

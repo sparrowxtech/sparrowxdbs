@@ -929,3 +929,37 @@ export function computePlanPrice(
     discountPct: Math.round(discount * 100),
   };
 }
+
+/**
+ * Extracts numeric Proxmox provisioning hardware specs (vCPU, RAM GB, NVMe Disk GB, Bandwidth TB)
+ * from a catalog `InfraServerPlan`.
+ */
+export function parsePlanHardwareSpecs(plan: InfraServerPlan): {
+  cpuCores: number;
+  ramTotalGb: number;
+  diskTotalGb: number;
+  bandwidthQuotaTb: number;
+} {
+  const cpuMatch = plan.coresThreads.match(/(\d+)/);
+  const ramMatch = plan.ram.match(/(\d+)\s*(TB|GB)/i);
+  const diskMatch = plan.storage.match(/([\d.]+)\s*(TB|GB)/i);
+
+  const cpuCores = Math.max(1, Number(cpuMatch?.[1] || 2));
+  const ramVal = Number(ramMatch?.[1] || 4);
+  const ramTotalGb = Math.max(
+    1,
+    ramMatch?.[2]?.toUpperCase() === "TB" ? Math.round(ramVal * 1024) : ramVal,
+  );
+  const diskVal = Number(diskMatch?.[1] || 40);
+  const diskTotalGb = Math.max(
+    20,
+    diskMatch?.[2]?.toUpperCase() === "TB" ? Math.round(diskVal * 1000) : Math.round(diskVal),
+  );
+
+  return {
+    cpuCores,
+    ramTotalGb,
+    diskTotalGb,
+    bandwidthQuotaTb: Math.max(1, Number(plan.transferTb || 1)),
+  };
+}
