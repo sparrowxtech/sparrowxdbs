@@ -53,8 +53,12 @@ export function buildGoogleLoginHref(nextPath?: string): string {
  * Always initiates on `https://sparrowx.net/api/auth/github/login` for `*.sparrowx.net`
  * so the CSRF state cookie matches the callback origin.
  */
-export function buildGithubLoginHref(nextPath?: string): string {
-  return buildCanonicalOAuthHref("github", nextPath);
+export function buildGithubLoginHref(nextPath?: string, options?: { scope?: string }): string {
+  const base = buildCanonicalOAuthHref("github", nextPath);
+  if (options?.scope) {
+    return `${base}${base.includes("?") ? "&" : "?"}scope=${encodeURIComponent(options.scope)}`;
+  }
+  return base;
 }
 
 export function GoogleBrandIcon({ className = "size-4 shrink-0" }: { className?: string }) {

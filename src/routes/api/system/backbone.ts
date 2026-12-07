@@ -59,6 +59,9 @@ export const Route = createFileRoute("/api/system/backbone")({
         const googleOAuthConfigured = Boolean(
           process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
         );
+        const githubOAuthConfigured = Boolean(
+          process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim(),
+        );
 
         // Non-admin callers only see high-level operational booleans (never internal hostnames/ports/paths)
         if (!isAdmin) {
@@ -71,6 +74,7 @@ export const Route = createFileRoute("/api/system/backbone")({
                 postgrest: { connected: postgrest.ok },
                 smtp: { connected: smtpUp },
                 googleOAuth: { configured: googleOAuthConfigured },
+                githubOAuth: { configured: githubOAuthConfigured },
               },
             },
             { headers: { "Cache-Control": "no-store" } },
@@ -89,6 +93,7 @@ export const Route = createFileRoute("/api/system/backbone")({
               proxmox: { configured: proxmoxStatus.configured, node: proxmoxStatus.node },
               pterodactyl: { configured: Boolean(pteroUrl && process.env.PTERO_APPLICATION_API_KEY) },
               googleOAuth: { configured: googleOAuthConfigured },
+              githubOAuth: { configured: githubOAuthConfigured },
               deployRunner: { active: true },
             },
           },

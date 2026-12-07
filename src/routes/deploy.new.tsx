@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
+import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
   FrameworkIcon,
   STARTER_TEMPLATES,
@@ -385,7 +386,7 @@ function NewDeployProjectPage() {
                 </div>
                 {!githubConnected && (
                   <a
-                    href="/api/auth/github/login?scope=repo&next=%2Fdeploy%2Fnew"
+                    href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
                     className="h-8 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs"
                   >
                     <GitBranch className="size-3.5" />

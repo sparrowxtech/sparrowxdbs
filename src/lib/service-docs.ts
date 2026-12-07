@@ -263,11 +263,11 @@ sudo sparrowx-xdp --status`,
     sections: [
       {
         id: "google-sso",
-        title: "1. Google Sign-In & Client Area",
+        title: "1. Google & GitHub Sign-In + Client Area",
         summary:
-          "All Game Hosting accounts authenticate exclusively via Google Sign-In (/api/auth/google/login), linked automatically to your SparrowX Master SSO session and Pterodactyl panel user.",
+          "All Game Hosting accounts authenticate via Google or GitHub Sign-In (/api/auth/google/login, /api/auth/github/login), linked automatically to your SparrowX Master SSO session and Pterodactyl panel user.",
         bullets: [
-          "Click 'Continue with Google' on https://game.sparrowx.net to open your live Client Area (/game/dashboard).",
+          "Click 'Continue with Google' or 'Continue with GitHub' on https://sparrowx.net/game to open your live Client Area (/game/dashboard).",
           "New accounts start cleanly at 0 SparrowCoins and 0 servers — no simulated demo data.",
           "1 SparrowCoin = ₹1 INR; top up via Razorpay UPI/cards or redeem an active database promo code.",
         ],

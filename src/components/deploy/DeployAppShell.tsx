@@ -28,6 +28,7 @@ import { Toaster } from "sonner";
 import { clearSessionToken } from "@/lib/advanced-features";
 import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
+import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
@@ -200,7 +201,7 @@ export function DeployAppShell({
                       <span>Workspace Overview</span>
                     </a>
                     <a
-                      href="/api/auth/github/login?scope=repo&next=%2Fdeploy%2Fnew"
+                      href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
                       className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-300 hover:bg-white/[0.06] hover:text-white"
                     >
                       <GitBranch className="size-3.5 text-zinc-400" />

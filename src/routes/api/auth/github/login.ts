@@ -63,6 +63,7 @@ export const Route = createFileRoute("/api/auth/github/login")({
 
         const redirectUri = resolveCanonicalGithubRedirectUri(origin);
 
+        const isGithubApp = clientId.startsWith("Iv");
         const wantsRepoScope =
           reqUrl.searchParams.get("scope") === "repo" ||
           nextUrl.includes("/deploy") ||
@@ -72,10 +73,13 @@ export const Route = createFileRoute("/api/auth/github/login")({
         const githubAuthUrl = new URL("https://github.com/login/oauth/authorize");
         githubAuthUrl.searchParams.set("client_id", clientId);
         githubAuthUrl.searchParams.set("redirect_uri", redirectUri);
-        githubAuthUrl.searchParams.set(
-          "scope",
-          wantsRepoScope ? "read:user user:email repo" : "read:user user:email",
-        );
+        // Classic OAuth Apps (Ov...) use OAuth scopes; GitHub Apps (Iv...) use app-configured permissions
+        if (!isGithubApp) {
+          githubAuthUrl.searchParams.set(
+            "scope",
+            wantsRepoScope ? "read:user user:email repo" : "read:user user:email",
+          );
+        }
         githubAuthUrl.searchParams.set("state", signedState);
 
         const headers = new Headers();

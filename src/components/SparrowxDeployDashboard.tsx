@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
+import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
   formatRelativeTime,
   FrameworkIcon,
@@ -420,7 +421,7 @@ export function SparrowxDeployDashboard() {
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                       <a
-                        href="/api/auth/github/login?scope=repo&next=%2Fdeploy"
+                        href={buildGithubLoginHref("/deploy", { scope: "repo" })}
                         className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-2 px-4 text-xs font-semibold"
                       >
                         <span>Connect GitHub</span>

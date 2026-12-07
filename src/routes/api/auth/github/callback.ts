@@ -126,9 +126,19 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             return failRedirect("GitHub token exchange failed. Please try signing in again.");
           }
 
-          const tokenData = (await tokenRes.json()) as { access_token?: string };
+          const tokenData = (await tokenRes.json()) as {
+            access_token?: string;
+            scope?: string;
+            error?: string;
+            error_description?: string;
+          };
           if (!tokenData.access_token) {
-            return failRedirect("GitHub did not return an access token.");
+            console.error(
+              "[SparrowX GitHub OAuth] Access token missing:",
+              tokenData.error || "unknown_error",
+              tokenData.error_description || "",
+            );
+            return failRedirect("GitHub did not return an access token. Please verify your GitHub OAuth callback URL.");
           }
 
           const ghHeaders = {
@@ -169,6 +179,12 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             const primaryVerified = emails.find((e) => e.primary && e.verified && e.email);
             const anyVerified = emails.find((e) => e.verified && e.email);
             verifiedEmail = (primaryVerified?.email || anyVerified?.email || "").trim().toLowerCase();
+          } else {
+            console.error(
+              "[SparrowX GitHub OAuth] /user/emails returned",
+              emailsRes.status,
+              "— ensure the GitHub App has Account permission 'Email addresses: Read-only'.",
+            );
           }
 
           // Security (H-05): ONLY accept explicitly verified emails from GitHub /user/emails.
@@ -193,7 +209,9 @@ export const Route = createFileRoute("/api/auth/github/callback")({
                 providerAccountId: String(profile.id || verifiedEmail),
                 ...(profile.login ? { username: profile.login } : {}),
                 accessToken: tokenData.access_token!,
-                scope: "read:user user:email repo",
+                scope:
+                  tokenData.scope ||
+                  (clientId.startsWith("Iv") ? "github_app" : "read:user user:email repo"),
               }),
             )
             .catch(() => {});

@@ -89,4 +89,68 @@ describe("Client VPS Protection Bundle & Heartbeat Security Hardening", () => {
     expect(stateCookie).toContain("HttpOnly");
     expect(stateCookie).toContain("Secure");
   });
+
+  it("resolves canonical GitHub OAuth callback URI across all subdomains and handles GitHub App login redirects", async () => {
+    const {
+      resolveCanonicalGithubRedirectUri,
+    } = await import("@/lib/server/config.server");
+    const { Route: GithubLoginRoute } = await import("@/routes/api/auth/github/login");
+
+    const prevId = process.env.GITHUB_CLIENT_ID;
+    const prevSecret = process.env.GITHUB_CLIENT_SECRET;
+    const prevRedirect = process.env.GITHUB_REDIRECT_URI;
+    try {
+      delete process.env.GITHUB_REDIRECT_URI;
+      process.env.GITHUB_CLIENT_ID = "Iv23liTestAppId";
+      process.env.GITHUB_CLIENT_SECRET = "test-github-app-secret-value";
+
+      expect(resolveCanonicalGithubRedirectUri("https://netsec.sparrowx.net")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+      expect(resolveCanonicalGithubRedirectUri("https://deploy.sparrowx.net")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+      expect(resolveCanonicalGithubRedirectUri("https://db.sparrowx.net")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+      expect(resolveCanonicalGithubRedirectUri("http://localhost:3000")).toBe(
+        "http://localhost:3000/api/auth/github/callback",
+      );
+
+      const getHandler = (GithubLoginRoute.options as {
+        server?: { handlers?: { GET?: (ctx: { request: Request }) => Promise<Response> } };
+      }).server?.handlers?.GET;
+      expect(getHandler).toBeTypeOf("function");
+
+      const res = await getHandler!({
+        request: new Request(
+          "https://sparrowx.net/api/auth/github/login?next=https%3A%2F%2Fnetsec.sparrowx.net%2Flogin%3Fsso%3Dmaster",
+          {
+            headers: {
+              "x-forwarded-proto": "https",
+              "x-forwarded-host": "sparrowx.net",
+            },
+          },
+        ),
+      });
+
+      expect(res.status).toBe(302);
+      const location = new URL(res.headers.get("location") || "");
+      expect(location.origin + location.pathname).toBe("https://github.com/login/oauth/authorize");
+      expect(location.searchParams.get("client_id")).toBe("Iv23liTestAppId");
+      expect(location.searchParams.get("redirect_uri")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+      expect(location.searchParams.get("scope")).toBeNull();
+      expect(location.searchParams.get("state")).toBeTruthy();
+      expect(res.headers.get("set-cookie")).toContain("Domain=.sparrowx.net");
+    } finally {
+      if (prevId === undefined) delete process.env.GITHUB_CLIENT_ID;
+      else process.env.GITHUB_CLIENT_ID = prevId;
+      if (prevSecret === undefined) delete process.env.GITHUB_CLIENT_SECRET;
+      else process.env.GITHUB_CLIENT_SECRET = prevSecret;
+      if (prevRedirect === undefined) delete process.env.GITHUB_REDIRECT_URI;
+      else process.env.GITHUB_REDIRECT_URI = prevRedirect;
+    }
+  });
 });
