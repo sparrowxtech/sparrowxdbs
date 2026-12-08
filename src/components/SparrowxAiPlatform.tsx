@@ -21,6 +21,7 @@ import {
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
@@ -856,6 +857,7 @@ export function SparrowxAiPlatform() {
             {section === "admin" ? (
               <AiFounderAdminView onInstancesMutated={() => void loadWorkspace()} />
             ) : null}
+            <SparrowxMascotGuideCard serviceContext="ai" compact className="mt-8 mb-6" />
             </ServiceDemoGate>
           </main>
         </div>

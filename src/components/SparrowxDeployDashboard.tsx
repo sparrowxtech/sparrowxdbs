@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
   formatRelativeTime,
@@ -638,6 +639,7 @@ export function SparrowxDeployDashboard() {
             })}
           </div>
         )}
+        <SparrowxMascotGuideCard serviceContext="deploy" compact className="mt-8" />
       </div>
     </DeployAppShell>
   );

@@ -1,5 +1,28 @@
 import React from "react";
-import { ArrowLeft, CheckCircle2, Globe, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Globe, MessageSquare, ShieldCheck } from "lucide-react";
+import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
+import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
+
+function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose {
+  switch (profileId) {
+    case "deploy":
+      return "deploy";
+    case "db":
+    case "gateway":
+    case "keys":
+      return "coding";
+    case "shield":
+    case "dpdp":
+    case "drop":
+      return "victory";
+    case "infra":
+    case "ai":
+    case "agents":
+      return "analyzing";
+    default:
+      return "greeting";
+  }
+}
 import { SparrowxAmbientBackdrop } from "@/components/landing/SparrowxAmbientBackdrop";
 import {
   DotGridMiniIcon,
@@ -190,6 +213,31 @@ export function SparrowxLoginLayout({
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Rowie Mascot Greeting & Service Talk */}
+            <div className="flex items-center gap-4 rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#0D111C]/90 via-[#090C14]/90 to-[#0E1424]/90 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+              <div className="shrink-0">
+                <RowieMascot3D pose={resolveLoginRowiePose(profile.id)} size="md" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-amber-300">
+                  <span>Hi, I&apos;m Rowie · SparrowX Engineer</span>
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  Signing in unlocks <strong className="text-white">{profile.title}</strong> with one
+                  SparrowX SSO session, unified SparrowX Coins (1 Coin = ₹1), and 24/7 live setup help.
+                  Tip: {profile.highlights[0]?.detail}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openRowieSupportAssistant(`Tell me about ${profile.title}`)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition-colors cursor-pointer"
+                >
+                  <MessageSquare className="size-3" aria-hidden="true" />
+                  <span>Ask Rowie about {profile.shortLabel}</span>
+                </button>
+              </div>
             </div>
 
             {leftFooterNote}

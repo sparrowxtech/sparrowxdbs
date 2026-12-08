@@ -6,6 +6,8 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
 import { DotGridMiniIcon } from "@/components/landing/DotMatrixArt";
+import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
+import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 
 export type SparrowxServiceKey =
   | "db"
@@ -607,6 +609,14 @@ export function SparrowxFooter({
             developers, startups, and privacy-conscious builders.
           </p>
           <div className="flex flex-wrap items-center gap-6 min-w-0">
+            <button
+              type="button"
+              onClick={() => openRowieSupportAssistant()}
+              className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/20 px-3 py-1 text-xs font-medium text-amber-200 hover:text-white transition-colors cursor-pointer"
+            >
+              <RowieMascot3D pose="greeting" size="xs" floating={false} interactive={false} className="!size-6" />
+              <span>Ask Rowie</span>
+            </button>
             <a
               href={buildMasterHref("/terms")}
               className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"

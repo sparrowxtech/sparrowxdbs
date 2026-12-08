@@ -40,6 +40,7 @@ import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { AnimatedCloudBackground } from "@/components/ui/AnimatedCloudBackground";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import {
   NotConfiguredNotice,
   ServiceConfigGuard,
@@ -3762,6 +3763,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
               })}
             </div>
             <PurchasePolicyNotice className="max-w-2xl mx-auto" />
+            <SparrowxMascotGuideCard serviceContext="db" compact className="mt-10 max-w-5xl mx-auto" />
           </section>
         </main>
 

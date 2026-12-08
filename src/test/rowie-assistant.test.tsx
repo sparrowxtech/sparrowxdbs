@@ -33,13 +33,13 @@ describe("Rowie 3D Mascot & Support Assistant", () => {
     }
   });
 
-  it("renders RowieMascot3D transparently with the official brand mascot without opaque wrapper backgrounds", () => {
+  it("renders RowieMascot3D transparently with the matching pose sprite without opaque wrapper backgrounds", () => {
     const { container } = render(<RowieMascot3D pose="building" size="lg" />);
     const stage = container.querySelector('[data-rowie-pose="building"]');
     expect(stage).not.toBeNull();
     expect(stage?.className).toContain("bg-transparent");
     const img = container.querySelector("img");
-    expect(img?.getAttribute("src")).toBe("/images/sparrowx-mascot.png");
+    expect(img?.getAttribute("src")).toBe(ROWIE_POSE_META.building.src);
   });
 
   it("routes service contexts and picks matching Rowie action poses wisely", () => {

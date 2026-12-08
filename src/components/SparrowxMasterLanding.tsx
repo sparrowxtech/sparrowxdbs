@@ -57,6 +57,7 @@ import {
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
 import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
+import { RowieServiceConcierge } from "@/components/mascot/RowieServiceConcierge";
 import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
@@ -1318,6 +1319,19 @@ export function SparrowxMasterLanding({
                   <span>Explore 12 Platforms</span>
                 </a>
               </div>
+
+              <div className="spx-hero-stagger-2 flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => openRowieSupportAssistant()}
+                  className="group inline-flex items-center gap-2.5 rounded-full border border-amber-400/25 bg-[#0A0D16]/85 hover:bg-[#111626] hover:border-amber-300/45 px-3.5 py-1.5 text-xs text-zinc-200 hover:text-white transition-all duration-200 backdrop-blur-md cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+                >
+                  <RowieMascot3D pose="hero" size="xs" floating={false} interactive={false} />
+                  <span>
+                    Meet <strong className="text-amber-300">Rowie</strong> — Ask about Infra, DB, Game, Deploy, Shield &amp; AI
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Bottom Spacer for Horizon Clearance */}
@@ -1343,6 +1357,11 @@ export function SparrowxMasterLanding({
         <div id="software-stack" className="scroll-mt-14">
           <SoftwareStackMarquee />
         </div>
+
+        {/* ===================================================================
+            3B. ROWIE INTERACTIVE SERVICE GUIDE & SMART SUGGESTIONS
+           =================================================================== */}
+        <RowieServiceConcierge />
 
         {/* ===================================================================
             4. STICKY LEFT-RAIL 5-CHAPTER ENGINEERING DEEP-DIVE

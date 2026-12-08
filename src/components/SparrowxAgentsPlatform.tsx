@@ -28,6 +28,7 @@ import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { analyzePromptInSandbox } from "@/lib/advanced-features";
 import { collectUnifiedPlatformContext, querySparrowxGeminiBrain } from "@/lib/sparrowx-ai-brain";
@@ -839,6 +840,7 @@ export function SparrowxAgentsPlatform() {
             </pre>
           </div>
         )}
+        <SparrowxMascotGuideCard serviceContext="agents" compact className="mt-8" />
         </ServiceDemoGate>
       </main>
 
