@@ -1,0 +1,218 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import {
+  computeTopUpCoinsWithBonus,
+  creditUnifiedWalletCoins,
+  getUnifiedWalletForEmail,
+  resetDiskWalletForTests,
+  spendUnifiedWalletCoins,
+} from "@/lib/server/sparrowx-wallet.server";
+import {
+  clearPayLedgerForTests,
+  createSparrowxPayOrder,
+  payOrderWithSparrowxCoins,
+} from "@/lib/server/sparrowx-pay.server";
+import {
+  SPARROWX_MASCOT_SRC,
+  SparrowxMascotAvatar,
+  SparrowxMascotGuideCard,
+} from "@/components/SparrowxMascot";
+import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
+
+describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => {
+  const prevDataDir = process.env.SPARROWX_DATA_DIR;
+  let tempDir = "";
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sparrowx-wallet-test-"));
+    process.env.SPARROWX_DATA_DIR = tempDir;
+    resetDiskWalletForTests();
+    clearPayLedgerForTests();
+  });
+
+  afterEach(() => {
+    resetDiskWalletForTests();
+    clearPayLedgerForTests();
+    if (prevDataDir === undefined) {
+      delete process.env.SPARROWX_DATA_DIR;
+    } else {
+      process.env.SPARROWX_DATA_DIR = prevDataDir;
+    }
+    if (tempDir && fs.existsSync(tempDir)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+    vi.restoreAllMocks();
+  });
+
+  it("computes 1 Coin = ₹1 INR valuation and bonus tiers accurately", () => {
+    expect(computeTopUpCoinsWithBonus(499)).toEqual({
+      baseCoins: 499,
+      bonusCoins: 0,
+      totalCoins: 499,
+    });
+    expect(computeTopUpCoinsWithBonus(1500)).toEqual({
+      baseCoins: 1500,
+      bonusCoins: 100,
+      totalCoins: 1600,
+    });
+    expect(computeTopUpCoinsWithBonus(3000)).toEqual({
+      baseCoins: 3000,
+      bonusCoins: 300,
+      totalCoins: 3300,
+    });
+    expect(computeTopUpCoinsWithBonus(10000)).toEqual({
+      baseCoins: 10000,
+      bonusCoins: 1500,
+      totalCoins: 11500,
+    });
+  });
+
+  it("credits coins idempotently and enforces atomic 1:1 INR spend guards", async () => {
+    const email = "pilot@sparrowx.net";
+    const first = await creditUnifiedWalletCoins({
+      email,
+      coins: 1600,
+      description: "Wallet top-up 1500 + 100 bonus",
+      reference: "TOPUP-REF-001",
+    });
+    expect(first.applied).toBe(true);
+    expect(first.balance).toBe(1600);
+
+    // Duplicate reference must not double-credit
+    const dup = await creditUnifiedWalletCoins({
+      email,
+      coins: 1600,
+      description: "Wallet top-up retry",
+      reference: "TOPUP-REF-001",
+    });
+    expect(dup.applied).toBe(false);
+    expect(dup.balance).toBe(1600);
+
+    // Overspend fails cleanly with exact shortfall
+    const over = await spendUnifiedWalletCoins({
+      email,
+      coins: 2000,
+      description: "Infra VDS Attempt",
+    });
+    expect(over.ok).toBe(false);
+    if (!over.ok) {
+      expect(over.shortfall).toBe(400);
+      expect(over.balance).toBe(1600);
+    }
+
+    // Valid spend deducts exact Coin amount
+    const okSpend = await spendUnifiedWalletCoins({
+      email,
+      coins: 600,
+      description: "Infra Starter Node",
+    });
+    expect(okSpend.ok).toBe(true);
+    if (okSpend.ok) {
+      expect(okSpend.balance).toBe(1000);
+    }
+
+    const summary = await getUnifiedWalletForEmail(email);
+    expect(summary.coins).toBe(1000);
+    expect(summary.inrValue).toBe(1000);
+    expect(summary.transactions.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("supports paying Infra orders directly with SparrowX Coins (1 Coin = ₹1)", async () => {
+    const email = "infra-buyer@sparrowx.net";
+    const order = createSparrowxPayOrder({
+      service: "infra",
+      planId: "sparrow-ryzen-1",
+      planName: "SparrowX Ryzen NVMe Starter",
+      amountInr: 799,
+      method: "sparrowx_coins",
+      customerEmail: email,
+      metadata: {
+        hostname: "app-01.sparrowx.net",
+        region: "in-bom",
+        cpuCores: 2,
+        ramTotalGb: 4,
+        diskTotalGb: 60,
+      },
+    });
+
+    expect(order.currency).toBe("COINS");
+    expect(order.exactAmount).toBe("799");
+
+    // Without balance, returns HTTP 402 + shortfall
+    const emptyAttempt = await payOrderWithSparrowxCoins({
+      orderId: order.orderId,
+      callerEmail: email,
+    });
+    expect(emptyAttempt.ok).toBe(false);
+    if (!emptyAttempt.ok) {
+      expect(emptyAttempt.status).toBe(402);
+      expect(emptyAttempt.shortfall).toBe(799);
+    }
+
+    // Credit wallet, then settle order with Coins
+    await creditUnifiedWalletCoins({
+      email,
+      coins: 1000,
+      description: "Seed Coins",
+      reference: "INFRA-TOPUP-1",
+    });
+
+    const paid = await payOrderWithSparrowxCoins({
+      orderId: order.orderId,
+      callerEmail: email,
+    });
+    expect(paid.ok).toBe(true);
+    if (paid.ok) {
+      expect(paid.order.status).toBe("PAID");
+      expect(paid.order.method).toBe("sparrowx_coins");
+      expect(paid.balance).toBe(201);
+    }
+
+    // Wallet top-up orders cannot be paid using Coins
+    const topupOrder = createSparrowxPayOrder({
+      service: "wallet",
+      planId: "wallet-1500",
+      planName: "SparrowX Coins Top-Up",
+      amountInr: 1500,
+      method: "upi",
+      customerEmail: email,
+    });
+    const selfPay = await payOrderWithSparrowxCoins({
+      orderId: topupOrder.orderId,
+      callerEmail: email,
+    });
+    expect(selfPay.ok).toBe(false);
+    if (!selfPay.ok) {
+      expect(selfPay.status).toBe(400);
+    }
+  });
+
+  it("renders the official brand mascot image and 1:1 Coins explainer across services", () => {
+    render(
+      <div>
+        <SparrowxMascotAvatar size="lg" showOnlineDot />
+        <SparrowxMascotGuideCard serviceContext="infra" />
+      </div>,
+    );
+
+    const imgs = screen.getAllByRole("img");
+    expect(imgs.length).toBeGreaterThanOrEqual(2);
+    for (const img of imgs) {
+      expect(img.getAttribute("src")).toBe(SPARROWX_MASCOT_SRC);
+      expect(img.getAttribute("src")).toBe("/images/sparrowx-mascot.png");
+    }
+    expect(screen.getByText(/SparrowX Cloud Infra Guide/i)).toBeTruthy();
+    expect(screen.getAllByText(/1 SparrowX Coin = ₹1/i).length).toBeGreaterThan(0);
+  });
+
+  it("shows SparrowX Coins (1 Coin = ₹1) support in Infra Configurator without leaking vendor names", () => {
+    const { container } = render(<SparrowxInfraConfigurator />);
+    const text = container.textContent || "";
+    expect(text).toMatch(/Coins/i);
+    expect(text).toMatch(/1 Coin = ₹1/i);
+    expect(text).not.toMatch(/Proxmox|OVH|Hetzner|Equinix|Pterodactyl/i);
+  });
+});

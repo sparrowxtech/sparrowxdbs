@@ -25,6 +25,7 @@ import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { verifySessionToken } from "@/lib/advanced-features";
 import {
@@ -311,6 +312,7 @@ export function SparrowxAiPlatform() {
               <kbd className="rounded bg-[#10131C] px-1 text-[10px] text-zinc-500">⌘K</kbd>
             </button>
 
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <SubdomainAuthChip nextPath="/ai" />
 
             <button

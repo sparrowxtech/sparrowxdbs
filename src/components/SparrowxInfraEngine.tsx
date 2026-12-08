@@ -31,6 +31,9 @@ import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPri
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxPoweredByTech } from "@/components/SparrowxPoweredByTech";
+import { SparrowxCoinIcon, SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import {
   computePlanPrice,
   DEDICATED_IPV4_ADDON_INR,
@@ -254,15 +257,16 @@ export function InfraPriceCard({
             </span>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-            <span className="text-zinc-500">
-              {billingCycle === "monthly"
-                ? "SG & SYD same price"
-                : `Billed ${primaryPrice.formattedTotal} / ${primaryPrice.cycleMonths}mo`}
+            <span className="inline-flex items-center gap-1 text-[#C7D2FE]">
+              <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+              <span>{inrPrice.unitMonthly.toLocaleString("en-IN")} Coins/mo · 1 Coin = ₹1</span>
             </span>
-            {primaryPrice.discountPct > 0 && (
+            {primaryPrice.discountPct > 0 ? (
               <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                 Save {primaryPrice.discountPct}%
               </span>
+            ) : (
+              <span className="text-zinc-500">SG &amp; SYD same price</span>
             )}
           </div>
         </div>
@@ -561,6 +565,7 @@ export function SparrowxInfraEngine() {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <a
               href="/infra/dashboard"
               className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#0B0E15] hover:bg-white hover:text-black px-3 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150"
@@ -1397,6 +1402,20 @@ export function SparrowxInfraEngine() {
             </div>
           </section>
         )}
+
+        {/* SPARROWX COINS & BRAND MASCOT INFRA GUIDE */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 space-y-6">
+          <SparrowxCoinsMarketingBanner
+            variant="compact"
+            ctaLabel="Configure & Pay with Coins"
+            ctaHref="/infra/configure"
+          />
+          <SparrowxMascotGuideCard
+            serviceContext="infra"
+            title="Need help sizing your VPS or paying with SparrowX Coins?"
+            explanation="Select Xeon Gold for value RAM or Ryzen 9 9950X for peak single-thread speed across Singapore & Sydney. Pay directly with SparrowX Coins (1 Coin = ₹1 INR), 0%-fee UPI QR, or Binance USDT — your instance deploys automatically with your chosen OS, NVMe storage, and SSH key."
+          />
+        </section>
 
         {/* SECTION 5: THREE HIGH-TRUST LAUNCH CONVERSION GUARANTEES + TRANSPARENCY FAQ */}
         <section

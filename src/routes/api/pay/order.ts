@@ -110,7 +110,9 @@ export const Route = createFileRoute("/api/pay/order")({
           const claims = await readMasterSsoFromRequest(request);
 
           const method =
-            body.method === "binance_usdt_trc20" || body.method === "binance_usdt_bep20"
+            body.method === "binance_usdt_trc20" ||
+            body.method === "binance_usdt_bep20" ||
+            body.method === "sparrowx_coins"
               ? body.method
               : "upi";
           const rawService = typeof body.service === "string" ? body.service.trim() : "wallet";

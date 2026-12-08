@@ -341,10 +341,10 @@ export function resolveRowieInstantReply(
     return {
       pose: "victory",
       answer:
-        "All SparrowX plans feature transparent INR (₹) pricing with 0% payment gateway fee via Direct UPI QR (instant UTR auto-verification) plus USDT (TRC20 / BEP20). 1 SparrowCoin = ₹1, and your unified wallet balance works seamlessly across Game Hosting, Cloud Infra, Cloud DB, Deploy, and Shield!",
+        "All SparrowX plans feature transparent INR (₹) pricing with 0% payment gateway fee via Direct UPI QR (instant UTR auto-verification), Binance USDT (TRC20 / BEP20), and SparrowX Coins! 1 SparrowX Coin = ₹1.00 INR, and your unified Coin balance works seamlessly across Cloud Infra VPS/VDS (infra.sparrowx.net), Game Hosting, Cloud DB, Deploy, Shield, AI, Agents, DPDP, Drop, and NetSec!",
       actions: [
-        { label: "Explore Services", href: "/#platforms" },
-        { label: "Refund & Billing Policy", href: "/refund" },
+        { label: "Deploy Infra with Coins", href: "/infra/configure" },
+        { label: "Explore All Platforms", href: "/#platforms" },
       ],
     };
   }

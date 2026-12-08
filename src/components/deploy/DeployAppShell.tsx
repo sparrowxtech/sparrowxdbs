@@ -32,6 +32,7 @@ import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
 export interface CommandPaletteProject {
   id: string;
@@ -158,8 +159,9 @@ export function DeployAppShell({
             </kbd>
           </button>
 
-          {/* Right: Docs + User Avatar Menu */}
+          {/* Right: Wallet + Docs + User Avatar Menu */}
           <div className="flex items-center gap-2 shrink-0 relative">
+            <SparrowxWalletPill compact customerEmail={user.email} />
             <a
               href={buildMasterHref("/docs")}
               className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg spx-ghost-btn px-2.5 text-xs font-medium"

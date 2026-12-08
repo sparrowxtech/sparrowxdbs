@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { provisionServerFromPaidOrder, type ManagedInfraServer } from "./proxmox.server";
 import { emitServerTelemetry } from "./discord-webhook.server";
 
-export type PayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
+export type PayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20" | "sparrowx_coins";
 export type PayOrderStatus = "PENDING" | "PAID" | "EXPIRED";
 export type PayService =
   | "wallet"
@@ -29,9 +29,9 @@ export interface SparrowxPayOrder {
   customerEmail: string;
   /** Base amount in INR */
   amountInr: number;
-  /** Exact unique payable string (e.g. "999.14" for UPI, or "12.0047" for Binance USDT) */
+  /** Exact unique payable string (e.g. "999.14" for UPI, "12.0047" for Binance USDT, or "999" Coins) */
   exactAmount: string;
-  currency: "INR" | "USDT";
+  currency: "INR" | "USDT" | "COINS";
   /** UPI payment fields */
   upiId?: string;
   upiUri?: string;
@@ -42,7 +42,7 @@ export interface SparrowxPayOrder {
   status: PayOrderStatus;
   /** Verified 12-digit UPI UTR or Binance on-chain txId */
   verifiedRef?: string;
-  confirmedVia?: "upi_bank_bridge" | "binance_spot_api";
+  confirmedVia?: "upi_bank_bridge" | "binance_spot_api" | "sparrowx_coins";
   createdAt: string;
   expiresAt: string;
   paidAt?: string;
@@ -211,7 +211,29 @@ export function createSparrowxPayOrder(input: {
 
   let order: SparrowxPayOrder;
 
-  if (input.method === "upi") {
+  if (input.method === "sparrowx_coins") {
+    if (input.service === "wallet") {
+      throw new Error("Choose UPI QR or Binance USDT to top up your SparrowX Coins wallet.");
+    }
+    order = {
+      orderId,
+      method: "sparrowx_coins",
+      service: input.service,
+      planId: input.planId,
+      planName: input.planName,
+      customerEmail: email,
+      amountInr: cleanInr,
+      exactAmount: String(cleanInr),
+      currency: "COINS",
+      status: "PENDING",
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + expiresMs).toISOString(),
+      metadata: {
+        ...input.metadata,
+        coinsToCredit: input.metadata?.coinsToCredit ?? cleanInr,
+      },
+    };
+  } else if (input.method === "upi") {
     const upiId = (process.env.SPARROWX_UPI_ID || DEFAULT_SPARROWX_UPI_ID).trim();
     if (!upiId) {
       throw new Error("UPI is not configured on this server yet (set SPARROWX_UPI_ID in .env).");
@@ -305,6 +327,35 @@ async function finalizePaidOrder(
     order.confirmedVia = confirmedVia;
   }
   order.paidAt = new Date().toISOString();
+
+  if (order.service === "wallet" && order.customerEmail) {
+    try {
+      const { computeTopUpCoinsWithBonus, creditUnifiedWalletCoins } = await import(
+        "./sparrowx-wallet.server"
+      );
+      const { baseCoins, bonusCoins } = computeTopUpCoinsWithBonus(
+        order.metadata?.coinsToCredit ?? order.amountInr,
+      );
+      await creditUnifiedWalletCoins({
+        email: order.customerEmail,
+        coins: baseCoins,
+        type: "topup",
+        description: `Wallet Top-Up (${order.method.toUpperCase()}) · Order ${order.orderId}`,
+        reference: `pay:${order.orderId}`,
+      });
+      if (bonusCoins > 0) {
+        await creditUnifiedWalletCoins({
+          email: order.customerEmail,
+          coins: bonusCoins,
+          type: "bonus",
+          description: `SparrowX Treasury Pack Bonus (+${bonusCoins} Coins) · Order ${order.orderId}`,
+          reference: `pay-bonus:${order.orderId}`,
+        });
+      }
+    } catch {
+      // Ledger remains PAID; wallet sync retries on next reconciliation
+    }
+  }
 
   if (order.service === "infra" && !order.provisionedServer) {
     try {
@@ -603,4 +654,73 @@ export function listSparrowxPayOrdersByEmail(email: string): SparrowxPayOrder[] 
 export function clearPayLedgerForTests(): void {
   const fp = getLedgerPath();
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
+}
+
+/**
+ * Pays any pending service order (Infra VPS/VDS, DB, Shield, Deploy, AI, Agents, DPDP, Drop, Gateway, NetSec, Game)
+ * directly using the authenticated caller's SparrowX Coins wallet at exact 1 Coin = ₹1 INR valuation.
+ */
+export async function payOrderWithSparrowxCoins(input: {
+  orderId: string;
+  callerEmail: string;
+}): Promise<
+  | { ok: true; order: SparrowxPayOrder; balance: number }
+  | { ok: false; status: number; error: string; balance?: number; shortfall?: number }
+> {
+  const cleanEmail = input.callerEmail.trim().toLowerCase();
+  if (!cleanEmail) {
+    return { ok: false, status: 401, error: "Sign in with your SparrowX account to pay with SparrowX Coins." };
+  }
+
+  const ledger = readLedger();
+  expireStaleOrders(ledger);
+  const order = ledger.orders.find((o) => o.orderId === input.orderId.trim().toUpperCase());
+  if (!order) {
+    return { ok: false, status: 404, error: "Order not found." };
+  }
+  if (order.service === "wallet") {
+    return {
+      ok: false,
+      status: 400,
+      error: "Use UPI QR or Binance USDT to top up SparrowX Coins.",
+    };
+  }
+  if (order.customerEmail && order.customerEmail.toLowerCase() !== cleanEmail) {
+    return { ok: false, status: 403, error: "Forbidden: order belongs to another account." };
+  }
+  if (order.status === "PAID") {
+    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+    const w = await getUnifiedWalletForEmail(cleanEmail, 1);
+    return { ok: true, order, balance: w.coins };
+  }
+  if (order.status === "EXPIRED") {
+    return { ok: false, status: 410, error: "Order has expired. Please reopen checkout to create a fresh order." };
+  }
+
+  // Bind customerEmail to the authenticated SSO email so entitlements & server ownership attach cleanly
+  order.customerEmail = cleanEmail;
+  order.method = "sparrowx_coins";
+  order.currency = "COINS";
+  order.exactAmount = String(order.amountInr);
+
+  const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+  const spend = await spendUnifiedWalletCoins({
+    email: cleanEmail,
+    coins: order.amountInr,
+    description: `${order.planName} (${order.service.toUpperCase()}) · Order ${order.orderId}`,
+  });
+
+  if (!spend.ok) {
+    return {
+      ok: false,
+      status: 402,
+      error: spend.error,
+      balance: spend.balance,
+      shortfall: spend.shortfall,
+    };
+  }
+
+  const ref = `COIN-${order.orderId}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const finalized = await finalizePaidOrder(ledger, order, ref, "sparrowx_coins");
+  return { ok: true, order: finalized, balance: spend.balance };
 }

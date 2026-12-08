@@ -1193,6 +1193,43 @@ app.get('/api/auth/providers', (req, res) => {
   });
 });
 
+app.get('/api/pay/wallet', async (req, res) => {
+  const candidates = [
+    process.env.SPARROWX_INTERNAL_URL || 'http://sparrowx:3000',
+    MASTER_PORTAL_URL,
+  ].filter(Boolean);
+
+  for (const base of candidates) {
+    try {
+      const target = `${String(base).replace(/\/+$/, '')}/api/pay/wallet`;
+      const headers = {};
+      if (req.headers.cookie) headers.Cookie = String(req.headers.cookie);
+      if (req.headers['x-sparrowx-master-sso']) {
+        headers['x-sparrowx-master-sso'] = String(req.headers['x-sparrowx-master-sso']);
+      }
+      const resp = await fetch(target, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(3500),
+      });
+      if (!resp.ok) continue;
+      const body = await resp.json().catch(() => null);
+      if (body && typeof body === 'object') {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json(body);
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  return res.status(200).json({
+    ok: false,
+    authenticated: false,
+    wallet: { coins: 0, inrPerCoin: 1 },
+  });
+});
+
 app.get('/api/auth/google/login', (req, res) => {
   const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || process.env.SPARROWX_DOMAIN || 'netsec.sparrowx.net').split(',')[0].trim();

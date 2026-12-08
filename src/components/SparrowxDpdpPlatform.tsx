@@ -24,6 +24,8 @@ import { buildMasterHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 
 type DpdpTab = "overview" | "consent" | "dsar" | "breach" | "inventory";
 
@@ -431,6 +433,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <SubdomainAuthChip nextPath="/dpdp" />
             <a
               href={buildMasterHref("/")}
@@ -493,6 +496,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
         {/* OVERVIEW TAB (Landing Hero + Live Readiness Controls) */}
         {activeTab === "overview" && (
           <div className="space-y-6">
+            <SparrowxMascotGuideCard serviceContext="dpdp" compact />
             <section className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 max-w-2xl">
                 <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">

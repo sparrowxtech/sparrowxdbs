@@ -21,8 +21,10 @@ import {
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
+import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
 
-export type CheckoutPayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
+export type CheckoutPayMethod = "sparrowx_coins" | "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
 
 export interface UpiCheckoutOrder {
   orderId: string;
@@ -33,7 +35,7 @@ export interface UpiCheckoutOrder {
   amountInr: number;
   exactAmountInr?: string;
   exactAmount?: string;
-  currency?: "INR" | "USDT";
+  currency?: "INR" | "USDT" | "COINS";
   upiId?: string;
   merchantName?: string;
   upiUri?: string;
@@ -141,6 +143,28 @@ export function UpiAutoPayModal({
   const [utrInput, setUtrInput] = useState("");
   const [verifyingUtr, setVerifyingUtr] = useState(false);
   const [copiedField, setCopiedField] = useState<string>("");
+  const [walletAuth, setWalletAuth] = useState<boolean>(false);
+  const [walletCoins, setWalletCoins] = useState<number>(0);
+  const [payingCoins, setPayingCoins] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (service === "wallet" && payMethod === "sparrowx_coins") {
+      setPayMethod("upi");
+    }
+    let mounted = true;
+    void fetch("/api/pay/wallet", { credentials: "include", cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { ok?: boolean; authenticated?: boolean; coins?: number }) => {
+        if (!mounted || !json.ok) return;
+        setWalletAuth(Boolean(json.authenticated));
+        setWalletCoins(typeof json.coins === "number" ? json.coins : 0);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [open, service, payMethod]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -212,7 +236,7 @@ export function UpiAutoPayModal({
 
   // Automatic 4s server-side status polling (UPI bank ledger + Binance Spot Read-Only API)
   useEffect(() => {
-    if (!open || !order || order.status !== "PENDING") return;
+    if (!open || !order || order.status !== "PENDING" || order.currency === "COINS") return;
     const timer = window.setInterval(() => {
       void fetch(`/api/pay/order?orderId=${encodeURIComponent(order.orderId)}`)
         .then((r) => r.json())
@@ -225,6 +249,10 @@ export function UpiAutoPayModal({
               ...(resolvedUtr ? { utr: resolvedUtr } : {}),
             };
             setOrder(normalized);
+            invalidateEntitlementsCache();
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
+            }
             onPaymentConfirmed?.(normalized);
           }
         })
@@ -232,6 +260,49 @@ export function UpiAutoPayModal({
     }, 4000);
     return () => window.clearInterval(timer);
   }, [open, order, amountInr, onPaymentConfirmed]);
+
+  const handlePayWithCoins = async () => {
+    if (!order || payingCoins) return;
+    setPayingCoins(true);
+    setError("");
+    try {
+      const res = await fetch("/api/pay/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ orderId: order.orderId }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        verified?: boolean;
+        balance?: number;
+        error?: string;
+        order?: UpiCheckoutOrder;
+      };
+      if (res.ok && json.ok && json.order) {
+        if (typeof json.balance === "number") setWalletCoins(json.balance);
+        const resolvedRef = json.order.utr || json.order.verifiedRef || "SPARROWX-COINS";
+        const normalized: UpiCheckoutOrder = {
+          ...json.order,
+          exactAmountInr: `${json.order.amountInr}`,
+          utr: resolvedRef,
+        };
+        setOrder(normalized);
+        invalidateEntitlementsCache();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
+        }
+        onPaymentConfirmed?.(normalized);
+      } else {
+        if (typeof json.balance === "number") setWalletCoins(json.balance);
+        setError(json.error || "Unable to complete SparrowX Coins checkout.");
+      }
+    } catch {
+      setError("Network error processing SparrowX Coins payment.");
+    } finally {
+      setPayingCoins(false);
+    }
+  };
 
   const qrPayload = order?.upiUri || order?.depositAddress || "";
   const qrMatrix = useMemo(
@@ -273,6 +344,10 @@ export function UpiAutoPayModal({
           ...(resolvedUtr ? { utr: resolvedUtr } : {}),
         };
         setOrder(normalized);
+        invalidateEntitlementsCache();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
+        }
         onPaymentConfirmed?.(normalized);
       } else {
         setError(json.message || json.error || "Not confirmed in bank/Binance ledger yet.");
@@ -301,7 +376,7 @@ export function UpiAutoPayModal({
               SparrowX Pay · Coins &amp; Checkout
             </h2>
             <p className="text-xs text-zinc-400 truncate">
-              Direct UPI &amp; Binance USDT · 1 Coin = ₹1 · 0% gateway fee
+              SparrowX Coins (1 Coin = ₹1) · Direct UPI QR · Binance USDT · 0% fee
             </p>
           </div>
         </div>
@@ -318,30 +393,69 @@ export function UpiAutoPayModal({
 
       <div className="overflow-y-auto overflow-x-hidden max-h-[calc(92dvh-82px)] p-5 sm:p-7 space-y-6">
         {/* Payment Method Selector Tabs */}
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-[#05070B] p-1.5">
-          {(
-            [
-              { id: "upi", label: "UPI QR (INR)" },
-              { id: "binance_usdt_trc20", label: "USDT TRC20" },
-              { id: "binance_usdt_bep20", label: "USDT BEP20" },
-            ] as const
+        <div
+          className={`grid ${service === "wallet" ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"} gap-2 rounded-xl border border-white/10 bg-[#05070B] p-1.5`}
+        >
+          {(service === "wallet"
+            ? ([
+                { id: "upi", label: "UPI QR (INR)" },
+                { id: "binance_usdt_trc20", label: "USDT TRC20" },
+                { id: "binance_usdt_bep20", label: "USDT BEP20" },
+              ] as const)
+            : ([
+                {
+                  id: "sparrowx_coins",
+                  label:
+                    walletAuth && walletCoins >= amountInr
+                      ? `SparrowX Coins (${walletCoins.toLocaleString("en-IN")})`
+                      : "SparrowX Coins (1:1 ₹)",
+                },
+                { id: "upi", label: "UPI QR (INR)" },
+                { id: "binance_usdt_trc20", label: "USDT TRC20" },
+                { id: "binance_usdt_bep20", label: "USDT BEP20" },
+              ] as const)
           ).map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setPayMethod(m.id)}
-              className={`min-h-[42px] rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`min-h-[42px] rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                 payMethod === m.id
-                  ? m.id === "upi"
-                    ? "bg-emerald-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]"
-                    : "bg-amber-400 text-black shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+                  ? m.id === "sparrowx_coins"
+                    ? "bg-gradient-to-r from-[#C7D2FE] via-[#E0E7FF] to-[#93C5FD] text-[#05060A] shadow-[0_0_22px_rgba(165,180,252,0.35)]"
+                    : m.id === "upi"
+                      ? "bg-emerald-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]"
+                      : "bg-amber-400 text-black shadow-[0_0_20px_rgba(251,191,36,0.3)]"
                   : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
               }`}
             >
-              {m.label}
+              {m.id === "sparrowx_coins" && <SparrowxCoinIcon className="size-4" size={16} lowPriority />}
+              <span className="truncate">{m.label}</span>
             </button>
           ))}
         </div>
+
+        {service === "wallet" && (
+          <div className="rounded-xl border border-[#9EB2FF]/25 bg-[#8B9CFF]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-2 text-[#E0E7FF] font-semibold">
+              <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+              <span>
+                You receive{" "}
+                <strong className="text-white font-mono">
+                  {Math.round(amountInr).toLocaleString("en-IN")} SparrowX Coins
+                </strong>
+                {amountInr >= 10000
+                  ? " + 1,500 Bonus Coins!"
+                  : amountInr >= 3000
+                    ? " + 300 Bonus Coins!"
+                    : amountInr >= 1500
+                      ? " + 100 Bonus Coins!"
+                      : " (1 Coin = ₹1 INR)"}
+              </span>
+            </span>
+            <span className="font-mono text-[11px] text-emerald-300">Accepted Across All 12 Services</span>
+          </div>
+        )}
         {creating && (
           <div className="py-12 flex flex-col items-center gap-3 text-sm text-zinc-300">
             <Loader2 className="size-6 animate-spin text-sky-400" aria-hidden="true" />
@@ -355,10 +469,17 @@ export function UpiAutoPayModal({
               <CheckCircle2 className="size-7 text-emerald-400 shrink-0" aria-hidden="true" />
               <div>
                 <div className="text-base font-bold text-white">
-                  {order.currency === "USDT" ? "Transfer Confirmed" : "Payment Confirmed"}
+                  {order.currency === "COINS"
+                    ? "Paid Instantly with SparrowX Coins"
+                    : order.currency === "USDT"
+                      ? "Transfer Confirmed"
+                      : "Payment Confirmed"}
                 </div>
                 <div className="text-xs text-emerald-200/80 tabular-nums">
-                  Order {order.orderId} · UTR {order.utr} · ₹{order.exactAmountInr}
+                  Order {order.orderId} · Ref {order.utr} ·{" "}
+                  {order.currency === "COINS"
+                    ? `${order.amountInr.toLocaleString("en-IN")} SparrowX Coins (₹${order.amountInr.toLocaleString("en-IN")})`
+                    : `₹${order.exactAmountInr}`}
                 </div>
               </div>
             </div>
@@ -411,7 +532,117 @@ export function UpiAutoPayModal({
           </div>
         )}
 
-        {!creating && order && order.status === "PENDING" && (
+        {!creating && order && order.status === "PENDING" && order.currency === "COINS" && (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-[#9EB2FF]/30 bg-gradient-to-br from-[#080B16] via-[#0B1022] to-[#060811] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div className="flex items-center gap-3.5">
+                  <SparrowxMascotAvatar size="lg" showOnlineDot />
+                  <div>
+                    <div className="text-xs font-mono uppercase tracking-wider text-[#A5B4FC]">
+                      SparrowX Coins Instant Checkout · 1 Coin = ₹1.00
+                    </div>
+                    <div className="text-base sm:text-lg font-bold text-white">{order.planName}</div>
+                    <div className="text-xs text-zinc-400">
+                      Order Ref <span className="font-mono text-sky-400">{order.orderId}</span> · Zero UTR wait, instant provisioning
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#A5B4FC]/30 bg-[#05070E] px-4 py-2.5 text-right tabular-nums">
+                  <div className="text-[10px] font-mono uppercase text-zinc-400">Order Cost</div>
+                  <div className="text-xl font-extrabold text-white inline-flex items-center gap-1.5">
+                    <SparrowxCoinIcon className="size-5" size={20} lowPriority />
+                    <span>{order.amountInr.toLocaleString("en-IN")} Coins</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                  <div className="text-zinc-400">Your Wallet Balance</div>
+                  <div className="text-base font-bold text-white flex items-center gap-1.5">
+                    <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+                    <span>{walletAuth ? `${walletCoins.toLocaleString("en-IN")} Coins` : "Sign in required"}</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                  <div className="text-zinc-400">Required (1:1 INR)</div>
+                  <div className="text-base font-bold text-[#C7D2FE]">
+                    {order.amountInr.toLocaleString("en-IN")} Coins (₹{order.amountInr.toLocaleString("en-IN")})
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                  <div className="text-zinc-400">
+                    {walletAuth && walletCoins >= order.amountInr ? "Remaining After Pay" : "Shortfall"}
+                  </div>
+                  <div
+                    className={`text-base font-bold ${
+                      walletAuth && walletCoins >= order.amountInr ? "text-emerald-400" : "text-amber-300"
+                    }`}
+                  >
+                    {!walletAuth
+                      ? "—"
+                      : walletCoins >= order.amountInr
+                        ? `${(walletCoins - order.amountInr).toLocaleString("en-IN")} Coins`
+                        : `Need ${(order.amountInr - walletCoins).toLocaleString("en-IN")} more`}
+                  </div>
+                </div>
+              </div>
+
+              {!walletAuth ? (
+                <a
+                  href={`/login?next=${encodeURIComponent(
+                    typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/",
+                  )}`}
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 px-5 py-3 text-sm font-bold text-black transition-colors"
+                >
+                  <span>Sign In to Pay with SparrowX Coins</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </a>
+              ) : walletCoins >= order.amountInr ? (
+                <button
+                  type="button"
+                  disabled={payingCoins}
+                  onClick={() => void handlePayWithCoins()}
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#E0E7FF] via-[#C7D2FE] to-[#93C5FD] hover:from-white hover:to-[#BFDBFE] disabled:opacity-60 px-5 py-3 text-sm font-extrabold text-[#05060A] shadow-[0_10px_30px_rgba(147,168,255,0.28)] cursor-pointer transition-all"
+                >
+                  {payingCoins ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <SparrowxCoinIcon className="size-5" size={20} lowPriority />
+                  )}
+                  <span>
+                    {payingCoins
+                      ? "Debiting Coins & Activating Service…"
+                      : `Pay ${order.amountInr.toLocaleString("en-IN")} SparrowX Coins & Deploy Instantly`}
+                  </span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod("upi")}
+                    className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-sm font-bold text-black cursor-pointer transition-colors"
+                  >
+                    <span>Pay Directly via UPI QR (₹{order.amountInr.toLocaleString("en-IN")})</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod("binance_usdt_trc20")}
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 cursor-pointer transition-colors"
+                  >
+                    <span>Pay via USDT</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <PurchasePolicyNotice compact />
+          </div>
+        )}
+
+        {!creating && order && order.status === "PENDING" && order.currency !== "COINS" && (
           <div className="space-y-6">
             {/* Spacious 2-Column Checkout Layout (Zero Horizontal Overflow) */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">

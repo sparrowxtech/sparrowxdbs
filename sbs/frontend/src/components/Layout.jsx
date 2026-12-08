@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Terminal, Shield, ListX, Download, Key, Settings, LogOut, RadioTower, ServerCog, Globe, Sparkles, ShoppingCart, Database, BookOpen } from 'lucide-react';
+import { Activity, Terminal, Shield, ListX, Download, Key, Settings, LogOut, RadioTower, ServerCog, Globe, Sparkles, ShoppingCart, Database, BookOpen, Coins } from 'lucide-react';
 import { useTelemetry } from '../context/TelemetryContext';
 import NotificationCenter from './NotificationCenter';
 
@@ -8,11 +8,27 @@ export default function Layout({ user, setToken }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [time, setTime] = useState(new Date().toLocaleTimeString());
+  const [walletCoins, setWalletCoins] = useState(null);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date().toLocaleTimeString()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/pay/wallet', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const coins = data?.wallet?.coins;
+        if (typeof coins === 'number') setWalletCoins(coins);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.email]);
 
   const handleLogout = async () => {
     try {
@@ -97,6 +113,28 @@ export default function Layout({ user, setToken }) {
             {user?.role === 'admin' ? (viewMode === 'global' ? 'GUARD ONLINE' : 'LOCAL MONITORING') : (agentStatus === 'CONNECTED' ? 'CONNECTED' : 'NO AGENT')}
           </div>
           <div className="meta-chip">WS {wsState}</div>
+          <a
+            href="https://sparrowx.net/#coins"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="meta-chip"
+            title="Unified SparrowX Coins Wallet (1 Coin = ₹1 INR) — Spend across Infra, NetSec, Game, DB & AI"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              borderColor: 'rgba(245, 158, 11, 0.35)',
+              color: '#FDE68A',
+              textDecoration: 'none',
+            }}
+          >
+            <Coins size={13} />
+            <span>
+              {walletCoins !== null
+                ? `${walletCoins.toLocaleString()} Coins`
+                : 'Coins (1:1 ₹)'}
+            </span>
+          </a>
           <div className="topbar-time">{time}</div>
           {user?.database?.connected && user.database.primary && (
             <div
@@ -130,6 +168,37 @@ export default function Layout({ user, setToken }) {
                 ? 'Monitoring all traffic scrubbing nodes.' 
                 : (isConnected ? 'Agent is streaming telemetry live.' : 'Download a fresh installer to attach a server.')
               }
+            </div>
+          </div>
+
+          <div
+            className="sidebar-card"
+            style={{
+              marginTop: '10px',
+              borderColor: 'rgba(34, 211, 238, 0.22)',
+              background: 'rgba(15, 23, 42, 0.72)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <img
+                src="/sparrowx-mascot.png"
+                alt="SparrowX Brand Mascot"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  objectFit: 'contain',
+                  flexShrink: 0,
+                  filter: 'drop-shadow(0 4px 10px rgba(34,211,238,0.28))',
+                }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f8fafc' }}>
+                  SparrowX Engineer Guide
+                </div>
+                <div style={{ fontSize: '0.65rem', color: '#94a3b8', lineHeight: 1.3 }}>
+                  XDP/eBPF scrubbing + Coins (1 Coin = ₹1) supported across all tiers.
+                </div>
+              </div>
             </div>
           </div>
 

@@ -22,7 +22,7 @@ describe("Rowie 3D Mascot & Support Assistant", () => {
     vi.restoreAllMocks();
   });
 
-  it("has all 9 sliced transparent WebP mascot sprites present in public/mascot", () => {
+  it("has the official transparent SparrowX brand mascot image present in public/images", () => {
     const poses = Object.keys(ROWIE_POSE_META) as RowiePose[];
     expect(poses).toHaveLength(9);
     for (const pose of poses) {
@@ -33,13 +33,13 @@ describe("Rowie 3D Mascot & Support Assistant", () => {
     }
   });
 
-  it("renders RowieMascot3D transparently without opaque wrapper backgrounds", () => {
+  it("renders RowieMascot3D transparently with the official brand mascot without opaque wrapper backgrounds", () => {
     const { container } = render(<RowieMascot3D pose="building" size="lg" />);
     const stage = container.querySelector('[data-rowie-pose="building"]');
     expect(stage).not.toBeNull();
     expect(stage?.className).toContain("bg-transparent");
     const img = container.querySelector("img");
-    expect(img?.getAttribute("src")).toBe("/mascot/rowie-building.webp");
+    expect(img?.getAttribute("src")).toBe("/images/sparrowx-mascot.png");
   });
 
   it("routes service contexts and picks matching Rowie action poses wisely", () => {

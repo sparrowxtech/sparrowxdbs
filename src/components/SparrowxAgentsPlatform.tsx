@@ -26,6 +26,7 @@ import {
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { analyzePromptInSandbox } from "@/lib/advanced-features";
@@ -365,6 +366,7 @@ export function SparrowxAgentsPlatform() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <SubdomainAuthChip nextPath="/agents" />
             <a
               href={buildProductHref("ai")}

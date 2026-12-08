@@ -52,6 +52,9 @@ import {
 } from "@/lib/infra-plans";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -258,6 +261,7 @@ export function SparrowxInfraConfigurator({
           </div>
 
           <div className="flex items-center gap-2">
+            <SparrowxWalletPill compact />
             <div className="inline-flex rounded-lg border border-white/15 bg-[#0B0E15] p-0.5 text-xs font-mono">
               {(["INR", "USD"] as const).map((cur) => (
                 <button
@@ -833,9 +837,13 @@ export function SparrowxInfraConfigurator({
                     <span className="font-mono text-2xl font-extrabold text-sky-400 block">
                       {pricing.formattedTotal}
                     </span>
-                    <span className="font-mono text-[11px] text-zinc-400">
+                    <span className="font-mono text-[11px] text-zinc-400 block">
                       {secondaryPricing.formattedTotal}
                       {pricing.discountPct > 0 ? ` · ${pricing.discountPct}% off` : ""}
+                    </span>
+                    <span className="mt-1 inline-flex items-center justify-end gap-1 font-mono text-[11px] font-semibold text-[#C7D2FE]">
+                      <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+                      <span>{inrPricing.totalAmount.toLocaleString("en-IN")} SparrowX Coins (1:1 ₹)</span>
                     </span>
                   </div>
                 </div>
@@ -855,7 +863,7 @@ export function SparrowxInfraConfigurator({
                   onClick={handleOpenCheckout}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
                 >
-                  <span>Deploy Server Now</span>
+                  <span>Deploy Server (Coins / UPI / USDT)</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
 
@@ -894,6 +902,13 @@ export function SparrowxInfraConfigurator({
                   <CheckCircle2 className="size-3.5 text-sky-400" /> {selectedPlan.deployTime} deploy
                 </span>
               </div>
+              <SparrowxMascotGuideCard
+                serviceContext="infra"
+                compact
+                className="mt-4"
+                title="Automated Deployment Guide"
+                explanation="Once you pay using SparrowX Coins, UPI QR, or Binance USDT, your selected OS image is cloned onto NVMe storage with your SSH key & networking configured automatically."
+              />
             </div>
           </aside>
         </div>

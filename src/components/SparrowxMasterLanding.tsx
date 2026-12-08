@@ -58,6 +58,7 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
 import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
 import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
 interface SparrowxMasterLandingProps {
   onOpenLogin: () => void;
@@ -1018,6 +1019,7 @@ export function SparrowxMasterLanding({
 
           {/* Right Action Bar */}
           <div className="flex items-center gap-2.5">
+            <SparrowxWalletPill compact className="hidden sm:inline-flex" customerEmail={sessionUser?.email || ""} />
             {sessionUser ? (
               <>
                 <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.05] border border-white/[0.12] text-zinc-200 text-xs max-w-[165px] truncate">

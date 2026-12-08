@@ -29,6 +29,9 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { UnderAttackModal } from "@/components/shield/UnderAttackModal";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
 export const NETSEC_URL = "https://netsec.sparrowx.net";
 
@@ -120,6 +123,7 @@ export function ShieldLandingView({
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact customerEmail={activeUser?.email || ""} />
             <button
               type="button"
               onClick={() => setUnderAttackOpen(true)}
@@ -701,6 +705,12 @@ export function ShieldLandingView({
                       <span className="text-3xl font-semibold text-[#F4F6FA]">{formatPlanPrice(plan)}</span>
                       <span className="text-xs text-[#F4F6FA]/45">/month</span>
                     </div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#FFD56A]/90">
+                      <SparrowxCoinIcon className="h-3.5 w-3.5" />
+                      <span>
+                        {(Math.round((billingCycle === "annual" ? plan.annualPriceMonthly : plan.monthlyPrice) * 85)).toLocaleString()} Coins / mo · 1 Coin = ₹1
+                      </span>
+                    </div>
                     <div className="grid grid-cols-2 gap-2 pt-2 text-[11px] text-[#F4F6FA]/65 border-t border-[#F4F6FA]/[0.06]">
                       <span>Domains: <strong className="text-[#F4F6FA]">{plan.maxDomains === -1 ? "Unlimited" : plan.maxDomains}</strong></span>
                       <span>SLA: <strong className="text-[#10B981]">{plan.sla}</strong></span>
@@ -734,6 +744,9 @@ export function ShieldLandingView({
                 </div>
               );
             })}
+          </div>
+          <div className="max-w-4xl mx-auto">
+            <SparrowxMascotGuideCard serviceContext="shield" />
           </div>
           <PurchasePolicyNotice className="max-w-2xl mx-auto" />
         </section>

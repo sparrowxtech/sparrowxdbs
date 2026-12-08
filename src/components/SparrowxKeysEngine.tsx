@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 
 // EFF Long Wordlist excerpt for Diceware
 const EFF_WORDLIST = [
@@ -302,6 +304,7 @@ export function SparrowxKeysEngine() {
 
           {/* Telemetry Indicator */}
           <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-300">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <div className="flex items-center gap-1.5 border border-white/12 bg-[#14171F] px-2.5 py-1 rounded-md">
               <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
               <span className="text-white font-semibold tabular-nums">{networkDispatched}</span>
@@ -804,6 +807,8 @@ export function SparrowxKeysEngine() {
             </div>
           </div>
         </div>
+
+        <SparrowxMascotGuideCard serviceContext="keys" compact />
       </main>
 
       {/* FOOTER */}

@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, ShieldAlert } from "lucide-react";
 import { SERVICE_DOC_LIST } from "@/lib/service-docs";
 import { buildMasterHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -173,6 +174,8 @@ function DocsHubPage() {
             </div>
           </a>
         </div>
+
+        <SparrowxMascotGuideCard serviceContext="master" />
       </main>
 
       <SparrowxFooter />

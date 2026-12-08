@@ -22,7 +22,7 @@ interface ChatTurn {
   role: "rowie" | "user";
   text: string;
   pose?: RowiePose;
-  actions?: RowieReplyAction[];
+  actions?: RowieReplyAction[] | undefined;
 }
 
 const NUDGE_DISMISSED_KEY = "spx_rowie_plan_nudge_dismissed";

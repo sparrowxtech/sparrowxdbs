@@ -7,6 +7,7 @@ import { Hero } from "@/components/site/Hero";
 import { GameHostingShowcase } from "@/components/site/GameHostingShowcase";
 import { PlatformFeatures } from "@/components/site/PlatformFeatures";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
@@ -65,12 +66,13 @@ function GameIndex() {
       <main>
         <Hero service={service} onService={setService} />
         <GameHostingShowcase />
-        <div className="mx-auto max-w-7xl px-5 py-12">
+        <div className="mx-auto max-w-7xl px-5 py-12 space-y-4">
           <SparrowxCoinsMarketingBanner
             variant="hero"
             ctaLabel="Top Up & Deploy with SparrowX Coins"
             ctaHref="/game/dashboard"
           />
+          <SparrowxMascotGuideCard serviceContext="game" compact />
         </div>
         <PlatformFeatures />
         <div className="spx-defer-section border-t border-white/[0.06]">

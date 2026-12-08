@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Phone, X } from "lucide-react";
+import { BookOpen, Phone, Sparkles, X } from "lucide-react";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -7,6 +7,11 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
+import {
+  resolveServiceExplanation,
+  SparrowxMascotAvatar,
+} from "@/components/SparrowxMascot";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
 export function WhatsAppLogo({ className }: { className?: string }) {
   return (
@@ -80,6 +85,7 @@ function isPlanInteractiveTarget(target: EventTarget | null): boolean {
 export function WhatsAppPlansToaster() {
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [serviceLabel, setServiceLabel] = useState("SparrowX");
   const triggeredRef = useRef(false);
 
@@ -223,8 +229,9 @@ export function WhatsAppPlansToaster() {
   const whatsappUrl = buildWhatsAppSupportUrl(
     `Hi SparrowX Team! I'm checking out ${serviceLabel} plans on the website and would love help choosing the right plan.`,
   );
+  const mascotGuide = resolveServiceExplanation(serviceLabel);
 
-  // If the user dismissed the card, leave compact Support Desk pills (Discord + WhatsApp)
+  // If the user dismissed the card, leave compact Brand Mascot + Support Desk pills (Discord + WhatsApp)
   if (!visible) {
     if (!dismissed) return null;
     return (
@@ -232,6 +239,19 @@ export function WhatsAppPlansToaster() {
         data-whatsapp-toaster="pill"
         className="fixed bottom-4 right-4 z-30 flex items-center gap-2"
       >
+        <button
+          type="button"
+          onClick={() => {
+            setVisible(true);
+            setShowGuide(true);
+          }}
+          aria-label={`Open SparrowX Mascot Guide for ${serviceLabel}`}
+          title="Ask SparrowX Mascot & Guide"
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-[#0B0E18]/95 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors hover:border-amber-300 hover:bg-[#14192B] cursor-pointer"
+        >
+          <SparrowxMascotAvatar size="sm" className="!size-6" decorative />
+          <span className="hidden sm:inline">Guide</span>
+        </button>
         <a
           href={DISCORD_SUPPORT_URL}
           target="_blank"
@@ -264,23 +284,19 @@ export function WhatsAppPlansToaster() {
       data-whatsapp-toaster="open"
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-30 w-[calc(100vw-2rem)] max-w-[320px] animate-in fade-in slide-in-from-right-6 duration-300"
+      className="fixed bottom-4 right-4 z-30 w-[calc(100vw-2rem)] max-w-[345px] animate-in fade-in slide-in-from-right-6 duration-300"
     >
       <div className="relative overflow-hidden rounded-2xl border border-emerald-500/40 bg-[#081310]/95 p-4 text-white shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_28px_rgba(16,185,129,0.22)] backdrop-blur-xl">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-emerald-500/20 blur-2xl" />
+        <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-amber-400/15 blur-2xl" />
 
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white shadow-[0_6px_18px_rgba(37,211,102,0.45)]">
-              <WhatsAppLogo className="size-6" />
-              <span className="absolute -right-0.5 -top-0.5 flex size-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-80" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-emerald-300 ring-2 ring-[#081310]" />
-              </span>
-            </span>
+            <div className="rounded-xl border border-amber-400/35 bg-[#060910] p-1 shadow-[0_6px_18px_rgba(251,191,36,0.25)]">
+              <SparrowxMascotAvatar size="md" showOnlineDot />
+            </div>
             <div>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                WhatsApp Support · Online Now
+              <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                SparrowX Support &amp; Guide · Online
               </p>
               <h3 className="text-sm font-bold leading-snug text-white">
                 We&apos;re waiting to help you!
@@ -292,7 +308,7 @@ export function WhatsAppPlansToaster() {
             type="button"
             onClick={handleDismiss}
             aria-label="Close WhatsApp support prompt"
-            className="rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="size-4" />
           </button>
@@ -302,6 +318,41 @@ export function WhatsAppPlansToaster() {
           Exploring <span className="font-semibold text-white">{serviceLabel}</span> plans? Message
           or call us directly on WhatsApp for instant setup, custom quotes, or quick help.
         </p>
+
+        {/* Interactive Mascot Explanation + Coins Valuation Toggle */}
+        <div className="relative mt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className="w-full inline-flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 hover:bg-amber-400/18 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="size-3.5 text-amber-300" aria-hidden="true" />
+              <span>{showGuide ? "Hide Service & Coin Guide" : "How This Works & Coins (1 Coin = ₹1)"}</span>
+            </span>
+            <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+          </button>
+
+          {showGuide && (
+            <div className="mt-2 rounded-xl border border-white/12 bg-black/55 p-3 space-y-2 text-[11px] text-zinc-300">
+              <div className="font-semibold text-white">{mascotGuide.title}</div>
+              <p className="leading-relaxed text-zinc-300">{mascotGuide.explanation}</p>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[10px] font-mono text-[#C7D2FE]">
+                <span className="inline-flex items-center gap-1">
+                  <SparrowxCoinIcon className="size-3" size={12} lowPriority />
+                  <span>1 Coin = ₹1 INR (All Services)</span>
+                </span>
+                <a
+                  href={mascotGuide.docsHref}
+                  className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 underline underline-offset-2"
+                >
+                  <BookOpen className="size-3" aria-hidden="true" />
+                  <span>Docs</span>
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="relative mt-3 flex items-center justify-between rounded-xl border border-emerald-500/25 bg-black/40 px-3 py-2">
           <span className="text-[11px] text-zinc-400">Mobile / WhatsApp</span>
@@ -323,7 +374,7 @@ export function WhatsAppPlansToaster() {
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-slate-950 transition-all hover:bg-[#2ee573] shadow-[0_6px_20px_rgba(37,211,102,0.35)]"
             >
               <WhatsAppLogo className="size-[18px]" />
-              <span>Chat on WhatsApp</span>
+              <span>Chat on WhatsApp Now</span>
             </a>
             <a
               href={`tel:+${WHATSAPP_SUPPORT_DIGITS}`}

@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/NotConfiguredNotice";
 import { buildMasterHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import {
   SiAstro,
   SiNextdotjs,
@@ -2840,6 +2841,7 @@ export function SovereignDatabaseStudio({
             </nav>
 
             <div className="flex items-center gap-2.5">
+              <SparrowxWalletPill compact className="hidden sm:inline-flex" customerEmail={sessionUser?.email || ""} />
               {sessionUser ? (
                 <>
                   <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0A0D14] border border-white/15 text-zinc-200 font-mono text-[11px]">

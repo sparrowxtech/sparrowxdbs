@@ -27,6 +27,7 @@ import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-sup
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import {
   IntelXeonChipPinIcon,
   HardwarePinGridWatermark,
@@ -279,15 +280,16 @@ export function IntelXeonGoldPricingSection({
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-                      <span className="text-zinc-500">
-                        {billingCycle === "monthly"
-                          ? "SG & SYD same price"
-                          : `Billed ${primaryPrice.formattedTotal} / ${primaryPrice.cycleMonths}mo`}
+                      <span className="inline-flex items-center gap-1 text-[#C7D2FE]">
+                        <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+                        <span>{inrPrice.unitMonthly.toLocaleString("en-IN")} Coins/mo · 1 Coin = ₹1</span>
                       </span>
-                      {primaryPrice.discountPct > 0 && (
+                      {primaryPrice.discountPct > 0 ? (
                         <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                           Save {primaryPrice.discountPct}%
                         </span>
+                      ) : (
+                        <span className="text-zinc-500">SG &amp; SYD same price</span>
                       )}
                     </div>
                   </div>

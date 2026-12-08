@@ -44,6 +44,10 @@ import {
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
@@ -168,6 +172,11 @@ export function SparrowxDropEngine() {
     };
   }, []);
   const [vaultAuthMode, setVaultAuthMode] = useState<"signin" | "register">("signin");
+  const [dropCheckoutPlan, setDropCheckoutPlan] = useState<{
+    planId: string;
+    planName: string;
+    amountInr: number;
+  } | null>(null);
   const [authFullName, setAuthFullName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -846,6 +855,7 @@ export function SparrowxDropEngine() {
 
           {/* Right Vault Account Controls */}
           <div className="flex items-center gap-2.5 text-xs">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact customerEmail={vaultUser?.email || ""} />
             {isVaultAuthenticated && vaultUser ? (
               <>
                 <button
@@ -1996,13 +2006,21 @@ export function SparrowxDropEngine() {
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />Custom link expiry & download caps</li>
                 </ul>
               </div>
-              <a
-                href="mailto:files@sparrowx.net?subject=SparrowX%20Drop%20Pro%20Vault%20(500%20GB)"
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-500 hover:bg-purple-400 py-2.5 text-xs font-bold text-white transition-colors"
+              <button
+                type="button"
+                onClick={() =>
+                  setDropCheckoutPlan({
+                    planId: "drop-pro-vault",
+                    planName: "SparrowX Drop Pro Vault (500 GB)",
+                    amountInr: 199,
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-500 hover:bg-purple-400 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
               >
-                <span>Upgrade to Pro Vault</span>
+                <SparrowxCoinIcon className="size-3.5" />
+                <span>Upgrade (199 Coins / UPI)</span>
                 <ArrowRight className="size-3.5" />
-              </a>
+              </button>
             </div>
 
             <div className="rounded-xl border border-white/[0.08] bg-[#090B12] p-6 flex flex-col justify-between space-y-6">
@@ -2029,15 +2047,24 @@ export function SparrowxDropEngine() {
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />Dedicated AP-Southeast NVMe nodes</li>
                 </ul>
               </div>
-              <a
-                href="mailto:files@sparrowx.net?subject=SparrowX%20Drop%20Pro%20Max%20Vault%20(1%20TB)"
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] py-2.5 text-xs font-semibold text-white transition-colors"
+              <button
+                type="button"
+                onClick={() =>
+                  setDropCheckoutPlan({
+                    planId: "drop-pro-max",
+                    planName: "SparrowX Drop Pro Max (1 TB)",
+                    amountInr: 499,
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                <span>Upgrade to Pro Max</span>
+                <SparrowxCoinIcon className="size-3.5" />
+                <span>Upgrade (499 Coins / UPI)</span>
                 <ArrowRight className="size-3.5" />
-              </a>
+              </button>
             </div>
           </div>
+          <SparrowxMascotGuideCard serviceContext="drop" compact className="max-w-4xl mx-auto" />
           <PurchasePolicyNotice className="max-w-2xl mx-auto" />
         </div>
 
@@ -2065,6 +2092,15 @@ export function SparrowxDropEngine() {
       </section>
 
       <SparrowxFooter service="file" />
+      <UpiAutoPayModal
+        open={Boolean(dropCheckoutPlan)}
+        onClose={() => setDropCheckoutPlan(null)}
+        service="drop"
+        planId={dropCheckoutPlan?.planId || "drop-pro-vault"}
+        planName={dropCheckoutPlan?.planName || "SparrowX Drop Pro Vault"}
+        amountInr={dropCheckoutPlan?.amountInr || 199}
+        customerEmail={vaultUser?.email || ""}
+      />
     </div>
   );
 }

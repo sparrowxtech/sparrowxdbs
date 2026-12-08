@@ -9,6 +9,7 @@ import {
 import { resolveAutoCorrectedDocSlug } from "@/lib/route-autocorrect";
 import { buildProductHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 
 export const Route = createFileRoute("/docs/$service")({
   beforeLoad: ({ params }) => {
@@ -230,6 +231,10 @@ function ServiceDocsPage() {
                 {sec.code && <CodeBlock label={sec.code.label} snippet={sec.code.snippet} />}
               </section>
             ))}
+          </div>
+
+          <div className="pt-2">
+            <SparrowxMascotGuideCard serviceContext={doc.id} compact />
           </div>
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">

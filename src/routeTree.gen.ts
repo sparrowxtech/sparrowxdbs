@@ -70,6 +70,7 @@ import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/lat
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
 import { Route as ApiPayVerifyRouteImport } from './routes/api/pay/verify'
+import { Route as ApiPayWalletRouteImport } from './routes/api/pay/wallet'
 import { Route as ApiShieldCloudflareAutoconfigRouteImport } from './routes/api/shield/cloudflare-autoconfig'
 import { Route as ApiShieldDnsVerifyRouteImport } from './routes/api/shield/dns-verify'
 import { Route as ApiShieldEdgeVerifyRouteImport } from './routes/api/shield/edge-verify'
@@ -401,6 +402,11 @@ const ApiPayVerifyRoute = ApiPayVerifyRouteImport.update({
   path: '/api/pay/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPayWalletRoute = ApiPayWalletRouteImport.update({
+  id: '/api/pay/wallet',
+  path: '/api/pay/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShieldCloudflareAutoconfigRoute =
   ApiShieldCloudflareAutoconfigRouteImport.update({
     id: '/api/shield/cloudflare-autoconfig',
@@ -583,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
+  '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
@@ -669,6 +676,7 @@ export interface FileRoutesByTo {
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
+  '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
@@ -756,6 +764,7 @@ export interface FileRoutesById {
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
+  '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
@@ -844,6 +853,7 @@ export interface FileRouteTypes {
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
+    | '/api/pay/wallet'
     | '/api/shield/cloudflare-autoconfig'
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
@@ -930,6 +940,7 @@ export interface FileRouteTypes {
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
+    | '/api/pay/wallet'
     | '/api/shield/cloudflare-autoconfig'
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
@@ -1016,6 +1027,7 @@ export interface FileRouteTypes {
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
+    | '/api/pay/wallet'
     | '/api/shield/cloudflare-autoconfig'
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
@@ -1102,6 +1114,7 @@ export interface RootRouteChildren {
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
   ApiPayVerifyRoute: typeof ApiPayVerifyRoute
+  ApiPayWalletRoute: typeof ApiPayWalletRoute
   ApiShieldCloudflareAutoconfigRoute: typeof ApiShieldCloudflareAutoconfigRoute
   ApiShieldDnsVerifyRoute: typeof ApiShieldDnsVerifyRoute
   ApiShieldEdgeVerifyRoute: typeof ApiShieldEdgeVerifyRoute
@@ -1554,6 +1567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPayVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pay/wallet': {
+      id: '/api/pay/wallet'
+      path: '/api/pay/wallet'
+      fullPath: '/api/pay/wallet'
+      preLoaderRoute: typeof ApiPayWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shield/cloudflare-autoconfig': {
       id: '/api/shield/cloudflare-autoconfig'
       path: '/api/shield/cloudflare-autoconfig'
@@ -1812,6 +1832,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,
   ApiPayVerifyRoute: ApiPayVerifyRoute,
+  ApiPayWalletRoute: ApiPayWalletRoute,
   ApiShieldCloudflareAutoconfigRoute: ApiShieldCloudflareAutoconfigRoute,
   ApiShieldDnsVerifyRoute: ApiShieldDnsVerifyRoute,
   ApiShieldEdgeVerifyRoute: ApiShieldEdgeVerifyRoute,

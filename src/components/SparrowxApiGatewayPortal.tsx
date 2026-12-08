@@ -42,6 +42,8 @@ import { requestGlobalEmailVerification } from "@/components/EmailVerificationMo
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
 import { LOGIN_SERVICE_PROFILES } from "@/lib/login-service-profiles";
+import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
 const API_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -388,6 +390,9 @@ print(response.json())`;
                 height={28}
                 className="size-7 rounded object-contain shrink-0"
               />
+              <div className="ml-auto">
+                <SparrowxMascotAvatar size="sm" showOnlineDot />
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -449,6 +454,7 @@ print(response.json())`;
           </div>
 
           <div className="flex items-center gap-2 text-xs font-mono">
+            <SparrowxWalletPill compact customerEmail={sessionUser.email} />
             <a
               href={buildProductHref("db")}
               className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"

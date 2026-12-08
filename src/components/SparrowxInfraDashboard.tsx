@@ -46,6 +46,9 @@ import {
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
 
 type PanelSection =
   | "overview"
@@ -393,6 +396,8 @@ export function SparrowxInfraDashboard() {
               </span>
             )}
 
+            <SparrowxWalletPill compact customerEmail={ssoUser?.email || ""} />
+
             <button
               type="button"
               onClick={() => {
@@ -401,8 +406,8 @@ export function SparrowxInfraDashboard() {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-black transition-colors cursor-pointer"
             >
-              <QrCode className="size-3.5" aria-hidden="true" />
-              <span>UPI Top-Up / Pay</span>
+              <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+              <span>Coins / UPI Pay</span>
             </button>
 
             {ssoUser ? (
@@ -1339,16 +1344,20 @@ export function SparrowxInfraDashboard() {
                 </div>
               )}
 
-              {/* SECTION: UNIFIED UPI BILLING & WALLET */}
+              {/* SECTION: UNIFIED SPARROWX COINS, UPI & USDT BILLING */}
               {section === "billing" && (
                 <div className="space-y-5">
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
+                  <div className="rounded-xl border border-[#9EB2FF]/25 bg-gradient-to-br from-[#0A0E1B] via-[#0C1018] to-[#080B12] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#A5B4FC]">
+                        <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+                        <span>Universal SparrowX Coins · 1 Coin = ₹1 INR</span>
+                      </div>
                       <h2 className="text-base font-semibold text-white">
-                        Unified SparrowX UPI Auto-Confirmation Billing
+                        SparrowX Coins, UPI QR &amp; USDT Auto-Billing
                       </h2>
                       <p className="text-xs text-zinc-400 max-w-xl">
-                        Pay invoices or top up your SparrowX balance via dynamic UPI QR (GPay, PhonePe, Paytm). Servers renew or deploy automatically the moment your UPI transfer settles.
+                        Pay invoices or deploy new KVM servers using your central SparrowX Coins wallet (1 Coin = ₹1), 0%-fee UPI QR, or Binance USDT. Servers renew and boot automatically on confirmation.
                       </p>
                     </div>
                     <button
@@ -1357,20 +1366,31 @@ export function SparrowxInfraDashboard() {
                         setTopupAmount(activeServer?.monthlyPriceInr ?? 849);
                         setUpiModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-black cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#E0E7FF] via-[#C7D2FE] to-[#93C5FD] hover:from-white hover:to-[#BFDBFE] px-4 py-2.5 text-sm font-semibold text-[#05060A] cursor-pointer shrink-0"
                     >
-                      <QrCode className="size-4" aria-hidden="true" />
+                      <SparrowxCoinIcon className="size-4" size={16} lowPriority />
                       <span>
-                        Pay ₹{(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")} via UPI
+                        Pay {(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")} Coins / ₹{(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")}
                       </span>
                     </button>
                   </div>
 
+                  <SparrowxMascotGuideCard
+                    serviceContext="infra"
+                    compact
+                    title="Need help managing renewals or troubleshooting your VPS?"
+                    explanation="Use your SparrowX Coins wallet across Cloud Infra, Game Hosting, DB, Deploy, Shield, and AI. Run Diagnostics & Auto-Fix in the left sidebar or ping our support team on WhatsApp or Discord anytime."
+                    onTopUpCoins={() => {
+                      setTopupAmount(1500);
+                      setUpiModalOpen(true);
+                    }}
+                  />
+
                   <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-3">
-                    <h3 className="text-sm font-semibold text-white">Recent UPI orders</h3>
+                    <h3 className="text-sm font-semibold text-white">Recent Infra Orders (Coins · UPI · USDT)</h3>
                     {recentOrders.length === 0 ? (
                       <p className="text-xs text-zinc-400">
-                        No UPI transactions recorded in this session yet. Click the green UPI button above to test instant QR checkout &amp; auto-confirmation.
+                        No transactions recorded in this session yet. Click the Coins / UPI button above to top up or renew instantly.
                       </p>
                     ) : (
                       <div className="space-y-2">

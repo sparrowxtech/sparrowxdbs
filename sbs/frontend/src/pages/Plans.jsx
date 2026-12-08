@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Cpu, HardDrive, Package, Check, ArrowRight, Shield, ExternalLink } from 'lucide-react';
+import { Cpu, HardDrive, Package, Check, ArrowRight, Shield, ExternalLink, Coins } from 'lucide-react';
 
 const PLANS = [
   {
@@ -22,8 +22,8 @@ const PLANS = [
     billing_period: 'mo',
     specs: { ram_gb: 4, cpu_cores: 2, disk_gb: 50, scrub_tbps: '3.2 Tbps' },
     features: { backups: 3, databases: 3, protocols: 'FiveM, Minecraft, CS2, Rust, SA-MP Filters' },
-    targetUrl: 'https://gamesec.sparrowx.net',
-    ctaLabel: 'LAUNCH GAMESEC L4',
+    targetUrl: 'https://sparrowx.net/game',
+    ctaLabel: 'LAUNCH GAME L4',
   },
   {
     id: 'sparrow-elite',
@@ -111,6 +111,46 @@ export default function Plans() {
         </section>
       )}
 
+      <section
+        className="glass-panel"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '14px',
+          flexWrap: 'wrap',
+          padding: '14px 18px',
+          borderColor: 'rgba(245, 158, 11, 0.28)',
+          background: 'rgba(245, 158, 11, 0.06)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+          <img
+            src="/sparrowx-mascot.png"
+            alt="SparrowX Brand Mascot"
+            style={{ width: '44px', height: '44px', objectFit: 'contain', flexShrink: 0 }}
+          />
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#fff' }}>
+              SparrowX Engineer Support &amp; Unified Coins (1 Coin = ₹1 INR)
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+              Every NetSec, Cloud Infra, Game Server, Database, and Shield plan accepts unified SparrowX Coins alongside UPI &amp; USDT.
+            </div>
+          </div>
+        </div>
+        <a
+          href="https://sparrowx.net/#coins"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="secondary-button"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}
+        >
+          <Coins size={14} />
+          <span>Top Up Coins</span>
+        </a>
+      </section>
+
       <div className="plans-grid">
         {PLANS.map((plan) => (
           <article key={plan.id} className="glass-panel elevated-panel plan-card">
@@ -121,6 +161,19 @@ export default function Plans() {
               <span className="price-symbol">$</span>
               <span className="price-amount">{plan.price}</span>
               <span className="price-period">/{plan.billing_period}</span>
+            </div>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '0.72rem',
+                color: '#FDE68A',
+                marginBottom: '10px',
+              }}
+            >
+              <Coins size={12} />
+              <span>{(Math.round(plan.price * 85)).toLocaleString()} SparrowX Coins · 1 Coin = ₹1</span>
             </div>
 
             <div className="plan-specs">
