@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
+import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import type { ServerView } from "@/lib/portal-types";
 import type {
   GameAutoFixResult,
@@ -164,6 +165,16 @@ export function GameDiagnosticsPanel({
     }
   };
 
+  const rowiePose: RowiePose = fixingAction
+    ? "building"
+    : scanning
+      ? "analyzing"
+      : report
+        ? report.issues.length === 0
+          ? "victory"
+          : "error"
+        : "analyzing";
+
   return (
     <section
       id="game-diagnostics-panel"
@@ -172,17 +183,22 @@ export function GameDiagnosticsPanel({
     >
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-            <Sparkles className="size-3" aria-hidden="true" />
-            <span>SparrowX Game Auto-Heal · All 321+ Eggs</span>
+        <div className="flex items-start gap-4">
+          <div className="hidden sm:block shrink-0 -my-2">
+            <RowieMascot3D pose={rowiePose} size="md" />
           </div>
-          <h2 className="font-display text-xl font-bold text-foreground">
-            Diagnostics &amp; Master Auto-Fix
-          </h2>
-          <p className="text-xs text-muted-foreground max-w-2xl">
-            Detects why any game or app egg fails to start — missing JARs or dependencies, EULA, wrong Java version, port conflicts, OOM, full disk, or corrupt runtimes — and automatically imports missing upstream files &amp; repairs your server in one click.
-          </p>
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+              <Sparkles className="size-3" aria-hidden="true" />
+              <span>SparrowX Game Auto-Heal · All 321+ Eggs</span>
+            </div>
+            <h2 className="font-display text-xl font-bold text-foreground">
+              Diagnostics &amp; Master Auto-Fix
+            </h2>
+            <p className="text-xs text-muted-foreground max-w-2xl">
+              Detects why any game or app egg fails to start — missing JARs or dependencies, EULA, wrong Java version, port conflicts, OOM, full disk, or corrupt runtimes — and automatically imports missing upstream files &amp; repairs your server in one click.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

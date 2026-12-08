@@ -1,0 +1,95 @@
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ROWIE_POSE_META, RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
+import { RowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
+import {
+  detectRowieServiceContext,
+  getRowieQuickPrompts,
+  resolveRowieInstantReply,
+} from "@/lib/rowie-knowledge";
+
+describe("Rowie 3D Mascot & Support Assistant", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.pushState({}, "", "/");
+    vi.restoreAllMocks();
+  });
+
+  it("has all 9 sliced transparent WebP mascot sprites present in public/mascot", () => {
+    const poses = Object.keys(ROWIE_POSE_META) as RowiePose[];
+    expect(poses).toHaveLength(9);
+    for (const pose of poses) {
+      const rel = ROWIE_POSE_META[pose].src.replace(/^\//, "");
+      const abs = path.resolve(process.cwd(), "public", rel);
+      expect(fs.existsSync(abs), `Missing sprite: ${abs}`).toBe(true);
+      expect(fs.statSync(abs).size).toBeGreaterThan(5000);
+    }
+  });
+
+  it("renders RowieMascot3D transparently without opaque wrapper backgrounds", () => {
+    const { container } = render(<RowieMascot3D pose="building" size="lg" />);
+    const stage = container.querySelector('[data-rowie-pose="building"]');
+    expect(stage).not.toBeNull();
+    expect(stage?.className).toContain("bg-transparent");
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("/mascot/rowie-building.webp");
+  });
+
+  it("routes service contexts and picks matching Rowie action poses wisely", () => {
+    expect(detectRowieServiceContext("/game/dashboard", "sparrowx.net").id).toBe("game");
+    expect(detectRowieServiceContext("/infra/dashboard", "infra.sparrowx.net").id).toBe("infra");
+    expect(detectRowieServiceContext("/db", "db.sparrowx.net").id).toBe("db");
+    expect(detectRowieServiceContext("/deploy/new", "deploy.sparrowx.net").id).toBe("deploy");
+    expect(detectRowieServiceContext("/shield", "sec.sparrowx.net").id).toBe("shield");
+
+    expect(getRowieQuickPrompts("game").length).toBeGreaterThanOrEqual(3);
+    expect(resolveRowieInstantReply("My game server crashed on startup", "game").pose).toBe("building");
+    expect(resolveRowieInstantReply("My VPS RDP connection is refused", "infra").pose).toBe("analyzing");
+    expect(resolveRowieInstantReply("Deploy GitHub repo with SSL", "deploy").pose).toBe("deploy");
+    expect(resolveRowieInstantReply("My site is under active DDoS attack", "shield").pose).toBe("error");
+    expect(resolveRowieInstantReply("Singapore vs Sydney ping latency", "infra").pose).toBe("running");
+    expect(resolveRowieInstantReply("How do UPI and SparrowCoins billing work?", "master").pose).toBe("victory");
+  });
+
+  it("opens interactive Rowie Support Assistant, answers queries, and exposes live escalation channels", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            mode: "instant",
+            pose: "building",
+            answer: "Open Game Diagnostics and click Run Diagnostic Scan to auto-fix crashes.",
+            actions: [{ label: "Open Game Diagnostics", href: "/game/dashboard" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    render(<RowieSupportAssistant />);
+
+    const launcherBtn = screen.getByRole("button", { name: /Open Rowie Support Assistant/i });
+    fireEvent.click(launcherBtn);
+
+    expect(screen.getByRole("complementary", { name: /Rowie Support Assistant/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /WhatsApp/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Discord/i })).toBeDefined();
+
+    const input = screen.getByLabelText(/Ask Rowie a question/i);
+    fireEvent.change(input, { target: { value: "Minecraft crashed" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send message to Rowie/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/click Run Diagnostic Scan to auto-fix crashes/i)).toBeDefined();
+    });
+  });
+});

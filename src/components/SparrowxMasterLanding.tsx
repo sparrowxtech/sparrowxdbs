@@ -56,6 +56,8 @@ import {
 } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
+import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
+import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 
 interface SparrowxMasterLandingProps {
   onOpenLogin: () => void;
@@ -2338,23 +2340,37 @@ export function SparrowxMasterLanding({
                 <DotMatrixWash tone="amber" variant="radial" className="absolute inset-0 opacity-75" />
 
                 <div className="relative z-10 space-y-3">
-                  <div className="text-[11px] font-mono text-amber-300/80">
-                    founder@sparrowx.net · &lt; 4h SLA
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-mono text-amber-300/80">
+                        founder@sparrowx.net · &lt; 4h SLA
+                      </div>
+                      <h3 className="font-display text-2xl font-bold text-white tracking-tight mt-1">
+                        Community &amp; Support
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openRowieSupportAssistant()}
+                      aria-label="Ask Rowie Support Assistant"
+                      title="Chat with Rowie, our SparrowX Support Engineer"
+                      className="-my-3 -mr-2 shrink-0 cursor-pointer focus:outline-none"
+                    >
+                      <RowieMascot3D pose="greeting" size="md" />
+                    </button>
                   </div>
-                  <h3 className="font-display text-2xl font-bold text-white tracking-tight">
-                    Community &amp; Support
-                  </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Direct founder and engineering access—Discord Support Desk, India WhatsApp
-                    support, architecture reviews, custom bare-metal quotes, and rapid incident response.
+                    Meet <strong className="text-zinc-200">Rowie</strong> and our engineering team—24/7
+                    automated diagnostics help, Discord Support Desk, India WhatsApp support,
+                    architecture reviews, and rapid incident response.
                   </p>
                   <div className="rounded-lg border border-white/[0.08] bg-[#07080C]/80 p-3.5 space-y-1.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between text-zinc-300">
-                      <span>Engineering Desk</span>
+                      <span>Rowie &amp; Engineering Desk</span>
                       <span className="text-emerald-400">Online</span>
                     </div>
                     <div className="text-[10px] text-zinc-500">
-                      APAC · EU · US on-call coverage · zero ticket bots
+                      APAC · EU · US on-call coverage · instant auto-fix help
                     </div>
                   </div>
                 </div>

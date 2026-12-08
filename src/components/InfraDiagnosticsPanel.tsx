@@ -15,6 +15,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
+import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
 import type {
   InfraAutoFixResult,
@@ -122,21 +123,36 @@ export function InfraDiagnosticsPanel({
     }
   };
 
+  const rowiePose: RowiePose = fixingAction
+    ? "building"
+    : scanning
+      ? "analyzing"
+      : report
+        ? report.issues.length === 0
+          ? "victory"
+          : "error"
+        : "analyzing";
+
   return (
     <div className="space-y-5">
       {/* Header Card */}
       <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-            <Sparkles className="size-3" aria-hidden="true" />
-            <span>SparrowX Infra Auto-Heal · VPS · VDS · RDP</span>
+        <div className="flex items-start gap-4">
+          <div className="hidden sm:block shrink-0 -my-2">
+            <RowieMascot3D pose={rowiePose} size="md" />
           </div>
-          <h2 className="text-lg font-bold text-white">
-            Ultra-Smart Instance Diagnostics &amp; Auto-Fix
-          </h2>
-          <p className="text-xs text-zinc-400 max-w-2xl">
-            Probes live compute state, stuck locks, CPU/RAM/disk pressure, SSH ({server.sshPort || 22}), RDP (3389), DNS/network stack, and Guest Agent for <strong className="text-zinc-200">{server.name}</strong> ({server.ipv4}) — and auto-repairs failures in one click.
-          </p>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+              <Sparkles className="size-3" aria-hidden="true" />
+              <span>SparrowX Infra Auto-Heal · VPS · VDS · RDP</span>
+            </div>
+            <h2 className="text-lg font-bold text-white">
+              Ultra-Smart Instance Diagnostics &amp; Auto-Fix
+            </h2>
+            <p className="text-xs text-zinc-400 max-w-2xl">
+              Probes live compute state, stuck locks, CPU/RAM/disk pressure, SSH ({server.sshPort || 22}), RDP (3389), DNS/network stack, and Guest Agent for <strong className="text-zinc-200">{server.name}</strong> ({server.ipv4}) — and auto-repairs failures in one click.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">

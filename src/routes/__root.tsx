@@ -20,7 +20,8 @@ import {
 } from "../lib/route-autocorrect";
 import { GlobalEmailVerificationHost } from "../components/EmailVerificationModal";
 import { SparrowxAmbientLogoBackdrop } from "../components/SparrowxAmbientLogoBackdrop";
-import { WhatsAppPlansToaster } from "../components/WhatsAppPlansToaster";
+import { RowieMascot3D } from "../components/mascot/RowieMascot3D";
+import { RowieSupportAssistant } from "../components/mascot/RowieSupportAssistant";
 
 function NotFoundComponent() {
   const [targetPath, setTargetPath] = useState<string>("/");
@@ -51,6 +52,9 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center space-y-4">
+        <div className="mx-auto flex justify-center">
+          <RowieMascot3D pose="running" size="lg" priority />
+        </div>
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
           SparrowX Smart Route Recovery
         </p>
@@ -83,10 +87,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <div className="max-w-lg w-full text-center space-y-4">
-        <div className="inline-flex size-12 items-center justify-center rounded-xl bg-destructive/10 border border-destructive/20 text-destructive mb-2">
-          <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
+        <div className="mx-auto flex justify-center">
+          <RowieMascot3D pose="error" size="lg" priority />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Platform Service Initializing
@@ -437,7 +439,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <GlobalEmailVerificationHost />
-      <WhatsAppPlansToaster />
+      <RowieSupportAssistant />
     </QueryClientProvider>
   );
 }

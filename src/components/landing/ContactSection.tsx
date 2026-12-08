@@ -16,6 +16,8 @@ import {
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
+import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
+import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type FieldErrors = Partial<Record<"name" | "email" | "topic" | "message", string>>;
@@ -132,18 +134,33 @@ export function ContactSection() {
       className="border-t border-white/15 bg-[#05060A] px-4 sm:px-6 py-16 scroll-mt-24"
     >
       <div className="max-w-7xl mx-auto space-y-10">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-300">
-            <Mail className="size-3.5 text-white" aria-hidden="true" />
-            <span>DIRECT FOUNDER ACCESS</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-300">
+              <Mail className="size-3.5 text-white" aria-hidden="true" />
+              <span>DIRECT FOUNDER ACCESS &amp; ROWIE SUPPORT</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans">
+              Talk directly with our engineering team.
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+              Custom PostgreSQL clusters, dedicated Shield IP blocks, or an architecture question:
+              send it here, ask Rowie for instant guidance, or message our engineers personally.
+            </p>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans">
-            Talk directly with our engineering team.
-          </h2>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Custom PostgreSQL clusters, dedicated Shield IP blocks, or an architecture question:
-            send it here and an engineer replies personally.
-          </p>
+          <button
+            type="button"
+            onClick={() => openRowieSupportAssistant()}
+            className="inline-flex items-center gap-3 rounded-2xl border border-amber-400/25 bg-[#090B10]/90 hover:border-amber-300/45 px-4 py-2.5 text-left transition-colors cursor-pointer shrink-0 self-start"
+          >
+            <div className="-my-2">
+              <RowieMascot3D pose="hero" size="sm" floating={false} />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Chat with Rowie</div>
+              <div className="text-[10px] font-mono text-amber-300">Instant Auto-Fix &amp; Plan Help →</div>
+            </div>
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

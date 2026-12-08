@@ -74,6 +74,7 @@ import { Route as ApiShieldCloudflareAutoconfigRouteImport } from './routes/api/
 import { Route as ApiShieldDnsVerifyRouteImport } from './routes/api/shield/dns-verify'
 import { Route as ApiShieldEdgeVerifyRouteImport } from './routes/api/shield/edge-verify'
 import { Route as ApiShieldTelemetryRouteImport } from './routes/api/shield/telemetry'
+import { Route as ApiSupportRowieRouteImport } from './routes/api/support/rowie'
 import { Route as ApiSystemBackboneRouteImport } from './routes/api/system/backbone'
 import { Route as ApiSystemConfigStatusRouteImport } from './routes/api/system/config-status'
 import { Route as ApiTelemetryDiscordRouteImport } from './routes/api/telemetry/discord'
@@ -421,6 +422,11 @@ const ApiShieldTelemetryRoute = ApiShieldTelemetryRouteImport.update({
   path: '/api/shield/telemetry',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSupportRowieRoute = ApiSupportRowieRouteImport.update({
+  id: '/api/support/rowie',
+  path: '/api/support/rowie',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSystemBackboneRoute = ApiSystemBackboneRouteImport.update({
   id: '/api/system/backbone',
   path: '/api/system/backbone',
@@ -581,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -666,6 +673,7 @@ export interface FileRoutesByTo {
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -752,6 +760,7 @@ export interface FileRoutesById {
   '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
   '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
   '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -839,6 +848,7 @@ export interface FileRouteTypes {
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
+    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -924,6 +934,7 @@ export interface FileRouteTypes {
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
+    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -1009,6 +1020,7 @@ export interface FileRouteTypes {
     | '/api/shield/dns-verify'
     | '/api/shield/edge-verify'
     | '/api/shield/telemetry'
+    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -1094,6 +1106,7 @@ export interface RootRouteChildren {
   ApiShieldDnsVerifyRoute: typeof ApiShieldDnsVerifyRoute
   ApiShieldEdgeVerifyRoute: typeof ApiShieldEdgeVerifyRoute
   ApiShieldTelemetryRoute: typeof ApiShieldTelemetryRoute
+  ApiSupportRowieRoute: typeof ApiSupportRowieRoute
   ApiSystemBackboneRoute: typeof ApiSystemBackboneRoute
   ApiSystemConfigStatusRoute: typeof ApiSystemConfigStatusRoute
   ApiTelemetryDiscordRoute: typeof ApiTelemetryDiscordRoute
@@ -1569,6 +1582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShieldTelemetryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/support/rowie': {
+      id: '/api/support/rowie'
+      path: '/api/support/rowie'
+      fullPath: '/api/support/rowie'
+      preLoaderRoute: typeof ApiSupportRowieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/system/backbone': {
       id: '/api/system/backbone'
       path: '/api/system/backbone'
@@ -1796,6 +1816,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShieldDnsVerifyRoute: ApiShieldDnsVerifyRoute,
   ApiShieldEdgeVerifyRoute: ApiShieldEdgeVerifyRoute,
   ApiShieldTelemetryRoute: ApiShieldTelemetryRoute,
+  ApiSupportRowieRoute: ApiSupportRowieRoute,
   ApiSystemBackboneRoute: ApiSystemBackboneRoute,
   ApiSystemConfigStatusRoute: ApiSystemConfigStatusRoute,
   ApiTelemetryDiscordRoute: ApiTelemetryDiscordRoute,
