@@ -21,8 +21,12 @@ FORCE_DB_INSTALL="false"
 DELEGATE_FIX="false"
 XDP_SETUP_MODE="auto"
 FORCE_REBUILD="false"
+VAULT_PASS_ARG=""
+SKIP_VAULT="false"
+ORIG_ARGS=("$@")
 
-for arg in "$@"; do
+while [ "$#" -gt 0 ]; do
+  arg="$1"
   case "${arg}" in
     --auto|-y|--yes) AUTO_MODE="true" ;;
     --reinstall-db|--force-db) FORCE_DB_INSTALL="true" ;;
@@ -30,6 +34,14 @@ for arg in "$@"; do
     --ddos|--xdp) XDP_SETUP_MODE="auto" ;;
     --no-xdp) XDP_SETUP_MODE="off" ;;
     --rebuild) FORCE_REBUILD="true" ;;
+    --vault-pass)
+      shift || true
+      VAULT_PASS_ARG="${1:-}"
+      ;;
+    --vault-pass=*)
+      VAULT_PASS_ARG="${arg#--vault-pass=}"
+      ;;
+    --skip-vault) SKIP_VAULT="true" ;;
     --help|-h)
       cat <<'HELP'
 SparrowX A-to-Z Full-Stack Updater & Auto-Healer (update.sh)
@@ -38,17 +50,20 @@ Usage:
   ./update.sh [options]
 
 Options:
-  --auto, -y        Non-interactive mode (used by systemd auto-updater)
-  --reinstall-db    Force re-sync of Local OVH PostgreSQL & per-user folders
-  --ddos, --xdp     Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
-  --no-xdp          Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
-  --rebuild         Force fresh app container image + host Vite/Nitro build
-  --fix, --doctor   Run deep 12-stage recovery engine (./fix.sh) immediately
-  --help, -h        Show this help screen
+  --auto, -y            Non-interactive mode (used by systemd auto-updater)
+  --reinstall-db        Force re-sync of Local OVH PostgreSQL & per-user folders
+  --ddos, --xdp         Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
+  --no-xdp              Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
+  --rebuild             Force fresh app container image + host Vite/Nitro build
+  --vault-pass <pass>   Unlock deploy/secrets.vault.enc & cache key in /etc/sparrowx/vault.key
+  --skip-vault          Skip automatic decryption of deploy/secrets.vault.enc
+  --fix, --doctor       Run deep 12-stage recovery engine (./fix.sh) immediately
+  --help, -h            Show this help screen
 HELP
       exit 0
       ;;
   esac
+  shift || true
 done
 
 SCRIPT_SOURCE="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
@@ -67,7 +82,7 @@ fi
 cd "${INSTALL_DIR}" || exit 1
 
 if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
-  exec sudo -E bash "$0" "$@"
+  exec sudo -E bash "$0" "${ORIG_ARGS[@]}"
 fi
 
 # Prevent overlapping update.sh / fix.sh / 5-min systemd auto-updater runs racing on Docker Compose
@@ -87,7 +102,7 @@ if [ "${SPARROWX_DEPLOY_LOCK_HELD:-0}" != "1" ] && command -v flock >/dev/null 2
 fi
 
 if [ "${DELEGATE_FIX}" = "true" ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
-  exec bash "${INSTALL_DIR}/fix.sh" "$@"
+  exec bash "${INSTALL_DIR}/fix.sh" "${ORIG_ARGS[@]}"
 fi
 
 # ------------------------------------------------------------------------------
@@ -1737,6 +1752,12 @@ if [ -d "/usr/local/bin" ]; then
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
   [ -f "${INSTALL_DIR}/mirror.sh" ] && ln -sf "${INSTALL_DIR}/mirror.sh" /usr/local/bin/sparrowx-mirror 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
+  [ -f "${INSTALL_DIR}/deploy/secrets-vault.sh" ] && chmod +x "${INSTALL_DIR}/deploy/secrets-vault.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/secrets-vault.sh" /usr/local/bin/sparrowx-vault 2>/dev/null || true
+  if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
+    chmod 755 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" /usr/local/bin/sparrowx-manager 2>/dev/null || true
+  fi
   [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ] && chmod +x "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" /usr/local/bin/sparrowx-eggs 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
@@ -1758,6 +1779,11 @@ fi
 mkdir -p "${INSTALL_DIR}/data/storage" "${INSTALL_DIR}/backups" 2>/dev/null || true
 chmod 755 "${INSTALL_DIR}/data" "${INSTALL_DIR}/data/storage" 2>/dev/null || true
 
+mkdir -p /etc/sparrowx 2>/dev/null || true
+chmod 700 /etc/sparrowx 2>/dev/null || true
+[ -f "/etc/sparrowx/app.env" ] || (umask 077; : > /etc/sparrowx/app.env)
+chmod 600 /etc/sparrowx/app.env 2>/dev/null || true
+
 if [ -f "${INSTALL_DIR}/.env" ]; then
   # shellcheck disable=SC1090
   source "${INSTALL_DIR}/.env" 2>/dev/null || true
@@ -1766,13 +1792,16 @@ if [ -f "/etc/sparrowx/app.env" ]; then
   # shellcheck disable=SC1091
   # Load /etc/sparrowx/app.env LAST so operator production secrets (GitHub/Google OAuth, Proxmox, AI, SMTP)
   # always override any blank template keys in ${INSTALL_DIR}/.env
+  set -a
   source "/etc/sparrowx/app.env" 2>/dev/null || true
+  [ -f "/etc/sparrowx/cf.env" ] && source "/etc/sparrowx/cf.env" 2>/dev/null || true
+  set +a
 fi
 
 # Self-heal sparrowx-noc-alerts.service (uses explicit /usr/bin/python3 to prevent status=203/EXEC forever)
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ] && [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
   _NOC_PY3="$(command -v python3 || echo /usr/bin/python3)"
-  if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
+  if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -n "${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
     cat > /etc/systemd/system/sparrowx-noc-alerts.service <<EOF_NOCSVC
 [Unit]
 Description=SparrowX Master NOC 24/7 Discord Alerting Daemon
@@ -2024,11 +2053,25 @@ if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
     if [ "${BEFORE_HASH}" != "${AFTER_HASH}" ] && [ "${SPARROWX_REEXEC:-0}" != "1" ]; then
       export SPARROWX_REEXEC=1
       log_info "Updater updated itself — re-launching new update.sh seamlessly..."
-      exec bash "${INSTALL_DIR}/update.sh" "$@"
+      exec bash "${INSTALL_DIR}/update.sh" "${ORIG_ARGS[@]}"
     fi
   else
     log_err "GitHub sync hit a transient network issue — continuing with local files + self-healing"
   fi
+fi
+
+# Refresh shared ops lib & auto-unlock encrypted GitHub secrets vault (deploy/secrets.vault.enc)
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
+  SPARROWX_OPS_LIB_LOADED=0
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh"
+fi
+if declare -F sync_sparrowx_secrets_vault >/dev/null 2>&1; then
+  sync_sparrowx_secrets_vault || true
+fi
+if [ -f "${INSTALL_DIR}/deploy/secrets-vault.sh" ] && [ -d "/usr/local/bin" ]; then
+  chmod +x "${INSTALL_DIR}/deploy/secrets-vault.sh" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/deploy/secrets-vault.sh" /usr/local/bin/sparrowx-vault 2>/dev/null || true
 fi
 
 # ==============================================================================
@@ -2937,7 +2980,7 @@ EOF
   fi
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl enable --now sparrowx-autoupdate.timer >/dev/null 2>&1 || true
-  log_ok "Auto-upgrade timer active; CLIs linked (sparrowx-update, sparrowx-fix, sparrowx-db, sparrowx-backup)"
+  log_ok "Auto-upgrade timer active; CLIs linked (sparrowx-update, sparrowx-vault, sparrowx-fix, sparrowx-db, sparrowx-backup)"
 fi
 
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
@@ -2946,6 +2989,13 @@ if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
   run_live_step "Binding 5-second Continuous Infra Backup Agent (sparrowx-backup-agent.service)" \
     bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" install-daemon || \
     log_warn "Backup agent daemon refresh reported a non-fatal warning"
+fi
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ] && [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+  chmod 755 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" /usr/local/bin/sparrowx-manager 2>/dev/null || true
+  run_live_step "Binding Autonomous AI Ops Manager daemon (sparrowx-ai-manager.service)" \
+    python3 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" install-daemon --interval 60 || \
+    log_warn "AI Ops Manager daemon refresh reported a non-fatal warning"
 fi
 
 # ==============================================================================
@@ -3074,8 +3124,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
     log_info "PostgreSQL & PostgREST running cleanly — rebuilding ${APP_SERVICE} container..."
+    UP_FLAGS=("up" "-d" "--no-build" "--remove-orphans")
+    [ "${SPARROWX_VAULT_UPDATED:-no}" = "yes" ] && UP_FLAGS+=("--force-recreate")
     if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Starting updated Docker container fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+      if ! run_live_step "Starting updated Docker container fleet" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
         log_warn "Compose recreate hit stale container conflict — clearing stale containers & retrying without rebuilding"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker rm -f sparrowx-app sparrowx-phpmyadmin sparrowx-smtp sparrowx-traefik sparrowx-nginx >/dev/null 2>&1 || true

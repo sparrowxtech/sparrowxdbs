@@ -23,6 +23,8 @@ INSTALL_PTERO="ask"
 INTERACTIVE_PTERO="false"
 XDP_SETUP_MODE="auto"
 FORCE_REBUILD="false"
+VAULT_PASS_ARG=""
+SKIP_VAULT="false"
 RESTORE_FROM_ARG="${SPARROWX_RESTORE_FILE:-}"
 MIGRATION_ARCHIVE_ORIGIN=""
 MIGRATION_ARCHIVE_STAGED=""
@@ -38,6 +40,14 @@ while [ "$#" -gt 0 ]; do
     --ddos|--xdp) XDP_SETUP_MODE="auto" ;;
     --no-xdp) XDP_SETUP_MODE="off" ;;
     --rebuild) FORCE_REBUILD="true" ;;
+    --vault-pass)
+      shift || true
+      VAULT_PASS_ARG="${1:-}"
+      ;;
+    --vault-pass=*)
+      VAULT_PASS_ARG="${arg#--vault-pass=}"
+      ;;
+    --skip-vault) SKIP_VAULT="true" ;;
     --restore-from)
       shift || true
       RESTORE_FROM_ARG="${1:-}"
@@ -59,6 +69,8 @@ Options:
   --ddos, --xdp           Ensure L3/L4 XDP/eBPF DDoS kernel protection is compiled & attached
   --no-xdp                Skip XDP/eBPF attach (still applies sysctl, UFW & Fail2Ban)
   --rebuild               Force container image rebuild even if stack already passes ping audit
+  --vault-pass <pass>     Unlock deploy/secrets.vault.enc & cache key in /etc/sparrowx/vault.key
+  --skip-vault            Skip automatic decryption of deploy/secrets.vault.enc
   --restore-from <file>   Explicitly restore users, DBs, files & secrets from a backup .tar.gz
   --auto, -y              Non-interactive mode (accept saved .env / smart defaults)
   --help, -h              Show this help screen
@@ -2314,10 +2326,10 @@ ensure_swap_memory
 
 if command -v apt-get >/dev/null 2>&1; then
   log_info "Verifying core system, firewall, SSL, cron & diagnostic packages..."
-  retry_pkg_install ca-certificates curl gnupg git openssl ufw cron lsb-release dnsutils lsof iproute2 net-tools psmisc certbot fail2ban
+  retry_pkg_install ca-certificates curl gnupg git openssl python3 ufw cron lsb-release dnsutils lsof iproute2 net-tools psmisc certbot fail2ban
   systemctl enable --now cron >/dev/null 2>&1 || true
 else
-  retry_pkg_install ca-certificates curl git openssl firewalld bind-utils lsof iproute net-tools psmisc certbot cronie
+  retry_pkg_install ca-certificates curl git openssl python3 firewalld bind-utils lsof iproute net-tools psmisc certbot cronie
   systemctl enable --now crond >/dev/null 2>&1 || true
 fi
 log_ok "System prerequisites verified."
@@ -2419,6 +2431,14 @@ if [ -f "${INSTALL_DIR}/.env" ]; then
 elif [ -f "./.env" ]; then
   # shellcheck disable=SC1091
   source "./.env" 2>/dev/null || true
+fi
+if [ -f "/etc/sparrowx/app.env" ]; then
+  # shellcheck disable=SC1091
+  source "/etc/sparrowx/app.env" 2>/dev/null || true
+fi
+if [ -f "/etc/sparrowx/cf.env" ]; then
+  # shellcheck disable=SC1091
+  source "/etc/sparrowx/cf.env" 2>/dev/null || true
 fi
 
 PTERO_PORT="${PTERO_PORT:-8090}"
@@ -2589,6 +2609,15 @@ if [ -n "${MIGRATION_ARCHIVE_STAGED:-}" ] && [ -f "${MIGRATION_ARCHIVE_STAGED}" 
   [ -f "${INSTALL_DIR}/.env" ] && source "${INSTALL_DIR}/.env" 2>/dev/null || true
   SPARROWX_PUBLIC_IP="${_NEW_VPS_IP}"
   export SPARROWX_PUBLIC_IP
+fi
+
+# Unlock encrypted GitHub secrets vault (deploy/secrets.vault.enc -> /etc/sparrowx/app.env & cf.env) BEFORE DNS & Docker!
+mkdir -p /etc/sparrowx 2>/dev/null || true
+chmod 700 /etc/sparrowx 2>/dev/null || true
+[ -f "/etc/sparrowx/app.env" ] || (umask 077; : > /etc/sparrowx/app.env)
+chmod 600 /etc/sparrowx/app.env 2>/dev/null || true
+if declare -F sync_sparrowx_secrets_vault >/dev/null 2>&1; then
+  sync_sparrowx_secrets_vault || true
 fi
 
 # Prompt for Cloudflare API token (if not saved/restored) & auto-sync all DNS records BEFORE SSL issuance!
@@ -2929,6 +2958,14 @@ ensure_env_key "PGRST_HOST_PORT" "${PGRST_HOST_PORT}"
 ensure_env_key "PG_HOST_PORT" "${PG_HOST_PORT}"
 ensure_env_key "PG_POOL_PORT" "${PG_POOL_PORT}"
 chmod 600 "${INSTALL_DIR}/.env"
+if [ -f "/etc/sparrowx/app.env" ]; then
+  chmod 600 /etc/sparrowx/app.env 2>/dev/null || true
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/sparrowx/app.env 2>/dev/null || true
+  [ -f "/etc/sparrowx/cf.env" ] && source /etc/sparrowx/cf.env 2>/dev/null || true
+  set +a
+fi
 
 export POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB SPARROWX_JWT_SECRET SPARROWX_MASTER_SSO_SECRET SPARROWX_REDIS_SECRET \
   DOMAIN_ROOT SPARROWX_DOMAIN DOMAIN_STUDIO SPARROWX_STUDIO_DOMAIN DOMAIN_SEC DOMAIN_FILE \
@@ -2977,9 +3014,9 @@ STACK_STARTED="no"
 
 if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
   if [ "${SPARROWX_ALREADY_HEALTHY}" = "yes" ] && [ "${FORCE_REBUILD}" != "true" ]; then
-    # Reconcile edge proxy (and sparrowx if new PTERO API keys were just provisioned into .env)
-    if [ -n "${PTERO_CLIENT_API_KEY:-}" ] && ! docker exec sparrowx-app env 2>/dev/null | grep -q '^PTERO_CLIENT_API_KEY=.\+'; then
-      compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build sparrowx >/dev/null 2>&1 || true
+    # Reconcile edge proxy (and sparrowx if new PTERO API keys or vault secrets were just applied)
+    if [ "${SPARROWX_VAULT_UPDATED:-no}" = "yes" ] || { [ -n "${PTERO_CLIENT_API_KEY:-}" ] && ! docker exec sparrowx-app env 2>/dev/null | grep -q '^PTERO_CLIENT_API_KEY=.\+'; }; then
+      compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build --force-recreate sparrowx >/dev/null 2>&1 || true
     fi
     compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --force-recreate nginx >/dev/null 2>&1 || \
       docker start sparrowx-nginx >/dev/null 2>&1 || true
@@ -3202,6 +3239,17 @@ ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || tru
 [ -f "${INSTALL_DIR}/verification.sh" ] && ln -sf "${INSTALL_DIR}/verification.sh" /usr/local/bin/sparrowx-verify 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/deploy/watchdog.sh" /usr/local/bin/sparrowx-heal 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
+[ -f "${INSTALL_DIR}/deploy/secrets-vault.sh" ] && chmod +x "${INSTALL_DIR}/deploy/secrets-vault.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/secrets-vault.sh" /usr/local/bin/sparrowx-vault 2>/dev/null || true
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ]; then
+  sed -i 's/\r$//' "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
+  chmod 755 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" /usr/local/bin/sparrowx-manager 2>/dev/null || true
+  if [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    run_live_step "Binding Autonomous AI Ops Manager daemon (sparrowx-ai-manager.service)" \
+      python3 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" install-daemon --interval 60 || \
+      log_warn "AI Ops Manager daemon setup reported a non-fatal warning"
+  fi
+fi
 [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
@@ -3218,7 +3266,7 @@ if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
   ln -sf "${INSTALL_DIR}/deploy/sparrowx-noc.py" /usr/local/bin/sparrowx-master 2>/dev/null || true
   if [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
     _NOC_PY3="$(command -v python3 || echo /usr/bin/python3)"
-    if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
+    if [ -x "${_NOC_PY3}" ] && { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -n "${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-}" ] || [ -f "/etc/systemd/system/sparrowx-noc-alerts.service" ]; }; then
       cat > /etc/systemd/system/sparrowx-noc-alerts.service <<EOF_NOCSVC
 [Unit]
 Description=SparrowX Master NOC 24/7 Discord Alerting Daemon

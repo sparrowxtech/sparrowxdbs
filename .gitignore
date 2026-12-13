@@ -39,6 +39,10 @@ backups/
 *.tar.gz
 *.tar.zst
 *.enc
+!/deploy/secrets.vault.enc
+vault.key
+*.vault.key
 .env
+.env.local
 __pycache__/
 *.pyc

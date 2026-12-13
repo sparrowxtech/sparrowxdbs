@@ -29,6 +29,8 @@ SPARROWX_OPS_LIB_LOADED=1
 : "${C_ORANGE:=\033[38;5;208m}"
 
 CF_DNS_SYNC_SUMMARY="${CF_DNS_SYNC_SUMMARY:-Not run yet}"
+SECRETS_VAULT_SUMMARY="${SECRETS_VAULT_SUMMARY:-Not configured}"
+SPARROWX_VAULT_UPDATED="${SPARROWX_VAULT_UPDATED:-no}"
 DETECTED_IP_SOURCE="${DETECTED_IP_SOURCE:-unknown}"
 
 # ==============================================================================
@@ -250,6 +252,93 @@ detect_public_ipv4_smart() {
     SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP:-${cand}}"
   fi
   export SPARROWX_PUBLIC_IP DETECTED_IP DETECTED_PUBLIC_IP DETECTED_IP_SOURCE
+}
+
+# ==============================================================================
+# 2B. ENCRYPTED GITHUB SECRETS VAULT AUTO-UNLOCK & SYNC
+# ==============================================================================
+sync_sparrowx_secrets_vault() {
+  local install_dir="${INSTALL_DIR:-/opt/sparrowxdbs}"
+  local vault_cli="${install_dir}/deploy/secrets-vault.sh"
+  local vault_file="${install_dir}/deploy/secrets.vault.enc"
+
+  if [ "${SKIP_VAULT:-false}" = "true" ]; then
+    SECRETS_VAULT_SUMMARY="Skipped (--skip-vault)"
+    export SECRETS_VAULT_SUMMARY
+    return 0
+  fi
+
+  if [ ! -f "${vault_cli}" ] || [ ! -s "${vault_file}" ]; then
+    SECRETS_VAULT_SUMMARY="No encrypted vault file (run sparrowx-vault encrypt)"
+    export SECRETS_VAULT_SUMMARY
+    return 0
+  fi
+
+  mkdir -p /etc/sparrowx 2>/dev/null || true
+  chmod 700 /etc/sparrowx 2>/dev/null || true
+  chmod +x "${vault_cli}" 2>/dev/null || true
+
+  local args=("decrypt" "--vault" "${vault_file}" "--target" "/etc/sparrowx/app.env")
+  if [ -n "${VAULT_PASS_ARG:-}" ]; then
+    args+=("--pass" "${VAULT_PASS_ARG}")
+  fi
+  if [ "${AUTO_MODE:-false}" = "true" ]; then
+    args+=("--no-prompt")
+  fi
+
+  local out="" rc=0
+  if [ -z "${VAULT_PASS_ARG:-}" ] && [ -z "${SPARROWX_VAULT_PASS:-}" ] && [ ! -s "/etc/sparrowx/vault.key" ] && _spx_can_prompt_tty; then
+    echo ""
+    echo -e "  ${C_CYAN}┌────────────────────────────────────────────────────────────────────┐${C_RESET}"
+    echo -e "  ${C_CYAN}│${C_RESET} ${C_BOLD}${C_WHITE}SPARROWX ENCRYPTED GITHUB SECRETS VAULT (deploy/secrets.vault.enc)${C_RESET}"
+    echo -e "  ${C_CYAN}│${C_RESET} ${C_DIM}Enter your Vault Passphrase ONCE to auto-restore GitHub/Google OAuth,${C_RESET}"
+    echo -e "  ${C_CYAN}│${C_RESET} ${C_DIM}Cloudflare DNS, Proxmox VE, AI/Gemini, Discord NOC, UPI & SMTP keys.${C_RESET}"
+    echo -e "  ${C_CYAN}│${C_RESET} ${C_DIM}Passphrase is cached root-only at /etc/sparrowx/vault.key (chmod 600).${C_RESET}"
+    echo -e "  ${C_CYAN}└────────────────────────────────────────────────────────────────────┘${C_RESET}"
+  fi
+
+  local attempt=1
+  while [ "${attempt}" -le 2 ]; do
+    out="$(INSTALL_DIR="${install_dir}" bash "${vault_cli}" "${args[@]}" 2>&1)"
+    rc=$?
+    if [ "${rc}" -eq 0 ]; then
+      echo "${out}"
+      if echo "${out}" | grep -q "(CHANGED;"; then
+        SPARROWX_VAULT_UPDATED="yes"
+      fi
+      local key_cnt
+      key_cnt="$(echo "${out}" | sed -nE 's/.*Unlocked ([0-9]+) secret.*/\1/p' | tail -n1)"
+      SECRETS_VAULT_SUMMARY="UNLOCKED & SYNCED (${key_cnt:-all} keys -> /etc/sparrowx/app.env)"
+      # Export decrypted secrets into the active shell immediately
+      set -a
+      # shellcheck disable=SC1091
+      [ -f "/etc/sparrowx/app.env" ] && source "/etc/sparrowx/app.env" 2>/dev/null || true
+      # shellcheck disable=SC1091
+      [ -f "/etc/sparrowx/cf.env" ] && source "/etc/sparrowx/cf.env" 2>/dev/null || true
+      set +a
+      export SECRETS_VAULT_SUMMARY SPARROWX_VAULT_UPDATED
+      return 0
+    elif [ "${rc}" -eq 3 ]; then
+      # Skipped / no passphrase in non-interactive mode
+      echo "${out}"
+      SECRETS_VAULT_SUMMARY="LOCKED (run sparrowx-vault decrypt once to cache /etc/sparrowx/vault.key)"
+      export SECRETS_VAULT_SUMMARY
+      return 0
+    elif [ "${rc}" -eq 4 ] && [ "${attempt}" -eq 1 ] && [ -z "${VAULT_PASS_ARG:-}" ] && _spx_can_prompt_tty; then
+      echo "${out}"
+      # If stale host key failed, remove it before interactive retry
+      if [ -s "/etc/sparrowx/vault.key" ]; then
+        rm -f "/etc/sparrowx/vault.key" 2>/dev/null || true
+      fi
+      attempt=$((attempt + 1))
+      continue
+    else
+      echo "${out}"
+      SECRETS_VAULT_SUMMARY="WARN (unlock failed; run sparrowx-vault decrypt)"
+      export SECRETS_VAULT_SUMMARY
+      return 0
+    fi
+  done
 }
 
 # ==============================================================================
@@ -563,7 +652,7 @@ print_sparrowx_full_summary() {
   fi
 
   # Check optional integrations status
-  local st_cf st_google st_github st_pve st_upi st_discord
+  local st_cf st_google st_github st_pve st_upi st_discord st_ai
   if [ -s "/etc/sparrowx/cf.env" ] && grep -qE '^CF_DNS_API_TOKEN=.+' /etc/sparrowx/cf.env 2>/dev/null; then
     st_cf="CONFIGURED (/etc/sparrowx/cf.env)"
   elif [ -n "${CF_DNS_API_TOKEN:-}" ]; then
@@ -576,10 +665,18 @@ print_sparrowx_full_summary() {
   st_pve="$( { [ -n "${PROXMOX_API_URL:-}" ] || [ -n "${PVE_API_URL:-}" ]; } && echo "CONFIGURED" || echo "NOT CONFIGURED (optional — Proxmox KVM VMs)" )"
   st_upi="$( [ -n "${SPARROWX_UPI_BRIDGE_SECRET:-}" ] && echo "CONFIGURED" || echo "NOT CONFIGURED (optional — UPI auto-verify)" )"
   st_discord="$( { [ -n "${SPARROWX_DISCORD_WEBHOOK_URL:-}" ] || [ -n "${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-}" ]; } && echo "CONFIGURED" || echo "NOT CONFIGURED (optional — NOC alerts)" )"
+  st_ai="$( { [ -n "${SPARROWX_AI_KEY:-}" ] || [ -n "${GEMINI_API_KEY:-}" ]; } && echo "CONFIGURED" || echo "NOT CONFIGURED (optional — AI Carbon)" )"
 
   local has_ptero="no"
   if [ -d "/var/www/pterodactyl" ] && [ -f "/var/www/pterodactyl/artisan" ]; then
     has_ptero="yes"
+  fi
+
+  local ai_mgr_svc="NOT INSTALLED"
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet sparrowx-ai-manager.service 2>/dev/null; then
+    ai_mgr_svc="ACTIVE (autonomous 60s regulator)"
+  elif command -v systemctl >/dev/null 2>&1 && systemctl is-enabled --quiet sparrowx-ai-manager.service 2>/dev/null; then
+    ai_mgr_svc="ENABLED (starting)"
   fi
 
   local bak_svc="NOT INSTALLED" bak_arc="${install_dir}/infra-backup/sparrowx-infra-latest.tar.gz" bak_sz="pending"
@@ -697,9 +794,12 @@ print_sparrowx_full_summary() {
   fi
   echo -e "${C_GREEN}╠════════════════════════════════════════════════════════════════════════════╣${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}INTEGRATIONS & OPTIONAL FEATURES STATUS:${C_RESET}"
+  printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Encrypted Vault" "${SECRETS_VAULT_SUMMARY}"
   printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Cloudflare Auto-DNS" "${st_cf}"
   printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Google / GitHub OAuth" "${st_google} / ${st_github}"
   printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Proxmox VE KVM API" "${st_pve}"
+  printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "SparrowX AI / Gemini" "${st_ai}"
+  printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "AI Ops Manager" "${ai_mgr_svc}"
   printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Direct UPI Bridge" "${st_upi}"
   printf "${C_GREEN}║${C_RESET}   • %-22s : %s\n" "Discord NOC Alerts" "${st_discord}"
   echo -e "${C_GREEN}╠════════════════════════════════════════════════════════════════════════════╣${C_RESET}"
@@ -707,9 +807,9 @@ print_sparrowx_full_summary() {
   echo -e "${C_GREEN}║${C_RESET}   • All Credentials   : ${C_WHITE}${summary_file}${C_RESET} ${C_DIM}(chmod 600)${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • Live Infra Backup : ${C_WHITE}${bak_arc}${C_RESET} ${C_DIM}(${bak_sz} | every 5s)${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • Shift to New VPS  : ${C_DIM}Download archive -> put in /opt/sparrowxdbs/infra-backup/ -> run setup.sh${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   • Env / CF Token    : ${C_WHITE}${install_dir}/.env${C_RESET} ${C_DIM}| /etc/sparrowx/cf.env${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}   • Env / Vault / CF  : ${C_WHITE}${install_dir}/.env${C_RESET} ${C_DIM}| /etc/sparrowx/app.env | /etc/sparrowx/cf.env${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}   • 1-Command Deploy  : ${C_CYAN}curl -sSL https://raw.githubusercontent.com/sparrowxtech/sparrowxdbs/main/setup.sh | sudo bash${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}   • CLI Operations    : ${C_BOLD}sparrowx-update${C_RESET} | ${C_BOLD}sparrowx-fix${C_RESET} | ${C_BOLD}sparrowx-backup status${C_RESET} | ${C_BOLD}sparrowx-db${C_RESET} | ${C_BOLD}sudo sparrowx-noc${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}   • CLI Operations    : ${C_BOLD}sparrowx-update${C_RESET} | ${C_BOLD}sparrowx-manager status${C_RESET} | ${C_BOLD}sparrowx-vault status${C_RESET} | ${C_BOLD}sparrowx-fix${C_RESET} | ${C_BOLD}sparrowx-backup status${C_RESET}"
   echo -e "${C_GREEN}╚════════════════════════════════════════════════════════════════════════════╝${C_RESET}"
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     echo ""
@@ -747,10 +847,12 @@ print_sparrowx_full_summary() {
     fi
     echo ""
     echo "--- INTEGRATIONS ---"
+    echo "Encrypted Vault   : ${SECRETS_VAULT_SUMMARY}"
     echo "Cloudflare DNS    : ${st_cf}"
     echo "Google OAuth      : ${st_google}"
     echo "GitHub OAuth      : ${st_github}"
     echo "Proxmox VE API    : ${st_pve}"
+    echo "SparrowX AI/Gemini: ${st_ai}"
     echo "Direct UPI Bridge : ${st_upi}"
     echo "Discord NOC       : ${st_discord}"
     echo ""
