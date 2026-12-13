@@ -1321,6 +1321,19 @@ PY
   fi
 }
 
+_spx_http01_reachable() {
+  local dom="$1"
+  local webroot="$2"
+  mkdir -p "${webroot}/.well-known/acme-challenge" 2>/dev/null || return 1
+  local tok="spx-acme-$$-${RANDOM:-0}"
+  local pfile="${webroot}/.well-known/acme-challenge/${tok}"
+  printf '%s' "${tok}" > "${pfile}" 2>/dev/null || return 1
+  local got=""
+  got="$(curl -fsSL --max-time 4 "http://${dom}/.well-known/acme-challenge/${tok}" 2>/dev/null || true)"
+  rm -f "${pfile}" 2>/dev/null || true
+  [ "${got}" = "${tok}" ]
+}
+
 issue_le_cert_to_ovh_ssl() {
   local target_domain="$1"
   local cert_prefix="$2"
@@ -1338,9 +1351,13 @@ issue_le_cert_to_ovh_ssl() {
   fi
 
   if [ ! -s "${live_dir}/fullchain.pem" ] || [ ! -s "${live_dir}/privkey.pem" ]; then
+    if ! _spx_http01_reachable "${target_domain}" "${webroot}"; then
+      log_scan "Deferring Let's Encrypt for ${target_domain} (HTTP-01 port 80 not routing here yet; active SAN TLS cert stays live)"
+      return 0
+    fi
     log_scan "Requesting Let's Encrypt SSL for ${target_domain} via HTTP-01 port 80..."
     local cb_err=""
-    if cb_err="$(certbot certonly \
+    if cb_err="$(timeout 45 certbot certonly \
       --webroot -w "${webroot}" \
       --non-interactive --agree-tos \
       -m "${ssl_email}" \
@@ -1348,39 +1365,19 @@ issue_le_cert_to_ovh_ssl() {
       -d "${target_domain}" 2>&1)"; then
       log_fix "Issued Let's Encrypt SSL for ${target_domain} via port 80 webroot"
     else
-      log_scan "Webroot challenge deferred; retrying ${target_domain} via standalone port 80 listener..."
-      docker stop "${EDGE_CTR:-sparrowx-nginx}" sparrowx-nginx sparrowx_edge_proxy >/dev/null 2>&1 || true
-      systemctl stop nginx >/dev/null 2>&1 || true
-      if command -v fuser >/dev/null 2>&1; then
-        fuser -k 80/tcp >/dev/null 2>&1 || true
-      fi
-      sleep 1
-
-      if cb_err="$(certbot certonly \
-        --standalone --preferred-challenges http \
-        --non-interactive --agree-tos \
-        -m "${ssl_email}" \
-        --cert-name "${target_domain}" \
-        -d "${target_domain}" 2>&1)"; then
-        log_fix "Issued Let's Encrypt SSL for ${target_domain} via standalone port 80 challenge"
-      else
-        local cb_reason
-        cb_reason="$(printf '%s\n' "${cb_err}" | grep -E "Detail:|DNS|NXDOMAIN|Timeout|Connection refused|rate limit|too many" | head -n 2 | tr '\n' ' ' | sed 's/  */ /g')"
-        log_warn "Let's Encrypt HTTP-01 failed for ${target_domain}${cb_reason:+ (${cb_reason})}"
-      fi
-
-      if is_pterodactyl_installed; then
-        systemctl start nginx >/dev/null 2>&1 || true
-      fi
-      docker start "${EDGE_CTR:-sparrowx-nginx}" >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps "${EDGE_SVC:-nginx}" >/dev/null 2>&1 || true
+      local cb_reason
+      cb_reason="$(printf '%s\n' "${cb_err}" | grep -E "Detail:|DNS|NXDOMAIN|Timeout|Connection refused|rate limit|too many" | head -n 2 | tr '\n' ' ' | sed 's/  */ /g')"
+      log_warn "Let's Encrypt HTTP-01 deferred for ${target_domain}${cb_reason:+ (${cb_reason})}"
     fi
   else
-    certbot certonly \
-      --webroot -w "${webroot}" \
-      --non-interactive --agree-tos --keep-until-expiring \
-      -m "${ssl_email}" \
-      --cert-name "${target_domain}" \
-      -d "${target_domain}" >/dev/null 2>&1 || true
+    if _spx_http01_reachable "${target_domain}" "${webroot}"; then
+      timeout 45 certbot certonly \
+        --webroot -w "${webroot}" \
+        --non-interactive --agree-tos --keep-until-expiring \
+        -m "${ssl_email}" \
+        --cert-name "${target_domain}" \
+        -d "${target_domain}" >/dev/null 2>&1 || true
+    fi
   fi
 
   if [ -s "${live_dir}/fullchain.pem" ] && [ -s "${live_dir}/privkey.pem" ]; then
@@ -1484,12 +1481,13 @@ ensure_netsec_dashboard_running() {
     return 1
   fi
 
+  local local_sbs_src="${INSTALL_DIR:-/opt/sparrowxdbs}/sbs"
   mkdir -p "$(dirname "${netsec_dir}")" 2>/dev/null || true
   if [ ! -d "${netsec_dir}/.git" ]; then
     if [ -d "${netsec_dir}" ] && [ ! -f "${netsec_dir}/package.json" ]; then
       rm -rf "${netsec_dir}" 2>/dev/null || true
     fi
-    if [ ! -d "${netsec_dir}" ]; then
+    if [ ! -d "${netsec_dir}" ] && [ ! -f "${local_sbs_src}/server.js" ]; then
       log_info "Cloning Network DDoS Dashboard (${netsec_repo}) -> ${netsec_dir}..."
       git clone --depth 1 "${netsec_repo}" "${netsec_dir}" >/dev/null 2>&1 || \
         log_warn "Failed to clone ${netsec_repo}; preserving any existing ${netsec_dir} bundle"
@@ -1501,15 +1499,15 @@ ensure_netsec_dashboard_running() {
     git -C "${netsec_dir}" pull --ff-only >/dev/null 2>&1 || { git -C "${netsec_dir}" fetch origin --depth 1 >/dev/null 2>&1 && git -C "${netsec_dir}" reset --hard origin/main >/dev/null 2>&1; } || true
   fi
 
-  local local_sbs_src="${INSTALL_DIR:-/opt/sparrowxdbs}/sbs"
   local sbs_assets_changed="no"
   if [ -d "${local_sbs_src}" ] && [ -f "${local_sbs_src}/sparrowx-db-adapter.js" ]; then
     mkdir -p "${netsec_dir}" "${netsec_dir}/frontend/public" "${netsec_dir}/frontend/src/components" "${netsec_dir}/frontend/src/pages" 2>/dev/null || true
-    cp -f "${local_sbs_src}/sparrowx-db-adapter.js" "${netsec_dir}/sparrowx-db-adapter.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/pg-compat.js" "${netsec_dir}/pg-compat.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/server.js" "${netsec_dir}/server.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/package.json" "${netsec_dir}/package.json" 2>/dev/null || true
-    cp -f "${local_sbs_src}/.env.example" "${netsec_dir}/.env.example" 2>/dev/null || true
+    for _js_f in "${local_sbs_src}"/*.js "${local_sbs_src}/package.json" "${local_sbs_src}/package-lock.json" "${local_sbs_src}/.npmrc" "${local_sbs_src}/.env.example"; do
+      [ -f "${_js_f}" ] && cp -f "${_js_f}" "${netsec_dir}/" 2>/dev/null || true
+    done
+    for _sub_d in agent configs xdp; do
+      [ -d "${local_sbs_src}/${_sub_d}" ] && mkdir -p "${netsec_dir}/${_sub_d}" && cp -rf "${local_sbs_src}/${_sub_d}/." "${netsec_dir}/${_sub_d}/" 2>/dev/null || true
+    done
     if [ -d "${local_sbs_src}/frontend" ]; then
       for _chk_f in "frontend/public/logo.png" "frontend/index.html" "frontend/package.json" "frontend/src/index.css" "frontend/src/App.jsx" "frontend/src/components/Layout.jsx" "frontend/src/pages/Landing.jsx" "frontend/src/pages/Landing.css" "frontend/src/pages/Dashboard.jsx" "frontend/src/pages/Auth.jsx"; do
         if [ -f "${local_sbs_src}/${_chk_f}" ] && ! cmp -s "${local_sbs_src}/${_chk_f}" "${netsec_dir}/${_chk_f}" 2>/dev/null; then
@@ -1518,6 +1516,7 @@ ensure_netsec_dashboard_running() {
       done
       [ -f "${local_sbs_src}/frontend/package.json" ] && cp -f "${local_sbs_src}/frontend/package.json" "${netsec_dir}/frontend/package.json" 2>/dev/null || true
       [ -f "${local_sbs_src}/frontend/package-lock.json" ] && cp -f "${local_sbs_src}/frontend/package-lock.json" "${netsec_dir}/frontend/package-lock.json" 2>/dev/null || true
+      [ -f "${local_sbs_src}/frontend/.npmrc" ] && cp -f "${local_sbs_src}/frontend/.npmrc" "${netsec_dir}/frontend/.npmrc" 2>/dev/null || true
       for _vc in "${local_sbs_src}/frontend/vite.config."*; do
         [ -f "${_vc}" ] && cp -f "${_vc}" "${netsec_dir}/frontend/" 2>/dev/null || true
       done
@@ -1555,7 +1554,7 @@ ensure_netsec_dashboard_running() {
         docker run --rm \
         -e NODE_OPTIONS="--max-old-space-size=1536" \
         -v "${netsec_dir}:/app" -w /app \
-        node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build'; then
+        node:22-slim sh -c '(npm install --legacy-peer-deps --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --legacy-peer-deps --no-audit --no-fund; }) && npm --prefix frontend install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend run build'; then
         build_rc=0
       fi
     fi
@@ -1568,7 +1567,7 @@ ensure_netsec_dashboard_running() {
       fi
       if command -v npm >/dev/null 2>&1; then
         run_live_shell "Building NetSec (${netsec_domain}) via host Node.js" \
-          "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
+          "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
       fi
     fi
 
