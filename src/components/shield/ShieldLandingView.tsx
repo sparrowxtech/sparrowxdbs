@@ -30,7 +30,7 @@ import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { UnderAttackModal } from "@/components/shield/UnderAttackModal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
 export const NETSEC_URL = "https://netsec.sparrowx.net";
@@ -657,21 +657,29 @@ export function ShieldLandingView({
                   </button>
                 ))}
               </div>
-              <div className="flex rounded-lg border border-[#F4F6FA]/12 bg-[#0D1017] p-0.5 text-xs font-mono">
-                {(["INR", "USD", "EUR"] as const).map((cur) => (
-                  <button
-                    key={cur}
-                    type="button"
-                    onClick={() => setCurrency(cur)}
-                    className={`rounded-md px-2.5 py-1.5 cursor-pointer transition-colors ${
-                      currency === cur
-                        ? "bg-[#F4F6FA]/15 text-white font-semibold"
-                        : "text-[#F4F6FA]/55 hover:text-[#F4F6FA]"
-                    }`}
-                  >
-                    {cur}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-lg border border-[#F4F6FA]/12 bg-[#0D1017] p-0.5 text-xs font-mono">
+                  {(["INR", "USD", "EUR"] as const).map((cur) => (
+                    <button
+                      key={cur}
+                      type="button"
+                      onClick={() => setCurrency(cur)}
+                      className={`rounded-md px-2.5 py-1.5 cursor-pointer transition-colors ${
+                        currency === cur
+                          ? "bg-[#F4F6FA]/15 text-white font-semibold"
+                          : "text-[#F4F6FA]/55 hover:text-[#F4F6FA]"
+                      }`}
+                    >
+                      {cur}
+                    </button>
+                  ))}
+                </div>
+                <RowieEmoji
+                  pose="victory"
+                  size="md"
+                  prompt="Help me choose a SparrowX Shield WAF plan"
+                  title="Ask Rowie about Shield WAF plans"
+                />
               </div>
             </div>
           </div>
@@ -744,9 +752,6 @@ export function ShieldLandingView({
                 </div>
               );
             })}
-          </div>
-          <div className="max-w-4xl mx-auto">
-            <SparrowxMascotGuideCard serviceContext="shield" />
           </div>
           <PurchasePolicyNotice className="max-w-2xl mx-auto" />
         </section>

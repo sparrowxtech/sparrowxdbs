@@ -33,7 +33,7 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxPoweredByTech } from "@/components/SparrowxPoweredByTech";
 import { SparrowxCoinIcon, SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieSticker } from "@/components/SparrowxMascot";
 import {
   computePlanPrice,
   DEDICATED_IPV4_ADDON_INR,
@@ -1403,18 +1403,23 @@ export function SparrowxInfraEngine() {
           </section>
         )}
 
-        {/* SPARROWX COINS & BRAND MASCOT INFRA GUIDE */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 space-y-6">
-          <SparrowxCoinsMarketingBanner
-            variant="compact"
-            ctaLabel="Configure & Pay with Coins"
-            ctaHref="/infra/configure"
-          />
-          <SparrowxMascotGuideCard
-            serviceContext="infra"
-            title="Need help sizing your VPS or paying with SparrowX Coins?"
-            explanation="Select Xeon Gold for value RAM or Ryzen 9 9950X for peak single-thread speed across Singapore & Sydney. Pay directly with SparrowX Coins (1 Coin = ₹1 INR), 0%-fee UPI QR, or Binance USDT — your instance deploys automatically with your chosen OS, NVMe storage, and SSH key."
-          />
+        {/* SPARROWX COINS BANNER WITH ZERO-SPACE ROWIE STICKER */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
+          <div className="relative">
+            <RowieSticker
+              pose="analyzing"
+              size="lg"
+              tilt="right"
+              prompt="Help me size a Cloud Infra VPS or pay with SparrowX Coins"
+              title="Ask Rowie about Cloud Infra & Coins"
+              className="-top-9 right-5 hidden sm:block"
+            />
+            <SparrowxCoinsMarketingBanner
+              variant="compact"
+              ctaLabel="Configure & Pay with Coins"
+              ctaHref="/infra/configure"
+            />
+          </div>
         </section>
 
         {/* SECTION 5: THREE HIGH-TRUST LAUNCH CONVERSION GUARANTEES + TRANSPARENCY FAQ */}

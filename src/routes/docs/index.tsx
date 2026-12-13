@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, ShieldAlert } from "lucide-react";
 import { SERVICE_DOC_LIST } from "@/lib/service-docs";
 import { buildMasterHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -110,8 +110,14 @@ function DocsHubPage() {
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
             Dedicated Per-Service Documentation
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-            SparrowX Platform Documentation
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight inline-flex flex-wrap items-center gap-2.5">
+            <span>SparrowX Platform Documentation</span>
+            <RowieEmoji
+              pose="coding"
+              size="lg"
+              prompt="Help me find quickstart documentation for SparrowX services"
+              title="Ask Rowie Docs Helper"
+            />
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
             Every SparrowX platform has its own isolated documentation portal — pick a service below for quickstarts, CLI guides, SDK examples, and deployment references.
@@ -174,8 +180,6 @@ function DocsHubPage() {
             </div>
           </a>
         </div>
-
-        <SparrowxMascotGuideCard serviceContext="master" />
       </main>
 
       <SparrowxFooter />

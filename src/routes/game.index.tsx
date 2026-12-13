@@ -7,7 +7,7 @@ import { Hero } from "@/components/site/Hero";
 import { GameHostingShowcase } from "@/components/site/GameHostingShowcase";
 import { PlatformFeatures } from "@/components/site/PlatformFeatures";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieSticker } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
@@ -66,13 +66,22 @@ function GameIndex() {
       <main>
         <Hero service={service} onService={setService} />
         <GameHostingShowcase />
-        <div className="mx-auto max-w-7xl px-5 py-12 space-y-4">
-          <SparrowxCoinsMarketingBanner
-            variant="hero"
-            ctaLabel="Top Up & Deploy with SparrowX Coins"
-            ctaHref="/game/dashboard"
-          />
-          <SparrowxMascotGuideCard serviceContext="game" compact />
+        <div className="mx-auto max-w-7xl px-5 py-12">
+          <div className="relative">
+            <RowieSticker
+              pose="deploy"
+              size="lg"
+              tilt="right"
+              prompt="Help me pick a Game Server egg & pay with SparrowX Coins"
+              title="Ask Rowie about Game Hosting & Coins"
+              className="-top-9 right-5 hidden sm:block"
+            />
+            <SparrowxCoinsMarketingBanner
+              variant="hero"
+              ctaLabel="Top Up & Deploy with SparrowX Coins"
+              ctaHref="/game/dashboard"
+            />
+          </div>
         </div>
         <PlatformFeatures />
         <div className="spx-defer-section border-t border-white/[0.06]">

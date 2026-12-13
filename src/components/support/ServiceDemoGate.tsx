@@ -216,10 +216,8 @@ export function ServiceDemoContactCard({
       aria-label={`${serviceName} — Contact us for a demo`}
       className="w-full max-w-xl mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 backdrop-blur-xl p-6 sm:p-8 text-center shadow-[0_24px_80px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] space-y-5"
     >
-      <div className="flex flex-col items-center gap-3">
-        <div className="rounded-2xl border border-amber-400/25 bg-[#06080E] p-2">
-          <SparrowxMascotAvatar size="lg" showOnlineDot />
-        </div>
+      <div className="flex flex-col items-center gap-2">
+        <SparrowxMascotAvatar size="lg" showOnlineDot />
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-3.5 py-1 text-xs font-semibold text-amber-200">
           <Lock className="size-3.5" aria-hidden="true" />
           <span>No active {serviceName} subscription</span>
@@ -300,7 +298,7 @@ export function ServiceDemoGate({
     };
     return wrap(
       <div data-testid="service-signin-gate" className="w-full max-w-md mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 p-7 text-center space-y-5">
-        <div className="mx-auto inline-flex rounded-2xl border border-amber-400/25 bg-[#06080E] p-2">
+        <div className="mx-auto inline-flex">
           <SparrowxMascotAvatar size="lg" showOnlineDot />
         </div>
         <div className="space-y-1.5">

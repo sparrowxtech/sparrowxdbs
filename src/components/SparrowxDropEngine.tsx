@@ -45,7 +45,7 @@ import {
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import {
@@ -1936,8 +1936,14 @@ export function SparrowxDropEngine() {
               <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-400">
                 Storage & Transfer Plans
               </span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Simple, predictable storage pricing.
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white inline-flex flex-wrap items-center gap-2">
+                <span>Simple, predictable storage pricing.</span>
+                <RowieEmoji
+                  pose="victory"
+                  size="md"
+                  prompt="How do SparrowX Drop encryption and Pro Vault Coins upgrades work?"
+                  title="Ask Rowie about Drop Vault"
+                />
               </h2>
             </div>
             <p className="text-xs text-zinc-400 font-mono">
@@ -2064,7 +2070,6 @@ export function SparrowxDropEngine() {
               </button>
             </div>
           </div>
-          <SparrowxMascotGuideCard serviceContext="drop" compact className="max-w-4xl mx-auto" />
           <PurchasePolicyNotice className="max-w-2xl mx-auto" />
         </div>
 

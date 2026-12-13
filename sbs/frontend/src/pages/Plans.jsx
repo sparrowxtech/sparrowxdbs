@@ -54,7 +54,21 @@ export default function Plans() {
       <section className="hero-panel">
         <div>
           <p className="eyebrow">Marketplace &amp; Tiers</p>
-          <h1 className="page-title">Deploy Protected Infrastructure</h1>
+          <h1 className="page-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span>Deploy Protected Infrastructure</span>
+            <img
+              src="/sparrowx-mascot.png"
+              alt="Rowie Emoji"
+              title="Rowie · 1 SparrowX Coin = ₹1 INR across all tiers"
+              style={{
+                width: '48px',
+                height: '48px',
+                margin: '-12px 0',
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 0 1.5px rgba(255,255,255,0.6)) drop-shadow(0 8px 16px rgba(0,0,0,0.65))',
+              }}
+            />
+          </h1>
           <p className="page-copy">
             Attach our XDP/eBPF protection agent to your existing Linux VPS or provision dedicated DDoS-protected Game &amp; Cloud nodes across the SparrowX ecosystem.
           </p>
@@ -110,46 +124,6 @@ export default function Plans() {
           </div>
         </section>
       )}
-
-      <section
-        className="glass-panel"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '14px',
-          flexWrap: 'wrap',
-          padding: '14px 18px',
-          borderColor: 'rgba(245, 158, 11, 0.28)',
-          background: 'rgba(245, 158, 11, 0.06)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-          <img
-            src="/sparrowx-mascot.png"
-            alt="SparrowX Brand Mascot"
-            style={{ width: '44px', height: '44px', objectFit: 'contain', flexShrink: 0 }}
-          />
-          <div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#fff' }}>
-              SparrowX Engineer Support &amp; Unified Coins (1 Coin = ₹1 INR)
-            </div>
-            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', lineHeight: 1.45 }}>
-              Every NetSec, Cloud Infra, Game Server, Database, and Shield plan accepts unified SparrowX Coins alongside UPI &amp; USDT.
-            </div>
-          </div>
-        </div>
-        <a
-          href="https://sparrowx.net/#coins"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="secondary-button"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}
-        >
-          <Coins size={14} />
-          <span>Top Up Coins</span>
-        </a>
-      </section>
 
       <div className="plans-grid">
         {PLANS.map((plan) => (

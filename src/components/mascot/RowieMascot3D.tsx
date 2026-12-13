@@ -214,3 +214,164 @@ export function RowieMascot3D({
     </div>
   );
 }
+
+function triggerRowieAssistant(prompt?: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("spx:open-rowie-assistant", {
+      detail: { prompt },
+    }),
+  );
+}
+
+export interface RowieEmojiProps {
+  pose?: RowiePose;
+  size?: "sm" | "md" | "lg" | "xl";
+  prompt?: string;
+  title?: string;
+  decorative?: boolean;
+  className?: string;
+}
+
+const EMOJI_SIZE_MAP: Record<NonNullable<RowieEmojiProps["size"]>, { cls: string; px: number }> = {
+  sm: { cls: "size-9 -my-2", px: 36 },
+  md: { cls: "size-12 -my-3", px: 48 },
+  lg: { cls: "size-16 -my-4", px: 64 },
+  xl: { cls: "size-20 -my-5", px: 80 },
+};
+
+/**
+ * Big-size inline Rowie character emoji — zero box, zero border, zero layout expansion.
+ * Uses negative vertical margin so placing it inline in headings, badges, or rows never increases height.
+ */
+export function RowieEmoji({
+  pose = "greeting",
+  size = "md",
+  prompt,
+  title = "Click to ask Rowie!",
+  decorative = false,
+  className = "",
+}: RowieEmojiProps) {
+  const meta = ROWIE_POSE_META[pose] ?? ROWIE_POSE_META.greeting;
+  const dim = EMOJI_SIZE_MAP[size];
+  const img = (
+    <img
+      src={meta.src}
+      alt={decorative ? "" : meta.label}
+      aria-hidden={decorative ? "true" : undefined}
+      width={dim.px}
+      height={dim.px}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      className="w-full h-full object-contain pointer-events-none"
+      style={{
+        filter:
+          "drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 8px 16px rgba(0,0,0,0.65))",
+      }}
+    />
+  );
+
+  if (decorative) {
+    return (
+      <span
+        data-rowie-emoji={pose}
+        aria-hidden="true"
+        className={`inline-flex shrink-0 items-center justify-center align-middle select-none bg-transparent ${dim.cls} ${className}`}
+      >
+        {img}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-rowie-emoji={pose}
+      onClick={() => triggerRowieAssistant(prompt)}
+      title={title}
+      aria-label={title}
+      className={`inline-flex shrink-0 items-center justify-center align-middle select-none bg-transparent border-0 p-0 transition-transform duration-200 hover:scale-115 hover:-rotate-6 cursor-pointer focus:outline-none ${dim.cls} ${className}`}
+    >
+      {img}
+    </button>
+  );
+}
+
+export interface RowieStickerProps {
+  pose?: RowiePose;
+  size?: "md" | "lg" | "xl";
+  tilt?: "left" | "right" | "none";
+  prompt?: string;
+  title?: string;
+  decorative?: boolean;
+  className?: string;
+}
+
+const STICKER_SIZE_MAP: Record<NonNullable<RowieStickerProps["size"]>, { cls: string; px: number }> = {
+  md: { cls: "size-16 sm:size-20", px: 80 },
+  lg: { cls: "size-20 sm:size-24", px: 96 },
+  xl: { cls: "size-24 sm:size-28", px: 112 },
+};
+
+/**
+ * Die-cut Rowie sticker that occupies ZERO layout space (`position: absolute`).
+ * Perch on corners/edges of existing cards, headers, pricing blocks, or footers (`relative` parent).
+ */
+export function RowieSticker({
+  pose = "greeting",
+  size = "lg",
+  tilt = "right",
+  prompt,
+  title = "Hi! Click to ask Rowie",
+  decorative = false,
+  className = "-top-8 right-4",
+}: RowieStickerProps) {
+  const meta = ROWIE_POSE_META[pose] ?? ROWIE_POSE_META.greeting;
+  const dim = STICKER_SIZE_MAP[size];
+  const tiltCls =
+    tilt === "left" ? "-rotate-6 hover:rotate-0" : tilt === "right" ? "rotate-6 hover:rotate-0" : "";
+
+  const img = (
+    <img
+      src={meta.src}
+      alt={decorative ? "" : meta.label}
+      aria-hidden={decorative ? "true" : undefined}
+      width={dim.px}
+      height={dim.px}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      className="w-full h-full object-contain pointer-events-none"
+      style={{
+        filter:
+          "drop-shadow(0 0 2px rgba(255,255,255,0.72)) drop-shadow(0 12px 22px rgba(0,0,0,0.72))",
+      }}
+    />
+  );
+
+  if (decorative) {
+    return (
+      <div
+        data-rowie-sticker={pose}
+        aria-hidden="true"
+        className={`pointer-events-none absolute z-20 select-none bg-transparent ${dim.cls} ${tiltCls} ${className}`}
+      >
+        {img}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-rowie-sticker={pose}
+      onClick={() => triggerRowieAssistant(prompt)}
+      title={title}
+      aria-label={title}
+      className={`pointer-events-auto absolute z-20 select-none bg-transparent border-0 p-0 transition-transform duration-200 hover:scale-110 cursor-pointer focus:outline-none ${dim.cls} ${tiltCls} ${className}`}
+    >
+      {img}
+    </button>
+  );
+}

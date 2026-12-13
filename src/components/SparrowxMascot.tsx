@@ -1,8 +1,6 @@
 import React from "react";
-import { BookOpen, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
-import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
+export { RowieEmoji, RowieSticker } from "@/components/mascot/RowieMascot3D";
 
 export const SPARROWX_MASCOT_SRC = "/images/sparrowx-mascot.png";
 
@@ -41,7 +39,11 @@ export function SparrowxMascotAvatar({
         width={cfg.px}
         height={cfg.px}
         decoding="async"
-        className="w-full h-full object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.25)]"
+        className="w-full h-full object-contain"
+        style={{
+          filter:
+            "drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 8px 18px rgba(0,0,0,0.65))",
+        }}
       />
       {showOnlineDot && (
         <span className="absolute -right-0.5 -bottom-0.5 flex size-3">
@@ -171,119 +173,4 @@ export function resolveServiceExplanation(contextKey?: string): ServiceExplanati
     coinsNote: "1 SparrowX Coin = ₹1.00 INR · Universal balance accepted across every SparrowX service.",
     docsHref: "/docs",
   };
-}
-
-export interface SparrowxMascotGuideCardProps {
-  title?: string;
-  badge?: string;
-  explanation?: string;
-  coinsNote?: string;
-  docsHref?: string;
-  serviceContext?: string;
-  showSupportButtons?: boolean;
-  whatsappMessage?: string;
-  compact?: boolean;
-  onTopUpCoins?: (() => void) | undefined;
-  className?: string;
-  children?: React.ReactNode;
-}
-
-/**
- * Official SparrowX Mascot Explanation & Support Callout Card.
- * Used across service pages, configurators, docs, and dashboards to explain how things work and offer instant help.
- */
-export function SparrowxMascotGuideCard({
-  title,
-  badge,
-  explanation,
-  coinsNote,
-  docsHref,
-  serviceContext,
-  showSupportButtons = true,
-  whatsappMessage,
-  compact = false,
-  onTopUpCoins,
-  className,
-  children,
-}: SparrowxMascotGuideCardProps) {
-  const defaults = resolveServiceExplanation(serviceContext);
-  const resolvedTitle = title ?? defaults.title;
-  const resolvedBadge = badge ?? defaults.badge;
-  const resolvedExplanation = explanation ?? defaults.explanation;
-  const resolvedCoinsNote = coinsNote ?? defaults.coinsNote;
-  const resolvedDocsHref = docsHref ?? defaults.docsHref;
-
-  return (
-    <div
-      data-testid="sparrowx-mascot-guide"
-      className={cn(
-        "relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#0B0F1A] via-[#090C14] to-[#0E1220] text-white shadow-[0_18px_50px_rgba(0,0,0,0.6)]",
-        compact ? "p-4 sm:p-5" : "p-5 sm:p-6",
-        className,
-      )}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-amber-400/10 blur-3xl"
-      />
-      <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5">
-        <div className="rounded-2xl border border-amber-400/25 bg-[#06080E]/90 p-2 shadow-inner shrink-0">
-          <SparrowxMascotAvatar size={compact ? "lg" : "xl"} showOnlineDot />
-        </div>
-
-        <div className="flex-1 min-w-0 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-amber-200">
-              <Sparkles className="size-3 text-amber-300" aria-hidden="true" />
-              <span>{resolvedBadge}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9EB2FF]/30 bg-[#8B9CFF]/12 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#C7D2FE]">
-              <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
-              <span>{resolvedCoinsNote}</span>
-            </span>
-          </div>
-
-          <h3 className={cn("font-bold tracking-tight text-white", compact ? "text-base sm:text-lg" : "text-lg sm:text-xl")}>
-            {resolvedTitle}
-          </h3>
-          <p className="text-xs sm:text-sm leading-relaxed text-zinc-300 max-w-3xl">
-            {resolvedExplanation}
-          </p>
-
-          {children}
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {onTopUpCoins && (
-              <button
-                type="button"
-                onClick={onTopUpCoins}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#A5B4FC]/40 bg-[#8B9CFF]/18 hover:bg-[#8B9CFF]/30 px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                <SparrowxCoinIcon className="size-4" size={16} lowPriority />
-                <span>Top Up / Use SparrowX Coins</span>
-              </button>
-            )}
-            {resolvedDocsHref && (
-              <a
-                href={resolvedDocsHref}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
-              >
-                <BookOpen className="size-3.5 text-sky-300" aria-hidden="true" />
-                <span>Read Step-by-Step Guide</span>
-              </a>
-            )}
-            {showSupportButtons && (
-              <SupportChannelButtons
-                size="sm"
-                compact
-                whatsappMessage={
-                  whatsappMessage || `Hi SparrowX Engineer! I need help with ${resolvedTitle}.`
-                }
-              />
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }

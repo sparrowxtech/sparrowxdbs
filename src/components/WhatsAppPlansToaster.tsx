@@ -291,9 +291,7 @@ export function WhatsAppPlansToaster() {
 
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-xl border border-amber-400/35 bg-[#060910] p-1 shadow-[0_6px_18px_rgba(251,191,36,0.25)]">
-              <SparrowxMascotAvatar size="md" showOnlineDot />
-            </div>
+            <SparrowxMascotAvatar size="md" showOnlineDot />
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
                 SparrowX Support &amp; Guide · Online

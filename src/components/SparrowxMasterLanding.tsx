@@ -56,8 +56,7 @@ import {
 } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
-import { RowieMascot3D } from "@/components/mascot/RowieMascot3D";
-import { RowieServiceConcierge } from "@/components/mascot/RowieServiceConcierge";
+import { RowieEmoji, RowieMascot3D } from "@/components/mascot/RowieMascot3D";
 import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
@@ -1346,11 +1345,6 @@ export function SparrowxMasterLanding({
         </div>
 
         {/* ===================================================================
-            3B. ROWIE INTERACTIVE SERVICE GUIDE & SMART SUGGESTIONS
-           =================================================================== */}
-        <RowieServiceConcierge />
-
-        {/* ===================================================================
             4. STICKY LEFT-RAIL 5-CHAPTER ENGINEERING DEEP-DIVE
            =================================================================== */}
         <section
@@ -2300,6 +2294,12 @@ export function SparrowxMasterLanding({
                     <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                       SparrowX Coins
                     </h3>
+                    <RowieEmoji
+                      pose="victory"
+                      size="md"
+                      prompt="How do 1:1 SparrowX Coins work across services?"
+                      title="Ask Rowie about SparrowX Coins"
+                    />
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     Fund one sovereign balance via 0%-fee UPI QR or Binance USDT and spend seamlessly
@@ -2368,13 +2368,12 @@ export function SparrowxMasterLanding({
                     </button>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Meet <strong className="text-zinc-200">Rowie</strong> and our engineering team—24/7
-                    automated diagnostics help, Discord Support Desk, India WhatsApp support,
-                    architecture reviews, and rapid incident response.
+                    Direct founder &amp; engineering support—Discord Support Desk, India WhatsApp
+                    support, architecture reviews, and rapid incident response.
                   </p>
                   <div className="rounded-lg border border-white/[0.08] bg-[#07080C]/80 p-3.5 space-y-1.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between text-zinc-300">
-                      <span>Rowie &amp; Engineering Desk</span>
+                      <span>Engineering Support Desk</span>
                       <span className="text-emerald-400">Online</span>
                     </div>
                     <div className="text-[10px] text-zinc-500">

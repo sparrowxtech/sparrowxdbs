@@ -155,7 +155,23 @@ export default function Layout({ user, setToken }) {
 
       <div className="main-area">
         <aside className="sidebar">
-          <div className="sidebar-card">
+          <div className="sidebar-card" style={{ position: 'relative' }}>
+            <img
+              src="/sparrowx-mascot.png"
+              alt="Rowie Sticker"
+              title="Rowie · SparrowX Engineer"
+              style={{
+                position: 'absolute',
+                top: '-12px',
+                right: '10px',
+                width: '42px',
+                height: '42px',
+                objectFit: 'contain',
+                pointerEvents: 'none',
+                transform: 'rotate(6deg)',
+                filter: 'drop-shadow(0 0 1.5px rgba(255,255,255,0.6)) drop-shadow(0 8px 16px rgba(0,0,0,0.65))',
+              }}
+            />
             <div className="sidebar-card-header">
               <ServerCog size={16} />
               <span>{viewMode === 'global' ? 'Guard Infrastructure' : 'Linked Agent'}</span>
@@ -168,37 +184,6 @@ export default function Layout({ user, setToken }) {
                 ? 'Monitoring all traffic scrubbing nodes.' 
                 : (isConnected ? 'Agent is streaming telemetry live.' : 'Download a fresh installer to attach a server.')
               }
-            </div>
-          </div>
-
-          <div
-            className="sidebar-card"
-            style={{
-              marginTop: '10px',
-              borderColor: 'rgba(34, 211, 238, 0.22)',
-              background: 'rgba(15, 23, 42, 0.72)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <img
-                src="/sparrowx-mascot.png"
-                alt="SparrowX Brand Mascot"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  objectFit: 'contain',
-                  flexShrink: 0,
-                  filter: 'drop-shadow(0 4px 10px rgba(34,211,238,0.28))',
-                }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f8fafc' }}>
-                  SparrowX Engineer Guide
-                </div>
-                <div style={{ fontSize: '0.65rem', color: '#94a3b8', lineHeight: 1.3 }}>
-                  XDP/eBPF scrubbing + Coins (1 Coin = ₹1) supported across all tiers.
-                </div>
-              </div>
             </div>
           </div>
 

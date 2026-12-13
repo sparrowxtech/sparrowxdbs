@@ -48,7 +48,7 @@ import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxm
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 
 type PanelSection =
   | "overview"
@@ -1375,19 +1375,16 @@ export function SparrowxInfraDashboard() {
                     </button>
                   </div>
 
-                  <SparrowxMascotGuideCard
-                    serviceContext="infra"
-                    compact
-                    title="Need help managing renewals or troubleshooting your VPS?"
-                    explanation="Use your SparrowX Coins wallet across Cloud Infra, Game Hosting, DB, Deploy, Shield, and AI. Run Diagnostics & Auto-Fix in the left sidebar or ping our support team on WhatsApp or Discord anytime."
-                    onTopUpCoins={() => {
-                      setTopupAmount(1500);
-                      setUpiModalOpen(true);
-                    }}
-                  />
-
                   <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-3">
-                    <h3 className="text-sm font-semibold text-white">Recent Infra Orders (Coins · UPI · USDT)</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-white">Recent Infra Orders (Coins · UPI · USDT)</h3>
+                      <RowieEmoji
+                        pose="victory"
+                        size="md"
+                        prompt="Help me manage renewals or troubleshoot my VPS"
+                        title="Ask Rowie about VPS renewals & Coins"
+                      />
+                    </div>
                     {recentOrders.length === 0 ? (
                       <p className="text-xs text-zinc-400">
                         No transactions recorded in this session yet. Click the Coins / UPI button above to top up or renew instantly.

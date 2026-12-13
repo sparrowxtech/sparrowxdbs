@@ -9,7 +9,7 @@ import {
 import { resolveAutoCorrectedDocSlug } from "@/lib/route-autocorrect";
 import { buildProductHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 
 export const Route = createFileRoute("/docs/$service")({
   beforeLoad: ({ params }) => {
@@ -233,10 +233,6 @@ function ServiceDocsPage() {
             ))}
           </div>
 
-          <div className="pt-2">
-            <SparrowxMascotGuideCard serviceContext={doc.id} compact />
-          </div>
-
           <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">
             <a
               href={launchHref}
@@ -244,7 +240,15 @@ function ServiceDocsPage() {
             >
               <ArrowLeft className="size-3.5" /> Return to {doc.name}
             </a>
-            <span className="text-xs font-mono text-zinc-500">{doc.domain}</span>
+            <div className="inline-flex items-center gap-2">
+              <RowieEmoji
+                pose="coding"
+                size="sm"
+                prompt={`Help me get started with ${doc.name}`}
+                title={`Ask Rowie about ${doc.name}`}
+              />
+              <span className="text-xs font-mono text-zinc-500">{doc.domain}</span>
+            </div>
           </div>
         </main>
       </div>

@@ -25,9 +25,6 @@ interface ChatTurn {
   actions?: RowieReplyAction[] | undefined;
 }
 
-const NUDGE_DISMISSED_KEY = "spx_rowie_plan_nudge_dismissed";
-const PLAN_SELECTOR = '#plans, #pricing, [id*="plan"], [id*="pricing"], [data-plans-section]';
-
 export const OPEN_ROWIE_ASSISTANT_EVENT = "spx:open-rowie-assistant";
 
 export function openRowieSupportAssistant(initialPrompt?: string) {
@@ -48,7 +45,6 @@ export function RowieSupportAssistant() {
     label: "SparrowX Cloud",
   });
   const [activePose, setActivePose] = useState<RowiePose>("greeting");
-  const [planNudgeOpen, setPlanNudgeOpen] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<ChatTurn[]>([
@@ -70,7 +66,6 @@ export function RowieSupportAssistant() {
   const [createdTicketId, setCreatedTicketId] = useState("");
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
-  const nudgeTriggeredRef = useRef(false);
 
   // Detect current service route & listen for external open triggers
   useEffect(() => {
@@ -84,7 +79,6 @@ export function RowieSupportAssistant() {
 
     const onOpenEvent = (e: Event) => {
       syncContext();
-      setPlanNudgeOpen(false);
       setOpen(true);
       const detail = (e as CustomEvent<{ prompt?: string }>).detail;
       if (detail?.prompt) {
@@ -102,57 +96,11 @@ export function RowieSupportAssistant() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Gentle marketing plan-helper speech bubble when scrolling into #plans / #pricing
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
-    try {
-      if (window.sessionStorage.getItem(NUDGE_DISMISSED_KEY) === "1") return;
-    } catch {
-      // ignore storage errors
-    }
-
-    let revealTimer: number | null = null;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && !nudgeTriggeredRef.current) {
-            nudgeTriggeredRef.current = true;
-            revealTimer = window.setTimeout(() => {
-              setServiceCtx(
-                detectRowieServiceContext(window.location.pathname, window.location.hostname),
-              );
-              setPlanNudgeOpen(true);
-            }, 500);
-            observer.disconnect();
-            break;
-          }
-        }
-      },
-      { threshold: 0.18 },
-    );
-
-    document.querySelectorAll(PLAN_SELECTOR).forEach((el) => observer.observe(el));
-
-    return () => {
-      observer.disconnect();
-      if (revealTimer !== null) window.clearTimeout(revealTimer);
-    };
-  }, []);
-
   useEffect(() => {
     if (open && tab === "chat") {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }, [messages, open, tab]);
-
-  const dismissNudge = () => {
-    setPlanNudgeOpen(false);
-    try {
-      window.sessionStorage.setItem(NUDGE_DISMISSED_KEY, "1");
-    } catch {
-      // ignore
-    }
-  };
 
   const handleAskRowie = async (questionText: string) => {
     const clean = questionText.trim();
@@ -271,95 +219,24 @@ export function RowieSupportAssistant() {
 
   return (
     <>
-      {/* CLOSED STATE: Floating 3D Transparent Rowie Launcher + Optional Plan Nudge */}
+      {/* CLOSED STATE: Pure Zero-Box Floating 3D Rowie Sticker Launcher */}
       {!open && (
         <div
           data-rowie-assistant="launcher"
-          className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 pointer-events-none"
+          className="fixed bottom-3 right-3 z-40 flex items-center pointer-events-none"
         >
-          {planNudgeOpen && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="pointer-events-auto relative max-w-[272px] rounded-2xl border border-amber-400/35 bg-[#090C14]/95 p-3.5 text-xs text-zinc-200 shadow-[0_18px_48px_rgba(0,0,0,0.78)] backdrop-blur-xl"
-            >
-              <button
-                type="button"
-                onClick={dismissNudge}
-                aria-label="Dismiss Rowie plan helper"
-                className="absolute top-2 right-2 rounded-md p-1 text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300 pr-5">
-                Rowie · Plan Advisor
-              </p>
-              <p className="mt-1 leading-relaxed text-zinc-300">
-                Comparing <strong className="text-white">{serviceCtx.label}</strong> plans? Ask me
-                to size your workload or chat live on WhatsApp!
-              </p>
-              <div className="mt-2.5 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    dismissNudge();
-                    setOpen(true);
-                    setTab("chat");
-                  }}
-                  className="flex-1 rounded-lg bg-gradient-to-r from-[#FFF7ED] via-white to-[#EFF6FF] px-2.5 py-1.5 text-[11px] font-bold text-[#06070A] hover:opacity-95 cursor-pointer"
-                >
-                  Ask Rowie
-                </button>
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
-                >
-                  <WhatsAppLogo className="size-3.5 text-[#25D366]" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
-            </div>
-          )}
-
-          <div className="pointer-events-auto flex items-center gap-2">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Chat on WhatsApp ${WHATSAPP_SUPPORT_DISPLAY}`}
-              title={`WhatsApp Support · ${WHATSAPP_SUPPORT_DISPLAY}`}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-[#071510]/92 px-3 py-2 text-[11px] font-medium text-emerald-300 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md hover:border-emerald-400 hover:bg-emerald-950 transition-colors"
-            >
-              <WhatsAppLogo className="size-3.5 text-[#25D366]" />
-              <span>WhatsApp</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => {
-                setPlanNudgeOpen(false);
-                setActivePose("greeting");
-                setOpen(true);
-              }}
-              aria-label="Open Rowie Support Assistant"
-              className="group relative flex items-center gap-2 rounded-full border border-white/15 bg-[#090C14]/92 pl-2 pr-4 py-1.5 text-left shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl hover:border-amber-300/45 hover:bg-[#0D121E] transition-all cursor-pointer"
-            >
-              <div className="-my-3 -ml-1">
-                <RowieMascot3D pose="hero" size="sm" floating interactive={false} />
-              </div>
-              <div className="leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                  <span className="text-xs font-bold text-white">Ask Rowie</span>
-                </div>
-                <span className="block text-[10px] font-mono text-zinc-400 group-hover:text-amber-200 transition-colors">
-                  24/7 Support Engineer
-                </span>
-              </div>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActivePose("greeting");
+              setOpen(true);
+            }}
+            aria-label="Open Rowie Support Assistant"
+            title="Click to ask Rowie (24/7 Support)"
+            className="pointer-events-auto group relative bg-transparent border-0 p-0 transition-transform duration-200 hover:scale-110 hover:-rotate-3 cursor-pointer focus:outline-none"
+          >
+            <RowieMascot3D pose="hero" size="sm" floating interactive={false} />
+          </button>
         </div>
       )}
 

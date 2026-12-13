@@ -54,7 +54,7 @@ import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -901,14 +901,14 @@ export function SparrowxInfraConfigurator({
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="size-3.5 text-sky-400" /> {selectedPlan.deployTime} deploy
                 </span>
+                <RowieEmoji
+                  pose="building"
+                  size="md"
+                  prompt="How does automated Cloud Infra deployment work?"
+                  title="Ask Rowie about automated VPS deployment"
+                  className="ml-auto"
+                />
               </div>
-              <SparrowxMascotGuideCard
-                serviceContext="infra"
-                compact
-                className="mt-4"
-                title="Automated Deployment Guide"
-                explanation="Once you pay using SparrowX Coins, UPI QR, or Binance USDT, your selected OS image is cloned onto NVMe storage with your SSH key & networking configured automatically."
-              />
             </div>
           </aside>
         </div>

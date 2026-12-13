@@ -20,7 +20,7 @@ import {
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 
 // EFF Long Wordlist excerpt for Diceware
 const EFF_WORDLIST = [
@@ -299,6 +299,12 @@ export function SparrowxKeysEngine() {
               <span className="font-extrabold text-sm sm:text-base tracking-tight text-white font-mono">
                 SPARROWX // KEYS
               </span>
+              <RowieEmoji
+                pose="coding"
+                size="sm"
+                prompt="How does SparrowX Keys client-side CSPRNG work?"
+                title="Ask Rowie about SparrowX Keys"
+              />
             </div>
           </div>
 
@@ -807,8 +813,6 @@ export function SparrowxKeysEngine() {
             </div>
           </div>
         </div>
-
-        <SparrowxMascotGuideCard serviceContext="keys" compact />
       </main>
 
       {/* FOOTER */}

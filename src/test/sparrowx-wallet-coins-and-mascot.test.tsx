@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import {
   computeTopUpCoinsWithBonus,
   creditUnifiedWalletCoins,
@@ -16,9 +16,11 @@ import {
   payOrderWithSparrowxCoins,
 } from "@/lib/server/sparrowx-pay.server";
 import {
+  RowieEmoji,
+  RowieSticker,
   SPARROWX_MASCOT_SRC,
   SparrowxMascotAvatar,
-  SparrowxMascotGuideCard,
+  resolveServiceExplanation,
 } from "@/components/SparrowxMascot";
 import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
 
@@ -190,22 +192,31 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
     }
   });
 
-  it("renders the official brand mascot image and 1:1 Coins explainer across services", () => {
-    render(
-      <div>
+  it("renders Rowie strictly as zero-box big emojis and zero-layout-space absolute stickers", () => {
+    const { container } = render(
+      <div className="relative">
         <SparrowxMascotAvatar size="lg" showOnlineDot />
-        <SparrowxMascotGuideCard serviceContext="infra" />
+        <RowieEmoji pose="hero" size="lg" />
+        <RowieSticker pose="victory" size="lg" />
       </div>,
     );
 
-    const imgs = screen.getAllByRole("img");
-    expect(imgs.length).toBeGreaterThanOrEqual(2);
-    for (const img of imgs) {
-      expect(img.getAttribute("src")).toBe(SPARROWX_MASCOT_SRC);
-      expect(img.getAttribute("src")).toBe("/images/sparrowx-mascot.png");
-    }
-    expect(screen.getByText(/SparrowX Cloud Infra Guide/i)).toBeTruthy();
-    expect(screen.getAllByText(/1 SparrowX Coin = ₹1/i).length).toBeGreaterThan(0);
+    const avatarImg = container.querySelector(`img[src="${SPARROWX_MASCOT_SRC}"]`);
+    expect(avatarImg).not.toBeNull();
+
+    const emojiEl = container.querySelector('[data-rowie-emoji="hero"]');
+    expect(emojiEl).not.toBeNull();
+    expect(emojiEl?.className).toContain("bg-transparent");
+    expect(emojiEl?.className).toContain("-my-4");
+
+    const stickerEl = container.querySelector('[data-rowie-sticker="victory"]');
+    expect(stickerEl).not.toBeNull();
+    expect(stickerEl?.className).toContain("absolute");
+    expect(stickerEl?.className).toContain("bg-transparent");
+
+    // Never renders boxed mascot guide sections occupying page flow
+    expect(container.querySelector('[data-testid="sparrowx-mascot-guide"]')).toBeNull();
+    expect(resolveServiceExplanation("infra").coinsNote).toMatch(/1 SparrowX Coin = ₹1/i);
   });
 
   it("shows SparrowX Coins (1 Coin = ₹1) support in Infra Configurator without leaking vendor names", () => {

@@ -25,7 +25,7 @@ import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { SparrowxMascotGuideCard } from "@/components/SparrowxMascot";
+import { RowieEmoji } from "@/components/SparrowxMascot";
 
 type DpdpTab = "overview" | "consent" | "dsar" | "breach" | "inventory";
 
@@ -496,7 +496,6 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
         {/* OVERVIEW TAB (Landing Hero + Live Readiness Controls) */}
         {activeTab === "overview" && (
           <div className="space-y-6">
-            <SparrowxMascotGuideCard serviceContext="dpdp" compact />
             <section className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 max-w-2xl">
                 <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">
@@ -504,7 +503,13 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                   <span>dpdp.sparrowx.net • India DPDP Act 2023 Readiness Suite</span>
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-                  Automate India DPDP Compliance Without Legal Friction.
+                  Automate India DPDP Compliance Without Legal Friction.{" "}
+                  <RowieEmoji
+                    pose="victory"
+                    size="lg"
+                    prompt="Explain SparrowX DPDP Act 2023 compliance tools"
+                    title="Ask Rowie about DPDP Act 2023 compliance"
+                  />
                 </h1>
                 <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
                   Generate Section 6 consent notices, manage Data Principal access &amp; erasure requests (DSAR), map sovereign India data stores, and draft 72-hour Data Protection Board breach intimations in one workspace.
