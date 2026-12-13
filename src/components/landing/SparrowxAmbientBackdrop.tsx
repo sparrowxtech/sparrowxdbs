@@ -32,22 +32,6 @@ const CHAPTER_RGB: Record<string, RGB> = {
   "story": { r: 244, g: 63, b: 94 }, // Rose #F43F5E
 };
 
-const SIDE_TELEMETRY_NODES: ReadonlyArray<{
-  side: "left" | "right";
-  yFrac: number;
-  parallax: number;
-  tag: string;
-  sub: string;
-  dot: string;
-}> = [
-  { side: "left", yFrac: 0.22, parallax: 0.08, tag: "SPARROWX INFRA", sub: "kvm-compute", dot: "#E57000" },
-  { side: "right", yFrac: 0.28, parallax: 0.11, tag: "XDP · eBPF", sub: "kernel-filter", dot: "#10B981" },
-  { side: "left", yFrac: 0.56, parallax: 0.14, tag: "RYZEN 9950X", sub: "5.7ghz-ddr5", dot: "#ED1C24" },
-  { side: "right", yFrac: 0.62, parallax: 0.09, tag: "WG0 · mTLS", sub: "wireguard-mesh", dot: "#5B87FF" },
-  { side: "left", yFrac: 0.84, parallax: 0.12, tag: "XEON GOLD", sub: "ecc-compute", dot: "#38BDF8" },
-  { side: "right", yFrac: 0.86, parallax: 0.15, tag: "DOCKER · OCI", sub: "nginx-edge", dot: "#F59E0B" },
-];
-
 interface DataPacket {
   axis: "h" | "v";
   track: number; // grid line index
@@ -66,8 +50,6 @@ export function SparrowxAmbientBackdrop({
 }: SparrowxAmbientBackdropProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sideRailLeftRef = useRef<HTMLDivElement | null>(null);
-  const sideRailRightRef = useRef<HTMLDivElement | null>(null);
   const chapterRef = useRef(activeChapter);
 
   chapterRef.current = activeChapter;
@@ -268,18 +250,6 @@ export function SparrowxAmbientBackdrop({
           ctx.fill();
         }
       }
-
-      // 4. Subtle outer-gutter side-rail parallax sync (compositor transform only)
-      if (!reduceMotion) {
-        const shiftL = -(smoothScrollY * 0.05) % 90;
-        const shiftR = -(smoothScrollY * 0.075) % 90;
-        if (sideRailLeftRef.current) {
-          sideRailLeftRef.current.style.transform = `translate3d(0, ${shiftL.toFixed(1)}px, 0)`;
-        }
-        if (sideRailRightRef.current) {
-          sideRailRightRef.current.style.transform = `translate3d(0, ${shiftR.toFixed(1)}px, 0)`;
-        }
-      }
     };
 
     const canAnimate = () =>
@@ -381,51 +351,6 @@ export function SparrowxAmbientBackdrop({
     >
       {/* Live Sovereign Edge Dot-Matrix + Fiber Packet Canvas */}
       <canvas ref={canvasRef} className="block w-full h-full opacity-95" />
-
-      {/* Outer-Gutter Branded SparrowX Hardware & Edge Telemetry Nodes (2xl wide screens) */}
-      <div
-        ref={sideRailLeftRef}
-        className="hidden 2xl:block fixed left-5 inset-y-0 w-[132px] pointer-events-none"
-      >
-        {SIDE_TELEMETRY_NODES.filter((n) => n.side === "left").map((node, i) => (
-          <div
-            key={node.tag}
-            style={{ top: `${Math.round(node.yFrac * 100)}%`, animationDelay: `${i * 1.4}s` }}
-            className="spx-gutter-node absolute left-0 right-0 rounded-md border border-white/[0.06] bg-[#080A11]/70 px-2.5 py-2 font-mono backdrop-blur-xs"
-          >
-            <div className="flex items-center gap-1.5 text-[9px] text-zinc-300/85 tracking-wider">
-              <span
-                className="size-1.5 rounded-full shrink-0 spx-dot-breathe"
-                style={{ backgroundColor: node.dot, boxShadow: `0 0 8px ${node.dot}` }}
-              />
-              <span className="truncate">{node.tag}</span>
-            </div>
-            <div className="mt-0.5 text-[8px] text-zinc-500/90 pl-3 truncate">{node.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      <div
-        ref={sideRailRightRef}
-        className="hidden 2xl:block fixed right-5 inset-y-0 w-[132px] pointer-events-none"
-      >
-        {SIDE_TELEMETRY_NODES.filter((n) => n.side === "right").map((node, i) => (
-          <div
-            key={node.tag}
-            style={{ top: `${Math.round(node.yFrac * 100)}%`, animationDelay: `${i * 1.6 + 0.7}s` }}
-            className="spx-gutter-node absolute left-0 right-0 rounded-md border border-white/[0.06] bg-[#080A11]/70 px-2.5 py-2 font-mono backdrop-blur-xs"
-          >
-            <div className="flex items-center gap-1.5 text-[9px] text-zinc-300/85 tracking-wider">
-              <span
-                className="size-1.5 rounded-full shrink-0 spx-dot-breathe"
-                style={{ backgroundColor: node.dot, boxShadow: `0 0 8px ${node.dot}` }}
-              />
-              <span className="truncate">{node.tag}</span>
-            </div>
-            <div className="mt-0.5 text-[8px] text-zinc-500/90 pl-3 truncate">{node.sub}</div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

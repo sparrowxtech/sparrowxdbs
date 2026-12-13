@@ -16,8 +16,11 @@ describe("Unified SparrowX Login Branding & Service Context", () => {
   it("renders official SparrowX & Game Hosting logos, Master Page backdrop, and left service explanation for /game/dashboard", () => {
     const { container } = render(<SparrowxLoginPage initialNextPath="/game/dashboard" />);
 
-    // Master backdrop shell mounted
+    // Master backdrop shell mounted with pure visual canvas only (no floating side telemetry boxes)
     expect(container.querySelector('[data-spx-login-shell="master-backdrop"]')).not.toBeNull();
+    expect(container.querySelector(".spx-gutter-node")).toBeNull();
+    expect(container.innerHTML).not.toContain("kernel-filter");
+    expect(container.innerHTML).not.toContain("kvm-compute");
 
     // Official logos rendered (header + left service emblem + auth card) and ZERO placeholder triangle SVG
     const imgs = Array.from(container.querySelectorAll("img"));
