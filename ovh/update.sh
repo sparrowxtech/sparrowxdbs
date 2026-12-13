@@ -2037,7 +2037,7 @@ if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
 
   git -C "${INSTALL_DIR}" config core.fileMode false 2>/dev/null || true
   BEFORE_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
-  if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main"; then
+  if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && ([ -f .env ] && cp -af .env /tmp/.spx-env-preserve.$$ || true) && git fetch origin main --depth=1 && git reset --hard origin/main && ([ -f /tmp/.spx-env-preserve.$$ ] && mv -f /tmp/.spx-env-preserve.$$ .env && chmod 600 .env || true)"; then
     AFTER_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
     log_ok "Repository synced to commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     strip_crlf_all

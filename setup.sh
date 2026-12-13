@@ -2560,14 +2560,14 @@ if [ -f "${INSTALL_DIR}/docker-compose.ovh.yml" ] && [ -f "${INSTALL_DIR}/ovh/sc
   if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
     git config --global --add safe.directory "${INSTALL_DIR}" >/dev/null 2>&1 || true
     cd "${INSTALL_DIR}" || exit 1
-    run_live_shell "Syncing latest SparrowX commits (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main" || true
+    run_live_shell "Syncing latest SparrowX commits (origin/main)" "cd '${INSTALL_DIR}' && ([ -f .env ] && cp -af .env /tmp/.spx-env-preserve.$$ || true) && git fetch origin main --depth=1 && git reset --hard origin/main && ([ -f /tmp/.spx-env-preserve.$$ ] && mv -f /tmp/.spx-env-preserve.$$ .env && chmod 600 .env || true)" || true
   fi
 else
   log_info "Syncing SparrowX repository into ${INSTALL_DIR}..."
   if [ -d "${INSTALL_DIR}/.git" ]; then
     git config --global --add safe.directory "${INSTALL_DIR}" >/dev/null 2>&1 || true
     cd "${INSTALL_DIR}" || exit 1
-    run_live_shell "Updating existing SparrowX repository (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main" || true
+    run_live_shell "Updating existing SparrowX repository (origin/main)" "cd '${INSTALL_DIR}' && ([ -f .env ] && cp -af .env /tmp/.spx-env-preserve.$$ || true) && git fetch origin main --depth=1 && git reset --hard origin/main && ([ -f /tmp/.spx-env-preserve.$$ ] && mv -f /tmp/.spx-env-preserve.$$ .env && chmod 600 .env || true)" || true
     log_ok "Updated existing repository at ${INSTALL_DIR}."
   else
     rm -rf "${INSTALL_DIR}" 2>/dev/null || true
