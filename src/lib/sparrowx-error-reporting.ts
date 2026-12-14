@@ -26,13 +26,36 @@ declare global {
   }
 }
 
+const BENIGN_CLIENT_ERROR_RE =
+  /ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)|^Script error\.?$|^(?:AbortError|TimeoutError):|The operation was aborted|The user aborted a request|(?:chrome|moz|safari-web)-extension:\/\//i;
+
+const reportedSignatures = new Map<string, number>();
+const SIGNATURE_COOLDOWN_MS = 5 * 60_000;
+
 export function reportSparrowxError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
+
+  const message = describeThrown(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  const filename = typeof context.Filename === "string" ? context.Filename : "";
+  if (BENIGN_CLIENT_ERROR_RE.test(`${message}\n${stack || ""}\n${filename}`)) {
+    return;
+  }
+
+  const route = window.location.pathname;
+  const sig = `${route}:${message.slice(0, 120)}`;
+  const now = Date.now();
+  const prev = reportedSignatures.get(sig);
+  if (prev && now - prev < SIGNATURE_COOLDOWN_MS) {
+    return;
+  }
+  reportedSignatures.set(sig, now);
+
   window.__sparrowxEvents?.captureException?.(
     error,
     {
       source: "react_error_boundary",
-      route: window.location.pathname,
+      route,
       ...context,
     },
     {
@@ -41,21 +64,37 @@ export function reportSparrowxError(error: unknown, context: Record<string, unkn
       severity: "error",
     },
   );
-  const message = describeThrown(error);
-  const stack = error instanceof Error ? error.stack : undefined;
   window.__sparrowxReportRuntimeError?.({
     message,
     ...(stack !== undefined && { stack }),
-    filename: window.location.pathname,
+    filename: route,
   });
+
+  const mechanism =
+    typeof context.mechanism === "string"
+      ? context.mechanism
+      : typeof context.boundary === "string"
+        ? context.boundary
+        : "react_error_boundary";
+  const line = context.Line ? `:${String(context.Line)}` : "";
+  const sourceFile = filename ? `${filename}${line}` : route;
+
   void emitDiscordTelemetry({
     category: "error",
     severity: "high",
     service: "SparrowX Web Client",
     title: message.slice(0, 140),
-    description: stack ? stack.slice(0, 1200) : undefined,
+    stackTrace: stack ? stack.slice(0, 1200) : undefined,
+    location: `Browser Route ${route} (${sourceFile}) · Mechanism: ${mechanism}`,
+    whyShown: `Uncaught client-side exception captured via ${mechanism} while rendering ${route}.`,
+    meaning:
+      "A visitor's browser tab hit a runtime UI exception. Other users and backend APIs remain unaffected.",
+    howToFix:
+      "Check the stack trace component/file line above. If triggered right after a new build deploy, stale browser bundle chunks clear automatically on reload.",
+    errorCode: "SPX_CLIENT_UI_EXCEPTION",
+    dedupeKey: `client-err:${route}:${message.slice(0, 100)}`,
     fields: {
-      Route: window.location.pathname,
+      Route: route,
       ...context,
     },
   });

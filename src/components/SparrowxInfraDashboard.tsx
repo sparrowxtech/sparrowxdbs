@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { INFRA_OS_IMAGES } from "@/lib/infra-plans";
 import { buildMasterHref } from "@/lib/routing";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
@@ -413,6 +414,9 @@ export function SparrowxInfraDashboard() {
             {ssoUser ? (
               <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs">
                 <span className="size-2 rounded-full bg-emerald-400" />
+                <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C7D2FE]">
+                  UID #{normalizeFiveDigitUid(ssoUser.uid) ?? deriveFiveDigitUid(ssoUser.email)}
+                </span>
                 <span className="text-zinc-200 max-w-[140px] truncate">{ssoUser.email}</span>
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${

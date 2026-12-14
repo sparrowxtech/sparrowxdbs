@@ -392,20 +392,29 @@ function useGlobalScrollReveal() {
 function useGlobalErrorWebhookCapture() {
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let lastSentAt = 0;
-    let lastSignature = "";
+    const seenMap = new Map<string, number>();
+    const COOLDOWN_MS = 5 * 60_000;
+    const IGNORE_RE =
+      /ResizeObserver loop|^Script error\.?$|AbortError|The operation was aborted|The user aborted a request|(?:chrome|moz|safari-web)-extension:\/\//i;
 
     const dispatchError = (err: unknown, mechanism: string, extra?: Record<string, unknown>) => {
-      const msg = err instanceof Error ? err.message : String(err || "Unknown runtime error");
-      const sig = `${mechanism}:${msg}`;
+      if (err == null) return;
+      const msg = err instanceof Error ? err.message : String(err || "").trim();
+      if (!msg) return;
+      const fname = typeof extra?.Filename === "string" ? extra.Filename : "";
+      if (IGNORE_RE.test(`${msg}\n${fname}`)) return;
+      if (fname && /^(?:chrome|moz|safari-web)-extension:\/\//i.test(fname)) return;
+      const sig = `${mechanism}:${window.location.pathname}:${msg.slice(0, 120)}`;
       const now = Date.now();
-      if (sig === lastSignature && now - lastSentAt < 10_000) return;
-      lastSignature = sig;
-      lastSentAt = now;
+      const prev = seenMap.get(sig);
+      if (prev && now - prev < COOLDOWN_MS) return;
+      seenMap.set(sig, now);
       reportSparrowxError(err, { mechanism, ...extra });
     };
 
     const onError = (event: ErrorEvent) => {
+      // Ignore resource load errors on <img>/<script> tags without an Error object
+      if (!event.error && !event.message) return;
       dispatchError(event.error ?? event.message, "window.onerror", {
         Filename: event.filename || window.location.pathname,
         Line: event.lineno,

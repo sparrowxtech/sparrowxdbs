@@ -1740,6 +1740,7 @@ chmod +x \
   "${INSTALL_DIR}/deploy/ddos-setup.sh" \
   "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" \
   "${INSTALL_DIR}/deploy/doctor-fix.sh" \
+  "${INSTALL_DIR}/scripts/"*.sh \
   "${INSTALL_DIR}/public/"*.sh \
   "${INSTALL_DIR}/public/xdp/"*.sh 2>/dev/null || true
 
@@ -1750,6 +1751,16 @@ if [ -d "/usr/local/bin" ]; then
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-fix 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
   [ -f "${INSTALL_DIR}/mirror.sh" ] && ln -sf "${INSTALL_DIR}/mirror.sh" /usr/local/bin/sparrowx-mirror 2>/dev/null || true
+  if [ -f "${INSTALL_DIR}/scripts/sparrowx-coins.sh" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/scripts/sparrowx-coins.sh" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/scripts/sparrowx-coins.sh" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/scripts/sparrowx-coins.sh" /usr/local/bin/sparrowx-coins 2>/dev/null || true
+  fi
+  if [ -f "${INSTALL_DIR}/scripts/sparrowx-admin.sh" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/scripts/sparrowx-admin.sh" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/scripts/sparrowx-admin.sh" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/scripts/sparrowx-admin.sh" /usr/local/bin/sparrowx-admin 2>/dev/null || true
+  fi
   [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/secrets-vault.sh" ] && chmod +x "${INSTALL_DIR}/deploy/secrets-vault.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/secrets-vault.sh" /usr/local/bin/sparrowx-vault 2>/dev/null || true
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ]; then
@@ -1812,7 +1823,7 @@ Type=simple
 WorkingDirectory=${INSTALL_DIR}
 EnvironmentFile=-${INSTALL_DIR}/.env
 EnvironmentFile=-/etc/sparrowx/app.env
-ExecStart=${_NOC_PY3} /usr/local/bin/sparrowx-noc --daemon --autoguard monitor --discord-interval 900
+ExecStart=${_NOC_PY3} /usr/local/bin/sparrowx-noc --daemon --autoguard monitor --discord-interval 0
 Restart=always
 RestartSec=10
 
@@ -3339,8 +3350,12 @@ fi
 PTERO_STATUS="NOT INSTALLED"
 if is_pterodactyl_installed; then
   if [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
-    log_info "Syncing Lightweight Stellar Midnight Black Palette & Curated Game/Bot Eggs into Pterodactyl..."
+    log_info "Syncing Lightweight Stellar Midnight Black & Red Palette + Curated Game/Bot Eggs into Pterodactyl..."
     bash "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" || log_warn "Pterodactyl eggs/theme sync had non-fatal warnings."
+  fi
+  if [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
+    log_info "Checking & syncing ALL official Pterodactyl eggs, first-boot default gamemodes & server repairs..."
+    bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
   fi
   PTERO_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
   if ! echo "${PTERO_EDGE_CODE}" | grep -qE "^(200|301|302)$"; then

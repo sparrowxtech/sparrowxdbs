@@ -1,5 +1,7 @@
 import { emitEngineActivity, emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { AdminCoinsManager } from "@/components/portals/AdminCoinsManager";
+import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { useState, useEffect } from "react";
 import {
@@ -506,6 +508,19 @@ export function ClientPortalView({
     }
   };
 
+  const resolvedAccountUid = currentUser?.email
+    ? normalizeFiveDigitUid(unifiedOverview?.user?.uid) ?? deriveFiveDigitUid(currentUser.email)
+    : null;
+  const [copiedAccountUid, setCopiedAccountUid] = useState(false);
+
+  const handleCopyAccountUid = () => {
+    if (!resolvedAccountUid || typeof navigator === "undefined" || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(resolvedAccountUid);
+    setCopiedAccountUid(true);
+    showToast(`Copied Account UID #${resolvedAccountUid}`);
+    setTimeout(() => setCopiedAccountUid(false), 1500);
+  };
+
   // Synchronize live credit balance, transactions & ALL connected SparrowX services
   useEffect(() => {
     void fetchCreditBalance(activeTenant?.id, currentUser?.email).then((cloudBal) => {
@@ -515,6 +530,13 @@ export function ClientPortalView({
       setBillingTransactions(cloudTxs);
     });
     void loadUnifiedOverview();
+    const handleWalletRefresh = () => {
+      void loadUnifiedOverview();
+    };
+    window.addEventListener("sparrowx:wallet-updated", handleWalletRefresh);
+    return () => {
+      window.removeEventListener("sparrowx:wallet-updated", handleWalletRefresh);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTenant?.id, currentUser?.email]);
 
@@ -644,9 +666,26 @@ export function ClientPortalView({
               />
               SparrowX Client Area
             </div>
-            <h1 className="text-2xl font-semibold text-foreground">
-              Welcome, {currentUser?.fullName || "Client Account"}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold text-foreground">
+                Welcome, {currentUser?.fullName || "Client Account"}
+              </h1>
+              {resolvedAccountUid && (
+                <button
+                  type="button"
+                  onClick={handleCopyAccountUid}
+                  title="Your unique 5-digit SparrowX Account UID — click to copy"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                >
+                  <span>{formatUserUid(resolvedAccountUid)}</span>
+                  {copiedAccountUid ? (
+                    <Check className="size-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3 opacity-80" />
+                  )}
+                </button>
+              )}
+            </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Unified account hub &amp; service router. View active services, renewal due dates, and SparrowX Coins — click any service to launch its dedicated dashboard.
             </p>
@@ -1761,6 +1800,28 @@ export function ClientPortalView({
                 setProfileNewPassword("");
               }}
             >
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2.5">
+                <div>
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Unique Account UID
+                  </div>
+                  <div className="font-mono text-sm font-bold text-primary">
+                    {resolvedAccountUid ? formatUserUid(resolvedAccountUid) : "Pending assignment"}
+                  </div>
+                </div>
+                {resolvedAccountUid && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopyAccountUid}
+                    className="h-7 gap-1.5 text-xs font-mono"
+                  >
+                    {copiedAccountUid ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                    {copiedAccountUid ? "Copied" : "Copy UID"}
+                  </Button>
+                )}
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground" htmlFor="prof-name">
@@ -3233,6 +3294,9 @@ export function AdminPortalView({
         onEnforceGlobalAutoBlock={onEnforceGlobalAutoBlock}
         onRecordAudit={onRecordAudit}
       />
+
+      {/* 1.5 COINS & USERS WALLET MANAGER */}
+      {activeNav === "Coins & Users" && <AdminCoinsManager />}
 
       {/* 1. CLIENT SUBSCRIPTIONS & DYNAMIC MODULE CONTROL */}
       {activeNav === "Client Subscriptions" && (

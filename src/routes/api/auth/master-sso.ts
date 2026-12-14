@@ -26,6 +26,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             authenticated: true,
             user: {
               id: claims.sub,
+              uid: claims.uid,
               email: claims.email,
               fullName: claims.fullName,
               role: claims.role,
@@ -197,7 +198,10 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             ok: true,
             authenticated: true,
             source: authResult.source,
-            user: authResult.user,
+            user: {
+              ...authResult.user,
+              uid: authResult.user.uid || (await import("@/lib/user-uid")).deriveFiveDigitUid(authResult.user.email),
+            },
           },
           { headers: postHeaders },
         );

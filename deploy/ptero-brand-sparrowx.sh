@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# SPARROWX HOSTING — LIGHTWEIGHT STELLAR MIDNIGHT BLACK THEME INSTALLER
+# SPARROWX HOSTING — LIGHTWEIGHT STELLAR MIDNIGHT BLACK & RED THEME INSTALLER
 # ==============================================================================
 # Keeps 100% of Stellar Theme's native components, layout, sidebar & UI intact,
 # removes all slow overlapping CSS/JS/MutationObserver/blur theme layers, and
-# applies ONE clean ~2 KB pure-CSS Midnight Black palette + official favicons.
+# applies ONE clean pure-CSS Midnight Black + Shadow White + 2-3% Midnight Red
+# palette + official SparrowX logos & favicons.
 #
 # Usage:
 #   sudo bash deploy/ptero-brand-sparrowx.sh             # Clean & apply Midnight Black
@@ -21,7 +22,7 @@ BACKUP_ROOT="${PTERO_DIR}/.sparrowx-brand-backups"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="${BACKUP_ROOT}/${TIMESTAMP}"
 THEME_CSS_SRC="${REPO_DIR}/ovh/ptero-midnight-theme.css"
-THEME_VERSION="2026-midnight-v3"
+THEME_VERSION="2026-midnight-v4-red"
 
 green() { printf "\033[32m[OK]\033[0m   %s\n" "$1"; }
 info()  { printf "\033[36m[INFO]\033[0m %s\n" "$1"; }
@@ -186,9 +187,9 @@ HTTP_CODE="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 https://game.p
 if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
   green "Pterodactyl Panel health check PASSED (HTTP ${HTTP_CODE})!"
   echo ""
-  echo "  Theme Mode : Native Stellar UI + Pure-CSS Midnight Black Palette (Zero JS)"
+  echo "  Theme Mode : Native Stellar UI + Midnight Black / Shadow White / 2-3% Midnight Red (Zero JS)"
   echo "  CSS File   : /sparrowx/ptero-midnight-theme.css"
-  echo "  Tip        : For 100% native Stellar colors, also set Stellar Admin dark bg to #05060A and card bg to #0C0F18."
+  echo "  Tip        : In Stellar Admin set Dark BG: #050507, Card BG: #09090D, Accent/Primary: #B91C2E, Logo: /sparrowx/logo.png."
   echo "  Remove CSS : sudo bash ${REPO_DIR}/deploy/ptero-brand-sparrowx.sh --remove"
   echo "  Rollback   : sudo bash ${REPO_DIR}/deploy/ptero-brand-sparrowx.sh --rollback"
 else

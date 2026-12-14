@@ -15,6 +15,7 @@ describe("Unified Main Client Area cross-service integration", () => {
       fetchedAt: "2026-12-03T18:00:00.000Z",
       user: {
         id: "USR-ATCHU",
+        uid: "48291",
         email: "atchukriz@gmail.com",
         fullName: "Atchu Kriz",
         role: "admin",

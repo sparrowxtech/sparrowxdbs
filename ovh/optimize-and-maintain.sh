@@ -17,6 +17,7 @@ LOG_FILE="/var/log/sparrowx-maintainer.log"
 PTERO_DIR="/var/www/pterodactyl"
 
 [ -f "${INSTALL_DIR}/.env" ] && set -a && source "${INSTALL_DIR}/.env" && set +a
+[ -f "/etc/sparrowx/app.env" ] && set -a && source "/etc/sparrowx/app.env" && set +a
 
 SPARROWX_DOMAIN="${SPARROWX_DOMAIN:-sparrowx.net}"
 DOMAIN_GAME="${DOMAIN_GAME:-game.panel.${SPARROWX_DOMAIN}}"
@@ -25,12 +26,13 @@ DOMAIN_AI="${DOMAIN_AI:-ai.${SPARROWX_DOMAIN}}"
 DOMAIN_DEPLOY="${DOMAIN_DEPLOY:-deploy.${SPARROWX_DOMAIN}}"
 DOMAIN_DPDP="${DOMAIN_DPDP:-dpdp.${SPARROWX_DOMAIN}}"
 DOMAIN_ADMIN="${DOMAIN_ADMIN:-admin.${SPARROWX_DOMAIN}}"
-DOMAIN_GAMESEC="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN}}"
 DOMAIN_NETSEC="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN}}"
 HTTP_PORT="${HTTP_PORT:-80}"
 HTTPS_PORT="${HTTPS_PORT:-443}"
 PTERO_PORT="${PTERO_PORT:-8090}"
-DISCORD_WEBHOOK="${DISCORD_ALERT_WEBHOOK:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}"
+DISCORD_WEBHOOK="${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${DISCORD_ALERT_WEBHOOK:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}}"
+DISCORD_STATE_FILE="/tmp/sparrowx-maintainer-discord.state"
+DISCORD_COOLDOWN_SEC=1800
 
 log_msg() {
   local level="$1"; shift
@@ -42,15 +44,31 @@ log_msg() {
 
 notify_discord() {
   local title="$1"
-  local desc="$2"
-  local color="${3:-15158332}" # red default
+  local healed_summary="$2"
+  local color="${3:-15105570}"
   [ -z "${DISCORD_WEBHOOK}" ] && return 0
   command -v curl >/dev/null 2>&1 || return 0
-  local safe_title safe_desc payload
+
+  # 30-minute cooldown for identical heal signatures to prevent 2-minute watchdog spam loops
+  local now_epoch sig prev_sig prev_ts
+  now_epoch="$(date +%s)"
+  sig="$(printf '%s' "${healed_summary}" | tr -dc 'a-zA-Z0-9:_-')"
+  if [ -f "${DISCORD_STATE_FILE}" ]; then
+    prev_sig="$(awk -F'|' 'NR==1{print $1}' "${DISCORD_STATE_FILE}" 2>/dev/null || echo "")"
+    prev_ts="$(awk -F'|' 'NR==1{print $2}' "${DISCORD_STATE_FILE}" 2>/dev/null || echo 0)"
+    if [ "${sig}" = "${prev_sig}" ] && [ "$((now_epoch - ${prev_ts:-0}))" -lt "${DISCORD_COOLDOWN_SEC}" ]; then
+      log_msg "SKIP" "Suppressed duplicate Discord alert within 30m cooldown (${healed_summary})"
+      return 0
+    fi
+  fi
+  printf '%s|%s\n' "${sig}" "${now_epoch}" > "${DISCORD_STATE_FILE}" 2>/dev/null || true
+
+  local safe_title safe_summary host_name payload
+  host_name="$(hostname 2>/dev/null || echo 'ovh-host')"
   safe_title="$(printf '%s' "${title}" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n' ' ')"
-  safe_desc="$(printf '%s' "${desc}" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n' ' ')"
+  safe_summary="$(printf '%s' "${healed_summary}" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n' ' ')"
   payload=$(cat <<JSON
-{"username":"SparrowX Maintainer","embeds":[{"title":"${safe_title}","description":"${safe_desc}","color":${color},"footer":{"text":"OVH Self-Healer • ${SPARROWX_DOMAIN}"}}]}
+{"username":"SparrowX Diagnostic & SOC Pipeline","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX Telemetry · System Self-Healer"},"title":"${safe_title}","description":"Autonomous 2-minute maintainer detected and recovered degraded service component(s).","color":${color},"fields":[{"name":"Recovered Components","value":"\`${safe_summary}\`","inline":false},{"name":"📍 Where It Happened","value":"Host \`${host_name}\` · \`ovh/optimize-and-maintain.sh\` (--maintain)","inline":false},{"name":"❓ Why You Are Seeing This","value":"One or more enabled containers, systemd units, or edge HTTP probes failed its health check and triggered automatic recovery.","inline":false},{"name":"📖 What It Means","value":"The self-healer restarted the affected component automatically. Duplicate alerts for the same signature are suppressed for 30 minutes.","inline":false},{"name":"🛠️ How To Fix","value":"If this alert repeats after 30m, SSH into \`${host_name}\` and inspect \`tail -n 60 /var/log/sparrowx-maintainer.log\` or run \`sudo sparrowx-doctor\`.","inline":false}],"footer":{"text":"OVH Self-Healer · ${SPARROWX_DOMAIN} · 30m Dedupe Active"}}]}
 JSON
 )
   curl -fsS -m 6 -H "Content-Type: application/json" -d "${payload}" "${DISCORD_WEBHOOK}" >/dev/null 2>&1 || true
@@ -224,8 +242,8 @@ run_maintain() {
     if [ "${missing_any}" = "yes" ] && [ -f "${INSTALL_DIR}/docker-compose.ovh.yml" ]; then
       docker compose -f "${INSTALL_DIR}/docker-compose.ovh.yml" up -d --no-build --remove-orphans >/dev/null 2>&1 || true
     fi
-    # Also ensure auxiliary DDoS portal containers stay running if provisioned
-    for aux_ctr in sparrowx-gamesec sparrowx-netsec; do
+    # Ensure active NetSec DDoS portal container stays running if provisioned (sparrowx-gamesec was retired into netsec)
+    for aux_ctr in sparrowx-netsec; do
       if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${aux_ctr}"; then
         local aux_state
         aux_state="$(docker inspect -f '{{.State.Running}}' "${aux_ctr}" 2>/dev/null || echo "false")"
@@ -238,11 +256,17 @@ run_maintain() {
     done
   fi
 
-  # 2B. Check Host Services (MariaDB, Redis, PHP-FPM, Host Nginx, Pteroq, Wings)
+  # 2B. Check Enabled Host Services (only restart units that are enabled & configured on this host)
   for svc in mariadb redis-server nginx pteroq wings; do
-    if systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "${svc}.service"; then
+    if [ "${svc}" = "wings" ] && [ ! -f "/etc/pterodactyl/config.yml" ]; then
+      continue
+    fi
+    if [ "${svc}" = "nginx" ] && [ ! -d "${PTERO_DIR}" ]; then
+      continue
+    fi
+    if systemctl is-enabled --quiet "${svc}.service" 2>/dev/null; then
       if ! systemctl is-active --quiet "${svc}"; then
-        log_msg "HEAL" "Service ${svc} was inactive — restarting..."
+        log_msg "HEAL" "Enabled service ${svc} was inactive — restarting..."
         systemctl restart "${svc}" >/dev/null 2>&1 || true
         healed+=("systemd:${svc}")
       fi
@@ -250,7 +274,7 @@ run_maintain() {
   done
 
   for fpm in php8.4-fpm php8.3-fpm php8.2-fpm php8.1-fpm; do
-    if systemctl list-unit-files "${fpm}.service" 2>/dev/null | grep -q "${fpm}.service"; then
+    if systemctl is-enabled --quiet "${fpm}.service" 2>/dev/null; then
       if ! systemctl is-active --quiet "${fpm}"; then
         log_msg "HEAL" "PHP-FPM ${fpm} was inactive — restarting..."
         systemctl restart "${fpm}" >/dev/null 2>&1 || true
@@ -310,16 +334,6 @@ run_maintain() {
     healed+=("subdomains:${plat_failed[*]}")
   fi
 
-  if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-gamesec"; then
-    local gs_code
-    gs_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${DOMAIN_GAMESEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
-    if ! echo "${gs_code}" | grep -qE "^(200|301|302|307|308)$"; then
-      log_msg "HEAL" "GameSec (${DOMAIN_GAMESEC}) probe returned HTTP ${gs_code} — restarting sparrowx-gamesec..."
-      docker restart sparrowx-gamesec >/dev/null 2>&1 || true
-      healed+=("gamesec-probe:${gs_code}")
-    fi
-  fi
-
   if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "sparrowx-netsec"; then
     local ns_code
     ns_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
@@ -361,12 +375,12 @@ run_maintain() {
     tail -n 500 "${LOG_FILE}" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "${LOG_FILE}"
   fi
 
-  # Alert Discord only when a real self-heal action was triggered
+  # Alert Discord only when a real self-heal action was triggered (deduped for 30m per signature)
   if [ "${#healed[@]}" -gt 0 ]; then
     local joined
     joined="$(IFS=', '; echo "${healed[*]}")"
     log_msg "ALERT" "Auto-healed components: ${joined}"
-    notify_discord "🛠️ SparrowX OVH Auto-Healer Triggered" "Detected and automatically recovered: \`${joined}\`" 15105570
+    notify_discord "⚙️ INFRASTRUCTURE HEALTH — OVH Auto-Healer Recovery" "${joined}" 15105570
   fi
 }
 

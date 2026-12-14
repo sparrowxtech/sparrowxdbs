@@ -116,6 +116,7 @@ const lazyEngineFallback = (
   </div>
 );
 import { hasVerifiedPaidSubscription } from "@/lib/sparrowx-plans";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { Suspense, lazy, useEffect, useMemo, useState, useRef } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
@@ -1604,6 +1605,7 @@ function Dashboard() {
         "Detection Rules & SIEM",
         "Checkpoints & Probes",
         "Client Subscriptions",
+        "Coins & Users",
         "Performance & Kill-Switch",
         "Access Control & Audit",
       ];
@@ -1678,7 +1680,12 @@ function Dashboard() {
       setActiveNav("Activity History");
       return;
     }
-    if (navLabel === "Client Subscriptions" || navLabel === "Performance & Kill-Switch" || navLabel === "Error Monitoring") {
+    if (
+      navLabel === "Client Subscriptions" ||
+      navLabel === "Coins & Users" ||
+      navLabel === "Performance & Kill-Switch" ||
+      navLabel === "Error Monitoring"
+    ) {
       if (authSession.role !== "admin") {
         showToast("Access Restricted: Admin Master requires Administrator credentials.", "error");
         return;
@@ -5657,6 +5664,7 @@ function AppSidebar({
         icon: Users,
         count: tenantCount > 0 ? String(tenantCount) : undefined,
       },
+      { label: "Coins & Users", icon: Coins },
       { label: "Performance & Kill-Switch", icon: Activity },
       { label: "Error Monitoring", icon: AlertTriangle },
       { label: "System Status", icon: Activity },
@@ -6196,7 +6204,17 @@ function AppSidebar({
               {initials}
             </div>
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <div className="truncate text-xs font-semibold">{currentUser?.fullName || "Account"}</div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate text-xs font-semibold">{currentUser?.fullName || "Account"}</span>
+                {currentUser?.email && (
+                  <span
+                    title="5-digit unique SparrowX Account UID"
+                    className="shrink-0 rounded border border-primary/35 bg-primary/10 px-1 py-0.2 font-mono text-[9px] font-bold text-primary"
+                  >
+                    #{normalizeFiveDigitUid((currentUser as { uid?: string | null }).uid) ?? deriveFiveDigitUid(currentUser.email)}
+                  </span>
+                )}
+              </div>
               <div className="truncate text-[10px] text-muted-foreground">
                 {currentUser?.email || "Authenticated"}
               </div>

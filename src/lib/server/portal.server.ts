@@ -1,6 +1,7 @@
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { env, integrations, panelUrl } from "./config.server";
 import { decryptText, encryptText, generatePassword, sanitizeUsername } from "./crypto.server";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import * as db from "./db.server";
 import * as ptero from "./ptero.server";
 import {
@@ -299,6 +300,10 @@ export async function dashboard(): Promise<DashboardData> {
     isAdmin: await isEffectiveGameAdmin(claims.email),
     user: {
       id: claims.sub,
+      uid:
+        normalizeFiveDigitUid(client?.user_uid) ??
+        normalizeFiveDigitUid(claims.uid) ??
+        deriveFiveDigitUid(claims.email),
       email: claims.email,
       username,
       globalName: claims.fullName || username,
@@ -820,10 +825,12 @@ export async function syncPteroAccountOnSignIn(user: {
 }): Promise<void> {
   if (!integrations().pterodactyl) return;
   const nowSec = Math.floor(Date.now() / 1000);
+  const cleanEmail = user.email.trim().toLowerCase();
   const claims: MasterSsoClaims = {
     sub: user.id,
-    email: user.email.trim().toLowerCase(),
-    fullName: user.fullName || user.email.split("@")[0] || "Player",
+    uid: deriveFiveDigitUid(cleanEmail),
+    email: cleanEmail,
+    fullName: user.fullName || cleanEmail.split("@")[0] || "Player",
     role: user.role,
     tenantId: user.tenantId,
     iat: nowSec,

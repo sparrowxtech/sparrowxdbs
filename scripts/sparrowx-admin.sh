@@ -122,21 +122,46 @@ validate_positive_int() {
   fi
 }
 
+resolve_uid_or_email() {
+  local raw="${1#\#}"
+  raw="$(echo "$raw" | tr '[:upper:]' '[:lower:]' | xargs)"
+  if [[ "$raw" =~ ^[0-9]{5}$ ]]; then
+    local found
+    found=$(run_psql -t -A -v v_uid="$raw" <<'SQL'
+SELECT COALESCE(lower(c.email), lower(a.email))
+  FROM public.app_users a
+  FULL OUTER JOIN public.clients c ON lower(a.email) = lower(c.email)
+ WHERE COALESCE(NULLIF(c.user_uid, ''), NULLIF(a.user_uid, '')) = :'v_uid'
+ LIMIT 1;
+SQL
+)
+    found="$(echo "$found" | xargs)"
+    if [[ -z "$found" ]]; then
+      echo -e "${RED}[ERROR] No user found with 5-digit UID #${raw}${NC}" >&2
+      exit 1
+    fi
+    echo "$found"
+    return 0
+  fi
+  validate_email "$raw"
+  echo "$raw"
+}
+
 # ==============================================================================
 # 1. ADD SPARROWCOINS (Updates Game Portal `clients` + `coin_transactions` AND `billing_credits`)
 # ==============================================================================
 cmd_add_coins() {
-  local email="${1:-}"
+  local target="${1:-}"
   local amount="${2:-}"
   local reason="${3:-Admin manual SparrowCoins grant}"
 
-  if [[ -z "$email" || -z "$amount" ]]; then
-    echo "Usage: $0 add-coins <email> <amount> [reason]"
+  if [[ -z "$target" || -z "$amount" ]]; then
+    echo "Usage: $0 add-coins <5-digit-uid|email> <amount> [reason]"
     exit 1
   fi
 
-  email="$(echo "$email" | tr '[:upper:]' '[:lower:]' | xargs)"
-  validate_email "$email"
+  local email
+  email="$(resolve_uid_or_email "$target")"
   validate_positive_int "$amount"
 
   local ref="admin:cli:$(date +%s):$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -439,9 +464,10 @@ SQL
 # 6. LIST RECENT USERS
 # ==============================================================================
 cmd_list() {
-  echo -e "${BOLD}${CYAN}=== SparrowX Users (Coins & Security Tier) ===${NC}"
+  echo -e "${BOLD}${CYAN}=== SparrowX Users (5-Digit UID, Coins & Security Tier) ===${NC}"
   run_psql <<'SQL'
 SELECT
+  COALESCE(NULLIF(c.user_uid, ''), NULLIF(u.user_uid, ''), LPAD(((abs(hashtext(COALESCE(lower(u.email), lower(c.email), c.id::text))) % 90000) + 10000)::text, 5, '0')) AS uid,
   COALESCE(u.email, c.email) AS email,
   COALESCE(u.full_name, c.discord_username, '-') AS name,
   COALESCE(u.admin, 'no') AS admin,

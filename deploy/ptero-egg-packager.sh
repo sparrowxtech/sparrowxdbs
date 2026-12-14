@@ -19,6 +19,8 @@
 #   sudo sparrowx-eggs sync --panel-only                    # Update Pterodactyl Panel only
 #   sudo sparrowx-eggs sync --client-only                   # Update Client Area catalog only
 #   sudo sparrowx-eggs sync --force                         # Re-apply even unchanged egg JSONs
+#   sudo sparrowx-eggs patch-defaults                        # Patch all eggs with first-boot default gamemodes
+#   sudo sparrowx-eggs repair-servers                        # Repair existing Panel server vars & stuck installs
 #   sudo sparrowx-eggs check-updates                        # Check upstream GitHub commits vs installed
 #   sudo sparrowx-eggs status                               # Show installed counts & lockfile status
 #   sudo sparrowx-eggs install-timer                        # Enable automatic weekly egg upgrade timer
@@ -298,6 +300,334 @@ sync_panel_eggs() {
   (cd "${PTERO_DIR}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
 }
 
+# Patch all installed Pterodactyl eggs so every egg has runnable first-boot
+# default variables (gamemode, EULA, map, slots, runtime entry) and an
+# idempotent install-script hook that creates starter configs when missing.
+patch_egg_first_boot_defaults() {
+  if [ ! -d "${PTERO_DIR}" ] || [ ! -f "${PTERO_DIR}/artisan" ]; then
+    log_warn "Pterodactyl Panel not found at ${PTERO_DIR} — skipping first-boot defaults patch."
+    return 0
+  fi
+
+  local php_bin
+  php_bin="$(command -v php8.4 || command -v php8.3 || command -v php8.2 || command -v php8.1 || command -v php || true)"
+  if [ -z "${php_bin}" ]; then
+    log_err "PHP CLI not found — cannot patch egg first-boot defaults."
+    return 1
+  fi
+
+  log_info "Patching all Pterodactyl eggs with first-boot default gamemodes & starter configs..."
+  "${php_bin}" -r '
+    $pteroDir = $argv[1];
+    require $pteroDir . "/vendor/autoload.php";
+    $app = require_once $pteroDir . "/bootstrap/app.php";
+    $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+    $kernel->bootstrap();
+
+    $eggs = Pterodactyl\Models\Egg::with("variables")->get();
+    $eggsPatched = 0;
+    $varsUpdated = 0;
+    $scriptsPatched = 0;
+
+    foreach ($eggs as $egg) {
+      $eggName = strtolower((string) $egg->name);
+      $isMinecraft = (bool) preg_match("/minecraft|paper|purpur|spigot|bukkit|fabric|forge|neoforge|quilt|velocity|bungeecord|waterfall|folia|vanilla|bedrock|nukkit|pocketmine/", $eggName);
+      $isGmod      = (bool) preg_match("/gmod|garry/", $eggName);
+      $isCs        = (bool) preg_match("/counter-strike|cs2|csgo/", $eggName);
+      $isSamp      = (bool) preg_match("/samp|sa-mp|open\.mp|openmp/", $eggName);
+      $isFivem     = (bool) preg_match("/fivem/", $eggName);
+      $isTf2       = (bool) preg_match("/team fortress|tf2/", $eggName);
+      $isL4d2      = (bool) preg_match("/left 4 dead|l4d2/", $eggName);
+      $isRust      = (bool) preg_match("/\brust\b/", $eggName);
+      $isArk       = (bool) preg_match("/\bark\b/", $eggName);
+      $isNode      = (bool) preg_match("/node\.?js|discord\.?js/", $eggName);
+      $isPython    = (bool) preg_match("/\bpython\b|discord\.?py/", $eggName);
+
+      $eggModified = false;
+
+      foreach ($egg->variables as $var) {
+        $env   = strtoupper(trim((string) $var->env_variable));
+        $cur   = trim((string) ($var->default_value ?? ""));
+        $rules = strtolower((string) ($var->rules ?? ""));
+        $newVal = null;
+
+        if (in_array($env, ["EULA", "ACCEPT_EULA", "MINECRAFT_EULA"], true)) {
+          $want = (strpos($rules, "numeric") !== false || strpos($rules, "integer") !== false) ? "1" : "true";
+          if (strtolower($cur) !== $want) $newVal = $want;
+        } elseif ($cur === "") {
+          if (in_array($env, ["GAMEMODE", "GAME_MODE", "SERVER_GAMEMODE"], true)) {
+            if ($isMinecraft) $newVal = "survival";
+            elseif ($isGmod) $newVal = "sandbox";
+            elseif ($isCs) $newVal = "0";
+            elseif ($isSamp) $newVal = "grandlarc";
+            else $newVal = "survival";
+          } elseif (in_array($env, ["GAME_TYPE", "GAMETYPE"], true)) {
+            $newVal = $isCs ? "0" : "survival";
+          } elseif ($env === "DIFFICULTY") {
+            $newVal = "normal";
+          } elseif (in_array($env, ["SRCDS_MAP", "MAP", "SERVER_MAP", "START_MAP"], true)) {
+            if ($isGmod) $newVal = "gm_flatgrass";
+            elseif ($isCs) $newVal = "de_dust2";
+            elseif ($isTf2) $newVal = "cp_dustbowl";
+            elseif ($isL4d2) $newVal = "c1m1_hotel";
+            elseif ($isRust) $newVal = "Procedural Map";
+            elseif ($isArk) $newVal = "TheIsland";
+            else $newVal = "default";
+          } elseif (in_array($env, ["LEVEL_NAME", "WORLD_NAME", "WORLD", "SAVE_NAME"], true)) {
+            $newVal = "world";
+          } elseif (in_array($env, ["SERVER_NAME", "HOSTNAME", "SERVER_HOSTNAME", "SV_HOSTNAME"], true)) {
+            $newVal = "SparrowX Game Server";
+          } elseif (in_array($env, ["MOTD", "SERVER_MOTD"], true)) {
+            $newVal = "Powered by SparrowX Hosting";
+          } elseif (in_array($env, ["MAX_PLAYERS", "MAXPLAYERS", "SV_MAXCLIENTS", "MAX_CLIENTS", "SERVER_SLOTS"], true)) {
+            $newVal = "32";
+          } elseif (in_array($env, ["AUTO_UPDATE", "SRCDS_AUTOUPDATE", "UPDATE_ON_START"], true)) {
+            $newVal = "1";
+          } elseif ($env === "TXADMIN_ENABLE") {
+            $newVal = "1";
+          } elseif (in_array($env, ["MAIN_FILE", "JS_FILE", "BOT_JS_FILE"], true)) {
+            $newVal = "index.js";
+          } elseif (in_array($env, ["PY_FILE", "BOT_PY_FILE"], true)) {
+            $newVal = "main.py";
+          } elseif (in_array($env, ["RCON_PASS", "RCON_PASSWORD", "ADMIN_PASS", "ADMIN_PASSWORD"], true) && strpos($rules, "required") !== false) {
+            $newVal = "sparrowx_rcon_setup";
+          }
+        }
+
+        if ($newVal !== null && $newVal !== (string) ($var->default_value ?? "")) {
+          $var->default_value = $newVal;
+          $var->save();
+          $varsUpdated++;
+          $eggModified = true;
+        }
+      }
+
+      $entry = strtolower(trim((string) ($egg->script_entry ?? "")));
+      $isShellEntry = ($entry === "" || preg_match("/\b(bash|ash|sh)\b/", $entry));
+      $script = str_replace("\r\n", "\n", (string) ($egg->script_install ?? ""));
+      if ($isShellEntry && $script !== "" && strpos($script, "# SPARROWX-FIRST-BOOT-DEFAULTS") === false) {
+        $hook = "\n# SPARROWX-FIRST-BOOT-DEFAULTS\nmkdir -p /mnt/server\n";
+        if ($isMinecraft) {
+          $hook .= <<<'\''SH'\''
+if [ ! -f /mnt/server/eula.txt ] || grep -qiE "^eula=false" /mnt/server/eula.txt; then
+  echo "eula=true" > /mnt/server/eula.txt
+fi
+if [ ! -f /mnt/server/server.properties ]; then
+  cat > /mnt/server/server.properties <<'\''EOPROP'\''
+gamemode=survival
+difficulty=normal
+motd=SparrowX Game Server
+enable-command-block=true
+EOPROP
+fi
+SH;
+          $hook .= "\n";
+        } elseif ($isFivem) {
+          $hook .= <<<'\''SH'\''
+if [ ! -f /mnt/server/server.cfg ]; then
+  cat > /mnt/server/server.cfg <<'\''EOCFG'\''
+endpoint_add_tcp "0.0.0.0:30120"
+endpoint_add_udp "0.0.0.0:30120"
+sv_hostname "SparrowX FiveM Server"
+sv_maxclients 32
+ensure mapmanager
+ensure chat
+ensure spawnmanager
+ensure sessionmanager
+ensure basic-gamemode
+ensure hardcap
+EOCFG
+fi
+SH;
+          $hook .= "\n";
+        } elseif ($isSamp) {
+          $hook .= <<<'\''SH'\''
+if [ -f /mnt/server/server.cfg ]; then
+  grep -qE "^gamemode0" /mnt/server/server.cfg || echo "gamemode0 grandlarc 1" >> /mnt/server/server.cfg
+  sed -i "s/^rcon_password changeme$/rcon_password sparrowx_rcon_setup/" /mnt/server/server.cfg || true
+fi
+SH;
+          $hook .= "\n";
+        } elseif ($isNode) {
+          $hook .= <<<'\''SH'\''
+if [ ! -f /mnt/server/index.js ] && [ ! -f /mnt/server/package.json ]; then
+  cat > /mnt/server/index.js <<'\''EOJS'\''
+console.log("SparrowX Node.js runtime ready — upload your bot or app files to /home/container.");
+setInterval(() => {}, 60000);
+EOJS
+fi
+SH;
+          $hook .= "\n";
+        } elseif ($isPython) {
+          $hook .= <<<'\''SH'\''
+if [ ! -f /mnt/server/main.py ] && [ ! -f /mnt/server/app.py ] && [ ! -f /mnt/server/bot.py ]; then
+  cat > /mnt/server/main.py <<'\''EOPY'\''
+import time
+print("SparrowX Python runtime ready - upload your bot or app files to /home/container.", flush=True)
+while True:
+    time.sleep(60)
+EOPY
+fi
+SH;
+          $hook .= "\n";
+        }
+
+        $egg->script_install = rtrim($script) . "\n" . $hook;
+        $egg->save();
+        $scriptsPatched++;
+        $eggModified = true;
+      }
+
+      if ($eggModified) $eggsPatched++;
+    }
+
+    echo sprintf(
+      "  [ OK ] First-Boot Hardening: %d egg(s) updated across %d total (%d variable defaults, %d install scripts)\n",
+      $eggsPatched, count($eggs), $varsUpdated, $scriptsPatched
+    );
+  ' "${PTERO_DIR}"
+
+  (cd "${PTERO_DIR}" && sudo -u www-data env HOME=/tmp "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
+}
+
+# Repair existing Panel servers: backfill missing/empty required variables,
+# restore missing startup/docker_image, unstick stale installing/install_failed
+# states, and seed Minecraft EULA/server.properties in existing volumes.
+repair_panel_servers() {
+  if [ ! -d "${PTERO_DIR}" ] || [ ! -f "${PTERO_DIR}/artisan" ]; then
+    log_warn "Pterodactyl Panel not found at ${PTERO_DIR} — skipping server repair."
+    return 0
+  fi
+
+  local php_bin
+  php_bin="$(command -v php8.4 || command -v php8.3 || command -v php8.2 || command -v php8.1 || command -v php || true)"
+  if [ -z "${php_bin}" ]; then
+    log_err "PHP CLI not found — cannot repair panel servers."
+    return 1
+  fi
+
+  log_info "Checking & repairing existing Pterodactyl servers for first-boot readiness..."
+  "${php_bin}" -r '
+    $pteroDir = $argv[1];
+    require $pteroDir . "/vendor/autoload.php";
+    $app = require_once $pteroDir . "/bootstrap/app.php";
+    $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+    $kernel->bootstrap();
+
+    $servers = Pterodactyl\Models\Server::with(["egg.variables", "variables"])->get();
+    $repairedServers = 0;
+    $varsAdded = 0;
+    $varsFixed = 0;
+    $unstuck = 0;
+    $mcVolFixed = 0;
+
+    foreach ($servers as $server) {
+      $changed = false;
+      $egg = $server->egg;
+
+      if ($egg) {
+        $existingByVarId = [];
+        foreach ($server->variables as $sv) {
+          $existingByVarId[(int) $sv->variable_id] = $sv;
+        }
+
+        foreach ($egg->variables as $ev) {
+          $def = (string) ($ev->default_value ?? "");
+          $rules = strtolower((string) ($ev->rules ?? ""));
+          if (!isset($existingByVarId[(int) $ev->id])) {
+            $sv = new Pterodactyl\Models\ServerVariable();
+            $sv->server_id = $server->id;
+            $sv->variable_id = $ev->id;
+            $sv->variable_value = $def;
+            $sv->save();
+            $varsAdded++;
+            $changed = true;
+          } else {
+            $sv = $existingByVarId[(int) $ev->id];
+            if (trim((string) ($sv->variable_value ?? "")) === "" && strpos($rules, "required") !== false && trim($def) !== "") {
+              $sv->variable_value = $def;
+              $sv->save();
+              $varsFixed++;
+              $changed = true;
+            }
+          }
+        }
+
+        if (trim((string) ($server->startup ?? "")) === "" && trim((string) ($egg->startup ?? "")) !== "") {
+          $server->startup = $egg->startup;
+          $changed = true;
+        }
+
+        if (trim((string) ($server->image ?? "")) === "") {
+          $imgs = is_array($egg->docker_images) ? $egg->docker_images : [];
+          $firstImg = reset($imgs);
+          if (is_string($firstImg) && trim($firstImg) !== "") {
+            $server->image = $firstImg;
+            $changed = true;
+          }
+        }
+
+        $eggName = strtolower((string) $egg->name);
+        $isMinecraft = (bool) preg_match("/minecraft|paper|purpur|spigot|bukkit|fabric|forge|neoforge|quilt|velocity|bungeecord|waterfall|folia|vanilla|bedrock|nukkit|pocketmine/", $eggName);
+        if ($isMinecraft && !empty($server->uuid)) {
+          $volDir = "/var/lib/pterodactyl/volumes/" . $server->uuid;
+          if (is_dir($volDir)) {
+            $uid = @fileowner($volDir);
+            $gid = @filegroup($volDir);
+            $eulaPath = $volDir . "/eula.txt";
+            $propsPath = $volDir . "/server.properties";
+
+            if (!file_exists($eulaPath) || preg_match("/^eula=false/im", (string) @file_get_contents($eulaPath))) {
+              if (@file_put_contents($eulaPath, "eula=true\n") !== false) {
+                if ($uid !== false) @chown($eulaPath, $uid);
+                if ($gid !== false) @chgrp($eulaPath, $gid);
+                $mcVolFixed++;
+                $changed = true;
+              }
+            }
+            if (!file_exists($propsPath)) {
+              $props = "gamemode=survival\ndifficulty=normal\nmotd=SparrowX Game Server\nenable-command-block=true\n";
+              if (@file_put_contents($propsPath, $props) !== false) {
+                if ($uid !== false) @chown($propsPath, $uid);
+                if ($gid !== false) @chgrp($propsPath, $gid);
+                $mcVolFixed++;
+                $changed = true;
+              }
+            }
+          }
+        }
+      }
+
+      if ($server->status === "install_failed") {
+        $server->status = null;
+        $unstuck++;
+        $changed = true;
+      } elseif ($server->status === "installing" && $server->updated_at && strtotime((string) $server->updated_at) < (time() - 1800)) {
+        $server->status = null;
+        $unstuck++;
+        $changed = true;
+      }
+
+      if ($changed) {
+        $server->save();
+        $repairedServers++;
+      }
+    }
+
+    echo sprintf(
+      "  [ OK ] Server Repair: checked %d server(s), repaired %d (+%d missing vars, %d required defaults, %d unstuck, %d mc configs)\n",
+      count($servers), $repairedServers, $varsAdded, $varsFixed, $unstuck, $mcVolFixed
+    );
+  ' "${PTERO_DIR}"
+
+  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files 2>/dev/null | grep -q '^wings\.service'; then
+    if ! systemctl is-active --quiet wings; then
+      log_warn "wings.service is inactive — attempting to start Wings daemon..."
+      systemctl start wings >/dev/null 2>&1 || log_warn "Could not start wings.service automatically."
+    fi
+  fi
+}
+
 # Build synchronized Client Area JSON catalog from all 3 cached repos + egg-lock.json
 # and copy live into sparrowx-app container so Client Area reflects updates immediately!
 sync_client_catalog() {
@@ -482,6 +812,8 @@ cmd_sync() {
 
   if [ "${panel_enabled}" = "true" ]; then
     sync_panel_eggs "${force_flag}" "${selected[@]}"
+    patch_egg_first_boot_defaults
+    repair_panel_servers
   fi
 
   if [ "${client_enabled}" = "true" ]; then
@@ -578,6 +910,8 @@ shift || true
 
 case "${CMD}" in
   sync|upgrade|install) require_root sync "$@"; cmd_sync "$@" ;;
+  patch-defaults)       require_root patch-defaults "$@"; patch_egg_first_boot_defaults ;;
+  repair-servers)       require_root repair-servers "$@"; repair_panel_servers ;;
   check-updates|check)  cmd_check_updates ;;
   status)               cmd_status ;;
   install-timer)        require_root install-timer "$@"; cmd_install_timer ;;

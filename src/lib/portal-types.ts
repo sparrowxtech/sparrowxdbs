@@ -101,6 +101,7 @@ export type DashboardData = {
   isAdmin: boolean;
   user: {
     id: string;
+    uid?: string;
     email: string;
     username: string;
     globalName: string | null;

@@ -70,8 +70,9 @@ BLOCKLIST_FILE = Path("/opt/sparrowx/xdp/blocked_ipv4.txt")
 AUTO_BAN_TTL_SEC = 1800          # 30 minutes max for any automated temporary mitigation
 STRICT_SYN_COOLDOWN_SEC = 60.0   # Minimum hold before relaxing auto-triggered strict SYN
 STRICT_MANUAL_DEBOUNCE_SEC = 1.5 # Prevent accidental rapid key-repeat flapping on [x]
-DISCORD_DEFAULT_DIGEST_SEC = 900 # Periodic Discord health update every 15 minutes (0 to disable)
+DISCORD_DEFAULT_DIGEST_SEC = 0   # Disable noisy periodic 'NORMAL' status spam by default (pass --discord-interval 3600 to opt in)
 DISCORD_ENV_FILES = (
+    Path("/etc/sparrowx/app.env"),
     Path("/opt/sparrowxdbs/.env"),
     Path("/opt/sparrowx/.env"),
     Path("/etc/sparrowx/noc.env"),
@@ -1030,6 +1031,7 @@ def resolve_discord_webhook_url(explicit: Optional[str] = None) -> str:
     if explicit:
         candidates.append(explicit.strip())
     for env_key in (
+        "SPARROWX_DISCORD_SECURITY_WEBHOOK_URL",
         "SPARROWX_DISCORD_WEBHOOK_URL",
         "NOC_DISCORD_WEBHOOK_URL",
         "DISCORD_WEBHOOK_URL",
@@ -1049,6 +1051,7 @@ def resolve_discord_webhook_url(explicit: Optional[str] = None) -> str:
                 k, v = line.split("=", 1)
                 k = k.strip()
                 if k in (
+                    "SPARROWX_DISCORD_SECURITY_WEBHOOK_URL",
                     "SPARROWX_DISCORD_WEBHOOK_URL",
                     "NOC_DISCORD_WEBHOOK_URL",
                     "DISCORD_WEBHOOK_URL",
@@ -3295,29 +3298,52 @@ class TelemetryCollector:
                     cooldown_sec=60.0,
                 )
 
-        # 2. Newly detected Fail2Ban / XDP / nftables / UFW bans
-        for ip, entry in current_blocked.items():
-            if ip in self._discord_seen_blocked:
-                continue
+        # 2. Newly detected Fail2Ban / XDP / nftables / UFW bans (batched into 1 consolidated embed per tick!)
+        newly_blocked = [
+            (ip, entry) for ip, entry in current_blocked.items() if ip not in self._discord_seen_blocked
+        ]
+        for ip, _ in newly_blocked:
             self._discord_seen_blocked.add(ip)
+
+        if len(newly_blocked) == 1:
+            ip, entry = newly_blocked[0]
             geo_parts = [p for p in (entry.city, entry.country) if p]
             geo_loc = ", ".join(geo_parts) if geo_parts else "Unknown"
             if entry.country_code and entry.country_code != "??":
                 geo_loc = f"{geo_loc} ({entry.country_code})"
             isp_str = f"{entry.isp} ({entry.asn})" if entry.isp else (entry.asn or "Unknown")
             self.discord.send_embed(
-                title=f"🛡️ New Blocklist Hit: {ip} [{entry.source}]",
-                description=entry.reason or "Blocked by SparrowX Security Layer",
+                title=f"🛡️ SECURITY DEFENSE — Blocked IP {ip} [{entry.source}]",
+                description=entry.reason or "Automated kernel/firewall containment rule triggered.",
                 color=DiscordWebhookNotifier.COLOR_ORANGE,
                 fields=[
-                    ("Host", f"`{snap.host.hostname}`", True),
-                    ("Blocked IP", f"`{ip}`", True),
-                    ("Enforcement", f"`{entry.source}`", True),
-                    ("Activity / Evidence", entry.attempted or entry.note or "Filter violation", False),
-                    ("GeoIP & ISP", f"{geo_loc} · {isp_str}", False),
+                    ("📍 Where It Happened", f"Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` · Layer `{entry.source}`", False),
+                    ("❓ Why You Are Seeing This", entry.attempted or entry.note or "IP exceeded connection/auth rate threshold and was added to active blocklist.", False),
+                    ("📖 What It Means", f"`{ip}` ({geo_loc} · {isp_str}) is now dropped before reaching application services.", False),
+                    ("🛠️ How To Fix", f"No action needed if hostile. To unban a false positive: run `sudo sparrowx-noc` -> select `{ip}` -> press `[u]`.", False),
                 ],
                 dedup_key=f"newblk:{ip}",
-                cooldown_sec=180.0,
+                cooldown_sec=300.0,
+            )
+        elif len(newly_blocked) > 1:
+            preview_lines = []
+            for ip, entry in newly_blocked[:8]:
+                cc = f" ({entry.country_code})" if entry.country_code and entry.country_code != "??" else ""
+                preview_lines.append(f"• `{ip}`{cc} via `{entry.source}` — {(entry.reason or 'Filter hit')[:60]}")
+            if len(newly_blocked) > 8:
+                preview_lines.append(f"…and `+{len(newly_blocked) - 8}` more IPs coalesced into this batch.")
+            self.discord.send_embed(
+                title=f"🛡️ SECURITY DEFENSE — Coalesced Blocklist Batch ({len(newly_blocked)} IPs)",
+                description="\n".join(preview_lines),
+                color=DiscordWebhookNotifier.COLOR_ORANGE,
+                fields=[
+                    ("📍 Where It Happened", f"Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` (XDP/nftables/UFW/Fail2Ban)", False),
+                    ("❓ Why You Are Seeing This", f"`{len(newly_blocked)}` new offending IPs were banned in a single telemetry window and merged into 1 digest to prevent Discord flood.", False),
+                    ("📖 What It Means", f"Total active blocklist size is now `{len(current_blocked)}` IPs. Malicious packets are dropped at the perimeter.", False),
+                    ("🛠️ How To Fix", "No action needed for hostile scan waves. Run `sudo sparrowx-noc` to inspect or unban any specific IP.", False),
+                ],
+                dedup_key="newblk:batch",
+                cooldown_sec=120.0,
             )
 
         # Prune unbanned IPs from seen set so future re-bans alert again

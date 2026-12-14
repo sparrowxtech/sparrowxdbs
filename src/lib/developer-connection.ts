@@ -126,6 +126,7 @@ export async function clearMasterSsoSession(): Promise<void> {
 
 export interface HydratedMasterSsoUser {
   id: string;
+  uid?: string | undefined;
   email: string;
   fullName: string;
   role: "admin" | "client";

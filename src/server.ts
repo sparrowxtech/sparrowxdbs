@@ -3,6 +3,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { ERROR_REGISTRY, type ErrorCode } from "./lib/error-registry";
 import migratedSeedData from "./lib/migrated-seed.json";
 import {
   createRateLimiter,
@@ -220,7 +221,7 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
 
   // If running alongside self-hosted PostgREST container on OVH Ubuntu, sync & merge with PostgREST
   const postgrestInternal = process.env.POSTGREST_INTERNAL_URL || "http://127.0.0.1:3001";
-  if (request.method === "GET") {
+  if (request.method === "GET" || request.method === "HEAD") {
     let combinedRows = [...rows];
     try {
       const upstreamUrl = `${postgrestInternal.replace(/\/+$/, "")}/${tableName}`;
@@ -313,9 +314,14 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
       const n = Number.parseInt(limitParam, 10);
       if (Number.isFinite(n) && n > 0) result = result.slice(0, n);
     }
-    return new Response(JSON.stringify(result), {
+    return new Response(request.method === "HEAD" ? null : JSON.stringify(result), {
       status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Content-Range": `0-${Math.max(0, result.length - 1)}/${result.length}`,
+        ...corsHeaders,
+      },
     });
   }
 
@@ -869,18 +875,31 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
 
       const refId = String(payload.referenceId || `SPX-ERR-${Date.now()}`).slice(0, 64);
       const code = String(payload.code || "UNKNOWN").slice(0, 32);
+      const routeStr = payload.route ? String(payload.route).slice(0, 140) : undefined;
+      const knownDoc =
+        code in ERROR_REGISTRY ? ERROR_REGISTRY[code as ErrorCode] : undefined;
       void sendDiscordTelemetry({
         category: "error",
         severity: payload.severity === "critical" ? "critical" : "medium",
-        service: "SparrowX Diagnostics Ingest",
-        title: `Diagnostic Report · ${code} (${refId})`,
-        description: payload.message ? String(payload.message).slice(0, 600) : undefined,
+        service: knownDoc ? `SparrowX · ${knownDoc.module}` : "SparrowX Diagnostics Ingest",
+        title: knownDoc ? `${knownDoc.title} (${code})` : `Diagnostic Report · ${code}`,
+        description: payload.message ? String(payload.message).slice(0, 600) : knownDoc?.userMessage,
         ip,
-        dedupeKey: `diag:${code}:${refId}`,
+        errorCode: knownDoc ? `${knownDoc.id} · ${code}` : code,
+        location: `${knownDoc?.module || "Diagnostics Pipeline"}${routeStr ? ` · Route: ${routeStr}` : " · POST /api/v1/diagnostics"}`,
+        whyShown: knownDoc
+          ? `${knownDoc.causes[0] || "A registered SparrowX diagnostic rule triggered."} (Ref: ${refId})`
+          : `Diagnostic telemetry endpoint (/api/v1/diagnostics) received error code ${code}.`,
+        meaning: knownDoc?.explanation,
+        howToFix: knownDoc
+          ? knownDoc.steps.slice(0, 3).map((s, idx) => `${idx + 1}. ${s}`).join("\n")
+          : undefined,
+        // Deduplicate by stable error code + route (NOT unique refId!) so bursts coalesce cleanly
+        dedupeKey: `diag:${code}:${routeStr || "global"}`,
         fields: {
-          "Reference ID": refId,
+          "Latest Reference ID": refId,
           Code: code,
-          Route: payload.route ? String(payload.route).slice(0, 140) : undefined,
+          Route: routeStr,
         },
       });
       return new Response(
@@ -1134,7 +1153,10 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+  requestUrl?: string,
+): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -1144,13 +1166,17 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
   const capturedErr = consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`);
   console.error(capturedErr);
+  const errMsg = capturedErr instanceof Error ? capturedErr.message : "HTTPError";
   void sendDiscordTelemetry({
     category: "error",
     severity: "high",
     service: "SparrowX SSR Server",
-    title: `Unhandled SSR 500: ${capturedErr instanceof Error ? capturedErr.message.slice(0, 120) : "HTTPError"}`,
-    description: capturedErr instanceof Error ? capturedErr.stack?.slice(0, 800) : body.slice(0, 400),
-    dedupeKey: `ssr-500:${capturedErr instanceof Error ? capturedErr.message.slice(0, 80) : "h3"}`,
+    title: `Unhandled SSR 500: ${errMsg.slice(0, 120)}`,
+    description: errMsg.slice(0, 400),
+    stackTrace: capturedErr instanceof Error ? capturedErr.stack?.slice(0, 1100) : body.slice(0, 400),
+    url: requestUrl,
+    errorCode: "SPX_SSR_500",
+    dedupeKey: `ssr-500:${errMsg.slice(0, 80)}`,
   });
   return new Response(renderErrorPage(), {
     status: 500,
@@ -1308,7 +1334,7 @@ export default {
       // 2. Otherwise delegate to TanStack Start SSR handler
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      const normalized = await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response, request.url);
       const headers = new Headers(normalized.headers);
       const contentType = (headers.get("content-type") || "").toLowerCase();
       const existingCacheControl = (headers.get("cache-control") || "").toLowerCase();
@@ -1350,13 +1376,17 @@ export default {
       });
     } catch (error) {
       console.error(error);
+      const errMsg = error instanceof Error ? error.message : String(error);
       void sendDiscordTelemetry({
         category: "error",
         severity: "critical",
         service: "SparrowX Edge Server",
-        title: `Uncaught Server Fetch Error: ${error instanceof Error ? error.message.slice(0, 120) : "Unknown"}`,
-        description: error instanceof Error ? error.stack?.slice(0, 800) : String(error).slice(0, 400),
-        dedupeKey: `server-fetch-500:${error instanceof Error ? error.message.slice(0, 80) : "unknown"}`,
+        title: `Uncaught Server Fetch Error: ${errMsg.slice(0, 120)}`,
+        description: errMsg.slice(0, 400),
+        stackTrace: error instanceof Error ? error.stack?.slice(0, 1100) : undefined,
+        url: request.url,
+        errorCode: "SPX_EDGE_FETCH_500",
+        dedupeKey: `server-fetch-500:${errMsg.slice(0, 80)}`,
       });
       return new Response(renderErrorPage(), {
         status: 500,

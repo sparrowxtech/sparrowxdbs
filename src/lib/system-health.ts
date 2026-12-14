@@ -148,6 +148,27 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
 
     // 3. Database
     (async (): Promise<SubsystemHealth> => {
+      const start = performance.now();
+      try {
+        const dbHealthRes = await fetch("/api/db/health", { method: "GET" }).catch(() => null);
+        const latency = Math.round(performance.now() - start);
+        if (dbHealthRes && dbHealthRes.ok) {
+          const status: SubsystemStatus = latency > 900 ? "degraded" : "operational";
+          return {
+            id: "database",
+            name: "SparrowX Cloud Sovereign Database",
+            category: "Storage",
+            status,
+            latencyMs: latency,
+            lastChecked: timeStr,
+            details: `PostgreSQL Sovereign Cluster healthy (${latency}ms).`,
+            uptimePct: 99.95,
+          };
+        }
+      } catch {
+        // Fall through to Supabase/PostgREST endpoint check
+      }
+
       if (!isSupabaseConfigured || !supabaseUrl) {
         return {
           id: "database",
@@ -161,14 +182,14 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         };
       }
 
-      const start = performance.now();
+      const fallbackStart = performance.now();
       try {
-        const res = await fetch(`${supabaseUrl}/rest/v1/app_users?select=count&limit=1`, {
-          method: "HEAD",
+        const res = await fetch(`${supabaseUrl}/api/v1/health`, {
+          method: "GET",
           headers: getSupabaseHeaders(),
         });
-        const latency = Math.round(performance.now() - start);
-        if (res.ok || res.status === 200 || res.status === 204 || res.status === 206) {
+        const latency = Math.round(performance.now() - fallbackStart);
+        if (res.ok || res.status === 200 || res.status === 204) {
           const status: SubsystemStatus = latency > 900 ? "degraded" : "operational";
           return {
             id: "database",
@@ -177,7 +198,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
             status,
             latencyMs: latency,
             lastChecked: timeStr,
-            details: `PostgreSQL connection verified via REST HEAD (${latency}ms).`,
+            details: `Data API gateway verified (${latency}ms).`,
             uptimePct: 99.95,
           };
         }
@@ -188,7 +209,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
           status: "degraded",
           latencyMs: latency,
           lastChecked: timeStr,
-          details: `Database returned HTTP ${res.status}. Investigating latency.`,
+          details: `Database gateway returned HTTP ${res.status}. Investigating latency.`,
           uptimePct: 98.9,
         };
       } catch {
@@ -386,29 +407,9 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
     overallStatus = "degraded";
   }
 
-  if (overallStatus !== "operational" && typeof window !== "undefined") {
-    const affected = results
-      .filter((s) => s.status !== "operational")
-      .map((s) => `${s.name}:${s.status}`)
-      .slice(0, 6)
-      .join(", ");
-    void import("./discord-telemetry")
-      .then(({ emitDiscordTelemetry }) =>
-        emitDiscordTelemetry({
-          category: "system",
-          severity: overallStatus === "major_outage" ? "critical" : "high",
-          service: "SparrowX System Health Probe",
-          title: `Subsystem Health Alert · ${overallStatus.toUpperCase()}`,
-          description: affected || undefined,
-          fields: {
-            Operational: operationalCount,
-            Degraded: degradedCount,
-            Outages: outageCount,
-          },
-        }),
-      )
-      .catch(() => {});
-  }
+  // NOTE: Client-side UI health probes intentionally do NOT emit server SOC Discord alerts;
+  // browser-local network flakiness, adblockers, or offline tabs would otherwise spam Discord.
+  // True server-side health outages are reported directly by /api/db/health, NOC & AI Manager.
 
   return {
     overallStatus,

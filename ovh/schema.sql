@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 -- 13. Authenticated Operators & Client Users
 CREATE TABLE IF NOT EXISTS public.app_users (
   id TEXT PRIMARY KEY,
+  user_uid TEXT,
   email TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL DEFAULT '',
   full_name TEXT NOT NULL DEFAULT '',
@@ -208,6 +209,8 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   tenant_id TEXT DEFAULT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS user_uid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_app_users_user_uid ON public.app_users (user_uid) WHERE user_uid IS NOT NULL;
 
 -- 14. Billing Credits & Subscription Balances
 CREATE TABLE IF NOT EXISTS public.billing_credits (
@@ -291,6 +294,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS public.clients (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_uid            TEXT,
   discord_id          TEXT NOT NULL UNIQUE,
   discord_username    TEXT NOT NULL,
   discord_avatar      TEXT,
@@ -301,6 +305,8 @@ CREATE TABLE IF NOT EXISTS public.clients (
   coins               INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS user_uid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_user_uid ON public.clients (user_uid) WHERE user_uid IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.subscriptions (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),

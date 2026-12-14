@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Check, Copy, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
+import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 
 export const WALLET_REFRESH_EVENT = "sparrowx:wallet-updated";
 
@@ -37,10 +38,12 @@ export function SparrowxWalletPill({
   customerEmail = "",
 }: SparrowxWalletPillProps) {
   const [authenticated, setAuthenticated] = useState(false);
+  const [uid, setUid] = useState<string | null>(null);
   const [email, setEmail] = useState(customerEmail);
   const [coins, setCoins] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [checkoutAmount, setCheckoutAmount] = useState<number | null>(null);
+  const [copiedUid, setCopiedUid] = useState(false);
 
   const loadWallet = useCallback(async () => {
     try {
@@ -52,12 +55,17 @@ export function SparrowxWalletPill({
       const json = (await res.json()) as {
         ok?: boolean;
         authenticated?: boolean;
+        uid?: string | null;
         email?: string | null;
         coins?: number;
       };
       if (json.ok) {
         setAuthenticated(Boolean(json.authenticated));
         if (json.email) setEmail(json.email);
+        const resolvedUid =
+          normalizeFiveDigitUid(json.uid) ||
+          (json.email ? deriveFiveDigitUid(json.email) : null);
+        setUid(resolvedUid);
         setCoins(typeof json.coins === "number" ? json.coins : 0);
       }
     } catch {
@@ -88,13 +96,22 @@ export function SparrowxWalletPill({
           }
           setPickerOpen((v) => !v);
         }}
-        title="SparrowX Coins Universal Wallet · 1 Coin = ₹1 INR across all services"
+        title={
+          authenticated && uid
+            ? `Account ${formatUserUid(uid)} · SparrowX Coins Universal Wallet · 1 Coin = ₹1 INR`
+            : "SparrowX Coins Universal Wallet · 1 Coin = ₹1 INR across all services"
+        }
         className={cn(
           "inline-flex items-center gap-1.5 rounded-xl border border-[#9EB2FF]/35 bg-[#8B9CFF]/12 hover:bg-[#8B9CFF]/22 text-[#E0E7FF] font-mono font-semibold transition-colors cursor-pointer",
           compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
         )}
       >
         <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+        {authenticated && uid && (
+          <span className="hidden sm:inline-flex items-center rounded-md border border-[#9EB2FF]/30 bg-[#080B14]/70 px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wider text-[#C7D2FE]">
+            #{uid}
+          </span>
+        )}
         {authenticated && coins !== null ? (
           <span className="tabular-nums">{coins.toLocaleString("en-IN")} Coins</span>
         ) : (
@@ -108,7 +125,7 @@ export function SparrowxWalletPill({
       {pickerOpen && authenticated && (
         <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl border border-[#9EB2FF]/30 bg-[#080B14]/98 p-3.5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 min-w-0">
               <div className="text-[10px] font-mono uppercase tracking-wider text-[#A5B4FC]">
                 SparrowX Coins Wallet
               </div>
@@ -119,8 +136,30 @@ export function SparrowxWalletPill({
                   (₹{(coins ?? 0).toLocaleString("en-IN")})
                 </span>
               </div>
+              {uid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      void navigator.clipboard.writeText(uid);
+                      setCopiedUid(true);
+                      setTimeout(() => setCopiedUid(false), 1500);
+                    }
+                  }}
+                  title="Click to copy your 5-digit SparrowX Account UID"
+                  className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-[#9EB2FF]/25 bg-white/[0.04] hover:bg-white/[0.09] px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 max-w-full cursor-pointer"
+                >
+                  <span className="font-bold text-[#C7D2FE]">{formatUserUid(uid)}</span>
+                  {email && <span className="truncate text-zinc-400">· {email}</span>}
+                  {copiedUid ? (
+                    <Check className="size-2.5 shrink-0 text-emerald-400" />
+                  ) : (
+                    <Copy className="size-2.5 shrink-0 text-zinc-400" />
+                  )}
+                </button>
+              )}
             </div>
-            <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+            <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300 shrink-0">
               1:1 INR
             </span>
           </div>

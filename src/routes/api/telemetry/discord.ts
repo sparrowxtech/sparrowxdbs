@@ -98,6 +98,13 @@ export const Route = createFileRoute("/api/telemetry/discord")({
           service?: string;
           url?: string;
           fields?: Record<string, unknown>;
+          location?: string;
+          whyShown?: string;
+          meaning?: string;
+          howToFix?: string;
+          errorCode?: string;
+          stackTrace?: string;
+          dedupeKey?: string;
         };
         try {
           body = await request.json();
@@ -146,6 +153,13 @@ export const Route = createFileRoute("/api/telemetry/discord")({
           ...(body.description ? { description: String(body.description).slice(0, 800) } : {}),
           ...(body.service ? { service: String(body.service).slice(0, 80) } : {}),
           ...(body.url ? { url: String(body.url).slice(0, 240) } : {}),
+          ...(body.location ? { location: String(body.location).slice(0, 240) } : {}),
+          ...(body.whyShown ? { whyShown: String(body.whyShown).slice(0, 500) } : {}),
+          ...(body.meaning ? { meaning: String(body.meaning).slice(0, 500) } : {}),
+          ...(body.howToFix ? { howToFix: String(body.howToFix).slice(0, 600) } : {}),
+          ...(body.errorCode ? { errorCode: String(body.errorCode).slice(0, 64) } : {}),
+          ...(body.stackTrace ? { stackTrace: String(body.stackTrace).slice(0, 1200) } : {}),
+          ...(body.dedupeKey ? { dedupeKey: String(body.dedupeKey).slice(0, 180) } : {}),
           ...(body.fields && typeof body.fields === "object" ? { fields: body.fields } : {}),
           ip,
           userAgent: request.headers.get("user-agent") || undefined,

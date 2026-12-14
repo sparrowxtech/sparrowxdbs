@@ -969,7 +969,16 @@ def execute_action(
     }
 
 
-def notify_discord(env: dict[str, str], title: str, description: str, severity: str = "warning") -> None:
+def notify_discord(
+    env: dict[str, str],
+    title: str,
+    description: str,
+    severity: str = "warning",
+    fields: list[dict[str, Any]] | None = None,
+    state: dict[str, Any] | None = None,
+    dedupe_key: str | None = None,
+    cooldown_sec: int = 900,
+) -> None:
     webhook = (
         env.get("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL")
         or env.get("SPARROWX_DISCORD_WEBHOOK_URL")
@@ -977,22 +986,35 @@ def notify_discord(env: dict[str, str], title: str, description: str, severity: 
     ).strip()
     if not webhook.startswith("https://"):
         return
+
+    if state is not None and dedupe_key:
+        now_ts = int(time.time())
+        alert_cd = state.setdefault("alert_cooldowns", {})
+        last_sent = int(alert_cd.get(dedupe_key, 0))
+        if (now_ts - last_sent) < cooldown_sec:
+            return
+        alert_cd[dedupe_key] = now_ts
+
     color_map = {"healthy": 0x10B981, "warning": 0xF59E0B, "critical": 0xEF4444}
+    embed: dict[str, Any] = {
+        "author": {"name": "SparrowX Telemetry · Autonomous AI SRE"},
+        "title": title[:250],
+        "description": description[:3500],
+        "color": color_map.get(severity, 0x38BDF8),
+        "footer": {"text": f"Host: {socket.gethostname()} • {utc_now_iso()} • 15m Dedupe Active"},
+    }
+    if fields:
+        embed["fields"] = fields[:20]
+
     payload = {
-        "username": "SparrowX AI Ops Manager",
-        "embeds": [
-            {
-                "title": title[:250],
-                "description": description[:3500],
-                "color": color_map.get(severity, 0x38BDF8),
-                "footer": {"text": f"Host: {socket.gethostname()} • {utc_now_iso()}"},
-            }
-        ],
+        "username": "SparrowX Diagnostic & SOC Pipeline",
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
     }
     req = urllib.request.Request(
         webhook,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "SparrowX-AI-Manager/1.0"},
+        headers={"Content-Type": "application/json", "User-Agent": "SparrowX-AI-Manager/1.1"},
         method="POST",
     )
     try:
@@ -1098,19 +1120,44 @@ def run_cycle(apply_fixes: bool, force_ai: bool = False) -> int:
                 "OK" if not post_anomalies else "WARN",
                 f"Post-fix verification: {len(telemetry['anomalies'])} -> {len(post_anomalies)} anomaly(ies).",
             )
-            summary_lines = [
-                f"**Engine:** `{engine}`",
-                f"**Root Cause:** {root_cause}",
-                f"**Actions:** " + ", ".join(f"`{r['action']}` ({r['status']})" for r in results),
-                f"**Post-Fix Status:** {'ALL CLEAR' if not post_anomalies else f'{len(post_anomalies)} remaining'}",
+            actions_summary = ", ".join(f"`{r['action']}` ({r['status']})" for r in results)
+            diag_fields = [
+                {
+                    "name": "📍 Where It Happened",
+                    "value": f"Host `{socket.gethostname()}` · `deploy/sparrowx-ai-manager.py` (Engine: `{engine}`)",
+                    "inline": False,
+                },
+                {
+                    "name": "❓ Why You Are Seeing This",
+                    "value": (root_cause or "Telemetry anomaly detected during 60s autonomous SRE audit.")[:900],
+                    "inline": False,
+                },
+                {
+                    "name": "📖 What It Means",
+                    "value": (
+                        f"Executed {actions_summary}. Post-fix status: "
+                        + ("**ALL CLEAR** (0 anomalies remaining)." if not post_anomalies else f"**{len(post_anomalies)} anomaly(ies) still active**.")
+                    )[:900],
+                    "inline": False,
+                },
+                {
+                    "name": "🛠️ How To Fix",
+                    "value": (
+                        advice
+                        or ("No manual action needed — auto-remediation succeeded." if not post_anomalies else "Run `sudo sparrowx-manager status` and `sudo sparrowx-doctor` on the server to inspect remaining anomalies.")
+                    )[:900],
+                    "inline": False,
+                },
             ]
-            if advice:
-                summary_lines.append(f"**Advice:** {advice}")
             notify_discord(
                 env,
-                f"SparrowX AI Manager {'Auto-Fixed' if resolved else 'Triage Report'} ({severity.upper()})",
-                "\n".join(summary_lines),
+                f"⚙️ INFRASTRUCTURE HEALTH — AI SRE {'Auto-Fixed' if resolved else 'Triage Report'} ({severity.upper()})",
+                f"Autonomous regulation cycle completed (`{len(telemetry['anomalies'])}` -> `{len(post_anomalies)}` anomalies).",
                 severity="healthy" if not post_anomalies else severity,
+                fields=diag_fields,
+                state=state,
+                dedupe_key=f"ai-fix:{root_cause[:120]}:{len(post_anomalies)}",
+                cooldown_sec=900,
             )
 
         record = {

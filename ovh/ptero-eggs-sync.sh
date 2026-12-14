@@ -13,7 +13,7 @@ set -euo pipefail
 PTERO_DIR="${PTERO_DIR:-/var/www/pterodactyl}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EGG_CACHE_DIR="/tmp/sparrowx-ptero-eggs"
-THEME_VERSION="2026-midnight-v3"
+THEME_VERSION="2026-midnight-v4-red"
 
 echo "[SparrowX Ptero] Syncing curated eggs & lightweight Stellar Midnight Black palette..."
 
@@ -173,22 +173,28 @@ if command -v php >/dev/null 2>&1 && [ -f "${PTERO_DIR}/artisan" ]; then
       }
     }
     $importer = $app->make(Pterodactyl\Services\Eggs\Sharing\EggImporterService::class);
+    $updater  = class_exists(Pterodactyl\Services\Eggs\Sharing\EggUpdateImporterService::class)
+      ? $app->make(Pterodactyl\Services\Eggs\Sharing\EggUpdateImporterService::class)
+      : null;
 
     foreach (glob($argv[2] . "/egg-*.json") as $file) {
       $raw = file_get_contents($file);
       $decoded = json_decode($raw, true);
       if (!$decoded || empty($decoded["name"])) continue;
       $exists = Pterodactyl\Models\Egg::where("name", $decoded["name"])->first();
-      if ($exists) {
-        echo "[skip] Egg already installed: " . $decoded["name"] . "\n";
-        continue;
-      }
       try {
         $uploaded = new Illuminate\Http\UploadedFile($file, basename($file), "application/json", null, true);
-        $importer->handle($uploaded, $nest->id);
-        echo "[imported] " . $decoded["name"] . "\n";
+        if ($exists && $updater) {
+          $updater->handle($exists, $uploaded);
+          echo "[upgraded] " . $decoded["name"] . "\n";
+        } elseif ($exists) {
+          echo "[skip] Egg already installed: " . $decoded["name"] . "\n";
+        } else {
+          $importer->handle($uploaded, $nest->id);
+          echo "[imported] " . $decoded["name"] . "\n";
+        }
       } catch (Throwable $e) {
-        echo "[warn] Failed to import " . basename($file) . ": " . $e->getMessage() . "\n";
+        echo "[warn] Failed to sync " . basename($file) . ": " . $e->getMessage() . "\n";
       }
     }
   ' "${PTERO_DIR}" "${EGG_CACHE_DIR}" || true

@@ -2,6 +2,7 @@
 // plus PostgREST HTTP fallback when only POSTGREST_URL is configured.
 import pg from "pg";
 import { env } from "./config.server";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import type { Subscription, Transaction, TxType } from "../portal-types";
 import type { ServiceId } from "../services";
 
@@ -9,6 +10,7 @@ const { Pool } = pg;
 
 export type ClientRow = {
   id: string;
+  user_uid?: string | null;
   discord_id: string;
   discord_username: string;
   discord_avatar: string | null;
@@ -192,6 +194,7 @@ END $$;
 
 CREATE TABLE IF NOT EXISTS public.clients (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_uid            TEXT,
   discord_id          TEXT NOT NULL UNIQUE,
   discord_username    TEXT NOT NULL,
   discord_avatar      TEXT,
@@ -202,6 +205,14 @@ CREATE TABLE IF NOT EXISTS public.clients (
   coins               INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS user_uid TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_user_uid ON public.clients (user_uid) WHERE user_uid IS NOT NULL;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.subscriptions (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -408,12 +419,17 @@ function toIso(value: unknown): string {
 }
 
 function normalizeClientRow(r: Record<string, unknown>): ClientRow {
+  const email = r.email == null ? null : String(r.email);
+  const discordId = String(r.discord_id);
+  const uid =
+    normalizeFiveDigitUid(r.user_uid) || deriveFiveDigitUid(email || discordId || String(r.id));
   return {
     id: String(r.id),
-    discord_id: String(r.discord_id),
+    user_uid: uid,
+    discord_id: discordId,
     discord_username: String(r.discord_username),
     discord_avatar: r.discord_avatar == null ? null : String(r.discord_avatar),
-    email: r.email == null ? null : String(r.email),
+    email,
     ptero_user_id: r.ptero_user_id == null ? null : Number(r.ptero_user_id),
     ptero_username: r.ptero_username == null ? null : String(r.ptero_username),
     ptero_password_enc: r.ptero_password_enc == null ? null : String(r.ptero_password_enc),
@@ -512,7 +528,7 @@ export async function findClientByDiscordId(discordId: string): Promise<ClientRo
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
-      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+      `SELECT id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
        FROM public.clients
        WHERE discord_id = $1
        LIMIT 1`,
@@ -530,7 +546,7 @@ export async function findClientByEmail(email: string): Promise<ClientRow | null
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
-      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+      `SELECT id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
        FROM public.clients
        WHERE LOWER(email) = $1
        LIMIT 1`,
@@ -542,12 +558,32 @@ export async function findClientByEmail(email: string): Promise<ClientRow | null
   return rows[0] ?? null;
 }
 
+export async function findClientByUid(uid: string): Promise<ClientRow | null> {
+  const cleanUid = normalizeFiveDigitUid(uid);
+  if (!cleanUid) return null;
+  const pool = await getDirectPgPool();
+  if (pool) {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+       FROM public.clients
+       WHERE user_uid = $1
+       LIMIT 1`,
+      [cleanUid],
+    );
+    if (res.rows[0]) return normalizeClientRow(res.rows[0]);
+    const all = await listAllClients(400);
+    return all.find((c) => normalizeFiveDigitUid(c.user_uid) === cleanUid) ?? null;
+  }
+  const rows = await pgRest<ClientRow[]>(`/clients?user_uid=eq.${q(cleanUid)}&limit=1`);
+  return rows[0] ?? null;
+}
+
 export async function getClient(id: string): Promise<ClientRow | null> {
   const pool = await getDirectPgPool();
   if (pool) {
     try {
       const res = await pool.query<Record<string, unknown>>(
-        `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+        `SELECT id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
          FROM public.clients
          WHERE id = $1::uuid
          LIMIT 1`,
@@ -564,13 +600,16 @@ export async function getClient(id: string): Promise<ClientRow | null> {
 }
 
 export async function insertClient(row: Omit<ClientRow, "id" | "created_at" | "coins">): Promise<ClientRow> {
+  const assignedUid =
+    normalizeFiveDigitUid(row.user_uid) || deriveFiveDigitUid(row.email || row.discord_id);
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
-      `INSERT INTO public.clients (discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
+      `INSERT INTO public.clients (user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
       [
+        assignedUid,
         row.discord_id,
         row.discord_username,
         row.discord_avatar,
@@ -586,7 +625,7 @@ export async function insertClient(row: Omit<ClientRow, "id" | "created_at" | "c
   }
   const rows = await pgRest<ClientRow[]>(`/clients`, {
     method: "POST",
-    body: JSON.stringify(row),
+    body: JSON.stringify({ ...row, user_uid: assignedUid }),
     prefer: "return=representation",
   });
   const first = rows[0];
@@ -595,6 +634,7 @@ export async function insertClient(row: Omit<ClientRow, "id" | "created_at" | "c
 }
 
 const CLIENT_UPDATABLE_COLS = [
+  "user_uid",
   "discord_id",
   "discord_username",
   "discord_avatar",
@@ -626,7 +666,7 @@ export async function updateClient(id: string, patch: Partial<ClientRow>): Promi
       `UPDATE public.clients
        SET ${sets.join(", ")}
        WHERE id = $${values.length}::uuid
-       RETURNING id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
+       RETURNING id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at`,
       values,
     );
     const first = res.rows[0];
@@ -749,7 +789,7 @@ export async function listAllClients(limit = 250): Promise<ClientRow[]> {
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
-      `SELECT id, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
+      `SELECT id, user_uid, discord_id, discord_username, discord_avatar, email, ptero_user_id, ptero_username, ptero_password_enc, coins, created_at
        FROM public.clients
        ORDER BY created_at DESC
        LIMIT $1`,
@@ -758,6 +798,14 @@ export async function listAllClients(limit = 250): Promise<ClientRow[]> {
     return res.rows.map(normalizeClientRow);
   }
   return pgRest<ClientRow[]>(`/clients?order=created_at.desc&limit=${limit}`);
+}
+
+export async function listAllClientsWithUid(limit = 300): Promise<Array<ClientRow & { user_uid: string }>> {
+  const rows = await listAllClients(limit);
+  return rows.map((r) => ({
+    ...r,
+    user_uid: normalizeFiveDigitUid(r.user_uid) || deriveFiveDigitUid(r.email || r.discord_id || r.id),
+  }));
 }
 
 export async function listAllSubscriptions(limit = 400): Promise<SubRow[]> {

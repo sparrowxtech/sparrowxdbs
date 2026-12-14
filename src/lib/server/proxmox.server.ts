@@ -427,29 +427,54 @@ export function isProxmoxTemplateVm(
   return false;
 }
 
-function inferOsKeyFromTemplateName(name: string): string {
+export function inferOsKeyFromTemplateName(name: string): string {
   const lower = name.toLowerCase();
-  if (lower.includes("ubuntu") && lower.includes("24")) return "ubuntu-24-04";
-  if (lower.includes("ubuntu") && lower.includes("22")) return "ubuntu-22-04";
-  if (lower.includes("debian")) return "debian-12";
-  if (lower.includes("alma")) return "almalinux-9";
-  if (lower.includes("rocky")) return "rocky-9";
+  if (lower.includes("docker")) return "docker-ubuntu";
+  if (lower.includes("ubuntu") || lower.includes("noble") || lower.includes("jammy") || lower.includes("focal")) {
+    if (lower.includes("24") || lower.includes("noble")) return "ubuntu-24-04";
+    if (lower.includes("22") || lower.includes("jammy")) return "ubuntu-22-04";
+    if (lower.includes("20") || lower.includes("focal")) return "ubuntu-20-04";
+    return "ubuntu-24-04";
+  }
+  if (lower.includes("debian") || lower.includes("bookworm") || lower.includes("bullseye") || lower.includes("trixie")) {
+    if (lower.includes("11") || lower.includes("bullseye")) return "debian-11";
+    if (lower.includes("13") || lower.includes("trixie")) return "debian-13";
+    return "debian-12";
+  }
+  if (lower.includes("oracle")) {
+    if (lower.includes("8")) return "oracle-8";
+    return "oracle-9";
+  }
+  if (lower.includes("alma")) {
+    if (lower.includes("8")) return "almalinux-8";
+    return "almalinux-9";
+  }
+  if (lower.includes("rocky")) {
+    if (lower.includes("8")) return "rocky-8";
+    return "rocky-9";
+  }
+  if (lower.includes("opensuse") || lower.includes("tumbleweed") || lower.includes("suse")) {
+    return "opensuse-tumbleweed";
+  }
+  if (lower.includes("gentoo")) return "gentoo";
+  if (lower.includes("kali")) return "kali-latest";
+  if (lower.includes("arch")) return "arch-latest";
+  if (lower.includes("alpine")) return "alpine-3-21";
+  if (lower.includes("freebsd")) return "freebsd-14";
   if (lower.includes("fedora")) return "fedora-41";
   if (lower.includes("centos")) return "centos-9";
-  if (lower.includes("windows")) return "windows";
+  if (lower.includes("windows") || lower.startsWith("win-")) {
+    if (lower.includes("2025")) return "windows-2025";
+    return "windows-2022";
+  }
   return lower.replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "linux";
 }
 
-function normalizeRequestedOsKey(osId?: string, osLabel?: string): string {
-  const combined = `${osId || ""} ${osLabel || ""}`.toLowerCase();
-  if (combined.includes("ubuntu-24") || combined.includes("ubuntu 24")) return "ubuntu-24-04";
-  if (combined.includes("ubuntu-22") || combined.includes("ubuntu 22")) return "ubuntu-22-04";
-  if (combined.includes("debian")) return "debian-12";
-  if (combined.includes("alma")) return "almalinux-9";
-  if (combined.includes("rocky")) return "rocky-9";
-  if (combined.includes("fedora")) return "fedora-41";
-  if (combined.includes("centos")) return "centos-9";
-  return "ubuntu-24-04";
+export function normalizeRequestedOsKey(osId?: string, osLabel?: string): string {
+  const combined = `${osId || ""} ${osLabel || ""}`.trim();
+  if (!combined) return "ubuntu-24-04";
+  const inferred = inferOsKeyFromTemplateName(combined);
+  return inferred && inferred !== "linux" ? inferred : "ubuntu-24-04";
 }
 
 export function matchTemplateVmidForOs(
@@ -461,10 +486,23 @@ export function matchTemplateVmidForOs(
   const exact = templates.find((t) => t.osKey === key);
   if (exact) return exact.vmid;
 
+  // Docker + Ubuntu can safely clone from ubuntu-24-04 when no dedicated docker-ubuntu template exists
+  if (key === "docker-ubuntu") {
+    const u24 = templates.find((t) => t.osKey === "ubuntu-24-04");
+    if (u24) return u24.vmid;
+  }
+
+  // Same OS family fallback (e.g. debian-12 -> debian-11 if only one Debian version is imported)
+  const familyPrefix = key.split("-")[0];
+  if (familyPrefix && familyPrefix.length >= 4) {
+    const familyMatch = templates.find((t) => t.osKey.startsWith(`${familyPrefix}-`));
+    if (familyMatch) return familyMatch.vmid;
+  }
+
   const envExplicit = Number(process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || 0);
   if (envExplicit > 0) return envExplicit;
 
-  const ubuntuFallback = templates.find((t) => t.osKey === "ubuntu-24-04");
+  const ubuntuFallback = templates.find((t) => t.osKey.startsWith("ubuntu-"));
   if (ubuntuFallback) return ubuntuFallback.vmid;
   return templates[0]?.vmid ?? null;
 }
@@ -666,6 +704,58 @@ export async function listManagedInfraServers(): Promise<{
   };
 }
 
+function detectPrimaryDiskFromConfig(vmCfg?: Record<string, unknown> | null): {
+  diskKey: string;
+  currentSizeGb: number;
+  hasCloudInitDrive: boolean;
+  existingBridge?: string;
+} {
+  let diskKey = "scsi0";
+  let currentSizeGb = 0;
+  let hasCloudInitDrive = false;
+  let existingBridge: string | undefined;
+
+  if (vmCfg && typeof vmCfg === "object") {
+    for (const [k, rawVal] of Object.entries(vmCfg)) {
+      const val = String(rawVal ?? "");
+      if (val.toLowerCase().includes("cloudinit")) {
+        hasCloudInitDrive = true;
+      }
+      if (k === "net0") {
+        const bMatch = val.match(/\bbridge=([a-zA-Z0-9._-]+)/);
+        if (bMatch?.[1]) existingBridge = bMatch[1];
+      }
+    }
+    for (const candidate of ["scsi0", "virtio0", "sata0", "ide0"]) {
+      const spec = String(vmCfg[candidate] ?? "");
+      if (spec && !spec.toLowerCase().includes("cloudinit") && !spec.toLowerCase().includes("media=cdrom")) {
+        diskKey = candidate;
+        const gMatch = spec.match(/\bsize=(\d+(?:\.\d+)?)([GMTK])\b/i);
+        if (gMatch?.[1] && gMatch?.[2]) {
+          const num = Number(gMatch[1]);
+          const unit = gMatch[2].toUpperCase();
+          currentSizeGb =
+            unit === "T"
+              ? num * 1024
+              : unit === "G"
+                ? num
+                : unit === "M"
+                  ? num / 1024
+                  : num / (1024 * 1024);
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    diskKey,
+    currentSizeGb,
+    hasCloudInitDrive,
+    ...(existingBridge ? { existingBridge } : {}),
+  };
+}
+
 export async function setupProxmoxVmNetworkAndBridge(
   node: string,
   vmid: number,
@@ -681,10 +771,33 @@ export async function setupProxmoxVmNetworkAndBridge(
 ): Promise<{ ok: boolean; error?: string }> {
   const encNode = encodeURIComponent(node);
   const encVmid = encodeURIComponent(String(vmid));
-  const bridge = options?.bridge || server.tunnelBridge || process.env.PROXMOX_BRIDGE || process.env.PVE_BRIDGE || "vmbr1";
-  const gateway = options?.tunnelGateway || server.tunnelGateway || process.env.PROXMOX_GATEWAY || process.env.PVE_GATEWAY || "10.10.10.1";
+
+  // Inspect cloned template hardware layout (boot disk bus, current size, cloudinit drive, bridge)
+  const existingCfgRes = await callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/config`).catch(
+    () => ({ ok: false, data: undefined }),
+  );
+  const hw = detectPrimaryDiskFromConfig(
+    existingCfgRes.ok && existingCfgRes.data && typeof existingCfgRes.data === "object"
+      ? (existingCfgRes.data as Record<string, unknown>)
+      : null,
+  );
+
+  const bridge =
+    options?.bridge ||
+    server.tunnelBridge ||
+    process.env.PROXMOX_BRIDGE ||
+    process.env.PVE_BRIDGE ||
+    hw.existingBridge ||
+    "vmbr1";
+  const gateway =
+    options?.tunnelGateway ||
+    server.tunnelGateway ||
+    process.env.PROXMOX_GATEWAY ||
+    process.env.PVE_GATEWAY ||
+    "10.10.10.1";
   const vmIp = options?.tunnelPrivateIp || server.tunnelPrivateIp || server.ipv4;
   const cidrPrefix = options?.tunnelCidrPrefix || 24;
+  const storagePool = (process.env.PROXMOX_STORAGE || process.env.PVE_STORAGE || "local-lvm").trim();
 
   const configPayload: Record<string, string | number> = {
     cores: server.cpuCores,
@@ -699,6 +812,9 @@ export async function setupProxmoxVmNetworkAndBridge(
     description: `SparrowX VPS | Order: ${server.id} | Owner: ${server.ownerEmail || "admin"} | OVH Public IP: ${server.ipv4} | Tunnel IP: ${vmIp}/${cidrPrefix} (${bridge})`,
   };
 
+  if (!hw.hasCloudInitDrive && existingCfgRes.ok) {
+    configPayload.ide2 = `${storagePool}:cloudinit`;
+  }
   if (options?.rootPassword) {
     configPayload.cipassword = options.rootPassword;
   }
@@ -711,13 +827,17 @@ export async function setupProxmoxVmNetworkAndBridge(
     return { ok: false, error: configRes.error || "Failed to apply Proxmox Cloud-Init VM configuration." };
   }
 
-  if (server.diskTotalGb > 10) {
+  // Only grow the disk if the plan quota exceeds the template's current disk size (Proxmox forbids shrinking)
+  if (server.diskTotalGb > 10 && server.diskTotalGb > Math.ceil(hw.currentSizeGb)) {
     const resizeRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/resize`, {
-      disk: "scsi0",
+      disk: hw.diskKey,
       size: `${server.diskTotalGb}G`,
     });
     if (!resizeRes.ok) {
-      console.warn(`[SparrowX Infra] Resize scsi0 to ${server.diskTotalGb}G warning:`, resizeRes.error);
+      console.warn(
+        `[SparrowX Infra] Resize ${hw.diskKey} to ${server.diskTotalGb}G warning:`,
+        resizeRes.error,
+      );
     }
   }
 
@@ -801,7 +921,7 @@ async function runAutomatedProxmoxDeployment(
     const templateVmid = matchTemplateVmidForOs(templates, input.osId, input.os);
     if (!templateVmid) {
       throw new Error(
-        `No Proxmox Cloud-Init template found on node "${node}" for OS "${input.os}". Create a template or set PROXMOX_TEMPLATE_VMID.`,
+        `No Proxmox Cloud-Init template visible on node "${node}" for OS "${input.os}" (discovered ${templates.length} template(s)). Verify templates (e.g. 9001-9025) exist and grant API token "${process.env.PROXMOX_TOKEN_ID || "dashboard@pve!webapp"}" PVEVMAdmin + PVEDatastoreUser on "/" in Proxmox Permissions.`,
       );
     }
     server.templateVmid = templateVmid;
@@ -900,9 +1020,13 @@ async function runAutomatedProxmoxDeployment(
           severity: "high",
           service: "SparrowX Auto-Deploy (Proxmox)",
           title: `VPS Provisioning Failed — ${server.hostname}`,
+          description: message,
+          location: `src/lib/server/proxmox.server.ts · Node: ${node} · Storage: ${storagePool}`,
           fields: {
             "Order ID": input.orderId,
             Owner: server.ownerEmail || "admin",
+            Node: node,
+            "Requested OS": `${input.os}${input.osId ? ` (${input.osId})` : ""}`,
             Error: message,
           },
         }),
@@ -1103,6 +1227,7 @@ export async function executeServerAction(
       server.uptimeSeconds = 5;
     }
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return {
       ok: true,
       message: `Executed Proxmox '${input.action}' on ${server.name} (VMID ${server.vmid}).`,
@@ -1117,7 +1242,12 @@ export async function executeServerAction(
     server.status = "running";
     server.uptimeSeconds = 1;
     server.diskUsedGb = 6.8;
+    if (getProxmoxConfigStatus().configured) {
+      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
+      await rebootProxmoxVm(server.node, server.vmid).catch(() => {});
+    }
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return {
       ok: true,
       message: `Cloud-Init OS reinstall queued & booted: ${nextOs}.`,
@@ -1143,12 +1273,14 @@ export async function executeServerAction(
       sizeGb: Number(Math.max(2.4, server.diskUsedGb * 0.14).toFixed(1)),
     });
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return { ok: true, message: `Snapshot '${snapName}' created cleanly.`, server };
   }
 
   if (input.action === "delete-snapshot" && input.snapshotId) {
     server.snapshots = server.snapshots.filter((s) => s.id !== input.snapshotId);
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return { ok: true, message: "Snapshot removed.", server };
   }
 
@@ -1171,6 +1303,7 @@ export async function executeServerAction(
       });
     }
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return { ok: true, message: `SSH public key '${label}' injected via Cloud-Init.`, server };
   }
 
@@ -1181,12 +1314,14 @@ export async function executeServerAction(
     }
     server.rdns = rdns;
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return { ok: true, message: `PTR Reverse DNS updated to ${rdns}.`, server };
   }
 
   if (input.action === "toggle-wireguard") {
     server.wireguardEnabled = !server.wireguardEnabled;
     serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     return {
       ok: true,
       message: server.wireguardEnabled

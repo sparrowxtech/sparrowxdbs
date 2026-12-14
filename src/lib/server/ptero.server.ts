@@ -244,6 +244,7 @@ type PteroNestWithEggs = {
             nest: number;
             name: string;
             description?: string | null;
+            docker_image?: string | null;
           };
         }>;
       };
@@ -251,7 +252,16 @@ type PteroNestWithEggs = {
   };
 };
 
-let cachedLiveEggs: { at: number; items: Array<{ nest: number; egg: number; nestName: string; eggName: string }> } | null =
+export interface LivePteroEggSummary {
+  nest: number;
+  egg: number;
+  nestName: string;
+  eggName: string;
+  description?: string | undefined;
+  dockerImage?: string | undefined;
+}
+
+let cachedLiveEggs: { at: number; items: LivePteroEggSummary[] } | null =
   null;
 let cachedLiveLocations: { at: number; ids: number[] } | null = null;
 const PTERO_DISCOVERY_TTL_MS = 5 * 60 * 1000;
@@ -268,11 +278,11 @@ const SERVICE_EGG_PATTERNS: Record<ServiceId, RegExp[]> = {
   discord: [/node\.?js|discord\.?js/i, /python|discord\.?py/i, /discord|lavalink|\bbot\b/i, /generic/i],
 };
 
-async function listLiveEggsCached(): Promise<Array<{ nest: number; egg: number; nestName: string; eggName: string }>> {
+export async function listLiveEggsCached(): Promise<LivePteroEggSummary[]> {
   if (cachedLiveEggs && Date.now() - cachedLiveEggs.at < PTERO_DISCOVERY_TTL_MS) {
     return cachedLiveEggs.items;
   }
-  const items: Array<{ nest: number; egg: number; nestName: string; eggName: string }> = [];
+  const items: LivePteroEggSummary[] = [];
   let page = 1;
   while (page <= 10) {
     const res = await app<{
@@ -288,6 +298,8 @@ async function listLiveEggsCached(): Promise<Array<{ nest: number; egg: number; 
           egg: e.attributes.id,
           nestName,
           eggName: e.attributes.name || "",
+          ...(e.attributes.description ? { description: e.attributes.description } : {}),
+          ...(e.attributes.docker_image ? { dockerImage: e.attributes.docker_image } : {}),
         });
       }
     }

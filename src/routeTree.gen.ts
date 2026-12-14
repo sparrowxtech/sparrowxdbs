@@ -42,6 +42,7 @@ import { Route as InfraIndexRouteImport } from './routes/infra.index'
 import { Route as InfraConfigureRouteImport } from './routes/infra.configure'
 import { Route as InfraDashboardRouteImport } from './routes/infra.dashboard'
 import { Route as ProjectsIdRouteImport } from './routes/projects.$id'
+import { Route as ApiAdminCoinsRouteImport } from './routes/api/admin/coins'
 import { Route as ApiAiAdminRouteImport } from './routes/api/ai/admin'
 import { Route as ApiAiInstancesRouteImport } from './routes/api/ai/instances'
 import { Route as ApiAuthMasterSsoRouteImport } from './routes/api/auth/master-sso'
@@ -258,6 +259,11 @@ const InfraDashboardRoute = InfraDashboardRouteImport.update({
 const ProjectsIdRoute = ProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminCoinsRoute = ApiAdminCoinsRouteImport.update({
+  id: '/api/admin/coins',
+  path: '/api/admin/coins',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiAdminRoute = ApiAiAdminRouteImport.update({
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/f/': typeof FIndexRoute
   '/game/': typeof GameIndexRoute
   '/infra/': typeof InfraIndexRoute
+  '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -648,6 +655,7 @@ export interface FileRoutesByTo {
   '/f': typeof FIndexRoute
   '/game': typeof GameIndexRoute
   '/infra': typeof InfraIndexRoute
+  '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -736,6 +744,7 @@ export interface FileRoutesById {
   '/f/': typeof FIndexRoute
   '/game/': typeof GameIndexRoute
   '/infra/': typeof InfraIndexRoute
+  '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -825,6 +834,7 @@ export interface FileRouteTypes {
     | '/f/'
     | '/game/'
     | '/infra/'
+    | '/api/admin/coins'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -912,6 +922,7 @@ export interface FileRouteTypes {
     | '/f'
     | '/game'
     | '/infra'
+    | '/api/admin/coins'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -999,6 +1010,7 @@ export interface FileRouteTypes {
     | '/f/'
     | '/game/'
     | '/infra/'
+    | '/api/admin/coins'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -1086,6 +1098,7 @@ export interface RootRouteChildren {
   FIndexRoute: typeof FIndexRoute
   GameIndexRoute: typeof GameIndexRoute
   InfraIndexRoute: typeof InfraIndexRoute
+  ApiAdminCoinsRoute: typeof ApiAdminCoinsRoute
   ApiAiAdminRoute: typeof ApiAiAdminRoute
   ApiAiInstancesRoute: typeof ApiAiInstancesRoute
   ApiAuthMasterSsoRoute: typeof ApiAuthMasterSsoRoute
@@ -1369,6 +1382,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$id'
       fullPath: '/projects/$id'
       preLoaderRoute: typeof ProjectsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/coins': {
+      id: '/api/admin/coins'
+      path: '/api/admin/coins'
+      fullPath: '/api/admin/coins'
+      preLoaderRoute: typeof ApiAdminCoinsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai/admin': {
@@ -1804,6 +1824,7 @@ const rootRouteChildren: RootRouteChildren = {
   FIndexRoute: FIndexRoute,
   GameIndexRoute: GameIndexRoute,
   InfraIndexRoute: InfraIndexRoute,
+  ApiAdminCoinsRoute: ApiAdminCoinsRoute,
   ApiAiAdminRoute: ApiAiAdminRoute,
   ApiAiInstancesRoute: ApiAiInstancesRoute,
   ApiAuthMasterSsoRoute: ApiAuthMasterSsoRoute,

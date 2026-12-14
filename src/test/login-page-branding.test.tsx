@@ -1,7 +1,8 @@
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SparrowxLoginPage } from "@/routes/login";
+import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
 
 describe("Unified SparrowX Login Branding & Service Context", () => {
@@ -72,5 +73,44 @@ describe("Unified SparrowX Login Branding & Service Context", () => {
     expect(resolveLoginServiceProfile("/deploy").id).toBe("deploy");
     expect(resolveLoginServiceProfile("/gateway").id).toBe("gateway");
     expect(resolveLoginServiceProfile("/").id).toBe("master");
+  });
+});
+
+describe("SparrowX Deploy Shell Branding", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("renders the official SparrowX logo and zero placeholder triangle SVG in DeployAppShell", () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    } as Response);
+
+    try {
+      const { container } = render(
+        <DeployAppShell
+          user={{
+            id: "u1",
+            email: "dev@sparrowx.net",
+            fullName: "Dev User",
+            role: "client",
+            tenantId: null,
+          }}
+          activeNav="overview"
+        >
+          <div>content</div>
+        </DeployAppShell>,
+      );
+
+      const imgs = Array.from(container.querySelectorAll("img"));
+      expect(imgs.some((img) => img.getAttribute("src") === "/sparrowx-logo.png")).toBe(true);
+      expect(container.innerHTML).not.toContain("M12 3L21 19H3L12 3Z");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

@@ -119,11 +119,15 @@ export function DeployAppShell({
               href="/deploy"
               className="flex items-center gap-2 shrink-0 hover:opacity-90 transition-opacity"
             >
-              <span className="size-7 rounded-md bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] grid place-items-center shadow-sm">
-                <svg viewBox="0 0 24 24" className="size-3.5 fill-[#05060A]" aria-hidden="true">
-                  <path d="M12 3L21 19H3L12 3Z" />
-                </svg>
-              </span>
+              <img
+                src="/sparrowx-logo.png"
+                alt="SparrowX Deploy"
+                width={28}
+                height={28}
+                fetchPriority="high"
+                decoding="async"
+                className="size-7 object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(255,255,255,0.2)]"
+              />
               <span className="text-sm font-semibold tracking-tight text-white">SparrowX</span>
               <span className="hidden sm:inline-flex items-center rounded border border-white/15 bg-white/[0.05] px-1.5 py-0.5 text-[10px] spx-mono uppercase tracking-wider text-zinc-200">
                 Deploy
@@ -311,7 +315,17 @@ export function DeployAppShell({
             <div className="relative w-64 max-w-[82vw] bg-[#07090F] border-r border-white/10 p-4 flex flex-col justify-between z-10">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-white">SparrowX Deploy</span>
+                  <a href="/deploy" className="flex items-center gap-2 min-w-0">
+                    <img
+                      src="/sparrowx-logo.png"
+                      alt="SparrowX Deploy"
+                      width={24}
+                      height={24}
+                      decoding="async"
+                      className="size-6 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                    />
+                    <span className="text-sm font-semibold text-white truncate">SparrowX Deploy</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => setMobileNavOpen(false)}

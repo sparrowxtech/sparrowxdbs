@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { getSessionSummary, logout, redeemPromo } from "@/lib/portal.functions";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import { checkMasterSsoStatus, clearMasterSsoSession } from "@/lib/developer-connection";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { PanelCredentials } from "@/components/dashboard/PanelCredentials";
 import { TopUpDialog } from "@/components/dashboard/TopUpDialog";
 import { DeployPlans } from "@/components/dashboard/DeployPlans";
@@ -291,7 +292,15 @@ function GameDashboard() {
                     )}
                     <div className="min-w-0">
                       <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">SparrowX Google Client Area</p>
-                      <h1 className="truncate text-2xl font-bold">{data.user.globalName ?? data.user.username}</h1>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="truncate text-2xl font-bold">{data.user.globalName ?? data.user.username}</h1>
+                        <span
+                          title="5-digit unique SparrowX Account UID"
+                          className="inline-flex items-center rounded-md border border-sheen/40 bg-sheen/10 px-2 py-0.5 font-mono text-xs font-bold text-sheen"
+                        >
+                          UID #{normalizeFiveDigitUid(data.user.uid) ?? deriveFiveDigitUid(data.user.email)}
+                        </span>
+                      </div>
                       <p className="font-mono text-sm text-sheen">{data.user.email}</p>
                     </div>
                   </div>

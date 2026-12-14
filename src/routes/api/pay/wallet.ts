@@ -26,6 +26,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
               {
                 ok: true,
                 authenticated: false,
+                uid: null,
                 email: null,
                 coins: 0,
                 inrValue: 0,
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
             {
               ok: true,
               authenticated: true,
+              uid: wallet.uid,
               email: wallet.email,
               coins: wallet.coins,
               inrValue: wallet.inrValue,

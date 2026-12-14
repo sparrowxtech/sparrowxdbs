@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as db from "./db.server";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 
 export interface WalletTxItem {
   id: string;
@@ -13,6 +14,7 @@ export interface WalletTxItem {
 }
 
 export interface WalletSummary {
+  uid: string;
   email: string;
   coins: number;
   inrValue: number;
@@ -20,8 +22,22 @@ export interface WalletSummary {
   source: "postgres" | "ledger";
 }
 
-interface DiskWalletAccount {
+export interface AdminCoinUserRecord {
+  uid: string;
   email: string;
+  fullName: string;
+  role: "admin" | "client";
+  coins: number;
+  clientId?: string | undefined;
+  createdAt?: string | undefined;
+  source: "postgres" | "ledger";
+}
+
+interface DiskWalletAccount {
+  uid?: string;
+  email: string;
+  fullName?: string;
+  role?: "admin" | "client";
   coins: number;
   transactions: WalletTxItem[];
 }
@@ -142,6 +158,7 @@ export async function getUnifiedWalletForEmail(email: string, limit = 20): Promi
       const txs = await db.listTransactions(pgClient.id, limit);
       const coins = Math.max(0, Number(pgClient.coins) || 0);
       return {
+        uid: normalizeFiveDigitUid(pgClient.user_uid) || deriveFiveDigitUid(clean),
         email: clean,
         coins,
         inrValue: coins,
@@ -162,6 +179,7 @@ export async function getUnifiedWalletForEmail(email: string, limit = 20): Promi
   const store = readDiskStore();
   const acct = store.accounts[clean] ?? { email: clean, coins: 0, transactions: [] };
   return {
+    uid: normalizeFiveDigitUid(acct.uid) || deriveFiveDigitUid(clean),
     email: clean,
     coins: acct.coins,
     inrValue: acct.coins,
@@ -275,4 +293,234 @@ export async function spendUnifiedWalletCoins(input: {
   store.accounts[clean] = acct;
   writeDiskStore(store);
   return { ok: true, balance: acct.coins };
+}
+
+/**
+ * Lists all users with their unique 5-digit UID and live SparrowCoins balance
+ * for the Master Client Admin Area and SSH CLI.
+ */
+export async function adminListUsersWithCoins(search?: string): Promise<AdminCoinUserRecord[]> {
+  const byEmail = new Map<string, AdminCoinUserRecord>();
+
+  if (isPostgresAvailable()) {
+    try {
+      const clients = await db.listAllClientsWithUid(400);
+      for (const c of clients) {
+        const email = (c.email || "").trim().toLowerCase();
+        if (!email) continue;
+        byEmail.set(email, {
+          uid: normalizeFiveDigitUid(c.user_uid) || deriveFiveDigitUid(email),
+          email,
+          fullName: c.discord_username || email.split("@")[0] || "Client",
+          role: "client",
+          coins: Math.max(0, Number(c.coins) || 0),
+          clientId: c.id,
+          createdAt: c.created_at,
+          source: "postgres",
+        });
+      }
+    } catch {
+      // Continue to local seed/disk stores
+    }
+  }
+
+  // Merge app_users from local JSON DB store if present (dev/local/seeded environments)
+  try {
+    const dataDir = process.env.SPARROWX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
+    const dbJsonPath = path.join(dataDir, "sparrowx-ovh-db.json");
+    if (fs.existsSync(dbJsonPath)) {
+      const raw = JSON.parse(fs.readFileSync(dbJsonPath, "utf8")) as {
+        app_users?: Array<{
+          email?: string;
+          full_name?: string;
+          admin?: string;
+          user_uid?: string;
+          created_at?: string;
+        }>;
+      };
+      for (const u of raw.app_users ?? []) {
+        const email = String(u.email || "").trim().toLowerCase();
+        if (!email || !email.includes("@")) continue;
+        const existing = byEmail.get(email);
+        const role: "admin" | "client" =
+          String(u.admin || "no").toLowerCase() === "yes" ? "admin" : "client";
+        if (existing) {
+          existing.role = role;
+          if (u.full_name) existing.fullName = u.full_name;
+          if (u.user_uid) existing.uid = normalizeFiveDigitUid(u.user_uid) || existing.uid;
+        } else {
+          byEmail.set(email, {
+            uid: normalizeFiveDigitUid(u.user_uid) || deriveFiveDigitUid(email),
+            email,
+            fullName: u.full_name || email.split("@")[0] || "Client",
+            role,
+            coins: 0,
+            createdAt: u.created_at,
+            source: "ledger",
+          });
+        }
+      }
+    }
+  } catch {
+    // ignore optional JSON store errors
+  }
+
+  // Overlay disk wallet ledger balances
+  const disk = readDiskStore();
+  for (const [k, acct] of Object.entries(disk.accounts)) {
+    const email = (acct.email || k || "").trim().toLowerCase();
+    if (!email) continue;
+    const existing = byEmail.get(email);
+    if (existing) {
+      if (existing.source === "ledger") {
+        existing.coins = Math.max(0, Number(acct.coins) || 0);
+      }
+    } else {
+      byEmail.set(email, {
+        uid: normalizeFiveDigitUid(acct.uid) || deriveFiveDigitUid(email),
+        email,
+        fullName: acct.fullName || email.split("@")[0] || "Client",
+        role: acct.role || "client",
+        coins: Math.max(0, Number(acct.coins) || 0),
+        source: "ledger",
+      });
+    }
+  }
+
+  let list = Array.from(byEmail.values()).sort(
+    (a, b) => b.coins - a.coins || a.email.localeCompare(b.email),
+  );
+
+  const q = (search || "").trim().toLowerCase().replace(/^#/, "");
+  if (q) {
+    list = list.filter(
+      (u) =>
+        u.uid.includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.fullName.toLowerCase().includes(q),
+    );
+  }
+  return list;
+}
+
+/**
+ * Credits, subtracts, or sets exact SparrowCoins for any user identified by
+ * 5-digit UID or email, across PostgreSQL and disk wallet fallback.
+ */
+export async function adminAdjustUserCoinsByUidOrEmail(input: {
+  uid?: string | undefined;
+  email?: string | undefined;
+  mode: "add" | "subtract" | "set";
+  amount: number;
+  note?: string | undefined;
+  actorEmail?: string | undefined;
+}): Promise<{
+  uid: string;
+  email: string;
+  previousCoins: number;
+  newCoins: number;
+  delta: number;
+}> {
+  const cleanAmount = Math.max(0, Math.floor(Number(input.amount) || 0));
+  if (!Number.isFinite(cleanAmount) || cleanAmount > 10_000_000) {
+    throw new Error("Amount must be a valid whole number between 0 and 10,000,000.");
+  }
+  if ((input.mode === "add" || input.mode === "subtract") && cleanAmount <= 0) {
+    throw new Error("Amount must be greater than 0.");
+  }
+
+  const normalizedUid = normalizeFiveDigitUid(input.uid);
+  let targetEmail = (input.email || "").trim().toLowerCase();
+
+  if (!targetEmail && normalizedUid) {
+    const allUsers = await adminListUsersWithCoins();
+    const matched = allUsers.find((u) => u.uid === normalizedUid);
+    if (!matched) {
+      throw new Error(`No user found with 5-digit UID #${normalizedUid}.`);
+    }
+    targetEmail = matched.email;
+  }
+
+  if (!targetEmail || !targetEmail.includes("@")) {
+    throw new Error("A valid user email or 5-digit UID is required.");
+  }
+
+  const resolvedUid = normalizedUid || deriveFiveDigitUid(targetEmail);
+  const noteText = (input.note || "").trim().slice(0, 140);
+  const actorLabel = input.actorEmail?.trim() || "Master Admin";
+
+  // 1. Primary PostgreSQL path
+  const pgClient = await ensurePgClientForEmail(targetEmail);
+  if (pgClient) {
+    const previousCoins = Math.max(0, Number(pgClient.coins) || 0);
+    let targetBalance = previousCoins;
+    if (input.mode === "add") targetBalance = previousCoins + cleanAmount;
+    else if (input.mode === "subtract") targetBalance = Math.max(0, previousCoins - cleanAmount);
+    else targetBalance = cleanAmount;
+
+    const delta = targetBalance - previousCoins;
+    if (delta > 0) {
+      const ref = `admin:${Date.now()}:${crypto.randomBytes(4).toString("hex")}`;
+      const res = await db.creditCoins(
+        pgClient.id,
+        delta,
+        "bonus",
+        noteText || `Admin credit by ${actorLabel}`,
+        ref,
+      );
+      targetBalance = res.balance;
+    } else if (delta < 0) {
+      targetBalance = await db.spendCoins(
+        pgClient.id,
+        Math.abs(delta),
+        noteText || `Admin adjustment by ${actorLabel}`,
+      );
+    }
+
+    return {
+      uid: normalizeFiveDigitUid(pgClient.user_uid) || resolvedUid,
+      email: targetEmail,
+      previousCoins,
+      newCoins: targetBalance,
+      delta: targetBalance - previousCoins,
+    };
+  }
+
+  // 2. Disk wallet ledger fallback
+  const store = readDiskStore();
+  const acct = store.accounts[targetEmail] ?? {
+    uid: resolvedUid,
+    email: targetEmail,
+    coins: 0,
+    transactions: [],
+  };
+  acct.uid = normalizeFiveDigitUid(acct.uid) || resolvedUid;
+  const previousCoins = Math.max(0, Number(acct.coins) || 0);
+  let nextCoins = previousCoins;
+  if (input.mode === "add") nextCoins = previousCoins + cleanAmount;
+  else if (input.mode === "subtract") nextCoins = Math.max(0, previousCoins - cleanAmount);
+  else nextCoins = cleanAmount;
+
+  const delta = nextCoins - previousCoins;
+  acct.coins = nextCoins;
+  if (delta !== 0) {
+    acct.transactions.unshift({
+      id: `ctx_${crypto.randomBytes(6).toString("hex")}`,
+      amount: delta,
+      type: delta > 0 ? "bonus" : "purchase",
+      description: noteText || `Admin ${input.mode} by ${actorLabel}`,
+      reference: `admin:${Date.now()}:${crypto.randomBytes(3).toString("hex")}`,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  store.accounts[targetEmail] = acct;
+  writeDiskStore(store);
+
+  return {
+    uid: acct.uid,
+    email: targetEmail,
+    previousCoins,
+    newCoins: nextCoins,
+    delta,
+  };
 }

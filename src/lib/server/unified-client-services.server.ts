@@ -7,6 +7,7 @@
 import * as db from "./db.server";
 import * as ptero from "./ptero.server";
 import { integrations, panelUrl } from "./config.server";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import type { MasterSsoClaims } from "./master-sso.server";
 
 export type UnifiedServiceKind = "game" | "db" | "deploy" | "infra" | "ai" | "shield";
@@ -45,6 +46,7 @@ export interface UnifiedClientOverview {
   fetchedAt: string;
   user: {
     id: string;
+    uid: string;
     email: string;
     fullName: string;
     role: "admin" | "client";
@@ -385,6 +387,7 @@ export async function getUnifiedClientOverview(
     fetchedAt: new Date().toISOString(),
     user: {
       id: claims.sub,
+      uid: normalizeFiveDigitUid(claims.uid) || deriveFiveDigitUid(email),
       email,
       fullName: claims.fullName,
       role: claims.role,

@@ -7,6 +7,7 @@
 import nodeCrypto from "node:crypto";
 import pg from "pg";
 import { env } from "./config.server";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import { hashPasswordScrypt, hmacSha256Hex, isScryptHash, timingSafeEqual, verifyPasswordScrypt } from "./crypto.server";
 import { verifyPasswordMatch } from "../password-digest";
 
@@ -39,6 +40,7 @@ const runtimeRevokedAdmins = new Set<string>();
 
 export interface MasterSsoUser {
   id: string;
+  uid?: string | undefined;
   email: string;
   fullName: string;
   role: "admin" | "client";
@@ -48,6 +50,7 @@ export interface MasterSsoUser {
 
 export interface MasterSsoClaims {
   sub: string;
+  uid: string;
   email: string;
   fullName: string;
   role: "admin" | "client";
@@ -98,10 +101,12 @@ export async function createMasterSsoToken(
   ttlSeconds = MASTER_SSO_TTL_SECONDS,
 ): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
+  const cleanEmail = user.email.trim().toLowerCase();
   const claims: MasterSsoClaims = {
     sub: user.id,
-    email: user.email.trim().toLowerCase(),
-    fullName: user.fullName || user.email.split("@")[0] || "Developer",
+    uid: normalizeFiveDigitUid(user.uid) || deriveFiveDigitUid(cleanEmail),
+    email: cleanEmail,
+    fullName: user.fullName || cleanEmail.split("@")[0] || "Developer",
     role: user.role === "admin" ? "admin" : "client",
     tenantId: user.tenantId ?? null,
     iat: nowSec,
@@ -131,10 +136,12 @@ export async function verifyMasterSsoToken(token: string | null | undefined): Pr
     if (!parsed.sub || !parsed.email || typeof parsed.exp !== "number" || parsed.exp <= nowSec) {
       return null;
     }
+    const cleanEmail = String(parsed.email).trim().toLowerCase();
     return {
       sub: String(parsed.sub),
-      email: String(parsed.email).trim().toLowerCase(),
-      fullName: String(parsed.fullName || parsed.email.split("@")[0] || "Developer"),
+      uid: normalizeFiveDigitUid(parsed.uid) || deriveFiveDigitUid(cleanEmail),
+      email: cleanEmail,
+      fullName: String(parsed.fullName || cleanEmail.split("@")[0] || "Developer"),
       role: parsed.role === "admin" ? "admin" : "client",
       tenantId: parsed.tenantId ? String(parsed.tenantId) : null,
       iat: typeof parsed.iat === "number" ? parsed.iat : nowSec,
@@ -395,6 +402,7 @@ async function ensureAppUsersTable(pool: pg.Pool): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.app_users (
       id TEXT PRIMARY KEY,
+      user_uid TEXT,
       email TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL DEFAULT '',
       full_name TEXT NOT NULL DEFAULT '',
@@ -402,6 +410,8 @@ async function ensureAppUsersTable(pool: pg.Pool): Promise<void> {
       tenant_id TEXT DEFAULT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS user_uid TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_app_users_user_uid ON public.app_users (user_uid) WHERE user_uid IS NOT NULL;
   `);
 }
 
@@ -446,13 +456,14 @@ export async function authenticateMasterCredentialsInDb(input: {
 
       const appRes = await pool.query<{
         id: string;
+        user_uid: string | null;
         email: string;
         password: string;
         full_name: string | null;
         admin: string | null;
         tenant_id: string | null;
       }>(
-        `SELECT id, email, password, full_name, admin, tenant_id
+        `SELECT id, user_uid, email, password, full_name, admin, tenant_id
            FROM public.app_users
           WHERE LOWER(email) = $1
           LIMIT 1`,
@@ -475,6 +486,15 @@ export async function authenticateMasterCredentialsInDb(input: {
           verified = Boolean(cryptCheck.rows[0]?.ok);
         }
         if (verified) {
+          const resolvedUid = normalizeFiveDigitUid(row.user_uid) || deriveFiveDigitUid(row.email);
+          if (!normalizeFiveDigitUid(row.user_uid)) {
+            await pool
+              .query(`UPDATE public.app_users SET user_uid = $2 WHERE id = $1 AND user_uid IS NULL`, [
+                row.id,
+                resolvedUid,
+              ])
+              .catch(() => {});
+          }
           if (needsScryptUpgrade && !isScryptHash(storedHash)) {
             const upgraded = hashPasswordScrypt(input.password);
             await pool
@@ -487,6 +507,7 @@ export async function authenticateMasterCredentialsInDb(input: {
             source: "postgres",
             user: {
               id: row.id,
+              uid: resolvedUid,
               email: row.email.trim().toLowerCase(),
               fullName: row.full_name || row.email.split("@")[0] || "Developer",
               role: isAdminRole ? "admin" : "client",
@@ -604,18 +625,20 @@ export async function authenticateMasterCredentialsInDb(input: {
         // Security invariant: public self-registration never auto-grants admin privileges.
         const roleAdmin = isBootstrapAdminEmail(emailClean) ? "yes" : "no";
         const digest = hashPasswordScrypt(input.password);
+        const newUid = deriveFiveDigitUid(emailClean);
         const inserted = await pool.query<{
           id: string;
+          user_uid: string | null;
           email: string;
           full_name: string;
           admin: string;
           tenant_id: string | null;
         }>(
-          `INSERT INTO public.app_users (id, email, password, full_name, admin, tenant_id)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO public.app_users (id, user_uid, email, password, full_name, admin, tenant_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (email) DO NOTHING
-           RETURNING id, email, full_name, admin, tenant_id`,
-          [userId, emailClean, digest, fullName, roleAdmin, assignedTenantId],
+           RETURNING id, user_uid, email, full_name, admin, tenant_id`,
+          [userId, newUid, emailClean, digest, fullName, roleAdmin, assignedTenantId],
         );
         const created = inserted.rows[0];
         if (created) {
@@ -623,6 +646,7 @@ export async function authenticateMasterCredentialsInDb(input: {
             source: "postgres",
             user: {
               id: created.id,
+              uid: normalizeFiveDigitUid(created.user_uid) || newUid,
               email: created.email,
               fullName: created.full_name,
               role: created.admin === "yes" ? "admin" : "client",
@@ -813,12 +837,13 @@ export async function upsertGoogleSsoUserInDb(profile: {
       await ensureAppUsersTable(pool);
       const existing = await pool.query<{
         id: string;
+        user_uid: string | null;
         email: string;
         full_name: string | null;
         admin: string | null;
         tenant_id: string | null;
       }>(
-        `SELECT id, email, full_name, admin, tenant_id
+        `SELECT id, user_uid, email, full_name, admin, tenant_id
            FROM public.app_users
           WHERE LOWER(email) = $1
           LIMIT 1`,
@@ -828,19 +853,22 @@ export async function upsertGoogleSsoUserInDb(profile: {
       if (row) {
         const effectiveAdmin =
           isBootstrapAdmin || String(row.admin || "no").toLowerCase() === "yes";
+        const resolvedUid = normalizeFiveDigitUid(row.user_uid) || deriveFiveDigitUid(emailClean);
         await pool
           .query(
             `UPDATE public.app_users
                 SET email_verified = TRUE,
                     email_verified_at = COALESCE(email_verified_at, NOW()),
+                    user_uid = COALESCE(user_uid, $4),
                     admin = CASE WHEN $3 THEN 'yes' ELSE admin END,
                     full_name = CASE WHEN COALESCE(full_name, '') = '' THEN $2 ELSE full_name END
               WHERE id = $1`,
-            [row.id, fallbackName, isBootstrapAdmin],
+            [row.id, fallbackName, isBootstrapAdmin, resolvedUid],
           )
           .catch(() => {});
         return {
           id: row.id,
+          uid: resolvedUid,
           email: row.email.trim().toLowerCase(),
           fullName: row.full_name || fallbackName,
           role: effectiveAdmin ? "admin" : "client",
@@ -850,20 +878,23 @@ export async function upsertGoogleSsoUserInDb(profile: {
       }
 
       const initialAdminFlag = isBootstrapAdmin ? "yes" : "no";
+      const oauthUid = deriveFiveDigitUid(emailClean);
       const inserted = await pool.query<{
         id: string;
+        user_uid: string | null;
         email: string;
         full_name: string;
         admin: string;
         tenant_id: string | null;
       }>(
-        `INSERT INTO public.app_users (id, email, password, full_name, admin, tenant_id)
-         VALUES ($1, $2, $3, $4, $6, $5)
+        `INSERT INTO public.app_users (id, user_uid, email, password, full_name, admin, tenant_id)
+         VALUES ($1, $2, $3, $4, $5, $7, $6)
          ON CONFLICT (email) DO UPDATE SET
+           user_uid = COALESCE(public.app_users.user_uid, EXCLUDED.user_uid),
            full_name = EXCLUDED.full_name,
            admin = CASE WHEN EXCLUDED.admin = 'yes' THEN 'yes' ELSE public.app_users.admin END
-         RETURNING id, email, full_name, admin, tenant_id`,
-        [generatedId, emailClean, googlePlaceholderDigest, fallbackName, generatedTenantId, initialAdminFlag],
+         RETURNING id, user_uid, email, full_name, admin, tenant_id`,
+        [generatedId, oauthUid, emailClean, googlePlaceholderDigest, fallbackName, generatedTenantId, initialAdminFlag],
       );
       const created = inserted.rows[0];
       if (created) {
@@ -875,6 +906,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
           .catch(() => {});
         return {
           id: created.id,
+          uid: normalizeFiveDigitUid(created.user_uid) || oauthUid,
           email: created.email.trim().toLowerCase(),
           fullName: created.full_name || fallbackName,
           role: String(created.admin || "no").toLowerCase() === "yes" ? "admin" : "client",

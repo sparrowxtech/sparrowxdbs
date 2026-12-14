@@ -1,67 +1,186 @@
 /* ============================================================================
- * SPARROWX HOSTING — NATIVE STELLAR MIDNIGHT BLACK PALETTE
+ * SPARROWX HOSTING — NATIVE STELLAR MIDNIGHT BLACK + SHADOW WHITE + RED
  * ============================================================================
- * Pure CSS custom-property recolor (~1.2 KB) built directly for Stellar's
+ * Pure CSS custom-property & micro-accent layer built directly for Stellar's
  * native CSS variables loaded in wrapper.blade.php:
+ * - Visual balance: ~80% Midnight Black, ~17% Shadow White, ~2-3% Midnight Red.
  * - Keeps 100% of Stellar's components, layout, sidebar, modals, buttons & UI.
  * - Preserves Stellar's light mode toggle (.darkmode in Stellar = light theme).
  * - ZERO JavaScript, ZERO MutationObserver, ZERO backdrop-filter blur,
  *   ZERO fixed watermark overlays or floating docks.
  * ============================================================================ */
 
-:root:not(.darkmode) {
-  color-scheme: dark;
-
-  /* Stellar Native Dark Mode Custom Properties -> SparrowX Midnight Black */
-  --background-color: #05060a;
-  --secondary: #080a10;
-  --secondary-hover: #0f131f;
-  --input: #0e121d;
-  --primary-hover: #141b2d;
-  --dark: #161c2a;
-  --highlight-color: #f4f6fa;
-  --light-color: #e2e8f0;
-  --color: #cbd5e1;
-  --sub-color: #94a3b8;
-  --color-4: #8a97ad;
-  --color-5: #748299;
-  --color-6: #5d6a80;
-  --text: #7c8aa6;
-  --text-hover: #cbd5e1;
-  --black: #000000;
-  --white: #ffffff;
+html {
+  scroll-padding-top: 5.25rem;
 }
 
-/* Base Canvas & Body — Pure Midnight Black (no extra overlays or blurs) */
+:root:not(.darkmode) {
+  color-scheme: dark;
+  accent-color: #b91c2e;
+
+  /* SparrowX Midnight Black (~80% neutral obsidian surfaces) */
+  --background-color: #050507;
+  --secondary: #09090d;
+  --secondary-hover: #111117;
+  --input: #0c0c12;
+  --primary-hover: #191418;
+  --dark: #13131a;
+  --black: #030305;
+
+  /* SparrowX Shadow White (~17% crisp off-white & cool-silver typography) */
+  --highlight-color: #f5f5f7;
+  --light-color: #e4e4ea;
+  --color: #d1d1dc;
+  --sub-color: #9d9daa;
+  --color-4: #8e8e9c;
+  --color-5: #7c7c8a;
+  --color-6: #666674;
+  --text: #9696a4;
+  --text-hover: #f5f5f7;
+  --white: #f5f5f7;
+
+  /* SparrowX Midnight Red (2-3% restrained brand layers & accents) */
+  --spx-red: #b91c2e;
+  --spx-red-bright: #dc2638;
+  --spx-red-deep: #6b0f1a;
+  --spx-red-layer: rgba(185, 28, 46, 0.09);
+  --spx-red-border: rgba(185, 28, 46, 0.36);
+  --spx-shadow-border: rgba(245, 245, 247, 0.08);
+  --spx-shadow-border-hover: rgba(245, 245, 247, 0.16);
+
+  /* Scrollbar tokens (>= 3:1 thumb contrast against #050507 track) */
+  --scrollbar-thumb: #5a5a68;
+  --scrollbar-track: #050507;
+}
+
+/* Base Canvas & Body — Pure Midnight Black (no heavy overlays or blurs) */
+html:not(.darkmode) {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
 html:not(.darkmode),
 html:not(.darkmode) body,
 html:not(.darkmode) #app {
-  background-color: #05060a !important;
+  background-color: #050507 !important;
   background-image: none !important;
+  color: var(--color);
 }
 
-/* Keep Xterm Server Console Native & Midnight Black */
+/* 2px top Midnight Red brand hairline (zero layout shift) */
+html:not(.darkmode) body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--spx-red-deep) 18%,
+    var(--spx-red) 50%,
+    var(--spx-red-deep) 82%,
+    transparent 100%
+  );
+}
+
+/* Shadow White text selection over Midnight Red highlight */
+html:not(.darkmode) ::selection {
+  background: rgba(185, 28, 46, 0.38);
+  color: #f5f5f7;
+}
+
+/* Active sidebar & sub-navigation items — thin 2px red indicator + 2-3% tint */
+html:not(.darkmode) aside a.active,
+html:not(.darkmode) aside [aria-current="page"],
+html:not(.darkmode) nav a.active,
+html:not(.darkmode) nav [aria-current="page"],
+html:not(.darkmode) [class*="Sidebar"] a.active,
+html:not(.darkmode) [class*="Sidebar"] [aria-current="page"],
+html:not(.darkmode) [class*="SubNavigation"] a.active,
+html:not(.darkmode) [class*="SubNavigation"] [aria-current="page"] {
+  background-color: var(--spx-red-layer) !important;
+  box-shadow: inset 2px 0 0 var(--spx-red);
+  color: #f5f5f7 !important;
+}
+
+/* Subtle shadow-white hairlines & crimson hover accent on server rows */
+html:not(.darkmode) [class*="ServerRow"] {
+  border-color: var(--spx-shadow-border);
+}
+
+html:not(.darkmode) [class*="ServerRow"]:hover {
+  border-color: var(--spx-red-border) !important;
+}
+
+/* Form Inputs, Textareas & Selects — preserve checkboxes/radios/range/color */
+html:not(.darkmode) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+html:not(.darkmode) textarea:focus,
+html:not(.darkmode) select:focus {
+  border-color: var(--spx-red-border) !important;
+  box-shadow: 0 0 0 2px rgba(185, 28, 46, 0.16);
+}
+
+/* High-contrast keyboard focus ring */
+html:not(.darkmode) :focus-visible {
+  outline: 2px solid var(--spx-red-bright);
+  outline-offset: 2px;
+}
+
+/* Keep Xterm Server Console Native & Midnight Black with deep red top edge */
+html:not(.darkmode) .xterm {
+  border-top: 2px solid var(--spx-red-deep);
+}
+
 .xterm,
 .xterm-viewport,
 .xterm-screen {
-  background-color: #05060a !important;
+  background-color: #050507 !important;
 }
 
-/* Minimal Midnight Scrollbar */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+/* Legacy WebKit/Blink scrollbar fallback (only when standard scrollbar-color is unsupported) */
+@supports not (scrollbar-color: auto) {
+  html:not(.darkmode) {
+    scrollbar-width: auto;
+  }
+
+  html:not(.darkmode)::-webkit-scrollbar,
+  html:not(.darkmode) ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  html:not(.darkmode)::-webkit-scrollbar-track,
+  html:not(.darkmode) ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  html:not(.darkmode)::-webkit-scrollbar-thumb,
+  html:not(.darkmode) ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  html:not(.darkmode)::-webkit-scrollbar-thumb:hover,
+  html:not(.darkmode) ::-webkit-scrollbar-thumb:hover {
+    background: var(--spx-red);
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: #05060a;
+/* Accessibility: Increased Contrast & Windows Forced Colors */
+@media (prefers-contrast: more) {
+  :root:not(.darkmode) {
+    --spx-shadow-border: rgba(245, 245, 247, 0.28);
+    --spx-shadow-border-hover: rgba(245, 245, 247, 0.45);
+    --spx-red-border: #dc2638;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: #1c2233;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #2e3750;
+@media (forced-colors: active) {
+  html:not(.darkmode) body::before {
+    content: none;
+    display: none;
+  }
 }
