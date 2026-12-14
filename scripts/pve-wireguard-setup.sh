@@ -157,6 +157,12 @@ EOF_NET
   ifreload -a >/dev/null 2>&1 || systemctl restart networking >/dev/null 2>&1 || true
 fi
 
+for legacy_svc in sparrowx-spa-heal.service sparrowx-tcp-tunnel.service proxmox-public-tunnel.service; do
+  if systemctl list-unit-files 2>/dev/null | grep -q "^${legacy_svc}"; then
+    systemctl disable --now "${legacy_svc}" >/dev/null 2>&1 || true
+  fi
+done
+
 wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
 systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
 if ! systemctl restart wg-quick@wg0; then
