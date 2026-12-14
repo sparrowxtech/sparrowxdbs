@@ -11,8 +11,8 @@
 # ==============================================================================
 set -Eeuo pipefail
 
-NON_INTERACTIVE="false"
-CREATE_TEMPLATE="false"
+NON_INTERACTIVE="${NON_INTERACTIVE:-false}"
+CREATE_TEMPLATE="${CREATE_TEMPLATE:-false}"
 OVH_PUB_IP="${OVH_PUB_IP:-}"
 OVH_PUB_KEY="${OVH_PUB_KEY:-}"
 PVE_PRIV_KEY="${PVE_PRIV_KEY:-}"
@@ -91,8 +91,20 @@ if [ -z "${OVH_PUB_IP}" ] || [ -z "${OVH_PUB_KEY}" ]; then
 fi
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null 2>&1 || true
-apt-get install -y -qq wireguard curl openssl iptables >/dev/null 2>&1 || true
+if ! command -v wg >/dev/null 2>&1 || ! command -v wg-quick >/dev/null 2>&1 || ! command -v iptables >/dev/null 2>&1; then
+  apt-get update -qq || true
+  apt-get install -y --no-install-recommends wireguard-tools curl openssl iptables
+fi
+
+modprobe wireguard 2>/dev/null || true
+
+for req_bin in wg wg-quick iptables; do
+  if ! command -v "${req_bin}" >/dev/null 2>&1; then
+    echo "[ERROR] Required command '${req_bin}' is missing. Install 'wireguard-tools' and 'iptables'." >&2
+    exit 1
+  fi
+done
+IPT="$(command -v iptables)"
 
 mkdir -p /etc/wireguard
 chmod 700 /etc/wireguard
@@ -111,7 +123,7 @@ net.ipv4.ip_forward=1
 net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
 EOF_SYSCTL
-sysctl --system >/dev/null 2>&1 || true
+sysctl --system >/dev/null 2>&1 || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
 grep -qE '(^|[[:space:]])clientvps$' /etc/iproute2/rt_tables 2>/dev/null || echo "200 clientvps" >> /etc/iproute2/rt_tables
 
@@ -121,8 +133,8 @@ Address = ${WG_NET}.2/24
 PrivateKey = ${PVE_PRIV_KEY}
 MTU = 1380
 Table = off
-PostUp = ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule add from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
-PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+PostUp = sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true; ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ip rule add from ${VM_NET}.0/24 table clientvps; ${IPT} -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT; ${IPT} -C INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 22 -j ACCEPT
+PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
 
 [Peer]
 PublicKey = ${OVH_PUB_KEY}
@@ -145,8 +157,17 @@ EOF_NET
   ifreload -a >/dev/null 2>&1 || systemctl restart networking >/dev/null 2>&1 || true
 fi
 
+wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
 systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
-systemctl restart wg-quick@wg0
+if ! systemctl restart wg-quick@wg0; then
+  journalctl -u wg-quick@wg0 -n 20 --no-pager || true
+  wg-quick up wg0 || true
+fi
+
+if ! ip link show wg0 >/dev/null 2>&1 || ! wg show wg0 >/dev/null 2>&1; then
+  echo "[ERROR] WireGuard wg0 failed to come up on Proxmox host." >&2
+  exit 1
+fi
 
 if systemctl list-unit-files 2>/dev/null | grep -q '^pveproxy.service'; then
   systemctl enable pveproxy >/dev/null 2>&1 || true

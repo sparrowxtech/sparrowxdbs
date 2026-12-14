@@ -6,7 +6,8 @@
 # + DNAT so Proxmox (behind NAT/CGNAT or home/DC firewall) is reachable over
 # the Internet via https://<OVH_PUBLIC_IP>:8006 and inside SparrowX at
 # https://<WG_NET>.2:8006, installs /usr/local/bin/assign-client-ip.sh,
-# updates .env / /etc/sparrowx/app.env, and generates /root/pve-wireguard-setup.sh.
+# updates .env / /etc/sparrowx/app.env, generates /root/pve-wireguard-setup.sh,
+# and waits for the pasted Proxmox output block to auto-configure credentials.
 # ==============================================================================
 set -Eeuo pipefail
 
@@ -82,37 +83,85 @@ fi
 C_CYAN='\033[0;36m'
 C_GREEN='\033[0;32m'
 C_YELLOW='\033[1;33m'
+C_RED='\033[0;31m'
 C_BOLD='\033[1m'
 C_RESET='\033[0m'
 
 spx_info() { echo -e "${C_CYAN}[INFO]${C_RESET} $*"; }
 spx_ok() { echo -e "${C_GREEN}[OK]${C_RESET} $*"; }
 spx_warn() { echo -e "${C_YELLOW}[WARN]${C_RESET} $*"; }
+spx_err() { echo -e "${C_RED}[ERROR]${C_RESET} $*" >&2; }
 
+# Pure-bash .env reader: safely handles spaces, <email>, quotes, and special chars without shell eval
 load_env_file() {
-  local f="$1"
+  local f="$1" line="" key="" val=""
   [ -f "$f" ] || return 0
-  set -a
-  # shellcheck disable=SC1090
-  source <(tr -d '\r' < "$f" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true) || true
-  set +a
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      ""|\#*) continue ;;
+    esac
+    if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[2]}"
+      val="${BASH_REMATCH[3]}"
+      if [[ "$val" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      elif [[ "$val" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "${key}=${val}"
+    fi
+  done < "$f"
+}
+
+upsert_env_key() {
+  local file="$1" key="$2" val="$3" tmp="" line="" found=0
+  [ -f "$file" ] || return 0
+  tmp="$(mktemp)"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [[ "$line" == "${key}="* ]]; then
+      if [ "$found" -eq 0 ]; then
+        printf '%s="%s"\n' "$key" "$val" >> "$tmp"
+        found=1
+      fi
+    else
+      printf '%s\n' "$line" >> "$tmp"
+    fi
+  done < "$file"
+  if [ "$found" -eq 0 ]; then
+    printf '%s="%s"\n' "$key" "$val" >> "$tmp"
+  fi
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+}
+
+update_wg_peer_key() {
+  local file="$1" new_pub="$2" tmp="" line=""
+  [ -f "$file" ] || return 0
+  tmp="$(mktemp)"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [[ "$line" =~ ^PublicKey[[:space:]]*= ]]; then
+      printf 'PublicKey = %s\n' "$new_pub" >> "$tmp"
+    else
+      printf '%s\n' "$line" >> "$tmp"
+    fi
+  done < "$file"
+  cat "$tmp" > "$file"
+  chmod 600 "$file"
+  rm -f "$tmp"
 }
 
 load_env_file "${INSTALL_DIR}/.env"
 load_env_file "/etc/sparrowx/app.env"
 
-upsert_env_key() {
-  local file="$1" key="$2" val="$3"
-  [ -f "$file" ] || return 0
-  if grep -qE "^${key}=" "$file" 2>/dev/null; then
-    sed -i "s|^${key}=.*|${key}=\"${val}\"|" "$file"
-  else
-    printf '%s="%s"\n' "$key" "$val" >> "$file"
-  fi
-}
-
-WAN_IF="$(ip route show default 2>/dev/null | awk '/default/{print $5; exit}' || true)"
+WAN_IF="$(ip route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}' || true)"
 WAN_IF="${WAN_IF:-eth0}"
+if ! ip link show "${WAN_IF}" >/dev/null 2>&1; then
+  WAN_IF="$(ip -o link show up 2>/dev/null | awk -F': ' '$2 != "lo" && $2 !~ /^(docker|br-|veth|wg)/ {print $2; exit}' || echo "eth0")"
+fi
+
 DEF_PUB="${SPARROWX_PUBLIC_IP:-$(curl -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)}"
 
 if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
@@ -160,21 +209,34 @@ EXPOSE_SSH="${EXPOSE_SSH:-no}"
 EXPOSE_SSH_PORT="${EXPOSE_SSH_PORT:-2222}"
 
 if [ -z "${OVH_PUB_IP}" ]; then
-  echo "[ERROR] Could not detect OVH public IPv4. Pass --ovh-ip <PUBLIC_IP>." >&2
+  spx_err "Could not detect OVH public IPv4. Pass --ovh-ip <PUBLIC_IP>."
   exit 1
 fi
 
-spx_info "Installing WireGuard & netfilter dependencies..."
+spx_info "Ensuring WireGuard tools & iptables are installed (WAN interface: ${WAN_IF})..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null 2>&1 || true
-apt-get install -y -qq wireguard iptables-persistent netfilter-persistent curl jq >/dev/null 2>&1 || true
+if ! command -v wg >/dev/null 2>&1 || ! command -v wg-quick >/dev/null 2>&1 || ! command -v iptables >/dev/null 2>&1; then
+  apt-get update -qq || true
+  apt-get install -y --no-install-recommends wireguard-tools iptables curl jq
+fi
+
+modprobe wireguard 2>/dev/null || true
+
+for req_bin in wg wg-quick iptables; do
+  if ! command -v "${req_bin}" >/dev/null 2>&1; then
+    spx_err "Required command '${req_bin}' is missing after package install. Install 'wireguard-tools' and 'iptables' and re-run."
+    exit 1
+  fi
+done
+
+IPT="$(command -v iptables)"
 
 cat <<'EOF_SYSCTL' > /etc/sysctl.d/99-sparrowx-forward.conf
 net.ipv4.ip_forward=1
 net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
 EOF_SYSCTL
-sysctl --system >/dev/null 2>&1 || true
+sysctl --system >/dev/null 2>&1 || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
 mkdir -p /etc/wireguard /etc/sparrowx
 chmod 700 /etc/wireguard
@@ -193,41 +255,48 @@ SPA_PRIV="$(cat /etc/wireguard/spa_private.key)"
 SPA_PUB="$(cat /etc/wireguard/spa_public.key)"
 
 POST_UP_LINES=(
-  "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
-  "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
+  "sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true"
+  "${IPT} -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
+  "${IPT} -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
+  "${IPT} -C FORWARD -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
 )
 POST_DOWN_LINES=(
-  "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
-  "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
+  "${IPT} -D FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
+  "${IPT} -D FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
+  "${IPT} -D FORWARD -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true"
 )
 
 if [ "${EXPOSE_PVE}" = "yes" ]; then
   POST_UP_LINES+=(
-    "iptables -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || iptables -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
-    "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE"
-    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT"
-    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
+    "${IPT} -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
+    "${IPT} -t nat -C PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
+    "${IPT} -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || ${IPT} -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE"
+    "${IPT} -C FORWARD -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT"
+    "${IPT} -C FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
-    "iptables -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
-    "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || true"
-    "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true"
-    "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || true"
+    "${IPT} -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
+    "${IPT} -t nat -D PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
+    "${IPT} -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || true"
+    "${IPT} -D FORWARD -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true"
+    "${IPT} -D FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || true"
   )
 fi
 
 if [ "${EXPOSE_SSH}" = "yes" ]; then
   POST_UP_LINES+=(
-    "iptables -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || iptables -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
-    "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE"
-    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT"
-    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
+    "${IPT} -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
+    "${IPT} -t nat -C PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
+    "${IPT} -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || ${IPT} -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE"
+    "${IPT} -C FORWARD -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT"
+    "${IPT} -C FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
-    "iptables -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
-    "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || true"
-    "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true"
-    "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || true"
+    "${IPT} -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
+    "${IPT} -t nat -D PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
+    "${IPT} -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || true"
+    "${IPT} -D FORWARD -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true"
+    "${IPT} -D FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || true"
   )
 fi
 
@@ -261,10 +330,19 @@ if command -v ufw >/dev/null 2>&1; then
   fi
 fi
 
+# Clean up any half-configured wg0 interface before bringing up wg-quick@wg0
+wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
+
 systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
-if ! systemctl restart wg-quick@wg0 >/dev/null 2>&1 || ! systemctl is-active --quiet wg-quick@wg0; then
-  spx_warn "wg-quick@wg0 failed to start cleanly — inspect status below:"
-  systemctl status wg-quick@wg0 --no-pager -l || true
+if ! systemctl restart wg-quick@wg0; then
+  spx_warn "systemctl restart wg-quick@wg0 failed — printing journalctl & attempting direct wg-quick up wg0:"
+  journalctl -u wg-quick@wg0 -n 25 --no-pager || true
+  wg-quick up wg0 || true
+fi
+
+if ! ip link show wg0 >/dev/null 2>&1 || ! wg show wg0 >/dev/null 2>&1; then
+  spx_err "WireGuard interface 'wg0' did NOT come up on this kernel/host. Check 'modprobe wireguard' and 'journalctl -u wg-quick@wg0 -n 40'."
+  exit 1
 fi
 
 # Guard Docker iptables chains after UFW/netfilter updates
@@ -277,7 +355,8 @@ cat <<'EOF_BINDER' > /usr/local/bin/assign-client-ip.sh
 set -euo pipefail
 ACTION="${1:-}"; PUB_IP="${2:-}"; VM_IP="${3:-}"
 DB_FILE="/etc/sparrowx/ip-bindings.db"
-WAN_IF=$(ip route show default | awk '/default/ {print $5; exit}')
+WAN_IF=$(ip route show default | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+WAN_IF="${WAN_IF:-eth0}"
 mkdir -p /etc/sparrowx; touch "$DB_FILE"
 case "$ACTION" in
   bind)
@@ -288,7 +367,7 @@ case "$ACTION" in
       iptables -t nat -I POSTROUTING 1 -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}"
     grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
     echo "${PUB_IP} ${VM_IP}" >> "${DB_FILE}.tmp"; mv "${DB_FILE}.tmp" "$DB_FILE"
-    netfilter-persistent save >/dev/null 2>&1 || true
+    command -v netfilter-persistent >/dev/null 2>&1 && netfilter-persistent save >/dev/null 2>&1 || true
     echo "{\"status\":\"bound\",\"public_ip\":\"${PUB_IP}\",\"private_ip\":\"${VM_IP}\"}"
     ;;
   unbind)
@@ -297,7 +376,7 @@ case "$ACTION" in
     ip addr del "${PUB_IP}/32" dev "${WAN_IF}" 2>/dev/null || true
     grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
     mv "${DB_FILE}.tmp" "$DB_FILE"
-    netfilter-persistent save >/dev/null 2>&1 || true
+    command -v netfilter-persistent >/dev/null 2>&1 && netfilter-persistent save >/dev/null 2>&1 || true
     ;;
   restore)
     while read -r p_ip v_ip; do [ -z "${p_ip:-}" ] && continue; "$0" bind "$p_ip" "$v_ip" >/dev/null; done < "$DB_FILE"
@@ -320,6 +399,7 @@ if [ -f "${INSTALL_DIR}/scripts/pve-wireguard-setup.sh" ]; then
 #!/usr/bin/env bash
 # Pre-configured by SparrowX OVH Setup (${OVH_PUB_IP}:${WG_PORT})
 set -euo pipefail
+NON_INTERACTIVE="true"
 OVH_PUB_IP="${OVH_PUB_IP}"
 OVH_PUB_KEY="${OVH_PUB}"
 PVE_PRIV_KEY="${SPA_PRIV}"
@@ -333,21 +413,22 @@ else
 #!/usr/bin/env bash
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq && apt-get install -y -qq wireguard curl openssl iptables
+apt-get update -qq && apt-get install -y --no-install-recommends wireguard-tools curl openssl iptables
+modprobe wireguard 2>/dev/null || true
 mkdir -p /etc/wireguard && chmod 700 /etc/wireguard
 cat <<'SYSCTL_PVE' > /etc/sysctl.d/99-sparrowx-pve.conf
 net.ipv4.ip_forward=1
 SYSCTL_PVE
 sysctl --system >/dev/null 2>&1 || true
-grep -q "clientvps" /etc/iproute2/rt_tables || echo "200 clientvps" >> /etc/iproute2/rt_tables
+grep -qE '(^|[[:space:]])clientvps$' /etc/iproute2/rt_tables 2>/dev/null || echo "200 clientvps" >> /etc/iproute2/rt_tables
 cat <<'SPAWG' > /etc/wireguard/wg0.conf
 [Interface]
 Address = ${WG_NET}.2/24
 PrivateKey = ${SPA_PRIV}
 MTU = 1380
 Table = off
-PostUp = ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule add from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
-PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+PostUp = ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ip rule add from ${VM_NET}.0/24 table clientvps; iptables -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT
+PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; iptables -D INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true
 
 [Peer]
 PublicKey = ${OVH_PUB}
@@ -368,6 +449,7 @@ iface vmbr1 inet static
 NET
 ifreload -a || systemctl restart networking || true
 fi
+wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
 systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
 systemctl restart wg-quick@wg0
 systemctl restart pveproxy >/dev/null 2>&1 || true
@@ -482,7 +564,7 @@ if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
     spx_info "Parsed Proxmox configuration — applying automatically..."
 
     if [ -n "${PARSED_PVE_PUBKEY}" ] && [ "${PARSED_PVE_PUBKEY}" != "${SPA_PUB}" ]; then
-      sed -i "s|^PublicKey = .*|PublicKey = ${PARSED_PVE_PUBKEY}|" /etc/wireguard/wg0.conf
+      update_wg_peer_key /etc/wireguard/wg0.conf "${PARSED_PVE_PUBKEY}"
       systemctl restart wg-quick@wg0 >/dev/null 2>&1 || true
       spx_ok "Updated wg0 peer PublicKey to match Proxmox (${PARSED_PVE_PUBKEY})"
     fi

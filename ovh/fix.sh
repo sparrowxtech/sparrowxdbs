@@ -311,10 +311,21 @@ run_master_proxmox_ovh_doctor() {
       if [ -f "${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh" ]; then
         bash "${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh" || true
         if [ -f "${INSTALL_DIR}/.env" ]; then
-          set -a
-          # shellcheck disable=SC1090
-          source <(tr -d '\r' < "${INSTALL_DIR}/.env" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true) || true
-          set +a
+          local _env_line _env_key _env_val
+          while IFS= read -r _env_line || [ -n "${_env_line}" ]; do
+            _env_line="${_env_line%$'\r'}"
+            case "${_env_line}" in ""|\#*) continue ;; esac
+            if [[ "${_env_line}" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+              _env_key="${BASH_REMATCH[2]}"
+              _env_val="${BASH_REMATCH[3]}"
+              if [[ "${_env_val}" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
+                _env_val="${BASH_REMATCH[1]}"
+              elif [[ "${_env_val}" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+                _env_val="${BASH_REMATCH[1]}"
+              fi
+              export "${_env_key}=${_env_val}"
+            fi
+          done < "${INSTALL_DIR}/.env"
           pve_url="${PROXMOX_API_URL:-${PVE_URL:-${pve_url}}}"
           pve_tid="${PROXMOX_TOKEN_ID:-${PVE_TOKEN_ID:-${pve_tid}}}"
           pve_tsec="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-${pve_tsec}}}"

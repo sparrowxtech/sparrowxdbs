@@ -21,13 +21,23 @@ BOLD='\033[1m'
 NC='\033[0m'
 
 load_env() {
-  local f
+  local f line key val
   for f in /opt/sparrowxdbs/.env /opt/sparrowx/.env /root/sparrowxdbs/.env ./.env; do
     if [[ -f "$f" ]]; then
-      set -a
-      # shellcheck disable=SC1090
-      source <(tr -d '\r' < "$f" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true)
-      set +a
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+          key="${BASH_REMATCH[2]}"
+          val="${BASH_REMATCH[3]}"
+          if [[ "$val" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
+            val="${BASH_REMATCH[1]}"
+          elif [[ "$val" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+            val="${BASH_REMATCH[1]}"
+          fi
+          export "${key}=${val}"
+        fi
+      done < "$f"
       break
     fi
   done

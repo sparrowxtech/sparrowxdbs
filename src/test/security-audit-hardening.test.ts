@@ -397,11 +397,27 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(ovhSetup).toContain("PARSED_TOKEN_SECRET");
     expect(ovhSetup).toContain("PARSED_TLS_FP");
     expect(ovhSetup).toContain("--force-recreate sparrowx");
+    expect(ovhSetup).toContain("wireguard-tools");
+    expect(ovhSetup).toContain("modprobe wireguard");
+    expect(ovhSetup).toContain("ip link show wg0");
+    expect(ovhSetup).toContain('NON_INTERACTIVE="true"');
 
     const pveSetup = read("scripts/pve-wireguard-setup.sh");
+    expect(pveSetup).toContain('NON_INTERACTIVE="${NON_INTERACTIVE:-false}"');
+    expect(pveSetup).toContain("wireguard-tools");
     expect(pveSetup).toContain("PersistentKeepalive = 25");
     expect(pveSetup).toContain("vmbr1");
     expect(pveSetup).toContain("pveum user token add");
+    expect(pveSetup).toContain("-i wg0 -p tcp --dport 8006 -j ACCEPT");
+
+    for (const file of [
+      "scripts/ovh-proxmox-setup.sh",
+      "scripts/ovh-tunnel-ip.sh",
+      "scripts/sparrowx-coins.sh",
+      "fix.sh",
+    ]) {
+      expect(read(file)).not.toContain("source <(");
+    }
 
     expect(read("fix.sh")).toContain("scripts/ovh-proxmox-setup.sh");
     expect(read("update.sh")).toContain("scripts/ovh-proxmox-setup.sh");
