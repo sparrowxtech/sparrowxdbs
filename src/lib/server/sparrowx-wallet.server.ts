@@ -304,7 +304,10 @@ export async function adminListUsersWithCoins(search?: string): Promise<AdminCoi
 
   if (isPostgresAvailable()) {
     try {
-      const clients = await db.listAllClientsWithUid(400);
+      const [clients, appUsers] = await Promise.all([
+        db.listAllClientsWithUid(400),
+        db.listAllAppUsersWithUid(400),
+      ]);
       for (const c of clients) {
         const email = (c.email || "").trim().toLowerCase();
         if (!email) continue;
@@ -318,6 +321,26 @@ export async function adminListUsersWithCoins(search?: string): Promise<AdminCoi
           createdAt: c.created_at,
           source: "postgres",
         });
+      }
+      for (const u of appUsers) {
+        const email = (u.email || "").trim().toLowerCase();
+        if (!email) continue;
+        const role: "admin" | "client" = u.admin === "yes" ? "admin" : "client";
+        const existing = byEmail.get(email);
+        if (existing) {
+          existing.role = role;
+          if (u.full_name) existing.fullName = u.full_name;
+          if (u.user_uid) existing.uid = normalizeFiveDigitUid(u.user_uid) || existing.uid;
+        } else {
+          byEmail.set(email, {
+            uid: normalizeFiveDigitUid(u.user_uid) || deriveFiveDigitUid(email),
+            email,
+            fullName: u.full_name || email.split("@")[0] || "Client",
+            role,
+            coins: 0,
+            source: "postgres",
+          });
+        }
       }
     } catch {
       // Continue to local seed/disk stores
@@ -476,6 +499,8 @@ export async function adminAdjustUserCoinsByUidOrEmail(input: {
         noteText || `Admin adjustment by ${actorLabel}`,
       );
     }
+
+    await db.syncBillingCreditsForEmail(targetEmail, targetBalance);
 
     return {
       uid: normalizeFiveDigitUid(pgClient.user_uid) || resolvedUid,

@@ -1321,6 +1321,19 @@ PY
   fi
 }
 
+_spx_http01_reachable() {
+  local dom="$1"
+  local webroot="$2"
+  mkdir -p "${webroot}/.well-known/acme-challenge" 2>/dev/null || return 1
+  local tok="spx-acme-$$-${RANDOM:-0}"
+  local pfile="${webroot}/.well-known/acme-challenge/${tok}"
+  printf '%s' "${tok}" > "${pfile}" 2>/dev/null || return 1
+  local got=""
+  got="$(curl -fsSL --max-time 4 "http://${dom}/.well-known/acme-challenge/${tok}" 2>/dev/null || true)"
+  rm -f "${pfile}" 2>/dev/null || true
+  [ "${got}" = "${tok}" ]
+}
+
 issue_le_cert_to_ovh_ssl() {
   local target_domain="$1"
   local cert_prefix="$2"
@@ -1338,9 +1351,13 @@ issue_le_cert_to_ovh_ssl() {
   fi
 
   if [ ! -s "${live_dir}/fullchain.pem" ] || [ ! -s "${live_dir}/privkey.pem" ]; then
+    if ! _spx_http01_reachable "${target_domain}" "${webroot}"; then
+      log_scan "Deferring Let's Encrypt for ${target_domain} (HTTP-01 port 80 not routing here yet; active SAN TLS cert stays live)"
+      return 0
+    fi
     log_scan "Requesting Let's Encrypt SSL for ${target_domain} via HTTP-01 port 80..."
     local cb_err=""
-    if cb_err="$(certbot certonly \
+    if cb_err="$(timeout 45 certbot certonly \
       --webroot -w "${webroot}" \
       --non-interactive --agree-tos \
       -m "${ssl_email}" \
@@ -1348,39 +1365,19 @@ issue_le_cert_to_ovh_ssl() {
       -d "${target_domain}" 2>&1)"; then
       log_fix "Issued Let's Encrypt SSL for ${target_domain} via port 80 webroot"
     else
-      log_scan "Webroot challenge deferred; retrying ${target_domain} via standalone port 80 listener..."
-      docker stop "${EDGE_CTR:-sparrowx-nginx}" sparrowx-nginx sparrowx_edge_proxy >/dev/null 2>&1 || true
-      systemctl stop nginx >/dev/null 2>&1 || true
-      if command -v fuser >/dev/null 2>&1; then
-        fuser -k 80/tcp >/dev/null 2>&1 || true
-      fi
-      sleep 1
-
-      if cb_err="$(certbot certonly \
-        --standalone --preferred-challenges http \
-        --non-interactive --agree-tos \
-        -m "${ssl_email}" \
-        --cert-name "${target_domain}" \
-        -d "${target_domain}" 2>&1)"; then
-        log_fix "Issued Let's Encrypt SSL for ${target_domain} via standalone port 80 challenge"
-      else
-        local cb_reason
-        cb_reason="$(printf '%s\n' "${cb_err}" | grep -E "Detail:|DNS|NXDOMAIN|Timeout|Connection refused|rate limit|too many" | head -n 2 | tr '\n' ' ' | sed 's/  */ /g')"
-        log_warn "Let's Encrypt HTTP-01 failed for ${target_domain}${cb_reason:+ (${cb_reason})}"
-      fi
-
-      if is_pterodactyl_installed; then
-        systemctl start nginx >/dev/null 2>&1 || true
-      fi
-      docker start "${EDGE_CTR:-sparrowx-nginx}" >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps "${EDGE_SVC:-nginx}" >/dev/null 2>&1 || true
+      local cb_reason
+      cb_reason="$(printf '%s\n' "${cb_err}" | grep -E "Detail:|DNS|NXDOMAIN|Timeout|Connection refused|rate limit|too many" | head -n 2 | tr '\n' ' ' | sed 's/  */ /g')"
+      log_warn "Let's Encrypt HTTP-01 deferred for ${target_domain}${cb_reason:+ (${cb_reason})}"
     fi
   else
-    certbot certonly \
-      --webroot -w "${webroot}" \
-      --non-interactive --agree-tos --keep-until-expiring \
-      -m "${ssl_email}" \
-      --cert-name "${target_domain}" \
-      -d "${target_domain}" >/dev/null 2>&1 || true
+    if _spx_http01_reachable "${target_domain}" "${webroot}"; then
+      timeout 45 certbot certonly \
+        --webroot -w "${webroot}" \
+        --non-interactive --agree-tos --keep-until-expiring \
+        -m "${ssl_email}" \
+        --cert-name "${target_domain}" \
+        -d "${target_domain}" >/dev/null 2>&1 || true
+    fi
   fi
 
   if [ -s "${live_dir}/fullchain.pem" ] && [ -s "${live_dir}/privkey.pem" ]; then
@@ -1484,12 +1481,13 @@ ensure_netsec_dashboard_running() {
     return 1
   fi
 
+  local local_sbs_src="${INSTALL_DIR:-/opt/sparrowxdbs}/sbs"
   mkdir -p "$(dirname "${netsec_dir}")" 2>/dev/null || true
   if [ ! -d "${netsec_dir}/.git" ]; then
     if [ -d "${netsec_dir}" ] && [ ! -f "${netsec_dir}/package.json" ]; then
       rm -rf "${netsec_dir}" 2>/dev/null || true
     fi
-    if [ ! -d "${netsec_dir}" ]; then
+    if [ ! -d "${netsec_dir}" ] && [ ! -f "${local_sbs_src}/server.js" ]; then
       log_info "Cloning Network DDoS Dashboard (${netsec_repo}) -> ${netsec_dir}..."
       git clone --depth 1 "${netsec_repo}" "${netsec_dir}" >/dev/null 2>&1 || \
         log_warn "Failed to clone ${netsec_repo}; preserving any existing ${netsec_dir} bundle"
@@ -1501,15 +1499,15 @@ ensure_netsec_dashboard_running() {
     git -C "${netsec_dir}" pull --ff-only >/dev/null 2>&1 || { git -C "${netsec_dir}" fetch origin --depth 1 >/dev/null 2>&1 && git -C "${netsec_dir}" reset --hard origin/main >/dev/null 2>&1; } || true
   fi
 
-  local local_sbs_src="${INSTALL_DIR:-/opt/sparrowxdbs}/sbs"
   local sbs_assets_changed="no"
   if [ -d "${local_sbs_src}" ] && [ -f "${local_sbs_src}/sparrowx-db-adapter.js" ]; then
     mkdir -p "${netsec_dir}" "${netsec_dir}/frontend/public" "${netsec_dir}/frontend/src/components" "${netsec_dir}/frontend/src/pages" 2>/dev/null || true
-    cp -f "${local_sbs_src}/sparrowx-db-adapter.js" "${netsec_dir}/sparrowx-db-adapter.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/pg-compat.js" "${netsec_dir}/pg-compat.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/server.js" "${netsec_dir}/server.js" 2>/dev/null || true
-    cp -f "${local_sbs_src}/package.json" "${netsec_dir}/package.json" 2>/dev/null || true
-    cp -f "${local_sbs_src}/.env.example" "${netsec_dir}/.env.example" 2>/dev/null || true
+    for _js_f in "${local_sbs_src}"/*.js "${local_sbs_src}/package.json" "${local_sbs_src}/package-lock.json" "${local_sbs_src}/.npmrc" "${local_sbs_src}/.env.example"; do
+      [ -f "${_js_f}" ] && cp -f "${_js_f}" "${netsec_dir}/" 2>/dev/null || true
+    done
+    for _sub_d in agent configs xdp; do
+      [ -d "${local_sbs_src}/${_sub_d}" ] && mkdir -p "${netsec_dir}/${_sub_d}" && cp -rf "${local_sbs_src}/${_sub_d}/." "${netsec_dir}/${_sub_d}/" 2>/dev/null || true
+    done
     if [ -d "${local_sbs_src}/frontend" ]; then
       for _chk_f in "frontend/public/logo.png" "frontend/index.html" "frontend/package.json" "frontend/src/index.css" "frontend/src/App.jsx" "frontend/src/components/Layout.jsx" "frontend/src/pages/Landing.jsx" "frontend/src/pages/Landing.css" "frontend/src/pages/Dashboard.jsx" "frontend/src/pages/Auth.jsx"; do
         if [ -f "${local_sbs_src}/${_chk_f}" ] && ! cmp -s "${local_sbs_src}/${_chk_f}" "${netsec_dir}/${_chk_f}" 2>/dev/null; then
@@ -1518,6 +1516,7 @@ ensure_netsec_dashboard_running() {
       done
       [ -f "${local_sbs_src}/frontend/package.json" ] && cp -f "${local_sbs_src}/frontend/package.json" "${netsec_dir}/frontend/package.json" 2>/dev/null || true
       [ -f "${local_sbs_src}/frontend/package-lock.json" ] && cp -f "${local_sbs_src}/frontend/package-lock.json" "${netsec_dir}/frontend/package-lock.json" 2>/dev/null || true
+      [ -f "${local_sbs_src}/frontend/.npmrc" ] && cp -f "${local_sbs_src}/frontend/.npmrc" "${netsec_dir}/frontend/.npmrc" 2>/dev/null || true
       for _vc in "${local_sbs_src}/frontend/vite.config."*; do
         [ -f "${_vc}" ] && cp -f "${_vc}" "${netsec_dir}/frontend/" 2>/dev/null || true
       done
@@ -1555,7 +1554,7 @@ ensure_netsec_dashboard_running() {
         docker run --rm \
         -e NODE_OPTIONS="--max-old-space-size=1536" \
         -v "${netsec_dir}:/app" -w /app \
-        node:22-slim sh -c '(npm install --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --no-audit --no-fund; }) && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build'; then
+        node:22-slim sh -c '(npm install --legacy-peer-deps --no-audit --no-fund || { apt-get update -qq && apt-get install -y -qq python3 make g++ && npm install --legacy-peer-deps --no-audit --no-fund; }) && npm --prefix frontend install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend run build'; then
         build_rc=0
       fi
     fi
@@ -1568,7 +1567,7 @@ ensure_netsec_dashboard_running() {
       fi
       if command -v npm >/dev/null 2>&1; then
         run_live_shell "Building NetSec (${netsec_domain}) via host Node.js" \
-          "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --no-audit --no-fund && npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
+          "cd '${netsec_dir}' && NODE_OPTIONS='--max-old-space-size=1536' npm install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend install --legacy-peer-deps --no-audit --no-fund && npm --prefix frontend run build" && build_rc=0 || true
       fi
     fi
 
@@ -3724,6 +3723,178 @@ if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
   else
     log_ok "5-second Continuous Infra Backup Agent active (infra-backup/sparrowx-infra-latest.tar.gz)"
   fi
+fi
+
+# ==============================================================================
+# STAGE 11.5: Smart Auth, 5-Digit UID, Wallet, Backend & UI Self-Heal Engine
+# ==============================================================================
+log_scan "Running Smart Auth, 5-Digit UID, Wallet, Backend API & UI Self-Heal..."
+
+# 1. Harden Auth / Session / OAuth secrets in .env so SSO sessions & tokens never break
+_auth_env_fixed=0
+if [ -z "${SPARROWX_MASTER_SSO_SECRET:-}" ] || [ "${#SPARROWX_MASTER_SSO_SECRET}" -lt 24 ] || echo "${SPARROWX_MASTER_SSO_SECRET}" | grep -qiE "changeme|placeholder|default"; then
+  SPARROWX_MASTER_SSO_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  ensure_env_key "SPARROWX_MASTER_SSO_SECRET" "${SPARROWX_MASTER_SSO_SECRET}"
+  _auth_env_fixed=1
+fi
+_cur_sess_sec="$(awk -F= '/^SPARROWX_SESSION_SECRET=/{sub(/^[^=]*=/,""); print; exit}' "${INSTALL_DIR}/.env" 2>/dev/null | tr -d "\"'\r" || true)"
+if [ -z "${_cur_sess_sec}" ] || [ "${#_cur_sess_sec}" -lt 24 ] || echo "${_cur_sess_sec}" | grep -qiE "changeme|placeholder|default"; then
+  SPARROWX_SESSION_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  ensure_env_key "SPARROWX_SESSION_SECRET" "${SPARROWX_SESSION_SECRET}"
+  _auth_env_fixed=1
+fi
+if [ "${_auth_env_fixed}" -eq 1 ]; then
+  log_fix "Regenerated missing/weak SSO or Session secrets in ${INSTALL_DIR}/.env"
+else
+  log_ok "Master SSO & session signing secrets validated"
+fi
+
+if [ -n "${GOOGLE_CLIENT_ID:-}" ] && [ -z "${GOOGLE_CLIENT_SECRET:-}" ]; then
+  log_warn "GOOGLE_CLIENT_ID is set without GOOGLE_CLIENT_SECRET (Google OAuth login will fail until secret is added to .env)"
+elif [ -z "${GOOGLE_CLIENT_ID:-}" ] && [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
+  log_warn "GOOGLE_CLIENT_SECRET is set without GOOGLE_CLIENT_ID (set GOOGLE_CLIENT_ID in .env)"
+fi
+if [ -n "${GITHUB_CLIENT_ID:-}" ] && [ -z "${GITHUB_CLIENT_SECRET:-}" ]; then
+  log_warn "GITHUB_CLIENT_ID is set without GITHUB_CLIENT_SECRET (GitHub OAuth login will fail until secret is added to .env)"
+elif [ -z "${GITHUB_CLIENT_ID:-}" ] && [ -n "${GITHUB_CLIENT_SECRET:-}" ]; then
+  log_warn "GITHUB_CLIENT_SECRET is set without GITHUB_CLIENT_ID (set GITHUB_CLIENT_ID in .env)"
+fi
+
+# 2. Ensure SSH CLI scripts (sparrowx-coins, sparrowx-admin, etc.) have LF line endings & symlinks
+for _cli_pair in \
+  "scripts/sparrowx-coins.sh:sparrowx-coins" \
+  "scripts/sparrowx-admin.sh:sparrowx-admin" \
+  "setup.sh:sparrowx-setup" \
+  "manage-db.sh:sparrowx-db" \
+  "update.sh:sparrowx-update" \
+  "fix.sh:sparrowx-fix" \
+  "fix.sh:sparrowx-doctor"; do
+  _cli_rel="${_cli_pair%%:*}"
+  _cli_bin="${_cli_pair#*:}"
+  if [ -f "${INSTALL_DIR}/${_cli_rel}" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/${_cli_rel}" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/${_cli_rel}" 2>/dev/null || true
+    if [ -d "/usr/local/bin" ]; then
+      ln -sf "${INSTALL_DIR}/${_cli_rel}" "/usr/local/bin/${_cli_bin}" 2>/dev/null || true
+    fi
+  fi
+done
+log_ok "Verified /usr/local/bin/sparrowx-coins & CLI script symlinks"
+
+# 3. Auto-heal Postgres 5-digit UID schema, backfill NULL UIDs, and reconcile wallet balances
+if [ "${HAS_DOCKER}" = "true" ] && [ -n "${PG_CTR:-}" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "${PG_CTR}"; then
+  if docker exec -i "${PG_CTR}" psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 <<'SQL_UID_HEAL' >/dev/null 2>&1; then
+    ALTER TABLE IF EXISTS public.app_users ADD COLUMN IF NOT EXISTS user_uid TEXT;
+    ALTER TABLE IF EXISTS public.clients ADD COLUMN IF NOT EXISTS user_uid TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_app_users_user_uid ON public.app_users (user_uid) WHERE user_uid IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_user_uid ON public.clients (user_uid) WHERE user_uid IS NOT NULL;
+
+    DO $$
+    DECLARE
+      r RECORD;
+      candidate TEXT;
+      n BIGINT;
+    BEGIN
+      IF to_regclass('public.app_users') IS NOT NULL THEN
+        FOR r IN SELECT id, lower(email) AS email_lc FROM public.app_users WHERE user_uid IS NULL OR user_uid !~ '^[0-9]{5}$' LOOP
+          n := (abs(hashtext(COALESCE(r.email_lc, r.id::text))) % 90000) + 10000;
+          LOOP
+            candidate := n::text;
+            EXIT WHEN NOT EXISTS (SELECT 1 FROM public.app_users WHERE user_uid = candidate)
+                  AND (to_regclass('public.clients') IS NULL OR NOT EXISTS (SELECT 1 FROM public.clients WHERE user_uid = candidate));
+            n := ((n - 10000 + 1) % 90000) + 10000;
+          END LOOP;
+          UPDATE public.app_users SET user_uid = candidate WHERE id = r.id;
+        END LOOP;
+      END IF;
+
+      IF to_regclass('public.clients') IS NOT NULL THEN
+        FOR r IN SELECT id, lower(email) AS email_lc FROM public.clients WHERE user_uid IS NULL OR user_uid !~ '^[0-9]{5}$' LOOP
+          candidate := NULL;
+          IF to_regclass('public.app_users') IS NOT NULL AND r.email_lc IS NOT NULL THEN
+            SELECT user_uid INTO candidate FROM public.app_users WHERE lower(email) = r.email_lc LIMIT 1;
+          END IF;
+          IF candidate IS NULL THEN
+            n := (abs(hashtext(COALESCE(r.email_lc, r.id::text))) % 90000) + 10000;
+            LOOP
+              candidate := n::text;
+              EXIT WHEN NOT EXISTS (SELECT 1 FROM public.clients WHERE user_uid = candidate);
+              n := ((n - 10000 + 1) % 90000) + 10000;
+            END LOOP;
+          END IF;
+          UPDATE public.clients SET user_uid = candidate WHERE id = r.id;
+        END LOOP;
+      END IF;
+
+      -- Reconcile wallet drift between public.clients.coins and public.billing_credits.balance
+      IF to_regclass('public.clients') IS NOT NULL AND to_regclass('public.billing_credits') IS NOT NULL THEN
+        UPDATE public.billing_credits bc
+        SET balance = c.coins::numeric, updated_at = NOW()
+        FROM public.clients c
+        WHERE bc.user_email IS NOT NULL
+          AND c.email IS NOT NULL
+          AND lower(bc.user_email) = lower(c.email)
+          AND c.coins > COALESCE(bc.balance::bigint, 0);
+
+        UPDATE public.clients c
+        SET coins = bc.balance::integer
+        FROM public.billing_credits bc
+        WHERE bc.user_email IS NOT NULL
+          AND c.email IS NOT NULL
+          AND lower(bc.user_email) = lower(c.email)
+          AND COALESCE(bc.balance::integer, 0) > COALESCE(c.coins, 0);
+      END IF;
+    END $$;
+SQL_UID_HEAL
+    log_ok "5-digit UID schema & wallet sync reconciled in PostgreSQL (${PG_CTR})"
+  else
+    log_warn "PostgreSQL UID/wallet reconciliation skipped (database initializing or busy)"
+  fi
+fi
+
+# 4. Smart Backend Auth/Wallet API + UI Asset Smoke Probe with Auto-Restart Recovery
+probe_app_route() {
+  local route_path="$1"
+  local expect_regex="$2"
+  local code
+  code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 6 "http://127.0.0.1:${APP_HOST_PORT}${route_path}" 2>/dev/null || echo "000")"
+  if echo "${code}" | grep -qE "${expect_regex}"; then
+    return 0
+  fi
+  echo "${code}"
+  return 1
+}
+
+_smoke_failures=()
+probe_app_route "/api/auth/master-sso" "^(200|401)$" || _smoke_failures+=("/api/auth/master-sso")
+probe_app_route "/api/pay/wallet" "^200$" || _smoke_failures+=("/api/pay/wallet")
+probe_app_route "/api/admin/coins" "^(401|403)$" || _smoke_failures+=("/api/admin/coins")
+probe_app_route "/login" "^200$" || _smoke_failures+=("/login")
+
+# Verify main UI JS asset bundle referenced in HTML returns HTTP 200 (catches stale/broken builds)
+_root_asset_path="$(curl -fsS --max-time 6 "http://127.0.0.1:${APP_HOST_PORT}/" 2>/dev/null | grep -oE '/assets/[^"'\'' ]+\.js' | head -n 1 || true)"
+if [ -n "${_root_asset_path}" ]; then
+  probe_app_route "${_root_asset_path}" "^200$" || _smoke_failures+=("ui-asset:${_root_asset_path}")
+fi
+
+if [ "${#_smoke_failures[@]}" -gt 0 ]; then
+  log_fix "Backend/Auth/UI probe failed (${_smoke_failures[*]}); recycling ${APP_CTR} and re-verifying..."
+  if [ "${HAS_DOCKER}" = "true" ] && [ -n "${APP_CTR:-}" ]; then
+    docker restart "${APP_CTR}" >/dev/null 2>&1 || true
+    sleep 5
+  fi
+  _smoke_recheck=()
+  probe_app_route "/api/auth/master-sso" "^(200|401)$" || _smoke_recheck+=("/api/auth/master-sso")
+  probe_app_route "/api/pay/wallet" "^200$" || _smoke_recheck+=("/api/pay/wallet")
+  probe_app_route "/api/admin/coins" "^(401|403)$" || _smoke_recheck+=("/api/admin/coins")
+  probe_app_route "/login" "^200$" || _smoke_recheck+=("/login")
+  if [ "${#_smoke_recheck[@]}" -gt 0 ]; then
+    log_warn "Backend/Auth/UI endpoints still unhealthy after restart (${_smoke_recheck[*]}) — run sparrowx-update to rebuild latest routes/assets"
+  else
+    log_fix "Recovered Backend, Auth SSO, Coins API & UI routes after container restart"
+  fi
+else
+  log_ok "Auth (/api/auth/master-sso), Wallet (/api/pay/wallet), Admin Coins (/api/admin/coins), /login & UI bundle verified"
 fi
 
 # ==============================================================================

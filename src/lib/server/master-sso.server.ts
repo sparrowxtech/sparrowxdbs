@@ -634,11 +634,11 @@ export async function authenticateMasterCredentialsInDb(input: {
           admin: string;
           tenant_id: string | null;
         }>(
-          `INSERT INTO public.app_users (id, user_uid, email, password, full_name, admin, tenant_id)
+          `INSERT INTO public.app_users (id, email, password, full_name, admin, tenant_id, user_uid)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (email) DO NOTHING
            RETURNING id, user_uid, email, full_name, admin, tenant_id`,
-          [userId, newUid, emailClean, digest, fullName, roleAdmin, assignedTenantId],
+          [userId, emailClean, digest, fullName, roleAdmin, assignedTenantId, newUid],
         );
         const created = inserted.rows[0];
         if (created) {
@@ -1082,11 +1082,14 @@ export async function setUserAdminRoleInDb(input: {
         [emailClean, nextFlag],
       );
       if ((upd.rowCount ?? 0) === 0 && input.makeAdmin) {
+        const appointedUid = deriveFiveDigitUid(emailClean);
         await pool.query(
-          `INSERT INTO public.app_users (id, email, password, full_name, admin, tenant_id)
-           VALUES ($1, $2, '', $3, 'yes', $4)
-           ON CONFLICT (email) DO UPDATE SET admin = 'yes'`,
-          [generatedId, emailClean, fallbackName, `TNT-${slug}`],
+          `INSERT INTO public.app_users (id, email, password, full_name, admin, tenant_id, user_uid)
+           VALUES ($1, $2, '', $3, 'yes', $4, $5)
+           ON CONFLICT (email) DO UPDATE SET
+             admin = 'yes',
+             user_uid = COALESCE(public.app_users.user_uid, EXCLUDED.user_uid)`,
+          [generatedId, emailClean, fallbackName, `TNT-${slug}`, appointedUid],
         );
       }
     } finally {

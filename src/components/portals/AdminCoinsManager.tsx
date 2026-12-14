@@ -39,6 +39,7 @@ export function AdminCoinsManager({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<boolean>(false);
   const [search, setSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState<AdminCoinUser | null>(null);
   const [targetInput, setTargetInput] = useState("");
@@ -68,6 +69,7 @@ export function AdminCoinsManager({
   const loadUsers = useCallback(async (query?: string) => {
     setLoading(true);
     setErrorMsg(null);
+    setAuthError(false);
     try {
       const qs = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
       const res = await fetch(`/api/admin/coins${qs}`, {
@@ -75,6 +77,9 @@ export function AdminCoinsManager({
         credentials: "include",
         cache: "no-store",
       });
+      if (res.status === 401 || res.status === 403) {
+        setAuthError(true);
+      }
       const json = (await res.json()) as {
         ok?: boolean;
         users?: AdminCoinUser[];
@@ -290,8 +295,16 @@ export function AdminCoinsManager({
       </section>
 
       {errorMsg && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
-          {errorMsg}
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive flex flex-wrap items-center justify-between gap-2">
+          <span>{errorMsg}</span>
+          {authError && (
+            <a
+              href="/login?next=/"
+              className="rounded border border-destructive/40 bg-background/70 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-background"
+            >
+              Sign in as Admin &rarr;
+            </a>
+          )}
         </div>
       )}
 

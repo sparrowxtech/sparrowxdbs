@@ -949,6 +949,107 @@ export async function findPromo(code: string): Promise<{ code: string; coins: nu
   return rows[0] ?? null;
 }
 
+export interface AppUserUidRow {
+  id: string;
+  email: string;
+  full_name: string;
+  admin: string;
+  user_uid: string | null;
+  tenant_id: string | null;
+  created_at?: string;
+}
+
+/**
+ * Lists users from `public.app_users` (including Google/GitHub/email Master SSO users)
+ * with their assigned 5-digit UID so admin coin management covers all registered accounts.
+ */
+export async function listAllAppUsersWithUid(limit = 400): Promise<AppUserUidRow[]> {
+  const pool = await getDirectPgPool();
+  if (!pool) return [];
+  const cap = Math.min(Math.max(1, Math.floor(limit)), 1000);
+  try {
+    await pool
+      .query(`ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS user_uid TEXT`)
+      .catch(() => {});
+    const res = await pool.query<{
+      id: string;
+      email: string;
+      full_name: string | null;
+      admin: string | null;
+      user_uid: string | null;
+      tenant_id: string | null;
+    }>(
+      `SELECT id, email, full_name, admin, user_uid, tenant_id
+       FROM public.app_users
+       WHERE email IS NOT NULL AND TRIM(email) <> ''
+       ORDER BY email ASC
+       LIMIT $1`,
+      [cap],
+    );
+    return res.rows.map((r) => {
+      const email = String(r.email || "").trim().toLowerCase();
+      return {
+        id: String(r.id),
+        email,
+        full_name: String(r.full_name || email.split("@")[0] || "Client"),
+        admin: String(r.admin || "no").toLowerCase() === "yes" ? "yes" : "no",
+        user_uid: normalizeFiveDigitUid(r.user_uid) || deriveFiveDigitUid(email),
+        tenant_id: r.tenant_id ? String(r.tenant_id) : null,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Mirrors updated client wallet balance into `public.billing_credits` when present
+ * so Master Portal Billing & Game/Cloud wallets stay synchronized.
+ */
+export async function syncBillingCreditsForEmail(
+  email: string,
+  balance: number,
+  tenantId?: string | null,
+): Promise<void> {
+  const pool = await getDirectPgPool();
+  if (!pool) return;
+  const cleanEmail = email.trim().toLowerCase();
+  const safeBalance = Math.max(0, Math.round(Number(balance) || 0));
+  if (!cleanEmail) return;
+  try {
+    const checkTable = await pool.query<{ reg: string | null }>(
+      `SELECT to_regclass('public.billing_credits')::text AS reg`,
+    );
+    if (!checkTable.rows[0]?.reg) return;
+    const upd = await pool.query(
+      `UPDATE public.billing_credits
+       SET balance = $2::numeric, updated_at = NOW()
+       WHERE LOWER(user_email) = LOWER($1)`,
+      [cleanEmail, safeBalance],
+    );
+    if ((upd.rowCount ?? 0) === 0) {
+      let resolvedTenant = tenantId?.trim() || null;
+      if (!resolvedTenant) {
+        const tRes = await pool
+          .query<{ tenant_id: string | null }>(
+            `SELECT tenant_id FROM public.app_users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+            [cleanEmail],
+          )
+          .catch(() => ({ rows: [] as Array<{ tenant_id: string | null }> }));
+        resolvedTenant = tRes.rows[0]?.tenant_id || null;
+      }
+      const id = `CRD-${cleanEmail.replace(/[^a-z0-9]/g, "").slice(0, 8)}-${Date.now().toString(36)}`;
+      await pool.query(
+        `INSERT INTO public.billing_credits (id, tenant_id, user_email, balance, updated_at)
+         VALUES ($1, $2, $3, $4::numeric, NOW())`,
+        [id, resolvedTenant, cleanEmail, safeBalance],
+      );
+    }
+  } catch {
+    // Non-fatal mirror sync
+  }
+}
+
 function subFromRow(r: SubRow): Subscription {
   return {
     id: r.id,

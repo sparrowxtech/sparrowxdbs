@@ -11,6 +11,7 @@ import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
 import { NotConfiguredBadge, useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
 import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
+import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import {
   checkMasterSsoStatus,
   clearMasterSsoSession,
@@ -203,9 +204,14 @@ export function SparrowxLoginPage({
           <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-300">
-                  Active Session
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-300">
+                    Active Session
+                  </p>
+                  <span className="rounded border border-emerald-400/35 bg-emerald-400/15 px-1.5 py-0.2 font-mono text-[10px] font-bold text-emerald-200">
+                    {formatUserUid(normalizeFiveDigitUid(activeUser.uid) ?? deriveFiveDigitUid(activeUser.email))}
+                  </span>
+                </div>
                 <p className="text-xs font-medium text-white truncate">{activeUser.email}</p>
               </div>
               <button
