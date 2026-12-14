@@ -3765,6 +3765,7 @@ for _cli_pair in \
   "scripts/sparrowx-coins.sh:sparrowx-coins" \
   "scripts/sparrowx-admin.sh:sparrowx-admin" \
   "scripts/ovh-tunnel-ip.sh:sparrowx-ovh-ip" \
+  "scripts/sparrowx-net-wizard.sh:sparrowx-net-wizard" \
   "setup.sh:sparrowx-setup" \
   "manage-db.sh:sparrowx-db" \
   "update.sh:sparrowx-update" \

@@ -1766,6 +1766,11 @@ if [ -d "/usr/local/bin" ]; then
     chmod +x "${INSTALL_DIR}/scripts/ovh-tunnel-ip.sh" 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/scripts/ovh-tunnel-ip.sh" /usr/local/bin/sparrowx-ovh-ip 2>/dev/null || true
   fi
+  if [ -f "${INSTALL_DIR}/scripts/sparrowx-net-wizard.sh" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/scripts/sparrowx-net-wizard.sh" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/scripts/sparrowx-net-wizard.sh" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/scripts/sparrowx-net-wizard.sh" /usr/local/bin/sparrowx-net-wizard 2>/dev/null || true
+  fi
   [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/secrets-vault.sh" ] && chmod +x "${INSTALL_DIR}/deploy/secrets-vault.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/secrets-vault.sh" /usr/local/bin/sparrowx-vault 2>/dev/null || true
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ]; then
