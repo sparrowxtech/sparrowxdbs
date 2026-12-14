@@ -336,12 +336,22 @@ if command -v ufw >/dev/null 2>&1; then
   fi
 fi
 
-# Disable conflicting legacy OVH tunnel/firewall daemons and remove stale 10.200.0.2 NAT rules
+# Disable, stop, kill, and archive conflicting legacy OVH tunnel/firewall daemons and remove stale 10.200.0.2 NAT rules
+mkdir -p /root/legacy-ovh-backup
 for legacy_svc in sparrowx-ovh-heal.service sparrowx-ovh-fw.service; do
-  if systemctl list-unit-files 2>/dev/null | grep -q "^${legacy_svc}"; then
-    systemctl disable --now "${legacy_svc}" >/dev/null 2>&1 || true
+  systemctl disable --now "${legacy_svc}" >/dev/null 2>&1 || true
+  if [ -f "/etc/systemd/system/${legacy_svc}" ]; then
+    mv -f "/etc/systemd/system/${legacy_svc}" /root/legacy-ovh-backup/ 2>/dev/null || true
   fi
 done
+pkill -9 -f 'sparrowx-ovh-heal' >/dev/null 2>&1 || true
+pkill -9 -f 'ovh-apply-fw' >/dev/null 2>&1 || true
+for legacy_bin in /usr/local/sbin/sparrowx-ovh-heal.sh /usr/local/bin/ovh-apply-fw /usr/local/bin/ovh-tun-setup /usr/local/bin/ovh-link /usr/local/bin/spa-wg-routing; do
+  if [ -f "${legacy_bin}" ]; then
+    mv -f "${legacy_bin}" /root/legacy-ovh-backup/ 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload >/dev/null 2>&1 || true
 
 "${IPT}" -t nat -D PREROUTING -j SPARROWX_PRE 2>/dev/null || true
 "${IPT}" -t nat -F SPARROWX_PRE 2>/dev/null || true
@@ -349,8 +359,8 @@ done
 "${IPT}" -D FORWARD -j SPARROWX_FWD 2>/dev/null || true
 "${IPT}" -F SPARROWX_FWD 2>/dev/null || true
 "${IPT}" -X SPARROWX_FWD 2>/dev/null || true
-"${IPT}" -t nat -D PREROUTING -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null || true
-"${IPT}" -t nat -D PREROUTING -i "${WAN_IF}" -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null || true
+while "${IPT}" -t nat -D PREROUTING -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null; do :; done
+while "${IPT}" -t nat -D PREROUTING -i "${WAN_IF}" -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null; do :; done
 if [ -f /etc/iptables/rules.v4 ]; then
   sed -i '/10\.200\.0\.2:8006/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d' /etc/iptables/rules.v4 2>/dev/null || true
 fi
