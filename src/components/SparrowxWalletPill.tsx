@@ -23,6 +23,7 @@ const TOPUP_PACKS = [
 export interface SparrowxWalletPillProps {
   className?: string;
   compact?: boolean;
+  hideUid?: boolean;
   defaultTopUpInr?: number;
   customerEmail?: string;
 }
@@ -34,6 +35,7 @@ export interface SparrowxWalletPillProps {
 export function SparrowxWalletPill({
   className,
   compact = false,
+  hideUid = false,
   defaultTopUpInr = 1500,
   customerEmail = "",
 }: SparrowxWalletPillProps) {
@@ -107,7 +109,7 @@ export function SparrowxWalletPill({
         )}
       >
         <SparrowxCoinIcon className="size-4" size={16} lowPriority />
-        {authenticated && uid && (
+        {authenticated && uid && !hideUid && (
           <span className="hidden sm:inline-flex items-center rounded-md border border-[#9EB2FF]/30 bg-[#080B14]/70 px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wider text-[#C7D2FE]">
             #{uid}
           </span>

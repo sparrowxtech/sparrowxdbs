@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   Camera,
   Check,
@@ -349,79 +350,81 @@ export function SparrowxInfraDashboard() {
   const diskPct = activeServer
     ? Math.min(100, Math.round((activeServer.diskUsedGb / activeServer.diskTotalGb) * 100))
     : 0;
+  const bandwidthPct =
+    activeServer && activeServer.bandwidthQuotaTb > 0
+      ? Math.min(100, Math.round((activeServer.bandwidthUsedTb / activeServer.bandwidthQuotaTb) * 100))
+      : 0;
+  const hasAssignedIpv4 = Boolean(
+    activeServer && /^\d{1,3}(\.\d{1,3}){3}$/.test(activeServer.ipv4.trim()),
+  );
+  const isProvisioningPending = Boolean(
+    activeServer &&
+      activeServer.provisioningState &&
+      activeServer.provisioningState !== "ready",
+  );
 
   return (
-    <div className="min-h-screen bg-[#06080D] text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
-      {/* Top Cloud Panel Header (Hostinger hPanel-inspired clean utility bar) */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0D14]/95 backdrop-blur-xl">
-        <div className="max-w-[1440px] mx-auto h-15 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
+    <div className="min-h-screen bg-[#05070C] text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black">
+      {/* Streamlined Obsidian Cloud Control Bar */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#070A10]/95 backdrop-blur-xl">
+        <div className="max-w-[1440px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <a
               href="/infra"
-              className="flex items-center gap-2.5 shrink-0"
+              className="flex items-center gap-2.5 shrink-0 group"
             >
               <img
                 src="/sparrowx-logo.png"
                 alt="SparrowX Cloud Panel"
-                width={30}
-                height={30}
-                className="size-7.5 object-contain"
+                width={28}
+                height={28}
+                className="size-7 object-contain"
               />
-              <span className="text-base font-bold tracking-tight text-white">
+              <span className="text-sm sm:text-base font-bold tracking-tight text-white">
                 SparrowX <span className="text-sky-400">Infra</span>
               </span>
             </a>
 
-            <span className="hidden sm:inline-block h-5 w-px bg-white/15" aria-hidden="true" />
+            <span className="hidden sm:inline-block h-4 w-px bg-white/12" aria-hidden="true" />
 
-            <a
-              href="/infra"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>Order New Server</span>
-            </a>
-            <a
-              href={buildMasterHref("/")}
-              className="hidden lg:inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>Portal</span>
-            </a>
+            <nav aria-label="Breadcrumb navigation" className="hidden sm:flex items-center gap-4 text-xs">
+              <a
+                href="/infra"
+                className="inline-flex items-center gap-1.5 font-medium text-zinc-400 hover:text-white transition-colors"
+              >
+                <ArrowLeft className="size-3.5" aria-hidden="true" />
+                <span>Order New Server</span>
+              </a>
+              <a
+                href={buildMasterHref("/")}
+                className="hidden lg:inline-flex items-center font-medium text-zinc-400 hover:text-white transition-colors"
+              >
+                Portal
+              </a>
+            </nav>
           </div>
 
           <div className="flex items-center gap-2.5">
             {isAdmin && proxmox?.configured && (
-              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
                 <span>Admin Node Live ({proxmox.node})</span>
               </span>
             )}
 
-            <SparrowxWalletPill compact customerEmail={ssoUser?.email || ""} />
-
-            <button
-              type="button"
-              onClick={() => {
-                setTopupAmount(activeServer?.monthlyPriceInr ?? 849);
-                setUpiModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-black transition-colors cursor-pointer"
-            >
-              <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
-              <span>Coins / UPI Pay</span>
-            </button>
+            <SparrowxWalletPill compact hideUid customerEmail={ssoUser?.email || ""} />
 
             {ssoUser ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs">
-                <span className="size-2 rounded-full bg-emerald-400" />
-                <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C7D2FE]">
+              <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2.5 py-1.5 text-xs">
+                <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C7D2FE]">
                   UID #{normalizeFiveDigitUid(ssoUser.uid) ?? deriveFiveDigitUid(ssoUser.email)}
                 </span>
-                <span className="text-zinc-200 max-w-[140px] truncate">{ssoUser.email}</span>
+                <span className="hidden md:inline text-zinc-200 max-w-[160px] truncate">{ssoUser.email}</span>
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
                     isAdmin
-                      ? "bg-amber-500/15 text-amber-300 border border-amber-500/35"
+                      ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
                       : "bg-sky-500/15 text-sky-300 border border-sky-500/30"
                   }`}
                 >
@@ -435,7 +438,7 @@ export function SparrowxInfraDashboard() {
                     setSsoUser(null);
                     setViewerRole("client");
                   }}
-                  className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                  className="text-[11px] text-zinc-400 hover:text-white pl-1 border-l border-white/10 transition-colors cursor-pointer"
                 >
                   Sign out
                 </button>
@@ -467,24 +470,21 @@ export function SparrowxInfraDashboard() {
         </div>
       )}
 
-      {/* Main Two-Column Cloud Control Panel */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
-        {/* Left Sidebar: Server Switcher + hPanel Navigation */}
-        <aside className="space-y-5 lg:sticky lg:top-20">
-          {/* Active Server Selector Card */}
-          <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="spx-server-switcher"
-                className="text-xs font-medium text-zinc-400"
-              >
+      {/* Main Two-Column Cloud Control Plane */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[276px_1fr] gap-6 items-start">
+        {/* Left Sidebar: Interactive Instance List + Navigation */}
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          {/* Fleet / Instance Switcher Card */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-3.5 space-y-3">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-xs font-medium text-zinc-400">
                 {isAdmin && fleetScope === "fleet"
                   ? `Admin Fleet (${servers.length})`
                   : `My servers (${servers.length})`}
-              </label>
+              </span>
               <a
                 href="/infra#catalog"
-                className="text-xs font-medium text-sky-400 hover:text-sky-300 inline-flex items-center gap-1"
+                className="text-xs font-medium text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 transition-colors"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>Deploy</span>
@@ -492,7 +492,7 @@ export function SparrowxInfraDashboard() {
             </div>
 
             {isAdmin && (
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#06080D] p-1 text-[11px]">
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/[0.07] bg-[#070A10] p-1 text-[11px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -501,7 +501,7 @@ export function SparrowxInfraDashboard() {
                   }}
                   className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
                     fleetScope === "mine"
-                      ? "bg-sky-500/20 text-sky-200 border border-sky-400/30"
+                      ? "bg-sky-500/15 text-sky-200 border border-sky-400/30"
                       : "text-zinc-400 hover:text-white border border-transparent"
                   }`}
                 >
@@ -515,7 +515,7 @@ export function SparrowxInfraDashboard() {
                   }}
                   className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
                     fleetScope === "fleet"
-                      ? "bg-amber-500/20 text-amber-200 border border-amber-400/30"
+                      ? "bg-amber-500/15 text-amber-200 border border-amber-400/30"
                       : "text-zinc-400 hover:text-white border border-transparent"
                   }`}
                 >
@@ -525,48 +525,67 @@ export function SparrowxInfraDashboard() {
             )}
 
             {servers.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-white/15 bg-[#06080D] px-3 py-2.5 text-xs text-zinc-400">
+              <div className="rounded-xl border border-dashed border-white/12 bg-[#070A10] px-3 py-3 text-xs text-zinc-400">
                 No servers deployed yet
               </div>
             ) : (
-              <select
+              <div
                 id="spx-server-switcher"
-                value={activeServer?.id ?? ""}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-[#06080D] px-3 py-2 text-sm font-medium text-white focus:outline-none focus:border-sky-400"
+                role="listbox"
+                aria-label="Compute instances"
+                className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5"
               >
-                {servers.map((srv) => (
-                  <option key={srv.id} value={srv.id}>
-                    {srv.name} ({srv.ipv4})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {activeServer && (
-              <div className="flex items-center justify-between text-xs pt-1">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span
-                    className={`size-2 rounded-full ${
-                      activeServer.status === "running"
-                        ? "bg-emerald-400"
-                        : "bg-red-400"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="capitalize text-zinc-200">{activeServer.status}</span>
-                </span>
-                <span className="text-zinc-400 tabular-nums">
-                  VMID {activeServer.vmid} · {activeServer.region}
-                </span>
+                {servers.map((srv) => {
+                  const isSelected = activeServer?.id === srv.id;
+                  const srvHasIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(srv.ipv4.trim());
+                  const srvPending = Boolean(srv.provisioningState && srv.provisioningState !== "ready");
+                  const dotColor =
+                    srv.status === "running"
+                      ? "bg-emerald-400"
+                      : srvPending
+                        ? "bg-amber-400"
+                        : "bg-rose-400";
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedId(srv.id)}
+                      className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
+                        isSelected
+                          ? "border-sky-400/40 bg-sky-400/[0.08]"
+                          : "border-white/[0.06] bg-[#070A10] hover:border-white/15 hover:bg-white/[0.03]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className={`size-2 rounded-full shrink-0 ${dotColor}`} aria-hidden="true" />
+                          <span className="truncate text-xs font-semibold text-white">
+                            {srv.name}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-zinc-400 tabular-nums">
+                          #{srv.vmid}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2 pl-4 text-[11px] tabular-nums">
+                        <span className="text-zinc-400 truncate">{srv.region}</span>
+                        <span className={srvHasIp ? "font-mono text-zinc-300" : "font-mono text-amber-300"}>
+                          {srvHasIp ? srv.ipv4 : "Pending IP"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Navigation Menu */}
+          {/* Control Plane Navigation */}
           <nav
             aria-label="Server management sections"
-            className="rounded-xl border border-white/10 bg-[#0C1018] p-2 space-y-1"
+            className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-2 space-y-0.5"
           >
             {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
@@ -576,13 +595,16 @@ export function SparrowxInfraDashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer border-l-2 ${
                     isActive
-                      ? "bg-sky-400/15 text-sky-300 border border-sky-400/30"
-                      : "text-zinc-300 hover:bg-white/5 hover:text-white border border-transparent"
+                      ? "border-sky-400 bg-sky-400/[0.09] text-white"
+                      : "border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                   }`}
                 >
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className={`size-4 shrink-0 ${isActive ? "text-sky-400" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
                   <span>{item.label}</span>
                 </button>
               );
@@ -591,7 +613,7 @@ export function SparrowxInfraDashboard() {
         </aside>
 
         {/* Right Workspace Content */}
-        <main className="min-w-0 space-y-6">
+        <main className="min-w-0 space-y-5">
           <ServiceDemoGate
             service="infra"
             serviceName="SparrowX Cloud Infra"
@@ -600,7 +622,7 @@ export function SparrowxInfraDashboard() {
           >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0C1018] p-12 text-center text-sm text-zinc-400">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-12 text-center text-sm text-zinc-400">
               Checking your SparrowX Cloud Infrastructure fleet...
             </div>
           ) : !activeServer && section !== "billing" && !(isAdmin && section === "proxmox") ? (
@@ -614,93 +636,139 @@ export function SparrowxInfraDashboard() {
             />
           ) : (
             <>
-              {/* Persistent Top Server Action Banner (shown only when a deployed server exists) */}
+              {/* Architectural Instance Header + Integrated Spec Strip */}
               {activeServer && (
-              <div className="rounded-2xl border border-white/10 bg-[#0C1018] p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                      {activeServer.name}
-                    </h1>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        activeServer.status === "running"
-                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                          : "bg-red-500/15 text-red-300 border border-red-500/30"
-                      }`}
-                    >
-                      {activeServer.status === "running" ? "Running" : "Stopped"}
-                    </span>
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">
+                <div className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                        {activeServer.name}
+                      </h1>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${
+                          activeServer.status === "running"
+                            ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/30"
+                            : isProvisioningPending
+                              ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
+                              : "bg-rose-500/12 text-rose-300 border-rose-500/30"
+                        }`}
+                      >
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            activeServer.status === "running"
+                              ? "bg-emerald-400"
+                              : isProvisioningPending
+                                ? "bg-amber-400"
+                                : "bg-rose-400"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {activeServer.status === "running"
+                          ? "Running"
+                          : activeServer.provisioningState === "awaiting_ip"
+                            ? "Awaiting IP"
+                            : isProvisioningPending
+                              ? "Provisioning"
+                              : "Stopped"}
+                      </span>
+                    </div>
+                    <p className="text-xs font-mono text-zinc-400 truncate">
+                      {activeServer.hostname}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400 tabular-nums">
-                    <span>{activeServer.planName}</span>
-                    <span>·</span>
-                    <span>{activeServer.os}</span>
-                    <span>·</span>
-                    <span>
-                      IPv4: <strong className="text-zinc-200">{activeServer.ipv4}</strong>
-                    </span>
-                    <span>·</span>
-                    <span>Uptime: {formatUptime(activeServer.uptimeSeconds)}</span>
-                  </div>
-                </div>
 
-                {/* Power & Console Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeServer.status !== "running" ? (
+                  {/* Cohesive Power & Console Action Bar */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeServer.status !== "running" ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(actionBusy)}
+                        onClick={() => runAction("start")}
+                        className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Play className="size-3.5" aria-hidden="true" />
+                        <span>Start</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => runAction("reboot")}
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#070A10] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className="size-3.5" aria-hidden="true" />
+                          <span>Reboot</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => runAction("shutdown")}
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 text-xs font-medium text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Power className="size-3.5" aria-hidden="true" />
+                          <span>Shutdown</span>
+                        </button>
+                      </>
+                    )}
+
                     <button
                       type="button"
-                      disabled={Boolean(actionBusy)}
-                      onClick={() => runAction("start")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-black cursor-pointer disabled:opacity-50"
+                      onClick={() => setSection("diagnostics")}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#070A10] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer"
                     >
-                      <Play className="size-3.5" aria-hidden="true" />
-                      <span>Start</span>
+                      <Wrench className="size-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>Diagnose &amp; Auto-Fix</span>
                     </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        disabled={Boolean(actionBusy)}
-                        onClick={() => runAction("reboot")}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-                      >
-                        <RotateCcw className="size-3.5" aria-hidden="true" />
-                        <span>Reboot</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(actionBusy)}
-                        onClick={() => runAction("shutdown")}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-3.5 py-2 text-xs font-semibold text-red-300 cursor-pointer disabled:opacity-50"
-                      >
-                        <Power className="size-3.5" aria-hidden="true" />
-                        <span>Shutdown</span>
-                      </button>
-                    </>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setSection("diagnostics")}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer"
-                  >
-                    <Wrench className="size-3.5" aria-hidden="true" />
-                    <span>Diagnose &amp; Auto-Fix</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSection("ssh");
-                      void handleConnectConsole();
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3.5 py-2 text-xs font-semibold text-black cursor-pointer"
-                  >
-                    <Terminal className="size-3.5" aria-hidden="true" />
-                    <span>Browser SSH</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSection("ssh");
+                        void handleConnectConsole();
+                      }}
+                      className={`h-9 inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        activeServer.status === "running"
+                          ? "bg-sky-400 hover:bg-sky-300 text-black"
+                          : "border border-white/12 bg-[#070A10] hover:bg-white/[0.06] text-zinc-100"
+                      }`}
+                    >
+                      <Terminal className="size-3.5" aria-hidden="true" />
+                      <span>Browser SSH</span>
+                    </button>
+                  </div>
                 </div>
+
+                {/* Integrated Hairline Spec Strip */}
+                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-white/[0.07] bg-[#070A10]/70 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07] text-xs">
+                  <div className="px-4 py-2.5">
+                    <dt className="text-[11px] text-zinc-400">Plan</dt>
+                    <dd className="font-medium text-zinc-100 truncate mt-0.5">{activeServer.planName}</dd>
+                  </div>
+                  <div className="px-4 py-2.5">
+                    <dt className="text-[11px] text-zinc-400">Operating System</dt>
+                    <dd className="font-medium text-zinc-100 truncate mt-0.5">{activeServer.os}</dd>
+                  </div>
+                  <div className="px-4 py-2.5">
+                    <dt className="text-[11px] text-zinc-400">Primary IPv4</dt>
+                    <dd className={`font-mono font-medium truncate mt-0.5 ${hasAssignedIpv4 ? "text-zinc-100" : "text-amber-300"}`}>
+                      {hasAssignedIpv4 ? activeServer.ipv4 : "Pending allocation"}
+                    </dd>
+                  </div>
+                  <div className="px-4 py-2.5">
+                    <dt className="text-[11px] text-zinc-400">Node &amp; VMID</dt>
+                    <dd className="font-mono font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
+                      {activeServer.region} · VMID {activeServer.vmid}
+                    </dd>
+                  </div>
+                  <div className="px-4 py-2.5 col-span-2 sm:col-span-1">
+                    <dt className="text-[11px] text-zinc-400">Uptime</dt>
+                    <dd className="font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
+                      {formatUptime(activeServer.uptimeSeconds)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
               )}
 
@@ -714,141 +782,206 @@ export function SparrowxInfraDashboard() {
 
               {/* SECTION: OVERVIEW */}
               {activeServer && section === "overview" && (
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {activeServer.provisioningState &&
                     activeServer.provisioningState !== "ready" &&
                     activeServer.provisioningMessage && (
                       <div
-                        className={`rounded-xl border px-4 py-3 text-xs font-mono ${
+                        className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                           activeServer.provisioningState === "failed"
-                            ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                            ? "border-rose-500/35 bg-rose-500/[0.08] text-rose-100"
                             : activeServer.provisioningState === "awaiting_ip"
-                              ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
-                              : "border-sky-500/35 bg-sky-500/10 text-sky-200"
+                              ? "border-amber-500/35 bg-amber-500/[0.08] text-amber-100"
+                              : "border-sky-500/35 bg-sky-500/[0.08] text-sky-100"
                         }`}
                       >
-                        <strong className="uppercase mr-2">
-                          [{activeServer.provisioningState.replace("_", " ")}]
-                        </strong>
-                        <span>{activeServer.provisioningMessage}</span>
+                        <div className="flex items-start gap-3 min-w-0">
+                          <AlertTriangle
+                            className={`size-4 shrink-0 mt-0.5 ${
+                              activeServer.provisioningState === "failed"
+                                ? "text-rose-400"
+                                : activeServer.provisioningState === "awaiting_ip"
+                                  ? "text-amber-400"
+                                  : "text-sky-400"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <div className="space-y-0.5 text-xs">
+                            <div className="font-semibold">
+                              {activeServer.provisioningState === "awaiting_ip"
+                                ? "Waiting for OVH Tunnel IPv4 Pool Entry"
+                                : activeServer.provisioningState === "failed"
+                                  ? "Provisioning Attention Required"
+                                  : "Provisioning In Progress"}
+                            </div>
+                            <p className="text-zinc-300 leading-relaxed">
+                              {activeServer.provisioningMessage}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSection(
+                              activeServer.provisioningState === "awaiting_ip" && isAdmin
+                                ? "proxmox"
+                                : "diagnostics",
+                            )
+                          }
+                          className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        >
+                          {activeServer.provisioningState === "awaiting_ip" && isAdmin
+                            ? "Configure IP Pool"
+                            : "Run Diagnostics"}
+                        </button>
                       </div>
                     )}
-                  {/* 4 Live Resource Gauges */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-2.5 tabular-nums">
-                      <div className="flex items-center justify-between text-xs text-zinc-400">
-                        <span>CPU utilization</span>
-                        <Cpu className="size-4 text-sky-400" aria-hidden="true" />
-                      </div>
-                      <div className="text-2xl font-bold text-white">
-                        {activeServer.cpuUsagePct}%
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-sky-400 rounded-full"
-                          style={{ width: `${activeServer.cpuUsagePct}%` }}
-                        />
-                      </div>
-                      <div className="text-xs text-zinc-400">
-                        {activeServer.cpuCores} dedicated threads · SparrowX Infra KVM
-                      </div>
-                    </div>
 
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-2.5 tabular-nums">
-                      <div className="flex items-center justify-between text-xs text-zinc-400">
-                        <span>Memory (DDR5 ECC)</span>
-                        <Server className="size-4 text-emerald-400" aria-hidden="true" />
+                  {/* Unified 4-Column Hairline Telemetry Strip */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>CPU utilization</span>
+                          <Cpu className="size-4 text-sky-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {activeServer.cpuUsagePct}%
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-sky-400 rounded-full transition-all"
+                            style={{ width: `${activeServer.cpuUsagePct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">
+                          {activeServer.cpuCores} dedicated vCPU threads
+                        </div>
                       </div>
-                      <div className="text-2xl font-bold text-white">
-                        {activeServer.ramUsedGb} / {activeServer.ramTotalGb} GB
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-400 rounded-full"
-                          style={{ width: `${ramPct}%` }}
-                        />
-                      </div>
-                      <div className="text-xs text-zinc-400">{ramPct}% allocated</div>
-                    </div>
 
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-2.5 tabular-nums">
-                      <div className="flex items-center justify-between text-xs text-zinc-400">
-                        <span>NVMe Gen4 storage</span>
-                        <HardDrive className="size-4 text-purple-400" aria-hidden="true" />
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>Memory (DDR5 ECC)</span>
+                          <Server className="size-4 text-emerald-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {activeServer.ramUsedGb} / {activeServer.ramTotalGb} GB
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-400 rounded-full transition-all"
+                            style={{ width: `${ramPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">{ramPct}% memory active</div>
                       </div>
-                      <div className="text-2xl font-bold text-white">
-                        {activeServer.diskUsedGb} / {activeServer.diskTotalGb} GB
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-purple-400 rounded-full"
-                          style={{ width: `${diskPct}%` }}
-                        />
-                      </div>
-                      <div className="text-xs text-zinc-400">{diskPct}% used on RAID</div>
-                    </div>
 
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-4 space-y-2.5 tabular-nums">
-                      <div className="flex items-center justify-between text-xs text-zinc-400">
-                        <span>Monthly traffic</span>
-                        <Globe className="size-4 text-amber-400" aria-hidden="true" />
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>NVMe Gen4 storage</span>
+                          <HardDrive className="size-4 text-violet-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {activeServer.diskUsedGb} / {activeServer.diskTotalGb} GB
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-violet-400 rounded-full transition-all"
+                            style={{ width: `${diskPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">{diskPct}% used on RAID</div>
                       </div>
-                      <div className="text-2xl font-bold text-white">
-                        {activeServer.bandwidthUsedTb} TB
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-amber-400 rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.round((activeServer.bandwidthUsedTb / activeServer.bandwidthQuotaTb) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="text-xs text-zinc-400">
-                        Quota: {activeServer.bandwidthQuotaTb} TB · Zero egress fees
+
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>Monthly traffic</span>
+                          <Globe className="size-4 text-amber-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {activeServer.bandwidthUsedTb} TB
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-amber-400 rounded-full transition-all"
+                            style={{ width: `${bandwidthPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">
+                          Quota: {activeServer.bandwidthQuotaTb} TB · Zero egress fees
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Quick SSH & IP Connection Summary */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
-                      <h2 className="text-base font-semibold text-white">
-                        SSH &amp; IPv4 / IPv6 access
-                      </h2>
+                  {/* Connection & Protection Grid */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-5 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-white">
+                          SSH &amp; IPv4 / IPv6 access
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => setSection("network")}
+                          className="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer"
+                        >
+                          Manage Networking
+                        </button>
+                      </div>
 
-                      <div className="space-y-2.5 text-xs">
-                        <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#06080D] px-3.5 py-2.5">
-                          <div className="min-w-0">
-                            <span className="text-zinc-400 block">SSH command</span>
-                            <code className="text-emerald-300 font-semibold text-sm">
-                              ssh {activeServer.sshUser}@{activeServer.ipv4}
-                            </code>
+                      <div className="space-y-3 text-xs">
+                        {hasAssignedIpv4 ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#070A10] px-3.5 py-3">
+                            <div className="min-w-0">
+                              <span className="text-zinc-400 block mb-0.5">SSH command</span>
+                              <code className="text-emerald-300 font-semibold text-sm">
+                                ssh {activeServer.sshUser}@{activeServer.ipv4}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(`ssh ${activeServer.sshUser}@${activeServer.ipv4}`, "ssh-ov")
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+                            >
+                              {copiedKey === "ssh-ov" ? (
+                                <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                              ) : (
+                                <Copy className="size-3.5" aria-hidden="true" />
+                              )}
+                              <span>{copiedKey === "ssh-ov" ? "Copied" : "Copy"}</span>
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyText(`ssh ${activeServer.sshUser}@${activeServer.ipv4}`, "ssh-ov")
-                            }
-                            className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-zinc-200 hover:text-white cursor-pointer shrink-0"
-                          >
-                            {copiedKey === "ssh-ov" ? (
-                              <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                            ) : (
-                              <Copy className="size-3.5" aria-hidden="true" />
-                            )}
-                            <span>{copiedKey === "ssh-ov" ? "Copied" : "Copy"}</span>
-                          </button>
-                        </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-[#070A10] px-3.5 py-3">
+                            <div className="min-w-0">
+                              <span className="text-zinc-400 block mb-0.5">SSH command</span>
+                              <span className="text-amber-300 font-medium">
+                                Pending IPv4 allocation before SSH is reachable
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSection(isAdmin ? "proxmox" : "network")}
+                              className="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition-colors cursor-pointer shrink-0"
+                            >
+                              {isAdmin ? "Assign IP Pool" : "IP Details"}
+                            </button>
+                          </div>
+                        )}
 
-                        <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-                          <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                        <div className="grid grid-cols-2 gap-3 tabular-nums">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                             <span className="text-zinc-400 block">Primary IPv4</span>
-                            <span className="text-white font-semibold">{activeServer.ipv4}</span>
+                            <span className={`mt-1 block font-mono font-semibold ${hasAssignedIpv4 ? "text-white" : "text-amber-300"}`}>
+                              {activeServer.ipv4}
+                            </span>
                           </div>
-                          <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                             <span className="text-zinc-400 block">WireGuard Private IP</span>
-                            <span className="text-sky-400 font-semibold">
+                            <span className="mt-1 block font-mono font-semibold text-sky-400">
                               {activeServer.wireguardEnabled ? activeServer.wireguardIp : "Paused"}
                             </span>
                           </div>
@@ -856,32 +989,41 @@ export function SparrowxInfraDashboard() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
-                      <h2 className="text-base font-semibold text-white">
-                        Security &amp; billing status
-                      </h2>
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-5 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-white">
+                          Security &amp; billing status
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => setSection("billing")}
+                          className="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer"
+                        >
+                          Manage Billing
+                        </button>
+                      </div>
                       <dl className="grid grid-cols-2 gap-3 text-xs tabular-nums">
-                        <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                           <dt className="text-zinc-400">DDoS Shield</dt>
-                          <dd className="text-emerald-300 font-semibold mt-0.5">
+                          <dd className="text-emerald-300 font-semibold mt-1">
                             {activeServer.ddosMode}
                           </dd>
                         </div>
-                        <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                           <dt className="text-zinc-400">Reverse DNS (PTR)</dt>
-                          <dd className="text-white font-semibold mt-0.5 truncate">
+                          <dd className="text-white font-mono font-semibold mt-1 truncate">
                             {activeServer.rdns}
                           </dd>
                         </div>
-                        <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                           <dt className="text-zinc-400">Monthly Plan</dt>
-                          <dd className="text-white font-semibold mt-0.5">
+                          <dd className="text-white font-semibold mt-1">
                             ₹{activeServer.monthlyPriceInr.toLocaleString("en-IN")}/mo
                           </dd>
                         </div>
-                        <div className="rounded-lg border border-white/10 bg-[#06080D] p-3">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                           <dt className="text-zinc-400">Next Renewal</dt>
-                          <dd className="text-white font-semibold mt-0.5">
+                          <dd className="text-white font-mono font-semibold mt-1">
                             {activeServer.nextDueDate}
                           </dd>
                         </div>
