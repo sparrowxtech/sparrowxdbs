@@ -256,11 +256,13 @@ SPA_PUB="$(cat /etc/wireguard/spa_public.key)"
 
 POST_UP_LINES=(
   "sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true"
+  "${IPT} -C INPUT -p udp --dport ${WG_PORT} -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -p udp --dport ${WG_PORT} -j ACCEPT"
   "${IPT} -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
   "${IPT} -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
   "${IPT} -C FORWARD -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
 )
 POST_DOWN_LINES=(
+  "${IPT} -D INPUT -p udp --dport ${WG_PORT} -j ACCEPT 2>/dev/null || true"
   "${IPT} -D FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
   "${IPT} -D FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
   "${IPT} -D FORWARD -i wg0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true"
@@ -268,6 +270,7 @@ POST_DOWN_LINES=(
 
 if [ "${EXPOSE_PVE}" = "yes" ]; then
   POST_UP_LINES+=(
+    "${IPT} -C INPUT -p tcp --dport ${EXPOSE_PVE_PORT} -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -p tcp --dport ${EXPOSE_PVE_PORT} -j ACCEPT"
     "${IPT} -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
     "${IPT} -t nat -C PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
     "${IPT} -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || ${IPT} -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE"
@@ -275,6 +278,7 @@ if [ "${EXPOSE_PVE}" = "yes" ]; then
     "${IPT} -C FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
+    "${IPT} -D INPUT -p tcp --dport ${EXPOSE_PVE_PORT} -j ACCEPT 2>/dev/null || true"
     "${IPT} -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
     "${IPT} -t nat -D PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
     "${IPT} -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || true"
@@ -285,6 +289,7 @@ fi
 
 if [ "${EXPOSE_SSH}" = "yes" ]; then
   POST_UP_LINES+=(
+    "${IPT} -C INPUT -p tcp --dport ${EXPOSE_SSH_PORT} -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -p tcp --dport ${EXPOSE_SSH_PORT} -j ACCEPT"
     "${IPT} -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
     "${IPT} -t nat -C PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || ${IPT} -t nat -I PREROUTING 1 ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
     "${IPT} -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || ${IPT} -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE"
@@ -292,6 +297,7 @@ if [ "${EXPOSE_SSH}" = "yes" ]; then
     "${IPT} -C FORWARD -i wg0 -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || ${IPT} -I FORWARD 1 -i wg0 -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
+    "${IPT} -D INPUT -p tcp --dport ${EXPOSE_SSH_PORT} -j ACCEPT 2>/dev/null || true"
     "${IPT} -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
     "${IPT} -t nat -D PREROUTING ! -i wg0 -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
     "${IPT} -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || true"
