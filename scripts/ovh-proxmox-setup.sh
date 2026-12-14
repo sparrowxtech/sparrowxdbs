@@ -193,8 +193,8 @@ SPA_PRIV="$(cat /etc/wireguard/spa_private.key)"
 SPA_PUB="$(cat /etc/wireguard/spa_public.key)"
 
 POST_UP_LINES=(
-  "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
-  "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
+  "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
+  "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
 )
 POST_DOWN_LINES=(
   "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
@@ -203,13 +203,13 @@ POST_DOWN_LINES=(
 
 if [ "${EXPOSE_PVE}" = "yes" ]; then
   POST_UP_LINES+=(
-    "iptables -t nat -C PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || iptables -t nat -A PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
+    "iptables -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || iptables -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
     "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE"
-    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT"
-    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
+    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT"
+    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
-    "iptables -t nat -D PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
+    "iptables -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
     "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || true"
     "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true"
     "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || true"
@@ -218,13 +218,13 @@ fi
 
 if [ "${EXPOSE_SSH}" = "yes" ]; then
   POST_UP_LINES+=(
-    "iptables -t nat -C PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || iptables -t nat -A PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
+    "iptables -t nat -C PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || iptables -t nat -I PREROUTING 1 -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
     "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE"
-    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT"
-    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
+    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT"
+    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
   )
   POST_DOWN_LINES+=(
-    "iptables -t nat -D PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
+    "iptables -t nat -D PREROUTING -i ${WAN_IF} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
     "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || true"
     "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true"
     "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || true"
@@ -253,14 +253,19 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow "${WG_PORT}/udp" >/dev/null 2>&1 || true
   if [ "${EXPOSE_PVE}" = "yes" ]; then
     ufw allow "${EXPOSE_PVE_PORT}/tcp" >/dev/null 2>&1 || true
+    ufw route allow proto tcp to "${WG_NET}.2" port 8006 >/dev/null 2>&1 || true
   fi
   if [ "${EXPOSE_SSH}" = "yes" ]; then
     ufw allow "${EXPOSE_SSH_PORT}/tcp" >/dev/null 2>&1 || true
+    ufw route allow proto tcp to "${WG_NET}.2" port 22 >/dev/null 2>&1 || true
   fi
 fi
 
 systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
-systemctl restart wg-quick@wg0 >/dev/null 2>&1 || true
+if ! systemctl restart wg-quick@wg0 >/dev/null 2>&1 || ! systemctl is-active --quiet wg-quick@wg0; then
+  spx_warn "wg-quick@wg0 failed to start cleanly — inspect status below:"
+  systemctl status wg-quick@wg0 --no-pager -l || true
+fi
 
 # Guard Docker iptables chains after UFW/netfilter updates
 if declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
