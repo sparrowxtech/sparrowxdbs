@@ -3373,7 +3373,8 @@ if is_pterodactyl_installed; then
     render_sparrowx_nginx_conf
     docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
     sleep 2
-    PTERO_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
+    PTERO_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
+    [ -z "${PTERO_EDGE_CODE}" ] && PTERO_EDGE_CODE="000"
   fi
   PTERO_STATUS="$(echo "${PTERO_EDGE_CODE}" | grep -qE "^(200|301|302)$" && echo "ONLINE (:${PTERO_PORT})" || echo "CHECK (HTTP ${PTERO_EDGE_CODE})")"
 fi
@@ -3382,7 +3383,8 @@ fi
 probe_platform_domain() {
   local host_dom="$1"
   local code
-  code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${host_dom}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
+  code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${host_dom}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
+  [ -z "${code}" ] && code="000"
   echo "${code}"
 }
 
@@ -3417,10 +3419,12 @@ if [ "${#FAILED_PLAT_DOMAINS[@]}" -gt 0 ]; then
       docker start sparrowx-app >/dev/null 2>&1 || true
     fi
     render_sparrowx_nginx_conf
-    if docker exec sparrowx-nginx nginx -t >/dev/null 2>&1; then
+    if ! docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
+      compose_cmd -f "${COMPOSE_FILE}" up -d --force-recreate --no-deps --no-build nginx >/dev/null 2>&1 || docker start sparrowx-nginx >/dev/null 2>&1 || true
+    elif docker exec sparrowx-nginx nginx -t >/dev/null 2>&1; then
       docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
     else
-      docker restart sparrowx-nginx >/dev/null 2>&1 || true
+      compose_cmd -f "${COMPOSE_FILE}" up -d --force-recreate --no-deps --no-build nginx >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
     fi
     sleep 2
   fi
@@ -3450,11 +3454,13 @@ DPDP_EDGE_CODE="$(probe_platform_domain "${DOMAIN_DPDP}")"
 PLAT_SUITE_STATUS="INFRA:${INFRA_EDGE_CODE} AI:${AI_EDGE_CODE} DEPLOY:${DEPLOY_EDGE_CODE} DPDP:${DPDP_EDGE_CODE}"
 
 GAMESEC_STATUS="RETIRED -> 301 https://${DOMAIN_NETSEC}"
-NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
+NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
+[ -z "${NETSEC_EDGE_CODE}" ] && NETSEC_EDGE_CODE="000"
 if ! echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
   ensure_netsec_dashboard_running || true
   sleep 2
-  NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
+  NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
+  [ -z "${NETSEC_EDGE_CODE}" ] && NETSEC_EDGE_CODE="000"
 fi
 if echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
   NETSEC_STATUS="ONLINE (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
@@ -3469,6 +3475,52 @@ fi
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
   run_live_step "Refreshing live infra backup archive (infra-backup/sparrowx-infra-latest.tar.gz)" \
     bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" now || true
+fi
+
+# ==============================================================================
+# FULL-FLOW VERIFICATION GATE (Auto-jumps into fix.sh / Proxmox Wizard on issue)
+# ==============================================================================
+_FLOW_NEEDS_CORE_FIX="false"
+_FLOW_NEEDS_PVE_WIZARD="false"
+[ "${#STILL_FAILED_PLAT[@]:-0}" -gt 0 ] 2>/dev/null && _FLOW_NEEDS_CORE_FIX="true"
+if ! curl -fsS --max-time 4 "http://127.0.0.1:${APP_HOST_PORT:-3000}/api/v1/health" >/dev/null 2>&1; then
+  _FLOW_NEEDS_CORE_FIX="true"
+fi
+
+_UPD_PVE_URL="${PROXMOX_API_URL:-${PVE_URL:-}}"
+_UPD_PVE_TID="${PROXMOX_TOKEN_ID:-${PVE_TOKEN_ID:-}}"
+_UPD_PVE_TSEC="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-}}"
+_UPD_PVE_NODE="${PROXMOX_NODE:-${PVE_NODE:-spa}}"
+_UPD_PVE_HTTP="000"
+if [ -n "${_UPD_PVE_URL}" ] && [ -n "${_UPD_PVE_TID}" ] && [ -n "${_UPD_PVE_TSEC}" ]; then
+  _UPD_PVE_HTTP="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 \
+    -H "Authorization: PVEAPIToken=${_UPD_PVE_TID}=${_UPD_PVE_TSEC}" \
+    "${_UPD_PVE_URL%/}/api2/json/nodes/${_UPD_PVE_NODE}/qemu" 2>/dev/null || true)"
+  [ -z "${_UPD_PVE_HTTP}" ] && _UPD_PVE_HTTP="000"
+fi
+[ "${_UPD_PVE_HTTP}" != "200" ] && _FLOW_NEEDS_PVE_WIZARD="true"
+
+_UPD_IP_POOL_FREE="0"
+if [ "${HAS_DOCKER:-false}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
+  _UPD_IP_POOL_FREE="$(docker exec -i sparrowx-postgres psql -U "${POSTGRES_USER:-sparrowx}" -d "${POSTGRES_DB:-sparrowx_db}" -Atc \
+    "SELECT COUNT(*) FROM public.infra_ip_pool WHERE status = 'free';" 2>/dev/null | tr -d '[:space:]' || echo "0")"
+fi
+[ "${_UPD_IP_POOL_FREE:-0}" -eq 0 ] 2>/dev/null && _FLOW_NEEDS_PVE_WIZARD="true"
+
+if [ "${_FLOW_NEEDS_CORE_FIX}" = "true" ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
+  log_warn "Full-flow check detected edge/backend errors — automatically jumping into fix.sh recovery mode..."
+  if [ -t 0 ]; then
+    bash "${INSTALL_DIR}/fix.sh" || true
+  else
+    bash "${INSTALL_DIR}/fix.sh" --auto || true
+  fi
+elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ] && [ -t 0 ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
+  log_warn "Core stack is healthy, but Proxmox API (HTTP ${_UPD_PVE_HTTP}) or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) needs attention — launching Proxmox/OVH Wizard..."
+  bash "${INSTALL_DIR}/fix.sh" --proxmox-wizard || true
+elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ]; then
+  log_warn "Non-interactive run: Proxmox API (HTTP ${_UPD_PVE_HTTP}) or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) unconfigured. Run: sparrowx-fix --proxmox-wizard"
+else
+  log_ok "Full-Flow Verification Passed: Subdomains + Backend + Proxmox (${_UPD_PVE_NODE}) + OVH IP Pool (${_UPD_IP_POOL_FREE} free)"
 fi
 
 if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then

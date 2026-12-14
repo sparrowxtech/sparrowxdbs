@@ -3240,6 +3240,19 @@ ln -sf "${INSTALL_DIR}/manage-db.sh" /usr/local/bin/sparrowx-db 2>/dev/null || t
 ln -sf "${INSTALL_DIR}/update.sh" /usr/local/bin/sparrowx-update 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-fix 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/fix.sh" /usr/local/bin/sparrowx-doctor 2>/dev/null || true
+for _spx_Pair in \
+  "scripts/sparrowx-coins.sh:sparrowx-coins" \
+  "scripts/sparrowx-admin.sh:sparrowx-admin" \
+  "scripts/ovh-tunnel-ip.sh:sparrowx-ovh-ip" \
+  "scripts/sparrowx-net-wizard.sh:sparrowx-net-wizard"; do
+  _spx_Rel="${_spx_Pair%%:*}"
+  _spx_Bin="${_spx_Pair#*:}"
+  if [ -f "${INSTALL_DIR}/${_spx_Rel}" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/${_spx_Rel}" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/${_spx_Rel}" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/${_spx_Rel}" "/usr/local/bin/${_spx_Bin}" 2>/dev/null || true
+  fi
+done
 [ -f "${INSTALL_DIR}/verification.sh" ] && ln -sf "${INSTALL_DIR}/verification.sh" /usr/local/bin/sparrowx-verify 2>/dev/null || true
 ln -sf "${INSTALL_DIR}/deploy/watchdog.sh" /usr/local/bin/sparrowx-heal 2>/dev/null || true
 [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ] && chmod +x "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" /usr/local/bin/sparrowx-backup 2>/dev/null || true
@@ -3316,10 +3329,11 @@ probe_and_heal() {
   local code="000"
 
   if [ -n "${host_header}" ]; then
-    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Host: ${host_header}" "${url}" 2>/dev/null || echo "000")"
+    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Host: ${host_header}" "${url}" 2>/dev/null || true)"
   else
-    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 "${url}" 2>/dev/null || echo "000")"
+    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 "${url}" 2>/dev/null || true)"
   fi
+  [ -z "${code}" ] && code="000"
 
   if [ "${code}" = "200" ] || [ "${code}" = "301" ] || [ "${code}" = "302" ] || [ "${code}" = "307" ]; then
     log_ok "${label} -> ${C_GREEN}LIVE (HTTP ${code})${C_RESET}"
@@ -3338,10 +3352,11 @@ probe_and_heal() {
   sleep 3
 
   if [ -n "${host_header}" ]; then
-    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Host: ${host_header}" "${url}" 2>/dev/null || echo "000")"
+    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Host: ${host_header}" "${url}" 2>/dev/null || true)"
   else
-    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 "${url}" 2>/dev/null || echo "000")"
+    code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 "${url}" 2>/dev/null || true)"
   fi
+  [ -z "${code}" ] && code="000"
 
   if [ "${code}" = "200" ] || [ "${code}" = "301" ] || [ "${code}" = "302" ] || [ "${code}" = "307" ]; then
     log_ok "${label} -> ${C_GREEN}AUTO-FIXED & LIVE (HTTP ${code})${C_RESET}"
@@ -3378,6 +3393,14 @@ if is_pterodactyl_installed; then
   probe_and_heal "Game Panel (${DOMAIN_GAME})"            "https://127.0.0.1:${HTTPS_PORT}/" "${DOMAIN_GAME}" "ptero"
 fi
 probe_and_heal "Public IP (${SPARROWX_PUBLIC_IP})" "http://${SPARROWX_PUBLIC_IP}:${HTTP_PORT}/"
+
+if [ -t 0 ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
+  if [ -z "${PROXMOX_API_URL:-}" ] || [ -z "${PROXMOX_TOKEN_SECRET:-}" ]; then
+    echo ""
+    log_info "Jumping into interactive Proxmox VE, OVH WireGuard & IP Pool setup wizard..."
+    bash "${INSTALL_DIR}/fix.sh" --proxmox-wizard || true
+  fi
+fi
 
 write_ptero_credentials_file
 if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then

@@ -16,6 +16,7 @@ FORCE_DB="false"
 REBUILD_APP="false"
 SKIP_PTERO="false"
 REINSTALL_PTERO="false"
+PROXMOX_WIZARD_ONLY="false"
 
 for arg in "$@"; do
   case "${arg}" in
@@ -24,6 +25,7 @@ for arg in "$@"; do
     --rebuild) REBUILD_APP="true" ;;
     --skip-ptero|--no-ptero) SKIP_PTERO="true" ;;
     --reinstall-ptero) REINSTALL_PTERO="true" ;;
+    --proxmox-wizard|--proxmox|--ovh-ip) PROXMOX_WIZARD_ONLY="true" ;;
     --help|-h)
       cat <<'HELP'
 SparrowX Autonomous Error-Healing Doctor (fix.sh)
@@ -33,6 +35,7 @@ Usage:
 
 Options:
   --auto, -y        Run silently/non-interactively with automatic healing
+  --proxmox-wizard  Interactive Proxmox API, OVH WireGuard & IP Pool setup + PVE shell script
   --rebuild         Force rebuild of the SparrowX web application container
   --reinstall-db    Force re-sync of Local OVH PostgreSQL & per-user folders
   --skip-ptero      Skip unattended Pterodactyl install if not already installed
@@ -202,6 +205,305 @@ draw_progress() {
   printf "${C_BLUE}│${C_RESET} ${C_CYAN}[%2d/%2d]${C_RESET} ${C_GREEN}%s${C_DIM}%s${C_RESET} ${C_BOLD}%3d%%${C_RESET}  ${C_WHITE}%-28s${C_RESET}${C_BLUE}│${C_RESET}\n" \
     "${step}" "${total}" "${bar_f}" "${bar_e}" "${pct}" "${title:0:28}"
   echo -e "${C_BLUE}└──────────────────────────────────────────────────────────────────────┘${C_RESET}"
+}
+
+run_master_proxmox_ovh_doctor() {
+  local is_interactive="false"
+  if [ "${AUTO_MODE}" != "true" ] && [ -t 0 ]; then
+    is_interactive="true"
+  fi
+
+  log_scan "Inspecting Proxmox VE API, OVH WireGuard Gateway & Client IPv4 Pool..."
+
+  local pve_url="${PROXMOX_API_URL:-${PVE_URL:-}}"
+  local pve_tid="${PROXMOX_TOKEN_ID:-${PVE_TOKEN_ID:-}}"
+  local pve_tsec="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-}}"
+  local pve_node="${PROXMOX_NODE:-${PVE_NODE:-spa}}"
+  local env_changed=0
+
+  local pve_http="000"
+  local pve_tpl_count="0"
+  if [ -n "${pve_url}" ] && [ -n "${pve_tid}" ] && [ -n "${pve_tsec}" ]; then
+    local qemu_json=""
+    pve_http="$(curl -sk -o /tmp/spx_pve_qemu.json -w "%{http_code}" --max-time 6 \
+      -H "Authorization: PVEAPIToken=${pve_tid}=${pve_tsec}" \
+      "${pve_url%/}/api2/json/nodes/${pve_node}/qemu" 2>/dev/null || true)"
+    [ -z "${pve_http}" ] && pve_http="000"
+    if [ "${pve_http}" = "200" ] && [ -f /tmp/spx_pve_qemu.json ]; then
+      qemu_json="$(cat /tmp/spx_pve_qemu.json 2>/dev/null || true)"
+      pve_tpl_count="$(printf '%s' "${qemu_json}" | grep -oE '"template"[[:space:]]*:[[:space:]]*1' | wc -l | tr -d ' ' || echo "0")"
+    fi
+    rm -f /tmp/spx_pve_qemu.json 2>/dev/null || true
+  fi
+
+  local wg_active="false"
+  local wg_hs="0"
+  if command -v wg >/dev/null 2>&1 && systemctl is-active --quiet wg-quick@wg0 2>/dev/null; then
+    wg_active="true"
+    wg_hs="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{if($2>0) c++} END{print c+0}' || echo "0")"
+  fi
+
+  local ip_pool_total="0"
+  local ip_pool_free="0"
+  if [ "${HAS_DOCKER:-false}" = "true" ] && [ -n "${PG_CTR:-}" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "${PG_CTR}"; then
+    ip_pool_free="$(docker exec -i "${PG_CTR}" psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -Atc \
+      "SELECT COUNT(*) FROM public.infra_ip_pool WHERE status = 'free';" 2>/dev/null | tr -d '[:space:]' || echo "0")"
+    ip_pool_total="$(docker exec -i "${PG_CTR}" psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -Atc \
+      "SELECT COUNT(*) FROM public.infra_ip_pool;" 2>/dev/null | tr -d '[:space:]' || echo "0")"
+  fi
+  ip_pool_free="${ip_pool_free:-0}"
+  ip_pool_total="${ip_pool_total:-0}"
+
+  if [ "${wg_active}" = "true" ] && [ "${wg_hs:-0}" -gt 0 ]; then
+    log_ok "OVH WireGuard tunnel wg0 active (${wg_hs} live Proxmox peer handshake)"
+  elif [ "${wg_active}" = "true" ]; then
+    log_warn "OVH WireGuard wg0 is active but waiting for Proxmox peer handshake (run PVE script on Proxmox shell)"
+  else
+    log_warn "OVH WireGuard tunnel wg0 is not configured yet"
+  fi
+
+  if [ "${pve_http}" = "200" ]; then
+    log_ok "Proxmox VE API reachable on ${pve_node} (${pve_url}) · ${pve_tpl_count} template(s) detected"
+  elif [ -n "${pve_url}" ]; then
+    log_warn "Proxmox VE API returned HTTP ${pve_http} at ${pve_url%/}/api2/json/nodes/${pve_node}/qemu"
+  else
+    log_warn "Proxmox VE API credentials are not configured in .env"
+  fi
+
+  if [ "${ip_pool_free}" -gt 0 ]; then
+    log_ok "OVH Client IP Pool ready (${ip_pool_free} free / ${ip_pool_total} total mapped IPv4s)"
+  else
+    log_warn "OVH Client IP Pool has 0 free IPs (${ip_pool_total} total) — new VPS orders pause at [AWAITING IP]"
+  fi
+
+  # Ensure ip_forward & persistent binding service when any bindings exist
+  sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+  if [ -f /etc/sparrowx/ip-bindings.db ] && [ -s /etc/sparrowx/ip-bindings.db ] && [ -x /usr/local/bin/assign-client-ip.sh ]; then
+    /usr/local/bin/assign-client-ip.sh restore >/dev/null 2>&1 || true
+  fi
+
+  if [ "${is_interactive}" != "true" ]; then
+    if [ -f /root/proxmox-node-bootstrap.sh ]; then
+      log_scan "Proxmox PVE bootstrap script saved at /root/proxmox-node-bootstrap.sh (run interactive sparrowx-fix --proxmox-wizard to print & edit)"
+    fi
+    return 0
+  fi
+
+  # Interactive Prompts + PVE Command Script Generator
+  if [ "${wg_active}" != "true" ] || [ "${wg_hs:-0}" -eq 0 ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+    echo ""
+    read -r -p "  Configure OVH WireGuard Gateway & generate copy-paste PVE Shell script? [y/N]: " _ans_wg
+    if [[ "${_ans_wg}" =~ ^[Yy]$ ]]; then
+      local wan_if def_pub ovh_pub_ip wg_port wg_net vm_net
+      wan_if="$(ip route show default 2>/dev/null | awk '/default/{print $5; exit}' || echo "eth0")"
+      def_pub="${SPARROWX_PUBLIC_IP:-$(curl -s --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')}"
+      read -r -p "  Confirm OVH Primary Public IP [${def_pub}]: " ovh_pub_ip
+      ovh_pub_ip="${ovh_pub_ip:-${def_pub}}"
+      read -r -p "  WireGuard UDP Port [51820]: " wg_port
+      wg_port="${wg_port:-51820}"
+      read -r -p "  WireGuard Tunnel Subnet [10.99.0]: " wg_net
+      wg_net="${wg_net:-10.99.0}"
+      read -r -p "  Proxmox Client VM Bridge Subnet [10.10.10]: " vm_net
+      vm_net="${vm_net:-10.10.10}"
+
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq >/dev/null 2>&1 || true
+      apt-get install -y -qq wireguard iptables-persistent netfilter-persistent curl jq >/dev/null 2>&1 || true
+
+      cat <<EOF_SYSCTL > /etc/sysctl.d/99-sparrowx-forward.conf
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+EOF_SYSCTL
+      sysctl --system >/dev/null 2>&1 || true
+
+      mkdir -p /etc/wireguard /etc/sparrowx
+      chmod 700 /etc/wireguard
+      if [ ! -f /etc/wireguard/ovh_private.key ]; then
+        wg genkey | tee /etc/wireguard/ovh_private.key | wg pubkey > /etc/wireguard/ovh_public.key
+        wg genkey | tee /etc/wireguard/spa_private.key | wg pubkey > /etc/wireguard/spa_public.key
+        chmod 600 /etc/wireguard/*.key
+      fi
+      local ovh_priv ovh_pub spa_priv spa_pub
+      ovh_priv="$(cat /etc/wireguard/ovh_private.key)"
+      ovh_pub="$(cat /etc/wireguard/ovh_public.key)"
+      spa_priv="$(cat /etc/wireguard/spa_private.key)"
+      spa_pub="$(cat /etc/wireguard/spa_public.key)"
+
+      cat <<EOF_WG > /etc/wireguard/wg0.conf
+[Interface]
+Address = ${wg_net}.1/24
+ListenPort = ${wg_port}
+PrivateKey = ${ovh_priv}
+PostUp = iptables -C FORWARD -i wg0 -o ${wan_if} -s ${vm_net}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${wan_if} -s ${vm_net}.0/24 -j ACCEPT
+PostUp = iptables -C FORWARD -i ${wan_if} -o wg0 -d ${vm_net}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${wan_if} -o wg0 -d ${vm_net}.0/24 -j ACCEPT
+PostDown = iptables -D FORWARD -i wg0 -o ${wan_if} -s ${vm_net}.0/24 -j ACCEPT 2>/dev/null || true
+PostDown = iptables -D FORWARD -i ${wan_if} -o wg0 -d ${vm_net}.0/24 -j ACCEPT 2>/dev/null || true
+
+[Peer]
+PublicKey = ${spa_pub}
+AllowedIPs = ${wg_net}.2/32, ${vm_net}.0/24
+EOF_WG
+      chmod 600 /etc/wireguard/wg0.conf
+      systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
+      systemctl restart wg-quick@wg0 >/dev/null 2>&1 || true
+
+      cat <<'EOF_BINDER' > /usr/local/bin/assign-client-ip.sh
+#!/usr/bin/env bash
+set -euo pipefail
+ACTION="${1:-}"; PUB_IP="${2:-}"; VM_IP="${3:-}"
+DB_FILE="/etc/sparrowx/ip-bindings.db"
+WAN_IF=$(ip route show default | awk '/default/ {print $5; exit}')
+mkdir -p /etc/sparrowx; touch "$DB_FILE"
+case "$ACTION" in
+  bind)
+    ip addr add "${PUB_IP}/32" dev "${WAN_IF}" 2>/dev/null || true
+    iptables -t nat -C PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}" 2>/dev/null || \
+      iptables -t nat -A PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}"
+    iptables -t nat -C POSTROUTING -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}" 2>/dev/null || \
+      iptables -t nat -I POSTROUTING 1 -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}"
+    grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
+    echo "${PUB_IP} ${VM_IP}" >> "${DB_FILE}.tmp"; mv "${DB_FILE}.tmp" "$DB_FILE"
+    netfilter-persistent save >/dev/null 2>&1 || true
+    echo "{\"status\":\"bound\",\"public_ip\":\"${PUB_IP}\",\"private_ip\":\"${VM_IP}\"}"
+    ;;
+  unbind)
+    iptables -t nat -D PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}" 2>/dev/null || true
+    iptables -t nat -D POSTROUTING -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}" 2>/dev/null || true
+    ip addr del "${PUB_IP}/32" dev "${WAN_IF}" 2>/dev/null || true
+    grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
+    mv "${DB_FILE}.tmp" "$DB_FILE"
+    netfilter-persistent save >/dev/null 2>&1 || true
+    ;;
+  restore)
+    while read -r p_ip v_ip; do [ -z "${p_ip:-}" ] && continue; "$0" bind "$p_ip" "$v_ip" >/dev/null; done < "$DB_FILE"
+    ;;
+  list) cat "$DB_FILE" ;;
+esac
+EOF_BINDER
+      chmod +x /usr/local/bin/assign-client-ip.sh
+
+      cat <<EOF_PVE > /root/proxmox-node-bootstrap.sh
+#!/usr/bin/env bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq && apt-get install -y -qq wireguard curl
+mkdir -p /etc/wireguard && chmod 700 /etc/wireguard
+grep -q "clientvps" /etc/iproute2/rt_tables || echo "200 clientvps" >> /etc/iproute2/rt_tables
+cat <<'SPAWG' > /etc/wireguard/wg0.conf
+[Interface]
+Address = ${wg_net}.2/24
+PrivateKey = ${spa_priv}
+MTU = 1380
+Table = off
+PostUp = ip route replace ${wg_net}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule add from ${vm_net}.0/24 table clientvps 2>/dev/null || true
+PostDown = ip rule del from ${vm_net}.0/24 table clientvps 2>/dev/null || true
+
+[Peer]
+PublicKey = ${ovh_pub}
+Endpoint = ${ovh_pub_ip}:${wg_port}
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25
+SPAWG
+chmod 600 /etc/wireguard/wg0.conf
+if ! grep -q "iface vmbr1" /etc/network/interfaces; then
+cat <<'NET' >> /etc/network/interfaces
+
+auto vmbr1
+iface vmbr1 inet static
+    address ${vm_net}.1/24
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+NET
+ifreload -a || systemctl restart networking || true
+fi
+systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
+systemctl restart wg-quick@wg0
+pveum user add dashboard@pve 2>/dev/null || true
+pveum role add CloudControl -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Monitor VM.PowerMgmt Datastore.AllocateSpace Datastore.Audit SDN.Use" 2>/dev/null || true
+pveum aclmod / -user dashboard@pve -role CloudControl
+echo "=== Creating fresh Proxmox API token (save this Token ID & Secret!) ==="
+pveum user token add dashboard@pve webapp-\$(date +%s) --privsep 0
+wg show
+EOF_PVE
+      chmod +x /root/proxmox-node-bootstrap.sh
+      ensure_env_key "PROXMOX_BRIDGE" "vmbr1"
+      ensure_env_key "PROXMOX_GATEWAY" "${vm_net}.1"
+      env_changed=1
+      log_fix "OVH WireGuard Hub active on ${wg_net}.1:${wg_port}; generated /root/proxmox-node-bootstrap.sh"
+      echo ""
+      echo -e "  ${C_YELLOW}${C_BOLD}>>> COPY & PASTE THIS ENTIRE COMMAND SCRIPT INTO YOUR PROXMOX (PVE) SHELL <<<${C_RESET}"
+      echo "  ------------------------------------------------------------------------------"
+      cat /root/proxmox-node-bootstrap.sh
+      echo "  ------------------------------------------------------------------------------"
+    fi
+  fi
+
+  # Prompt for Proxmox API credentials if unreachable or in wizard mode
+  if [ "${pve_http}" != "200" ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+    local _pve_prompt="  Enter or update Proxmox API credentials in .env? [Y/n]: "
+    [ "${pve_http}" = "200" ] && _pve_prompt="  Proxmox API is already reachable on ${pve_node}. Update Proxmox API credentials anyway? [y/N]: "
+    read -r -p "${_pve_prompt}" _ans_pve
+    if { [ "${pve_http}" != "200" ] && [[ "${_ans_pve:-Y}" =~ ^[Yy]$ ]]; } || { [ "${pve_http}" = "200" ] && [[ "${_ans_pve:-N}" =~ ^[Yy]$ ]]; }; then
+      local in_url in_node in_tid in_tsec
+      read -r -p "  PROXMOX_API_URL [${pve_url:-https://10.99.0.2:8006}]: " in_url
+      in_url="${in_url:-${pve_url:-https://10.99.0.2:8006}}"
+      read -r -p "  PROXMOX_NODE [${pve_node:-spa}]: " in_node
+      in_node="${in_node:-${pve_node:-spa}}"
+      read -r -p "  PROXMOX_TOKEN_ID [${pve_tid:-dashboard@pve!webapp}]: " in_tid
+      in_tid="${in_tid:-${pve_tid:-dashboard@pve!webapp}}"
+      read -r -p "  PROXMOX_TOKEN_SECRET [keep existing]: " in_tsec
+      in_tsec="${in_tsec:-${pve_tsec}}"
+      ensure_env_key "PROXMOX_API_URL" "${in_url}"
+      ensure_env_key "PROXMOX_NODE" "${in_node}"
+      ensure_env_key "PROXMOX_TOKEN_ID" "${in_tid}"
+      [ -n "${in_tsec}" ] && ensure_env_key "PROXMOX_TOKEN_SECRET" "${in_tsec}"
+      ensure_env_key "PROXMOX_TLS_INSECURE" "true"
+      env_changed=1
+      pve_url="${in_url}"; pve_node="${in_node}"; pve_tid="${in_tid}"; pve_tsec="${in_tsec}"
+      pve_http="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Authorization: PVEAPIToken=${pve_tid}=${pve_tsec}" "${pve_url%/}/api2/json/nodes/${pve_node}/qemu" 2>/dev/null || true)"
+      if [ "${pve_http}" = "200" ]; then
+        log_ok "Verified live Proxmox VE API connection to ${pve_node}!"
+      else
+        log_warn "Proxmox API still returned HTTP ${pve_http:-000}. Make sure the PVE script above has been run on Proxmox!"
+      fi
+    fi
+  fi
+
+  # Interactive IP Pool Addition (binds NAT + registers in Postgres + triggers awaiting_ip VMs!)
+  if [ "${ip_pool_free}" -eq 0 ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+    echo ""
+    local _ip_prompt="  OVH IP Pool has ${ip_pool_free} free IP(s). Add OVH Public IPv4 -> Tunnel Private IP mappings now? [Y/n]: "
+    [ "${ip_pool_free}" -gt 0 ] && _ip_prompt="  Add another OVH Public IPv4 -> Tunnel Private IP mapping? [y/N]: "
+    read -r -p "${_ip_prompt}" _ans_ip
+    if { [ "${ip_pool_free}" -eq 0 ] && [[ "${_ans_ip:-Y}" =~ ^[Yy]$ ]]; } || { [ "${ip_pool_free}" -gt 0 ] && [[ "${_ans_ip:-N}" =~ ^[Yy]$ ]]; }; then
+      local idx_octet=20
+      while true; do
+        read -r -p "  OVH Public Failover IPv4 (blank to finish): " in_pub
+        [ -z "${in_pub}" ] && break
+        read -r -p "  Tunnel Private IPv4 on vmbr1 [10.10.10.${idx_octet}]: " in_priv
+        in_priv="${in_priv:-10.10.10.${idx_octet}}"
+        read -r -p "  Region [sg-sin]: " in_reg
+        in_reg="${in_reg:-sg-sin}"
+        if [ -f "${INSTALL_DIR}/scripts/ovh-tunnel-ip.sh" ]; then
+          bash "${INSTALL_DIR}/scripts/ovh-tunnel-ip.sh" add "${in_pub}" "${in_priv}" "" "" "${in_reg}" || true
+        fi
+        idx_octet=$((idx_octet + 1))
+      done
+    fi
+  fi
+
+  if [ "${pve_http}" = "200" ] && [ "${pve_tpl_count:-0}" -eq 0 ]; then
+    echo ""
+    echo -e "  ${C_YELLOW}${C_BOLD}[!] Proxmox reported 0 Cloud-Init templates on ${pve_node}. Run this on PVE Shell to build Ubuntu 24.04 (9017):${C_RESET}"
+    echo "  wget -qO /tmp/ubuntu24.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img && qm create 9017 --name ubuntu-24-04 --memory 2048 --cores 2 --net0 virtio,bridge=vmbr1 && qm importdisk 9017 /tmp/ubuntu24.img local-lvm && qm set 9017 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9017-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1 && qm template 9017 && rm -f /tmp/ubuntu24.img"
+  fi
+
+  if [ "${env_changed}" -eq 1 ] && [ "${HAS_DOCKER:-false}" = "true" ] && [ -n "${APP_CTR:-}" ]; then
+    log_fix "Restarting ${APP_CTR} so updated Proxmox / OVH environment keys take effect"
+    docker restart "${APP_CTR}" >/dev/null 2>&1 || true
+  fi
 }
 
 clear 2>/dev/null || true
@@ -2440,6 +2742,11 @@ else
 fi
 log_scan "Active stack blueprint: ${STACK_MODE} ($(basename "${COMPOSE_FILE}"))"
 
+if [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+  run_master_proxmox_ovh_doctor
+  exit 0
+fi
+
 if [ "${HAS_DOCKER}" = "true" ]; then
   # Stop & disable conflicting host daemons that fight over ports 5432, 80, 443, 3000
   # Keep host nginx alive (shifted onto PTERO_PORT=8090) if Pterodactyl is installed
@@ -3898,6 +4205,11 @@ if [ "${#_smoke_failures[@]}" -gt 0 ]; then
 else
   log_ok "Auth (/api/auth/master-sso), Wallet (/api/pay/wallet), Admin Coins (/api/admin/coins), /login & UI bundle verified"
 fi
+
+# ==============================================================================
+# STAGE 11.6: Master Proxmox VE, OVH WireGuard & IP-Pool Self-Heal / PVE Script
+# ==============================================================================
+run_master_proxmox_ovh_doctor
 
 # ==============================================================================
 # STAGE 12/12: Multi-Layer Health Probe & Cyber Status Matrix
