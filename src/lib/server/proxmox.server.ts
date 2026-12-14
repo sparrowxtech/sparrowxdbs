@@ -7,6 +7,7 @@ import type { TLSSocket } from "node:tls";
 import { INFRA_PLANS, parsePlanHardwareSpecs } from "@/lib/infra-plans";
 import {
   allocateOvhTunnelIp,
+  getOvhIpPoolSummary,
   listOvhTunnelIps,
   releaseOvhTunnelIp,
 } from "./ovh-ip-pool.server";
@@ -33,6 +34,7 @@ export interface ManagedInfraServer {
   region: string;
   os: string;
   osId?: string | undefined;
+  sshPublicKey?: string | undefined;
   status: ManagedServerStatus;
   ipv4: string;
   tunnelPrivateIp?: string | undefined;
@@ -82,6 +84,7 @@ export interface ProxmoxConfigStatus {
 
 const serverStore = new Map<string, ManagedInfraServer>();
 const redeemedOrderIds = new Set<string>();
+const provisioningInFlight = new Set<string>();
 let serverStoreLoadedFromDisk = false;
 
 function getServerRegistryPath(): string {
@@ -148,6 +151,7 @@ export function isInfraOrderProvisioned(orderId: string): boolean {
 export function clearInfraServerStoreForTests(): void {
   serverStore.clear();
   redeemedOrderIds.clear();
+  provisioningInFlight.clear();
   serverStoreLoadedFromDisk = true;
 }
 
@@ -878,6 +882,8 @@ async function runAutomatedProxmoxDeployment(
 ): Promise<ManagedInfraServer> {
   const cfg = getProxmoxConfigStatus();
   if (!cfg.configured) return server;
+  if (provisioningInFlight.has(server.id)) return server;
+  provisioningInFlight.add(server.id);
 
   const node = cfg.node || server.node || "spa";
   const storagePool = (process.env.PROXMOX_STORAGE || process.env.PVE_STORAGE || "local-lvm").trim();
@@ -1034,7 +1040,65 @@ async function runAutomatedProxmoxDeployment(
       .catch(() => {});
 
     return server;
+  } finally {
+    provisioningInFlight.delete(server.id);
   }
+}
+
+/**
+ * Automatically resumes any VPS orders waiting in `awaiting_ip` state
+ * as soon as free OVH Public IPv4 <-> Tunnel IP pairs become available.
+ */
+export async function drainAwaitingIpServers(options?: {
+  awaitCompletion?: boolean;
+}): Promise<{
+  queuedCount: number;
+  triggeredIds: string[];
+  completed: ManagedInfraServer[];
+}> {
+  hydrateServerStoreFromDisk();
+  if (!getProxmoxConfigStatus().configured) {
+    return { queuedCount: 0, triggeredIds: [], completed: [] };
+  }
+
+  const summary = await getOvhIpPoolSummary();
+  const queued = Array.from(serverStore.values()).filter(
+    (s) => s.provisioningState === "awaiting_ip" && !provisioningInFlight.has(s.id),
+  );
+  if (queued.length === 0 || summary.free <= 0) {
+    return { queuedCount: queued.length, triggeredIds: [], completed: [] };
+  }
+
+  const toRun = queued.slice(0, summary.free);
+  const triggeredIds = toRun.map((s) => s.id);
+  const jobs = toRun.map((srv) => {
+    const resumeInput: ProvisionServerInput = {
+      orderId: srv.id.replace(/^srv-/i, "").toUpperCase() || srv.id,
+      ...(srv.ownerEmail ? { ownerEmail: srv.ownerEmail } : {}),
+      planId: srv.planId,
+      planName: srv.planName,
+      category: srv.category,
+      hostname: srv.hostname,
+      region: srv.region,
+      os: srv.os,
+      ...(srv.osId ? { osId: srv.osId } : {}),
+      ...(srv.sshPublicKey ? { sshPublicKey: srv.sshPublicKey } : {}),
+      monthlyPriceInr: srv.monthlyPriceInr,
+      cpuCores: srv.cpuCores,
+      ramTotalGb: srv.ramTotalGb,
+      diskTotalGb: srv.diskTotalGb,
+      bandwidthQuotaTb: srv.bandwidthQuotaTb,
+    };
+    return runAutomatedProxmoxDeployment(srv, resumeInput);
+  });
+
+  if (options?.awaitCompletion) {
+    const completed = await Promise.all(jobs);
+    return { queuedCount: queued.length, triggeredIds, completed };
+  }
+
+  void Promise.allSettled(jobs);
+  return { queuedCount: queued.length, triggeredIds, completed: [] };
 }
 
 export function provisionServerFromPaidOrder(input: ProvisionServerInput): ManagedInfraServer {
@@ -1076,6 +1140,7 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
     region: input.region,
     os: input.os,
     ...(input.osId ? { osId: input.osId } : {}),
+    ...(input.sshPublicKey?.trim() ? { sshPublicKey: input.sshPublicKey.trim() } : {}),
     status: proxmoxLive ? "provisioning" : "running",
     ipv4: proxmoxLive ? "Allocating OVH IP..." : `103.189.45.${120 + (serverStore.size % 120)}`,
     extraIpv4s: [],

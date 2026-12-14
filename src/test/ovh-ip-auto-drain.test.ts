@@ -1,0 +1,210 @@
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  addOvhTunnelIp,
+  getOvhIpPoolSummary,
+  resetOvhIpPoolForTests,
+} from "@/lib/server/ovh-ip-pool.server";
+import {
+  clearInfraServerStoreForTests,
+  drainAwaitingIpServers,
+  getManagedInfraServerById,
+  provisionServerFromPaidOrder,
+} from "@/lib/server/proxmox.server";
+
+describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
+  const prevEnv = { ...process.env };
+  let tempDir = "";
+  let mockServer: http.Server | null = null;
+  let mockPort = 0;
+
+  async function startMockProxmoxServer(): Promise<number> {
+    return await new Promise((resolve) => {
+      const server = http.createServer((req, res) => {
+        const url = req.url || "/";
+        const method = (req.method || "GET").toUpperCase();
+        req.on("data", () => {});
+        req.on("end", () => {
+          res.setHeader("Content-Type", "application/json");
+          if (url.includes("/cluster/nextid")) {
+            res.end(JSON.stringify({ data: "405" }));
+            return;
+          }
+          if (
+            url.includes("/qemu") &&
+            method === "GET" &&
+            !url.includes("/config") &&
+            !url.includes("/status")
+          ) {
+            res.end(
+              JSON.stringify({
+                data: [{ vmid: 9017, name: "ubuntu-24-04", template: 1, status: "stopped" }],
+              }),
+            );
+            return;
+          }
+          if (url.includes("/clone")) {
+            res.end(
+              JSON.stringify({ data: "UPID:spa:0001:0002:0003:qmclone:405:root@pam:" }),
+            );
+            return;
+          }
+          if (url.includes("/tasks/") && url.includes("/status")) {
+            res.end(JSON.stringify({ data: { status: "stopped", exitstatus: "OK" } }));
+            return;
+          }
+          if (url.includes("/config") && method === "GET") {
+            res.end(
+              JSON.stringify({
+                data: { scsi0: "local-lvm:vm-405-disk-0,size=10G", ide2: "local-lvm:cloudinit" },
+              }),
+            );
+            return;
+          }
+          res.end(JSON.stringify({ data: null }));
+        });
+      });
+      server.listen(0, "127.0.0.1", () => {
+        const addr = server.address();
+        const port = typeof addr === "object" && addr ? addr.port : 0;
+        mockServer = server;
+        resolve(port);
+      });
+    });
+  }
+
+  async function waitForProvisioningState(serverId: string, expected: string): Promise<void> {
+    const start = Date.now();
+    while (Date.now() - start < 5000) {
+      const srv = await getManagedInfraServerById(serverId);
+      if (srv?.provisioningState === expected) return;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  }
+
+  beforeEach(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sparrowx-ovh-ip-drain-"));
+    mockPort = await startMockProxmoxServer();
+    process.env.SPARROWX_DATA_DIR = tempDir;
+    process.env.PROXMOX_API_URL = `http://127.0.0.1:${mockPort}`;
+    process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+    process.env.PROXMOX_TOKEN_SECRET = "test-secret";
+    process.env.PROXMOX_NODE = "spa";
+    process.env.SPARROWX_ADMIN_API_KEY = "spx_test_admin_key_123456";
+    resetOvhIpPoolForTests();
+    clearInfraServerStoreForTests();
+  });
+
+  afterEach(async () => {
+    resetOvhIpPoolForTests();
+    clearInfraServerStoreForTests();
+    if (mockServer) {
+      await new Promise<void>((resolve) => mockServer!.close(() => resolve()));
+      mockServer = null;
+    }
+    process.env = { ...prevEnv };
+    if (tempDir) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      tempDir = "";
+    }
+  });
+
+  it("queues orders in awaiting_ip when pool is empty, then auto-deploys once an IP pair is added", async () => {
+    const initial = provisionServerFromPaidOrder({
+      orderId: "ORD-TEST-405",
+      ownerEmail: "client@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "xeon-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+      cpuCores: 2,
+      ramTotalGb: 4,
+      diskTotalGb: 40,
+      bandwidthQuotaTb: 1,
+    });
+
+    expect(initial.id).toBe("srv-ord-test-405");
+    await waitForProvisioningState("srv-ord-test-405", "awaiting_ip");
+
+    const emptyPool = await getOvhIpPoolSummary();
+    expect(emptyPool.total).toBe(0);
+
+    const addRes = await addOvhTunnelIp({
+      publicIpv4: "51.79.220.45",
+      tunnelPrivateIp: "10.10.10.45",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+    expect(addRes.ok).toBe(true);
+
+    const drain = await drainAwaitingIpServers({ awaitCompletion: true });
+    expect(drain.queuedCount).toBe(1);
+    expect(drain.triggeredIds).toEqual(["srv-ord-test-405"]);
+    expect(drain.completed[0]?.provisioningState).toBe("ready");
+    expect(drain.completed[0]?.status).toBe("running");
+    expect(drain.completed[0]?.ipv4).toBe("51.79.220.45");
+    expect(drain.completed[0]?.tunnelPrivateIp).toBe("10.10.10.45");
+
+    const afterPool = await getOvhIpPoolSummary();
+    expect(afterPool.free).toBe(0);
+    expect(afterPool.assigned).toBe(1);
+  });
+
+  it("POST /api/infra/ip-pool triggers autoDeployTriggered when adding a free OVH IP pair", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-API-406",
+      ownerEmail: "apiuser@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "api-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+
+    await waitForProvisioningState("srv-ord-api-406", "awaiting_ip");
+
+    const { Route } = await import("@/routes/api/infra/ip-pool");
+    const postHandler = (Route.options.server as any)?.handlers?.POST;
+
+    const res = await postHandler({
+      request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sparrowx-admin-key": "spx_test_admin_key_123456",
+        },
+        body: JSON.stringify({
+          publicIpv4: "51.79.220.99",
+          tunnelPrivateIp: "10.10.10.99",
+          region: "sg-sin",
+        }),
+      }),
+    });
+
+    expect(res.status).toBe(201);
+    const json = (await res.json()) as {
+      ok: boolean;
+      autoDeployTriggered?: number;
+      triggeredServerIds?: string[];
+    };
+    expect(json.ok).toBe(true);
+    expect(json.autoDeployTriggered).toBe(1);
+    expect(json.triggeredServerIds).toContain("srv-ord-api-406");
+
+    await waitForProvisioningState("srv-ord-api-406", "ready");
+    const readySrv = await getManagedInfraServerById("srv-ord-api-406");
+    expect(readySrv?.ipv4).toBe("51.79.220.99");
+    expect(readySrv?.status).toBe("running");
+  });
+});
