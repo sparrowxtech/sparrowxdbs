@@ -393,6 +393,10 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(ovhSetup).toContain("DNAT --to-destination");
     expect(ovhSetup).toContain("MASQUERADE");
     expect(ovhSetup).toContain("/root/pve-wireguard-setup.sh");
+    expect(ovhSetup).toContain("PARSED_TOKEN_ID");
+    expect(ovhSetup).toContain("PARSED_TOKEN_SECRET");
+    expect(ovhSetup).toContain("PARSED_TLS_FP");
+    expect(ovhSetup).toContain("--force-recreate sparrowx");
 
     const pveSetup = read("scripts/pve-wireguard-setup.sh");
     expect(pveSetup).toContain("PersistentKeepalive = 25");

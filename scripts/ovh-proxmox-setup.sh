@@ -397,3 +397,138 @@ SPX_PVE_EOF
 )
 EOF_CMD
 echo "--------------------------------------------------------------------------------"
+
+if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
+  echo ""
+  echo -e "${C_CYAN}${C_BOLD}>>> STEP 2: PASTE THE PROXMOX OUTPUT BLOCK BELOW TO AUTO-CONFIGURE OVH <<<${C_RESET}"
+  echo "  1) Copy & run the command block above in your Proxmox (PVE) shell."
+  echo "  2) Paste the 'SparrowX Proxmox VE WireGuard & Internet Access Ready' output here."
+  echo "  3) Auto-finishes right after the closing '========' line (or type DONE / Ctrl+D, or SKIP to finish without configuring)."
+  echo ""
+
+  PARSED_NODE=""
+  PARSED_PVE_PUBKEY=""
+  PARSED_API_URL=""
+  PARSED_TLS_FP=""
+  PARSED_TOKEN_ID=""
+  PARSED_TOKEN_SECRET=""
+  _seen_token_field="false"
+  _skip_paste="false"
+
+  while IFS= read -r _raw_line || [ -n "${_raw_line:-}" ]; do
+    _line="${_raw_line%$'\r'}"
+    _trim="$(printf '%s' "${_line}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+
+    case "${_trim}" in
+      SKIP|skip)
+        _skip_paste="true"
+        break
+        ;;
+      DONE|done|END|end)
+        break
+        ;;
+    esac
+
+    if [[ "${_trim}" =~ ^=+$ ]] && [ "${_seen_token_field}" = "true" ]; then
+      break
+    fi
+
+    if [[ "${_line}" == *:* ]]; then
+      _k="$(printf '%s' "${_line%%:*}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+      _v="$(printf '%s' "${_line#*:}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+      case "${_k}" in
+        "Proxmox Node Name")
+          [ -n "${_v}" ] && PARSED_NODE="${_v}"
+          ;;
+        "Proxmox WG Public Key")
+          [ -n "${_v}" ] && PARSED_PVE_PUBKEY="${_v}"
+          ;;
+        "Tunnel API (for OVH)")
+          [ -n "${_v}" ] && PARSED_API_URL="${_v}"
+          ;;
+        "PROXMOX_TLS_FINGERPRINT")
+          if [ -n "${_v}" ] && [ "${_v}" != "unavailable" ]; then
+            PARSED_TLS_FP="${_v}"
+          fi
+          ;;
+        "PROXMOX_TOKEN_ID")
+          if [ -n "${_v}" ]; then
+            PARSED_TOKEN_ID="${_v}"
+            _seen_token_field="true"
+          fi
+          ;;
+        "PROXMOX_TOKEN_SECRET")
+          if [ -n "${_v}" ] && [[ "${_v}" != \(* ]]; then
+            PARSED_TOKEN_SECRET="${_v}"
+          fi
+          _seen_token_field="true"
+          ;;
+      esac
+    fi
+  done
+
+  if [ "${_skip_paste}" = "true" ]; then
+    spx_warn "Skipped Proxmox output paste. Run 'sudo ./fix.sh --proxmox-wizard' later to finish linking credentials."
+    exit 0
+  fi
+
+  if [ -n "${PARSED_NODE}" ] || [ -n "${PARSED_TOKEN_ID}" ] || [ -n "${PARSED_TOKEN_SECRET}" ] || [ -n "${PARSED_TLS_FP}" ] || [ -n "${PARSED_API_URL}" ] || [ -n "${PARSED_PVE_PUBKEY}" ]; then
+    echo ""
+    spx_info "Parsed Proxmox configuration — applying automatically..."
+
+    if [ -n "${PARSED_PVE_PUBKEY}" ] && [ "${PARSED_PVE_PUBKEY}" != "${SPA_PUB}" ]; then
+      sed -i "s|^PublicKey = .*|PublicKey = ${PARSED_PVE_PUBKEY}|" /etc/wireguard/wg0.conf
+      systemctl restart wg-quick@wg0 >/dev/null 2>&1 || true
+      spx_ok "Updated wg0 peer PublicKey to match Proxmox (${PARSED_PVE_PUBKEY})"
+    fi
+
+    FINAL_API_URL="${PARSED_API_URL:-https://${WG_NET}.2:8006}"
+    FINAL_NODE="${PARSED_NODE:-${PROXMOX_NODE:-spa}}"
+
+    for envf in "${INSTALL_DIR}/.env" "/etc/sparrowx/app.env"; do
+      if [ -f "${envf}" ]; then
+        upsert_env_key "${envf}" "PROXMOX_API_URL" "${FINAL_API_URL}"
+        upsert_env_key "${envf}" "PROXMOX_NODE" "${FINAL_NODE}"
+        [ -n "${PARSED_TOKEN_ID}" ] && upsert_env_key "${envf}" "PROXMOX_TOKEN_ID" "${PARSED_TOKEN_ID}"
+        [ -n "${PARSED_TOKEN_SECRET}" ] && upsert_env_key "${envf}" "PROXMOX_TOKEN_SECRET" "${PARSED_TOKEN_SECRET}"
+        if [ -n "${PARSED_TLS_FP}" ]; then
+          upsert_env_key "${envf}" "PROXMOX_TLS_FINGERPRINT" "${PARSED_TLS_FP}"
+          upsert_env_key "${envf}" "PROXMOX_TLS_INSECURE" "false"
+        else
+          upsert_env_key "${envf}" "PROXMOX_TLS_INSECURE" "true"
+        fi
+        upsert_env_key "${envf}" "PROXMOX_BRIDGE" "vmbr1"
+        upsert_env_key "${envf}" "PROXMOX_GATEWAY" "${VM_NET}.1"
+        spx_ok "Updated Proxmox credentials in ${envf}"
+      fi
+    done
+
+    COMPOSE_FILE="${INSTALL_DIR}/docker-compose.ovh.yml"
+    if [ ! -f "${COMPOSE_FILE}" ] && [ -f "${INSTALL_DIR}/docker-compose.yml" ]; then
+      COMPOSE_FILE="${INSTALL_DIR}/docker-compose.yml"
+    fi
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && [ -f "${COMPOSE_FILE}" ]; then
+      spx_info "Recreating sparrowx-app container so new Proxmox credentials take effect..."
+      docker compose -f "${COMPOSE_FILE}" up -d --no-deps --no-build --force-recreate sparrowx >/dev/null 2>&1 || \
+        docker restart sparrowx-app >/dev/null 2>&1 || true
+      spx_ok "sparrowx-app container refreshed"
+    fi
+
+    echo ""
+    spx_info "Verifying WireGuard tunnel & live Proxmox VE API..."
+    wg show wg0 || true
+
+    if [ -n "${PARSED_TOKEN_ID}" ] && [ -n "${PARSED_TOKEN_SECRET}" ]; then
+      _pve_code="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 8 \
+        -H "Authorization: PVEAPIToken=${PARSED_TOKEN_ID}=${PARSED_TOKEN_SECRET}" \
+        "${FINAL_API_URL%/}/api2/json/nodes/${FINAL_NODE}/status" 2>/dev/null || echo "000")"
+      if [ "${_pve_code}" = "200" ]; then
+        spx_ok "Live Proxmox API verified (HTTP 200 at ${FINAL_API_URL%/}/api2/json/nodes/${FINAL_NODE}/status)!"
+      else
+        spx_warn "Proxmox API check returned HTTP ${_pve_code} — verify Proxmox wg0 is up ('wg show' on PVE) and UDP ${WG_PORT} is open."
+      fi
+    fi
+  else
+    spx_warn "No Proxmox output fields detected. Run 'sudo ./fix.sh --proxmox-wizard' when ready."
+  fi
+fi
