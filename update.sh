@@ -3040,6 +3040,7 @@ if command -v docker >/dev/null 2>&1; then
   fi
   if docker info >/dev/null 2>&1; then
     HAS_DOCKER="true"
+    declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
   fi
 fi
 
@@ -3151,6 +3152,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
         log_warn "Compose recreate hit stale container conflict — clearing stale containers & retrying without rebuilding"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker rm -f sparrowx-app sparrowx-phpmyadmin sparrowx-smtp sparrowx-traefik sparrowx-nginx >/dev/null 2>&1 || true
+        declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
         if ! run_live_step "Retrying Docker container fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
           BUILD_FAILED="true"
         fi
@@ -3184,6 +3186,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker rm -f sparrowx-postgres sparrowx-postgrest sparrowx-app sparrowx-smtp sparrowx-phpmyadmin sparrowx-traefik sparrowx-nginx sparrowx_postgres sparrowx_postgrest sparrowx_studio sparrowx_edge_proxy >/dev/null 2>&1 || true
         docker network prune -f >/dev/null 2>&1 || true
+        declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
         free_docker_port_conflicts "${PG_HOST_PORT}" "sparrowx-postgres"
         command -v fuser >/dev/null 2>&1 && fuser -k 5432/tcp >/dev/null 2>&1 || true
         if is_port_busy "${PG_HOST_PORT}" || [ "${PG_HOST_PORT}" = "5432" ]; then
@@ -3500,6 +3503,14 @@ if [ -n "${_UPD_PVE_URL}" ] && [ -n "${_UPD_PVE_TID}" ] && [ -n "${_UPD_PVE_TSEC
 fi
 [ "${_UPD_PVE_HTTP}" != "200" ] && _FLOW_NEEDS_PVE_WIZARD="true"
 
+_UPD_WG_HS="0"
+if command -v wg >/dev/null 2>&1 && systemctl is-active --quiet wg-quick@wg0 2>/dev/null; then
+  _UPD_WG_HS="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{if($2>0) c++} END{print c+0}' || echo "0")"
+else
+  [ -n "${_UPD_PVE_URL}" ] && _FLOW_NEEDS_PVE_WIZARD="true"
+fi
+[ "${_UPD_WG_HS:-0}" -eq 0 ] 2>/dev/null && [ -n "${_UPD_PVE_URL}" ] && _FLOW_NEEDS_PVE_WIZARD="true"
+
 _UPD_IP_POOL_FREE="0"
 if [ "${HAS_DOCKER:-false}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
   _UPD_IP_POOL_FREE="$(docker exec -i sparrowx-postgres psql -U "${POSTGRES_USER:-sparrowx}" -d "${POSTGRES_DB:-sparrowx_db}" -Atc \
@@ -3515,10 +3526,10 @@ if [ "${_FLOW_NEEDS_CORE_FIX}" = "true" ] && [ -f "${INSTALL_DIR}/fix.sh" ]; the
     bash "${INSTALL_DIR}/fix.sh" --auto || true
   fi
 elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ] && [ -t 0 ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
-  log_warn "Core stack is healthy, but Proxmox API (HTTP ${_UPD_PVE_HTTP}) or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) needs attention — launching Proxmox/OVH Wizard..."
+  log_warn "Core stack is healthy, but Proxmox API (HTTP ${_UPD_PVE_HTTP}), WireGuard (handshakes=${_UPD_WG_HS:-0}), or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) needs attention — launching Proxmox/OVH Wizard..."
   bash "${INSTALL_DIR}/fix.sh" --proxmox-wizard || true
 elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ]; then
-  log_warn "Non-interactive run: Proxmox API (HTTP ${_UPD_PVE_HTTP}) or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) unconfigured. Run: sparrowx-fix --proxmox-wizard"
+  log_warn "Non-interactive run: Proxmox API (HTTP ${_UPD_PVE_HTTP}), WireGuard (handshakes=${_UPD_WG_HS:-0}), or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) unconfigured. Run: sparrowx-fix --proxmox-wizard (or bash ${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh)"
 else
   log_ok "Full-Flow Verification Passed: Subdomains + Backend + Proxmox (${_UPD_PVE_NODE}) + OVH IP Pool (${_UPD_IP_POOL_FREE} free)"
 fi

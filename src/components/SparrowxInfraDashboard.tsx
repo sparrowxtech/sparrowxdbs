@@ -406,10 +406,27 @@ export function SparrowxInfraDashboard() {
 
           <div className="flex items-center gap-2.5">
             {isAdmin && proxmox?.configured && (
-              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-                <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                <span>Admin Node Live ({proxmox.node})</span>
-              </span>
+              <button
+                type="button"
+                onClick={() => setSection("proxmox")}
+                className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  proxmox.nodeOnline
+                    ? "border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 hover:bg-emerald-500/15"
+                    : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    proxmox.nodeOnline ? "bg-emerald-400" : "bg-amber-400"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {proxmox.nodeOnline
+                    ? `Admin Node Live (${proxmox.node})`
+                    : `Admin Node Unreachable (${proxmox.node})`}
+                </span>
+              </button>
             )}
 
             <SparrowxWalletPill compact hideUid customerEmail={ssoUser?.email || ""} />

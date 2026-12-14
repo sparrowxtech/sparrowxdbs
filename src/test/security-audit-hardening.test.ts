@@ -358,4 +358,48 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
       expect(content).not.toContain("sparrowx_netsec_jwt_secret_2026_32c");
     }
   });
+
+  it("self-heals missing Docker iptables chains (DOCKER / DOCKER-FORWARD) across fix, update, and setup scripts", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+    const opsLib = read("deploy/sparrowx-ops-lib.sh");
+    expect(opsLib).toContain("ensure_docker_iptables_healthy()");
+    expect(opsLib).toContain("DOCKER-FORWARD");
+    expect(opsLib).toContain("iptables -w -t filter -nL DOCKER");
+    expect(opsLib).toContain("systemctl restart docker");
+
+    const fixCopies = ["fix.sh", "deploy/doctor-fix.sh", "public/fix.sh", "ovh/fix.sh"];
+    const updateCopies = ["update.sh", "public/update.sh", "ovh/update.sh"];
+    const setupCopies = ["setup.sh", "public/setup.sh"];
+
+    for (const file of [...fixCopies, ...updateCopies, ...setupCopies]) {
+      expect(read(file)).toContain("ensure_docker_iptables_healthy");
+    }
+
+    for (const group of [fixCopies, updateCopies, setupCopies]) {
+      const canonical = read(group[0]);
+      for (const mirror of group.slice(1)) {
+        expect(read(mirror)).toBe(canonical);
+      }
+    }
+  });
+
+  it("includes standalone OVH & Proxmox PVE WireGuard internet-access scripts wired into fix.sh and update.sh", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+    const ovhSetup = read("scripts/ovh-proxmox-setup.sh");
+    expect(ovhSetup).toContain("ensure_docker_iptables_healthy");
+    expect(ovhSetup).toContain("DNAT --to-destination");
+    expect(ovhSetup).toContain("MASQUERADE");
+    expect(ovhSetup).toContain("/root/pve-wireguard-setup.sh");
+
+    const pveSetup = read("scripts/pve-wireguard-setup.sh");
+    expect(pveSetup).toContain("PersistentKeepalive = 25");
+    expect(pveSetup).toContain("vmbr1");
+    expect(pveSetup).toContain("pveum user token add");
+
+    expect(read("fix.sh")).toContain("scripts/ovh-proxmox-setup.sh");
+    expect(read("update.sh")).toContain("scripts/ovh-proxmox-setup.sh");
+  });
 });

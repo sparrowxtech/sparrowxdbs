@@ -868,3 +868,73 @@ print_sparrowx_full_summary() {
   fi
   rm -f "${tmp_plain}" 2>/dev/null || true
 }
+
+# Self-heal Docker iptables chains (DOCKER / DOCKER-FORWARD) if wiped by UFW/nftables reload or OS updates
+ensure_docker_iptables_healthy() {
+  local force_heal="${1:-}"
+  command -v docker >/dev/null 2>&1 || return 0
+  command -v iptables >/dev/null 2>&1 || return 0
+  docker info >/dev/null 2>&1 || return 0
+
+  if [ -f /etc/docker/daemon.json ] && grep -Eq '"iptables"[[:space:]]*:[[:space:]]*false' /etc/docker/daemon.json 2>/dev/null; then
+    return 0
+  fi
+
+  local needs_heal="no"
+  local docker_ver="" docker_major="0"
+  docker_ver="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+  docker_major="${docker_ver%%.*}"
+  case "${docker_major}" in
+    ''|*[!0-9]*) docker_major=0 ;;
+  esac
+
+  if [ "${force_heal}" = "--force" ]; then
+    needs_heal="yes"
+  elif ! iptables -w -t filter -nL DOCKER >/dev/null 2>&1 || ! iptables -w -t nat -nL DOCKER >/dev/null 2>&1; then
+    needs_heal="yes"
+  elif [ "${docker_major}" -ge 28 ] && ! iptables -w -t filter -nL DOCKER-FORWARD >/dev/null 2>&1; then
+    needs_heal="yes"
+  elif command -v journalctl >/dev/null 2>&1 && journalctl -u docker --since "2 minutes ago" 2>/dev/null | grep -qE "No chain/target/match by that name|DOCKER-FORWARD|Failed to Setup IP tables"; then
+    needs_heal="yes"
+  fi
+
+  [ "${needs_heal}" = "yes" ] || return 0
+
+  if declare -F log_fix >/dev/null 2>&1; then
+    log_fix "Docker iptables chains (DOCKER / DOCKER-FORWARD) missing — restarting docker daemon to restore bridge networking"
+  elif declare -F log_warn >/dev/null 2>&1; then
+    log_warn "Docker iptables chains (DOCKER / DOCKER-FORWARD) missing — restarting docker daemon to restore bridge networking"
+  else
+    echo "Docker iptables chains (DOCKER / DOCKER-FORWARD) missing — restarting docker daemon to restore bridge networking"
+  fi
+
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl restart docker >/dev/null 2>&1 || service docker restart >/dev/null 2>&1 || true
+  else
+    service docker restart >/dev/null 2>&1 || true
+  fi
+
+  local _i
+  for _i in $(seq 1 20); do
+    if docker info >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+
+  if iptables -w -t filter -nL DOCKER >/dev/null 2>&1 && { [ "${docker_major}" -lt 28 ] || iptables -w -t filter -nL DOCKER-FORWARD >/dev/null 2>&1; }; then
+    if declare -F log_ok >/dev/null 2>&1; then
+      log_ok "Docker iptables bridge chains restored cleanly"
+    else
+      echo "Docker iptables bridge chains restored cleanly"
+    fi
+    return 0
+  fi
+
+  if declare -F log_warn >/dev/null 2>&1; then
+    log_warn "Docker restarted, but iptables chains still need attention — check 'iptables -t filter -nL DOCKER-FORWARD' & 'journalctl -u docker'"
+  else
+    echo "Docker restarted, but iptables chains still need attention — check 'iptables -t filter -nL DOCKER-FORWARD' & 'journalctl -u docker'"
+  fi
+  return 1
+}

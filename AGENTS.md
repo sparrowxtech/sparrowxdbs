@@ -12,3 +12,4 @@
 <!-- LOVABLE:END -->
 
 - Keep SparrowX's dashboard and in-page navigation in the root route until separate navigation destinations have complete pages, so the starter remains usable without dead-end links.
+- Always use official SparrowX logo assets (`/sparrowx-logo.png` or `/logos/sparrowx-*.png`) for all SparrowX headers, navbars, drawers, and brand marks; never use placeholder triangle SVGs or generic geometric icons in place of the SparrowX logo.

@@ -254,15 +254,27 @@ run_master_proxmox_ovh_doctor() {
   ip_pool_free="${ip_pool_free:-0}"
   ip_pool_total="${ip_pool_total:-0}"
 
+  local pve_host="" pve_self_no_fwd="false"
+  if [ -n "${pve_url}" ]; then
+    pve_host="$(printf '%s' "${pve_url}" | sed -E 's|^https?://||; s|[:/].*$||')"
+    if [ -n "${pve_host}" ] && { ip -4 addr show 2>/dev/null | grep -qE "[[:space:]]${pve_host}/" || [ "${pve_host}" = "${SPARROWX_PUBLIC_IP:-}" ]; }; then
+      if ! iptables -t nat -S PREROUTING 2>/dev/null | grep -qE "dport 8006.*DNAT"; then
+        pve_self_no_fwd="true"
+      fi
+    fi
+  fi
+
   if [ "${wg_active}" = "true" ] && [ "${wg_hs:-0}" -gt 0 ]; then
     log_ok "OVH WireGuard tunnel wg0 active (${wg_hs} live Proxmox peer handshake)"
   elif [ "${wg_active}" = "true" ]; then
-    log_warn "OVH WireGuard wg0 is active but waiting for Proxmox peer handshake (run PVE script on Proxmox shell)"
+    log_warn "OVH WireGuard wg0 is active but waiting for Proxmox peer handshake (run /root/pve-wireguard-setup.sh on Proxmox shell)"
   else
     log_warn "OVH WireGuard tunnel wg0 is not configured yet"
   fi
 
-  if [ "${pve_http}" = "200" ]; then
+  if [ "${pve_self_no_fwd}" = "true" ]; then
+    log_warn "PROXMOX_API_URL (${pve_url}) points to this OVH host without an active WireGuard :8006 forward"
+  elif [ "${pve_http}" = "200" ]; then
     log_ok "Proxmox VE API reachable on ${pve_node} (${pve_url}) · ${pve_tpl_count} template(s) detected"
   elif [ -n "${pve_url}" ]; then
     log_warn "Proxmox VE API returned HTTP ${pve_http} at ${pve_url%/}/api2/json/nodes/${pve_node}/qemu"
@@ -283,18 +295,34 @@ run_master_proxmox_ovh_doctor() {
   fi
 
   if [ "${is_interactive}" != "true" ]; then
-    if [ -f /root/proxmox-node-bootstrap.sh ]; then
+    if [ -f /root/pve-wireguard-setup.sh ]; then
+      log_scan "Proxmox PVE setup script saved at /root/pve-wireguard-setup.sh (run interactive sparrowx-fix --proxmox-wizard or bash ${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh)"
+    elif [ -f /root/proxmox-node-bootstrap.sh ]; then
       log_scan "Proxmox PVE bootstrap script saved at /root/proxmox-node-bootstrap.sh (run interactive sparrowx-fix --proxmox-wizard to print & edit)"
     fi
     return 0
   fi
 
   # Interactive Prompts + PVE Command Script Generator
-  if [ "${wg_active}" != "true" ] || [ "${wg_hs:-0}" -eq 0 ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+  if [ "${wg_active}" != "true" ] || [ "${wg_hs:-0}" -eq 0 ] || [ "${pve_self_no_fwd}" = "true" ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
     echo ""
-    read -r -p "  Configure OVH WireGuard Gateway & generate copy-paste PVE Shell script? [y/N]: " _ans_wg
+    read -r -p "  Configure OVH WireGuard Gateway (+ Internet Proxmox :8006 access) & generate PVE script? [y/N]: " _ans_wg
     if [[ "${_ans_wg}" =~ ^[Yy]$ ]]; then
-      local wan_if def_pub ovh_pub_ip wg_port wg_net vm_net
+      if [ -f "${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh" ]; then
+        bash "${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh" || true
+        if [ -f "${INSTALL_DIR}/.env" ]; then
+          set -a
+          # shellcheck disable=SC1090
+          source <(tr -d '\r' < "${INSTALL_DIR}/.env" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true) || true
+          set +a
+          pve_url="${PROXMOX_API_URL:-${PVE_URL:-${pve_url}}}"
+          pve_tid="${PROXMOX_TOKEN_ID:-${PVE_TOKEN_ID:-${pve_tid}}}"
+          pve_tsec="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-${pve_tsec}}}"
+          pve_node="${PROXMOX_NODE:-${PVE_NODE:-${pve_node}}}"
+        fi
+        env_changed=1
+      else
+        local wan_if def_pub ovh_pub_ip wg_port wg_net vm_net
       wan_if="$(ip route show default 2>/dev/null | awk '/default/{print $5; exit}' || echo "eth0")"
       def_pub="${SPARROWX_PUBLIC_IP:-$(curl -s --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')}"
       read -r -p "  Confirm OVH Primary Public IP [${def_pub}]: " ovh_pub_ip
@@ -437,6 +465,7 @@ EOF_PVE
       echo "  ------------------------------------------------------------------------------"
       cat /root/proxmox-node-bootstrap.sh
       echo "  ------------------------------------------------------------------------------"
+      fi
     fi
   fi
 
@@ -2683,6 +2712,7 @@ if command -v docker >/dev/null 2>&1; then
   fi
   if docker info >/dev/null 2>&1; then
     HAS_DOCKER="true"
+    declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
     # Never prune pterodactyl_nw used by Wings; only clean legacy default compose network if unused
     docker network rm sparrowx_default >/dev/null 2>&1 || true
     log_ok "Docker engine healthy ($(docker version --format '{{.Server.Version}}' 2>/dev/null || echo ready))"
@@ -3698,6 +3728,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     [ -n "${PGB_CTR}" ] && docker rm -f "${PGB_CTR}" >/dev/null 2>&1 || true
     [ -n "${REDIS_CTR}" ] && docker rm -f "${REDIS_CTR}" >/dev/null 2>&1 || true
     docker network rm sparrowx_default >/dev/null 2>&1 || true
+    declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
     # Remove conflicting Traefik proxy container if present so sparrowx-nginx exclusively owns :80/:443
   if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-traefik"; then
     docker rm -f sparrowx-traefik >/dev/null 2>&1 || true
@@ -3989,6 +4020,9 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow from 127.0.0.1 to any port "${NETSEC_PORT:-3006}" proto tcp >/dev/null 2>&1 || true
   ufw allow from 172.16.0.0/12 to any port "${NETSEC_PORT:-3006}" proto tcp >/dev/null 2>&1 || true
   log_ok "UFW rules verified for ports 22, 80, 443, 8080, 8443, 2022 (${HTTP_PORT}, ${HTTPS_PORT}, Docker->Host :${APP_HOST_PORT:-3000}/:${PTERO_PORT:-8090}/:${GAMESEC_PORT:-3005}/:${NETSEC_PORT:-3006})"
+  if [ "${HAS_DOCKER:-false}" = "true" ] && declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
+    ensure_docker_iptables_healthy
+  fi
 fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then

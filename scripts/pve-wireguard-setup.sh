@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# SparrowX Proxmox VE (PVE) WireGuard Client + Bridge + API Token Setup
+# ==============================================================================
+# Run this directly on the Proxmox VE host shell (either generated with pre-filled
+# keys from scripts/ovh-proxmox-setup.sh OR standalone with prompts / flags).
+# Connects Proxmox to the OVH VPS WireGuard Hub so:
+#   1. SparrowX on OVH reaches Proxmox API securely at https://<WG_NET>.2:8006
+#   2. You can access Proxmox Web UI over the Internet at https://<OVH_IP>:8006
+#   3. Client VMs on vmbr1 (<VM_NET>.0/24) route 1:1 NAT traffic via OVH wg0
+# ==============================================================================
+set -Eeuo pipefail
+
+NON_INTERACTIVE="false"
+CREATE_TEMPLATE="false"
+OVH_PUB_IP="${OVH_PUB_IP:-}"
+OVH_PUB_KEY="${OVH_PUB_KEY:-}"
+PVE_PRIV_KEY="${PVE_PRIV_KEY:-}"
+WG_PORT="${WG_PORT:-51820}"
+WG_NET="${WG_NET:-10.99.0}"
+VM_NET="${VM_NET:-10.10.10}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --non-interactive|-y|--yes) NON_INTERACTIVE="true" ;;
+    --create-template) CREATE_TEMPLATE="true" ;;
+    --ovh-ip) OVH_PUB_IP="${2:-}"; shift ;;
+    --ovh-ip=*) OVH_PUB_IP="${1#*=}" ;;
+    --ovh-pubkey) OVH_PUB_KEY="${2:-}"; shift ;;
+    --ovh-pubkey=*) OVH_PUB_KEY="${1#*=}" ;;
+    --pve-privkey) PVE_PRIV_KEY="${2:-}"; shift ;;
+    --pve-privkey=*) PVE_PRIV_KEY="${1#*=}" ;;
+    --wg-port) WG_PORT="${2:-51820}"; shift ;;
+    --wg-port=*) WG_PORT="${1#*=}" ;;
+    --wg-net) WG_NET="${2:-10.99.0}"; shift ;;
+    --wg-net=*) WG_NET="${1#*=}" ;;
+    --vm-net) VM_NET="${2:-10.10.10}"; shift ;;
+    --vm-net=*) VM_NET="${1#*=}" ;;
+    --help|-h)
+      cat <<'HELP'
+SparrowX Proxmox VE WireGuard & Internet Access Setup
+
+Usage:
+  bash pve-wireguard-setup.sh [options]
+
+Options:
+  --ovh-ip <IP>         OVH VPS public IPv4 endpoint
+  --ovh-pubkey <KEY>    OVH WireGuard public key
+  --pve-privkey <KEY>   Proxmox WireGuard private key (generated if omitted)
+  --wg-port <PORT>      WireGuard UDP port on OVH (default: 51820)
+  --wg-net <PREFIX>     WireGuard /24 prefix (default: 10.99.0)
+  --vm-net <PREFIX>     Proxmox vmbr1 /24 prefix (default: 10.10.10)
+  --create-template     Also download & build Ubuntu 24.04 Cloud-Init template (9017)
+  --non-interactive     Do not prompt
+HELP
+      exit 0
+      ;;
+  esac
+  shift
+done
+
+if [ "$(id -u)" -ne 0 ]; then
+  if command -v sudo >/dev/null 2>&1; then
+    exec sudo -E bash "$0" "$@"
+  fi
+  echo "[ERROR] Run as root on the Proxmox VE host." >&2
+  exit 1
+fi
+
+if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
+  if [ -z "${OVH_PUB_IP}" ]; then
+    read -r -p "OVH VPS Public IPv4: " OVH_PUB_IP
+  fi
+  if [ -z "${OVH_PUB_KEY}" ]; then
+    read -r -p "OVH WireGuard Public Key: " OVH_PUB_KEY
+  fi
+  if [ -z "${PVE_PRIV_KEY}" ]; then
+    read -r -p "Proxmox WireGuard Private Key (blank to auto-generate): " PVE_PRIV_KEY
+  fi
+  read -r -p "WireGuard UDP Port [${WG_PORT}]: " _in_port
+  WG_PORT="${_in_port:-${WG_PORT}}"
+  read -r -p "WireGuard Tunnel /24 Prefix [${WG_NET}]: " _in_wg_net
+  WG_NET="${_in_wg_net:-${WG_NET}}"
+  read -r -p "Proxmox vmbr1 /24 Prefix [${VM_NET}]: " _in_vm_net
+  VM_NET="${_in_vm_net:-${VM_NET}}"
+fi
+
+if [ -z "${OVH_PUB_IP}" ] || [ -z "${OVH_PUB_KEY}" ]; then
+  echo "[ERROR] --ovh-ip and --ovh-pubkey are required. Generate this script automatically via scripts/ovh-proxmox-setup.sh on OVH." >&2
+  exit 1
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq >/dev/null 2>&1 || true
+apt-get install -y -qq wireguard curl openssl iptables >/dev/null 2>&1 || true
+
+mkdir -p /etc/wireguard
+chmod 700 /etc/wireguard
+
+if [ -z "${PVE_PRIV_KEY}" ]; then
+  if [ ! -f /etc/wireguard/pve_private.key ]; then
+    wg genkey | tee /etc/wireguard/pve_private.key | wg pubkey > /etc/wireguard/pve_public.key
+    chmod 600 /etc/wireguard/pve_private.key
+  fi
+  PVE_PRIV_KEY="$(cat /etc/wireguard/pve_private.key)"
+fi
+PVE_PUB_KEY="$(printf '%s' "${PVE_PRIV_KEY}" | wg pubkey 2>/dev/null || cat /etc/wireguard/pve_public.key 2>/dev/null || true)"
+
+cat <<'EOF_SYSCTL' > /etc/sysctl.d/99-sparrowx-pve.conf
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+EOF_SYSCTL
+sysctl --system >/dev/null 2>&1 || true
+
+grep -qE '(^|[[:space:]])clientvps$' /etc/iproute2/rt_tables 2>/dev/null || echo "200 clientvps" >> /etc/iproute2/rt_tables
+
+cat <<EOF_WG > /etc/wireguard/wg0.conf
+[Interface]
+Address = ${WG_NET}.2/24
+PrivateKey = ${PVE_PRIV_KEY}
+MTU = 1380
+Table = off
+PostUp = ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule add from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+
+[Peer]
+PublicKey = ${OVH_PUB_KEY}
+Endpoint = ${OVH_PUB_IP}:${WG_PORT}
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25
+EOF_WG
+chmod 600 /etc/wireguard/wg0.conf
+
+if ! grep -q "iface vmbr1" /etc/network/interfaces 2>/dev/null; then
+  cat <<EOF_NET >> /etc/network/interfaces
+
+auto vmbr1
+iface vmbr1 inet static
+    address ${VM_NET}.1/24
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+EOF_NET
+  ifreload -a >/dev/null 2>&1 || systemctl restart networking >/dev/null 2>&1 || true
+fi
+
+systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
+systemctl restart wg-quick@wg0
+
+if systemctl list-unit-files 2>/dev/null | grep -q '^pveproxy.service'; then
+  systemctl enable pveproxy >/dev/null 2>&1 || true
+  systemctl restart pveproxy >/dev/null 2>&1 || true
+fi
+
+TOKEN_ID="dashboard@pve!webapp-$(date +%s)"
+TOKEN_SECRET=""
+if command -v pveum >/dev/null 2>&1; then
+  pveum user add dashboard@pve >/dev/null 2>&1 || true
+  pveum role add CloudControl -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Monitor VM.PowerMgmt Datastore.AllocateSpace Datastore.Audit SDN.Use" >/dev/null 2>&1 || true
+  pveum aclmod / -user dashboard@pve -role CloudControl >/dev/null 2>&1 || true
+  TOKEN_OUT="$(pveum user token add dashboard@pve "${TOKEN_ID##*!}" --privsep 0 --output-format json 2>/dev/null || pveum user token add dashboard@pve "${TOKEN_ID##*!}" --privsep 0 2>/dev/null || true)"
+  TOKEN_SECRET="$(printf '%s' "${TOKEN_OUT}" | grep -oE '"value"[[:space:]]*:[[:space:]]*"[^"]+"' | sed -E 's/.*"value"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || true)"
+  if [ -z "${TOKEN_SECRET}" ]; then
+    TOKEN_SECRET="$(printf '%s' "${TOKEN_OUT}" | awk '/value/{print $NF}' | tr -d '|│ ' || true)"
+  fi
+fi
+
+TLS_FP="$(echo | openssl s_client -connect 127.0.0.1:8006 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
+
+if [ "${CREATE_TEMPLATE}" = "true" ] && command -v qm >/dev/null 2>&1; then
+  if ! qm status 9017 >/dev/null 2>&1; then
+    wget -qO /tmp/ubuntu24.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+    qm create 9017 --name ubuntu-24-04 --memory 2048 --cores 2 --net0 virtio,bridge=vmbr1
+    qm importdisk 9017 /tmp/ubuntu24.img local-lvm
+    qm set 9017 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9017-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1
+    qm template 9017
+    rm -f /tmp/ubuntu24.img
+  fi
+fi
+
+echo ""
+echo "============================================================================"
+echo " SparrowX Proxmox VE WireGuard & Internet Access Ready"
+echo "============================================================================"
+echo " Proxmox Node Name       : $(hostname -s 2>/dev/null || echo spa)"
+echo " Proxmox WG Public Key   : ${PVE_PUB_KEY}"
+echo " Internet Web UI / API   : https://${OVH_PUB_IP}:8006"
+echo " Tunnel API (for OVH)    : https://${WG_NET}.2:8006"
+echo " PROXMOX_TLS_FINGERPRINT : ${TLS_FP:-unavailable}"
+echo " PROXMOX_TOKEN_ID        : ${TOKEN_ID}"
+if [ -n "${TOKEN_SECRET}" ]; then
+  echo " PROXMOX_TOKEN_SECRET    : ${TOKEN_SECRET}"
+else
+  echo " PROXMOX_TOKEN_SECRET    : (run: pveum user token add dashboard@pve webapp --privsep 0)"
+fi
+echo "============================================================================"
+wg show || true

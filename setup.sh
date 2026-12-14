@@ -2676,6 +2676,7 @@ if command -v docker >/dev/null 2>&1; then
     DOCKER_AVAILABLE="no"
   else
     log_ok "Docker Engine & Compose plugin are healthy."
+    declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
   fi
 else
   DOCKER_AVAILABLE="no"
@@ -3008,6 +3009,10 @@ if [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
     log_warn "DDoS/XDP layer reported non-fatal host driver warning; sysctl & UFW hardening remain active"
 fi
 
+if [ "${DOCKER_AVAILABLE}" = "yes" ] && declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
+  ensure_docker_iptables_healthy
+fi
+
 # ==============================================================================
 # STEP 9: LAUNCH OR RECONCILE BACKEND FLEET (docker-compose.ovh.yml)
 # ==============================================================================
@@ -3072,6 +3077,7 @@ if [ "${DOCKER_AVAILABLE}" = "yes" ] && [ -f "${COMPOSE_FILE}" ]; then
       compose_cmd -f "${COMPOSE_FILE}" down --remove-orphans >/dev/null 2>&1 || true
       docker rm -f sparrowx-postgres sparrowx-postgrest sparrowx-app sparrowx-phpmyadmin sparrowx-nginx sparrowx_postgres sparrowx_postgrest sparrowx_studio sparrowx_edge_proxy >/dev/null 2>&1 || true
       docker network prune -f >/dev/null 2>&1 || true
+      declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
       reclaim_web_ports
       HTTP_PORT="$(find_free_port "${HTTP_PORT}" 8180 "HTTP Edge Proxy" "sparrowx-nginx")"
       HTTPS_PORT="$(find_free_port "${HTTPS_PORT}" 8444 "HTTPS SSL Edge Proxy" "sparrowx-nginx")"

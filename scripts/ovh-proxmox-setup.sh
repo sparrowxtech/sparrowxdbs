@@ -1,0 +1,399 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# SparrowX OVH VPS WireGuard Hub + Proxmox Internet Access Setup
+# ==============================================================================
+# Configures WireGuard wg0 on the OVH VPS, sets up IP forwarding + MASQUERADE
+# + DNAT so Proxmox (behind NAT/CGNAT or home/DC firewall) is reachable over
+# the Internet via https://<OVH_PUBLIC_IP>:8006 and inside SparrowX at
+# https://<WG_NET>.2:8006, installs /usr/local/bin/assign-client-ip.sh,
+# updates .env / /etc/sparrowx/app.env, and generates /root/pve-wireguard-setup.sh.
+# ==============================================================================
+set -Eeuo pipefail
+
+NON_INTERACTIVE="false"
+OVH_PUB_IP="${OVH_PUB_IP:-}"
+WG_PORT="${WG_PORT:-}"
+WG_NET="${WG_NET:-}"
+VM_NET="${VM_NET:-}"
+EXPOSE_PVE="${EXPOSE_PVE:-}"
+EXPOSE_PVE_PORT="${EXPOSE_PVE_PORT:-}"
+EXPOSE_SSH="${EXPOSE_SSH:-}"
+EXPOSE_SSH_PORT="${EXPOSE_SSH_PORT:-}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --non-interactive|-y|--yes) NON_INTERACTIVE="true" ;;
+    --ovh-ip) OVH_PUB_IP="${2:-}"; shift ;;
+    --ovh-ip=*) OVH_PUB_IP="${1#*=}" ;;
+    --wg-port) WG_PORT="${2:-}"; shift ;;
+    --wg-port=*) WG_PORT="${1#*=}" ;;
+    --wg-net) WG_NET="${2:-}"; shift ;;
+    --wg-net=*) WG_NET="${1#*=}" ;;
+    --vm-net) VM_NET="${2:-}"; shift ;;
+    --vm-net=*) VM_NET="${1#*=}" ;;
+    --expose-pve-port) EXPOSE_PVE="yes"; EXPOSE_PVE_PORT="${2:-8006}"; shift ;;
+    --expose-pve-port=*) EXPOSE_PVE="yes"; EXPOSE_PVE_PORT="${1#*=}" ;;
+    --no-expose-pve) EXPOSE_PVE="no" ;;
+    --expose-ssh-port) EXPOSE_SSH="yes"; EXPOSE_SSH_PORT="${2:-2222}"; shift ;;
+    --expose-ssh-port=*) EXPOSE_SSH="yes"; EXPOSE_SSH_PORT="${1#*=}" ;;
+    --help|-h)
+      cat <<'HELP'
+SparrowX OVH WireGuard & Proxmox Internet Access Setup
+
+Usage:
+  sudo bash scripts/ovh-proxmox-setup.sh [options]
+
+Options:
+  --non-interactive, -y       Use defaults/flags without interactive prompts
+  --ovh-ip <IP>               OVH primary public IPv4
+  --wg-port <PORT>            WireGuard UDP port (default: 51820)
+  --wg-net <PREFIX>           WireGuard /24 prefix (default: 10.99.0)
+  --vm-net <PREFIX>           Proxmox vmbr1 /24 prefix (default: 10.10.10)
+  --expose-pve-port <PORT>    Expose Proxmox Web UI/API on OVH IP (default: 8006)
+  --no-expose-pve             Do not DNAT Proxmox :8006 onto OVH public IP
+  --expose-ssh-port <PORT>    Forward OVH public TCP port to Proxmox SSH :22 (default: 2222)
+HELP
+      exit 0
+      ;;
+  esac
+  shift
+done
+
+if [ "$(id -u)" -ne 0 ]; then
+  if command -v sudo >/dev/null 2>&1; then
+    exec sudo -E bash "$0" "$@"
+  fi
+  echo "[ERROR] Root privileges required. Re-run with sudo." >&2
+  exit 1
+fi
+
+SCRIPT_SOURCE="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_SOURCE}")" && pwd)"
+INSTALL_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+if [ ! -f "${INSTALL_DIR}/package.json" ] && [ -d "/opt/sparrowxdbs" ]; then
+  INSTALL_DIR="/opt/sparrowxdbs"
+fi
+
+if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
+  # shellcheck disable=SC1090
+  source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" || true
+fi
+
+C_CYAN='\033[0;36m'
+C_GREEN='\033[0;32m'
+C_YELLOW='\033[1;33m'
+C_BOLD='\033[1m'
+C_RESET='\033[0m'
+
+spx_info() { echo -e "${C_CYAN}[INFO]${C_RESET} $*"; }
+spx_ok() { echo -e "${C_GREEN}[OK]${C_RESET} $*"; }
+spx_warn() { echo -e "${C_YELLOW}[WARN]${C_RESET} $*"; }
+
+load_env_file() {
+  local f="$1"
+  [ -f "$f" ] || return 0
+  set -a
+  # shellcheck disable=SC1090
+  source <(tr -d '\r' < "$f" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true) || true
+  set +a
+}
+
+load_env_file "${INSTALL_DIR}/.env"
+load_env_file "/etc/sparrowx/app.env"
+
+upsert_env_key() {
+  local file="$1" key="$2" val="$3"
+  [ -f "$file" ] || return 0
+  if grep -qE "^${key}=" "$file" 2>/dev/null; then
+    sed -i "s|^${key}=.*|${key}=\"${val}\"|" "$file"
+  else
+    printf '%s="%s"\n' "$key" "$val" >> "$file"
+  fi
+}
+
+WAN_IF="$(ip route show default 2>/dev/null | awk '/default/{print $5; exit}' || true)"
+WAN_IF="${WAN_IF:-eth0}"
+DEF_PUB="${SPARROWX_PUBLIC_IP:-$(curl -fsS --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)}"
+
+if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
+  echo ""
+  echo -e "${C_BOLD}=== SparrowX OVH WireGuard & Proxmox Internet Access Setup ===${C_RESET}"
+  if [ -z "${OVH_PUB_IP}" ]; then
+    read -r -p "  OVH Primary Public IP [${DEF_PUB}]: " OVH_PUB_IP
+  fi
+  if [ -z "${WG_PORT}" ]; then
+    read -r -p "  WireGuard UDP Port [51820]: " WG_PORT
+  fi
+  if [ -z "${WG_NET}" ]; then
+    read -r -p "  WireGuard Tunnel /24 Prefix [10.99.0]: " WG_NET
+  fi
+  if [ -z "${VM_NET}" ]; then
+    read -r -p "  Proxmox Client VM Bridge /24 Prefix [10.10.10]: " VM_NET
+  fi
+  if [ -z "${EXPOSE_PVE}" ]; then
+    read -r -p "  Expose Proxmox Web UI & API over Internet via OVH? [Y/n]: " _ans_pve_pub
+    if [[ "${_ans_pve_pub:-Y}" =~ ^[Yy]$ ]]; then
+      EXPOSE_PVE="yes"
+      read -r -p "  Public TCP Port on OVH -> Proxmox :8006 [8006]: " EXPOSE_PVE_PORT
+    else
+      EXPOSE_PVE="no"
+    fi
+  fi
+  if [ -z "${EXPOSE_SSH}" ]; then
+    read -r -p "  Also forward an OVH TCP Port to Proxmox SSH :22? [y/N]: " _ans_ssh_pub
+    if [[ "${_ans_ssh_pub:-N}" =~ ^[Yy]$ ]]; then
+      EXPOSE_SSH="yes"
+      read -r -p "  Public TCP Port on OVH -> Proxmox SSH :22 [2222]: " EXPOSE_SSH_PORT
+    else
+      EXPOSE_SSH="no"
+    fi
+  fi
+fi
+
+OVH_PUB_IP="${OVH_PUB_IP:-${DEF_PUB}}"
+WG_PORT="${WG_PORT:-51820}"
+WG_NET="${WG_NET:-10.99.0}"
+VM_NET="${VM_NET:-10.10.10}"
+EXPOSE_PVE="${EXPOSE_PVE:-yes}"
+EXPOSE_PVE_PORT="${EXPOSE_PVE_PORT:-8006}"
+EXPOSE_SSH="${EXPOSE_SSH:-no}"
+EXPOSE_SSH_PORT="${EXPOSE_SSH_PORT:-2222}"
+
+if [ -z "${OVH_PUB_IP}" ]; then
+  echo "[ERROR] Could not detect OVH public IPv4. Pass --ovh-ip <PUBLIC_IP>." >&2
+  exit 1
+fi
+
+spx_info "Installing WireGuard & netfilter dependencies..."
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq >/dev/null 2>&1 || true
+apt-get install -y -qq wireguard iptables-persistent netfilter-persistent curl jq >/dev/null 2>&1 || true
+
+cat <<'EOF_SYSCTL' > /etc/sysctl.d/99-sparrowx-forward.conf
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+EOF_SYSCTL
+sysctl --system >/dev/null 2>&1 || true
+
+mkdir -p /etc/wireguard /etc/sparrowx
+chmod 700 /etc/wireguard
+
+if [ ! -f /etc/wireguard/ovh_private.key ]; then
+  wg genkey | tee /etc/wireguard/ovh_private.key | wg pubkey > /etc/wireguard/ovh_public.key
+fi
+if [ ! -f /etc/wireguard/spa_private.key ]; then
+  wg genkey | tee /etc/wireguard/spa_private.key | wg pubkey > /etc/wireguard/spa_public.key
+fi
+chmod 600 /etc/wireguard/*.key
+
+OVH_PRIV="$(cat /etc/wireguard/ovh_private.key)"
+OVH_PUB="$(cat /etc/wireguard/ovh_public.key)"
+SPA_PRIV="$(cat /etc/wireguard/spa_private.key)"
+SPA_PUB="$(cat /etc/wireguard/spa_public.key)"
+
+POST_UP_LINES=(
+  "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT"
+  "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT"
+)
+POST_DOWN_LINES=(
+  "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
+  "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${VM_NET}.0/24 -j ACCEPT 2>/dev/null || true"
+)
+
+if [ "${EXPOSE_PVE}" = "yes" ]; then
+  POST_UP_LINES+=(
+    "iptables -t nat -C PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || iptables -t nat -A PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006"
+    "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE"
+    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT"
+    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT"
+  )
+  POST_DOWN_LINES+=(
+    "iptables -t nat -D PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_PVE_PORT} -j DNAT --to-destination ${WG_NET}.2:8006 2>/dev/null || true"
+    "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j MASQUERADE 2>/dev/null || true"
+    "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true"
+    "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 8006 -j ACCEPT 2>/dev/null || true"
+  )
+fi
+
+if [ "${EXPOSE_SSH}" = "yes" ]; then
+  POST_UP_LINES+=(
+    "iptables -t nat -C PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || iptables -t nat -A PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22"
+    "iptables -t nat -C POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE"
+    "iptables -C FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT"
+    "iptables -C FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT"
+  )
+  POST_DOWN_LINES+=(
+    "iptables -t nat -D PREROUTING -i ${WAN_IF} -d ${OVH_PUB_IP} -p tcp --dport ${EXPOSE_SSH_PORT} -j DNAT --to-destination ${WG_NET}.2:22 2>/dev/null || true"
+    "iptables -t nat -D POSTROUTING -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j MASQUERADE 2>/dev/null || true"
+    "iptables -D FORWARD -i ${WAN_IF} -o wg0 -d ${WG_NET}.2 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true"
+    "iptables -D FORWARD -i wg0 -o ${WAN_IF} -s ${WG_NET}.2 -p tcp --sport 22 -j ACCEPT 2>/dev/null || true"
+  )
+fi
+
+{
+  echo "[Interface]"
+  echo "Address = ${WG_NET}.1/24"
+  echo "ListenPort = ${WG_PORT}"
+  echo "PrivateKey = ${OVH_PRIV}"
+  for line in "${POST_UP_LINES[@]}"; do
+    echo "PostUp = ${line}"
+  done
+  for line in "${POST_DOWN_LINES[@]}"; do
+    echo "PostDown = ${line}"
+  done
+  echo ""
+  echo "[Peer]"
+  echo "PublicKey = ${SPA_PUB}"
+  echo "AllowedIPs = ${WG_NET}.2/32, ${VM_NET}.0/24"
+} > /etc/wireguard/wg0.conf
+chmod 600 /etc/wireguard/wg0.conf
+
+if command -v ufw >/dev/null 2>&1; then
+  ufw allow "${WG_PORT}/udp" >/dev/null 2>&1 || true
+  if [ "${EXPOSE_PVE}" = "yes" ]; then
+    ufw allow "${EXPOSE_PVE_PORT}/tcp" >/dev/null 2>&1 || true
+  fi
+  if [ "${EXPOSE_SSH}" = "yes" ]; then
+    ufw allow "${EXPOSE_SSH_PORT}/tcp" >/dev/null 2>&1 || true
+  fi
+fi
+
+systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
+systemctl restart wg-quick@wg0 >/dev/null 2>&1 || true
+
+# Guard Docker iptables chains after UFW/netfilter updates
+if declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
+  ensure_docker_iptables_healthy || true
+fi
+
+cat <<'EOF_BINDER' > /usr/local/bin/assign-client-ip.sh
+#!/usr/bin/env bash
+set -euo pipefail
+ACTION="${1:-}"; PUB_IP="${2:-}"; VM_IP="${3:-}"
+DB_FILE="/etc/sparrowx/ip-bindings.db"
+WAN_IF=$(ip route show default | awk '/default/ {print $5; exit}')
+mkdir -p /etc/sparrowx; touch "$DB_FILE"
+case "$ACTION" in
+  bind)
+    ip addr add "${PUB_IP}/32" dev "${WAN_IF}" 2>/dev/null || true
+    iptables -t nat -C PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}" 2>/dev/null || \
+      iptables -t nat -A PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}"
+    iptables -t nat -C POSTROUTING -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}" 2>/dev/null || \
+      iptables -t nat -I POSTROUTING 1 -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}"
+    grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
+    echo "${PUB_IP} ${VM_IP}" >> "${DB_FILE}.tmp"; mv "${DB_FILE}.tmp" "$DB_FILE"
+    netfilter-persistent save >/dev/null 2>&1 || true
+    echo "{\"status\":\"bound\",\"public_ip\":\"${PUB_IP}\",\"private_ip\":\"${VM_IP}\"}"
+    ;;
+  unbind)
+    iptables -t nat -D PREROUTING -d "${PUB_IP}" -j DNAT --to-destination "${VM_IP}" 2>/dev/null || true
+    iptables -t nat -D POSTROUTING -s "${VM_IP}" -o "${WAN_IF}" -j SNAT --to-source "${PUB_IP}" 2>/dev/null || true
+    ip addr del "${PUB_IP}/32" dev "${WAN_IF}" 2>/dev/null || true
+    grep -v "^${PUB_IP} " "$DB_FILE" > "${DB_FILE}.tmp" || true
+    mv "${DB_FILE}.tmp" "$DB_FILE"
+    netfilter-persistent save >/dev/null 2>&1 || true
+    ;;
+  restore)
+    while read -r p_ip v_ip; do [ -z "${p_ip:-}" ] && continue; "$0" bind "$p_ip" "$v_ip" >/dev/null; done < "$DB_FILE"
+    ;;
+  list) cat "$DB_FILE" ;;
+esac
+EOF_BINDER
+chmod +x /usr/local/bin/assign-client-ip.sh
+
+for envf in "${INSTALL_DIR}/.env" "/etc/sparrowx/app.env"; do
+  if [ -f "${envf}" ]; then
+    upsert_env_key "${envf}" "PROXMOX_API_URL" "https://${WG_NET}.2:8006"
+    upsert_env_key "${envf}" "PROXMOX_BRIDGE" "vmbr1"
+    upsert_env_key "${envf}" "PROXMOX_GATEWAY" "${VM_NET}.1"
+  fi
+done
+
+if [ -f "${INSTALL_DIR}/scripts/pve-wireguard-setup.sh" ]; then
+  cat <<EOF_PVE > /root/pve-wireguard-setup.sh
+#!/usr/bin/env bash
+# Pre-configured by SparrowX OVH Setup (${OVH_PUB_IP}:${WG_PORT})
+set -euo pipefail
+OVH_PUB_IP="${OVH_PUB_IP}"
+OVH_PUB_KEY="${OVH_PUB}"
+PVE_PRIV_KEY="${SPA_PRIV}"
+WG_PORT="${WG_PORT}"
+WG_NET="${WG_NET}"
+VM_NET="${VM_NET}"
+EOF_PVE
+  tail -n +2 "${INSTALL_DIR}/scripts/pve-wireguard-setup.sh" >> /root/pve-wireguard-setup.sh
+else
+  cat <<EOF_PVE > /root/pve-wireguard-setup.sh
+#!/usr/bin/env bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq && apt-get install -y -qq wireguard curl openssl iptables
+mkdir -p /etc/wireguard && chmod 700 /etc/wireguard
+cat <<'SYSCTL_PVE' > /etc/sysctl.d/99-sparrowx-pve.conf
+net.ipv4.ip_forward=1
+SYSCTL_PVE
+sysctl --system >/dev/null 2>&1 || true
+grep -q "clientvps" /etc/iproute2/rt_tables || echo "200 clientvps" >> /etc/iproute2/rt_tables
+cat <<'SPAWG' > /etc/wireguard/wg0.conf
+[Interface]
+Address = ${WG_NET}.2/24
+PrivateKey = ${SPA_PRIV}
+MTU = 1380
+Table = off
+PostUp = ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule add from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true
+
+[Peer]
+PublicKey = ${OVH_PUB}
+Endpoint = ${OVH_PUB_IP}:${WG_PORT}
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25
+SPAWG
+chmod 600 /etc/wireguard/wg0.conf
+if ! grep -q "iface vmbr1" /etc/network/interfaces; then
+cat <<'NET' >> /etc/network/interfaces
+
+auto vmbr1
+iface vmbr1 inet static
+    address ${VM_NET}.1/24
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+NET
+ifreload -a || systemctl restart networking || true
+fi
+systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
+systemctl restart wg-quick@wg0
+systemctl restart pveproxy >/dev/null 2>&1 || true
+pveum user add dashboard@pve 2>/dev/null || true
+pveum role add CloudControl -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Monitor VM.PowerMgmt Datastore.AllocateSpace Datastore.Audit SDN.Use" 2>/dev/null || true
+pveum aclmod / -user dashboard@pve -role CloudControl
+echo "=== Creating fresh Proxmox API token (save this Token ID & Secret!) ==="
+pveum user token add dashboard@pve webapp-\$(date +%s) --privsep 0
+wg show
+EOF_PVE
+fi
+
+cp -f /root/pve-wireguard-setup.sh /root/proxmox-node-bootstrap.sh
+chmod +x /root/pve-wireguard-setup.sh /root/proxmox-node-bootstrap.sh
+
+spx_ok "OVH WireGuard Hub active on ${WG_NET}.1:${WG_PORT} (Peer: ${WG_NET}.2)"
+if [ "${EXPOSE_PVE}" = "yes" ]; then
+  spx_ok "Internet Proxmox Web UI & API forward active: https://${OVH_PUB_IP}:${EXPOSE_PVE_PORT} -> ${WG_NET}.2:8006"
+fi
+if [ "${EXPOSE_SSH}" = "yes" ]; then
+  spx_ok "Internet Proxmox SSH forward active: ssh -p ${EXPOSE_SSH_PORT} root@${OVH_PUB_IP} -> ${WG_NET}.2:22"
+fi
+spx_ok "Saved pre-filled Proxmox setup script to /root/pve-wireguard-setup.sh"
+
+echo ""
+echo -e "${C_YELLOW}${C_BOLD}>>> RUN THIS ON YOUR PROXMOX (PVE) SHELL TO CONNECT VIA WIREGUARD + INTERNET <<<${C_RESET}"
+echo "--------------------------------------------------------------------------------"
+cat <<EOF_CMD
+bash <(cat <<'SPX_PVE_EOF'
+$(cat /root/pve-wireguard-setup.sh)
+SPX_PVE_EOF
+)
+EOF_CMD
+echo "--------------------------------------------------------------------------------"
