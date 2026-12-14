@@ -336,6 +336,25 @@ if command -v ufw >/dev/null 2>&1; then
   fi
 fi
 
+# Disable conflicting legacy OVH tunnel/firewall daemons and remove stale 10.200.0.2 NAT rules
+for legacy_svc in sparrowx-ovh-heal.service sparrowx-ovh-fw.service; do
+  if systemctl list-unit-files 2>/dev/null | grep -q "^${legacy_svc}"; then
+    systemctl disable --now "${legacy_svc}" >/dev/null 2>&1 || true
+  fi
+done
+
+"${IPT}" -t nat -D PREROUTING -j SPARROWX_PRE 2>/dev/null || true
+"${IPT}" -t nat -F SPARROWX_PRE 2>/dev/null || true
+"${IPT}" -t nat -X SPARROWX_PRE 2>/dev/null || true
+"${IPT}" -D FORWARD -j SPARROWX_FWD 2>/dev/null || true
+"${IPT}" -F SPARROWX_FWD 2>/dev/null || true
+"${IPT}" -X SPARROWX_FWD 2>/dev/null || true
+"${IPT}" -t nat -D PREROUTING -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null || true
+"${IPT}" -t nat -D PREROUTING -i "${WAN_IF}" -p tcp --dport "${EXPOSE_PVE_PORT}" -j DNAT --to-destination 10.200.0.2:8006 2>/dev/null || true
+if [ -f /etc/iptables/rules.v4 ]; then
+  sed -i '/10\.200\.0\.2:8006/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d' /etc/iptables/rules.v4 2>/dev/null || true
+fi
+
 # Clean up any half-configured wg0 interface before bringing up wg-quick@wg0
 wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
 
