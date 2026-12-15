@@ -215,6 +215,27 @@ export function SparrowxInfraDashboard() {
     void fetchUpiOrders();
   }, [fetchServers, fetchUpiOrders]);
 
+  const hasActiveInstall = useMemo(
+    () =>
+      servers.some(
+        (s) =>
+          s.provisioningState === "cloning" ||
+          s.provisioningState === "configuring" ||
+          (s.status === "provisioning" &&
+            s.provisioningState !== "awaiting_ip" &&
+            s.provisioningState !== "pending_ryzen_delivery"),
+      ),
+    [servers],
+  );
+
+  useEffect(() => {
+    if (!hasActiveInstall) return;
+    const timer = window.setInterval(() => {
+      void fetchServers();
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [hasActiveInstall, fetchServers]);
+
   const activeServer = useMemo(
     () => servers.find((s) => s.id === selectedId) ?? servers[0] ?? null,
     [servers, selectedId],
@@ -851,7 +872,208 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: OVERVIEW */}
               {activeServer && section === "overview" && (
                 <div className="space-y-5">
-                  {activeServer.provisioningState &&
+                  {(activeServer.provisioningState === "cloning" ||
+                    activeServer.provisioningState === "configuring") ? (
+                    (() => {
+                      const installPct = Math.min(
+                        99,
+                        Math.max(
+                          8,
+                          activeServer.provisioningProgressPct ??
+                            (activeServer.provisioningState === "configuring" ? 78 : 32),
+                        ),
+                      );
+                      const stages = [
+                        {
+                          label: "IP & Network",
+                          detail: `${hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IPv4"} · ${activeServer.wireguardIp}`,
+                          done: installPct >= 14,
+                          active: installPct < 14,
+                        },
+                        {
+                          label: "Cloning OS",
+                          detail: `${activeServer.os} → VMID #${activeServer.vmid}`,
+                          done: activeServer.provisioningState === "configuring" || installPct >= 73,
+                          active: activeServer.provisioningState === "cloning" && installPct >= 14 && installPct < 73,
+                        },
+                        {
+                          label: "Specs & Cloud-Init",
+                          detail: `${activeServer.cpuCores} vCPU · ${activeServer.ramTotalGb} GB · ${activeServer.diskTotalGb} GB`,
+                          done: installPct >= 90,
+                          active: activeServer.provisioningState === "configuring" && installPct < 90,
+                        },
+                        {
+                          label: "Booting VPS",
+                          detail: "Powering on KVM & SSH",
+                          done: installPct >= 100,
+                          active: activeServer.provisioningState === "configuring" && installPct >= 90,
+                        },
+                      ];
+                      const mirror = activeServer.liveMirror;
+                      const logs =
+                        activeServer.provisioningLogs && activeServer.provisioningLogs.length > 0
+                          ? activeServer.provisioningLogs
+                          : [
+                              {
+                                ts: activeServer.provisioningStartedAt || new Date().toISOString(),
+                                stage:
+                                  activeServer.provisioningState === "configuring"
+                                    ? ("configure" as const)
+                                    : ("clone" as const),
+                                message:
+                                  activeServer.provisioningMessage ||
+                                  `Installing ${activeServer.os} on ${activeServer.node}...`,
+                              },
+                            ];
+                      return (
+                        <div className="rounded-2xl border border-sky-500/35 bg-[#070B13] overflow-hidden shadow-lg shadow-sky-950/20">
+                          {/* Top Header & Progress Bar */}
+                          <div className="p-5 space-y-4 border-b border-white/[0.07] bg-gradient-to-r from-sky-500/[0.08] via-transparent to-emerald-500/[0.04]">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75" />
+                                    <span className="relative inline-flex rounded-full size-2.5 bg-sky-400" />
+                                  </span>
+                                  <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
+                                    Installing Your Server
+                                  </h2>
+                                  <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[11px] font-mono font-semibold text-sky-300 tabular-nums">
+                                    {installPct}%
+                                  </span>
+                                </div>
+                                <p className="text-xs text-zinc-300 truncate">
+                                  {sanitizeInfraBrandText(
+                                    activeServer.provisioningMessage ||
+                                      `Installing ${activeServer.os} onto ${activeServer.node}...`,
+                                  )}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => void fetchServers()}
+                                  className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0B0F17] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                                >
+                                  <RefreshCw className="size-3.5 text-sky-400" aria-hidden="true" />
+                                  <span>Refresh Now</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="h-2 w-full rounded-full bg-white/[0.07] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500"
+                                style={{ width: `${installPct}%` }}
+                              />
+                            </div>
+
+                            {/* 4-Stage Pipeline */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                              {stages.map((st, idx) => (
+                                <div
+                                  key={st.label}
+                                  className={`rounded-xl border px-3 py-2.5 text-xs transition-colors ${
+                                    st.done
+                                      ? "border-emerald-500/30 bg-emerald-500/[0.07]"
+                                      : st.active
+                                        ? "border-sky-400/45 bg-sky-500/[0.1]"
+                                        : "border-white/[0.07] bg-[#0B0F17]/60 opacity-75"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-semibold text-white">
+                                      {idx + 1}. {st.label}
+                                    </span>
+                                    {st.done ? (
+                                      <Check className="size-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                    ) : st.active ? (
+                                      <span className="size-2 rounded-full bg-sky-400 animate-pulse shrink-0" aria-hidden="true" />
+                                    ) : (
+                                      <span className="size-2 rounded-full bg-zinc-600 shrink-0" aria-hidden="true" />
+                                    )}
+                                  </div>
+                                  <div className="mt-1 font-mono text-[11px] text-zinc-400 truncate">
+                                    {st.detail}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Live VPS Activity Mirror */}
+                          <div className="bg-[#05070C]">
+                            <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                              <div className="flex items-center gap-2 text-zinc-300">
+                                <Terminal className="size-3.5 text-sky-400" aria-hidden="true" />
+                                <span>
+                                  Live VPS Activity Mirror · {activeServer.node} · VMID #{activeServer.vmid}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 text-zinc-400 tabular-nums">
+                                {mirror && (
+                                  <>
+                                    <span>
+                                      QEMU: <strong className="text-sky-300">{mirror.qmpstatus || activeServer.status}</strong>
+                                    </span>
+                                    <span>
+                                      Disk R/W: <strong className="text-zinc-200">{mirror.diskReadMb ?? 0}M / {mirror.diskWriteMb ?? 0}M</strong>
+                                    </span>
+                                    <span>
+                                      Net I/O: <strong className="text-zinc-200">{mirror.netInKb ?? 0}K / {mirror.netOutKb ?? 0}K</strong>
+                                    </span>
+                                  </>
+                                )}
+                                <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                                  <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                                  Live Sync 2.5s
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="p-3.5 max-h-52 overflow-y-auto space-y-1.5 font-mono text-[11px] leading-relaxed">
+                              {logs.map((entry, idx) => {
+                                const timeStr = (() => {
+                                  const d = new Date(entry.ts);
+                                  return Number.isNaN(d.getTime())
+                                    ? "--:--:--"
+                                    : d.toLocaleTimeString([], {
+                                        hour12: false,
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        second: "2-digit",
+                                      });
+                                })();
+                                const badgeClass =
+                                  entry.stage === "error"
+                                    ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+                                    : entry.stage === "ready"
+                                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                                      : entry.stage === "boot"
+                                        ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
+                                        : entry.stage === "configure"
+                                          ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                                          : "bg-sky-500/20 text-sky-300 border-sky-500/30";
+                                return (
+                                  <div key={`${entry.ts}-${idx}`} className="flex items-start gap-2.5 text-zinc-300">
+                                    <span className="text-zinc-500 shrink-0 tabular-nums">{timeStr}</span>
+                                    <span className={`shrink-0 rounded border px-1.5 py-0.2 text-[10px] uppercase ${badgeClass}`}>
+                                      {entry.stage === "allocate" ? "ALLOC" : entry.stage === "configure" ? "CONFIG" : entry.stage.toUpperCase()}
+                                    </span>
+                                    <span className="break-words text-zinc-200">
+                                      {sanitizeInfraBrandText(entry.message)}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    activeServer.provisioningState &&
                     activeServer.provisioningState !== "ready" &&
                     activeServer.provisioningMessage && (
                       <div
@@ -874,7 +1096,7 @@ export function SparrowxInfraDashboard() {
                             }`}
                             aria-hidden="true"
                           />
-                          <div className="space-y-0.5 text-xs">
+                          <div className="space-y-1 text-xs min-w-0">
                             <div className="font-semibold">
                               {activeServer.provisioningState === "pending_ryzen_delivery"
                                 ? "AMD Ryzen Request Confirmed — 24-Hour Delivery"
@@ -887,6 +1109,17 @@ export function SparrowxInfraDashboard() {
                             <p className="text-zinc-300 leading-relaxed">
                               {sanitizeInfraBrandText(activeServer.provisioningMessage)}
                             </p>
+                            {activeServer.provisioningState === "failed" &&
+                              activeServer.provisioningLogs &&
+                              activeServer.provisioningLogs.length > 0 && (
+                                <div className="mt-2 rounded-lg border border-rose-500/20 bg-[#05070C]/80 p-2 font-mono text-[11px] text-zinc-300 space-y-0.5">
+                                  {activeServer.provisioningLogs.slice(-3).map((entry, idx) => (
+                                    <div key={`${entry.ts}-${idx}`} className="truncate">
+                                      [{entry.stage.toUpperCase()}] {sanitizeInfraBrandText(entry.message)}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                           </div>
                         </div>
                         {activeServer.provisioningState !== "pending_ryzen_delivery" && (
@@ -923,7 +1156,8 @@ export function SparrowxInfraDashboard() {
                           </div>
                         )}
                       </div>
-                    )}
+                    )
+                  )}
 
                   {/* Unified 4-Column Hairline Telemetry Strip */}
                   <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">

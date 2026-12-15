@@ -22,6 +22,8 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   let tempDir = "";
   let mockServer: http.Server | null = null;
   let mockPort = 0;
+  let holdCloneTask = false;
+  let extraMockVms: Array<Record<string, unknown>> = [];
 
   async function startMockProxmoxServer(): Promise<number> {
     return await new Promise((resolve) => {
@@ -60,7 +62,10 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
           ) {
             res.end(
               JSON.stringify({
-                data: [{ vmid: 9017, name: "ubuntu-24-04", template: 1, status: "stopped" }],
+                data: [
+                  { vmid: 9017, name: "ubuntu-24-04", template: 1, status: "stopped" },
+                  ...extraMockVms,
+                ],
               }),
             );
             return;
@@ -71,8 +76,26 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
             );
             return;
           }
+          if (url.includes("/tasks/") && url.includes("/log")) {
+            res.end(
+              JSON.stringify({
+                data: [
+                  { n: 1, t: "create full clone of drive scsi0 (local-lvm:base-9017-disk-0)" },
+                  { n: 2, t: "transferred 1.1 GiB of 2.2 GiB (50.00%)" },
+                  ...(holdCloneTask ? [] : [{ n: 3, t: "TASK OK" }]),
+                ],
+              }),
+            );
+            return;
+          }
           if (url.includes("/tasks/") && url.includes("/status")) {
-            res.end(JSON.stringify({ data: { status: "stopped", exitstatus: "OK" } }));
+            res.end(
+              JSON.stringify({
+                data: holdCloneTask
+                  ? { status: "running" }
+                  : { status: "stopped", exitstatus: "OK" },
+              }),
+            );
             return;
           }
           if (url.includes("/config") && method === "GET") {
@@ -105,6 +128,8 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   }
 
   beforeEach(async () => {
+    holdCloneTask = false;
+    extraMockVms = [];
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sparrowx-ovh-ip-drain-"));
     mockPort = await startMockProxmoxServer();
     process.env.SPARROWX_DATA_DIR = tempDir;
@@ -118,6 +143,8 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   });
 
   afterEach(async () => {
+    holdCloneTask = false;
+    extraMockVms = [];
     resetOvhIpPoolForTests();
     clearInfraServerStoreForTests();
     if (mockServer) {
@@ -350,5 +377,96 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect(retryDrain.completed[0]?.provisioningState).toBe("ready");
     expect(retryDrain.completed[0]?.ipv4).toBe("51.79.190.181");
     expect(retryDrain.completed[0]?.status).toBe("running");
+  });
+
+  it("mirrors live Proxmox clone logs, preserves ordered specs during cloning, and populates liveMirror telemetry", async () => {
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.182",
+      tunnelPrivateIp: "10.10.10.13",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+
+    holdCloneTask = true;
+    extraMockVms = [
+      {
+        vmid: 405,
+        name: "mirror-test",
+        status: "stopped",
+        qmpstatus: "prelaunch",
+        cpus: 2,
+        maxmem: 2 * 1073741824,
+        mem: 0,
+        maxdisk: 1 * 1073741824,
+        disk: 0,
+        diskread: 2 * 1024 * 1024,
+        diskwrite: 512 * 1024 * 1024,
+        netin: 12 * 1024,
+        netout: 8 * 1024,
+      },
+    ];
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-MIRROR-410",
+      ownerEmail: "mirror@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "mirror-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+      cpuCores: 2,
+      ramTotalGb: 4,
+      diskTotalGb: 40,
+      bandwidthQuotaTb: 1,
+    });
+
+    // Wait until clone UPID is stored and task log lines have been polled at least once
+    const startWait = Date.now();
+    while (Date.now() - startWait < 5000) {
+      const s = await getManagedInfraServerById("srv-ord-mirror-410");
+      if (
+        s?.provisioningState === "cloning" &&
+        s.provisioningLogs?.some((l) => l.message.includes("50.00%"))
+      ) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+
+    const duringClone = await listManagedInfraServers();
+    const cloningSrv = duringClone.servers.find((s) => s.id === "srv-ord-mirror-410");
+    expect(cloningSrv).toBeDefined();
+    expect(cloningSrv?.provisioningState).toBe("cloning");
+    // Template had 2 GB RAM / 1 GB disk, but ordered plan 4 GB / 40 GB must be preserved while cloning
+    expect(cloningSrv?.ramTotalGb).toBe(4);
+    expect(cloningSrv?.diskTotalGb).toBe(40);
+    expect(cloningSrv?.liveMirror).toEqual({
+      qmpstatus: "prelaunch",
+      diskReadMb: 2,
+      diskWriteMb: 512,
+      netInKb: 12,
+      netOutKb: 8,
+    });
+    expect(
+      cloningSrv?.provisioningLogs?.some((l) =>
+        l.message.includes("transferred 1.1 GiB of 2.2 GiB (50.00%)"),
+      ),
+    ).toBe(true);
+    expect(
+      cloningSrv?.provisioningLogs?.every((l) => !/\bOVH\b/i.test(l.message)),
+    ).toBe(true);
+
+    holdCloneTask = false;
+    await waitForProvisioningState("srv-ord-mirror-410", "ready");
+    const readySrv = await getManagedInfraServerById("srv-ord-mirror-410");
+    expect(readySrv?.provisioningProgressPct).toBe(100);
+    expect(readySrv?.provisioningLogs?.some((l) => l.stage === "ready")).toBe(true);
+    expect(
+      readySrv?.provisioningLogs?.every((l) => !/\bOVH\b/i.test(l.message)),
+    ).toBe(true);
   });
 });

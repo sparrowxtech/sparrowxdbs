@@ -33,6 +33,12 @@ export interface ProxmoxTemplateSummary {
   osKey: string;
 }
 
+export interface ProvisioningLogEntry {
+  ts: string;
+  stage: "allocate" | "clone" | "configure" | "boot" | "ready" | "error";
+  message: string;
+}
+
 export interface ManagedInfraServer {
   id: string;
   ownerEmail?: string | undefined;
@@ -78,6 +84,19 @@ export interface ManagedInfraServer {
   templateVmid?: number | undefined;
   provisioningState?: ProvisioningState | undefined;
   provisioningMessage?: string | undefined;
+  provisioningUpid?: string | undefined;
+  provisioningProgressPct?: number | undefined;
+  provisioningStartedAt?: string | undefined;
+  provisioningLogs?: ProvisioningLogEntry[] | undefined;
+  liveMirror?:
+    | {
+        qmpstatus?: string | undefined;
+        diskReadMb?: number | undefined;
+        diskWriteMb?: number | undefined;
+        netInKb?: number | undefined;
+        netOutKb?: number | undefined;
+      }
+    | undefined;
   snapshots: Array<{ id: string; name: string; createdAt: string; sizeGb: number }>;
 }
 
@@ -545,10 +564,68 @@ export async function listProxmoxTemplates(node?: string): Promise<ProxmoxTempla
     .sort((a, b) => a.vmid - b.vmid);
 }
 
+function sanitizeProvisioningLogText(msg: string): string {
+  return msg
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/OVH\s+Tunnel\s+1:1\s+NAT/gi, "SparrowX Cloud")
+    .replace(/OVH\s+Tunnel/gi, "SparrowX Cloud")
+    .replace(/\bOVH\b/gi, "SparrowX Cloud")
+    .trim()
+    .slice(0, 240);
+}
+
+function appendProvisioningLog(
+  server: ManagedInfraServer,
+  stage: ProvisioningLogEntry["stage"],
+  rawMessage: string,
+): void {
+  const message = sanitizeProvisioningLogText(rawMessage);
+  if (!message) return;
+  const logs = server.provisioningLogs ?? (server.provisioningLogs = []);
+  const last = logs[logs.length - 1];
+  if (last && last.stage === stage && last.message === message) return;
+  logs.push({
+    ts: new Date().toISOString(),
+    stage,
+    message,
+  });
+  if (logs.length > 40) {
+    logs.splice(0, logs.length - 40);
+  }
+}
+
+async function fetchProxmoxTaskLogLines(node: string, upid: string): Promise<string[]> {
+  const res = await callProxmoxApi(
+    "GET",
+    `/nodes/${encodeURIComponent(node)}/tasks/${encodeURIComponent(upid)}/log?start=0&limit=50`,
+  ).catch(() => ({ ok: false, data: undefined }));
+  if (!res.ok || !Array.isArray(res.data)) return [];
+  const lines: string[] = [];
+  for (const item of res.data as Array<Record<string, unknown>>) {
+    const t = typeof item?.t === "string" ? item.t.trim() : "";
+    if (t) lines.push(t);
+  }
+  return lines;
+}
+
+function extractPercentFromLogLines(lines: string[]): number | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const match = lines[i]?.match(/(\d{1,3}(?:\.\d+)?)\s*%/);
+    if (match?.[1]) {
+      const pct = Math.round(Number(match[1]));
+      if (Number.isFinite(pct)) {
+        return Math.min(100, Math.max(0, pct));
+      }
+    }
+  }
+  return null;
+}
+
 async function waitForProxmoxTask(
   node: string,
   upid: string,
   timeoutMs = 90_000,
+  onLogLines?: (lines: string[]) => void,
 ): Promise<{ ok: boolean; exitstatus?: string; error?: string }> {
   const started = Date.now();
   const encNode = encodeURIComponent(node);
@@ -556,6 +633,10 @@ async function waitForProxmoxTask(
 
   while (Date.now() - started < timeoutMs) {
     const res = await callProxmoxApi("GET", `/nodes/${encNode}/tasks/${encUpid}/status`);
+    if (onLogLines) {
+      const lines = await fetchProxmoxTaskLogLines(node, upid);
+      if (lines.length > 0) onLogLines(lines);
+    }
     if (res.ok && res.data && typeof res.data === "object") {
       const d = res.data as { status?: string; exitstatus?: string };
       if (d.status === "stopped") {
@@ -613,6 +694,8 @@ export async function listManagedInfraServers(): Promise<{
     const liveVmids = new Set<number>();
 
     if (live.ok && Array.isArray(live.data)) {
+      const taskLogRefreshJobs: Array<Promise<void>> = [];
+
       for (const vm of live.data as Array<Record<string, unknown>>) {
         const vmid = Number(vm.vmid || 0);
         if (!vmid) continue;
@@ -636,20 +719,41 @@ export async function listManagedInfraServers(): Promise<{
         const id = existingByVmid?.id || pveId;
         const existing = existingByVmid || serverStore.get(id);
 
+        const isActivelyProvisioning =
+          existing?.provisioningState === "cloning" ||
+          existing?.provisioningState === "configuring";
+
         const cpuPct = Math.min(100, Math.max(0, Math.round(Number(vm.cpu || 0) * 100)));
-        const ramTotalGb = Math.max(1, Math.round(Number(vm.maxmem || 0) / 1073741824));
+        const ramTotalGb =
+          isActivelyProvisioning && existing?.ramTotalGb
+            ? existing.ramTotalGb
+            : Math.max(1, Math.round(Number(vm.maxmem || 0) / 1073741824));
         const ramUsedGb = Number((Number(vm.mem || 0) / 1073741824).toFixed(2));
-        const diskTotalGb = Math.max(1, Math.round(Number(vm.maxdisk || 0) / 1073741824));
+        const diskTotalGb =
+          isActivelyProvisioning && existing?.diskTotalGb
+            ? existing.diskTotalGb
+            : Math.max(1, Math.round(Number(vm.maxdisk || 0) / 1073741824));
         const diskUsedGb = Number((Number(vm.disk || 0) / 1073741824).toFixed(2));
         const statusRaw = String(vm.status || "stopped").toLowerCase();
-        const status: ManagedServerStatus =
-          existing?.provisioningState === "cloning" || existing?.provisioningState === "configuring"
-            ? "provisioning"
-            : statusRaw === "running"
-              ? "running"
-              : "stopped";
+        const status: ManagedServerStatus = isActivelyProvisioning
+          ? "provisioning"
+          : statusRaw === "running"
+            ? "running"
+            : "stopped";
 
-        serverStore.set(id, {
+        const qmpstatus =
+          typeof vm.qmpstatus === "string" && vm.qmpstatus.trim()
+            ? vm.qmpstatus.trim()
+            : statusRaw;
+        const liveMirror: NonNullable<ManagedInfraServer["liveMirror"]> = {
+          qmpstatus,
+          diskReadMb: Number((Number(vm.diskread || 0) / (1024 * 1024)).toFixed(1)),
+          diskWriteMb: Number((Number(vm.diskwrite || 0) / (1024 * 1024)).toFixed(1)),
+          netInKb: Number((Number(vm.netin || 0) / 1024).toFixed(1)),
+          netOutKb: Number((Number(vm.netout || 0) / 1024).toFixed(1)),
+        };
+
+        const updatedServer: ManagedInfraServer = {
           id,
           ...(existing?.ownerEmail ? { ownerEmail: existing.ownerEmail } : {}),
           vmid,
@@ -684,7 +788,10 @@ export async function listManagedInfraServers(): Promise<{
             existing?.wireguardIp ||
             (mappedIp ? `${mappedIp.tunnelPrivateIp}/${mappedIp.cidrPrefix}` : "—"),
           ddosMode: existing?.ddosMode || "XDP/eBPF Always-On",
-          cpuCores: Number(vm.cpus || existing?.cpuCores || 1),
+          cpuCores:
+            isActivelyProvisioning && existing?.cpuCores
+              ? existing.cpuCores
+              : Number(vm.cpus || existing?.cpuCores || 1),
           cpuUsagePct: cpuPct,
           ramTotalGb,
           ramUsedGb,
@@ -698,9 +805,53 @@ export async function listManagedInfraServers(): Promise<{
           proxmoxBacked: true,
           ...(existing?.templateVmid ? { templateVmid: existing.templateVmid } : {}),
           provisioningState: existing?.provisioningState || "ready",
-          ...(existing?.provisioningMessage ? { provisioningMessage: existing.provisioningMessage } : {}),
+          ...(existing?.provisioningMessage
+            ? { provisioningMessage: existing.provisioningMessage }
+            : {}),
+          ...(existing?.provisioningUpid
+            ? { provisioningUpid: existing.provisioningUpid }
+            : {}),
+          ...(existing?.provisioningProgressPct !== undefined
+            ? { provisioningProgressPct: existing.provisioningProgressPct }
+            : {}),
+          ...(existing?.provisioningStartedAt
+            ? { provisioningStartedAt: existing.provisioningStartedAt }
+            : {}),
+          ...(existing?.provisioningLogs
+            ? { provisioningLogs: existing.provisioningLogs }
+            : {}),
+          liveMirror,
           snapshots: existing?.snapshots || [],
-        });
+        };
+
+        serverStore.set(id, updatedServer);
+
+        if (isActivelyProvisioning && updatedServer.provisioningUpid) {
+          const activeUpid = updatedServer.provisioningUpid;
+          const stage: ProvisioningLogEntry["stage"] =
+            updatedServer.provisioningState === "configuring" ? "configure" : "clone";
+          taskLogRefreshJobs.push(
+            fetchProxmoxTaskLogLines(proxmox.node, activeUpid)
+              .then((lines) => {
+                if (lines.length === 0) return;
+                for (const line of lines.slice(-6)) {
+                  appendProvisioningLog(updatedServer, stage, line);
+                }
+                const pct = extractPercentFromLogLines(lines);
+                if (pct !== null && stage === "clone") {
+                  updatedServer.provisioningProgressPct = Math.max(
+                    updatedServer.provisioningProgressPct ?? 20,
+                    Math.min(72, 20 + Math.round(pct * 0.52)),
+                  );
+                }
+              })
+              .catch(() => {}),
+          );
+        }
+      }
+
+      if (taskLogRefreshJobs.length > 0) {
+        await Promise.all(taskLogRefreshJobs);
       }
 
       for (const [key, srv] of serverStore.entries()) {
@@ -798,6 +949,12 @@ export async function setupProxmoxVmNetworkAndBridge(
     tunnelCidrPrefix?: number;
     tunnelGateway?: string;
     bridge?: string;
+    onProgress?: (
+      stage: "configure" | "boot",
+      message: string,
+      progressPct?: number,
+      upid?: string,
+    ) => void;
   },
 ): Promise<{ ok: boolean; error?: string }> {
   const encNode = encodeURIComponent(node);
@@ -830,6 +987,12 @@ export async function setupProxmoxVmNetworkAndBridge(
   const cidrPrefix = options?.tunnelCidrPrefix || 24;
   const storagePool = (process.env.PROXMOX_STORAGE || process.env.PVE_STORAGE || "local-lvm").trim();
 
+  options?.onProgress?.(
+    "configure",
+    `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${bridge} (${vmIp}/${cidrPrefix}) & Cloud-Init config...`,
+    76,
+  );
+
   const configPayload: Record<string, string | number> = {
     cores: server.cpuCores,
     memory: server.ramTotalGb * 1024,
@@ -860,6 +1023,11 @@ export async function setupProxmoxVmNetworkAndBridge(
 
   // Only grow the disk if the plan quota exceeds the template's current disk size (Proxmox forbids shrinking)
   if (server.diskTotalGb > 10 && server.diskTotalGb > Math.ceil(hw.currentSizeGb)) {
+    options?.onProgress?.(
+      "configure",
+      `Expanding NVMe drive (${hw.diskKey}) to ${server.diskTotalGb} GB...`,
+      82,
+    );
     const resizeRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/resize`, {
       disk: hw.diskKey,
       size: `${server.diskTotalGb}G`,
@@ -872,14 +1040,22 @@ export async function setupProxmoxVmNetworkAndBridge(
     }
   }
 
+  options?.onProgress?.("configure", "Regenerating Cloud-Init ISO image...", 88);
   await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/cloudinit`).catch(() => {});
 
+  options?.onProgress?.("boot", `Powering on KVM instance VMID ${vmid} on ${node}...`, 92);
   const startRes = await callProxmoxApi("POST", `/nodes/${encNode}/qemu/${encVmid}/status/start`);
   if (!startRes.ok) {
     return { ok: false, error: startRes.error || "VM configured but failed to start on Proxmox." };
   }
   if (typeof startRes.data === "string" && startRes.data.startsWith("UPID:")) {
-    await waitForProxmoxTask(node, startRes.data, 30_000);
+    const startUpid = startRes.data;
+    options?.onProgress?.("boot", `Proxmox start task queued (${startUpid})`, 94, startUpid);
+    await waitForProxmoxTask(node, startUpid, 30_000, (lines) => {
+      for (const line of lines.slice(-3)) {
+        options?.onProgress?.("boot", line, 96, startUpid);
+      }
+    });
   }
 
   return { ok: true };
@@ -923,6 +1099,16 @@ async function runAutomatedProxmoxDeployment(
   console.info(
     `[SparrowX Infra] Starting automated Proxmox deployment for ${server.id} (${server.hostname}) on node ${node}`,
   );
+  server.provisioningStartedAt = server.provisioningStartedAt || new Date().toISOString();
+  server.provisioningProgressPct = 8;
+  server.provisioningLogs = server.provisioningLogs ?? [];
+  appendProvisioningLog(
+    server,
+    "allocate",
+    `Queued automated deploy on node ${node} (${server.planName} · ${server.os})`,
+  );
+  serverStore.set(server.id, server);
+  persistServerStoreToDisk();
 
   try {
     const vmid = await allocateNextProxmoxVmid();
@@ -939,8 +1125,14 @@ async function runAutomatedProxmoxDeployment(
       );
       server.status = "provisioning";
       server.provisioningState = "awaiting_ip";
+      server.provisioningProgressPct = 10;
       server.provisioningMessage =
         "No free IPv4 available in SparrowX Cloud IP Pool. Add an IP mapping in Infra Setup to deploy automatically.";
+      appendProvisioningLog(
+        server,
+        "allocate",
+        "Waiting for a free SparrowX Cloud Public IPv4 pair in IP Pool",
+      );
       serverStore.set(server.id, server);
       persistServerStoreToDisk();
       return server;
@@ -960,7 +1152,13 @@ async function runAutomatedProxmoxDeployment(
     server.wireguardEnabled = true;
     server.wireguardIp = `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix}`;
     server.provisioningState = "cloning";
+    server.provisioningProgressPct = 14;
     server.provisioningMessage = `Cloning ${server.os} template onto ${node} (${storagePool})...`;
+    appendProvisioningLog(
+      server,
+      "allocate",
+      `Reserved VMID ${vmid} & SparrowX Cloud Public IPv4 ${allocated.publicIpv4} (${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} on ${allocated.bridge})`,
+    );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
@@ -972,6 +1170,14 @@ async function runAutomatedProxmoxDeployment(
       );
     }
     server.templateVmid = templateVmid;
+    server.provisioningProgressPct = 18;
+    appendProvisioningLog(
+      server,
+      "clone",
+      `Matched Cloud-Init template #${templateVmid} on ${node}; starting full NVMe disk clone (${storagePool})`,
+    );
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     console.info(
       `[SparrowX Infra] Cloning template VMID ${templateVmid} -> ${vmid} for ${server.id}`,
     );
@@ -996,15 +1202,43 @@ async function runAutomatedProxmoxDeployment(
       throw new Error(cloneRes.error || `Proxmox clone from template ${templateVmid} failed.`);
     }
     if (typeof cloneRes.data === "string" && cloneRes.data.startsWith("UPID:")) {
-      const wait = await waitForProxmoxTask(node, cloneRes.data, 90_000);
+      server.provisioningUpid = cloneRes.data;
+      serverStore.set(server.id, server);
+      persistServerStoreToDisk();
+
+      const wait = await waitForProxmoxTask(node, cloneRes.data, 90_000, (lines) => {
+        for (const line of lines.slice(-8)) {
+          appendProvisioningLog(server, "clone", line);
+        }
+        const clonePct = extractPercentFromLogLines(lines);
+        if (clonePct !== null) {
+          server.provisioningProgressPct = Math.max(
+            server.provisioningProgressPct ?? 20,
+            Math.min(72, 20 + Math.round(clonePct * 0.52)),
+          );
+          const pctLine = [...lines].reverse().find((l) => /\d+(?:\.\d+)?\s*%/.test(l));
+          if (pctLine) {
+            server.provisioningMessage = `Cloning ${server.os} (${pctLine.trim()})`;
+          }
+        }
+        serverStore.set(server.id, server);
+        persistServerStoreToDisk();
+      });
       if (!wait.ok) {
         throw new Error(wait.error || "Proxmox clone task failed.");
       }
     }
     vmCloned = true;
+    delete server.provisioningUpid;
 
     server.provisioningState = "configuring";
+    server.provisioningProgressPct = 75;
     server.provisioningMessage = `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe, and IP ${allocated.publicIpv4}...`;
+    appendProvisioningLog(
+      server,
+      "configure",
+      `Clone complete — configuring ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe`,
+    );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
@@ -1016,14 +1250,38 @@ async function runAutomatedProxmoxDeployment(
       tunnelCidrPrefix: allocated.cidrPrefix,
       tunnelGateway: allocated.gateway,
       bridge: allocated.bridge,
+      onProgress: (stage, message, progressPct, upid) => {
+        appendProvisioningLog(server, stage, message);
+        if (typeof progressPct === "number") {
+          server.provisioningProgressPct = Math.max(
+            server.provisioningProgressPct ?? 75,
+            progressPct,
+          );
+        }
+        if (upid) {
+          server.provisioningUpid = upid;
+        }
+        if (stage === "boot" && !upid) {
+          server.provisioningMessage = message;
+        }
+        serverStore.set(server.id, server);
+        persistServerStoreToDisk();
+      },
     });
     if (!setupRes.ok) {
       throw new Error(setupRes.error || "Failed to configure and boot cloned Proxmox VM.");
     }
 
+    delete server.provisioningUpid;
     server.status = "running";
     server.provisioningState = "ready";
+    server.provisioningProgressPct = 100;
     server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via SparrowX Cloud IP ${allocated.publicIpv4}`;
+    appendProvisioningLog(
+      server,
+      "ready",
+      `Server booted & online — SSH ready at ssh root@${allocated.publicIpv4}`,
+    );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
     console.info(
@@ -1061,9 +1319,11 @@ async function runAutomatedProxmoxDeployment(
       server.ipv4 = "Unassigned";
       delete server.tunnelPrivateIp;
     }
+    delete server.provisioningUpid;
     server.status = "stopped";
     server.provisioningState = "failed";
     server.provisioningMessage = message;
+    appendProvisioningLog(server, "error", message);
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
