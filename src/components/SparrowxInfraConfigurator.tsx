@@ -399,7 +399,7 @@ export function SparrowxInfraConfigurator({
                         <p className="mt-0.5 text-[11px] text-zinc-400 truncate">
                           {plan.cpuAllocation} · {currency === "USD" ? pInr.formattedMonthly : pUsd.formattedMonthly}/mo
                         </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-zinc-300">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-300">
                           <span>{plan.coresThreads}</span>
                           <span>·</span>
                           <span>{plan.ram.replace(" (Unshared)", "")}</span>
@@ -407,6 +407,15 @@ export function SparrowxInfraConfigurator({
                           <span>{plan.storage}</span>
                           <span>·</span>
                           <span>{plan.transferTb} TB</span>
+                          <span
+                            className={`ml-auto rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                              isXeon
+                                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                            }`}
+                          >
+                            {isXeon ? "Instant Auto-Deploy" : "On Request · 24h Delivery"}
+                          </span>
                         </div>
                       </div>
                     </button>
@@ -863,13 +872,26 @@ export function SparrowxInfraConfigurator({
 
               <PurchasePolicyNotice compact />
 
+              {selectedPlan.processorTier === "ryzen-9950x" && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+                  <span className="font-bold text-amber-300 block mb-0.5">
+                    Ryzen On-Request Delivery (24 Hours)
+                  </span>
+                  Instant automated deployment is exclusively for Intel Xeon Gold servers. AMD Ryzen 9 9950X servers are provisioned on request and delivered within 24 hours after payment.
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={handleOpenCheckout}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
                 >
-                  <span>Deploy Server (Coins / UPI / USDT)</span>
+                  <span>
+                    {selectedPlan.processorTier === "ryzen-9950x"
+                      ? "Request Ryzen Server (24h Delivery)"
+                      : "Deploy Server (Coins / UPI / USDT)"}
+                  </span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
 

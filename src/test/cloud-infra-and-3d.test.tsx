@@ -13,6 +13,7 @@ import {
   clearInfraServerStoreForTests,
   executeServerAction,
   listManagedInfraServers,
+  provisionServerFromPaidOrder,
 } from "@/lib/server/proxmox.server";
 import {
   createUpiOrder,
@@ -245,6 +246,83 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     });
     expect(snapRes.ok).toBe(true);
     expect(snapRes.server?.snapshots[0]?.name).toBe("post-deploy");
+    } finally {
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("auto-provisions Intel Xeon servers via Proxmox while routing Ryzen orders to 24-hour on-request delivery", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+    };
+
+    try {
+      process.env.PROXMOX_API_URL = "https://10.99.0.2:8006";
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      clearInfraServerStoreForTests();
+
+      const intelSrv = provisionServerFromPaidOrder({
+        orderId: "ORD-INTEL-101",
+        ownerEmail: "intel@sparrowx.net",
+        planId: "xeon-vps-2",
+        planName: "Xeon VPS-2",
+        category: "vps",
+        hostname: "intel-node.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        osId: "ubuntu-24-04",
+        monthlyPriceInr: 1299,
+      });
+      expect(intelSrv.processorTier).toBe("xeon-gold");
+      expect(intelSrv.proxmoxBacked).toBe(true);
+      expect(intelSrv.provisioningState).toBe("cloning");
+
+      const beforeRyzen = Date.now();
+      const ryzenVps = provisionServerFromPaidOrder({
+        orderId: "ORD-RYZEN-201",
+        ownerEmail: "ryzen@sparrowx.net",
+        planId: "ryzen-vps-2",
+        planName: "Ryzen VPS-2",
+        category: "vps",
+        hostname: "ryzen-vps.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        osId: "ubuntu-24-04",
+        monthlyPriceInr: 1799,
+      });
+      expect(ryzenVps.processorTier).toBe("ryzen-9950x");
+      expect(ryzenVps.proxmoxBacked).toBe(false);
+      expect(ryzenVps.wireguardEnabled).toBe(false);
+      expect(ryzenVps.provisioningState).toBe("pending_ryzen_delivery");
+      expect(ryzenVps.ipv4).toBe("Assigned within 24h");
+      expect(ryzenVps.provisioningMessage).toContain("24 hours");
+      const etaMs = new Date(ryzenVps.estimatedDeliveryAt!).getTime();
+      expect(etaMs - beforeRyzen).toBeGreaterThanOrEqual(23.5 * 3600_000);
+      expect(etaMs - beforeRyzen).toBeLessThanOrEqual(24.5 * 3600_000);
+
+      const ryzenVds = provisionServerFromPaidOrder({
+        orderId: "ORD-RYZEN-202",
+        ownerEmail: "ryzen@sparrowx.net",
+        planId: "ryzen-vds-1",
+        planName: "Ryzen VDS-1",
+        category: "vds",
+        hostname: "ryzen-vds.sparrowx.net",
+        region: "au-syd",
+        os: "Debian 12",
+        monthlyPriceInr: 2699,
+      });
+      expect(ryzenVds.processorTier).toBe("ryzen-9950x");
+      expect(ryzenVds.proxmoxBacked).toBe(false);
+      expect(ryzenVds.provisioningState).toBe("pending_ryzen_delivery");
     } finally {
       for (const [k, v] of Object.entries(savedProxmoxEnv)) {
         if (v === undefined) delete process.env[k];

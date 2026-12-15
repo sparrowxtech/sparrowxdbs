@@ -52,6 +52,13 @@ import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
 
+function sanitizeInfraBrandText(value: string): string {
+  return value
+    .replace(/OVH\s+Tunnel\s+1:1\s+NAT/gi, "SparrowX Cloud")
+    .replace(/OVH\s+Tunnel/gi, "SparrowX Cloud")
+    .replace(/\bOVH\b/gi, "SparrowX Cloud");
+}
+
 type PanelSection =
   | "overview"
   | "diagnostics"
@@ -683,11 +690,13 @@ export function SparrowxInfraDashboard() {
                         />
                         {activeServer.status === "running"
                           ? "Running"
-                          : activeServer.provisioningState === "awaiting_ip"
-                            ? "Awaiting IP"
-                            : isProvisioningPending
-                              ? "Provisioning"
-                              : "Stopped"}
+                          : activeServer.provisioningState === "pending_ryzen_delivery"
+                            ? "Ryzen Requested (24h)"
+                            : activeServer.provisioningState === "awaiting_ip"
+                              ? "Awaiting IP"
+                              : isProvisioningPending
+                                ? "Provisioning"
+                                : "Stopped"}
                       </span>
                     </div>
                     <p className="text-xs font-mono text-zinc-400 truncate">
@@ -825,32 +834,36 @@ export function SparrowxInfraDashboard() {
                           />
                           <div className="space-y-0.5 text-xs">
                             <div className="font-semibold">
-                              {activeServer.provisioningState === "awaiting_ip"
-                                ? "Waiting for OVH Tunnel IPv4 Pool Entry"
-                                : activeServer.provisioningState === "failed"
-                                  ? "Provisioning Attention Required"
-                                  : "Provisioning In Progress"}
+                              {activeServer.provisioningState === "pending_ryzen_delivery"
+                                ? "AMD Ryzen Request Confirmed — 24-Hour Delivery"
+                                : activeServer.provisioningState === "awaiting_ip"
+                                  ? "Waiting for SparrowX Cloud IPv4 Allocation"
+                                  : activeServer.provisioningState === "failed"
+                                    ? "Provisioning Attention Required"
+                                    : "Provisioning In Progress"}
                             </div>
                             <p className="text-zinc-300 leading-relaxed">
-                              {activeServer.provisioningMessage}
+                              {sanitizeInfraBrandText(activeServer.provisioningMessage)}
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSection(
-                              activeServer.provisioningState === "awaiting_ip" && isAdmin
-                                ? "proxmox"
-                                : "diagnostics",
-                            )
-                          }
-                          className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
-                        >
-                          {activeServer.provisioningState === "awaiting_ip" && isAdmin
-                            ? "Configure IP Pool"
-                            : "Run Diagnostics"}
-                        </button>
+                        {activeServer.provisioningState !== "pending_ryzen_delivery" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSection(
+                                activeServer.provisioningState === "awaiting_ip" && isAdmin
+                                  ? "proxmox"
+                                  : "diagnostics",
+                              )
+                            }
+                            className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                          >
+                            {activeServer.provisioningState === "awaiting_ip" && isAdmin
+                              ? "Configure IP Pool"
+                              : "Run Diagnostics"}
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -993,7 +1006,7 @@ export function SparrowxInfraDashboard() {
                           <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
                             <span className="text-zinc-400 block">Primary IPv4</span>
                             <span className={`mt-1 block font-mono font-semibold ${hasAssignedIpv4 ? "text-white" : "text-amber-300"}`}>
-                              {activeServer.ipv4}
+                              {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
                             </span>
                           </div>
                           <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
@@ -1205,7 +1218,7 @@ export function SparrowxInfraDashboard() {
                         <div>
                           <span className="text-zinc-400 block">Primary IPv4</span>
                           <span className="text-sm font-semibold text-white">
-                            {activeServer.ipv4}
+                            {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
                           </span>
                         </div>
                         <button
@@ -1675,12 +1688,12 @@ export function SparrowxInfraDashboard() {
                     ) : null}
                   </div>
 
-                  {/* Live OVH Tunnel 1:1 NAT IP Pool & Auto-Deploy Templates Manager */}
+                  {/* Live SparrowX Cloud IP Pool & Auto-Deploy Templates Manager */}
                   <OvhIpPoolManager initialTemplates={proxmox?.templates} />
 
                   <div>
                     <p className="text-xs text-zinc-400">
-                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning, OVH Tunnel 1:1 NAT IP assignment, and automated SparrowX Pay verification.
+                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning, SparrowX Cloud IP assignment, and automated SparrowX Pay verification.
                     </p>
                   </div>
 
@@ -1694,8 +1707,8 @@ PROXMOX_TLS_FINGERPRINT="your-pve-node-sha256-cert-fingerprint"
 PROXMOX_BRIDGE="vmbr1"
 PROXMOX_GATEWAY="10.10.10.1"
 PROXMOX_STORAGE="local-lvm"
-# Optional: seed OVH Public IPv4 <-> Proxmox Tunnel IP (10.10.10.x) pairs automatically
-SPARROWX_OVH_IP_POOL="51.79.10.11=10.10.10.11,51.79.10.12=10.10.10.12"
+# Optional: seed SparrowX Cloud Public IPv4 <-> Internal IP (10.10.10.x) pairs automatically
+SPARROWX_CLOUD_IP_POOL="51.79.10.11=10.10.10.11,51.79.10.12=10.10.10.12"
 
 # Unified SparrowX Pay Auto-Verification (All Services)
 SPARROWX_UPI_ID="yourmerchant@okaxis"

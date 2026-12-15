@@ -34,6 +34,7 @@ while [ "$#" -gt 0 ]; do
     --daemon) ACTION="daemon" ;;
     --once) ACTION="once" ;;
     --status) ACTION="status" ;;
+    list|--list) ACTION="list" ;;
     add)
       ACTION="add"
       shift || true
@@ -58,7 +59,7 @@ while [ "$#" -gt 0 ]; do
 SparrowX 24/7 OVH Additional IP Auto-Detector & Pool Sync Daemon
 
 Usage:
-  sparrowx-ip-auto [--once | --daemon | --status | --install-daemon [opts]]
+  sparrowx-ip-auto [--once | --daemon | --status | list | --install-daemon [opts]]
   sparrowx-ip-auto add <OVH_PUBLIC_IP> [TUNNEL_PRIVATE_IP]
 
 Options:
@@ -69,8 +70,9 @@ Options:
   --ovh-consumer-key <CK>    Optional OVH Consumer Key
   --ovh-service <VPS_NAME>   Optional OVH VPS serviceName (e.g. vps-xxxxxxxx.vps.ovh.net)
   --once                     Run a single detection + NAT bind + pool sync pass
-  --daemon                   Run continuous 15-second loop (used by systemd)
+  --daemon                   Run continuous 5-second loop (used by systemd)
   --status                   Show daemon status, bindings & infra_ip_pool rows
+  list                       Show IPs ready to bind to Proxmox VMs & assigned VMs
 HELP
       exit 0
       ;;
@@ -96,7 +98,7 @@ BINDINGS_DB="/etc/sparrowx/ip-bindings.db"
 LOG_FILE="/var/log/sparrowx-ip-auto.log"
 LAST_OVH_POLL_FILE="/tmp/sparrowx-ovh-api-poll.ts"
 OVH_POLL_INTERVAL_SEC=60
-LOOP_SLEEP_SEC=15
+LOOP_SLEEP_SEC=5
 
 log_msg() {
   local level="$1"; shift
@@ -259,9 +261,13 @@ CREATE TABLE IF NOT EXISTS public.infra_ip_pool (
   assigned_vmid INTEGER,
   assigned_owner_email TEXT,
   notes TEXT,
+  nat_bound BOOLEAN NOT NULL DEFAULT FALSE,
+  nat_bound_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound_at TIMESTAMPTZ;
 SQL
 }
 
@@ -350,6 +356,18 @@ bind_1to1_nat() {
   if [ "${changed}" -eq 1 ]; then
     command -v netfilter-persistent >/dev/null 2>&1 && netfilter-persistent save >/dev/null 2>&1 || true
     log_msg "BIND" "1:1 NAT live & persisted: ${pub_ip} <-> ${priv_ip} (${wan_if} <-> ${wg_if})"
+  fi
+
+  if pg_ready; then
+    local esc_pub
+    esc_pub="$(sql_escape "${pub_ip}")"
+    docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<SQL || true
+UPDATE public.infra_ip_pool
+SET nat_bound = TRUE,
+    nat_bound_at = COALESCE(nat_bound_at, NOW()),
+    updated_at = NOW()
+WHERE public_ipv4 = '${esc_pub}' AND (nat_bound IS NOT TRUE);
+SQL
   fi
   return 0
 }
@@ -614,9 +632,28 @@ show_status() {
     echo "  (none yet)"
   fi
   if pg_ready; then
+    ensure_ip_pool_table || true
     echo "--- PostgreSQL infra_ip_pool ---"
     docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -c \
-      "SELECT public_ipv4, tunnel_private_ip, status, assigned_vmid, notes FROM public.infra_ip_pool ORDER BY created_at DESC LIMIT 20;" 2>/dev/null || true
+      "SELECT public_ipv4, tunnel_private_ip, status, nat_bound, assigned_vmid, notes FROM public.infra_ip_pool ORDER BY created_at DESC LIMIT 20;" 2>/dev/null || true
+  fi
+}
+
+show_ready_list() {
+  echo "=================================================================="
+  echo "  SPARROWX OVH <-> PROXMOX READY-TO-BIND IP LIST"
+  echo "=================================================================="
+  if pg_ready; then
+    ensure_ip_pool_table || true
+    echo "--- READY TO BIND TO PROXMOX VM (FREE) ---"
+    docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -c \
+      "SELECT public_ipv4 AS ovh_public_ip, tunnel_private_ip AS vm_tunnel_ip, bridge, gateway, nat_bound AS ovh_nat_ready, region FROM public.infra_ip_pool WHERE status = 'free' ORDER BY nat_bound DESC, created_at ASC;" 2>/dev/null || true
+    echo "--- ASSIGNED TO PROXMOX VMs ---"
+    docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -c \
+      "SELECT public_ipv4 AS ovh_public_ip, tunnel_private_ip AS vm_tunnel_ip, assigned_vmid AS vmid, assigned_owner_email AS owner, nat_bound AS ovh_nat_ready FROM public.infra_ip_pool WHERE status = 'assigned' ORDER BY updated_at DESC;" 2>/dev/null || true
+  else
+    echo "--- Local 1:1 NAT Bindings (${BINDINGS_DB}) ---"
+    [ -s "${BINDINGS_DB}" ] && cat "${BINDINGS_DB}" || echo "  (none yet)"
   fi
 }
 
@@ -660,12 +697,16 @@ EOF_SVC
 
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl enable --now sparrowx-ip-auto.service >/dev/null 2>&1 || systemctl restart sparrowx-ip-auto.service >/dev/null 2>&1 || true
-  log_msg "OK" "Installed & activated 24/7 boot service: sparrowx-ip-auto.service (15s loop)"
+  log_msg "OK" "Installed & activated 24/7 boot service: sparrowx-ip-auto.service (5s loop)"
 }
 
 case "${ACTION}" in
   status)
     show_status
+    exit 0
+    ;;
+  list)
+    show_ready_list
     exit 0
     ;;
   add)

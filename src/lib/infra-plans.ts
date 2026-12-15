@@ -543,7 +543,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: false,
     network: "1 TB · Up to 1 Gbps shared port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "60 secs",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 11,
     priceMonthlyInr: 949,
     regions: APAC_UNIFIED_REGIONS,
@@ -578,7 +578,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: false,
     network: "2 TB · Up to 1 Gbps shared port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "60 secs",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 21,
     priceMonthlyInr: 1799,
     featured: true,
@@ -615,7 +615,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: false,
     network: "3 TB · Up to 1 Gbps shared port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "60 secs",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 39,
     priceMonthlyInr: 3299,
     regions: APAC_UNIFIED_REGIONS,
@@ -650,7 +650,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: false,
     network: "5 TB · Up to 1 Gbps shared port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "60 secs",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 72,
     priceMonthlyInr: 5999,
     regions: APAC_UNIFIED_REGIONS,
@@ -835,7 +835,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: true,
     network: "3 TB · Priority 1 Gbps port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "2 mins",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 32,
     priceMonthlyInr: 2699,
     regions: APAC_UNIFIED_REGIONS,
@@ -870,7 +870,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: true,
     network: "5 TB · Priority 1 Gbps port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "2 mins",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 59,
     priceMonthlyInr: 4999,
     featured: true,
@@ -907,7 +907,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: true,
     network: "8 TB · Priority 1 Gbps port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "2 mins",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 110,
     priceMonthlyInr: 9299,
     regions: APAC_UNIFIED_REGIONS,
@@ -942,7 +942,7 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     dedicatedIpv4Included: true,
     network: "12 TB · Priority 1 Gbps port",
     ddosProtection: "Always-On L3/L4 DDoS Shield",
-    deployTime: "2 mins",
+    deployTime: "Up to 24 hrs (On Request)",
     priceMonthlyUsd: 199,
     priceMonthlyInr: 16799,
     regions: APAC_UNIFIED_REGIONS,
@@ -1053,4 +1053,30 @@ export function parsePlanHardwareSpecs(plan: InfraServerPlan): {
     diskTotalGb,
     bandwidthQuotaTb: Math.max(1, Number(plan.transferTb || 1)),
   };
+}
+
+/**
+ * Resolves the processor tier for an infra plan.
+ * Instant automated Proxmox deployment applies strictly to Intel Xeon Gold plans;
+ * AMD Ryzen 9 9950X servers are provisioned on request within 24 hours after payment.
+ */
+export function resolveInfraProcessorTier(
+  planId: string,
+  planName?: string,
+): InfraProcessorTier {
+  const cleanId = planId.trim().toLowerCase();
+  const matched = INFRA_PLANS.find((p) => p.id.toLowerCase() === cleanId);
+  if (matched) return matched.processorTier;
+  if (/ryzen|amd|9950x/i.test(`${planId} ${planName || ""}`)) {
+    return "ryzen-9950x";
+  }
+  return "xeon-gold";
+}
+
+export function isRyzenManualDeliveryPlan(planId: string, planName?: string): boolean {
+  return resolveInfraProcessorTier(planId, planName) === "ryzen-9950x";
+}
+
+export function isIntelInstantDeployPlan(planId: string, planName?: string): boolean {
+  return resolveInfraProcessorTier(planId, planName) === "xeon-gold";
 }

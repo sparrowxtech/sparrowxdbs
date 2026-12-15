@@ -10,7 +10,8 @@ interface OvhIpPoolManagerProps {
 export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
   const [entries, setEntries] = useState<OvhTunnelIpEntry[]>([]);
   const [templates, setTemplates] = useState<ProxmoxTemplateSummary[]>(initialTemplates ?? []);
-  const [counts, setCounts] = useState({ total: 0, free: 0, assigned: 0 });
+  const [counts, setCounts] = useState({ total: 0, free: 0, natReady: 0, assigned: 0 });
+  const [poolFilter, setPoolFilter] = useState<"all" | "free" | "assigned">("all");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -43,12 +44,13 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         error?: string;
         total?: number;
         free?: number;
+        natReady?: number;
         assigned?: number;
         entries?: OvhTunnelIpEntry[];
         templates?: ProxmoxTemplateSummary[];
       };
       if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to load OVH Tunnel IP pool.");
+        setError(data.error || "Failed to load SparrowX Cloud IP pool.");
         return;
       }
       setForbidden(false);
@@ -56,13 +58,14 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
       setCounts({
         total: data.total ?? 0,
         free: data.free ?? 0,
+        natReady: data.natReady ?? 0,
         assigned: data.assigned ?? 0,
       });
       if (Array.isArray(data.templates) && data.templates.length > 0) {
         setTemplates(data.templates);
       }
     } catch {
-      setError("Network error while loading OVH Tunnel IP pool.");
+      setError("Network error while loading SparrowX Cloud IP pool.");
     } finally {
       setLoading(false);
     }
@@ -96,16 +99,17 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         error?: string;
         total?: number;
         free?: number;
+        natReady?: number;
         assigned?: number;
         entries?: OvhTunnelIpEntry[];
       };
       if (!res.ok || !data.ok) {
-        setError(data.error || "Could not add OVH IP mapping.");
+        setError(data.error || "Could not add IP mapping.");
         return;
       }
       setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, assigned: data.assigned ?? 0 });
-      setNotice(`Added OVH Tunnel 1:1 NAT pair ${publicIpv4.trim()} ↔ ${tunnelPrivateIp.trim()}.`);
+      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
+      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${tunnelPrivateIp.trim()}.`);
       setPublicIpv4("");
       setTunnelPrivateIp("");
       setNotes("");
@@ -139,6 +143,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         skipped?: string[];
         total?: number;
         free?: number;
+        natReady?: number;
         assigned?: number;
         entries?: OvhTunnelIpEntry[];
       };
@@ -147,9 +152,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         return;
       }
       setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, assigned: data.assigned ?? 0 });
+      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
       setNotice(
-        `Imported ${data.addedCount ?? 0} OVH IP pair(s)${data.skipped && data.skipped.length > 0 ? ` (${data.skipped.length} skipped)` : ""}.`,
+        `Imported ${data.addedCount ?? 0} IP pair(s)${data.skipped && data.skipped.length > 0 ? ` (${data.skipped.length} skipped)` : ""}.`,
       );
       setBulkLines("");
       setShowBulk(false);
@@ -174,6 +179,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         error?: string;
         total?: number;
         free?: number;
+        natReady?: number;
         assigned?: number;
         entries?: OvhTunnelIpEntry[];
       };
@@ -182,8 +188,8 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         return;
       }
       setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, assigned: data.assigned ?? 0 });
-      setNotice("IP pair released back to the free OVH pool.");
+      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
+      setNotice("IP pair released back to the free IP pool.");
     } finally {
       setBusy(false);
     }
@@ -203,6 +209,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         error?: string;
         total?: number;
         free?: number;
+        natReady?: number;
         assigned?: number;
         entries?: OvhTunnelIpEntry[];
       };
@@ -211,7 +218,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         return;
       }
       setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, assigned: data.assigned ?? 0 });
+      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
       setNotice("Removed IP pair from pool.");
     } finally {
       setBusy(false);
@@ -226,11 +233,12 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         <div>
           <h3 className="text-base font-semibold text-white flex items-center gap-2">
             <Network className="size-4 text-sky-400" aria-hidden="true" />
-            <span>OVH Tunnel 1:1 NAT IP Pool &amp; Auto-Deploy Templates</span>
+            <span>SparrowX Cloud IP Pool &amp; Auto-Deploy Templates</span>
           </h3>
           <p className="text-xs text-zinc-400 mt-1">
-            Paid VPS orders automatically clone the customer&apos;s chosen OS template, reserve the next free{" "}
-            <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x (vmbr1)</code> pair, resize NVMe storage, and boot.
+            Paid <span className="text-sky-300 font-semibold">Intel Xeon</span> VPS orders automatically clone the chosen OS template on Proxmox, reserve the next free{" "}
+            <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x (vmbr1)</code> pair, bind Cloud 1:1 NAT via <code className="text-zinc-300">sparrowx-ip-auto</code>, and boot.{" "}
+            <span className="text-amber-300">AMD Ryzen orders queue for 24h on-request delivery.</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -262,7 +270,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             Live Instant-Clone OS Templates ({templates.length})
           </span>
           <span className="text-[11px] font-mono text-emerald-300">
-            Pool: {counts.free} free / {counts.assigned} assigned / {counts.total} total
+            Ready to Bind to VM: {counts.free} ({counts.natReady} NAT READY) · Assigned: {counts.assigned} · Total: {counts.total}
           </span>
         </div>
         {templates.length === 0 ? (
@@ -300,7 +308,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
       {showBulk ? (
         <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 space-y-3">
           <div className="text-xs text-zinc-300">
-            Paste one OVH Tunnel mapping per line (<code className="text-sky-300">OVH_PUBLIC_IP=10.10.10.x</code>):
+            Paste one SparrowX Cloud IP mapping per line (<code className="text-sky-300">PUBLIC_IP=10.10.10.x</code>):
           </div>
           <textarea
             rows={4}
@@ -349,7 +357,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             required
             value={publicIpv4}
             onChange={(e) => setPublicIpv4(e.target.value)}
-            placeholder="OVH Public IPv4 (e.g. 51.79.x.x)"
+            placeholder="Public IPv4 (e.g. 51.79.x.x)"
             className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 lg:col-span-2"
           />
           <input
@@ -380,43 +388,80 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             className="h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>Add OVH IP</span>
+            <span>Add IP</span>
           </button>
         </form>
       )}
 
-      {/* IP Pool Table */}
+      {/* IP Pool Filter + Table */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs">
+          {(
+            [
+              { id: "all", label: `All (${counts.total})` },
+              { id: "free", label: `Ready to Bind (${counts.free})` },
+              { id: "assigned", label: `Assigned to VM (${counts.assigned})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setPoolFilter(tab.id)}
+              className={`px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                poolFilter === tab.id
+                  ? "border-sky-400 bg-sky-400/15 text-sky-200"
+                  : "border-white/10 bg-[#070A10] text-zinc-400 hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] font-mono text-zinc-400">
+          24/7 Cloud Binder: <code className="text-emerald-300">sparrowx-ip-auto list</code>
+        </span>
+      </div>
+
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#070A10]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-white/10 text-[11px] font-mono uppercase text-zinc-400 bg-white/[0.02]">
             <tr>
-              <th className="px-3.5 py-2.5">OVH Public IPv4</th>
+              <th className="px-3.5 py-2.5">Public IPv4</th>
               <th className="px-3.5 py-2.5">Tunnel IP (vmbr1)</th>
-              <th className="px-3.5 py-2.5">Gateway / Bridge</th>
+              <th className="px-3.5 py-2.5">Cloud NAT Binder</th>
               <th className="px-3.5 py-2.5">Status</th>
               <th className="px-3.5 py-2.5">Assigned VM / Owner</th>
               <th className="px-3.5 py-2.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06] font-mono">
-            {entries.length === 0 ? (
+            {entries.filter((e) => poolFilter === "all" || e.status === poolFilter).length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center text-zinc-500 font-sans">
-                  No OVH Tunnel IP pairs added yet. Add your pre-mapped{" "}
-                  <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x</code> pairs above (or set{" "}
-                  <code className="text-zinc-300">SPARROWX_OVH_IP_POOL</code> in{" "}
-                  <code className="text-zinc-300">/etc/sparrowx/app.env</code>) to enable 100% automated post-payment VPS deploys.
+                  No SparrowX Cloud IP pairs in this view. Add your{" "}
+                  <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x</code> pairs above (or run{" "}
+                  <code className="text-zinc-300">sudo sparrowx-ip-auto add &lt;IP&gt;</code>) to enable automated post-payment Intel VPS deploys.
                 </td>
               </tr>
             ) : (
-              entries.map((entry) => (
+              entries
+                .filter((e) => poolFilter === "all" || e.status === poolFilter)
+                .map((entry) => (
                 <tr key={entry.id} className="hover:bg-white/[0.02]">
                   <td className="px-3.5 py-2.5 text-white font-semibold">{entry.publicIpv4}</td>
                   <td className="px-3.5 py-2.5 text-sky-300">
                     {entry.tunnelPrivateIp}/{entry.cidrPrefix}
                   </td>
-                  <td className="px-3.5 py-2.5 text-zinc-400">
-                    {entry.gateway} · {entry.bridge}
+                  <td className="px-3.5 py-2.5">
+                    {entry.natBound ? (
+                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        NAT READY
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        Syncing (&lt;5s)
+                      </span>
+                    )}
                   </td>
                   <td className="px-3.5 py-2.5">
                     <span

@@ -4,7 +4,13 @@ import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import type { TLSSocket } from "node:tls";
-import { INFRA_PLANS, parsePlanHardwareSpecs } from "@/lib/infra-plans";
+import {
+  INFRA_PLANS,
+  isRyzenManualDeliveryPlan,
+  parsePlanHardwareSpecs,
+  resolveInfraProcessorTier,
+  type InfraProcessorTier,
+} from "@/lib/infra-plans";
 import {
   allocateOvhTunnelIp,
   getOvhIpPoolSummary,
@@ -13,7 +19,13 @@ import {
 } from "./ovh-ip-pool.server";
 
 export type ManagedServerStatus = "running" | "stopped" | "rebooting" | "provisioning";
-export type ProvisioningState = "ready" | "cloning" | "configuring" | "awaiting_ip" | "failed";
+export type ProvisioningState =
+  | "ready"
+  | "cloning"
+  | "configuring"
+  | "awaiting_ip"
+  | "pending_ryzen_delivery"
+  | "failed";
 
 export interface ProxmoxTemplateSummary {
   vmid: number;
@@ -61,6 +73,8 @@ export interface ManagedInfraServer {
   monthlyPriceInr: number;
   nextDueDate: string;
   proxmoxBacked: boolean;
+  processorTier?: InfraProcessorTier | undefined;
+  estimatedDeliveryAt?: string | undefined;
   templateVmid?: number | undefined;
   provisioningState?: ProvisioningState | undefined;
   provisioningMessage?: string | undefined;
@@ -813,7 +827,7 @@ export async function setupProxmoxVmNetworkAndBridge(
     onboot: 1,
     agent: "enabled=1",
     ciuser: "root",
-    description: `SparrowX VPS | Order: ${server.id} | Owner: ${server.ownerEmail || "admin"} | OVH Public IP: ${server.ipv4} | Tunnel IP: ${vmIp}/${cidrPrefix} (${bridge})`,
+    description: `SparrowX VPS | Order: ${server.id} | Owner: ${server.ownerEmail || "admin"} | Public IP: ${server.ipv4} | Tunnel IP: ${vmIp}/${cidrPrefix} (${bridge})`,
   };
 
   if (!hw.hasCloudInitDrive && existingCfgRes.ok) {
@@ -880,6 +894,9 @@ async function runAutomatedProxmoxDeployment(
   server: ManagedInfraServer,
   input: ProvisionServerInput,
 ): Promise<ManagedInfraServer> {
+  if (isRyzenManualDeliveryPlan(input.planId, input.planName)) {
+    return server;
+  }
   const cfg = getProxmoxConfigStatus();
   if (!cfg.configured) return server;
   if (provisioningInFlight.has(server.id)) return server;
@@ -903,7 +920,7 @@ async function runAutomatedProxmoxDeployment(
       server.status = "provisioning";
       server.provisioningState = "awaiting_ip";
       server.provisioningMessage =
-        "No free OVH Tunnel IPv4 pair in IP Pool. Add an IP mapping in Infra Setup to deploy automatically.";
+        "No free IPv4 available in SparrowX Cloud IP Pool. Add an IP mapping in Infra Setup to deploy automatically.";
       serverStore.set(server.id, server);
       persistServerStoreToDisk();
       return server;
@@ -960,7 +977,7 @@ async function runAutomatedProxmoxDeployment(
     vmCloned = true;
 
     server.provisioningState = "configuring";
-    server.provisioningMessage = `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe, and OVH tunnel IP ${allocated.publicIpv4}...`;
+    server.provisioningMessage = `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe, and IP ${allocated.publicIpv4}...`;
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
@@ -979,7 +996,7 @@ async function runAutomatedProxmoxDeployment(
 
     server.status = "running";
     server.provisioningState = "ready";
-    server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via OVH Tunnel ${allocated.publicIpv4} ↔ ${allocated.tunnelPrivateIp}`;
+    server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via SparrowX Cloud IP ${allocated.publicIpv4}`;
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
@@ -988,7 +1005,7 @@ async function runAutomatedProxmoxDeployment(
         sendDiscordTelemetry({
           category: "deploy",
           severity: "info",
-          service: "SparrowX Auto-Deploy (Proxmox + OVH Tunnel)",
+          service: "SparrowX Cloud Auto-Deploy",
           title: `VPS Live — ${server.hostname} (VMID ${vmid})`,
           fields: {
             "Order ID": input.orderId,
@@ -998,7 +1015,7 @@ async function runAutomatedProxmoxDeployment(
             Template: String(templateVmid),
             OS: server.os,
             Specs: `${server.cpuCores} vCPU · ${server.ramTotalGb} GB RAM · ${server.diskTotalGb} GB NVMe`,
-            "OVH Public IPv4": allocated.publicIpv4,
+            "Public IPv4": allocated.publicIpv4,
             "Tunnel IP (vmbr1)": `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} (gw ${allocated.gateway})`,
           },
         }),
@@ -1063,7 +1080,10 @@ export async function drainAwaitingIpServers(options?: {
 
   const summary = await getOvhIpPoolSummary();
   const queued = Array.from(serverStore.values()).filter(
-    (s) => s.provisioningState === "awaiting_ip" && !provisioningInFlight.has(s.id),
+    (s) =>
+      s.provisioningState === "awaiting_ip" &&
+      !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
+      !provisioningInFlight.has(s.id),
   );
   if (queued.length === 0 || summary.free <= 0) {
     return { queuedCount: queued.length, triggeredIds: [], completed: [] };
@@ -1125,13 +1145,18 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
   const provisionalVmid = 400 + serverStore.size + 1;
   const id = `srv-${cleanOrderId.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;
   const cleanHost = input.hostname.trim() || `${input.planId}-${provisionalVmid}.sparrowx.net`;
-  const proxmoxLive = getProxmoxConfigStatus().configured;
+  const processorTier = resolveInfraProcessorTier(input.planId, input.planName);
+  const isRyzenManual = processorTier === "ryzen-9950x";
+  const proxmoxLive = !isRyzenManual && getProxmoxConfigStatus().configured;
+  const estimatedDeliveryAt = isRyzenManual
+    ? new Date(Date.now() + 24 * 3600_000).toISOString()
+    : undefined;
 
   const created: ManagedInfraServer = {
     id,
     ...(input.ownerEmail ? { ownerEmail: input.ownerEmail.trim().toLowerCase() } : {}),
     vmid: provisionalVmid,
-    node: getProxmoxConfigStatus().node || "spa",
+    node: isRyzenManual ? "ryzen-manual-queue" : getProxmoxConfigStatus().node || "spa",
     name: `${input.planName} (${cleanHost})`,
     hostname: cleanHost,
     category: input.category,
@@ -1141,8 +1166,12 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
     os: input.os,
     ...(input.osId ? { osId: input.osId } : {}),
     ...(input.sshPublicKey?.trim() ? { sshPublicKey: input.sshPublicKey.trim() } : {}),
-    status: proxmoxLive ? "provisioning" : "running",
-    ipv4: proxmoxLive ? "Allocating OVH IP..." : `103.189.45.${120 + (serverStore.size % 120)}`,
+    status: isRyzenManual || proxmoxLive ? "provisioning" : "running",
+    ipv4: isRyzenManual
+      ? "Assigned within 24h"
+      : proxmoxLive
+        ? "Allocating IP..."
+        : `103.189.45.${120 + (serverStore.size % 120)}`,
     extraIpv4s: [],
     ipv6: "—",
     rdns: cleanHost,
@@ -1158,8 +1187,12 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
           },
         ]
       : [],
-    wireguardEnabled: true,
-    wireguardIp: proxmoxLive ? "Allocating vmbr1..." : `10.10.10.${10 + (serverStore.size % 200)}/24`,
+    wireguardEnabled: !isRyzenManual,
+    wireguardIp: isRyzenManual
+      ? "Pending manual provisioning"
+      : proxmoxLive
+        ? "Allocating vmbr1..."
+        : `10.10.10.${10 + (serverStore.size % 200)}/24`,
     ddosMode: input.category === "dedicated" || input.category === "vds" ? "NetSec L4 Strict" : "XDP/eBPF Always-On",
     cpuCores,
     cpuUsagePct: 0,
@@ -1173,10 +1206,18 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
     monthlyPriceInr: input.monthlyPriceInr,
     nextDueDate: new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10),
     proxmoxBacked: proxmoxLive,
-    provisioningState: proxmoxLive ? "cloning" : "ready",
-    provisioningMessage: proxmoxLive
-      ? `Queued automated Proxmox clone (${input.os}, ${cpuCores} vCPU, ${ramTotalGb} GB RAM, ${diskTotalGb} GB NVMe)...`
-      : "Provisioned",
+    processorTier,
+    ...(estimatedDeliveryAt ? { estimatedDeliveryAt } : {}),
+    provisioningState: isRyzenManual
+      ? "pending_ryzen_delivery"
+      : proxmoxLive
+        ? "cloning"
+        : "ready",
+    provisioningMessage: isRyzenManual
+      ? "AMD Ryzen server requested & payment confirmed. Automated instant deployment is for Intel Xeon servers only — our engineers will provision and deliver your Ryzen server within 24 hours."
+      : proxmoxLive
+        ? `Queued automated Proxmox clone (${input.os}, ${cpuCores} vCPU, ${ramTotalGb} GB RAM, ${diskTotalGb} GB NVMe)...`
+        : "Provisioned",
     snapshots: [],
   };
 
@@ -1184,7 +1225,29 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
   if (cleanOrderId) redeemedOrderIds.add(cleanOrderId);
   persistServerStoreToDisk();
 
-  if (proxmoxLive) {
+  if (isRyzenManual) {
+    void import("./discord-webhook.server")
+      .then(({ sendDiscordTelemetry }) =>
+        sendDiscordTelemetry({
+          category: "deploy",
+          severity: "medium",
+          service: "SparrowX Ryzen Manual Queue",
+          title: `Ryzen Server Requested (24h Delivery) — ${cleanHost}`,
+          description:
+            "Paid AMD Ryzen 9 9950X order queued for manual provisioning within 24 hours (automated Proxmox cooking is Intel Xeon only).",
+          fields: {
+            "Order ID": cleanOrderId || id,
+            Owner: created.ownerEmail || "client",
+            Plan: `${input.planName} (${input.planId})`,
+            Specs: `${cpuCores} vCPU · ${ramTotalGb} GB DDR5 · ${diskTotalGb} GB NVMe`,
+            OS: input.os,
+            Region: input.region,
+            "Delivery SLA": "Within 24 hours after payment",
+          },
+        }),
+      )
+      .catch(() => {});
+  } else if (proxmoxLive) {
     void runAutomatedProxmoxDeployment(created, input);
   }
 

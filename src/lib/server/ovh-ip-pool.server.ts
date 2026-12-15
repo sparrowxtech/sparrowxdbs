@@ -21,6 +21,8 @@ export interface OvhTunnelIpEntry {
   assignedVmid?: number | undefined;
   assignedOwnerEmail?: string | undefined;
   notes?: string | undefined;
+  natBound?: boolean | undefined;
+  natBoundAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,9 +107,13 @@ async function ensurePgTable(pool: pg.Pool): Promise<boolean> {
         assigned_vmid INTEGER,
         assigned_owner_email TEXT,
         notes TEXT,
+        nat_bound BOOLEAN NOT NULL DEFAULT FALSE,
+        nat_bound_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound_at TIMESTAMPTZ;
     `);
     pgSchemaReady = true;
     return true;
@@ -154,6 +160,8 @@ function mapPgRow(row: Record<string, unknown>): OvhTunnelIpEntry {
     ...(row.assigned_vmid ? { assignedVmid: Number(row.assigned_vmid) } : {}),
     ...(row.assigned_owner_email ? { assignedOwnerEmail: String(row.assigned_owner_email) } : {}),
     ...(row.notes ? { notes: String(row.notes) } : {}),
+    ...(row.nat_bound !== undefined ? { natBound: Boolean(row.nat_bound) } : {}),
+    ...(row.nat_bound_at ? { natBoundAt: new Date(String(row.nat_bound_at)).toISOString() } : {}),
     createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : new Date().toISOString(),
   };
@@ -271,13 +279,13 @@ export function parseOvhIpPoolLines(raw: string): Array<{
 async function seedFromEnvIfNeeded(): Promise<void> {
   if (envSeedApplied) return;
   envSeedApplied = true;
-  const rawSeed = env("SPARROWX_OVH_IP_POOL");
+  const rawSeed = env("SPARROWX_CLOUD_IP_POOL") || env("SPARROWX_OVH_IP_POOL");
   if (!rawSeed) return;
   const parsed = parseOvhIpPoolLines(rawSeed);
   for (const item of parsed) {
     await addOvhTunnelIp({
       ...item,
-      notes: item.notes || "Seeded from SPARROWX_OVH_IP_POOL",
+      notes: item.notes || "Seeded from IP Pool env",
     }).catch(() => {
       // Ignore duplicates when re-seeding
     });
@@ -325,14 +333,19 @@ export async function listOvhTunnelIps(): Promise<OvhTunnelIpEntry[]> {
 export async function getOvhIpPoolSummary(): Promise<{
   total: number;
   free: number;
+  readyToBind: number;
+  natReady: number;
   assigned: number;
   reserved: number;
   entries: OvhTunnelIpEntry[];
 }> {
   const entries = await listOvhTunnelIps();
+  const freeEntries = entries.filter((e) => e.status === "free");
   return {
     total: entries.length,
-    free: entries.filter((e) => e.status === "free").length,
+    free: freeEntries.length,
+    readyToBind: freeEntries.length,
+    natReady: freeEntries.filter((e) => Boolean(e.natBound)).length,
     assigned: entries.filter((e) => e.status === "assigned").length,
     reserved: entries.filter((e) => e.status === "reserved").length,
     entries,
@@ -359,7 +372,7 @@ export async function addOvhTunnelIp(input: {
   const region = (input.region || "sg-sin").trim().slice(0, 32);
 
   if (!isValidIpv4(publicIpv4)) {
-    return { ok: false, error: `Invalid OVH Public IPv4 address: ${publicIpv4}` };
+    return { ok: false, error: `Invalid Public IPv4 address: ${publicIpv4}` };
   }
   if (!isValidIpv4(tunnelPrivateIp)) {
     return { ok: false, error: `Invalid Proxmox Tunnel Private IPv4 address: ${tunnelPrivateIp}` };
@@ -373,7 +386,7 @@ export async function addOvhTunnelIp(input: {
 
   const entries = await listOvhTunnelIps();
   if (entries.some((e) => e.publicIpv4 === publicIpv4)) {
-    return { ok: false, error: `Public IPv4 ${publicIpv4} already exists in the OVH IP pool.` };
+    return { ok: false, error: `Public IPv4 ${publicIpv4} already exists in the SparrowX Cloud IP pool.` };
   }
   if (entries.some((e) => e.tunnelPrivateIp === tunnelPrivateIp)) {
     return {
@@ -455,7 +468,7 @@ export async function allocateOvhTunnelIp(input: {
         WITH candidate AS (
           SELECT id FROM public.infra_ip_pool
           WHERE status = 'free'
-          ORDER BY (CASE WHEN LOWER(region) = $4 THEN 0 ELSE 1 END), created_at ASC
+          ORDER BY (CASE WHEN nat_bound IS TRUE THEN 0 ELSE 1 END), (CASE WHEN LOWER(region) = $4 THEN 0 ELSE 1 END), created_at ASC
           LIMIT 1
           FOR UPDATE SKIP LOCKED
         )
@@ -490,8 +503,17 @@ export async function allocateOvhTunnelIp(input: {
   const entries = readDiskPool();
   const candidate =
     entries.find(
+      (e) =>
+        e.status === "free" &&
+        Boolean(e.natBound) &&
+        targetRegion &&
+        e.region.toLowerCase() === targetRegion,
+    ) ||
+    entries.find((e) => e.status === "free" && Boolean(e.natBound)) ||
+    entries.find(
       (e) => e.status === "free" && targetRegion && e.region.toLowerCase() === targetRegion,
-    ) || entries.find((e) => e.status === "free");
+    ) ||
+    entries.find((e) => e.status === "free");
 
   if (!candidate) return null;
 

@@ -4075,10 +4075,8 @@ fi
 if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
   chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" /usr/local/bin/sparrowx-ip-auto 2>/dev/null || true
-  if systemctl is-enabled --quiet sparrowx-ip-auto.service 2>/dev/null || [ -f /etc/sparrowx/ovh-ip-auto.env ]; then
-    bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon >/dev/null 2>&1 || true
-    log_ok "Refreshed 24/7 OVH Additional IP Auto-Pool daemon (sparrowx-ip-auto.service)"
-  fi
+  bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon >/dev/null 2>&1 || true
+  log_ok "Installed & enabled 24/7 OVH Additional IP Auto-Pool & NAT Binder daemon (sparrowx-ip-auto.service)"
 fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
