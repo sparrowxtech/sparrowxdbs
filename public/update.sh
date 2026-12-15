@@ -3052,6 +3052,15 @@ if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
     bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon || \
     log_warn "WireGuard self-heal daemon install reported a non-fatal warning"
 fi
+if [ -f "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" ]; then
+  chmod +x "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" /usr/local/bin/sparrowx-keeper 2>/dev/null || true
+  if systemctl list-unit-files 2>/dev/null | grep -q '^sparrowx-keeper\.timer' || [ -f /etc/sparrowx/keeper.env ]; then
+    run_live_step "Refreshing 24/7 Master Keeper daemon (sparrowx-keeper.timer)" \
+      bash "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" --install-daemon || \
+      log_warn "Keeper daemon refresh reported a non-fatal warning"
+  fi
+fi
 
 # ==============================================================================
 # STEP 6/7: Pre-Healed Container Fleet Rebuild & Port Conflict Protection

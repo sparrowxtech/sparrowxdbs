@@ -465,4 +465,22 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(read("deploy/xdp/sparrowx_xdp_ddos.c")).toContain("51820");
     expect(read("deploy/ddos-setup.sh")).toContain("51820");
   });
+
+  it("includes 24/7 sparrowx-keeper watchdog with external HTTPS/Proxmox/Ptero checks and secret-free Discord webhook handling", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+    const keeper = read("scripts/sparrowx-keeper.sh");
+    expect(keeper).toContain("sparrowx-keeper.timer");
+    expect(keeper).toContain("SPARROWX_KEEPER_DISCORD_WEBHOOK");
+    expect(keeper).toContain("heal_docker_and_external_web");
+    expect(keeper).toContain("heal_ptero_and_host_services");
+    expect(keeper).toContain("heal_wireguard_and_proxmox");
+    expect(keeper).toContain("probe_all_websites_and_dashboards");
+    expect(keeper).not.toMatch(/https:\/\/discord\.com\/api\/webhooks\//);
+    expect(keeper).not.toContain("source <(");
+
+    expect(read("update.sh")).toContain("sparrowx-keeper.sh");
+    expect(read("fix.sh")).toContain("sparrowx-keeper.sh");
+  });
 });

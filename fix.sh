@@ -4064,6 +4064,14 @@ if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
   bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon >/dev/null 2>&1 || true
   log_ok "Installed 60s WireGuard, Proxmox NAT & Website self-heal daemon (sparrowx-wg-heal.timer)"
 fi
+if [ -f "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" ]; then
+  chmod +x "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" /usr/local/bin/sparrowx-keeper 2>/dev/null || true
+  if systemctl list-unit-files 2>/dev/null | grep -q '^sparrowx-keeper\.timer' || [ -f /etc/sparrowx/keeper.env ]; then
+    bash "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" --install-daemon >/dev/null 2>&1 || true
+    log_ok "Refreshed 24/7 Master Keeper daemon (sparrowx-keeper.timer)"
+  fi
+fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
   cat > /etc/systemd/system/sparrowx-autoupdate.service <<EOF
