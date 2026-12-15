@@ -248,6 +248,14 @@ export function SparrowxInfraDashboard() {
     return () => window.clearInterval(timer);
   }, [hasActiveInstall, fetchServers]);
 
+  useEffect(() => {
+    if (section !== "overview" || hasActiveInstall || servers.length === 0) return;
+    const timer = window.setInterval(() => {
+      void fetchServers();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [section, hasActiveInstall, servers.length, fetchServers]);
+
   const activeServer = useMemo(
     () => servers.find((s) => s.id === selectedId) ?? servers[0] ?? null,
     [servers, selectedId],
@@ -439,8 +447,10 @@ export function SparrowxInfraDashboard() {
       activeServer.provisioningState &&
       activeServer.provisioningState !== "ready",
   );
+  const isNodeOffline = Boolean(activeServer && activeServer.telemetryLive === false);
   const isEffectivelyRunning = Boolean(
     activeServer &&
+      !isNodeOffline &&
       activeServer.status === "running" &&
       (hasAssignedIpv4 || activeServer.provisioningState !== "awaiting_ip"),
   );
@@ -637,13 +647,16 @@ export function SparrowxInfraDashboard() {
                 {servers.map((srv) => {
                   const isSelected = activeServer?.id === srv.id;
                   const srvHasIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(srv.ipv4.trim());
+                  const srvNodeOffline = srv.telemetryLive === false;
                   const srvPending = Boolean(srv.provisioningState && srv.provisioningState !== "ready");
                   const srvEffectivelyRunning =
-                    srv.status === "running" && (srvHasIp || srv.provisioningState !== "awaiting_ip");
+                    !srvNodeOffline &&
+                    srv.status === "running" &&
+                    (srvHasIp || srv.provisioningState !== "awaiting_ip");
                   const dotColor =
                     srvEffectivelyRunning
                       ? "bg-emerald-400"
-                      : srvPending
+                      : srvPending || srvNodeOffline
                         ? "bg-amber-400"
                         : "bg-rose-400";
                   return (
@@ -750,7 +763,7 @@ export function SparrowxInfraDashboard() {
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${
                           isEffectivelyRunning
                             ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/30"
-                            : isProvisioningPending
+                            : isProvisioningPending || isNodeOffline
                               ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
                               : "bg-rose-500/12 text-rose-300 border-rose-500/30"
                         }`}
@@ -759,21 +772,23 @@ export function SparrowxInfraDashboard() {
                           className={`size-1.5 rounded-full ${
                             isEffectivelyRunning
                               ? "bg-emerald-400"
-                              : isProvisioningPending
+                              : isProvisioningPending || isNodeOffline
                                 ? "bg-amber-400"
                                 : "bg-rose-400"
                           }`}
                           aria-hidden="true"
                         />
-                        {isEffectivelyRunning
-                          ? "Running"
-                          : activeServer.provisioningState === "pending_ryzen_delivery"
-                            ? "Ryzen Requested (24h)"
-                            : activeServer.provisioningState === "awaiting_ip"
-                              ? "Awaiting IP"
-                              : isProvisioningPending
-                                ? "Provisioning"
-                                : "Stopped"}
+                        {isNodeOffline
+                          ? "Node Unreachable"
+                          : isEffectivelyRunning
+                            ? "Running"
+                            : activeServer.provisioningState === "pending_ryzen_delivery"
+                              ? "Ryzen Requested (24h)"
+                              : activeServer.provisioningState === "awaiting_ip"
+                                ? "Awaiting IP"
+                                : isProvisioningPending
+                                  ? "Provisioning"
+                                  : "Stopped"}
                       </span>
                     </div>
                     <p className="text-xs font-mono text-zinc-400 truncate">
@@ -1207,6 +1222,38 @@ export function SparrowxInfraDashboard() {
                         )}
                       </div>
                     )
+                  )}
+
+                  {isNodeOffline && (
+                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-100">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div className="space-y-0.5 text-xs">
+                          <div className="font-semibold">Live Telemetry &amp; SSH Unreachable</div>
+                          <p className="text-zinc-300 leading-relaxed">
+                            Cannot reach this server&apos;s compute node right now. Live CPU/RAM/Uptime metrics and SSH access will resume automatically once the node link is restored.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void fetchServers()}
+                          className="h-8 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 text-xs font-semibold text-black transition-colors cursor-pointer"
+                        >
+                          Retry Check
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setSection("proxmox")}
+                            className="h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                          >
+                            Open Infra Setup
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   )}
 
                   {hasAssignedIpv4 &&

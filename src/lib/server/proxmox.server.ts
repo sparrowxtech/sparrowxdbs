@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import path from "node:path";
 import type { TLSSocket } from "node:tls";
 import {
@@ -79,6 +80,7 @@ export interface ManagedInfraServer {
   monthlyPriceInr: number;
   nextDueDate: string;
   proxmoxBacked: boolean;
+  telemetryLive?: boolean | undefined;
   processorTier?: InfraProcessorTier | undefined;
   estimatedDeliveryAt?: string | undefined;
   templateVmid?: number | undefined;
@@ -630,6 +632,82 @@ function extractPercentFromLogLines(lines: string[]): number | null {
   return null;
 }
 
+function probeTcpConnect(host: string, port: number, timeoutMs = 2500): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+  });
+}
+
+async function waitForSshPortReady(
+  hosts: Array<string | undefined>,
+  port: number,
+  timeoutMs = 30_000,
+): Promise<boolean> {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") {
+    return true;
+  }
+  const targets = hosts
+    .map((h) => (h || "").trim())
+    .filter((h) => hasRealIpv4(h));
+  if (targets.length === 0) return false;
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    for (const host of targets) {
+      if (await probeTcpConnect(host, port, 2500)) {
+        return true;
+      }
+    }
+    if (Date.now() - started + 2500 >= timeoutMs) break;
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  return false;
+}
+
+async function fetchGuestAgentRootDiskUsedGb(
+  node: string,
+  vmid: number,
+): Promise<number | null> {
+  const res = await callProxmoxApi(
+    "GET",
+    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/get-fsinfo`,
+  ).catch(() => ({ ok: false, data: undefined }));
+  if (!res.ok || !res.data) return null;
+  const rawList = Array.isArray((res.data as { result?: unknown })?.result)
+    ? ((res.data as { result: Array<Record<string, unknown>> }).result)
+    : Array.isArray(res.data)
+      ? (res.data as Array<Record<string, unknown>>)
+      : [];
+  if (rawList.length === 0) return null;
+
+  const rootEntry = rawList.find((fsItem) => String(fsItem?.mountpoint || "") === "/");
+  const candidates = rootEntry
+    ? [rootEntry]
+    : rawList.filter((fsItem) => {
+        const fsType = String(fsItem?.type || "").toLowerCase();
+        return fsType !== "tmpfs" && fsType !== "devtmpfs" && fsType !== "squashfs";
+      });
+
+  let bestUsedBytes = 0;
+  for (const item of candidates) {
+    const used = Number(item?.["used-bytes"] ?? item?.used ?? 0);
+    if (Number.isFinite(used) && used > bestUsedBytes) {
+      bestUsedBytes = used;
+    }
+  }
+  return bestUsedBytes > 0 ? Number((bestUsedBytes / 1073741824).toFixed(2)) : null;
+}
+
 async function waitForProxmoxTask(
   node: string,
   upid: string,
@@ -692,6 +770,7 @@ export async function listManagedInfraServers(): Promise<{
   );
 
   let enrichedProxmox: ProxmoxConfigStatus = proxmox;
+  let proxmoxLiveOk = false;
   if (proxmox.configured) {
     const [health, live] = await Promise.all([
       probeProxmoxClusterHealth(),
@@ -703,6 +782,7 @@ export async function listManagedInfraServers(): Promise<{
     const liveVmids = new Set<number>();
 
     if (live.ok && Array.isArray(live.data)) {
+      proxmoxLiveOk = true;
       const taskLogRefreshJobs: Array<Promise<void>> = [];
 
       for (const vm of live.data as Array<Record<string, unknown>>) {
@@ -806,12 +886,16 @@ export async function listManagedInfraServers(): Promise<{
           ramUsedGb,
           diskTotalGb,
           diskUsedGb,
-          bandwidthUsedTb: existing?.bandwidthUsedTb ?? 0,
+          bandwidthUsedTb: Math.max(
+            existing?.bandwidthUsedTb ?? 0,
+            Number(((Number(vm.netin || 0) + Number(vm.netout || 0)) / 1024 ** 4).toFixed(3)),
+          ),
           bandwidthQuotaTb: existing?.bandwidthQuotaTb ?? 10,
           uptimeSeconds: Number(vm.uptime || 0),
           monthlyPriceInr: existing?.monthlyPriceInr ?? 0,
           nextDueDate: existing?.nextDueDate ?? "—",
           proxmoxBacked: true,
+          telemetryLive: true,
           ...(existing?.templateVmid ? { templateVmid: existing.templateVmid } : {}),
           provisioningState: existing?.provisioningState || "ready",
           ...(existing?.provisioningMessage
@@ -866,6 +950,18 @@ export async function listManagedInfraServers(): Promise<{
               .catch(() => {}),
           );
         }
+
+        if (status === "running" && diskUsedGb === 0 && !isActivelyProvisioning) {
+          taskLogRefreshJobs.push(
+            fetchGuestAgentRootDiskUsedGb(proxmox.node, vmid)
+              .then((usedGb) => {
+                if (usedGb !== null) {
+                  updatedServer.diskUsedGb = usedGb;
+                }
+              })
+              .catch(() => {}),
+          );
+        }
       }
 
       if (taskLogRefreshJobs.length > 0) {
@@ -898,9 +994,15 @@ export async function listManagedInfraServers(): Promise<{
     }
   }
 
+  const servers = Array.from(serverStore.values()).map((s) =>
+    proxmox.configured && !proxmoxLiveOk && s.proxmoxBacked
+      ? { ...s, telemetryLive: false }
+      : s,
+  );
+
   return {
     proxmox: enrichedProxmox,
-    servers: Array.from(serverStore.values()),
+    servers,
   };
 }
 
@@ -1304,6 +1406,22 @@ async function runAutomatedProxmoxDeployment(
       throw new Error(setupRes.error || "Failed to configure and boot your cloud server.");
     }
 
+    server.provisioningProgressPct = 96;
+    server.provisioningMessage = `Waiting for SSH service on ${allocated.publicIpv4}:22...`;
+    appendProvisioningLog(
+      server,
+      "boot",
+      `Waiting for SSH service on ${allocated.publicIpv4}:22...`,
+    );
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+
+    const sshReady = await waitForSshPortReady(
+      [allocated.publicIpv4, allocated.tunnelPrivateIp],
+      server.sshPort || 22,
+      30_000,
+    );
+
     delete server.provisioningUpid;
     server.status = "running";
     server.provisioningState = "ready";
@@ -1314,7 +1432,9 @@ async function runAutomatedProxmoxDeployment(
     appendProvisioningLog(
       server,
       "ready",
-      `Server online — SSH ready at ssh root@${allocated.publicIpv4}`,
+      sshReady
+        ? `Server online — SSH verified reachable at ssh root@${allocated.publicIpv4}`
+        : `Server booted — finishing first-boot SSH setup at ssh root@${allocated.publicIpv4}`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();

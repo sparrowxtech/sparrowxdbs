@@ -71,7 +71,8 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
             url.includes("/qemu") &&
             method === "GET" &&
             !url.includes("/config") &&
-            !url.includes("/status")
+            !url.includes("/status") &&
+            !url.includes("/agent/")
           ) {
             res.end(
               JSON.stringify({
@@ -107,6 +108,23 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
                 data: holdCloneTask
                   ? { status: "running" }
                   : { status: "stopped", exitstatus: "OK" },
+              }),
+            );
+            return;
+          }
+          if (url.includes("/agent/get-fsinfo") && method === "GET") {
+            res.end(
+              JSON.stringify({
+                data: {
+                  result: [
+                    {
+                      mountpoint: "/",
+                      type: "ext4",
+                      "used-bytes": Math.round(6.42 * 1073741824),
+                      "total-bytes": 40 * 1073741824,
+                    },
+                  ],
+                },
               }),
             );
             return;
@@ -515,5 +533,67 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect(dismissed.server?.initialRootPassword).toBeUndefined();
     const afterDismiss = await getManagedInfraServerById("srv-ord-mirror-410");
     expect(afterDismiss?.initialRootPassword).toBeUndefined();
+  });
+
+  it("populates real diskUsedGb from guest agent and flags telemetryLive=false when compute node is unreachable", async () => {
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.183",
+      tunnelPrivateIp: "10.10.10.14",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+
+    extraMockVms = [
+      {
+        vmid: 405,
+        name: "live-telemetry-vm",
+        status: "running",
+        qmpstatus: "running",
+        cpu: 0.24,
+        cpus: 2,
+        maxmem: 4 * 1073741824,
+        mem: 1.5 * 1073741824,
+        maxdisk: 40 * 1073741824,
+        disk: 0,
+        uptime: 950,
+        netin: 512 * 1024 * 1024,
+        netout: 512 * 1024 * 1024,
+      },
+    ];
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-TELEM-411",
+      ownerEmail: "telem@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "telem.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+      cpuCores: 2,
+      ramTotalGb: 4,
+      diskTotalGb: 40,
+      bandwidthQuotaTb: 1,
+    });
+
+    await waitForProvisioningState("srv-ord-telem-411", "ready");
+    const liveSummary = await listManagedInfraServers();
+    const liveSrv = liveSummary.servers.find((s) => s.id === "srv-ord-telem-411");
+    expect(liveSrv?.telemetryLive).toBe(true);
+    expect(liveSrv?.cpuUsagePct).toBe(24);
+    expect(liveSrv?.uptimeSeconds).toBe(950);
+    expect(liveSrv?.diskUsedGb).toBe(6.42);
+
+    const savedUrl = process.env.PROXMOX_API_URL;
+    process.env.PROXMOX_API_URL = "http://127.0.0.1:1";
+    const offlineSummary = await listManagedInfraServers();
+    process.env.PROXMOX_API_URL = savedUrl;
+
+    expect(offlineSummary.proxmox.nodeOnline).toBe(false);
+    const offlineSrv = offlineSummary.servers.find((s) => s.id === "srv-ord-telem-411");
+    expect(offlineSrv?.telemetryLive).toBe(false);
   });
 });
