@@ -377,8 +377,10 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     }
 
     for (const group of [fixCopies, updateCopies, setupCopies]) {
-      const canonical = read(group[0]);
-      for (const mirror of group.slice(1)) {
+      const [first, ...rest] = group;
+      if (!first) continue;
+      const canonical = read(first);
+      for (const mirror of rest) {
         expect(read(mirror)).toBe(canonical);
       }
     }
@@ -421,5 +423,46 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
 
     expect(read("fix.sh")).toContain("scripts/ovh-proxmox-setup.sh");
     expect(read("update.sh")).toContain("scripts/ovh-proxmox-setup.sh");
+  });
+
+  it("wires 24/7 OVH and Proxmox WireGuard + web self-heal daemons without strict rp_filter or XDP drops", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+    const ovhHeal = read("scripts/ovh-wg-heal.sh");
+    expect(ovhHeal).toContain("sparrowx-wg-heal.timer");
+    expect(ovhHeal).toContain("99-sparrowx-zz-wireguard.conf");
+    expect(ovhHeal).toContain("heal_wireguard_layer");
+    expect(ovhHeal).toContain("heal_docker_and_websites");
+    expect(ovhHeal).not.toContain("source <(");
+
+    const pveHeal = read("scripts/pve-wg-heal.sh");
+    expect(pveHeal).toContain("sparrowx-pve-wg-heal.timer");
+    expect(pveHeal).toContain("heal_pve_services");
+    expect(pveHeal).toContain("heal_pve_wireguard");
+    expect(pveHeal).toContain("clientvps");
+    expect(pveHeal).not.toContain("source <(");
+
+    const pveSetup = read("scripts/pve-wireguard-setup.sh");
+    expect(pveSetup).toContain("sparrowx-pve-wg-heal.timer");
+    expect(pveSetup).toContain("sparrowx-pve-wg-heal.sh");
+    expect(pveSetup).toContain("pveproxy");
+
+    for (const file of [
+      "scripts/ovh-proxmox-setup.sh",
+      "update.sh",
+      "fix.sh",
+      "ovh/optimize-and-maintain.sh",
+    ]) {
+      expect(read(file)).toContain("ovh-wg-heal.sh");
+    }
+
+    for (const file of ["update.sh", "fix.sh", "deploy/ddos-setup.sh"]) {
+      expect(read(file)).not.toContain("net.ipv4.conf.all.rp_filter = 1");
+      expect(read(file)).not.toContain("net.ipv4.conf.default.rp_filter = 1");
+    }
+
+    expect(read("deploy/xdp/sparrowx_xdp_ddos.c")).toContain("51820");
+    expect(read("deploy/ddos-setup.sh")).toContain("51820");
   });
 });

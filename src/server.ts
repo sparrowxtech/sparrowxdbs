@@ -31,6 +31,10 @@ import {
   resolveCanonicalSubdomainRedirect,
 } from "./lib/seo-profiles";
 import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
+import {
+  applyBackendSecurityHeaders,
+  guardApiRequestHardening,
+} from "./lib/server/backend-hardening.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -1319,10 +1323,28 @@ export default {
         }
       }
 
-      // 1. Check if this is an external client telemetry or diagnostic request
+      // 1. Apply global API mutation hardening (payload cap, CSRF Origin check, global rate guard)
+      const hardeningBlock = guardApiRequestHardening(request, FIRST_PARTY_CORS_HOSTS);
+      if (hardeningBlock) {
+        const blockHeaders = new Headers(hardeningBlock.headers);
+        applyBackendSecurityHeaders(blockHeaders, request);
+        return new Response(hardeningBlock.body, {
+          status: hardeningBlock.status,
+          statusText: hardeningBlock.statusText,
+          headers: blockHeaders,
+        });
+      }
+
+      // 1a. Check if this is an external client telemetry or diagnostic request
       const apiResponse = await handleSparrowxApi(request);
       if (apiResponse) {
-        return apiResponse;
+        const apiHeaders = new Headers(apiResponse.headers);
+        applyBackendSecurityHeaders(apiHeaders, request);
+        return new Response(apiResponse.body, {
+          status: apiResponse.status,
+          statusText: apiResponse.statusText,
+          headers: apiHeaders,
+        });
       }
 
       // 1b. Live SparrowX Shield Edge WAF inspection, browser verification gate & SOC telemetry
@@ -1362,13 +1384,8 @@ export default {
         headers.set("X-SparrowX-Ray", wafResult.rayId);
       }
       // Baseline HTTP security headers across all served pages and APIs
-      if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+      applyBackendSecurityHeaders(headers, request);
       if (!headers.has("X-XSS-Protection")) headers.set("X-XSS-Protection", "1; mode=block");
-      if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-      if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN");
-      if (!headers.has("Permissions-Policy")) {
-        headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-      }
       return new Response(normalized.body, {
         status: normalized.status,
         statusText: normalized.statusText,

@@ -215,6 +215,11 @@ run_master_proxmox_ovh_doctor() {
 
   log_scan "Inspecting Proxmox VE API, OVH WireGuard Gateway & Client IPv4 Pool..."
 
+  if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+    bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon >/dev/null 2>&1 || true
+    bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+  fi
+
   local pve_url="${PROXMOX_API_URL:-${PVE_URL:-}}"
   local pve_tid="${PROXMOX_TOKEN_ID:-${PVE_TOKEN_ID:-}}"
   local pve_tsec="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-}}"
@@ -3989,23 +3994,34 @@ net.ipv4.tcp_synack_retries = 2
 net.ipv4.tcp_syn_retries = 3
 net.ipv4.tcp_fin_timeout = 15
 net.ipv4.tcp_rfc1337 = 1
-net.ipv4.conf.all.rp_filter = 1
-net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 net.ipv4.conf.all.accept_redirects = 0
 net.ipv4.conf.default.accept_redirects = 0
 net.ipv4.conf.all.send_redirects = 0
 net.ipv4.conf.default.send_redirects = 0
-net.ipv4.conf.all.log_martians = 1
+net.ipv4.conf.all.log_martians = 0
 net.core.somaxconn = 65535
 net.core.netdev_max_backlog = 16384
 net.ipv4.tcp_max_syn_backlog = 65535
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 EOF
+if [ -f /etc/wireguard/wg0.conf ]; then
+  cat > /etc/sysctl.d/99-sparrowx-zz-wireguard.conf <<'EOF_WG_SYS'
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+net.ipv4.conf.wg0.rp_filter=0
+EOF_WG_SYS
+fi
 sysctl --system >/dev/null 2>&1 || true
-log_ok "Applied optimized kernel SYN-cookie, BBR & anti-spoofing sysctl profile"
+if [ -f /etc/wireguard/wg0.conf ]; then
+  sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0 net.ipv4.conf.wg0.rp_filter=0 >/dev/null 2>&1 || true
+fi
+log_ok "Applied optimized kernel SYN-cookie, BBR & loose anti-spoofing sysctl profile"
 
 if { [ "${SPARROWX_ENABLE_XDP:-0}" = "1" ] || systemctl is-enabled --quiet sparrowx-xdp.service 2>/dev/null; } && [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
   bash "${INSTALL_DIR}/deploy/ddos-setup.sh" --auto >/dev/null 2>&1 && \
@@ -4030,10 +4046,23 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow from 172.16.0.0/12 to any port "${GAMESEC_PORT:-3005}" proto tcp >/dev/null 2>&1 || true
   ufw allow from 127.0.0.1 to any port "${NETSEC_PORT:-3006}" proto tcp >/dev/null 2>&1 || true
   ufw allow from 172.16.0.0/12 to any port "${NETSEC_PORT:-3006}" proto tcp >/dev/null 2>&1 || true
+  if [ -f /etc/wireguard/wg0.conf ]; then
+    _wg_ufw_port="$(awk -F= '/^[[:space:]]*ListenPort[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' || echo 51820)"
+    _wg_ufw_net="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' | sed -E 's/\.[0-9]+(\/[0-9]+)?$//' || echo 10.99.0)"
+    ufw allow "${_wg_ufw_port:-51820}/udp" >/dev/null 2>&1 || true
+    ufw allow 8006/tcp >/dev/null 2>&1 || true
+    ufw route allow proto tcp to "${_wg_ufw_net:-10.99.0}.2" port 8006 >/dev/null 2>&1 || true
+  fi
   log_ok "UFW rules verified for ports 22, 80, 443, 8080, 8443, 2022 (${HTTP_PORT}, ${HTTPS_PORT}, Docker->Host :${APP_HOST_PORT:-3000}/:${PTERO_PORT:-8090}/:${GAMESEC_PORT:-3005}/:${NETSEC_PORT:-3006})"
   if [ "${HAS_DOCKER:-false}" = "true" ] && declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
     ensure_docker_iptables_healthy
   fi
+fi
+
+if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+  chmod +x "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" 2>/dev/null || true
+  bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon >/dev/null 2>&1 || true
+  log_ok "Installed 60s WireGuard, Proxmox NAT & Website self-heal daemon (sparrowx-wg-heal.timer)"
 fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
@@ -4255,6 +4284,70 @@ fi
 # STAGE 11.6: Master Proxmox VE, OVH WireGuard & IP-Pool Self-Heal / PVE Script
 # ==============================================================================
 run_master_proxmox_ovh_doctor
+
+# ==============================================================================
+# STAGE 11.7: Host OS, MariaDB Loopback, Kernel Sysctl, UFW & Fail2Ban Hardening
+# ==============================================================================
+log_scan "Enforcing Host OS, MariaDB loopback, kernel sysctl, and UFW/Fail2Ban hardening..."
+
+# 1. Bind MariaDB strictly to 127.0.0.1 if exposed on 0.0.0.0:3306
+if [ -d /etc/mysql/mariadb.conf.d ]; then
+  if [ ! -f /etc/mysql/mariadb.conf.d/99-sparrowx-hardening.cnf ] || ss -tulpn 2>/dev/null | grep -qE '0\.0\.0\.0:3306\b|\*:3306\b'; then
+    cat <<'EOF_MYCNF' > /etc/mysql/mariadb.conf.d/99-sparrowx-hardening.cnf
+[mysqld]
+bind-address = 127.0.0.1
+local-infile = 0
+symbolic-links = 0
+EOF_MYCNF
+    chmod 644 /etc/mysql/mariadb.conf.d/99-sparrowx-hardening.cnf
+    systemctl restart mariadb >/dev/null 2>&1 || true
+    log_fix "Locked MariaDB strictly to 127.0.0.1:3306 (disabled local-infile & world exposure)"
+  else
+    log_ok "MariaDB hardened & bound to loopback 127.0.0.1:3306"
+  fi
+fi
+
+# 2. Apply kernel TCP/IP hardening sysctls (SYN flood + ICMP redirect/source-route protection)
+cat <<'EOF_SYS_HARDEN' > /etc/sysctl.d/99-sparrowx-hardening.conf
+net.ipv4.tcp_syncookies = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.all.log_martians = 1
+EOF_SYS_HARDEN
+sysctl --system >/dev/null 2>&1 || true
+log_ok "Applied kernel network hardening (/etc/sysctl.d/99-sparrowx-hardening.conf)"
+
+# 3. Activate UFW firewall safely (always preserves SSH 22, HTTP/HTTPS 80/443, WG 51820, Ptero internal & tunnel subnets)
+if command -v ufw >/dev/null 2>&1; then
+  ufw default deny incoming >/dev/null 2>&1 || true
+  ufw default allow outgoing >/dev/null 2>&1 || true
+  ufw allow 22/tcp comment 'SSH' >/dev/null 2>&1 || true
+  ufw allow 80/tcp comment 'HTTP' >/dev/null 2>&1 || true
+  ufw allow 443/tcp comment 'HTTPS' >/dev/null 2>&1 || true
+  ufw allow 51820/udp comment 'WireGuard' >/dev/null 2>&1 || true
+  ufw allow from 10.99.0.0/24 comment 'WireGuard Tunnel' >/dev/null 2>&1 || true
+  ufw allow from 10.10.10.0/24 comment 'Proxmox VM Bridge' >/dev/null 2>&1 || true
+  ufw allow from 172.16.0.0/12 to any port "${PTERO_PORT:-8090}" proto tcp comment 'Docker->Ptero' >/dev/null 2>&1 || true
+  if ufw status 2>/dev/null | grep -qi "^Status: inactive"; then
+    ufw --force enable >/dev/null 2>&1 || true
+    log_fix "Enabled UFW firewall (open: 22/tcp, 80/tcp, 443/tcp, 51820/udp; blocked: public 3306/8090/5201)"
+  else
+    log_ok "UFW firewall active & rules synchronized"
+  fi
+fi
+
+# 4. Enable Fail2Ban intrusion protection if installed
+if command -v fail2ban-client >/dev/null 2>&1 || systemctl list-unit-files 2>/dev/null | grep -q "^fail2ban\.service"; then
+  if ! systemctl is-active --quiet fail2ban 2>/dev/null; then
+    systemctl enable --now fail2ban >/dev/null 2>&1 || true
+    log_fix "Enabled & started fail2ban SSH brute-force protection"
+  else
+    log_ok "Fail2Ban SSH intrusion prevention active"
+  fi
+fi
 
 # ==============================================================================
 # STAGE 12/12: Multi-Layer Health Probe & Cyber Status Matrix
