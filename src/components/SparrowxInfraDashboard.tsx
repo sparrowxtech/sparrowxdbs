@@ -288,6 +288,41 @@ export function SparrowxInfraDashboard() {
     }
   };
 
+  const handleRetryQueuedDeploy = async () => {
+    setActionBusy("retry_queued");
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "retry_queued" }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        autoDeployTriggered?: number;
+        reason?: string;
+      };
+      if (!res.ok || !json.ok) {
+        notify("err", json.error || "Failed to assign IP and start deployment.");
+        return;
+      }
+      if (json.autoDeployTriggered && json.autoDeployTriggered > 0) {
+        notify("ok", `Assigned IP & started Proxmox deployment for ${json.autoDeployTriggered} server(s).`);
+        void fetchServers();
+        window.setTimeout(() => {
+          void fetchServers();
+        }, 3000);
+      } else {
+        notify("err", json.reason || "No queued server could be deployed right now.");
+      }
+    } catch {
+      notify("err", "Network error communicating with SparrowX Infra control plane.");
+    } finally {
+      setActionBusy("");
+    }
+  };
+
   const handleConnectConsole = async () => {
     if (!activeServer) return;
     setActionBusy("console");
@@ -368,6 +403,11 @@ export function SparrowxInfraDashboard() {
     activeServer &&
       activeServer.provisioningState &&
       activeServer.provisioningState !== "ready",
+  );
+  const isEffectivelyRunning = Boolean(
+    activeServer &&
+      activeServer.status === "running" &&
+      (hasAssignedIpv4 || activeServer.provisioningState !== "awaiting_ip"),
   );
 
   return (
@@ -563,8 +603,10 @@ export function SparrowxInfraDashboard() {
                   const isSelected = activeServer?.id === srv.id;
                   const srvHasIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(srv.ipv4.trim());
                   const srvPending = Boolean(srv.provisioningState && srv.provisioningState !== "ready");
+                  const srvEffectivelyRunning =
+                    srv.status === "running" && (srvHasIp || srv.provisioningState !== "awaiting_ip");
                   const dotColor =
-                    srv.status === "running"
+                    srvEffectivelyRunning
                       ? "bg-emerald-400"
                       : srvPending
                         ? "bg-amber-400"
@@ -671,7 +713,7 @@ export function SparrowxInfraDashboard() {
                       </h1>
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${
-                          activeServer.status === "running"
+                          isEffectivelyRunning
                             ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/30"
                             : isProvisioningPending
                               ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
@@ -680,7 +722,7 @@ export function SparrowxInfraDashboard() {
                       >
                         <span
                           className={`size-1.5 rounded-full ${
-                            activeServer.status === "running"
+                            isEffectivelyRunning
                               ? "bg-emerald-400"
                               : isProvisioningPending
                                 ? "bg-amber-400"
@@ -688,7 +730,7 @@ export function SparrowxInfraDashboard() {
                           }`}
                           aria-hidden="true"
                         />
-                        {activeServer.status === "running"
+                        {isEffectivelyRunning
                           ? "Running"
                           : activeServer.provisioningState === "pending_ryzen_delivery"
                             ? "Ryzen Requested (24h)"
@@ -706,7 +748,7 @@ export function SparrowxInfraDashboard() {
 
                   {/* Cohesive Power & Console Action Bar */}
                   <div className="flex flex-wrap items-center gap-2">
-                    {activeServer.status !== "running" ? (
+                    {!isEffectivelyRunning ? (
                       <button
                         type="button"
                         disabled={Boolean(actionBusy)}
@@ -848,21 +890,37 @@ export function SparrowxInfraDashboard() {
                           </div>
                         </div>
                         {activeServer.provisioningState !== "pending_ryzen_delivery" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSection(
-                                activeServer.provisioningState === "awaiting_ip" && isAdmin
-                                  ? "proxmox"
-                                  : "diagnostics",
-                              )
-                            }
-                            className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
-                          >
-                            {activeServer.provisioningState === "awaiting_ip" && isAdmin
-                              ? "Configure IP Pool"
-                              : "Run Diagnostics"}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {isAdmin &&
+                              (activeServer.provisioningState === "awaiting_ip" ||
+                                activeServer.provisioningState === "failed") && (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(actionBusy)}
+                                  onClick={handleRetryQueuedDeploy}
+                                  className="h-8 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  {actionBusy === "retry_queued"
+                                    ? "Assigning IP..."
+                                    : "Assign IP & Deploy Now"}
+                                </button>
+                              )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSection(
+                                  activeServer.provisioningState === "awaiting_ip" && isAdmin
+                                    ? "proxmox"
+                                    : "diagnostics",
+                                )
+                              }
+                              className="h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                            >
+                              {activeServer.provisioningState === "awaiting_ip" && isAdmin
+                                ? "Configure IP Pool"
+                                : "Run Diagnostics"}
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}

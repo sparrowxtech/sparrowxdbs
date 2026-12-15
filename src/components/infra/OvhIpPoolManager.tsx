@@ -240,6 +240,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         ok?: boolean;
         error?: string;
         autoDeployTriggered?: number;
+        reason?: string;
         total?: number;
         free?: number;
         natReady?: number;
@@ -260,7 +261,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
       setNotice(
         data.autoDeployTriggered && data.autoDeployTriggered > 0
           ? `Triggered auto-deploy for ${data.autoDeployTriggered} queued VM(s).`
-          : "No queued VMs waiting for an IP right now.",
+          : data.reason || "No queued VMs waiting for an IP right now.",
       );
     } catch {
       setError("Network error while triggering queued VM deployment.");

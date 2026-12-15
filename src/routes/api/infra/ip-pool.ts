@@ -54,8 +54,11 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           const mod = await import("@/lib/server/ovh-ip-pool.server");
 
           if (body.action === "retry_queued") {
-            const { drainAwaitingIpServers } = await import("@/lib/server/proxmox.server");
-            const drain = await drainAwaitingIpServers();
+            const { drainAwaitingIpServers, getProxmoxConfigStatus } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            const cfg = getProxmoxConfigStatus();
+            const drain = await drainAwaitingIpServers({ includeFailed: true });
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
@@ -63,6 +66,9 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 queuedCount: drain.queuedCount,
                 autoDeployTriggered: drain.triggeredIds.length,
                 triggeredServerIds: drain.triggeredIds,
+                ...(drain.reason ? { reason: drain.reason } : {}),
+                proxmoxConfigured: cfg.configured,
+                proxmoxNode: cfg.node,
                 ...summary,
               },
               { headers: { "Cache-Control": "no-store" } },

@@ -68,13 +68,32 @@ function getPgPool(): pg.Pool | null {
   if (process.env.VITEST || process.env.NODE_ENV === "test") return null;
   if (pgPoolInstance) return pgPoolInstance;
 
-  const connStr = env("DATABASE_URL");
+  const rawConnStr = env("DATABASE_URL");
   const pgHost = env("POSTGRES_HOST") || env("PGHOST");
   const pgPassword = env("POSTGRES_PASSWORD") || env("PGPASSWORD");
-  if (!connStr && (!pgHost || !pgPassword)) return null;
 
-  pgPoolInstance = connStr
-    ? new Pool({ connectionString: connStr, max: 4, connectionTimeoutMillis: 2500 })
+  let useConnStr = rawConnStr;
+  if (rawConnStr && pgHost && !/^(127\.0\.0\.1|localhost)$/i.test(pgHost)) {
+    try {
+      const parsed = new URL(rawConnStr);
+      if (/^(127\.0\.0\.1|localhost|::1)$/i.test(parsed.hostname)) {
+        useConnStr = undefined;
+      }
+    } catch {
+      // keep rawConnStr if unparseable
+    }
+  }
+
+  if (!useConnStr && (!pgHost || !pgPassword)) return null;
+
+  pgPoolInstance = useConnStr
+    ? new Pool({
+        connectionString: useConnStr,
+        max: 4,
+        connectionTimeoutMillis: 2500,
+        query_timeout: 5000,
+        statement_timeout: 5000,
+      })
     : new Pool({
         host: pgHost,
         port: Number(env("POSTGRES_PORT") || env("PGPORT") || 5432),
@@ -83,6 +102,8 @@ function getPgPool(): pg.Pool | null {
         database: env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db",
         max: 4,
         connectionTimeoutMillis: 2500,
+        query_timeout: 5000,
+        statement_timeout: 5000,
       });
   pgPoolInstance.on("error", () => {
     // Fallback to disk store transparently on transient DB disconnect

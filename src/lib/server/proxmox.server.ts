@@ -920,6 +920,10 @@ async function runAutomatedProxmoxDeployment(
   let allocatedIpId: string | null = null;
   let vmCloned = false;
 
+  console.info(
+    `[SparrowX Infra] Starting automated Proxmox deployment for ${server.id} (${server.hostname}) on node ${node}`,
+  );
+
   try {
     const vmid = await allocateNextProxmoxVmid();
     const allocated = await allocateOvhTunnelIp({
@@ -930,6 +934,9 @@ async function runAutomatedProxmoxDeployment(
     });
 
     if (!allocated) {
+      console.warn(
+        `[SparrowX Infra] No free IPv4 in pool for ${server.id} (${server.hostname}); remaining in awaiting_ip`,
+      );
       server.status = "provisioning";
       server.provisioningState = "awaiting_ip";
       server.provisioningMessage =
@@ -940,8 +947,12 @@ async function runAutomatedProxmoxDeployment(
     }
 
     allocatedIpId = allocated.id;
+    console.info(
+      `[SparrowX Infra] Allocated ${allocated.publicIpv4} (${allocated.tunnelPrivateIp}) -> ${server.id} VMID ${vmid}`,
+    );
     server.vmid = vmid;
     server.node = node;
+    server.status = "provisioning";
     server.ipv4 = allocated.publicIpv4;
     server.tunnelPrivateIp = allocated.tunnelPrivateIp;
     server.tunnelGateway = allocated.gateway;
@@ -961,6 +972,9 @@ async function runAutomatedProxmoxDeployment(
       );
     }
     server.templateVmid = templateVmid;
+    console.info(
+      `[SparrowX Infra] Cloning template VMID ${templateVmid} -> ${vmid} for ${server.id}`,
+    );
 
     const cleanVmName =
       server.hostname
@@ -1012,6 +1026,9 @@ async function runAutomatedProxmoxDeployment(
     server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via SparrowX Cloud IP ${allocated.publicIpv4}`;
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
+    console.info(
+      `[SparrowX Infra] Provisioning complete: ${server.id} (VMID ${vmid}) live at ${allocated.publicIpv4}`,
+    );
 
     void import("./discord-webhook.server")
       .then(({ sendDiscordTelemetry }) =>
@@ -1038,6 +1055,7 @@ async function runAutomatedProxmoxDeployment(
     return server;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Automated Proxmox provisioning failed.";
+    console.warn(`[SparrowX Infra] Provisioning failed for ${server.id}: ${message}`);
     if (allocatedIpId && !vmCloned) {
       await releaseOvhTunnelIp(allocatedIpId).catch(() => {});
       server.ipv4 = "Unassigned";
@@ -1075,31 +1093,58 @@ async function runAutomatedProxmoxDeployment(
   }
 }
 
+function hasRealIpv4(ip: string | undefined): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test((ip || "").trim());
+}
+
 /**
  * Automatically resumes any VPS orders waiting in `awaiting_ip` state
- * as soon as free OVH Public IPv4 <-> Tunnel IP pairs become available.
+ * as soon as free SparrowX Cloud Public IPv4 <-> Tunnel IP pairs become available.
  */
 export async function drainAwaitingIpServers(options?: {
   awaitCompletion?: boolean;
+  includeFailed?: boolean;
 }): Promise<{
   queuedCount: number;
   triggeredIds: string[];
   completed: ManagedInfraServer[];
+  reason?: string;
 }> {
   hydrateServerStoreFromDisk();
   if (!getProxmoxConfigStatus().configured) {
-    return { queuedCount: 0, triggeredIds: [], completed: [] };
+    return {
+      queuedCount: 0,
+      triggeredIds: [],
+      completed: [],
+      reason: "Proxmox API credentials are not configured in server environment.",
+    };
   }
 
   const summary = await getOvhIpPoolSummary();
   const queued = Array.from(serverStore.values()).filter(
     (s) =>
-      s.provisioningState === "awaiting_ip" &&
       !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
-      !provisioningInFlight.has(s.id),
+      !provisioningInFlight.has(s.id) &&
+      (s.provisioningState === "awaiting_ip" ||
+        (Boolean(options?.includeFailed) &&
+          s.provisioningState === "failed" &&
+          !hasRealIpv4(s.ipv4))),
   );
-  if (queued.length === 0 || summary.free <= 0) {
-    return { queuedCount: queued.length, triggeredIds: [], completed: [] };
+  if (queued.length === 0) {
+    return {
+      queuedCount: 0,
+      triggeredIds: [],
+      completed: [],
+      reason: "No Intel Xeon servers currently waiting for IP allocation.",
+    };
+  }
+  if (summary.free <= 0) {
+    return {
+      queuedCount: queued.length,
+      triggeredIds: [],
+      completed: [],
+      reason: "No free IPv4 pairs available in the SparrowX Cloud IP Pool.",
+    };
   }
 
   const toRun = queued.slice(0, summary.free);
@@ -1318,6 +1363,7 @@ export async function executeServerAction(
   generatedPassword?: string;
   proxmoxTask?: string;
 }> {
+  hydrateServerStoreFromDisk();
   const server = serverStore.get(input.serverId);
   if (!server) {
     return { ok: false, statusCode: 404, message: "Server instance not found." };
@@ -1339,6 +1385,42 @@ export async function executeServerAction(
   let proxmoxTask: string | undefined;
 
   if (["start", "stop", "shutdown", "reboot"].includes(input.action)) {
+    const isUnprovisioned =
+      server.provisioningState === "awaiting_ip" ||
+      server.provisioningState === "cloning" ||
+      server.provisioningState === "configuring" ||
+      server.provisioningState === "pending_ryzen_delivery" ||
+      (server.provisioningState === "failed" && !hasRealIpv4(server.ipv4));
+
+    if (isUnprovisioned) {
+      if (
+        input.action === "start" &&
+        (server.provisioningState === "awaiting_ip" || server.provisioningState === "failed") &&
+        !isRyzenManualDeliveryPlan(server.planId, server.planName)
+      ) {
+        const drain = await drainAwaitingIpServers({ includeFailed: true });
+        if (drain.triggeredIds.includes(server.id)) {
+          return {
+            ok: true,
+            message: "Free IPv4 detected — automated Proxmox VM provisioning started.",
+            server: serverStore.get(server.id) ?? server,
+          };
+        }
+        return {
+          ok: false,
+          statusCode: 409,
+          message:
+            drain.reason ||
+            "Server is still waiting for IPv4 allocation before it can start.",
+        };
+      }
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Server has not finished provisioning on the compute node yet.",
+      };
+    }
+
     if (!getProxmoxConfigStatus().configured) {
       return {
         ok: false,
@@ -1502,6 +1584,7 @@ export async function createServerConsoleSession(
   mode: "live" | "unconfigured";
   error?: string;
 }> {
+  hydrateServerStoreFromDisk();
   const server = serverStore.get(serverId);
   if (!server) {
     return { ok: false, statusCode: 404, mode: "unconfigured", error: "Server instance not found." };
@@ -1571,6 +1654,7 @@ export interface ProxmoxVmLiveStatus {
 export async function getManagedInfraServerById(
   serverId: string,
 ): Promise<ManagedInfraServer | null> {
+  hydrateServerStoreFromDisk();
   const existing = serverStore.get(serverId);
   if (existing) return existing;
   const listed = await listManagedInfraServers();

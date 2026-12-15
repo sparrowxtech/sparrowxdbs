@@ -11,6 +11,7 @@ import {
 import {
   clearInfraServerStoreForTests,
   drainAwaitingIpServers,
+  executeServerAction,
   getManagedInfraServerById,
   listManagedInfraServers,
   provisionServerFromPaidOrder,
@@ -257,5 +258,97 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     const readySrv = await getManagedInfraServerById("srv-ord-sync-407");
     expect(readySrv?.ipv4).toBe("51.79.190.179");
     expect(readySrv?.status).toBe("running");
+  });
+
+  it("executeServerAction('start') on an awaiting_ip Xeon server triggers IP assignment + deployment instead of starting provisional VMID", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-START-408",
+      ownerEmail: "startuser@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "start-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+
+    await waitForProvisioningState("srv-ord-start-408", "awaiting_ip");
+
+    // Without a free IP, starting must return 409 and explain why rather than faking status='running'
+    const blockedStart = await executeServerAction(
+      { serverId: "srv-ord-start-408", action: "start" },
+      { email: "startuser@sparrowx.net", isAdmin: false },
+    );
+    expect(blockedStart.ok).toBe(false);
+    expect(blockedStart.statusCode).toBe(409);
+    expect(blockedStart.message).toMatch(/No free IPv4 pairs/i);
+
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.180",
+      tunnelPrivateIp: "10.10.10.11",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+
+    const triggeredStart = await executeServerAction(
+      { serverId: "srv-ord-start-408", action: "start" },
+      { email: "startuser@sparrowx.net", isAdmin: false },
+    );
+    expect(triggeredStart.ok).toBe(true);
+    expect(triggeredStart.message).toMatch(/automated Proxmox VM provisioning started/i);
+
+    await waitForProvisioningState("srv-ord-start-408", "ready");
+    const readySrv = await getManagedInfraServerById("srv-ord-start-408");
+    expect(readySrv?.ipv4).toBe("51.79.190.180");
+    expect(readySrv?.status).toBe("running");
+  });
+
+  it("drainAwaitingIpServers({ includeFailed: true }) retries failed Xeon orders without an IP and returns a descriptive reason when idle", async () => {
+    const emptyDrain = await drainAwaitingIpServers({ includeFailed: true });
+    expect(emptyDrain.triggeredIds).toEqual([]);
+    expect(emptyDrain.reason).toMatch(/No Intel Xeon servers currently waiting/i);
+
+    // Force an initial template failure so server ends in provisioningState='failed' without an IPv4
+    const savedUrl = process.env.PROXMOX_API_URL;
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.181",
+      tunnelPrivateIp: "10.10.10.12",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+    process.env.PROXMOX_API_URL = "http://127.0.0.1:1"; // unreachable to trigger failure before clone
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-RETRY-409",
+      ownerEmail: "retryuser@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "retry-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+
+    await waitForProvisioningState("srv-ord-retry-409", "failed");
+    const failedSrv = await getManagedInfraServerById("srv-ord-retry-409");
+    expect(failedSrv?.provisioningState).toBe("failed");
+    expect(failedSrv?.ipv4).toBe("Unassigned");
+
+    process.env.PROXMOX_API_URL = savedUrl;
+
+    const retryDrain = await drainAwaitingIpServers({
+      awaitCompletion: true,
+      includeFailed: true,
+    });
+    expect(retryDrain.triggeredIds).toEqual(["srv-ord-retry-409"]);
+    expect(retryDrain.completed[0]?.provisioningState).toBe("ready");
+    expect(retryDrain.completed[0]?.ipv4).toBe("51.79.190.181");
+    expect(retryDrain.completed[0]?.status).toBe("running");
   });
 });
