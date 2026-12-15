@@ -869,6 +869,26 @@ print_sparrowx_full_summary() {
   rm -f "${tmp_plain}" 2>/dev/null || true
 }
 
+_spx_purge_stale_docker_web_nat() {
+  local nginx_ip="" rule_spec=""
+  nginx_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' sparrowx-nginx 2>/dev/null | awk 'NF{print; exit}' || true)"
+  [ -n "${nginx_ip}" ] || return 0
+  while read -r rule_spec; do
+    [ -z "${rule_spec}" ] && continue
+    if ! printf '%s' "${rule_spec}" | grep -qF -- "--to-destination ${nginx_ip}:"; then
+      # shellcheck disable=SC2086
+      iptables -w -t nat ${rule_spec} >/dev/null 2>&1 || true
+    fi
+  done < <(iptables -w -t nat -S DOCKER 2>/dev/null | grep -E " --dport (80|443|${HTTP_PORT:-80}|${HTTPS_PORT:-443}) " | sed 's/^-A /-D /' || true)
+  while read -r rule_spec; do
+    [ -z "${rule_spec}" ] && continue
+    if ! printf '%s' "${rule_spec}" | grep -qF -- "-d ${nginx_ip}/32 "; then
+      # shellcheck disable=SC2086
+      iptables -w -t filter ${rule_spec} >/dev/null 2>&1 || true
+    fi
+  done < <(iptables -w -t filter -S DOCKER 2>/dev/null | grep -E " --dport (80|443|${HTTP_PORT:-80}|${HTTPS_PORT:-443}) " | sed 's/^-A /-D /' || true)
+}
+
 # Self-heal Docker iptables chains (DOCKER / DOCKER-FORWARD) if wiped by UFW/nftables reload or OS updates
 ensure_docker_iptables_healthy() {
   local force_heal="${1:-}"
@@ -897,6 +917,8 @@ ensure_docker_iptables_healthy() {
   elif command -v journalctl >/dev/null 2>&1 && journalctl -u docker --since "2 minutes ago" 2>/dev/null | grep -qE "No chain/target/match by that name|DOCKER-FORWARD|Failed to Setup IP tables"; then
     needs_heal="yes"
   fi
+
+  _spx_purge_stale_docker_web_nat
 
   [ "${needs_heal}" = "yes" ] || return 0
 
@@ -934,6 +956,7 @@ ensure_docker_iptables_healthy() {
     if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
       bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
     fi
+    _spx_purge_stale_docker_web_nat
     if declare -F log_ok >/dev/null 2>&1; then
       log_ok "Docker iptables bridge chains restored cleanly"
     else

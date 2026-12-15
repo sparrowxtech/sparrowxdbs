@@ -250,12 +250,19 @@ ensure_ipt_rule() {
   return 1
 }
 
+http_probe() {
+  local code
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "$@" 2>/dev/null || true)"
+  [ -z "${code}" ] && code="000"
+  echo "${code}"
+}
+
 purge_all_legacy_nat() {
   local ipt wan_if="$1" purged=0
   ipt="$(command -v iptables || echo /usr/sbin/iptables)"
   [ -x "${ipt}" ] || return 1
 
-  if "${ipt}" -w -t nat -S PREROUTING 2>/dev/null | grep -qE '10\.200\.0\.2|SPARROWX_PRE'; then
+  if "${ipt}" -w -t nat -S 2>/dev/null | grep -qE '10\.200\.0\.2|SPARROWX_PRE'; then
     purged=1
   fi
   "${ipt}" -w -t nat -D PREROUTING -j SPARROWX_PRE >/dev/null 2>&1 || true
@@ -265,20 +272,62 @@ purge_all_legacy_nat() {
   "${ipt}" -w -F SPARROWX_FWD >/dev/null 2>&1 || true
   "${ipt}" -w -X SPARROWX_FWD >/dev/null 2>&1 || true
 
-  # Remove any stale PREROUTING rules targeting 10.200.0.2 across all ports (80, 443, 2022, 2222, 8006, etc.)
   local rule_spec
+  for chain in PREROUTING POSTROUTING; do
+    while read -r rule_spec; do
+      [ -z "${rule_spec}" ] && continue
+      # shellcheck disable=SC2086
+      "${ipt}" -w -t nat ${rule_spec} >/dev/null 2>&1 || true
+      purged=1
+    done < <("${ipt}" -w -t nat -S "${chain}" 2>/dev/null | grep -E '10\.200\.0\.2|10\.200\.0\.0/24' | sed 's/^-A /-D /' || true)
+  done
+
   while read -r rule_spec; do
     [ -z "${rule_spec}" ] && continue
     # shellcheck disable=SC2086
-    "${ipt}" -w -t nat ${rule_spec} >/dev/null 2>&1 || true
+    "${ipt}" -w -t filter ${rule_spec} >/dev/null 2>&1 || true
     purged=1
-  done < <("${ipt}" -w -t nat -S PREROUTING 2>/dev/null | grep '10\.200\.0\.2' | sed 's/^-A /-D /' || true)
+  done < <("${ipt}" -w -t filter -S FORWARD 2>/dev/null | grep '10\.200\.0\.2' | sed 's/^-A /-D /' || true)
 
-  if [ -f /etc/iptables/rules.v4 ] && grep -qE '10\.200\.0\.2|SPARROWX_PRE|SPARROWX_FWD' /etc/iptables/rules.v4 2>/dev/null; then
-    sed -i '/10\.200\.0\.2/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d' /etc/iptables/rules.v4 2>/dev/null || true
+  if [ -f /etc/iptables/rules.v4 ] && grep -qE '10\.200\.0\.2|10\.200\.0\.0/24|SPARROWX_PRE|SPARROWX_FWD|-A DOCKER ' /etc/iptables/rules.v4 2>/dev/null; then
+    sed -i '/10\.200\.0\.2/d; /10\.200\.0\.0\/24/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d; /^-A DOCKER /d' /etc/iptables/rules.v4 2>/dev/null || true
     purged=1
   fi
   [ "${purged}" -eq 1 ] && return 0
+  return 1
+}
+
+purge_stale_docker_nat_rules() {
+  local ipt nginx_ip purged=0 rule_spec
+  ipt="$(command -v iptables || echo /usr/sbin/iptables)"
+  [ -x "${ipt}" ] || return 1
+  command -v docker >/dev/null 2>&1 || return 1
+
+  nginx_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' sparrowx-nginx 2>/dev/null | awk 'NF{print; exit}' || true)"
+  [ -n "${nginx_ip}" ] || return 1
+
+  while read -r rule_spec; do
+    [ -z "${rule_spec}" ] && continue
+    if ! printf '%s' "${rule_spec}" | grep -qF -- "--to-destination ${nginx_ip}:"; then
+      # shellcheck disable=SC2086
+      "${ipt}" -w -t nat ${rule_spec} >/dev/null 2>&1 || true
+      purged=1
+    fi
+  done < <("${ipt}" -w -t nat -S DOCKER 2>/dev/null | grep -E " --dport (80|443|${HTTP_PORT}|${HTTPS_PORT}) " | sed 's/^-A /-D /' || true)
+
+  while read -r rule_spec; do
+    [ -z "${rule_spec}" ] && continue
+    if ! printf '%s' "${rule_spec}" | grep -qF -- "-d ${nginx_ip}/32 "; then
+      # shellcheck disable=SC2086
+      "${ipt}" -w -t filter ${rule_spec} >/dev/null 2>&1 || true
+      purged=1
+    fi
+  done < <("${ipt}" -w -t filter -S DOCKER 2>/dev/null | grep -E " --dport (80|443|${HTTP_PORT}|${HTTPS_PORT}) " | sed 's/^-A /-D /' || true)
+
+  if [ "${purged}" -eq 1 ]; then
+    log_msg "HEAL" "Purged stale Docker NAT/filter rules not matching live sparrowx-nginx (${nginx_ip})"
+    return 0
+  fi
   return 1
 }
 
@@ -343,23 +392,21 @@ heal_wireguard_and_proxmox() {
     return 1
   fi
 
-  local pve_local_code pve_pub_code
-  pve_local_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "https://${wg_net}.2:8006/" 2>/dev/null || echo 000)"
+  local pve_local_code
+  pve_local_code="$(http_probe --max-time 5 "https://${wg_net}.2:8006/")"
   if ! echo "${pve_local_code}" | grep -qE '^(200|301|302|401)$'; then
     FAILED+=("proxmox-ui-tunnel:${wg_net}.2:8006=${pve_local_code}")
   fi
 
-  if [ -n "${pub_ip}" ] && grep -qE -- "--to-destination[[:space:]]+${wg_net}\.2:8006" /etc/wireguard/wg0.conf 2>/dev/null; then
-    pve_pub_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "https://${pub_ip}:${pve_port}/" 2>/dev/null || echo 000)"
-    if ! echo "${pve_pub_code}" | grep -qE '^(200|301|302|401)$'; then
+  if grep -qE -- "--to-destination[[:space:]]+${wg_net}\.2:8006" /etc/wireguard/wg0.conf 2>/dev/null; then
+    if ! iptables -w -t nat -S PREROUTING 2>/dev/null | grep -qE -- "--dport ${pve_port}.*--to-destination ${wg_net}\.2:8006"; then
       if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
         bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
       fi
-      pve_pub_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "https://${pub_ip}:${pve_port}/" 2>/dev/null || echo 000)"
-      if ! echo "${pve_pub_code}" | grep -qE '^(200|301|302|401)$'; then
-        FAILED+=("proxmox-public:${pub_ip}:${pve_port}=${pve_pub_code}")
+      if iptables -w -t nat -S PREROUTING 2>/dev/null | grep -qE -- "--dport ${pve_port}.*--to-destination ${wg_net}\.2:8006"; then
+        HEALED+=("proxmox-nat:${pve_port}->${wg_net}.2:8006")
       else
-        HEALED+=("proxmox-public:${pub_ip}:${pve_port}")
+        FAILED+=("proxmox-nat-missing:${pve_port}->${wg_net}.2:8006")
       fi
     fi
   fi
@@ -463,23 +510,28 @@ heal_docker_and_external_web() {
   fi
 
   ensure_firewall_web_ports
+  if purge_stale_docker_nat_rules; then
+    HEALED+=("docker:purged-stale-80-443-nat")
+  fi
 
   # Check local AND external HTTPS (catches ERR_CONNECTION_REFUSED on public IP)
   local local_code ext_code
-  local_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${SPARROWX_DOMAIN}" "https://127.0.0.1:${HTTPS_PORT}/api/v1/health" 2>/dev/null || echo 000)"
+  local_code="$(http_probe --max-time 5 -H "Host: ${SPARROWX_DOMAIN}" "https://127.0.0.1:${HTTPS_PORT}/api/v1/health")"
   if ! echo "${local_code}" | grep -qE '^(200|301|302)$'; then
     log_msg "HEAL" "Local HTTPS probe returned ${local_code} — restarting sparrowx-app & sparrowx-nginx..."
     docker restart sparrowx-app >/dev/null 2>&1 || true
     sleep 2
     docker restart sparrowx-nginx >/dev/null 2>&1 || true
+    purge_stale_docker_nat_rules || true
     HEALED+=("web:local-https-recover")
   fi
 
   if [ -n "${pub_ip}" ] && [ "${pub_ip}" != "127.0.0.1" ]; then
-    ext_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 6 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health" 2>/dev/null || echo 000)"
+    ext_code="$(http_probe --max-time 6 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health")"
     if ! echo "${ext_code}" | grep -qE '^(200|301|302)$'; then
       log_msg "HEAL" "External HTTPS ${pub_ip}:${HTTPS_PORT} failed (${ext_code}) while local=${local_code} — repairing firewall, Docker NAT & sparrowx-nginx..."
       ensure_firewall_web_ports
+      purge_stale_docker_nat_rules || true
       if ! iptables -w -t nat -S PREROUTING 2>/dev/null | grep -q -- '-j DOCKER'; then
         systemctl restart docker >/dev/null 2>&1 || true
         for _w in $(seq 1 20); do docker info >/dev/null 2>&1 && break; sleep 1; done
@@ -489,9 +541,10 @@ heal_docker_and_external_web() {
       else
         docker restart sparrowx-nginx >/dev/null 2>&1 || true
       fi
+      purge_stale_docker_nat_rules || true
       [ -x /usr/local/sbin/sparrowx-wg-heal.sh ] && bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
       sleep 2
-      ext_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 6 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health" 2>/dev/null || echo 000)"
+      ext_code="$(http_probe --max-time 6 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health")"
       if echo "${ext_code}" | grep -qE '^(200|301|302)$'; then
         HEALED+=("external-https:${pub_ip}:${HTTPS_PORT}")
       else
@@ -528,7 +581,7 @@ heal_ptero_and_host_services() {
 
   if [ -d "/var/www/pterodactyl" ]; then
     local ptero_code
-    ptero_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 6 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login" 2>/dev/null || echo 000)"
+    ptero_code="$(http_probe --max-time 6 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login")"
     if ! echo "${ptero_code}" | grep -qE '^(200|301|302)$'; then
       log_msg "HEAL" "Pterodactyl panel probe returned ${ptero_code} — restarting PHP-FPM, host nginx & edge nginx..."
       for fpm in php8.4-fpm php8.3-fpm php8.2-fpm php8.1-fpm; do
@@ -537,7 +590,7 @@ heal_ptero_and_host_services() {
       systemctl restart nginx >/dev/null 2>&1 || true
       docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
       sleep 2
-      ptero_code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 6 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login" 2>/dev/null || echo 000)"
+      ptero_code="$(http_probe --max-time 6 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login")"
       if echo "${ptero_code}" | grep -qE '^(200|301|302)$'; then
         HEALED+=("ptero:${DOMAIN_GAME}")
       else
@@ -564,7 +617,7 @@ probe_all_websites_and_dashboards() {
   )
   local bad_hosts=() h code
   for h in "${hosts[@]}"; do
-    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${h}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo 000)"
+    code="$(http_probe --max-time 5 -H "Host: ${h}" "https://127.0.0.1:${HTTPS_PORT}/")"
     if ! echo "${code}" | grep -qE '^(200|301|302|307|308|401|403)$'; then
       bad_hosts+=("${h}:${code}")
     fi
@@ -582,7 +635,7 @@ probe_all_websites_and_dashboards() {
     sleep 2
     local still_bad=()
     for h in "${hosts[@]}"; do
-      code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${h}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo 000)"
+      code="$(http_probe --max-time 5 -H "Host: ${h}" "https://127.0.0.1:${HTTPS_PORT}/")"
       if ! echo "${code}" | grep -qE '^(200|301|302|307|308|401|403)$'; then
         still_bad+=("${h}:${code}")
       fi
@@ -595,11 +648,11 @@ probe_all_websites_and_dashboards() {
   fi
 
   if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-netsec"; then
-    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo 000)"
+    code="$(http_probe --max-time 5 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/")"
     if ! echo "${code}" | grep -qE '^(200|301|302|307|308)$'; then
       docker restart sparrowx-netsec >/dev/null 2>&1 || true
       sleep 2
-      code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo 000)"
+      code="$(http_probe --max-time 5 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/")"
       if echo "${code}" | grep -qE '^(200|301|302|307|308)$'; then
         HEALED+=("netsec:${DOMAIN_NETSEC}")
       else
@@ -609,7 +662,7 @@ probe_all_websites_and_dashboards() {
   fi
 
   if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-phpmyadmin"; then
-    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${DOMAIN_PHP}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo 000)"
+    code="$(http_probe --max-time 5 -H "Host: ${DOMAIN_PHP}" "https://127.0.0.1:${HTTPS_PORT}/")"
     if ! echo "${code}" | grep -qE '^(200|301|302|401|403)$'; then
       docker restart sparrowx-phpmyadmin >/dev/null 2>&1 || true
       HEALED+=("phpmyadmin:${DOMAIN_PHP}")
@@ -640,10 +693,12 @@ show_status() {
   echo "  WAN / Public IP : ${wan_if} / ${pub_ip:-unknown}"
   echo "  ip_forward/rp   : $(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo n/a) / $(sysctl -n net.ipv4.conf.all.rp_filter 2>/dev/null || echo n/a)"
   echo "  WireGuard wg0   : $(ip link show wg0 >/dev/null 2>&1 && echo UP || echo DOWN) (Peer ${wg_net}.2: $(ping -c 1 -W 1 "${wg_net}.2" >/dev/null 2>&1 && echo REACHABLE || echo UNREACHABLE))"
-  echo "  Proxmox :8006   : Tunnel=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "https://${wg_net}.2:8006/" 2>/dev/null || echo 000) | Public=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "https://${pub_ip}:8006/" 2>/dev/null || echo 000)"
-  echo "  Web HTTPS       : Local=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 -H "Host: ${SPARROWX_DOMAIN}" "https://127.0.0.1:${HTTPS_PORT}/api/v1/health" 2>/dev/null || echo 000) | External=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 4 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health" 2>/dev/null || echo 000)"
+  local pve_nat_state="MISSING"
+  iptables -w -t nat -S PREROUTING 2>/dev/null | grep -qE -- "--dport 8006.*--to-destination ${wg_net}\.2:8006" && pve_nat_state="DNAT->${wg_net}.2:8006"
+  echo "  Proxmox :8006   : Tunnel=$(http_probe --max-time 3 "https://${wg_net}.2:8006/") | NAT=${pve_nat_state}"
+  echo "  Web HTTPS       : Local=$(http_probe --max-time 3 -H "Host: ${SPARROWX_DOMAIN}" "https://127.0.0.1:${HTTPS_PORT}/api/v1/health") | External=$(http_probe --max-time 4 -H "Host: ${SPARROWX_DOMAIN}" "https://${pub_ip}:${HTTPS_PORT}/api/v1/health")"
   if [ -d /var/www/pterodactyl ]; then
-    echo "  Pterodactyl     : $(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login" 2>/dev/null || echo 000)"
+    echo "  Pterodactyl     : $(http_probe --max-time 3 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/auth/login")"
   fi
   echo "  Keeper Timer    : $(systemctl is-active sparrowx-keeper.timer 2>/dev/null || echo inactive)"
   echo "  Discord Webhook : $([ -n "${DISCORD_WEBHOOK:-}" ] && echo CONFIGURED || echo NOT_SET)"
