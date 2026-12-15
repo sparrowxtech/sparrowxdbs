@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Network, Plus, RefreshCw, RotateCcw, Server, Trash2, Upload } from "lucide-react";
+import { Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
 import type { OvhTunnelIpEntry } from "@/lib/server/ovh-ip-pool.server";
 import type { ProxmoxTemplateSummary } from "@/lib/server/proxmox.server";
 
@@ -225,6 +225,50 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
     }
   };
 
+  const handleRetryQueued = async () => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "retry_queued" }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        autoDeployTriggered?: number;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        entries?: OvhTunnelIpEntry[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Failed to trigger queued VM deployment.");
+        return;
+      }
+      setEntries(data.entries ?? []);
+      setCounts({
+        total: data.total ?? 0,
+        free: data.free ?? 0,
+        natReady: data.natReady ?? 0,
+        assigned: data.assigned ?? 0,
+      });
+      setNotice(
+        data.autoDeployTriggered && data.autoDeployTriggered > 0
+          ? `Triggered auto-deploy for ${data.autoDeployTriggered} queued VM(s).`
+          : "No queued VMs waiting for an IP right now.",
+      );
+    } catch {
+      setError("Network error while triggering queued VM deployment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (forbidden) return null;
 
   return (
@@ -242,6 +286,15 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busy || counts.free <= 0}
+            onClick={() => void handleRetryQueued()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
+          >
+            <Rocket className="size-3.5" aria-hidden="true" />
+            <span>Deploy Queued VMs</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowBulk((v) => !v)}

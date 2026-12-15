@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           );
         } catch {
           return Response.json(
-            { ok: false, error: "Failed to load OVH Tunnel IP pool." },
+            { ok: false, error: "Failed to load SparrowX Cloud IP pool." },
             { status: 500, headers: { "Cache-Control": "no-store" } },
           );
         }

@@ -12,6 +12,7 @@ import {
   clearInfraServerStoreForTests,
   drainAwaitingIpServers,
   getManagedInfraServerById,
+  listManagedInfraServers,
   provisionServerFromPaidOrder,
 } from "@/lib/server/proxmox.server";
 
@@ -29,6 +30,23 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
         req.on("data", () => {});
         req.on("end", () => {
           res.setHeader("Content-Type", "application/json");
+          if (url.endsWith("/nodes") && method === "GET") {
+            res.end(
+              JSON.stringify({
+                data: [
+                  {
+                    node: "spa",
+                    status: "online",
+                    maxcpu: 16,
+                    maxmem: 64 * 1073741824,
+                    mem: 12 * 1073741824,
+                    uptime: 12345,
+                  },
+                ],
+              }),
+            );
+            return;
+          }
           if (url.includes("/cluster/nextid")) {
             res.end(JSON.stringify({ data: "405" }));
             return;
@@ -205,6 +223,39 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     await waitForProvisioningState("srv-ord-api-406", "ready");
     const readySrv = await getManagedInfraServerById("srv-ord-api-406");
     expect(readySrv?.ipv4).toBe("51.79.220.99");
+    expect(readySrv?.status).toBe("running");
+  });
+
+  it("listManagedInfraServers auto-drains awaiting_ip servers when Proxmox is online and a free IP exists", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-SYNC-407",
+      ownerEmail: "syncuser@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon VPS-1",
+      category: "vps",
+      hostname: "sync-test.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+
+    await waitForProvisioningState("srv-ord-sync-407", "awaiting_ip");
+
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.179",
+      tunnelPrivateIp: "10.10.10.10",
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+    });
+
+    const summary = await listManagedInfraServers();
+    expect(summary.proxmox.nodeOnline).toBe(true);
+
+    await waitForProvisioningState("srv-ord-sync-407", "ready");
+    const readySrv = await getManagedInfraServerById("srv-ord-sync-407");
+    expect(readySrv?.ipv4).toBe("51.79.190.179");
     expect(readySrv?.status).toBe("running");
   });
 });

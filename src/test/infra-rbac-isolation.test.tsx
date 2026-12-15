@@ -5,11 +5,14 @@ import { isProxmoxTemplateVm } from "@/lib/server/proxmox.server";
 import { getSystemConfigStatus } from "@/lib/server/system-config-status.server";
 import { resetSystemConfigStatusCache } from "@/components/ui/NotConfiguredNotice";
 import { SparrowxInfraDashboard } from "@/components/SparrowxInfraDashboard";
+import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
+import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
 
 describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
   afterEach(() => {
     cleanup();
     resetSystemConfigStatusCache();
+    invalidateEntitlementsCache();
     vi.restoreAllMocks();
   });
 
@@ -52,6 +55,17 @@ describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
                 role: "client",
                 tenantId: "tnt-1",
               },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/client/entitlements")) {
+          return new Response(
+            JSON.stringify({
+              authenticated: true,
+              isAdmin: true,
+              email: "atchukriz@gmail.com",
+              services: { infra: { active: true } },
             }),
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
@@ -117,6 +131,17 @@ describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
+        if (url.includes("/api/client/entitlements")) {
+          return new Response(
+            JSON.stringify({
+              authenticated: true,
+              isAdmin: true,
+              email: "atchukriz@gmail.com",
+              services: { infra: { active: true } },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
         if (url.includes("/api/infra/servers")) {
           return new Response(
             JSON.stringify({
@@ -161,5 +186,144 @@ describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
     expect(screen.getByText(/All Fleet \(4\)/i)).toBeDefined();
     expect(screen.getByText(/Infra Setup \(Admin\)/i)).toBeDefined();
     expect(screen.getByText(/Admin Node Live \(spa\)/i)).toBeDefined();
+  });
+
+  it("never exposes OVH branding on infra.sparrowx.net and sanitizes legacy persisted server text to SparrowX Cloud", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/auth/master-sso")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              authenticated: true,
+              user: {
+                id: "admin-1",
+                email: "atchukriz@gmail.com",
+                fullName: "Admin",
+                role: "admin",
+                tenantId: null,
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/client/entitlements")) {
+          return new Response(
+            JSON.stringify({
+              authenticated: true,
+              isAdmin: true,
+              email: "atchukriz@gmail.com",
+              services: { infra: { active: true } },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/infra/servers")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              viewerRole: "admin",
+              scope: "mine",
+              ownedCount: 1,
+              fleetCount: 1,
+              proxmox: {
+                configured: true,
+                mode: "live",
+                url: "https://10.99.0.2:8006",
+                node: "spa",
+                tokenIdMasked: "dashbo***bapp",
+                nodeOnline: true,
+              },
+              servers: [
+                {
+                  id: "srv-legacy-1",
+                  vmid: 401,
+                  node: "spa",
+                  name: "Xeon VPS-1",
+                  hostname: "xeon-vps-1.sparrowx.local",
+                  category: "vps",
+                  planId: "xeon-vps-1",
+                  planName: "Xeon VPS-1",
+                  region: "sg-sin",
+                  os: "Ubuntu 24.04 LTS",
+                  status: "provisioning",
+                  provisioningState: "awaiting_ip",
+                  provisioningMessage:
+                    "No free OVH Tunnel IPv4 pair in IP Pool. Add an IP mapping in Infra Setup to deploy automatically.",
+                  ipv4: "Allocating OVH IP...",
+                  extraIpv4s: [],
+                  ipv6: "—",
+                  rdns: "xeon-vps-1.sparrowx.local",
+                  sshUser: "root",
+                  sshPort: 22,
+                  sshKeys: [],
+                  wireguardEnabled: true,
+                  wireguardIp: "Allocating vmbr1...",
+                  ddosMode: "XDP/eBPF Always-On",
+                  monthlyPriceInr: 699,
+                  nextDueDate: "15 Jan 2027",
+                  cpuCores: 2,
+                  cpuUsagePct: 0,
+                  ramUsedGb: 0,
+                  ramTotalGb: 4,
+                  diskUsedGb: 0,
+                  diskTotalGb: 40,
+                  bandwidthUsedTb: 0,
+                  bandwidthQuotaTb: 1,
+                  uptimeSeconds: 0,
+                  proxmoxBacked: true,
+                  snapshots: [],
+                  ownerEmail: "atchukriz@gmail.com",
+                  createdAt: "2026-12-14T00:00:00Z",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/infra/ip-pool")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              total: 0,
+              free: 0,
+              assigned: 0,
+              reserved: 0,
+              entries: [],
+              templates: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/system/config-status")) {
+          return new Response(
+            JSON.stringify(getSystemConfigStatus({ isAdmin: true })),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true, orders: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const dash = render(<SparrowxInfraDashboard />);
+    await waitFor(() => {
+      expect(screen.getByText(/Waiting for SparrowX Cloud IPv4 Allocation/i)).toBeDefined();
+    });
+
+    expect(dash.container.textContent).not.toMatch(/\bovh\b/i);
+    expect(screen.getByText("Allocating IP...")).toBeDefined();
+
+    const pool = render(<OvhIpPoolManager initialTemplates={[]} />);
+    await waitFor(() => {
+      expect(screen.getByText(/SparrowX Cloud IP Pool & Auto-Deploy Templates/i)).toBeDefined();
+    });
+
+    expect(pool.container.textContent).not.toMatch(/\bovh\b/i);
+    expect(screen.getByText("Public IPv4")).toBeDefined();
   });
 });

@@ -714,6 +714,19 @@ export async function listManagedInfraServers(): Promise<{
       ...enrichedProxmox,
       templates: discoveredTemplates.sort((a, b) => a.vmid - b.vmid),
     };
+
+    if (
+      enrichedProxmox.nodeOnline &&
+      ipEntries.some((e) => e.status === "free") &&
+      Array.from(serverStore.values()).some(
+        (s) =>
+          s.provisioningState === "awaiting_ip" &&
+          !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
+          !provisioningInFlight.has(s.id),
+      )
+    ) {
+      void drainAwaitingIpServers().catch(() => {});
+    }
   }
 
   return {
