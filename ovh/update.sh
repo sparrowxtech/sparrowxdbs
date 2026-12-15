@@ -1804,19 +1804,32 @@ chmod 700 /etc/sparrowx 2>/dev/null || true
 [ -f "/etc/sparrowx/app.env" ] || (umask 077; : > /etc/sparrowx/app.env)
 chmod 600 /etc/sparrowx/app.env 2>/dev/null || true
 
-if [ -f "${INSTALL_DIR}/.env" ]; then
-  # shellcheck disable=SC1090
-  source "${INSTALL_DIR}/.env" 2>/dev/null || true
-fi
-if [ -f "/etc/sparrowx/app.env" ]; then
-  # shellcheck disable=SC1091
-  # Load /etc/sparrowx/app.env LAST so operator production secrets (GitHub/Google OAuth, Proxmox, AI, SMTP)
-  # always override any blank template keys in ${INSTALL_DIR}/.env
-  set -a
-  source "/etc/sparrowx/app.env" 2>/dev/null || true
-  [ -f "/etc/sparrowx/cf.env" ] && source "/etc/sparrowx/cf.env" 2>/dev/null || true
-  set +a
-fi
+load_env_file() {
+  local f="$1" line="" key="" val=""
+  [ -f "$f" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      ""|\#*) continue ;;
+    esac
+    if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[2]}"
+      val="${BASH_REMATCH[3]}"
+      if [[ "$val" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      elif [[ "$val" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "${key}=${val}"
+    fi
+  done < "$f"
+}
+
+load_env_file "${INSTALL_DIR}/.env"
+# Load /etc/sparrowx/app.env LAST so operator production secrets (GitHub/Google OAuth, Proxmox, AI, SMTP)
+# always override any blank template keys in ${INSTALL_DIR}/.env
+load_env_file "/etc/sparrowx/app.env"
+load_env_file "/etc/sparrowx/cf.env"
 
 # Self-heal sparrowx-noc-alerts.service (uses explicit /usr/bin/python3 to prevent status=203/EXEC forever)
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ] && [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
@@ -2118,30 +2131,39 @@ if [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
     log_warn "DDoS/XDP refresh reported a warning; verifying baseline sysctl profile"
 fi
 
-if [ ! -f /etc/sysctl.d/99-sparrowx-hardening.conf ]; then
-  cat > /etc/sysctl.d/99-sparrowx-hardening.conf <<'EOF'
+cat > /etc/sysctl.d/99-sparrowx-hardening.conf <<'EOF'
 # SparrowX L3/L4 DDoS, SYN-Flood & Anti-Spoofing Kernel Profile
 net.ipv4.tcp_syncookies = 1
 net.ipv4.tcp_synack_retries = 2
 net.ipv4.tcp_syn_retries = 3
 net.ipv4.tcp_fin_timeout = 15
 net.ipv4.tcp_rfc1337 = 1
-net.ipv4.conf.all.rp_filter = 1
-net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 net.ipv4.conf.all.accept_redirects = 0
 net.ipv4.conf.default.accept_redirects = 0
 net.ipv4.conf.all.send_redirects = 0
 net.ipv4.conf.default.send_redirects = 0
-net.ipv4.conf.all.log_martians = 1
+net.ipv4.conf.all.log_martians = 0
 net.core.somaxconn = 65535
 net.core.netdev_max_backlog = 16384
 net.ipv4.tcp_max_syn_backlog = 65535
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 EOF
-  sysctl --system >/dev/null 2>&1 || true
+if [ -f /etc/wireguard/wg0.conf ]; then
+  cat > /etc/sysctl.d/99-sparrowx-zz-wireguard.conf <<'EOF_WG_SYS'
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+net.ipv4.conf.wg0.rp_filter=0
+EOF_WG_SYS
+fi
+sysctl --system >/dev/null 2>&1 || true
+if [ -f /etc/wireguard/wg0.conf ]; then
+  sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0 net.ipv4.conf.wg0.rp_filter=0 >/dev/null 2>&1 || true
 fi
 if [ ! -f /etc/apt/apt.conf.d/20auto-upgrades ] && command -v apt-get >/dev/null 2>&1; then
   apt-get install -y -qq unattended-upgrades fail2ban psmisc iproute2 >/dev/null 2>&1 || true
@@ -2167,6 +2189,13 @@ if command -v ufw >/dev/null 2>&1; then
   if [ -d /etc/pterodactyl ] || systemctl list-unit-files wings.service >/dev/null 2>&1; then
     ufw allow 8080/tcp >/dev/null 2>&1 || true
     ufw allow 2022/tcp >/dev/null 2>&1 || true
+  fi
+  if [ -f /etc/wireguard/wg0.conf ]; then
+    _wg_ufw_port="$(awk -F= '/^[[:space:]]*ListenPort[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' || echo 51820)"
+    _wg_ufw_net="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' | sed -E 's/\.[0-9]+(\/[0-9]+)?$//' || echo 10.99.0)"
+    ufw allow "${_wg_ufw_port:-51820}/udp" >/dev/null 2>&1 || true
+    ufw allow 8006/tcp >/dev/null 2>&1 || true
+    ufw route allow proto tcp to "${_wg_ufw_net:-10.99.0}.2" port 8006 >/dev/null 2>&1 || true
   fi
   log_ok "UFW ports opened (22, 80, 443, ${HTTP_PORT}, ${HTTPS_PORT}, App:${APP_HOST_PORT}, Ptero:${PTERO_PORT})"
 fi
@@ -3017,6 +3046,12 @@ if [ -f "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" ] && [ -d "/etc/systemd/s
     python3 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" install-daemon --interval 60 || \
     log_warn "AI Ops Manager daemon refresh reported a non-fatal warning"
 fi
+if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+  chmod +x "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" 2>/dev/null || true
+  run_live_step "Installing 60s WireGuard, Proxmox NAT & Website self-heal daemon (sparrowx-wg-heal.timer)" \
+    bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon || \
+    log_warn "WireGuard self-heal daemon install reported a non-fatal warning"
+fi
 
 # ==============================================================================
 # STEP 6/7: Pre-Healed Container Fleet Rebuild & Port Conflict Protection
@@ -3478,6 +3513,11 @@ fi
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then
   run_live_step "Refreshing live infra backup archive (infra-backup/sparrowx-infra-latest.tar.gz)" \
     bash "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" now || true
+fi
+
+if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+  run_live_step "Healing WireGuard wg0, Proxmox :8006 NAT, Docker iptables & web health" \
+    bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once || true
 fi
 
 # ==============================================================================

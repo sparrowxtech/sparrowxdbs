@@ -122,6 +122,7 @@ cat <<'EOF_SYSCTL' > /etc/sysctl.d/99-sparrowx-pve.conf
 net.ipv4.ip_forward=1
 net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
+net.ipv4.conf.wg0.rp_filter=0
 EOF_SYSCTL
 sysctl --system >/dev/null 2>&1 || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
@@ -180,6 +181,114 @@ if systemctl list-unit-files 2>/dev/null | grep -q '^pveproxy.service'; then
   systemctl restart pveproxy >/dev/null 2>&1 || true
 fi
 
+mkdir -p /usr/local/sbin /usr/local/bin /etc/systemd/system 2>/dev/null || true
+cat <<'EOF_PVE_HEAL' > /usr/local/sbin/sparrowx-pve-wg-heal.sh
+#!/usr/bin/env bash
+set -u
+LOG_FILE="/var/log/sparrowx-pve-wg-heal.log"
+COOLDOWN_FILE="/tmp/sparrowx-pve-wg-restart.ts"
+COOLDOWN_SEC=180
+log_msg() {
+  local line="[$(date '+%Y-%m-%d %H:%M:%S')] [$1] ${*:2}"
+  echo "${line}"
+  echo "${line}" >> "${LOG_FILE}" 2>/dev/null || true
+}
+if [ -f "${LOG_FILE}" ] && [ "$(stat -c%s "${LOG_FILE}" 2>/dev/null || echo 0)" -gt 2097152 ]; then
+  tail -n 500 "${LOG_FILE}" > "${LOG_FILE}.tmp" 2>/dev/null && mv -f "${LOG_FILE}.tmp" "${LOG_FILE}" 2>/dev/null || true
+fi
+HEAL_LOCK="/var/run/sparrowx-pve-wg-heal.lock"
+[ -w /var/run ] || HEAL_LOCK="/tmp/sparrowx-pve-wg-heal.lock"
+if command -v flock >/dev/null 2>&1; then
+  exec 7>"${HEAL_LOCK}"
+  flock -n 7 || exit 0
+fi
+for legacy_svc in sparrowx-spa-heal.service sparrowx-tcp-tunnel.service proxmox-public-tunnel.service; do
+  systemctl list-unit-files 2>/dev/null | grep -q "^${legacy_svc}" && systemctl disable --now "${legacy_svc}" >/dev/null 2>&1 || true
+done
+sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0 net.ipv4.conf.wg0.rp_filter=0 >/dev/null 2>&1 || true
+if systemctl list-unit-files 2>/dev/null | grep -q '^pvedaemon.service'; then
+  systemctl is-active --quiet pvedaemon || systemctl restart pvedaemon >/dev/null 2>&1 || true
+fi
+if systemctl list-unit-files 2>/dev/null | grep -q '^pveproxy.service'; then
+  if ! systemctl is-active --quiet pveproxy || { command -v curl >/dev/null 2>&1 && ! curl -sk --max-time 4 "https://127.0.0.1:8006/" >/dev/null 2>&1; }; then
+    log_msg "HEAL" "Restarting unhealthy pveproxy"
+    systemctl restart pveproxy >/dev/null 2>&1 || true
+  fi
+fi
+[ -f /etc/wireguard/wg0.conf ] || exit 0
+WG_NET="10.99.0"
+VM_NET="10.10.10"
+addr_line="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' || true)"
+[[ "${addr_line}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+ ]] && WG_NET="${BASH_REMATCH[1]}"
+rule_line="$(grep -oE 'from[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.0/24' /etc/wireguard/wg0.conf 2>/dev/null | head -n1 || true)"
+[[ "${rule_line}" =~ ([0-9]+\.[0-9]+\.[0-9]+)\.0/24 ]] && VM_NET="${BASH_REMATCH[1]}"
+OVH_PUB_KEY="$(awk -F= '/^[[:space:]]*PublicKey[[:space:]]*=/{sub(/^[^=]*=/,""); print; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' || true)"
+OVH_ENDPOINT="$(awk -F= '/^[[:space:]]*Endpoint[[:space:]]*=/{sub(/^[^=]*=/,""); print; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' || true)"
+if ! ip link show wg0 >/dev/null 2>&1 || ! wg show wg0 >/dev/null 2>&1; then
+  log_msg "HEAL" "WireGuard wg0 down — bringing up wg-quick@wg0"
+  systemctl restart wg-quick@wg0 >/dev/null 2>&1 || wg-quick up wg0 >/dev/null 2>&1 || true
+fi
+ip link show vmbr1 >/dev/null 2>&1 && ip link set dev vmbr1 up >/dev/null 2>&1 || true
+ip route replace "${WG_NET}.0/24" dev wg0 >/dev/null 2>&1 || true
+ip route replace default dev wg0 table clientvps >/dev/null 2>&1 || true
+if ! ip rule show 2>/dev/null | grep -qE "from ${VM_NET}\.0/24.*lookup clientvps"; then
+  ip rule del from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
+  ip rule add from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
+fi
+iptables -w -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || iptables -w -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || true
+iptables -w -C INPUT -i wg0 -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || iptables -w -I INPUT 1 -i wg0 -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || true
+now_ts="$(date +%s)"
+latest_hs="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{if($2>m) m=$2} END{print m+0}' || echo 0)"
+hs_age=$(( latest_hs > 0 ? now_ts - latest_hs : 999999 ))
+if ! ping -c 2 -W 2 "${WG_NET}.1" >/dev/null 2>&1 || [ "${hs_age}" -gt 150 ]; then
+  if [ -n "${OVH_PUB_KEY}" ] && [ -n "${OVH_ENDPOINT}" ]; then
+    wg set wg0 peer "${OVH_PUB_KEY}" endpoint "${OVH_ENDPOINT}" persistent-keepalive 25 >/dev/null 2>&1 || true
+    sleep 2
+  fi
+  if ! ping -c 2 -W 2 "${WG_NET}.1" >/dev/null 2>&1; then
+    last_restart="$(cat "${COOLDOWN_FILE}" 2>/dev/null || echo 0)"
+    if [ $((now_ts - ${last_restart:-0})) -ge "${COOLDOWN_SEC}" ]; then
+      printf '%s\n' "${now_ts}" > "${COOLDOWN_FILE}" 2>/dev/null || true
+      log_msg "HEAL" "OVH peer ${WG_NET}.1 unreachable (hs_age=${hs_age}s) — restarting wg-quick@wg0"
+      wg-quick down wg0 >/dev/null 2>&1 || ip link delete dev wg0 >/dev/null 2>&1 || true
+      systemctl restart wg-quick@wg0 >/dev/null 2>&1 || wg-quick up wg0 >/dev/null 2>&1 || true
+      ip route replace "${WG_NET}.0/24" dev wg0 >/dev/null 2>&1 || true
+      ip route replace default dev wg0 table clientvps >/dev/null 2>&1 || true
+      ip rule del from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
+      ip rule add from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
+    fi
+  fi
+fi
+EOF_PVE_HEAL
+chmod +x /usr/local/sbin/sparrowx-pve-wg-heal.sh
+ln -sf /usr/local/sbin/sparrowx-pve-wg-heal.sh /usr/local/bin/sparrowx-pve-wg-heal 2>/dev/null || true
+cat <<'EOF_PVE_SVC' > /etc/systemd/system/sparrowx-pve-wg-heal.service
+[Unit]
+Description=SparrowX Proxmox VE 24/7 WireGuard, Routing & PVEProxy Self-Healer
+After=network-online.target wg-quick@wg0.service pveproxy.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash /usr/local/sbin/sparrowx-pve-wg-heal.sh
+Nice=10
+EOF_PVE_SVC
+cat <<'EOF_PVE_TMR' > /etc/systemd/system/sparrowx-pve-wg-heal.timer
+[Unit]
+Description=Run SparrowX Proxmox WireGuard & PVEProxy Self-Healer every 60 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=sparrowx-pve-wg-heal.service
+
+[Install]
+WantedBy=timers.target
+EOF_PVE_TMR
+systemctl daemon-reload >/dev/null 2>&1 || true
+systemctl enable --now sparrowx-pve-wg-heal.timer >/dev/null 2>&1 || true
+
 TOKEN_ID="dashboard@pve!webapp-$(date +%s)"
 TOKEN_SECRET=""
 if command -v pveum >/dev/null 2>&1; then
@@ -214,6 +323,7 @@ echo " Proxmox Node Name       : $(hostname -s 2>/dev/null || echo spa)"
 echo " Proxmox WG Public Key   : ${PVE_PUB_KEY}"
 echo " Internet Web UI / API   : https://${OVH_PUB_IP}:8006"
 echo " Tunnel API (for OVH)    : https://${WG_NET}.2:8006"
+echo " PVE 24/7 Watchdog Timer : $(systemctl is-active sparrowx-pve-wg-heal.timer 2>/dev/null || echo enabled)"
 echo " PROXMOX_TLS_FINGERPRINT : ${TLS_FP:-unavailable}"
 echo " PROXMOX_TOKEN_ID        : ${TOKEN_ID}"
 if [ -n "${TOKEN_SECRET}" ]; then

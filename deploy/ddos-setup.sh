@@ -216,6 +216,9 @@ net.ipv4.tcp_congestion_control = bbr
 net.ipv4.ip_local_port_range = 10240 65000
 EOF
 sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-sparrowx-hardening.conf >/dev/null 2>&1 || true
+if [ -f /etc/wireguard/wg0.conf ]; then
+  sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0 net.ipv4.conf.wg0.rp_filter=0 >/dev/null 2>&1 || true
+fi
 log_ok "Applied /etc/sysctl.d/99-sparrowx-hardening.conf (SYN cookies, BBR, loose RP-filter, UDP buffers)"
 
 # ------------------------------------------------------------------------------
@@ -285,6 +288,9 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow 53/udp >/dev/null 2>&1 || true
   ufw allow 1194/udp >/dev/null 2>&1 || true
   ufw allow 51820/udp >/dev/null 2>&1 || true
+  if [ -f /etc/wireguard/wg0.conf ]; then
+    ufw allow 8006/tcp >/dev/null 2>&1 || true
+  fi
   ufw allow 28015/udp >/dev/null 2>&1 || true
   ufw allow 2300/udp >/dev/null 2>&1 || true
   ufw allow 2895/tcp >/dev/null 2>&1 || true
@@ -441,6 +447,7 @@ int xdp_anti_ddos(struct xdp_md *ctx) {
       if ((void *)(udp + 1) > data_end) return XDP_PASS;
       if (bpf_ntohs(udp->len) < sizeof(struct udphdr)) { stat_inc(2); return XDP_DROP; }
       if (bpf_ntohs(udp->source) == 53) { stat_inc(0); return XDP_PASS; }
+      if (bpf_ntohs(udp->dest) == 51820 || bpf_ntohs(udp->source) == 51820) { stat_inc(3); return XDP_PASS; }
       struct ip_rate_state *st = bpf_map_lookup_elem(&ip_rate_map, &src_ip);
       if (!st) {
         struct ip_rate_state init_st = { .window_start_ns = ts, .udp_pkts = 1 };

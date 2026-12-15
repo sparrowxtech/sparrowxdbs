@@ -923,6 +923,17 @@ ensure_docker_iptables_healthy() {
   done
 
   if iptables -w -t filter -nL DOCKER >/dev/null 2>&1 && { [ "${docker_major}" -lt 28 ] || iptables -w -t filter -nL DOCKER-FORWARD >/dev/null 2>&1; }; then
+    local _ctr
+    for _ctr in sparrowx-postgres sparrowx-postgrest sparrowx-redis sparrowx-app sparrowx-nginx sparrowx-phpmyadmin sparrowx-netsec; do
+      if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "${_ctr}"; then
+        if [ "$(docker inspect -f '{{.State.Running}}' "${_ctr}" 2>/dev/null || echo "false")" != "true" ]; then
+          docker start "${_ctr}" >/dev/null 2>&1 || true
+        fi
+      fi
+    done
+    if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
+      bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
+    fi
     if declare -F log_ok >/dev/null 2>&1; then
       log_ok "Docker iptables bridge chains restored cleanly"
     else

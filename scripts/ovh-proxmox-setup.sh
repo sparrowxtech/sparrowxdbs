@@ -236,6 +236,12 @@ net.ipv4.ip_forward=1
 net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
 EOF_SYSCTL
+cat <<'EOF_SYSCTL_ZZ' > /etc/sysctl.d/99-sparrowx-zz-wireguard.conf
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.rp_filter=0
+net.ipv4.conf.default.rp_filter=0
+net.ipv4.conf.wg0.rp_filter=0
+EOF_SYSCTL_ZZ
 sysctl --system >/dev/null 2>&1 || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
 mkdir -p /etc/wireguard /etc/sparrowx
@@ -383,6 +389,13 @@ fi
 # Guard Docker iptables chains after UFW/netfilter updates
 if declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
   ensure_docker_iptables_healthy || true
+fi
+
+# Install 60s 24/7 OVH WireGuard, Proxmox NAT & Website self-heal watchdog
+if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+  sed -i 's/\r$//' "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" 2>/dev/null || true
+  chmod +x "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" 2>/dev/null || true
+  bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon >/dev/null 2>&1 || true
 fi
 
 cat <<'EOF_BINDER' > /usr/local/bin/assign-client-ip.sh

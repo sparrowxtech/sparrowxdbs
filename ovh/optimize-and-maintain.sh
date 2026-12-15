@@ -16,8 +16,29 @@ INSTALL_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 LOG_FILE="/var/log/sparrowx-maintainer.log"
 PTERO_DIR="/var/www/pterodactyl"
 
-[ -f "${INSTALL_DIR}/.env" ] && set -a && source "${INSTALL_DIR}/.env" && set +a
-[ -f "/etc/sparrowx/app.env" ] && set -a && source "/etc/sparrowx/app.env" && set +a
+load_env_file() {
+  local f="$1" line="" key="" val=""
+  [ -f "$f" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      ""|\#*) continue ;;
+    esac
+    if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[2]}"
+      val="${BASH_REMATCH[3]}"
+      if [[ "$val" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      elif [[ "$val" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "${key}=${val}"
+    fi
+  done < "$f"
+}
+
+load_env_file "${INSTALL_DIR}/.env"
+load_env_file "/etc/sparrowx/app.env"
 
 SPARROWX_DOMAIN="${SPARROWX_DOMAIN:-sparrowx.net}"
 DOMAIN_GAME="${DOMAIN_GAME:-game.panel.${SPARROWX_DOMAIN}}"
@@ -215,6 +236,22 @@ run_maintain() {
   fi
 
   local healed=()
+
+  if [ -f "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" ]; then
+    # shellcheck disable=SC1090
+    source "${INSTALL_DIR}/deploy/sparrowx-ops-lib.sh" >/dev/null 2>&1 || true
+    if declare -F ensure_docker_iptables_healthy >/dev/null 2>&1; then
+      ensure_docker_iptables_healthy >/dev/null 2>&1 || true
+    fi
+  fi
+
+  if [ -f /etc/wireguard/wg0.conf ]; then
+    if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
+      bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
+    elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+      bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+    fi
+  fi
 
   # 2A. Kill rogue sparrowx-traefik if it tries to compete with sparrowx-nginx on :80/:443, then verify core containers
   if command -v docker >/dev/null 2>&1; then
