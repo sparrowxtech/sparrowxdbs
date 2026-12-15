@@ -450,7 +450,7 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
       const s = await getManagedInfraServerById("srv-ord-mirror-410");
       if (
         s?.provisioningState === "cloning" &&
-        s.provisioningLogs?.some((l) => l.message.includes("50.00%"))
+        s.provisioningLogs?.some((l) => l.message.includes("50% complete"))
       ) {
         break;
       }
@@ -473,11 +473,13 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     });
     expect(
       cloningSrv?.provisioningLogs?.some((l) =>
-        l.message.includes("transferred 1.1 GiB of 2.2 GiB (50.00%)"),
+        l.message.includes("Installing Ubuntu 24.04 LTS system image (50% complete)"),
       ),
     ).toBe(true);
+    const internalTermRe = /\b(ovh|proxmox|vmbr1|wireguard|tunnel|scsi0|qmclone|local-lvm|cloning)\b/i;
+    expect(cloningSrv?.provisioningMessage || "").not.toMatch(internalTermRe);
     expect(
-      cloningSrv?.provisioningLogs?.every((l) => !/\bOVH\b/i.test(l.message)),
+      cloningSrv?.provisioningLogs?.every((l) => !internalTermRe.test(l.message)),
     ).toBe(true);
 
     holdCloneTask = false;
@@ -485,8 +487,9 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     const readySrv = await getManagedInfraServerById("srv-ord-mirror-410");
     expect(readySrv?.provisioningProgressPct).toBe(100);
     expect(readySrv?.provisioningLogs?.some((l) => l.stage === "ready")).toBe(true);
+    expect(readySrv?.provisioningMessage || "").not.toMatch(internalTermRe);
     expect(
-      readySrv?.provisioningLogs?.every((l) => !/\bOVH\b/i.test(l.message)),
+      readySrv?.provisioningLogs?.every((l) => !internalTermRe.test(l.message)),
     ).toBe(true);
 
     expect(

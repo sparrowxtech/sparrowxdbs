@@ -326,4 +326,137 @@ describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
     expect(pool.container.textContent).not.toMatch(/\bovh\b/i);
     expect(screen.getByText("Public IPv4")).toBeDefined();
   });
+
+  it("renders clean high-performance server installation progress + security tips for clients without internal backend/tunnel terms", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/auth/master-sso")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              authenticated: true,
+              user: {
+                id: "client-99",
+                email: "customer@example.com",
+                fullName: "Customer User",
+                role: "client",
+                tenantId: "t-99",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/client/entitlements")) {
+          return new Response(
+            JSON.stringify({
+              authenticated: true,
+              isAdmin: false,
+              email: "customer@example.com",
+              services: { infra: { active: true } },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/infra/servers")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              viewerRole: "client",
+              scope: "mine",
+              ownedCount: 1,
+              fleetCount: 1,
+              proxmox: {
+                configured: true,
+                mode: "live",
+                url: "",
+                node: "",
+                tokenIdMasked: "",
+              },
+              servers: [
+                {
+                  id: "srv-client-install-1",
+                  vmid: 105,
+                  node: "sg-sin",
+                  name: "Xeon VPS-1",
+                  hostname: "app.customer.io",
+                  category: "vps",
+                  planId: "xeon-vps-1",
+                  planName: "Xeon VPS-1",
+                  region: "sg-sin",
+                  os: "Ubuntu 24.04 LTS",
+                  status: "provisioning",
+                  provisioningState: "cloning",
+                  provisioningProgressPct: 48,
+                  provisioningMessage:
+                    "Installing Ubuntu 24.04 LTS on your high-performance server (50%)...",
+                  provisioningLogs: [
+                    {
+                      ts: "2026-12-15T05:00:00Z",
+                      stage: "allocate",
+                      message: "Assigned dedicated Public IPv4 51.79.190.179 & activated L3/L4 DDoS shield",
+                    },
+                    {
+                      ts: "2026-12-15T05:00:05Z",
+                      stage: "clone",
+                      message: "Installing Ubuntu 24.04 LTS system image (50% complete)",
+                    },
+                  ],
+                  ipv4: "51.79.190.179",
+                  extraIpv4s: [],
+                  ipv6: "—",
+                  rdns: "app.customer.io",
+                  sshUser: "root",
+                  sshPort: 22,
+                  sshKeys: [],
+                  wireguardEnabled: true,
+                  wireguardIp: "Private VLAN",
+                  ddosMode: "XDP/eBPF Always-On",
+                  monthlyPriceInr: 699,
+                  nextDueDate: "15 Jan 2027",
+                  cpuCores: 2,
+                  cpuUsagePct: 0,
+                  ramUsedGb: 0,
+                  ramTotalGb: 4,
+                  diskUsedGb: 0,
+                  diskTotalGb: 40,
+                  bandwidthUsedTb: 0,
+                  bandwidthQuotaTb: 1,
+                  uptimeSeconds: 0,
+                  proxmoxBacked: true,
+                  snapshots: [],
+                  ownerEmail: "customer@example.com",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/system/config-status")) {
+          return new Response(
+            JSON.stringify(getSystemConfigStatus({ isAdmin: false })),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true, orders: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const dash = render(<SparrowxInfraDashboard />);
+    await waitFor(() => {
+      expect(screen.getByText(/Installing Your High Performance Server/i)).toBeDefined();
+    });
+
+    expect(screen.getByText(/Quick Security Tips While Your Server Installs/i)).toBeDefined();
+    expect(screen.getByText(/Ed25519/i)).toBeDefined();
+    expect(screen.getByText(/ufw allow 22,80,443\/tcp/i)).toBeDefined();
+    expect(dash.container.textContent).not.toMatch(
+      /\b(cloning|proxmox|wireguard|vmbr1|tunnel|qemu|local-lvm|ovh)\b/i,
+    );
+    expect(dash.container.textContent).not.toContain("10.10.10.");
+  });
 });

@@ -572,6 +572,13 @@ function sanitizeProvisioningLogText(msg: string): string {
     .replace(/OVH\s+Tunnel\s+1:1\s+NAT/gi, "SparrowX Cloud")
     .replace(/OVH\s+Tunnel/gi, "SparrowX Cloud")
     .replace(/\bOVH\b/gi, "SparrowX Cloud")
+    .replace(/\bProxmox\s+(?:VE|Cloud-Init|API)?/gi, "Cloud Platform")
+    .replace(/\bWireGuard\b/gi, "Private VLAN")
+    .replace(/\bvmbr\d+\b/gi, "cloud-net")
+    .replace(/\bQEMU\b/gi, "Hypervisor")
+    .replace(/\bcloning\b/gi, "deploying")
+    .replace(/\bclone\b/gi, "deployment")
+    .replace(/\btunnel\b/gi, "private network")
     .trim()
     .slice(0, 240);
 }
@@ -842,14 +849,17 @@ export async function listManagedInfraServers(): Promise<{
             fetchProxmoxTaskLogLines(proxmox.node, activeUpid)
               .then((lines) => {
                 if (lines.length === 0) return;
-                for (const line of lines.slice(-6)) {
-                  appendProvisioningLog(updatedServer, stage, line);
-                }
                 const pct = extractPercentFromLogLines(lines);
                 if (pct !== null && stage === "clone") {
                   updatedServer.provisioningProgressPct = Math.max(
                     updatedServer.provisioningProgressPct ?? 20,
                     Math.min(72, 20 + Math.round(pct * 0.52)),
+                  );
+                  updatedServer.provisioningMessage = `Installing ${updatedServer.os} on your high-performance server (${pct}%)...`;
+                  appendProvisioningLog(
+                    updatedServer,
+                    "clone",
+                    `Installing ${updatedServer.os} system image (${pct}% complete)`,
                   );
                 }
               })
@@ -997,7 +1007,7 @@ export async function setupProxmoxVmNetworkAndBridge(
 
   options?.onProgress?.(
     "configure",
-    `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${bridge} (${vmIp}/${cidrPrefix}) & Cloud-Init config...`,
+    "Configuring dedicated CPU, memory, network & SSH security...",
     76,
   );
 
@@ -1054,7 +1064,7 @@ export async function setupProxmoxVmNetworkAndBridge(
   if (server.diskTotalGb > 10 && server.diskTotalGb > Math.ceil(hw.currentSizeGb)) {
     options?.onProgress?.(
       "configure",
-      `Expanding NVMe drive (${hw.diskKey}) to ${server.diskTotalGb} GB...`,
+      `Provisioning ${server.diskTotalGb} GB NVMe Gen4 storage volume...`,
       82,
     );
     const resizeRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/resize`, {
@@ -1069,22 +1079,16 @@ export async function setupProxmoxVmNetworkAndBridge(
     }
   }
 
-  options?.onProgress?.("configure", "Regenerating Cloud-Init ISO image...", 88);
+  options?.onProgress?.("configure", "Applying first-boot security & root SSH credentials...", 88);
   await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/cloudinit`).catch(() => {});
 
-  options?.onProgress?.("boot", `Powering on KVM instance VMID ${vmid} on ${node}...`, 92);
+  options?.onProgress?.("boot", "Booting your high-performance server & verifying network...", 92);
   const startRes = await callProxmoxApi("POST", `/nodes/${encNode}/qemu/${encVmid}/status/start`);
   if (!startRes.ok) {
     return { ok: false, error: startRes.error || "VM configured but failed to start on Proxmox." };
   }
   if (typeof startRes.data === "string" && startRes.data.startsWith("UPID:")) {
-    const startUpid = startRes.data;
-    options?.onProgress?.("boot", `Proxmox start task queued (${startUpid})`, 94, startUpid);
-    await waitForProxmoxTask(node, startUpid, 30_000, (lines) => {
-      for (const line of lines.slice(-3)) {
-        options?.onProgress?.("boot", line, 96, startUpid);
-      }
-    });
+    await waitForProxmoxTask(node, startRes.data, 30_000);
   }
 
   return { ok: true };
@@ -1134,7 +1138,7 @@ async function runAutomatedProxmoxDeployment(
   appendProvisioningLog(
     server,
     "allocate",
-    `Queued automated deploy on node ${node} (${server.planName} · ${server.os})`,
+    `Preparing your high-performance ${server.os} server (${server.planName})`,
   );
   serverStore.set(server.id, server);
   persistServerStoreToDisk();
@@ -1182,11 +1186,11 @@ async function runAutomatedProxmoxDeployment(
     server.wireguardIp = `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix}`;
     server.provisioningState = "cloning";
     server.provisioningProgressPct = 14;
-    server.provisioningMessage = `Cloning ${server.os} template onto ${node} (${storagePool})...`;
+    server.provisioningMessage = `Installing ${server.os} on your high-performance server...`;
     appendProvisioningLog(
       server,
       "allocate",
-      `Reserved VMID ${vmid} & SparrowX Cloud Public IPv4 ${allocated.publicIpv4} (${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} on ${allocated.bridge})`,
+      `Assigned dedicated Public IPv4 ${allocated.publicIpv4} & activated L3/L4 DDoS shield`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -1195,7 +1199,7 @@ async function runAutomatedProxmoxDeployment(
     const templateVmid = matchTemplateVmidForOs(templates, input.osId, input.os);
     if (!templateVmid) {
       throw new Error(
-        `No Proxmox Cloud-Init template visible on node "${node}" for OS "${input.os}" (discovered ${templates.length} template(s)). Verify templates (e.g. 9001-9025) exist and grant API token "${process.env.PROXMOX_TOKEN_ID || "dashboard@pve!webapp"}" PVEVMAdmin + PVEDatastoreUser on "/" in Proxmox Permissions.`,
+        `No OS image currently available for "${input.os}". Please contact SparrowX support or verify compute node images.`,
       );
     }
     server.templateVmid = templateVmid;
@@ -1203,7 +1207,7 @@ async function runAutomatedProxmoxDeployment(
     appendProvisioningLog(
       server,
       "clone",
-      `Matched Cloud-Init template #${templateVmid} on ${node}; starting full NVMe disk clone (${storagePool})`,
+      `Deploying ${server.os} onto dedicated NVMe Gen4 storage...`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -1228,7 +1232,7 @@ async function runAutomatedProxmoxDeployment(
       },
     );
     if (!cloneRes.ok) {
-      throw new Error(cloneRes.error || `Proxmox clone from template ${templateVmid} failed.`);
+      throw new Error(cloneRes.error || `Failed to deploy ${server.os} image.`);
     }
     if (typeof cloneRes.data === "string" && cloneRes.data.startsWith("UPID:")) {
       server.provisioningUpid = cloneRes.data;
@@ -1236,25 +1240,24 @@ async function runAutomatedProxmoxDeployment(
       persistServerStoreToDisk();
 
       const wait = await waitForProxmoxTask(node, cloneRes.data, 90_000, (lines) => {
-        for (const line of lines.slice(-8)) {
-          appendProvisioningLog(server, "clone", line);
-        }
         const clonePct = extractPercentFromLogLines(lines);
         if (clonePct !== null) {
           server.provisioningProgressPct = Math.max(
             server.provisioningProgressPct ?? 20,
             Math.min(72, 20 + Math.round(clonePct * 0.52)),
           );
-          const pctLine = [...lines].reverse().find((l) => /\d+(?:\.\d+)?\s*%/.test(l));
-          if (pctLine) {
-            server.provisioningMessage = `Cloning ${server.os} (${pctLine.trim()})`;
-          }
+          server.provisioningMessage = `Installing ${server.os} on your high-performance server (${clonePct}%)...`;
+          appendProvisioningLog(
+            server,
+            "clone",
+            `Installing ${server.os} system image (${clonePct}% complete)`,
+          );
         }
         serverStore.set(server.id, server);
         persistServerStoreToDisk();
       });
       if (!wait.ok) {
-        throw new Error(wait.error || "Proxmox clone task failed.");
+        throw new Error(wait.error || "OS deployment task failed.");
       }
     }
     vmCloned = true;
@@ -1262,11 +1265,11 @@ async function runAutomatedProxmoxDeployment(
 
     server.provisioningState = "configuring";
     server.provisioningProgressPct = 75;
-    server.provisioningMessage = `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe, and IP ${allocated.publicIpv4}...`;
+    server.provisioningMessage = `Configuring ${server.cpuCores} vCPU, ${server.ramTotalGb} GB ECC RAM & ${server.diskTotalGb} GB NVMe storage...`;
     appendProvisioningLog(
       server,
       "configure",
-      `Clone complete — configuring ${server.cpuCores} vCPU, ${server.ramTotalGb} GB RAM, ${server.diskTotalGb} GB NVMe`,
+      `Applying ${server.cpuCores} vCPU, ${server.ramTotalGb} GB DDR5 ECC RAM & ${server.diskTotalGb} GB NVMe storage`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -1298,7 +1301,7 @@ async function runAutomatedProxmoxDeployment(
       },
     });
     if (!setupRes.ok) {
-      throw new Error(setupRes.error || "Failed to configure and boot cloned Proxmox VM.");
+      throw new Error(setupRes.error || "Failed to configure and boot your cloud server.");
     }
 
     delete server.provisioningUpid;
@@ -1307,11 +1310,11 @@ async function runAutomatedProxmoxDeployment(
     server.provisioningProgressPct = 100;
     server.initialRootPassword = rootPassword;
     server.initialPasswordGeneratedAt = new Date().toISOString();
-    server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via SparrowX Cloud IP ${allocated.publicIpv4}`;
+    server.provisioningMessage = `Your high-performance server is live at ${allocated.publicIpv4}`;
     appendProvisioningLog(
       server,
       "ready",
-      `Server booted & online — SSH ready at ssh root@${allocated.publicIpv4}`,
+      `Server online — SSH ready at ssh root@${allocated.publicIpv4}`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -1565,7 +1568,7 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
     provisioningMessage: isRyzenManual
       ? "AMD Ryzen server requested & payment confirmed. Automated instant deployment is for Intel Xeon servers only — our engineers will provision and deliver your Ryzen server within 24 hours."
       : proxmoxLive
-        ? `Queued automated Proxmox clone (${input.os}, ${cpuCores} vCPU, ${ramTotalGb} GB RAM, ${diskTotalGb} GB NVMe)...`
+        ? `Preparing your high-performance ${input.os} server (${cpuCores} vCPU, ${ramTotalGb} GB RAM, ${diskTotalGb} GB NVMe)...`
         : "Provisioned",
     snapshots: [],
   };

@@ -31,7 +31,25 @@ export const Route = createFileRoute("/api/infra/servers/")({
             isAdmin && (requestedScope === "fleet" || (isAdminKey && !callerEmail))
               ? "fleet"
               : "mine";
-          const visibleServers = isAdmin && scope === "fleet" ? data.servers : ownedServers;
+          const rawVisibleServers = isAdmin && scope === "fleet" ? data.servers : ownedServers;
+          const visibleServers = isAdmin
+            ? rawVisibleServers
+            : rawVisibleServers.map((s) => {
+                const {
+                  tunnelPrivateIp: _tp,
+                  tunnelGateway: _tg,
+                  tunnelBridge: _tb,
+                  templateVmid: _tv,
+                  provisioningUpid: _pu,
+                  liveMirror: _lm,
+                  ...rest
+                } = s;
+                return {
+                  ...rest,
+                  node: s.region || "cloud",
+                  wireguardIp: s.wireguardEnabled ? "Private VLAN" : "Disabled",
+                };
+              });
           return Response.json(
             {
               ok: true,

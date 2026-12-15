@@ -58,7 +58,16 @@ function sanitizeInfraBrandText(value: string): string {
   return value
     .replace(/OVH\s+Tunnel\s+1:1\s+NAT/gi, "SparrowX Cloud")
     .replace(/OVH\s+Tunnel/gi, "SparrowX Cloud")
-    .replace(/\bOVH\b/gi, "SparrowX Cloud");
+    .replace(/\bOVH\b/gi, "SparrowX Cloud")
+    .replace(/Cloning\s+.*?\s+template\s+onto\s+[^.]*\.\.\./gi, "Installing your high-performance server...")
+    .replace(/\bProxmox\s+(?:VE|Cloud-Init|API)?/gi, "Cloud Platform")
+    .replace(/\bWireGuard\b/gi, "Private Cloud")
+    .replace(/\bvmbr\d+\b/gi, "private-vlan")
+    .replace(/\bQEMU\b/gi, "Compute")
+    .replace(/\bcloning\b/gi, "deploying")
+    .replace(/\bclone\b/gi, "deployment")
+    .replace(/\blocal-lvm\b/gi, "NVMe Gen4")
+    .replace(/\btunnel\b/gi, "private network");
 }
 
 type PanelSection =
@@ -851,9 +860,13 @@ export function SparrowxInfraDashboard() {
                     </dd>
                   </div>
                   <div className="px-4 py-2.5">
-                    <dt className="text-[11px] text-zinc-400">Node &amp; VMID</dt>
+                    <dt className="text-[11px] text-zinc-400">
+                      {isAdmin ? "Node & VMID" : "Region & Instance"}
+                    </dt>
                     <dd className="font-mono font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
-                      {activeServer.region} · VMID {activeServer.vmid}
+                      {isAdmin
+                        ? `${activeServer.region} · VMID ${activeServer.vmid}`
+                        : `${activeServer.region} · Cloud VPS`}
                     </dd>
                   </div>
                   <div className="px-4 py-2.5 col-span-2 sm:col-span-1">
@@ -890,31 +903,30 @@ export function SparrowxInfraDashboard() {
                       );
                       const stages = [
                         {
-                          label: "IP & Network",
-                          detail: `${hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IPv4"} · ${activeServer.wireguardIp}`,
+                          label: "Network & IPv4",
+                          detail: `${hasAssignedIpv4 ? activeServer.ipv4 : "Assigning Public IPv4"} · DDoS Shield Active`,
                           done: installPct >= 14,
                           active: installPct < 14,
                         },
                         {
-                          label: "Cloning OS",
-                          detail: `${activeServer.os} → VMID #${activeServer.vmid}`,
+                          label: "OS Deployment",
+                          detail: `Installing ${activeServer.os}`,
                           done: activeServer.provisioningState === "configuring" || installPct >= 73,
                           active: activeServer.provisioningState === "cloning" && installPct >= 14 && installPct < 73,
                         },
                         {
-                          label: "Specs & Cloud-Init",
-                          detail: `${activeServer.cpuCores} vCPU · ${activeServer.ramTotalGb} GB · ${activeServer.diskTotalGb} GB`,
+                          label: "Hardware & Security",
+                          detail: `${activeServer.cpuCores} vCPU · ${activeServer.ramTotalGb} GB ECC · ${activeServer.diskTotalGb} GB NVMe`,
                           done: installPct >= 90,
                           active: activeServer.provisioningState === "configuring" && installPct < 90,
                         },
                         {
-                          label: "Booting VPS",
-                          detail: "Powering on KVM & SSH",
+                          label: "Finalizing & Boot",
+                          detail: "Starting Server & SSH Access",
                           done: installPct >= 100,
                           active: activeServer.provisioningState === "configuring" && installPct >= 90,
                         },
                       ];
-                      const mirror = activeServer.liveMirror;
                       const logs =
                         activeServer.provisioningLogs && activeServer.provisioningLogs.length > 0
                           ? activeServer.provisioningLogs
@@ -927,9 +939,31 @@ export function SparrowxInfraDashboard() {
                                     : ("clone" as const),
                                 message:
                                   activeServer.provisioningMessage ||
-                                  `Installing ${activeServer.os} on ${activeServer.node}...`,
+                                  `Installing ${activeServer.os} on your high-performance server...`,
                               },
                             ];
+                      const securityTips = [
+                        {
+                          title: "Switch to SSH Keys (Ed25519)",
+                          detail:
+                            "Upload your public key in SSH & Web Terminal and disable password login once connected.",
+                        },
+                        {
+                          title: "Enable Host Firewall (UFW)",
+                          detail:
+                            "Allow only required ports (ufw allow 22,80,443/tcp && ufw enable) to shrink your attack surface.",
+                        },
+                        {
+                          title: "Auto-Patch & Brute-Force Protection",
+                          detail:
+                            "Run apt update && apt upgrade -y and install fail2ban to block automated SSH scanners.",
+                        },
+                        {
+                          title: "Use a Non-Root Sudo User",
+                          detail:
+                            "Create a dedicated deploy user for running production apps instead of running services as root.",
+                        },
+                      ];
                       return (
                         <div className="rounded-2xl border border-sky-500/35 bg-[#070B13] overflow-hidden shadow-lg shadow-sky-950/20">
                           {/* Top Header & Progress Bar */}
@@ -942,7 +976,7 @@ export function SparrowxInfraDashboard() {
                                     <span className="relative inline-flex rounded-full size-2.5 bg-sky-400" />
                                   </span>
                                   <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
-                                    Installing Your Server
+                                    Installing Your High Performance Server
                                   </h2>
                                   <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[11px] font-mono font-semibold text-sky-300 tabular-nums">
                                     {installPct}%
@@ -951,7 +985,7 @@ export function SparrowxInfraDashboard() {
                                 <p className="text-xs text-zinc-300 truncate">
                                   {sanitizeInfraBrandText(
                                     activeServer.provisioningMessage ||
-                                      `Installing ${activeServer.os} onto ${activeServer.node}...`,
+                                      `Installing ${activeServer.os} on your high-performance server...`,
                                   )}
                                 </p>
                               </div>
@@ -1007,71 +1041,82 @@ export function SparrowxInfraDashboard() {
                             </div>
                           </div>
 
-                          {/* Live VPS Activity Mirror */}
-                          <div className="bg-[#05070C]">
-                            <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                              <div className="flex items-center gap-2 text-zinc-300">
-                                <Terminal className="size-3.5 text-sky-400" aria-hidden="true" />
-                                <span>
-                                  Live VPS Activity Mirror · {activeServer.node} · VMID #{activeServer.vmid}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-3 text-zinc-400 tabular-nums">
-                                {mirror && (
-                                  <>
-                                    <span>
-                                      QEMU: <strong className="text-sky-300">{mirror.qmpstatus || activeServer.status}</strong>
-                                    </span>
-                                    <span>
-                                      Disk R/W: <strong className="text-zinc-200">{mirror.diskReadMb ?? 0}M / {mirror.diskWriteMb ?? 0}M</strong>
-                                    </span>
-                                    <span>
-                                      Net I/O: <strong className="text-zinc-200">{mirror.netInKb ?? 0}K / {mirror.netOutKb ?? 0}K</strong>
-                                    </span>
-                                  </>
-                                )}
+                          {/* Real-Time Installation Status & Server Hardening Tips */}
+                          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.07] bg-[#05070C]">
+                            <div className="flex flex-col min-w-0">
+                              <div className="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2 text-[11px] font-mono">
+                                <div className="flex items-center gap-2 text-zinc-200 font-semibold">
+                                  <Activity className="size-3.5 text-sky-400" aria-hidden="true" />
+                                  <span>Real-Time Installation Status</span>
+                                </div>
                                 <span className="inline-flex items-center gap-1.5 text-emerald-300">
                                   <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
                                   Live Sync 2.5s
                                 </span>
                               </div>
+
+                              <div className="p-3.5 max-h-56 overflow-y-auto space-y-2 font-mono text-[11px] leading-relaxed">
+                                {logs.map((entry, idx) => {
+                                  const timeStr = (() => {
+                                    const d = new Date(entry.ts);
+                                    return Number.isNaN(d.getTime())
+                                      ? "--:--:--"
+                                      : d.toLocaleTimeString([], {
+                                          hour12: false,
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                          second: "2-digit",
+                                        });
+                                  })();
+                                  const stageLabel =
+                                    entry.stage === "allocate"
+                                      ? "NET"
+                                      : entry.stage === "clone"
+                                        ? "OS"
+                                        : entry.stage === "configure"
+                                          ? "SETUP"
+                                          : entry.stage.toUpperCase();
+                                  const badgeClass =
+                                    entry.stage === "error"
+                                      ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+                                      : entry.stage === "ready"
+                                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                                        : entry.stage === "boot"
+                                          ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
+                                          : entry.stage === "configure"
+                                            ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                                            : "bg-sky-500/20 text-sky-300 border-sky-500/30";
+                                  return (
+                                    <div key={`${entry.ts}-${idx}`} className="flex items-start gap-2.5 text-zinc-300">
+                                      <span className="text-zinc-500 shrink-0 tabular-nums">{timeStr}</span>
+                                      <span className={`shrink-0 rounded border px-1.5 py-0.2 text-[10px] uppercase ${badgeClass}`}>
+                                        {stageLabel}
+                                      </span>
+                                      <span className="break-words text-zinc-200">
+                                        {sanitizeInfraBrandText(entry.message)}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             </div>
 
-                            <div className="p-3.5 max-h-52 overflow-y-auto space-y-1.5 font-mono text-[11px] leading-relaxed">
-                              {logs.map((entry, idx) => {
-                                const timeStr = (() => {
-                                  const d = new Date(entry.ts);
-                                  return Number.isNaN(d.getTime())
-                                    ? "--:--:--"
-                                    : d.toLocaleTimeString([], {
-                                        hour12: false,
-                                        hour: "2-digit",
-                                        minute: "2-digit",
-                                        second: "2-digit",
-                                      });
-                                })();
-                                const badgeClass =
-                                  entry.stage === "error"
-                                    ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
-                                    : entry.stage === "ready"
-                                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                                      : entry.stage === "boot"
-                                        ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
-                                        : entry.stage === "configure"
-                                          ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                                          : "bg-sky-500/20 text-sky-300 border-sky-500/30";
-                                return (
-                                  <div key={`${entry.ts}-${idx}`} className="flex items-start gap-2.5 text-zinc-300">
-                                    <span className="text-zinc-500 shrink-0 tabular-nums">{timeStr}</span>
-                                    <span className={`shrink-0 rounded border px-1.5 py-0.2 text-[10px] uppercase ${badgeClass}`}>
-                                      {entry.stage === "allocate" ? "ALLOC" : entry.stage === "configure" ? "CONFIG" : entry.stage.toUpperCase()}
-                                    </span>
-                                    <span className="break-words text-zinc-200">
-                                      {sanitizeInfraBrandText(entry.message)}
-                                    </span>
+                            <div className="flex flex-col min-w-0">
+                              <div className="px-4 py-2.5 border-b border-white/[0.07] flex items-center gap-2 text-[11px] font-semibold text-emerald-300">
+                                <Shield className="size-3.5 text-emerald-400" aria-hidden="true" />
+                                <span>Quick Security Tips While Your Server Installs</span>
+                              </div>
+                              <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                {securityTips.map((tip) => (
+                                  <div
+                                    key={tip.title}
+                                    className="rounded-xl border border-white/[0.07] bg-[#0B0F17]/80 p-3 space-y-1"
+                                  >
+                                    <div className="font-semibold text-white text-[11px]">{tip.title}</div>
+                                    <p className="text-[11px] text-zinc-400 leading-relaxed">{tip.detail}</p>
                                   </div>
-                                );
-                              })}
+                                ))}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1177,7 +1222,7 @@ export function SparrowxInfraDashboard() {
                                 Server Ready — First-Login SSH &amp; Root Credentials
                               </h2>
                               <p className="text-xs text-zinc-300 mt-0.5">
-                                Auto-configured via Cloud-Init. Save this password or clear it from the dashboard after your first SSH login.
+                                Auto-configured on first boot. Save this password or clear it from your dashboard after your first SSH login.
                               </p>
                             </div>
                           </div>
@@ -1280,9 +1325,9 @@ export function SparrowxInfraDashboard() {
 
                           <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-[11px] text-zinc-400">Username / Port / Private VLAN</div>
+                              <div className="text-[11px] text-zinc-400">Username / SSH Port / Region</div>
                               <div className="font-mono text-zinc-100 truncate mt-0.5 tabular-nums">
-                                {activeServer.sshUser} · Port {activeServer.sshPort} · {activeServer.wireguardIp}
+                                {activeServer.sshUser} · Port {activeServer.sshPort} · {activeServer.region}
                               </div>
                             </div>
                           </div>
@@ -1433,9 +1478,9 @@ export function SparrowxInfraDashboard() {
                             </span>
                           </div>
                           <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
-                            <span className="text-zinc-400 block">WireGuard Private IP</span>
+                            <span className="text-zinc-400 block">Private Cloud Network</span>
                             <span className="mt-1 block font-mono font-semibold text-sky-400">
-                              {activeServer.wireguardEnabled ? activeServer.wireguardIp : "Paused"}
+                              {activeServer.wireguardEnabled ? "Private VLAN Active" : "Disabled"}
                             </span>
                           </div>
                         </div>
@@ -1496,7 +1541,7 @@ export function SparrowxInfraDashboard() {
                           SparrowX Infra Browser SSH Console
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5">
-                          Direct interactive shell access to {activeServer.hostname} (VMID {activeServer.vmid})
+                          Direct interactive shell access to {activeServer.hostname}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1522,7 +1567,7 @@ export function SparrowxInfraDashboard() {
                     {rotatedPass && (
                       <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs">
                         <span>
-                          New root password set via Cloud-Init:{" "}
+                          New root password applied:{" "}
                           <code className="font-mono font-bold text-white">{rotatedPass}</code>
                         </span>
                         <button
@@ -1549,7 +1594,7 @@ export function SparrowxInfraDashboard() {
                         type="text"
                         value={terminalCmd}
                         onChange={(e) => setTerminalCmd(e.target.value)}
-                        placeholder="Type a command (e.g. uname -a, ip a, uptime, wg show, clear)"
+                        placeholder="Type a command (e.g. uname -a, df -h, uptime, top, clear)"
                         className="flex-1 rounded-lg border border-white/15 bg-[#06080D] px-3.5 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                       />
                       <button
@@ -1564,7 +1609,7 @@ export function SparrowxInfraDashboard() {
                   {/* Cloud-Init SSH Key Manager */}
                   <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
                     <h3 className="text-base font-semibold text-white">
-                      Authorized SSH public keys (Cloud-Init)
+                      Authorized SSH Public Keys
                     </h3>
 
                     <form
@@ -1710,17 +1755,17 @@ export function SparrowxInfraDashboard() {
 
                   <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
                     <h2 className="text-base font-semibold text-white">
-                      SparrowXNet WireGuard Mesh &amp; DDoS Shield
+                      Private Cloud Networking &amp; DDoS Shield
                     </h2>
 
                     <div className="rounded-xl border border-white/10 bg-[#06080D] p-4 flex items-center justify-between gap-4">
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-white flex items-center gap-2">
                           <Wifi className="size-4 text-sky-400" aria-hidden="true" />
-                          <span>Private WireGuard VLAN ({activeServer.wireguardIp})</span>
+                          <span>Isolated Private Cloud Network</span>
                         </div>
                         <p className="text-xs text-zinc-400">
-                          Zero-egress encrypted mesh linking this server to db.sparrowx.net and netsec.sparrowx.net.
+                          Zero-egress encrypted private VLAN linking this server to your SparrowX Cloud databases and security services.
                         </p>
                       </div>
                       <button
@@ -1754,7 +1799,7 @@ export function SparrowxInfraDashboard() {
                 <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
                   <div>
                     <h2 className="text-base font-semibold text-white">
-                      1-Click Cloud-Init OS Reinstall
+                      1-Click OS Reinstall
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
                       Re-image {activeServer.name} directly from your SparrowX Infra OS image catalog. Your IPv4, IPv6, and SSH keys are preserved automatically.
@@ -1813,7 +1858,7 @@ export function SparrowxInfraDashboard() {
                           Autonomous Portable .sh Backup Bundle
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5 max-w-2xl leading-relaxed">
-                          Export your entire VPS state into a portable backup folder with a master <code className="text-orange-400">sparrowx-restore.sh</code> script. Copy this folder to any fresh VPS and run the script — it automatically installs dependencies, configures Nginx, repairs missing SSL certs, sets up WireGuard, enforces firewall rules, and self-heals the node.
+                          Export your entire VPS state into a portable backup folder with a master <code className="text-orange-400">sparrowx-restore.sh</code> script. Copy this folder to any fresh VPS and run the script — it automatically installs dependencies, configures Nginx, repairs missing SSL certs, configures private networking, enforces firewall rules, and self-heals the node.
                         </p>
                       </div>
 
@@ -1860,8 +1905,8 @@ export function SparrowxInfraDashboard() {
                         <span>Auto-links sites, restores upstream proxies, and auto-generates fallback certs if missing.</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#06080D]/70 border border-white/5 space-y-1">
-                        <strong className="text-zinc-200 block">WireGuard Private Mesh</strong>
-                        <span>Pre-wires encrypted kernel tunnel to db.sparrowx.net and Anycast scrubbing relays.</span>
+                        <strong className="text-zinc-200 block">Private Cloud Networking</strong>
+                        <span>Pre-wires secure private networking to db.sparrowx.net and Anycast scrubbing relays.</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#06080D]/70 border border-white/5 space-y-1">
                         <strong className="text-zinc-200 block">Self-Healing Diagnostic</strong>
