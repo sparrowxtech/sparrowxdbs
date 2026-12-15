@@ -308,9 +308,13 @@ systemctl enable --now sparrowx-pve-wg-heal.timer >/dev/null 2>&1 || true
 TOKEN_ID="dashboard@pve!webapp-$(date +%s)"
 TOKEN_SECRET=""
 if command -v pveum >/dev/null 2>&1; then
+  PVE_CLOUD_PRIVS="Sys.Audit Sys.Console Sys.Modify VM.Allocate VM.Audit VM.Backup VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Monitor VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit SDN.Use"
   pveum user add dashboard@pve >/dev/null 2>&1 || true
-  pveum role add CloudControl -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Monitor VM.PowerMgmt Datastore.AllocateSpace Datastore.Audit SDN.Use" >/dev/null 2>&1 || true
+  pveum role modify CloudControl -privs "${PVE_CLOUD_PRIVS}" >/dev/null 2>&1 || pveum role add CloudControl -privs "${PVE_CLOUD_PRIVS}" >/dev/null 2>&1 || true
   pveum aclmod / -user dashboard@pve -role CloudControl >/dev/null 2>&1 || true
+  pveum aclmod / -user dashboard@pve -role PVEVMAdmin >/dev/null 2>&1 || true
+  pveum aclmod / -user dashboard@pve -role PVEDatastoreAdmin >/dev/null 2>&1 || true
+  pveum aclmod / -user dashboard@pve -role PVEAuditor >/dev/null 2>&1 || true
   TOKEN_OUT="$(pveum user token add dashboard@pve "${TOKEN_ID##*!}" --privsep 0 --output-format json 2>/dev/null || pveum user token add dashboard@pve "${TOKEN_ID##*!}" --privsep 0 2>/dev/null || true)"
   TOKEN_SECRET="$(printf '%s' "${TOKEN_OUT}" | grep -oE '"value"[[:space:]]*:[[:space:]]*"[^"]+"' | sed -E 's/.*"value"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || true)"
   if [ -z "${TOKEN_SECRET}" ]; then
@@ -321,12 +325,12 @@ fi
 TLS_FP="$(echo | openssl s_client -connect 127.0.0.1:8006 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
 
 if [ "${CREATE_TEMPLATE}" = "true" ] && command -v qm >/dev/null 2>&1; then
-  if ! qm status 9017 >/dev/null 2>&1; then
+  if ! qm status 9001 >/dev/null 2>&1; then
     wget -qO /tmp/ubuntu24.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
-    qm create 9017 --name ubuntu-24-04 --memory 2048 --cores 2 --net0 virtio,bridge=vmbr1
-    qm importdisk 9017 /tmp/ubuntu24.img local-lvm
-    qm set 9017 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9017-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1
-    qm template 9017
+    qm create 9001 --name ubuntu-24-04 --memory 2048 --cores 2 --net0 virtio,bridge=vmbr1
+    qm importdisk 9001 /tmp/ubuntu24.img local-lvm
+    qm set 9001 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9001-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1
+    qm template 9001
     rm -f /tmp/ubuntu24.img
   fi
 fi
