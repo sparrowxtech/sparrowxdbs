@@ -9,6 +9,8 @@ import {
   Cpu,
   CreditCard,
   Download,
+  Eye,
+  EyeOff,
   FileCode,
   Globe,
   HardDrive,
@@ -109,6 +111,7 @@ export function SparrowxInfraDashboard() {
   const [sshKeyLabel, setSshKeyLabel] = useState("");
   const [sshKeyPub, setSshKeyPub] = useState("");
   const [rotatedPass, setRotatedPass] = useState("");
+  const [showInitialPassword, setShowInitialPassword] = useState(false);
   const [consoleLines, setConsoleLines] = useState<string[]>([
     "SparrowX Infra Console: Terminal commands execute directly on your live server over SSH.",
   ]);
@@ -247,6 +250,7 @@ export function SparrowxInfraDashboard() {
       setSelectedOs(activeServer.os);
       setConsoleConnected(false);
       setRotatedPass("");
+      setShowInitialPassword(false);
     }
   }, [activeServer?.id]);
 
@@ -270,7 +274,8 @@ export function SparrowxInfraDashboard() {
       | "add-ssh-key"
       | "set-rdns"
       | "toggle-wireguard"
-      | "reset-password",
+      | "reset-password"
+      | "dismiss-initial-password",
     extra?: Record<string, string>,
   ) => {
     if (!activeServer) return;
@@ -1158,6 +1163,132 @@ export function SparrowxInfraDashboard() {
                       </div>
                     )
                   )}
+
+                  {hasAssignedIpv4 &&
+                    activeServer.initialRootPassword &&
+                    (!activeServer.provisioningState ||
+                      activeServer.provisioningState === "ready") && (
+                      <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-4 sm:p-5 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-start gap-2.5">
+                            <KeyRound className="size-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                              <h2 className="text-sm font-bold text-white">
+                                Server Ready — First-Login SSH &amp; Root Credentials
+                              </h2>
+                              <p className="text-xs text-zinc-300 mt-0.5">
+                                Auto-configured via Cloud-Init. Save this password or clear it from the dashboard after your first SSH login.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => runAction("dismiss-initial-password")}
+                            className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            Clear Saved Password
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-zinc-400">SSH Command</div>
+                              <div className="font-mono text-emerald-300 truncate mt-0.5">
+                                {`ssh ${activeServer.sshUser}@${activeServer.ipv4}${activeServer.sshPort !== 22 ? ` -p ${activeServer.sshPort}` : ""}`}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(
+                                  `ssh ${activeServer.sshUser}@${activeServer.ipv4}${activeServer.sshPort !== 22 ? ` -p ${activeServer.sshPort}` : ""}`,
+                                  "cred-ssh",
+                                )
+                              }
+                              className="shrink-0 h-7 rounded-md border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-2.5 text-[11px] font-medium text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedKey === "cred-ssh" ? (
+                                <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                              ) : (
+                                <Copy className="size-3" aria-hidden="true" />
+                              )}
+                              <span>{copiedKey === "cred-ssh" ? "Copied" : "Copy"}</span>
+                            </button>
+                          </div>
+
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-zinc-400">Auto-Generated Root Password</div>
+                              <div className="font-mono text-white truncate mt-0.5 select-all">
+                                {showInitialPassword
+                                  ? activeServer.initialRootPassword
+                                  : "••••••••••••••••"}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setShowInitialPassword((v) => !v)}
+                                className="h-7 rounded-md border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-2 text-[11px] font-medium text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {showInitialPassword ? (
+                                  <EyeOff className="size-3" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="size-3" aria-hidden="true" />
+                                )}
+                                <span>{showInitialPassword ? "Hide" : "Show"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyText(activeServer.initialRootPassword || "", "cred-pass")
+                                }
+                                className="h-7 rounded-md border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 text-[11px] font-medium text-emerald-200 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedKey === "cred-pass" ? (
+                                  <Check className="size-3 text-emerald-300" aria-hidden="true" />
+                                ) : (
+                                  <Copy className="size-3" aria-hidden="true" />
+                                )}
+                                <span>{copiedKey === "cred-pass" ? "Copied" : "Copy Password"}</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-zinc-400">Public IPv4</div>
+                              <div className="font-mono text-zinc-100 truncate mt-0.5 tabular-nums">
+                                {activeServer.ipv4}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => copyText(activeServer.ipv4, "cred-ip")}
+                              className="shrink-0 h-7 rounded-md border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-2.5 text-[11px] font-medium text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedKey === "cred-ip" ? (
+                                <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                              ) : (
+                                <Copy className="size-3" aria-hidden="true" />
+                              )}
+                              <span>{copiedKey === "cred-ip" ? "Copied" : "Copy"}</span>
+                            </button>
+                          </div>
+
+                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-zinc-400">Username / Port / Private VLAN</div>
+                              <div className="font-mono text-zinc-100 truncate mt-0.5 tabular-nums">
+                                {activeServer.sshUser} · Port {activeServer.sshPort} · {activeServer.wireguardIp}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                   {/* Unified 4-Column Hairline Telemetry Strip */}
                   <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">

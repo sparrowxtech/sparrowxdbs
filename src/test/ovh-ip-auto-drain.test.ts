@@ -24,14 +24,19 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   let mockPort = 0;
   let holdCloneTask = false;
   let extraMockVms: Array<Record<string, unknown>> = [];
+  let recordedConfigBodies: string[] = [];
 
   async function startMockProxmoxServer(): Promise<number> {
     return await new Promise((resolve) => {
       const server = http.createServer((req, res) => {
         const url = req.url || "/";
         const method = (req.method || "GET").toUpperCase();
-        req.on("data", () => {});
+        const bodyChunks: Buffer[] = [];
+        req.on("data", (chunk) => {
+          bodyChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
         req.on("end", () => {
+          const reqBody = Buffer.concat(bodyChunks).toString("utf8");
           res.setHeader("Content-Type", "application/json");
           if (url.endsWith("/nodes") && method === "GET") {
             res.end(
@@ -52,6 +57,14 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
           }
           if (url.includes("/cluster/nextid")) {
             res.end(JSON.stringify({ data: "405" }));
+            return;
+          }
+          if (url.includes("/storage/local/content") && method === "GET") {
+            res.end(
+              JSON.stringify({
+                data: [{ volid: "local:snippets/sparrowx-ssh.yaml", content: "snippets" }],
+              }),
+            );
             return;
           }
           if (
@@ -106,6 +119,11 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
             );
             return;
           }
+          if (url.includes("/config") && method === "PUT") {
+            recordedConfigBodies.push(reqBody);
+            res.end(JSON.stringify({ data: null }));
+            return;
+          }
           res.end(JSON.stringify({ data: null }));
         });
       });
@@ -130,6 +148,7 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   beforeEach(async () => {
     holdCloneTask = false;
     extraMockVms = [];
+    recordedConfigBodies = [];
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sparrowx-ovh-ip-drain-"));
     mockPort = await startMockProxmoxServer();
     process.env.SPARROWX_DATA_DIR = tempDir;
@@ -145,6 +164,7 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   afterEach(async () => {
     holdCloneTask = false;
     extraMockVms = [];
+    recordedConfigBodies = [];
     resetOvhIpPoolForTests();
     clearInfraServerStoreForTests();
     if (mockServer) {
@@ -468,5 +488,29 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect(
       readySrv?.provisioningLogs?.every((l) => !/\bOVH\b/i.test(l.message)),
     ).toBe(true);
+
+    expect(
+      recordedConfigBodies.some((b) =>
+        b.includes("cicustom=vendor%3Dlocal%3Asnippets%2Fsparrowx-ssh.yaml"),
+      ),
+    ).toBe(true);
+    expect(readySrv?.initialRootPassword).toMatch(/^Spx!/);
+    expect(readySrv?.initialPasswordGeneratedAt).toBeTruthy();
+
+    const refreshed = await listManagedInfraServers();
+    const refreshedSrv = refreshed.servers.find((s) => s.id === "srv-ord-mirror-410");
+    expect(refreshedSrv?.initialRootPassword).toBe(readySrv?.initialRootPassword);
+    expect(refreshedSrv?.initialPasswordGeneratedAt).toBe(
+      readySrv?.initialPasswordGeneratedAt,
+    );
+
+    const dismissed = await executeServerAction(
+      { serverId: "srv-ord-mirror-410", action: "dismiss-initial-password" },
+      { email: "mirror@sparrowx.net", isAdmin: false },
+    );
+    expect(dismissed.ok).toBe(true);
+    expect(dismissed.server?.initialRootPassword).toBeUndefined();
+    const afterDismiss = await getManagedInfraServerById("srv-ord-mirror-410");
+    expect(afterDismiss?.initialRootPassword).toBeUndefined();
   });
 });

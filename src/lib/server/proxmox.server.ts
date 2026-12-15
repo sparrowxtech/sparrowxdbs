@@ -88,6 +88,8 @@ export interface ManagedInfraServer {
   provisioningProgressPct?: number | undefined;
   provisioningStartedAt?: string | undefined;
   provisioningLogs?: ProvisioningLogEntry[] | undefined;
+  initialRootPassword?: string | undefined;
+  initialPasswordGeneratedAt?: string | undefined;
   liveMirror?:
     | {
         qmpstatus?: string | undefined;
@@ -820,6 +822,12 @@ export async function listManagedInfraServers(): Promise<{
           ...(existing?.provisioningLogs
             ? { provisioningLogs: existing.provisioningLogs }
             : {}),
+          ...(existing?.initialRootPassword
+            ? { initialRootPassword: existing.initialRootPassword }
+            : {}),
+          ...(existing?.initialPasswordGeneratedAt
+            ? { initialPasswordGeneratedAt: existing.initialPasswordGeneratedAt }
+            : {}),
           liveMirror,
           snapshots: existing?.snapshots || [],
         };
@@ -1008,6 +1016,27 @@ export async function setupProxmoxVmNetworkAndBridge(
 
   if (!hw.hasCloudInitDrive && existingCfgRes.ok) {
     configPayload.ide2 = `${storagePool}:cloudinit`;
+  }
+  const hasCicustom = Boolean(
+    existingCfgRes.data &&
+      typeof existingCfgRes.data === "object" &&
+      (existingCfgRes.data as Record<string, unknown>).cicustom,
+  );
+  if (!hasCicustom) {
+    const snippetsRes = await callProxmoxApi(
+      "GET",
+      `/nodes/${encNode}/storage/local/content?content=snippets`,
+    ).catch(() => ({ ok: false, data: undefined }));
+    if (snippetsRes.ok && Array.isArray(snippetsRes.data)) {
+      const preferredSnippet =
+        process.env.PROXMOX_CLOUDINIT_VENDOR_SNIPPET?.trim() || "local:snippets/sparrowx-ssh.yaml";
+      const match = (snippetsRes.data as Array<Record<string, unknown>>).find(
+        (item) => String(item?.volid || "").trim() === preferredSnippet,
+      );
+      if (match?.volid) {
+        configPayload.cicustom = `vendor=${String(match.volid).trim()}`;
+      }
+    }
   }
   if (options?.rootPassword) {
     configPayload.cipassword = options.rootPassword;
@@ -1276,6 +1305,8 @@ async function runAutomatedProxmoxDeployment(
     server.status = "running";
     server.provisioningState = "ready";
     server.provisioningProgressPct = 100;
+    server.initialRootPassword = rootPassword;
+    server.initialPasswordGeneratedAt = new Date().toISOString();
     server.provisioningMessage = `Live on ${node} (VMID ${vmid}) via SparrowX Cloud IP ${allocated.publicIpv4}`;
     appendProvisioningLog(
       server,
@@ -1606,7 +1637,8 @@ export async function executeServerAction(
       | "add-ssh-key"
       | "set-rdns"
       | "toggle-wireguard"
-      | "reset-password";
+      | "reset-password"
+      | "dismiss-initial-password";
     os?: string;
     snapshotName?: string;
     snapshotId?: string;
@@ -1816,16 +1848,33 @@ export async function executeServerAction(
 
   if (input.action === "reset-password") {
     const generatedPassword = `Spx_${crypto.randomBytes(9).toString("base64url")}`;
+    server.initialRootPassword = generatedPassword;
+    server.initialPasswordGeneratedAt = new Date().toISOString();
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
     if (getProxmoxConfigStatus().configured) {
       await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
         cipassword: generatedPassword,
       });
+      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
     }
     return {
       ok: true,
       message: "Root SSH password rotated via Proxmox Cloud-Init.",
       server,
       generatedPassword,
+    };
+  }
+
+  if (input.action === "dismiss-initial-password") {
+    delete server.initialRootPassword;
+    delete server.initialPasswordGeneratedAt;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+    return {
+      ok: true,
+      message: "Saved initial root password cleared from dashboard.",
+      server,
     };
   }
 

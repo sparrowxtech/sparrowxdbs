@@ -324,12 +324,31 @@ fi
 
 TLS_FP="$(echo | openssl s_client -connect 127.0.0.1:8006 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
 
+if command -v pvesm >/dev/null 2>&1; then
+  pvesm set local --content backup,iso,vztmpl,snippets >/dev/null 2>&1 || true
+fi
+mkdir -p /var/lib/vz/snippets
+cat <<'EOF_SNIPPET' > /var/lib/vz/snippets/sparrowx-ssh.yaml
+#cloud-config
+ssh_pwauth: true
+disable_root: false
+packages:
+  - qemu-guest-agent
+runcmd:
+  - sed -i "s/^#*PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config
+  - sed -i "s/^#*PasswordAuthentication.*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+  - rm -f /etc/ssh/sshd_config.d/60-cloudimg-settings.conf
+  - printf "PermitRootLogin yes\nPasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/99-sparrowx.conf
+  - systemctl restart ssh || systemctl restart sshd || true
+  - systemctl enable --now qemu-guest-agent || true
+EOF_SNIPPET
+
 if [ "${CREATE_TEMPLATE}" = "true" ] && command -v qm >/dev/null 2>&1; then
   if ! qm status 9001 >/dev/null 2>&1; then
     wget -qO /tmp/ubuntu24.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
     qm create 9001 --name ubuntu-24-04 --memory 2048 --cores 2 --net0 virtio,bridge=vmbr1
     qm importdisk 9001 /tmp/ubuntu24.img local-lvm
-    qm set 9001 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9001-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1
+    qm set 9001 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-9001-disk-0 --boot c --bootdisk scsi0 --ide2 local-lvm:cloudinit --serial0 socket --vga serial0 --agent enabled=1 --cicustom "vendor=local:snippets/sparrowx-ssh.yaml"
     qm template 9001
     rm -f /tmp/ubuntu24.img
   fi
