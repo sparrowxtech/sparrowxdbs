@@ -17,6 +17,7 @@ REBUILD_APP="false"
 SKIP_PTERO="false"
 REINSTALL_PTERO="false"
 PROXMOX_WIZARD_ONLY="false"
+FORCE_WG_SETUP="false"
 
 for arg in "$@"; do
   case "${arg}" in
@@ -26,6 +27,7 @@ for arg in "$@"; do
     --skip-ptero|--no-ptero) SKIP_PTERO="true" ;;
     --reinstall-ptero) REINSTALL_PTERO="true" ;;
     --proxmox-wizard|--proxmox|--ovh-ip) PROXMOX_WIZARD_ONLY="true" ;;
+    --force-wg|--force-proxmox) FORCE_WG_SETUP="true" ;;
     --help|-h)
       cat <<'HELP'
 SparrowX Autonomous Error-Healing Doctor (fix.sh)
@@ -36,6 +38,7 @@ Usage:
 Options:
   --auto, -y        Run silently/non-interactively with automatic healing
   --proxmox-wizard  Interactive Proxmox API, OVH WireGuard & IP Pool setup + PVE shell script
+  --force-wg        Force reconfiguring WireGuard/Proxmox even when already healthy
   --rebuild         Force rebuild of the SparrowX web application container
   --reinstall-db    Force re-sync of Local OVH PostgreSQL & per-user folders
   --skip-ptero      Skip unattended Pterodactyl install if not already installed
@@ -308,8 +311,8 @@ run_master_proxmox_ovh_doctor() {
     return 0
   fi
 
-  # Interactive Prompts + PVE Command Script Generator
-  if [ "${wg_active}" != "true" ] || [ "${wg_hs:-0}" -eq 0 ] || [ "${pve_self_no_fwd}" = "true" ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+  # Interactive Prompts + PVE Command Script Generator (auto-skip if WireGuard is already healthy)
+  if [ "${FORCE_WG_SETUP}" = "true" ] || [ "${wg_active}" != "true" ] || [ "${wg_hs:-0}" -eq 0 ] || [ "${pve_self_no_fwd}" = "true" ]; then
     echo ""
     read -r -p "  Configure OVH WireGuard Gateway (+ Internet Proxmox :8006 access) & generate PVE script? [y/N]: " _ans_wg
     if [[ "${_ans_wg}" =~ ^[Yy]$ ]]; then
@@ -483,10 +486,12 @@ EOF_PVE
       echo "  ------------------------------------------------------------------------------"
       fi
     fi
+  else
+    log_ok "WireGuard wg0 already configured and healthy — skipping WireGuard installation (use --force-wg to reconfigure)"
   fi
 
-  # Prompt for Proxmox API credentials if unreachable or in wizard mode
-  if [ "${pve_http}" != "200" ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+  # Prompt for Proxmox API credentials only if unreachable or forced
+  if [ "${FORCE_WG_SETUP}" = "true" ] || [ "${pve_http}" != "200" ]; then
     local _pve_prompt="  Enter or update Proxmox API credentials in .env? [Y/n]: "
     [ "${pve_http}" = "200" ] && _pve_prompt="  Proxmox API is already reachable on ${pve_node}. Update Proxmox API credentials anyway? [y/N]: "
     read -r -p "${_pve_prompt}" _ans_pve
@@ -514,10 +519,12 @@ EOF_PVE
         log_warn "Proxmox API still returned HTTP ${pve_http:-000}. Make sure the PVE script above has been run on Proxmox!"
       fi
     fi
+  else
+    log_ok "Proxmox VE API already healthy — skipping Proxmox credential setup"
   fi
 
   # Interactive IP Pool Addition (binds NAT + registers in Postgres + triggers awaiting_ip VMs!)
-  if [ "${ip_pool_free}" -eq 0 ] || [ "${PROXMOX_WIZARD_ONLY}" = "true" ]; then
+  if [ "${FORCE_WG_SETUP}" = "true" ] || [ "${ip_pool_free}" -eq 0 ]; then
     echo ""
     local _ip_prompt="  OVH IP Pool has ${ip_pool_free} free IP(s). Add OVH Public IPv4 -> Tunnel Private IP mappings now? [Y/n]: "
     [ "${ip_pool_free}" -gt 0 ] && _ip_prompt="  Add another OVH Public IPv4 -> Tunnel Private IP mapping? [y/N]: "

@@ -12,6 +12,7 @@
 set -Eeuo pipefail
 
 NON_INTERACTIVE="${NON_INTERACTIVE:-false}"
+FORCE_RECONFIG="${FORCE_RECONFIG:-false}"
 CREATE_TEMPLATE="${CREATE_TEMPLATE:-false}"
 OVH_PUB_IP="${OVH_PUB_IP:-}"
 OVH_PUB_KEY="${OVH_PUB_KEY:-}"
@@ -23,6 +24,7 @@ VM_NET="${VM_NET:-10.10.10}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --non-interactive|-y|--yes) NON_INTERACTIVE="true" ;;
+    --force) FORCE_RECONFIG="true" ;;
     --create-template) CREATE_TEMPLATE="true" ;;
     --ovh-ip) OVH_PUB_IP="${2:-}"; shift ;;
     --ovh-ip=*) OVH_PUB_IP="${1#*=}" ;;
@@ -51,6 +53,7 @@ Options:
   --wg-net <PREFIX>     WireGuard /24 prefix (default: 10.99.0)
   --vm-net <PREFIX>     Proxmox vmbr1 /24 prefix (default: 10.10.10)
   --create-template     Also download & build Ubuntu 24.04 Cloud-Init template (9017)
+  --force               Reconfigure WireGuard even if already healthy
   --non-interactive     Do not prompt
 HELP
       exit 0
@@ -65,6 +68,19 @@ if [ "$(id -u)" -ne 0 ]; then
   fi
   echo "[ERROR] Run as root on the Proxmox VE host." >&2
   exit 1
+fi
+
+if [ "${FORCE_RECONFIG}" != "true" ] && [ -f /etc/wireguard/wg0.conf ] && command -v wg >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1 && wg show wg0 >/dev/null 2>&1; then
+  _pve_wg_net="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' | sed -E 's/\.[0-9]+(\/[0-9]+)?$//' || true)"
+  [ -z "${_pve_wg_net}" ] && _pve_wg_net="10.99.0"
+  _pve_wg_hs="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{if($2>0) c++} END{print c+0}' || echo 0)"
+  if [ "${_pve_wg_hs:-0}" -gt 0 ] && ping -c 1 -W 2 "${_pve_wg_net}.1" >/dev/null 2>&1; then
+    echo "[OK] Proxmox WireGuard wg0 is already configured and healthy (live handshake + OVH ${_pve_wg_net}.1 reachable) — skipping WireGuard installation (pass --force to reconfigure)."
+    if systemctl list-unit-files 2>/dev/null | grep -q '^sparrowx-pve-wg-heal\.timer'; then
+      systemctl enable --now sparrowx-pve-wg-heal.timer >/dev/null 2>&1 || true
+    fi
+    exit 0
+  fi
 fi
 
 if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then

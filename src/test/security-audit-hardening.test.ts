@@ -501,4 +501,21 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(read("update.sh")).toContain("ovh-ip-auto.sh");
     expect(read("fix.sh")).toContain("ovh-ip-auto.sh");
   });
+
+  it("skips WireGuard installation in fix.sh, ovh-proxmox-setup.sh, and pve-wireguard-setup.sh when wg0 is already healthy", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+    const fixSh = read("fix.sh");
+    expect(fixSh).toContain("--force-wg");
+    expect(fixSh).toContain("skipping WireGuard installation");
+
+    const ovhSetup = read("scripts/ovh-proxmox-setup.sh");
+    expect(ovhSetup).toContain("FORCE_RECONFIG");
+    expect(ovhSetup).toContain("skipping WireGuard installation");
+
+    const pveSetup = read("scripts/pve-wireguard-setup.sh");
+    expect(pveSetup).toContain("FORCE_RECONFIG");
+    expect(pveSetup).toContain("skipping WireGuard installation");
+  });
 });

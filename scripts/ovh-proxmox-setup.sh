@@ -12,6 +12,7 @@
 set -Eeuo pipefail
 
 NON_INTERACTIVE="false"
+FORCE_RECONFIG="false"
 OVH_PUB_IP="${OVH_PUB_IP:-}"
 WG_PORT="${WG_PORT:-}"
 WG_NET="${WG_NET:-}"
@@ -24,6 +25,7 @@ EXPOSE_SSH_PORT="${EXPOSE_SSH_PORT:-}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --non-interactive|-y|--yes) NON_INTERACTIVE="true" ;;
+    --force) FORCE_RECONFIG="true" ;;
     --ovh-ip) OVH_PUB_IP="${2:-}"; shift ;;
     --ovh-ip=*) OVH_PUB_IP="${1#*=}" ;;
     --wg-port) WG_PORT="${2:-}"; shift ;;
@@ -46,6 +48,7 @@ Usage:
 
 Options:
   --non-interactive, -y       Use defaults/flags without interactive prompts
+  --force                     Reconfigure WireGuard even if already healthy
   --ovh-ip <IP>               OVH primary public IPv4
   --wg-port <PORT>            WireGuard UDP port (default: 51820)
   --wg-net <PREFIX>           WireGuard /24 prefix (default: 10.99.0)
@@ -155,6 +158,24 @@ update_wg_peer_key() {
 
 load_env_file "${INSTALL_DIR}/.env"
 load_env_file "/etc/sparrowx/app.env"
+
+if [ "${FORCE_RECONFIG}" != "true" ] && [ -f /etc/wireguard/wg0.conf ] && command -v wg >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1 && wg show wg0 >/dev/null 2>&1; then
+  _cur_wg_net="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg0.conf 2>/dev/null | tr -d '[:space:]' | sed -E 's/\.[0-9]+(\/[0-9]+)?$//' || true)"
+  [ -z "${_cur_wg_net}" ] && _cur_wg_net="10.99.0"
+  _cur_wg_hs="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{if($2>0) c++} END{print c+0}' || echo 0)"
+  if [ "${_cur_wg_hs:-0}" -gt 0 ] && ping -c 1 -W 2 "${_cur_wg_net}.2" >/dev/null 2>&1; then
+    spx_ok "WireGuard wg0 is already configured and healthy (live handshake + peer ${_cur_wg_net}.2 reachable) — skipping WireGuard installation (pass --force to reconfigure)."
+    if [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+      chmod +x "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" 2>/dev/null || true
+      bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --install-daemon >/dev/null 2>&1 || true
+    fi
+    if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
+      chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
+      bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon >/dev/null 2>&1 || true
+    fi
+    exit 0
+  fi
+fi
 
 WAN_IF="$(ip route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}' || true)"
 WAN_IF="${WAN_IF:-eth0}"
