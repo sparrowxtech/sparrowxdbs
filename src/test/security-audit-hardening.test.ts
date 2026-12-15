@@ -483,4 +483,22 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(read("update.sh")).toContain("sparrowx-keeper.sh");
     expect(read("fix.sh")).toContain("sparrowx-keeper.sh");
   });
+
+  it("includes 24/7 OVH additional IP auto-detector and pool sync daemon wired into keeper, update.sh, and fix.sh", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+    const ipAuto = read("scripts/ovh-ip-auto.sh");
+    expect(ipAuto).toContain("sparrowx-ip-auto.service");
+    expect(ipAuto).toContain("infra_ip_pool");
+    expect(ipAuto).toContain("bind_1to1_nat");
+    expect(ipAuto).toContain("drain_awaiting_vps_orders");
+    expect(ipAuto).toContain("fetch_ovh_api_ips");
+    expect(ipAuto).not.toMatch(/https:\/\/discord\.com\/api\/webhooks\//);
+    expect(ipAuto).not.toContain("source <(");
+
+    expect(read("scripts/sparrowx-keeper.sh")).toContain("sparrowx-ip-auto");
+    expect(read("update.sh")).toContain("ovh-ip-auto.sh");
+    expect(read("fix.sh")).toContain("ovh-ip-auto.sh");
+  });
 });

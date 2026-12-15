@@ -558,7 +558,7 @@ heal_docker_and_external_web() {
 
 heal_ptero_and_host_services() {
   local svc fpm
-  for svc in mariadb redis-server nginx pteroq wings; do
+  for svc in mariadb redis-server nginx pteroq wings sparrowx-ip-auto; do
     [ "${svc}" = "wings" ] && [ ! -f "/etc/pterodactyl/config.yml" ] && continue
     [ "${svc}" = "nginx" ] && [ ! -d "/var/www/pterodactyl" ] && continue
     if systemctl is-enabled --quiet "${svc}.service" 2>/dev/null; then

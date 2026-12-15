@@ -3061,6 +3061,15 @@ if [ -f "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" ]; then
       log_warn "Keeper daemon refresh reported a non-fatal warning"
   fi
 fi
+if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
+  chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
+  ln -sf "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" /usr/local/bin/sparrowx-ip-auto 2>/dev/null || true
+  if systemctl is-enabled --quiet sparrowx-ip-auto.service 2>/dev/null || [ -f /etc/sparrowx/ovh-ip-auto.env ]; then
+    run_live_step "Refreshing 24/7 OVH Additional IP Auto-Pool daemon (sparrowx-ip-auto.service)" \
+      bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon || \
+      log_warn "OVH IP Auto-Pool daemon refresh reported a non-fatal warning"
+  fi
+fi
 
 # ==============================================================================
 # STEP 6/7: Pre-Healed Container Fleet Rebuild & Port Conflict Protection
