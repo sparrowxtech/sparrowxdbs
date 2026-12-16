@@ -406,6 +406,18 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(canonical).toContain("HTTP 401/403 is reported as an operator configuration blocker");
   });
 
+  it("preserves /etc/sparrowx/app.env during routine updater runs", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+    for (const file of ["update.sh", "public/update.sh", "ovh/update.sh"]) {
+      const script = read(file);
+      expect(script).toContain('load_env_file "/etc/sparrowx/app.env"');
+      expect(script).not.toContain('upsert_env_kv_file "/etc/sparrowx/app.env"');
+      expect(script).not.toMatch(/sed\s+-i[^\n]*\/etc\/sparrowx\/app\.env/);
+      expect(script).toContain("Preserving operator-managed POSTGRES_PASSWORD");
+    }
+  });
+
   it("includes standalone OVH & Proxmox PVE WireGuard internet-access scripts wired into fix.sh and update.sh", () => {
     const root = process.cwd();
     const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");

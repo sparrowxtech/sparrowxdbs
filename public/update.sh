@@ -1020,7 +1020,6 @@ heal_pterodactyl_host_nginx() {
       if [ -n "${generated_ptero_key}" ] && [ "${#generated_ptero_key}" -ge 24 ]; then
         PTERO_APPLICATION_API_KEY="${generated_ptero_key}"
         ensure_env_key "PTERO_APPLICATION_API_KEY" "${PTERO_APPLICATION_API_KEY}"
-        [ -f "/etc/sparrowx/app.env" ] && upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_APPLICATION_API_KEY" "${PTERO_APPLICATION_API_KEY}" 2>/dev/null || true
         export PTERO_APPLICATION_API_KEY
         log_ok "Auto-provisioned Pterodactyl Application API Key into ${INSTALL_DIR}/.env"
       fi
@@ -1064,13 +1063,13 @@ heal_pterodactyl_host_nginx() {
       if [ -n "${generated_ptero_client_key}" ] && [ "${#generated_ptero_client_key}" -ge 24 ]; then
         PTERO_CLIENT_API_KEY="${generated_ptero_client_key}"
         ensure_env_key "PTERO_CLIENT_API_KEY" "${PTERO_CLIENT_API_KEY}"
-        [ -f "/etc/sparrowx/app.env" ] && upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_CLIENT_API_KEY" "${PTERO_CLIENT_API_KEY}" 2>/dev/null || true
         export PTERO_CLIENT_API_KEY
         log_ok "Auto-provisioned Pterodactyl Client API Key (ptlc_...) for live RAM/CPU & remote power actions"
       fi
     elif [ -f "/etc/sparrowx/app.env" ]; then
       ensure_env_key "PTERO_CLIENT_API_KEY" "${current_ptero_client_key}"
-      upsert_env_kv_file "/etc/sparrowx/app.env" "PTERO_CLIENT_API_KEY" "${current_ptero_client_key}" 2>/dev/null || true
+      PTERO_CLIENT_API_KEY="${current_ptero_client_key}"
+      export PTERO_CLIENT_API_KEY
     fi
 
     (cd "${ptero_dir}" && "${php_bin}" artisan config:clear >/dev/null 2>&1 || true)
@@ -1989,8 +1988,16 @@ if [ -z "${DOMAIN_GAME:-}" ] || [ "${DOMAIN_GAME}" = "game.${SPARROWX_DOMAIN}" ]
 fi
 PTERO_PORT="${PTERO_PORT:-8090}"
 POSTGRES_USER="${POSTGRES_USER:-sparrowx}"
+_APP_ENV_HAS_POSTGRES_PASSWORD="false"
+if grep -q '^POSTGRES_PASSWORD=' "/etc/sparrowx/app.env" 2>/dev/null; then
+  _APP_ENV_HAS_POSTGRES_PASSWORD="true"
+fi
 if [ -z "${POSTGRES_PASSWORD:-}" ] || [ "${#POSTGRES_PASSWORD}" -lt 12 ] || [ "${POSTGRES_PASSWORD}" = "sparrowx_ovh_secret_2026" ] || [ "${POSTGRES_PASSWORD}" = "SparrowxMasterSecretPass2026!" ]; then
-  POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  if [ "${_APP_ENV_HAS_POSTGRES_PASSWORD}" = "true" ]; then
+    log_info "Preserving operator-managed POSTGRES_PASSWORD from /etc/sparrowx/app.env; routine updates will not rotate it."
+  else
+    POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  fi
 fi
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
   _ESC_PG_PASS="${POSTGRES_PASSWORD//\'/\'\'}"
@@ -2000,9 +2007,6 @@ if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/n
       break
     fi
   done
-fi
-if [ -f "/etc/sparrowx/app.env" ] && grep -q '^POSTGRES_PASSWORD=' "/etc/sparrowx/app.env" 2>/dev/null; then
-  sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${POSTGRES_PASSWORD}|" "/etc/sparrowx/app.env" 2>/dev/null || true
 fi
 POSTGRES_DB="${POSTGRES_DB:-sparrowx_db}"
 if [ -z "${SPARROWX_JWT_SECRET:-}" ] || [ "${#SPARROWX_JWT_SECRET}" -lt 24 ] || [ "${SPARROWX_JWT_SECRET}" = "sparrowx_jwt_secret_key_32_characters_2026" ]; then
