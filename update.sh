@@ -121,6 +121,11 @@ C_WHITE="\033[1;37m"
 
 HEALED_COUNT=0
 declare -a HEAL_NOTES=()
+declare -a INSPECTOR_CHECKS=()
+declare -a INSPECTOR_FINDINGS=()
+
+inspector_check() { INSPECTOR_CHECKS+=("$1 | $2"); }
+inspector_finding() { INSPECTOR_FINDINGS+=("$1 | $2 | $3"); }
 
 log_info() { echo -e "  ${C_CYAN}[INFO]${C_RESET}     $*"; }
 log_ok()   { echo -e "  ${C_GREEN}[ OK ]${C_RESET}     $*"; }
@@ -1830,6 +1835,70 @@ load_env_file "${INSTALL_DIR}/.env"
 # always override any blank template keys in ${INSTALL_DIR}/.env
 load_env_file "/etc/sparrowx/app.env"
 load_env_file "/etc/sparrowx/cf.env"
+
+# Authenticate the Proxmox probe using the same strict TLS rules as the app.
+# Normal CA/hostname verification is mandatory unless an explicit certificate
+# fingerprint pin is configured. Never fall back to an insecure curl request.
+probe_proxmox_api() {
+  local probe_node="$1"
+  command -v node >/dev/null 2>&1 || { echo 000; return 0; }
+  PROBE_NODE="${probe_node}" node <<'NODE_PROBE'
+const https = require('https');
+const tls = require('tls');
+const crypto = require('crypto');
+let target;
+try {
+  target = new URL(process.env.PROXMOX_API_URL || process.env.PVE_URL || '');
+  if (target.protocol !== 'https:') throw new Error('https-required');
+} catch { process.stdout.write('000'); process.exit(0); }
+const tokenId = process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID || '';
+const tokenSecret = process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET || '';
+const pin = (process.env.PROXMOX_TLS_FINGERPRINT || process.env.PVE_TLS_FINGERPRINT || '').replace(/[^a-fA-F0-9]/g, '').toLowerCase();
+if (!tokenId || !tokenSecret) { process.stdout.write('000'); process.exit(0); }
+target.pathname = `${target.pathname.replace(/\/$/, '')}/api2/json/nodes/${encodeURIComponent(process.env.PROBE_NODE || 'spa')}/qemu`;
+target.search = '';
+let finished = false;
+const finish = (status) => { if (!finished) { finished = true; process.stdout.write(String(status)); } };
+let agent = false;
+if (pin) {
+  agent = new https.Agent({ keepAlive: false });
+  // Do not hand the socket to HTTPS (and therefore do not send the token)
+  // until the peer certificate fingerprint has been verified.
+  agent.createConnection = (options, callback) => {
+    let callbackCalled = false;
+    const socket = tls.connect({ ...options, servername: target.hostname, rejectUnauthorized: false });
+    socket.once('secureConnect', () => {
+      const cert = socket.getPeerCertificate(true);
+      const actual = (cert && cert.fingerprint256 || '').replace(/[^a-fA-F0-9]/g, '').toLowerCase();
+      const expected = Buffer.from(pin, 'hex');
+      const received = Buffer.from(actual, 'hex');
+      if (!actual || expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+        callbackCalled = true;
+        callback(new Error('TLS fingerprint mismatch'));
+        socket.destroy();
+        return;
+      }
+      callbackCalled = true;
+      callback(null, socket);
+    });
+    socket.once('error', (error) => {
+      if (!callbackCalled) { callbackCalled = true; callback(error); }
+    });
+    return socket;
+  };
+}
+const req = https.request(target, {
+  method: 'GET', timeout: 5000, agent,
+  headers: { Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`, Accept: 'application/json' },
+}, (res) => {
+  res.resume();
+  res.on('end', () => finish(res.statusCode || '000'));
+});
+req.on('timeout', () => req.destroy());
+req.on('error', () => finish('000'));
+req.end();
+NODE_PROBE
+}
 
 # Self-heal sparrowx-noc-alerts.service (uses explicit /usr/bin/python3 to prevent status=203/EXEC forever)
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ] && [ -d "/etc/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
@@ -3552,9 +3621,7 @@ _UPD_PVE_TSEC="${PROXMOX_TOKEN_SECRET:-${PVE_TOKEN_SECRET:-}}"
 _UPD_PVE_NODE="${PROXMOX_NODE:-${PVE_NODE:-spa}}"
 _UPD_PVE_HTTP="000"
 if [ -n "${_UPD_PVE_URL}" ] && [ -n "${_UPD_PVE_TID}" ] && [ -n "${_UPD_PVE_TSEC}" ]; then
-  _UPD_PVE_HTTP="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 \
-    -H "Authorization: PVEAPIToken=${_UPD_PVE_TID}=${_UPD_PVE_TSEC}" \
-    "${_UPD_PVE_URL%/}/api2/json/nodes/${_UPD_PVE_NODE}/qemu" 2>/dev/null || true)"
+  _UPD_PVE_HTTP="$(probe_proxmox_api "${_UPD_PVE_NODE}")"
   [ -z "${_UPD_PVE_HTTP}" ] && _UPD_PVE_HTTP="000"
 fi
 [ "${_UPD_PVE_HTTP}" != "200" ] && _FLOW_NEEDS_PVE_WIZARD="true"
@@ -3588,6 +3655,122 @@ elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ]; then
   log_warn "Non-interactive run: Proxmox API (HTTP ${_UPD_PVE_HTTP}), WireGuard (handshakes=${_UPD_WG_HS:-0}), or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) unconfigured. Run: sparrowx-fix --proxmox-wizard (or bash ${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh)"
 else
   log_ok "Full-Flow Verification Passed: Subdomains + Backend + Proxmox (${_UPD_PVE_NODE}) + OVH IP Pool (${_UPD_IP_POOL_FREE} free)"
+fi
+
+# ============================================================================
+# STRICT POST-UPDATE INSPECTOR + SECRET-FREE, DETAILED DISCORD AUDIT REPORT
+# ============================================================================
+inspector_check "PASS" "Updater completed under the deployment lock; revision $(git rev-parse --short HEAD 2>/dev/null || echo unknown)."
+for _check_script in update.sh public/update.sh ovh/update.sh; do
+  if [ -f "${INSTALL_DIR}/${_check_script}" ] && bash -n "${INSTALL_DIR}/${_check_script}" 2>/dev/null; then
+    inspector_check "PASS" "${_check_script}: Bash syntax valid."
+  else
+    inspector_finding "FAIL" "${_check_script}: missing file or Bash syntax error" "Repair the script and rerun update.sh; no syntax repair is guessed automatically."
+  fi
+done
+if git diff --check -- update.sh public/update.sh ovh/update.sh >/dev/null 2>&1; then
+  inspector_check "PASS" "Updater copies have no whitespace or patch-marker errors."
+else
+  inspector_finding "FAIL" "Updater copies contain whitespace or patch-marker errors" "Review git diff --check output on the server and correct the reported lines."
+fi
+if [ "${HEALTH_OK:-false}" = "true" ] && curl -fsS --max-time 5 "http://127.0.0.1:${APP_HOST_PORT:-3000}/api/v1/health" >/dev/null 2>&1; then
+  inspector_check "PASS" "App health endpoint returned success after update and recovery actions."
+else
+  inspector_finding "BLOCKER" "App health endpoint is still unavailable after updater recovery" "Inspect container/service logs, then run ./fix.sh --auto; report is diagnostic and does not claim recovery succeeded."
+fi
+if [ -z "${_UPD_PVE_URL}" ] || [ -z "${_UPD_PVE_TID}" ] || [ -z "${_UPD_PVE_TSEC}" ]; then
+  inspector_finding "CONFIG" "Proxmox API credentials are not fully configured" "Set the URL, token ID, and token secret in /etc/sparrowx/app.env; secret values are never included in this report."
+elif [ "${_UPD_PVE_HTTP}" = "200" ]; then
+  inspector_check "PASS" "Proxmox API authenticated successfully over verified or fingerprint-pinned TLS (node ${_UPD_PVE_NODE})."
+elif [ "${_UPD_PVE_HTTP}" = "401" ] || [ "${_UPD_PVE_HTTP}" = "403" ]; then
+  inspector_finding "BLOCKER" "Proxmox API returned HTTP ${_UPD_PVE_HTTP}; authentication or token permissions are invalid" "Check the token ID, matching secret, privilege separation, and VM.Audit permissions in /etc/sparrowx/app.env and Proxmox. The updater will not invent or rewrite credentials."
+else
+  inspector_finding "BLOCKER" "Proxmox API probe returned HTTP ${_UPD_PVE_HTTP}; node ${_UPD_PVE_NODE} remains unreachable" "Check network/firewall reachability, API URL, node name, and PROXMOX_TLS_FINGERPRINT if using a self-signed certificate. TLS verification remains enabled."
+fi
+if [ "${_FLOW_NEEDS_CORE_FIX}" = "true" ]; then
+  inspector_check "ACTION" "Existing fix.sh recovery path was invoked because the full-flow app/edge check failed."
+fi
+if [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ]; then
+  inspector_check "ACTION" "Proxmox/WireGuard/IP-pool setup was identified; interactive wizard was only launched for an interactive run."
+fi
+
+_INSPECTOR_REPORT="$(mktemp "${TMPDIR:-/tmp}/sparrowx-inspector.XXXXXX" 2>/dev/null || true)"
+if [ -n "${_INSPECTOR_REPORT}" ]; then
+  {
+    echo "SparrowX Update Inspector — Detailed Report"
+    echo "When: $(date -Is 2>/dev/null || date)"
+    echo "Host: $(hostname 2>/dev/null || echo unknown)"
+    echo "Install path: ${INSTALL_DIR}"
+    echo "Revision: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "Result: $([ "${#INSPECTOR_FINDINGS[@]}" -eq 0 ] && echo 'PASS' || echo 'ATTENTION REQUIRED')"
+    echo
+    echo "Checks and results:"
+    for _line in "${INSPECTOR_CHECKS[@]}"; do echo "- ${_line}"; done
+    echo
+    echo "Findings requiring attention:"
+    if [ "${#INSPECTOR_FINDINGS[@]}" -eq 0 ]; then echo "- None."; fi
+    for _line in "${INSPECTOR_FINDINGS[@]}"; do echo "- ${_line}"; done
+    echo
+    echo "Repair events recorded by update.sh (some events are attempts; final checks above show verified outcomes):"
+    if [ "${#HEAL_NOTES[@]}" -eq 0 ]; then echo "- No automatic repair events recorded."; fi
+    for _line in "${HEAL_NOTES[@]}"; do echo "- ${_line}"; done
+    echo
+    echo "Why/how/where: The Proxmox probe in update.sh now validates the server certificate and hostname by default, or checks the configured PROXMOX_TLS_FINGERPRINT pin for self-signed certificates. It never sends the API token over an unverified connection. HTTP 401/403 is reported as an operator configuration blocker because the updater cannot safely infer or replace credentials."
+    echo "Report contains no credential values."
+  } > "${_INSPECTOR_REPORT}"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "${_INSPECTOR_REPORT}" <<'PY_INSPECTOR_REDACT'
+import re, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as report_file:
+    report = report_file.read()
+report = re.sub(r"(?im)(authorization|(?:api[_ -]?)?token(?:[_ -]?secret)?|password|secret|webhook)\s*[:=]\s*\S+", r"\1=[REDACTED]", report)
+report = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", report)
+report = re.sub(r"https://(?:discord\.com|discordapp\.com)/api/webhooks/\d+/[A-Za-z0-9._-]+", "https://discord.com/api/webhooks/[REDACTED]", report)
+with open(path, "w", encoding="utf-8") as report_file:
+    report_file.write(report)
+PY_INSPECTOR_REDACT
+  fi
+  chmod 600 "${_INSPECTOR_REPORT}" 2>/dev/null || true
+  install -d -m 700 /var/log/sparrowx 2>/dev/null || true
+  if [ -d /var/log/sparrowx ] && cp "${_INSPECTOR_REPORT}" /var/log/sparrowx/update-inspector-latest.md 2>/dev/null; then
+    chmod 600 /var/log/sparrowx/update-inspector-latest.md 2>/dev/null || true
+    log_info "Detailed inspector report saved to /var/log/sparrowx/update-inspector-latest.md"
+  fi
+  if [ -n "${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}" ] && command -v python3 >/dev/null 2>&1; then
+    if SPARROWX_INSPECTOR_WEBHOOK="${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}" python3 - "${_INSPECTOR_REPORT}" <<'PY_INSPECTOR_DISCORD'
+import json, os, re, sys, urllib.parse, urllib.request
+path = sys.argv[1]
+url = os.environ.get("SPARROWX_INSPECTOR_WEBHOOK", "")
+parsed = urllib.parse.urlparse(url)
+if parsed.scheme != "https" or parsed.hostname not in {"discord.com", "www.discord.com", "discordapp.com", "www.discordapp.com"} or not re.fullmatch(r"/api/webhooks/\d+/[A-Za-z0-9._-]+/?", parsed.path):
+    raise SystemExit("invalid or unsupported Discord webhook URL")
+with open(path, encoding="utf-8") as report_file:
+    report = report_file.read()
+report = re.sub(r"(?im)(authorization|(?:api[_ -]?)?token(?:[_ -]?secret)?|password|secret|webhook)\s*[:=]\s*\S+", r"\1=[REDACTED]", report)
+report = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", report)
+chunks = [report[i:i+1700] for i in range(0, len(report), 1700)] or ["No inspector details."]
+for index, chunk in enumerate(chunks, 1):
+    payload = json.dumps({"content": f"SparrowX update inspector ({index}/{len(chunks)})\n```\n{chunk}\n```", "allowed_mentions": {"parse": []}}).encode()
+    request = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", "User-Agent": "SparrowX-Update-Inspector"}, method="POST")
+    try:
+        response_context = urllib.request.urlopen(request, timeout=12)
+    except Exception as error:
+        # Do not print urllib's exception: it may contain the secret webhook URL.
+        raise SystemExit(f"Discord delivery failed ({type(error).__name__})")
+    with response_context as response:
+        if response.status not in (200, 204):
+            raise SystemExit(f"Discord returned HTTP {response.status}")
+PY_INSPECTOR_DISCORD
+    then
+      log_ok "Detailed inspector report sent to the configured Discord security/business webhook."
+    else
+      log_warn "Inspector report could not be delivered to Discord; local report is retained and deployment continues."
+    fi
+  else
+    log_info "Discord report skipped: no configured webhook or Python 3; local report is retained when /var/log/sparrowx is writable."
+  fi
+  rm -f "${_INSPECTOR_REPORT}" 2>/dev/null || true
 fi
 
 if declare -F print_sparrowx_full_summary >/dev/null 2>&1; then

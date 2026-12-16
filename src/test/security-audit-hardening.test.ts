@@ -386,6 +386,26 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     }
   });
 
+  it("keeps the updater Proxmox probe TLS-verified and sends secret-free Discord inspector reports", () => {
+    const root = process.cwd();
+    const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+    const copies = ["update.sh", "public/update.sh", "ovh/update.sh"];
+    const canonical = read(copies[0]!);
+
+    for (const file of copies) expect(read(file)).toBe(canonical);
+    expect(canonical).toContain("rejectUnauthorized: false");
+    expect(canonical).toContain("Do not hand the socket to HTTPS (and therefore do not send the token)");
+    expect(canonical).toContain("callback(null, socket)");
+    expect(canonical).toContain("PROXMOX_TLS_FINGERPRINT");
+    expect(canonical).toContain('target.protocol !== \'https:\'');
+    expect(canonical).not.toMatch(/curl\s+-sk[^\n]*Authorization:\s*PVEAPIToken/);
+    expect(canonical).toContain("update-inspector-latest.md");
+    expect(canonical).toContain('"allowed_mentions": {"parse": []}');
+    expect(canonical).toContain("parsed.hostname not in {\"discord.com\"");
+    expect(canonical).toContain("Do not print urllib's exception");
+    expect(canonical).toContain("HTTP 401/403 is reported as an operator configuration blocker");
+  });
+
   it("includes standalone OVH & Proxmox PVE WireGuard internet-access scripts wired into fix.sh and update.sh", () => {
     const root = process.cwd();
     const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
