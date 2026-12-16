@@ -228,6 +228,40 @@ async function syncEntryToPg(entry: OvhTunnelIpEntry): Promise<void> {
   }
 }
 
+async function insertDiskEntryToPg(
+  pool: pg.Pool,
+  entry: OvhTunnelIpEntry,
+): Promise<void> {
+  await pool.query(
+    `
+    INSERT INTO public.infra_ip_pool (
+      id, public_ipv4, tunnel_private_ip, cidr_prefix, gateway, bridge, region,
+      status, assigned_server_id, assigned_vmid, assigned_owner_email, notes,
+      nat_bound, nat_bound_at, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+    ON CONFLICT DO NOTHING
+    `,
+    [
+      entry.id,
+      entry.publicIpv4,
+      entry.tunnelPrivateIp,
+      entry.cidrPrefix,
+      entry.gateway,
+      entry.bridge,
+      entry.region,
+      entry.status,
+      entry.assignedServerId ?? null,
+      entry.assignedVmid ?? null,
+      entry.assignedOwnerEmail ?? null,
+      entry.notes ?? null,
+      entry.natBound ?? false,
+      entry.natBoundAt ?? null,
+      entry.createdAt,
+      entry.updatedAt,
+    ],
+  );
+}
+
 /**
  * Parses bulk IP pair lines such as:
  *   51.79.10.11=10.10.10.11
@@ -338,12 +372,19 @@ export async function listOvhTunnelIps(): Promise<OvhTunnelIpEntry[]> {
         writeDiskPool(rows);
         return rows;
       }
-      // If Postgres is empty but disk has entries, migrate them up
+      // If Postgres is empty but disk has entries, migrate them with
+      // conflict-safe inserts so a stale cache cannot overwrite a concurrent
+      // assignment made by another app instance.
       const disk = readDiskPool();
       for (const entry of disk) {
-        await syncEntryToPg(entry);
+        await insertDiskEntryToPg(pool, entry);
       }
-      return disk;
+      const migrated = await pool.query(
+        `SELECT * FROM public.infra_ip_pool ORDER BY status ASC, created_at ASC`,
+      );
+      const migratedRows = migrated.rows.map((r) => mapPgRow(r as Record<string, unknown>));
+      if (migratedRows.length > 0) writeDiskPool(migratedRows);
+      return migratedRows;
     } catch {
       return readDiskPool();
     }
@@ -480,10 +521,16 @@ export async function allocateOvhTunnelIp(input: {
   const cleanOwner = input.ownerEmail?.trim().toLowerCase() || undefined;
   const targetRegion = input.region?.trim().toLowerCase() || "";
 
-  // Atomic Postgres row-lock allocation when PostgreSQL is active
+  // PostgreSQL is the authoritative, shared allocator whenever configured.
+  // Never fall back to a potentially stale per-host JSON cache after a DB
+  // error: two app instances could otherwise allocate the same public IP.
   const pool = getPgPool();
-  if (pool && (await ensurePgTable(pool))) {
+  if (pool) {
+    if (!(await ensurePgTable(pool))) return null;
     try {
+      // If PostgreSQL was just enabled and is empty, migrate the local pool
+      // cache first. listOvhTunnelIps uses conflict-safe inserts for this case.
+      await listOvhTunnelIps();
       const res = await pool.query(
         `
         WITH candidate AS (
@@ -511,13 +558,10 @@ export async function allocateOvhTunnelIp(input: {
         writeDiskPool(all);
         return allocated;
       }
-      // If Postgres table exists and has rows but none free, return null immediately
-      const countRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public.infra_ip_pool`);
-      if (Number(countRes.rows[0]?.cnt || 0) > 0) {
-        return null;
-      }
+      return null;
     } catch {
-      // Fall through to disk pool allocation
+      // Fail closed. A database outage must not enable stale-cache allocation.
+      return null;
     }
   }
 
