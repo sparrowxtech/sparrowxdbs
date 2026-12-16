@@ -42,6 +42,8 @@ export interface ProvisioningLogEntry {
 
 export interface ManagedInfraServer {
   id: string;
+  subscriptionStatus?: "active" | "terminated" | undefined;
+  terminatedAt?: string | undefined;
   ownerEmail?: string | undefined;
   vmid: number;
   node: string;
@@ -805,6 +807,11 @@ export async function listManagedInfraServers(): Promise<{
         liveVmids.add(vmid);
         const mappedIp = ipByVmid.get(vmid);
         const existingByVmid = Array.from(serverStore.values()).find((s) => s.vmid === vmid);
+        if (existingByVmid?.subscriptionStatus === "terminated") {
+          // Keep terminated service records as durable tombstones so discovery cannot
+          // make a canceled subscription active again if the VM reappears briefly.
+          continue;
+        }
         const id = existingByVmid?.id || pveId;
         const existing = existingByVmid || serverStore.get(id);
 
@@ -969,7 +976,11 @@ export async function listManagedInfraServers(): Promise<{
       }
 
       for (const [key, srv] of serverStore.entries()) {
-        if (key.startsWith(`pve-${proxmox.node}-`) && !liveVmids.has(srv.vmid)) {
+        if (
+          key.startsWith(`pve-${proxmox.node}-`) &&
+          !liveVmids.has(srv.vmid) &&
+          srv.subscriptionStatus !== "terminated"
+        ) {
           serverStore.delete(key);
         }
       }
@@ -994,11 +1005,13 @@ export async function listManagedInfraServers(): Promise<{
     }
   }
 
-  const servers = Array.from(serverStore.values()).map((s) =>
+  const servers = Array.from(serverStore.values())
+    .filter((s) => s.subscriptionStatus !== "terminated")
+    .map((s) =>
     proxmox.configured && !proxmoxLiveOk && s.proxmoxBacked
       ? { ...s, telemetryLive: false }
       : s,
-  );
+    );
 
   return {
     proxmox: enrichedProxmox,
@@ -1761,7 +1774,8 @@ export async function executeServerAction(
       | "set-rdns"
       | "toggle-wireguard"
       | "reset-password"
-      | "dismiss-initial-password";
+      | "dismiss-initial-password"
+      | "terminate";
     os?: string;
     snapshotName?: string;
     snapshotId?: string;
@@ -1783,6 +1797,9 @@ export async function executeServerAction(
   if (!server) {
     return { ok: false, statusCode: 404, message: "Server instance not found." };
   }
+  if (server.subscriptionStatus === "terminated") {
+    return { ok: false, statusCode: 410, message: "This infrastructure subscription has already been terminated." };
+  }
   if (actor && !actor.isAdmin) {
     const actorEmail = (actor.email || "").trim().toLowerCase();
     const ownerEmail = (server.ownerEmail || "").trim().toLowerCase();
@@ -1798,6 +1815,94 @@ export async function executeServerAction(
   const node = encodeURIComponent(server.node);
   const vmid = encodeURIComponent(String(server.vmid));
   let proxmoxTask: string | undefined;
+
+  if (input.action === "terminate") {
+    if (!getProxmoxConfigStatus().configured) {
+      return {
+        ok: false,
+        statusCode: 503,
+        message: "Server deletion is unavailable until the live compute connection is configured.",
+      };
+    }
+
+    const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`);
+    if (!statusRes.ok || !statusRes.data || typeof statusRes.data !== "object") {
+      return {
+        ok: false,
+        statusCode: 502,
+        message: statusRes.error || "Could not verify the live server state. Nothing was deleted.",
+      };
+    }
+    const liveStatus = String((statusRes.data as { status?: unknown }).status || "");
+    if (liveStatus === "running") {
+      const stopRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/stop`);
+      if (!stopRes.ok) {
+        return {
+          ok: false,
+          statusCode: 502,
+          message: stopRes.error || "Could not stop the server. Nothing was deleted.",
+        };
+      }
+      if (typeof stopRes.data === "string" && stopRes.data.startsWith("UPID:")) {
+        const stopped = await waitForProxmoxTask(server.node, stopRes.data, 90_000);
+        if (!stopped.ok) {
+          return {
+            ok: false,
+            statusCode: 502,
+            message: stopped.error || "Server shutdown did not finish. Nothing was deleted.",
+          };
+        }
+      }
+    } else if (liveStatus !== "stopped") {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: `Server is in '${liveStatus || "unknown"}' state and cannot be safely terminated right now.`,
+      };
+    }
+
+    const deleteRes = await callProxmoxApi(
+      "DELETE",
+      `/nodes/${node}/qemu/${vmid}?purge=1&destroy-unreferenced-disks=1`,
+    );
+    if (!deleteRes.ok) {
+      return {
+        ok: false,
+        statusCode: 502,
+        message: deleteRes.error || "Compute platform rejected the server deletion.",
+      };
+    }
+    if (typeof deleteRes.data === "string" && deleteRes.data.startsWith("UPID:")) {
+      const deleted = await waitForProxmoxTask(server.node, deleteRes.data, 90_000);
+      if (!deleted.ok) {
+        return {
+          ok: false,
+          statusCode: 502,
+          message: deleted.error || "Server deletion did not finish successfully.",
+        };
+      }
+      proxmoxTask = deleteRes.data;
+    }
+
+    await releaseOvhTunnelIp(server.id).catch((err) => {
+      console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
+    });
+    server.subscriptionStatus = "terminated";
+    server.terminatedAt = new Date().toISOString();
+    server.status = "stopped";
+    server.uptimeSeconds = 0;
+    server.sshKeys = [];
+    delete server.sshPublicKey;
+    delete server.initialRootPassword;
+    delete server.initialPasswordGeneratedAt;
+    serverStore.set(server.id, server);
+    persistServerStoreToDisk();
+    return {
+      ok: true,
+      message: `Subscription terminated and server ${server.name} permanently deleted.`,
+      ...(proxmoxTask ? { proxmoxTask } : {}),
+    };
+  }
 
   if (["start", "stop", "shutdown", "reboot"].includes(input.action)) {
     const isUnprovisioned =

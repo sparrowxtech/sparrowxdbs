@@ -292,7 +292,8 @@ export function SparrowxInfraDashboard() {
       | "set-rdns"
       | "toggle-wireguard"
       | "reset-password"
-      | "dismiss-initial-password",
+      | "dismiss-initial-password"
+      | "terminate",
     extra?: Record<string, string>,
   ) => {
     if (!activeServer) return;
@@ -313,7 +314,17 @@ export function SparrowxInfraDashboard() {
         server?: ManagedInfraServer;
         generatedPassword?: string;
       };
-      if (json.ok && json.server) {
+      if (json.ok && action === "terminate") {
+        const removedId = activeServer.id;
+        setServers((prev) => prev.filter((s) => s.id !== removedId));
+        setSelectedId((prev) =>
+          prev === removedId
+            ? (servers.find((s) => s.id !== removedId)?.id ?? "")
+            : prev,
+        );
+        setConsoleConnected(false);
+        notify("ok", json.message || "Subscription terminated and server deleted.");
+      } else if (json.ok && json.server) {
         setServers((prev) =>
           prev.map((s) => (s.id === json.server!.id ? json.server! : s)),
         );
@@ -854,6 +865,21 @@ export function SparrowxInfraDashboard() {
                     >
                       <Terminal className="size-3.5" aria-hidden="true" />
                       <span>Browser SSH</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          `Terminate the subscription and permanently delete ${activeServer.name}? This destroys the server and its data. This cannot be undone.`,
+                        );
+                        if (confirmed) void runAction("terminate");
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/50 hover:bg-rose-900/70 px-3.5 text-xs font-semibold text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                      <span>Terminate subscription &amp; delete server</span>
                     </button>
                   </div>
                 </div>
