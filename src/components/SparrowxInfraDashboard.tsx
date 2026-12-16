@@ -142,6 +142,7 @@ export function SparrowxInfraDashboard() {
   const [ownedCount, setOwnedCount] = useState<number>(0);
   const [fleetCount, setFleetCount] = useState<number>(0);
   const isAdmin = viewerRole === "admin" || ssoUser?.role === "admin";
+  const proxmoxAuthFailed = Boolean(proxmox?.lastError?.includes("HTTP 401"));
   const visibleSidebarItems = useMemo(
     () => SIDEBAR_ITEMS.filter((item) => !item.adminOnly || isAdmin),
     [isAdmin],
@@ -515,19 +516,27 @@ export function SparrowxInfraDashboard() {
                 className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                   proxmox.nodeOnline
                     ? "border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 hover:bg-emerald-500/15"
-                    : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                    : proxmoxAuthFailed
+                      ? "border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                      : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
                 }`}
               >
                 <span
                   className={`size-1.5 rounded-full ${
-                    proxmox.nodeOnline ? "bg-emerald-400" : "bg-amber-400"
+                    proxmox.nodeOnline
+                      ? "bg-emerald-400"
+                      : proxmoxAuthFailed
+                        ? "bg-rose-400"
+                        : "bg-amber-400"
                   }`}
                   aria-hidden="true"
                 />
                 <span>
                   {proxmox.nodeOnline
                     ? `Admin Node Live (${proxmox.node})`
-                    : `Admin Node Unreachable (${proxmox.node})`}
+                    : proxmoxAuthFailed
+                      ? `Proxmox Token Rejected (${proxmox.node})`
+                      : `Admin Node Unreachable (${proxmox.node})`}
                 </span>
               </button>
             )}
@@ -696,8 +705,17 @@ export function SparrowxInfraDashboard() {
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-2 pl-4 text-[11px] tabular-nums">
                         <span className="text-zinc-400 truncate">{srv.region}</span>
-                        <span className={srvHasIp ? "font-mono text-zinc-300" : "font-mono text-amber-300"}>
+                        <span
+                          className={
+                            srv.ipConflict
+                              ? "font-mono text-rose-300"
+                              : srvHasIp
+                                ? "font-mono text-zinc-300"
+                                : "font-mono text-amber-300"
+                          }
+                        >
                           {srvHasIp ? srv.ipv4 : "Pending IP"}
+                          {srv.ipConflict ? " · IP conflict" : ""}
                         </span>
                       </div>
                     </button>
@@ -812,8 +830,13 @@ export function SparrowxInfraDashboard() {
                     {!isEffectivelyRunning ? (
                       <button
                         type="button"
-                        disabled={Boolean(actionBusy)}
+                        disabled={Boolean(actionBusy) || activeServer.ipConflict === true}
                         onClick={() => runAction("start")}
+                        title={
+                          activeServer.ipConflict
+                            ? "Resolve the duplicate public IP in Infra Setup before starting this server."
+                            : undefined
+                        }
                         className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Play className="size-3.5" aria-hidden="true" />
@@ -918,6 +941,15 @@ export function SparrowxInfraDashboard() {
                   </div>
                 </dl>
               </div>
+              )}
+
+              {activeServer?.ipConflict && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-500/35 bg-rose-950/35 px-4 py-3 text-sm text-rose-100"
+                >
+                  <strong>Duplicate public IP detected:</strong> {activeServer.ipv4} is listed on more than one active server. Starting this server is blocked, and the address will not be released if another active server still uses it. Reconcile the assignments in Infra Setup before reusing this IP.
+                </div>
               )}
 
               {/* SECTION: ULTRA-SMART DIAGNOSTICS & AUTO-FIX (VPS / VDS / RDP) */}
@@ -2180,6 +2212,8 @@ export function SparrowxInfraDashboard() {
                           className={
                             proxmox?.nodeOnline
                               ? "text-emerald-300"
+                              : proxmoxAuthFailed
+                                ? "text-rose-300"
                               : proxmox?.configured
                                 ? "text-amber-300"
                                 : "text-zinc-400"
@@ -2188,7 +2222,9 @@ export function SparrowxInfraDashboard() {
                           {proxmox?.nodeOnline
                             ? "Live & Online"
                             : proxmox?.configured
-                              ? "Configured (Unreachable)"
+                              ? proxmoxAuthFailed
+                                ? "Token Rejected (HTTP 401)"
+                                : "Configured (Unreachable)"
                               : "Not Configured"}
                         </span>
                       </div>

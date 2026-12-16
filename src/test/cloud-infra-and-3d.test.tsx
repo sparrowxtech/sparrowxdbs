@@ -12,6 +12,7 @@ import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import {
   clearInfraServerStoreForTests,
   executeServerAction,
+  findInfraPublicIpConflicts,
   listManagedInfraServers,
   provisionServerFromPaidOrder,
 } from "@/lib/server/proxmox.server";
@@ -22,6 +23,18 @@ import {
 } from "@/lib/server/upi-payments.server";
 
 describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Processors", () => {
+  it("detects duplicate public IP assignments only among active servers", () => {
+    expect(
+      findInfraPublicIpConflicts([
+        { ipv4: "51.79.190.179", subscriptionStatus: "active" },
+        { ipv4: "51.79.190.179", subscriptionStatus: "active" },
+        { ipv4: "51.79.190.180", subscriptionStatus: "active" },
+        { ipv4: "51.79.190.179", subscriptionStatus: "terminated" },
+        { ipv4: "Unassigned", subscriptionStatus: "active" },
+      ]),
+    ).toEqual(new Set(["51.79.190.179"]));
+  });
+
   it("routes infra.sparrowx.net and metal.sparrowx.net to /infra", () => {
     expect(matchProductSubdomain("infra.sparrowx.net")).toEqual({
       product: "infra",

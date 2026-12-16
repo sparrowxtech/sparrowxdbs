@@ -44,6 +44,7 @@ export interface ManagedInfraServer {
   id: string;
   subscriptionStatus?: "active" | "terminated" | undefined;
   terminatedAt?: string | undefined;
+  ipConflict?: boolean | undefined;
   ownerEmail?: string | undefined;
   vmid: number;
   node: string;
@@ -374,7 +375,7 @@ async function callProxmoxApi(
         json = {};
       }
       if (!res.ok) {
-        return { ok: false, error: json.message || `Proxmox API HTTP ${res.status}` };
+        return { ok: false, error: formatProxmoxApiError(res.status, json.message) };
       }
       return { ok: true, data: json.data };
     }
@@ -386,7 +387,7 @@ async function callProxmoxApi(
     });
     const json = (await res.json().catch(() => ({}))) as { data?: unknown; message?: string };
     if (!res.ok) {
-      return { ok: false, error: json.message || `Proxmox API HTTP ${res.status}` };
+      return { ok: false, error: formatProxmoxApiError(res.status, json.message) };
     }
     return { ok: true, data: json.data };
   } catch (err) {
@@ -395,6 +396,16 @@ async function callProxmoxApi(
       error: err instanceof Error ? err.message : "Unable to reach Proxmox VE API",
     };
   }
+}
+
+function formatProxmoxApiError(status: number, message?: string): string {
+  if (status === 401) {
+    return "Proxmox API HTTP 401 — token authentication failed. Verify PROXMOX_TOKEN_ID and the matching PROXMOX_TOKEN_SECRET; the token must be enabled.";
+  }
+  if (status === 403) {
+    return "Proxmox API HTTP 403 — the API token is valid but lacks permission for this operation.";
+  }
+  return message || `Proxmox API HTTP ${status}`;
 }
 
 export async function probeProxmoxClusterHealth(): Promise<{
@@ -1005,13 +1016,18 @@ export async function listManagedInfraServers(): Promise<{
     }
   }
 
-  const servers = Array.from(serverStore.values())
-    .filter((s) => s.subscriptionStatus !== "terminated")
-    .map((s) =>
-    proxmox.configured && !proxmoxLiveOk && s.proxmoxBacked
-      ? { ...s, telemetryLive: false }
-      : s,
-    );
+  const activeServers = Array.from(serverStore.values()).filter(
+    (s) => s.subscriptionStatus !== "terminated",
+  );
+  const conflictingIps = findInfraPublicIpConflicts(activeServers);
+  const servers = activeServers.map((server) => {
+    const visibleServer =
+      proxmox.configured && !proxmoxLiveOk && server.proxmoxBacked
+        ? { ...server, telemetryLive: false }
+        : server;
+    const ipConflict = conflictingIps.has(server.ipv4.trim());
+    return { ...visibleServer, ipConflict };
+  });
 
   return {
     proxmox: enrichedProxmox,
@@ -1524,6 +1540,18 @@ function hasRealIpv4(ip: string | undefined): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test((ip || "").trim());
 }
 
+export function findInfraPublicIpConflicts(
+  servers: Array<Pick<ManagedInfraServer, "ipv4" | "subscriptionStatus">>,
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const server of servers) {
+    if (server.subscriptionStatus === "terminated" || !hasRealIpv4(server.ipv4)) continue;
+    const ip = server.ipv4.trim();
+    counts.set(ip, (counts.get(ip) ?? 0) + 1);
+  }
+  return new Set(Array.from(counts).filter(([, count]) => count > 1).map(([ip]) => ip));
+}
+
 /**
  * Automatically resumes any VPS orders waiting in `awaiting_ip` state
  * as soon as free SparrowX Cloud Public IPv4 <-> Tunnel IP pairs become available.
@@ -1884,9 +1912,19 @@ export async function executeServerAction(
       proxmoxTask = deleteRes.data;
     }
 
-    await releaseOvhTunnelIp(server.id).catch((err) => {
-      console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
-    });
+    const sharedPublicIp =
+      hasRealIpv4(server.ipv4) &&
+      Array.from(serverStore.values()).some(
+        (other) =>
+          other.id !== server.id &&
+          other.subscriptionStatus !== "terminated" &&
+          other.ipv4.trim() === server.ipv4.trim(),
+      );
+    if (!sharedPublicIp) {
+      await releaseOvhTunnelIp(server.id).catch((err) => {
+        console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
+      });
+    }
     server.subscriptionStatus = "terminated";
     server.terminatedAt = new Date().toISOString();
     server.status = "stopped";
@@ -1899,12 +1937,31 @@ export async function executeServerAction(
     persistServerStoreToDisk();
     return {
       ok: true,
-      message: `Subscription terminated and server ${server.name} permanently deleted.`,
+      message: sharedPublicIp
+        ? `Subscription terminated and ${server.name} permanently deleted. Shared IP ${server.ipv4} remains reserved because another active server still uses it; reconcile the IP Pool before reassigning it.`
+        : `Subscription terminated and server ${server.name} permanently deleted.`,
       ...(proxmoxTask ? { proxmoxTask } : {}),
     };
   }
 
   if (["start", "stop", "shutdown", "reboot"].includes(input.action)) {
+    if (
+      input.action === "start" &&
+      hasRealIpv4(server.ipv4) &&
+      Array.from(serverStore.values()).some(
+        (other) =>
+          other.id !== server.id &&
+          other.subscriptionStatus !== "terminated" &&
+          other.ipv4.trim() === server.ipv4.trim(),
+      )
+    ) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: `Cannot start this server: ${server.ipv4} is also assigned to another active server. Resolve the IP conflict in Infra Setup first.`,
+      };
+    }
+
     const isUnprovisioned =
       server.provisioningState === "awaiting_ip" ||
       server.provisioningState === "cloning" ||
