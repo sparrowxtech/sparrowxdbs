@@ -277,7 +277,16 @@ export async function verifyProxmoxCredentials(input: {
       fingerprint,
       false,
     );
-    if (result.error) return { ok: false as const, error: result.error };
+    if (result.error) {
+      if (/unable to verify the first certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|self[- ]signed certificate/i.test(result.error)) {
+        return {
+          ok: false as const,
+          error:
+            "Proxmox TLS certificate is not trusted by the app host. On the Proxmox node, run: openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256. Verify that fingerprint from the trusted Proxmox console, paste it into the TLS fingerprint field, then test again.",
+        };
+      }
+      return { ok: false as const, error: result.error };
+    }
     let body: { data?: unknown; message?: string } = {};
     try {
       body = JSON.parse(result.rawBody) as typeof body;

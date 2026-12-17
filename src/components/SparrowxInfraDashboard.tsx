@@ -2240,14 +2240,14 @@ export function SparrowxInfraDashboard() {
                       <input aria-label="Proxmox node" value={pveVerifyFields.node} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, node: e.target.value })); setPveVerifyResult(null); }} placeholder="Node name (for example spa)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
                       <input aria-label="Proxmox token ID" value={pveVerifyFields.tokenId} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenId: e.target.value })); setPveVerifyResult(null); }} placeholder="user@realm!complete-token-name" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500" />
                       <input aria-label="Proxmox token secret" type="password" autoComplete="new-password" value={pveVerifyFields.tokenSecret} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenSecret: e.target.value })); setPveVerifyResult(null); }} placeholder="Proxmox token secret" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
-                      <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="Optional TLS certificate fingerprint" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
+                      <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="SHA-256 TLS fingerprint (required for self-signed Proxmox certificates)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <button type="button" onClick={() => void verifyProxmoxSetup()} disabled={pveVerifyBusy} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50">
                         {pveVerifyBusy ? "Testing token…" : "Test token & node"}
                       </button>
                       {pveVerifyResult && (
-                        <span role="status" className={`text-xs ${pveVerifyResult.ok ? "text-emerald-300" : "text-rose-300"}`}>
+                        <span role="status" className={`text-xs flex-1 basis-full break-words ${pveVerifyResult.ok ? "text-emerald-300" : "text-rose-300"}`}>
                           {pveVerifyResult.ok ? "Verified: node is online and VM list access works. Continue to Step 2." : pveVerifyResult.error}
                         </span>
                       )}
