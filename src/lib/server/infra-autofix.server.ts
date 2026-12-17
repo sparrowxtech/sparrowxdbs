@@ -185,7 +185,7 @@ export function analyzeInfraDiagnosticSnapshot(
       severity: "warning",
       title: "SparrowX Infra Compute API Not Configured",
       detail:
-        "Configure PROXMOX_API_URL, PROXMOX_TOKEN_ID, and PROXMOX_TOKEN_SECRET in /opt/sparrowxdbs/.env to run live VPS/VDS/RDP hardware diagnostics and automated repairs.",
+        "Configure PROXMOX_API_URL, PROXMOX_TOKEN_ID, and PROXMOX_TOKEN_SECRET in /etc/sparrowx/app.env (production) or .env.local (local development) to run live VPS/VDS/RDP hardware diagnostics and automated repairs.",
       autoFixable: false,
     });
   }

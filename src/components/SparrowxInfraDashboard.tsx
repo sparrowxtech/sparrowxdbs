@@ -1318,16 +1318,31 @@ export function SparrowxInfraDashboard() {
                     activeServer.initialRootPassword &&
                     (!activeServer.provisioningState ||
                       activeServer.provisioningState === "ready") && (
-                      <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-4 sm:p-5 space-y-4">
+                      <div
+                        className={`rounded-2xl border p-4 sm:p-5 space-y-4 ${
+                          isNodeOffline
+                            ? "border-amber-500/35 bg-amber-500/[0.06]"
+                            : "border-emerald-500/35 bg-emerald-500/[0.06]"
+                        }`}
+                      >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-start gap-2.5">
-                            <KeyRound className="size-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                            <KeyRound
+                              className={`size-4 shrink-0 mt-0.5 ${
+                                isNodeOffline ? "text-amber-400" : "text-emerald-400"
+                              }`}
+                              aria-hidden="true"
+                            />
                             <div>
                               <h2 className="text-sm font-bold text-white">
-                                Server Ready — First-Login SSH &amp; Root Credentials
+                                {isNodeOffline
+                                  ? "Saved SSH Credentials — Node Unreachable"
+                                  : "Server Ready — First-Login SSH & Root Credentials"}
                               </h2>
                               <p className="text-xs text-zinc-300 mt-0.5">
-                                Auto-configured on first boot. Save this password or clear it from your dashboard after your first SSH login.
+                                {isNodeOffline
+                                  ? "These credentials were saved during provisioning. The compute node is currently unreachable, so SSH access may not work until the node connection is restored."
+                                  : "Auto-configured on first boot. Save this password or clear it from your dashboard after your first SSH login."}
                               </p>
                             </div>
                           </div>
@@ -2270,7 +2285,7 @@ export function SparrowxInfraDashboard() {
 
                   <div>
                     <p className="text-xs text-zinc-400">
-                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning, SparrowX Cloud IP assignment, and automated SparrowX Pay verification.
+                      Add these keys to <code className="text-zinc-200">/etc/sparrowx/app.env</code> (production) or <code className="text-zinc-200">.env.local</code> (local dev) to activate live SparrowX Infra provisioning, SparrowX Cloud IP assignment, and automated SparrowX Pay verification. Use the complete token ID shown by Proxmox, including the token name after <code className="text-zinc-200">!</code>. This page only checks the running server configuration; it does not save environment values. Restart the app after changing production settings, then run the connection test.
                     </p>
                   </div>
 
@@ -2278,7 +2293,7 @@ export function SparrowxInfraDashboard() {
 {`# SparrowX Infra Compute Node Credentials
 PROXMOX_API_URL="https://<your-pve-host>:8006"
 PROXMOX_NODE="spa"
-PROXMOX_TOKEN_ID="dashboard@pve!webapp"
+PROXMOX_TOKEN_ID="dashboard@pve!<exact-token-name>"
 PROXMOX_TOKEN_SECRET="your-compute-api-token-secret"
 PROXMOX_TLS_FINGERPRINT="your-pve-node-sha256-cert-fingerprint"
 PROXMOX_BRIDGE="vmbr1"
