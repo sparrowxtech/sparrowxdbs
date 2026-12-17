@@ -23,6 +23,7 @@ import {
   resetPteroDiscoveryCacheForTests,
   resolveDefaultEggForServiceLive,
   resolveDeployLocationIds,
+  writeServerFile,
 } from "@/lib/server/ptero.server";
 
 describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inline errors", () => {
@@ -31,6 +32,7 @@ describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inli
     "PTERO_URL",
     "PTERO_INTERNAL_URL",
     "PTERO_APPLICATION_API_KEY",
+    "PTERO_CLIENT_API_KEY",
     "PTERO_EGG_FIVEM",
     "PTERO_EGG_SAMP",
     "PTERO_EGG_MINECRAFT",
@@ -133,6 +135,27 @@ describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inli
       }),
     );
     expect(formatPteroError(err)).toContain("Pterodactyl Panel [422]: The environment.FIVEM_LICENSE field is required.");
+  });
+
+  it("keeps panel HTTP 500 HTML bodies out of user-facing errors", () => {
+    const err = new PteroError(500, "<html>database password leaked in upstream stack trace</html>");
+    expect(err.message).not.toContain("database password");
+    expect(formatPteroError(err)).toContain("temporarily failing (HTTP 500)");
+    expect(formatPteroError(err)).not.toContain("database password");
+  });
+
+  it("does not retry a possibly completed file write through the public panel after an internal 502", async () => {
+    process.env.PTERO_URL = "https://game.panel.sparrowx.net";
+    process.env.PTERO_INTERNAL_URL = "http://sparrowx-nginx";
+    process.env.PTERO_CLIENT_API_KEY = "ptlc_test_key_123456";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("upstream unavailable", { status: 502 }),
+    );
+
+    await expect(writeServerFile("server1", "/server.cfg", "sv_hostname test"))
+      .rejects.toBeInstanceOf(PteroError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("sparrowx-nginx");
   });
 
   it("shows a visible inline role=alert error banner inside the top-layer ServerDeployWizard dialog when deployPlan fails", async () => {

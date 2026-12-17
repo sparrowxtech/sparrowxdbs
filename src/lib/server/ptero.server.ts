@@ -5,6 +5,9 @@ import type { EggDetailsView, EggVariableView, ServerConfigView, ServerStatus } 
 
 export function formatPteroError(err: unknown): string {
   if (err instanceof PteroError) {
+    if (err.status >= 500) {
+      return `Pterodactyl Panel is temporarily failing (HTTP ${err.status}). Check panel, database, queue, and Wings health.`;
+    }
     try {
       const parsed = JSON.parse(err.body) as {
         errors?: Array<{ code?: string; detail?: string; meta?: { source_field?: string } }>;
@@ -19,7 +22,8 @@ export function formatPteroError(err: unknown): string {
             }
             return detail || item.code || "";
           })
-          .filter(Boolean);
+          .filter(Boolean)
+          .map((detail) => detail.replace(/[\r\n\t]+/g, " ").slice(0, 240));
         if (details.length > 0) {
           return `Pterodactyl Panel [${err.status}]: ${details.join(" · ")}`;
         }
@@ -27,14 +31,18 @@ export function formatPteroError(err: unknown): string {
     } catch {
       // non-JSON body
     }
-    return `Pterodactyl Panel error [${err.status}]`;
+    return `Pterodactyl Panel request failed [HTTP ${err.status}].`;
   }
-  return err instanceof Error ? err.message : "Game panel request failed";
+  if (err instanceof Error && /timeout|timed out|abort/i.test(err.name + err.message)) {
+    return "Pterodactyl Panel request timed out. Check panel and node health.";
+  }
+  return "Unable to complete the Pterodactyl Panel request.";
 }
 
 export class PteroError extends Error {
   constructor(public status: number, public body: string) {
-    super(`Game panel request failed [${status}]: ${body}`);
+    super(`Pterodactyl Panel request failed [HTTP ${status}].`);
+    this.body = status >= 500 ? "" : body.slice(0, 8192);
     this.name = "PteroError";
   }
 }
@@ -63,6 +71,8 @@ async function fetchPteroEndpoint(
 
   // Prefer direct internal bridge when configured (avoids OVH Docker hairpin NAT issues)
   if (internalBase) {
+    const method = (init.method || "GET").toUpperCase();
+    const canSafelyFallback = method === "GET" || method === "HEAD";
     try {
       const res = await fetch(`${internalBase}${apiPrefix}${path}`, {
         ...init,
@@ -74,10 +84,11 @@ async function fetchPteroEndpoint(
         },
         signal: AbortSignal.timeout(8000),
       });
-      if (res.status !== 502 && res.status !== 503 && res.status !== 504) {
+      if (!canSafelyFallback || ![500, 502, 503, 504].includes(res.status)) {
         return res;
       }
-    } catch {
+    } catch (err) {
+      if (!canSafelyFallback) throw err;
       // Fall back to public HTTPS panel URL
     }
   }
@@ -97,7 +108,12 @@ async function app<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     throw new PteroError(res.status, text);
   }
-  return (text ? JSON.parse(text) : null) as T;
+  if (!text) return null as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new PteroError(502, "Panel returned an invalid JSON response.");
+  }
 }
 
 type PUser = {
@@ -556,38 +572,80 @@ async function resources(identifier: string): Promise<{ state: string; mem: numb
   }
 }
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 export async function listUserServers(userId: number): Promise<LiveServer[]> {
   const u = await app<{ attributes: { relationships: { servers: { data: PServer[] } } } }>(`/users/${userId}?include=servers`);
-  const servers = u.attributes.relationships.servers.data;
-  return Promise.all(
-    servers.map(async (s) => {
-      const full = await app<PServer>(`/servers/${s.attributes.id}?include=allocations,egg`).catch(() => s);
-      const a = full.attributes;
-      const alloc = a.relationships?.allocations?.data.find((x) => x.attributes.assigned)?.attributes;
-      const live = await resources(a.identifier);
-      let status: ServerStatus = "ONLINE";
-      if (a.suspended || a.status === "suspended") status = "SUSPENDED";
-      else if (a.status === "installing" || a.status === "install_failed") status = "INSTALLING";
-      else if (live) status = live.state === "running" ? "ONLINE" : "OFFLINE";
+  const servers = u?.attributes?.relationships?.servers?.data;
+  if (!Array.isArray(servers)) {
+    throw new PteroError(502, "Panel user response was missing its server list.");
+  }
+  return mapWithConcurrency(servers, 4, async (s) => {
+    const fallback = s.attributes;
+    if (!fallback || !Number.isInteger(fallback.id)) {
+      throw new PteroError(502, "Panel returned an invalid server record.");
+    }
+    const full = await app<PServer>(`/servers/${fallback.id}?include=allocations,egg`).catch(() => s);
+    const a = full.attributes;
+    if (!a || !a.limits) {
       return {
-        id: a.id,
-        identifier: a.identifier,
-        name: a.name,
-        description: a.description ?? null,
-        nestId: a.nest ?? a.relationships?.egg?.attributes.nest ?? null,
-        eggId: a.egg ?? a.relationships?.egg?.attributes.id ?? null,
-        eggName: a.relationships?.egg?.attributes.name ?? null,
-        dockerImage: a.container?.image ?? a.relationships?.egg?.attributes.docker_image ?? null,
-        status,
-        address: alloc ? `${alloc.ip_alias || alloc.ip}:${alloc.port}` : null,
-        ramLimitMb: a.limits.memory,
-        cpuLimit: a.limits.cpu,
-        diskLimitGb: Math.round(a.limits.disk / 1024),
-        ramUsedMb: live ? Math.round(live.mem) : null,
-        cpuUsed: live ? Math.round(live.cpu) : null,
+        id: fallback.id,
+        identifier: fallback.identifier,
+        name: fallback.name,
+        description: fallback.description ?? null,
+        nestId: fallback.nest ?? null,
+        eggId: fallback.egg ?? null,
+        eggName: null,
+        dockerImage: null,
+        status: "OFFLINE" as const,
+        address: null,
+        ramLimitMb: 0,
+        cpuLimit: 0,
+        diskLimitGb: 0,
+        ramUsedMb: null,
+        cpuUsed: null,
       };
-    }),
-  );
+    }
+    const alloc = a.relationships?.allocations?.data.find((x) => x.attributes.assigned)?.attributes;
+    const live = await resources(a.identifier);
+    let status: ServerStatus = "ONLINE";
+    if (a.suspended || a.status === "suspended") status = "SUSPENDED";
+    else if (a.status === "installing" || a.status === "install_failed") status = "INSTALLING";
+    else if (live) status = live.state === "running" ? "ONLINE" : "OFFLINE";
+    return {
+      id: a.id,
+      identifier: a.identifier,
+      name: a.name,
+      description: a.description ?? null,
+      nestId: a.nest ?? a.relationships?.egg?.attributes.nest ?? null,
+      eggId: a.egg ?? a.relationships?.egg?.attributes.id ?? null,
+      eggName: a.relationships?.egg?.attributes.name ?? null,
+      dockerImage: a.container?.image ?? a.relationships?.egg?.attributes.docker_image ?? null,
+      status,
+      address: alloc ? `${alloc.ip_alias || alloc.ip}:${alloc.port}` : null,
+      ramLimitMb: a.limits.memory,
+      cpuLimit: a.limits.cpu,
+      diskLimitGb: Math.round(a.limits.disk / 1024),
+      ramUsedMb: live ? Math.round(live.mem) : null,
+      cpuUsed: live ? Math.round(live.cpu) : null,
+    };
+  });
 }
 
 export async function getServerConfig(serverId: number): Promise<ServerConfigView> {
@@ -753,7 +811,7 @@ export async function sendServerPower(
   );
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Pterodactyl power ${res.status}: ${text.slice(0, 180)}`);
+    throw new PteroError(res.status, text);
   }
 }
 
@@ -930,11 +988,9 @@ export async function writeServerFile(
         body: content,
         signal: AbortSignal.timeout(8000),
       });
-      if (internalRes.status !== 502 && internalRes.status !== 503 && internalRes.status !== 504) {
-        res = internalRes;
-      }
-    } catch {
-      // fall through to public URL
+      res = internalRes;
+    } catch (err) {
+      throw err;
     }
   }
   if (!res) {
@@ -947,7 +1003,7 @@ export async function writeServerFile(
   }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`File write failed [${res.status}]: ${body.slice(0, 180)}`);
+    throw new PteroError(res.status, body);
   }
 }
 
@@ -973,7 +1029,7 @@ export async function deleteServerFiles(
   );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`File cleanup failed [${res.status}]: ${body.slice(0, 180)}`);
+    throw new PteroError(res.status, body);
   }
 }
 
@@ -1026,7 +1082,7 @@ export async function pullServerFileFromUrl(
   );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Remote artifact import failed [${res.status}]: ${body.slice(0, 180)}`);
+    throw new PteroError(res.status, body);
   }
 }
 
@@ -1047,6 +1103,6 @@ export async function sendServerCommand(identifier: string, command: string): Pr
   );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Console command failed [${res.status}]: ${body.slice(0, 180)}`);
+    throw new PteroError(res.status, body);
   }
 }
