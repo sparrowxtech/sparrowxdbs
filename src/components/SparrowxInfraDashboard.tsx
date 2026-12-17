@@ -485,6 +485,9 @@ export function SparrowxInfraDashboard() {
   const hasAssignedIpv4 = Boolean(
     activeServer && /^\d{1,3}(\.\d{1,3}){3}$/.test(activeServer.ipv4.trim()),
   );
+  const sshNotVerified = Boolean(
+    activeServer?.provisioningState === "failed" && hasAssignedIpv4 && activeServer.initialRootPassword,
+  );
   const isProvisioningPending = Boolean(
     activeServer &&
       activeServer.provisioningState &&
@@ -1266,7 +1269,9 @@ export function SparrowxInfraDashboard() {
                                 : activeServer.provisioningState === "awaiting_ip"
                                   ? "Waiting for SparrowX Cloud IPv4 Allocation"
                                   : activeServer.provisioningState === "failed"
-                                    ? "Provisioning Attention Required"
+                                    ? sshNotVerified
+                                      ? "VM Deployed — SSH Setup Needs Attention"
+                                      : "Provisioning Attention Required"
                                     : "Provisioning In Progress"}
                             </div>
                             <p className="text-zinc-300 leading-relaxed">
@@ -1289,7 +1294,7 @@ export function SparrowxInfraDashboard() {
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {isAdmin &&
                               (activeServer.provisioningState === "awaiting_ip" ||
-                                activeServer.provisioningState === "failed") && (
+                                (activeServer.provisioningState === "failed" && !hasAssignedIpv4)) && (
                                 <button
                                   type="button"
                                   disabled={Boolean(actionBusy)}
@@ -1357,7 +1362,8 @@ export function SparrowxInfraDashboard() {
                   {hasAssignedIpv4 &&
                     activeServer.initialRootPassword &&
                     (!activeServer.provisioningState ||
-                      activeServer.provisioningState === "ready") && (
+                      activeServer.provisioningState === "ready" ||
+                      sshNotVerified) && (
                       <div
                         className={`rounded-2xl border p-4 sm:p-5 space-y-4 ${
                           isNodeOffline
@@ -1377,11 +1383,15 @@ export function SparrowxInfraDashboard() {
                               <h2 className="text-sm font-bold text-white">
                                 {isNodeOffline
                                   ? "Saved SSH Credentials — Node Unreachable"
+                                  : sshNotVerified
+                                    ? "VM Deployed — SSH Not Verified"
                                   : "Server Ready — First-Login SSH & Root Credentials"}
                               </h2>
                               <p className="text-xs text-zinc-300 mt-0.5">
                                 {isNodeOffline
                                   ? "These credentials were saved during provisioning. The compute node is currently unreachable, so SSH access may not work until the node connection is restored."
+                                  : sshNotVerified
+                                    ? "The VM is running, but its SSH service did not complete a protocol handshake during provisioning. Check the server console and diagnostics before connecting."
                                   : "Auto-configured on first boot. Save this password or clear it from your dashboard after your first SSH login."}
                               </p>
                             </div>
@@ -1395,6 +1405,11 @@ export function SparrowxInfraDashboard() {
                             Clear Saved Password
                           </button>
                         </div>
+
+                        <p className="text-[11px] leading-relaxed text-amber-100/90">
+                          After a rebuild or IP reassignment, your SSH client may report that the host key changed. First confirm this server’s VMID and IP in Proxmox. If they match, compare the SSH fingerprint from the VM console, then remove the old client-side entry with{" "}
+                          <code className="font-mono text-amber-200">ssh-keygen -R {activeServer.ipv4}</code> and reconnect. Never bypass an unverified host-key warning.
+                        </p>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                           <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">

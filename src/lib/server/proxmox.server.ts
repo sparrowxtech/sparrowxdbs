@@ -748,10 +748,11 @@ function extractPercentFromLogLines(lines: string[]): number | null {
   return null;
 }
 
-function probeTcpConnect(host: string, port: number, timeoutMs = 2500): Promise<boolean> {
+function probeSshHandshake(host: string, port: number, timeoutMs = 3500): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = net.createConnection({ host, port });
     let settled = false;
+    let received = "";
     const done = (ok: boolean) => {
       if (settled) return;
       settled = true;
@@ -759,16 +760,23 @@ function probeTcpConnect(host: string, port: number, timeoutMs = 2500): Promise<
       resolve(ok);
     };
     socket.setTimeout(timeoutMs);
-    socket.once("connect", () => done(true));
+    socket.once("connect", () => socket.write("SSH-2.0-SparrowX-readiness-check\r\n"));
+    socket.on("data", (chunk: Buffer) => {
+      received = `${received}${chunk.toString("utf8")}`.slice(-1024);
+      if (received.split(/\r?\n/).some((line) => /^SSH-2\.[01]-[\x21-\x7e]+/.test(line))) {
+        done(true);
+      }
+    });
     socket.once("timeout", () => done(false));
     socket.once("error", () => done(false));
+    socket.once("close", () => done(false));
   });
 }
 
 async function waitForSshPortReady(
   hosts: Array<string | undefined>,
   port: number,
-  timeoutMs = 30_000,
+  timeoutMs = 90_000,
 ): Promise<boolean> {
   if (process.env.VITEST || process.env.NODE_ENV === "test") {
     return true;
@@ -780,11 +788,11 @@ async function waitForSshPortReady(
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     for (const host of targets) {
-      if (await probeTcpConnect(host, port, 2500)) {
+      if (await probeSshHandshake(host, port, 3500)) {
         return true;
       }
     }
-    if (Date.now() - started + 2500 >= timeoutMs) break;
+    if (Date.now() - started + 3500 >= timeoutMs) break;
     await new Promise((r) => setTimeout(r, 2500));
   }
   return false;
@@ -1297,25 +1305,29 @@ export async function setupProxmoxVmNetworkAndBridge(
   if (!hw.hasCloudInitDrive && existingCfgRes.ok) {
     configPayload.ide2 = `${storagePool}:cloudinit`;
   }
-  const hasCicustom = Boolean(
-    existingCfgRes.data &&
-      typeof existingCfgRes.data === "object" &&
-      (existingCfgRes.data as Record<string, unknown>).cicustom,
-  );
-  if (!hasCicustom) {
-    const snippetsRes = await callProxmoxApi(
-      "GET",
-      `/nodes/${encNode}/storage/local/content?content=snippets`,
-    ).catch(() => ({ ok: false, data: undefined }));
-    if (snippetsRes.ok && Array.isArray(snippetsRes.data)) {
-      const preferredSnippet =
-        process.env.PROXMOX_CLOUDINIT_VENDOR_SNIPPET?.trim() || "local:snippets/sparrowx-ssh.yaml";
-      const match = (snippetsRes.data as Array<Record<string, unknown>>).find(
-        (item) => String(item?.volid || "").trim() === preferredSnippet,
-      );
-      if (match?.volid) {
-        configPayload.cicustom = `vendor=${String(match.volid).trim()}`;
-      }
+  const snippetsRes = await callProxmoxApi(
+    "GET",
+    `/nodes/${encNode}/storage/local/content?content=snippets`,
+  ).catch(() => ({ ok: false, data: undefined }));
+  if (snippetsRes.ok && Array.isArray(snippetsRes.data)) {
+    const preferredSnippet =
+      process.env.PROXMOX_CLOUDINIT_VENDOR_SNIPPET?.trim() || "local:snippets/sparrowx-ssh.yaml";
+    const match = (snippetsRes.data as Array<Record<string, unknown>>).find(
+      (item) => String(item?.volid || "").trim() === preferredSnippet,
+    );
+    if (match?.volid) {
+      const existingCiCustom =
+        existingCfgRes.data && typeof existingCfgRes.data === "object"
+          ? String((existingCfgRes.data as Record<string, unknown>).cicustom || "")
+          : "";
+      const preservedCiCustomFields = existingCiCustom
+        .split(",")
+        .map((field) => field.trim())
+        .filter((field) => field && !field.startsWith("vendor="));
+      configPayload.cicustom = [
+        ...preservedCiCustomFields,
+        `vendor=${String(match.volid).trim()}`,
+      ].join(",");
     }
   }
   if (options?.rootPassword) {
@@ -1592,17 +1604,19 @@ async function runAutomatedProxmoxDeployment(
 
     delete server.provisioningUpid;
     server.status = "running";
-    server.provisioningState = "ready";
+    server.provisioningState = sshReady ? "ready" : "failed";
     server.provisioningProgressPct = 100;
     server.initialRootPassword = rootPassword;
     server.initialPasswordGeneratedAt = new Date().toISOString();
-    server.provisioningMessage = `Your high-performance server is live at ${allocated.publicIpv4}`;
+    server.provisioningMessage = sshReady
+      ? `Your high-performance server is live at ${allocated.publicIpv4}; its SSH service answered the readiness handshake.`
+      : `The VM is running at ${allocated.publicIpv4}, but SSH did not answer within 90 seconds. Check Cloud-Init, the SSH service, and firewall rules.`;
     appendProvisioningLog(
       server,
-      "ready",
+      sshReady ? "ready" : "error",
       sshReady
-        ? `Server online — SSH verified reachable at ssh root@${allocated.publicIpv4}`
-        : `Server booted — finishing first-boot SSH setup at ssh root@${allocated.publicIpv4}`,
+        ? `SSH service responded to its protocol handshake at ${allocated.publicIpv4}:${server.sshPort || 22}.`
+        : `SSH did not respond to its protocol handshake at ${allocated.publicIpv4}:${server.sshPort || 22} or the tunnel address within 90 seconds. The VM remains running for diagnosis.`,
     );
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -1614,9 +1628,11 @@ async function runAutomatedProxmoxDeployment(
       .then(({ sendDiscordTelemetry }) =>
         sendDiscordTelemetry({
           category: "deploy",
-          severity: "info",
+          severity: sshReady ? "info" : "medium",
           service: "SparrowX Cloud Auto-Deploy",
-          title: `VPS Live — ${server.hostname} (VMID ${vmid})`,
+          title: sshReady
+            ? `VPS Live — ${server.hostname} (VMID ${vmid})`
+            : `VPS SSH Needs Attention — ${server.hostname} (VMID ${vmid})`,
           fields: {
             "Order ID": input.orderId,
             Owner: server.ownerEmail || "admin",

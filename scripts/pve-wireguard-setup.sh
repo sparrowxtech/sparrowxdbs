@@ -14,6 +14,7 @@ set -Eeuo pipefail
 NON_INTERACTIVE="${NON_INTERACTIVE:-false}"
 FORCE_RECONFIG="${FORCE_RECONFIG:-false}"
 CREATE_TEMPLATE="${CREATE_TEMPLATE:-false}"
+SSH_CLOUDINIT_ONLY="${SSH_CLOUDINIT_ONLY:-false}"
 OVH_PUB_IP="${OVH_PUB_IP:-}"
 OVH_PUB_KEY="${OVH_PUB_KEY:-}"
 PVE_PRIV_KEY="${PVE_PRIV_KEY:-}"
@@ -26,6 +27,7 @@ while [ "$#" -gt 0 ]; do
     --non-interactive|-y|--yes) NON_INTERACTIVE="true" ;;
     --force) FORCE_RECONFIG="true" ;;
     --create-template) CREATE_TEMPLATE="true" ;;
+    --ssh-cloudinit-only) SSH_CLOUDINIT_ONLY="true" ;;
     --ovh-ip) OVH_PUB_IP="${2:-}"; shift ;;
     --ovh-ip=*) OVH_PUB_IP="${1#*=}" ;;
     --ovh-pubkey) OVH_PUB_KEY="${2:-}"; shift ;;
@@ -53,6 +55,7 @@ Options:
   --wg-net <PREFIX>     WireGuard /24 prefix (default: 10.99.0)
   --vm-net <PREFIX>     Proxmox vmbr1 /24 prefix (default: 10.10.10)
   --create-template     Also download & build Ubuntu 24.04 Cloud-Init template (9017)
+  --ssh-cloudinit-only  Install only the secure per-VM SSH Cloud-Init snippet, then exit
   --force               Reconfigure WireGuard even if already healthy
   --non-interactive     Do not prompt
 HELP
@@ -68,6 +71,47 @@ if [ "$(id -u)" -ne 0 ]; then
   fi
   echo "[ERROR] Run as root on the Proxmox VE host." >&2
   exit 1
+fi
+
+install_ssh_cloudinit_snippet() {
+  if ! command -v pvesm >/dev/null 2>&1 || ! command -v pveversion >/dev/null 2>&1; then
+    echo "[ERROR] This command must run on a Proxmox VE host." >&2
+    return 1
+  fi
+
+  mkdir -p /var/lib/vz/snippets
+  cat <<'EOF_SNIPPET' > /var/lib/vz/snippets/sparrowx-ssh.yaml
+#cloud-config
+disable_root: false
+ssh_pwauth: true
+ssh_deletekeys: true
+ssh_genkeytypes:
+  - ed25519
+  - ecdsa
+  - rsa
+packages:
+  - openssh-server
+  - qemu-guest-agent
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-sparrowx-ssh.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      PermitRootLogin yes
+      PasswordAuthentication yes
+      PubkeyAuthentication yes
+runcmd:
+  - [bash, -lc, "sshd -t && systemctl enable --now ssh && systemctl restart ssh"]
+  - [systemctl, enable, --now, qemu-guest-agent]
+EOF_SNIPPET
+  chmod 0644 /var/lib/vz/snippets/sparrowx-ssh.yaml
+  pvesm set local --content backup,iso,vztmpl,snippets >/dev/null
+  echo "[OK] Installed /var/lib/vz/snippets/sparrowx-ssh.yaml. New Cloud-Init clones will regenerate unique SSH host keys and enable SSH."
+}
+
+if [ "${SSH_CLOUDINIT_ONLY}" = "true" ]; then
+  install_ssh_cloudinit_snippet
+  exit $?
 fi
 
 if [ "${FORCE_RECONFIG}" != "true" ] && [ -f /etc/wireguard/wg0.conf ] && command -v wg >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1 && wg show wg0 >/dev/null 2>&1; then
@@ -324,24 +368,7 @@ fi
 
 TLS_FP="$(echo | openssl s_client -connect 127.0.0.1:8006 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
 
-if command -v pvesm >/dev/null 2>&1; then
-  pvesm set local --content backup,iso,vztmpl,snippets >/dev/null 2>&1 || true
-fi
-mkdir -p /var/lib/vz/snippets
-cat <<'EOF_SNIPPET' > /var/lib/vz/snippets/sparrowx-ssh.yaml
-#cloud-config
-ssh_pwauth: true
-disable_root: false
-packages:
-  - qemu-guest-agent
-runcmd:
-  - sed -i "s/^#*PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config
-  - sed -i "s/^#*PasswordAuthentication.*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-  - rm -f /etc/ssh/sshd_config.d/60-cloudimg-settings.conf
-  - printf "PermitRootLogin yes\nPasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/99-sparrowx.conf
-  - systemctl restart ssh || systemctl restart sshd || true
-  - systemctl enable --now qemu-guest-agent || true
-EOF_SNIPPET
+install_ssh_cloudinit_snippet
 
 if [ "${CREATE_TEMPLATE}" = "true" ] && command -v qm >/dev/null 2>&1; then
   if ! qm status 9001 >/dev/null 2>&1; then
