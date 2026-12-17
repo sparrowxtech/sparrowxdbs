@@ -113,6 +113,15 @@ export function SparrowxInfraDashboard() {
   const [section, setSection] = useState<PanelSection>("overview");
   const [loading, setLoading] = useState<boolean>(true);
   const [actionBusy, setActionBusy] = useState<string>("");
+  const [pveVerifyBusy, setPveVerifyBusy] = useState(false);
+  const [pveVerifyResult, setPveVerifyResult] = useState<{ ok: boolean; error?: string } | null>(null);
+  const [pveVerifyFields, setPveVerifyFields] = useState({
+    apiUrl: "",
+    node: "spa",
+    tokenId: "",
+    tokenSecret: "",
+    tlsFingerprint: "",
+  });
   const [toastMsg, setToastMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string>("");
 
@@ -171,10 +180,30 @@ export function SparrowxInfraDashboard() {
     window.setTimeout(() => setToastMsg(null), 4500);
   };
 
-  const fetchServers = useCallback(async (overrideScope?: "mine" | "fleet") => {
+  const verifyProxmoxSetup = async () => {
+    setPveVerifyBusy(true);
+    setPveVerifyResult(null);
+    try {
+      const res = await fetch("/api/infra/proxmox/verify", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pveVerifyFields),
+      });
+      const result = (await res.json()) as { ok?: boolean; error?: string };
+      setPveVerifyResult({ ok: Boolean(result.ok), ...(result.error ? { error: result.error } : {}) });
+    } catch {
+      setPveVerifyResult({ ok: false, error: "Could not reach the verification endpoint." });
+    } finally {
+      setPveVerifyBusy(false);
+    }
+  };
+
+  const fetchServers = useCallback(async (overrideScope?: "mine" | "fleet", reconcileIpAssignments = false) => {
     try {
       const targetScope = overrideScope ?? fleetScope;
-      const res = await fetch(`/api/infra/servers?scope=${encodeURIComponent(targetScope)}`, {
+      const reconcileQuery = reconcileIpAssignments ? "&reconcile=ip" : "";
+      const res = await fetch(`/api/infra/servers?scope=${encodeURIComponent(targetScope)}${reconcileQuery}`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -203,8 +232,10 @@ export function SparrowxInfraDashboard() {
             : (json.servers![0]?.id ?? ""),
         );
       }
+      return json;
     } catch {
       notify("err", "Unable to reach /api/infra/servers");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -948,7 +979,16 @@ export function SparrowxInfraDashboard() {
                   role="alert"
                   className="rounded-xl border border-rose-500/35 bg-rose-950/35 px-4 py-3 text-sm text-rose-100"
                 >
-                  <strong>Duplicate public IP detected:</strong> {activeServer.ipv4} is listed on more than one active server. Starting this server is blocked, and the address will not be released if another active server still uses it. Reconcile the assignments in Infra Setup before reusing this IP.
+                  <strong>Duplicate public IP detected:</strong> {activeServer.ipv4} is listed on more than one active server. Starting this server is blocked. Use the admin reconciliation tool to repair it from a unique VMID-to-IP pool mapping.
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setSection("proxmox")}
+                      className="ml-3 underline decoration-rose-300/50 underline-offset-2"
+                    >
+                      Open IP Auto-Fix
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -956,7 +996,7 @@ export function SparrowxInfraDashboard() {
               {activeServer && section === "diagnostics" && (
                 <InfraDiagnosticsPanel
                   server={activeServer}
-                  onServerRecovered={fetchServers}
+                  onServerRecovered={() => void fetchServers()}
                 />
               )}
 
@@ -2190,23 +2230,77 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION (ADMIN ONLY) */}
               {isAdmin && section === "proxmox" && (
                 <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
+                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Step 1 · Verify Proxmox credentials</h3>
+                      <p className="text-xs text-zinc-400 mt-1">Credentials are checked against the selected online node and its VM list. They are sent only for this request and are never saved by this page. Fix HTTP 401 by issuing a fresh Proxmox token, then verify it here before adding it to the server environment.</p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <input aria-label="Proxmox API URL" value={pveVerifyFields.apiUrl} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, apiUrl: e.target.value })); setPveVerifyResult(null); }} placeholder="https://your-proxmox-host:8006" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox node" value={pveVerifyFields.node} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, node: e.target.value })); setPveVerifyResult(null); }} placeholder="Node name (for example spa)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox token ID" value={pveVerifyFields.tokenId} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenId: e.target.value })); setPveVerifyResult(null); }} placeholder="user@realm!complete-token-name" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox token secret" type="password" autoComplete="new-password" value={pveVerifyFields.tokenSecret} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenSecret: e.target.value })); setPveVerifyResult(null); }} placeholder="Proxmox token secret" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="Optional TLS certificate fingerprint" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" onClick={() => void verifyProxmoxSetup()} disabled={pveVerifyBusy} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50">
+                        {pveVerifyBusy ? "Testing token…" : "Test token & node"}
+                      </button>
+                      {pveVerifyResult && (
+                        <span role="status" className={`text-xs ${pveVerifyResult.ok ? "text-emerald-300" : "text-rose-300"}`}>
+                          {pveVerifyResult.ok ? "Verified: node is online and VM list access works. Continue to Step 2." : pveVerifyResult.error}
+                        </span>
+                      )}
+                    </div>
+                    {pveVerifyResult?.ok && (
+                      <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
+                        Step 2 · Add these verified values to <code>/etc/sparrowx/app.env</code>, restart SparrowX, then use “Test Live Connection” below. The test verifies authentication and VM.Audit access; Proxmox may still require additional role permissions for VM changes.
+                      </p>
+                    )}
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-semibold text-white">
                         SparrowX Infra Compute Node Status &amp; Production Setup
                       </h2>
                       <p className="text-xs text-zinc-400 mt-1">
-                        Live server-side verification against your configured hypervisor node and automated SparrowX Pay bridge.
+                        Live server-side verification against your configured hypervisor node and automated SparrowX Pay bridge. IP auto-fix only updates a duplicate record when its live VMID has exactly one assigned pool entry; ambiguous conflicts remain blocked.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void fetchServers()}
-                      disabled={loading}
-                      className="px-3.5 py-2 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {loading ? "Checking..." : "Test Live Connection"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setActionBusy("ip-reconcile");
+                          const result = await fetchServers("fleet", true);
+                          const remaining = result?.servers?.filter((server) => server.ipConflict).length ?? 0;
+                          if (result?.proxmox?.nodeOnline) {
+                            notify(
+                              remaining === 0 ? "ok" : "err",
+                              remaining === 0
+                                ? "IP reconciliation complete. No duplicate public IPs remain."
+                                : `${remaining} conflicting server record(s) remain. They need unique assigned VMID-to-IP pool mappings; ambiguous records were left unchanged.`,
+                            );
+                          } else {
+                            notify("err", result?.proxmox?.lastError || "IP reconciliation needs a verified live Proxmox connection first.");
+                          }
+                          setActionBusy("");
+                        }}
+                        disabled={Boolean(actionBusy) || loading}
+                        className="px-3.5 py-2 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {actionBusy === "ip-reconcile" ? "Reconciling…" : "Auto-Fix IP assignments"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void fetchServers()}
+                        disabled={loading}
+                        className="px-3.5 py-2 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {loading ? "Checking..." : "Test Live Connection"}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Live Hypervisor Health Telemetry Card */}

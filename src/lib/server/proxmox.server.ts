@@ -226,6 +226,93 @@ export function getProxmoxConfigStatus(): ProxmoxConfigStatus {
   };
 }
 
+export async function verifyProxmoxCredentials(input: {
+  apiUrl: string;
+  node: string;
+  tokenId: string;
+  tokenSecret: string;
+  tlsFingerprint?: string;
+}): Promise<{ ok: boolean; nodeOnline?: boolean; vmAuditAllowed?: boolean; error?: string }> {
+  const apiUrl = input.apiUrl.trim().replace(/\/+$/, "");
+  const node = input.node.trim();
+  const tokenId = input.tokenId.trim();
+  const tokenSecret = input.tokenSecret.trim();
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(apiUrl);
+  } catch {
+    return { ok: false, error: "Enter a valid Proxmox API URL." };
+  }
+  if (
+    parsedUrl.protocol !== "https:" ||
+    parsedUrl.pathname !== "/" ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.search ||
+    parsedUrl.hash
+  ) {
+    return { ok: false, error: "Use the HTTPS Proxmox root URL without embedded credentials, path, query, or fragment." };
+  }
+  if (!/^[^\s@!]+@[^\s!]+![^\s!]+$/.test(tokenId)) {
+    return { ok: false, error: "Token ID must include the complete user@realm!token-name value." };
+  }
+  if (tokenSecret.length < 8 || tokenSecret.length > 512 || /[\r\n]/.test(tokenSecret)) {
+    return { ok: false, error: "Token secret is missing or has an invalid format." };
+  }
+  if (!/^[a-zA-Z0-9._-]{1,64}$/.test(node)) {
+    return { ok: false, error: "Enter a valid Proxmox node name." };
+  }
+
+  const headers = {
+    Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`,
+    Accept: "application/json",
+  };
+  const fingerprint = input.tlsFingerprint?.trim() || "";
+  const apiRequest = async (path: string) => {
+    const result = await requestViaNodeTls(
+      `${apiUrl}/api2/json${path}`,
+      "GET",
+      headers,
+      undefined,
+      fingerprint,
+      false,
+    );
+    if (result.error) return { ok: false as const, error: result.error };
+    let body: { data?: unknown; message?: string } = {};
+    try {
+      body = JSON.parse(result.rawBody) as typeof body;
+    } catch {
+      // Keep the response generic; never expose upstream content that may contain secrets.
+    }
+    if (!result.ok) return { ok: false as const, error: formatProxmoxApiError(result.status, body.message) };
+    return { ok: true as const, data: body.data };
+  };
+
+  const nodesResult = await apiRequest("/nodes");
+  if (!nodesResult.ok) return { ok: false, error: nodesResult.error };
+  if (!Array.isArray(nodesResult.data)) return { ok: false, error: "Proxmox returned an invalid node list." };
+  const targetNode = (nodesResult.data as Array<Record<string, unknown>>).find((item) => item.node === node);
+  if (!targetNode) {
+    return { ok: false, error: `Token authenticated, but node '${node}' was not visible to this token.` };
+  }
+  if (targetNode.status !== "online") {
+    return { ok: false, nodeOnline: false, error: `Token authenticated, but node '${node}' is ${String(targetNode.status || "unavailable")}.` };
+  }
+
+  const guestsResult = await apiRequest(`/nodes/${encodeURIComponent(node)}/qemu`);
+  if (!guestsResult.ok) {
+    return {
+      ok: false,
+      nodeOnline: true,
+      vmAuditAllowed: false,
+      error: guestsResult.error?.includes("HTTP 403")
+        ? "Token authenticated and node is online, but VM.Audit permission is missing for this node."
+        : guestsResult.error,
+    };
+  }
+  return { ok: true, nodeOnline: true, vmAuditAllowed: true };
+}
+
 function requestViaNodeTls(
   targetUrl: string,
   method: "GET" | "POST" | "PUT" | "DELETE",
@@ -768,7 +855,7 @@ async function allocateNextProxmoxVmid(): Promise<number> {
   return 200 + Math.floor(Math.random() * 5000);
 }
 
-export async function listManagedInfraServers(): Promise<{
+export async function listManagedInfraServers(options?: { suppressQueueDrain?: boolean }): Promise<{
   proxmox: ProxmoxConfigStatus;
   servers: ManagedInfraServer[];
 }> {
@@ -778,12 +865,11 @@ export async function listManagedInfraServers(): Promise<{
     (process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || "").trim() || 0,
   );
   const ipEntries = await listOvhTunnelIps().catch(() => []);
-  const ipByVmid = new Map(
-    ipEntries.filter((e) => e.assignedVmid).map((e) => [Number(e.assignedVmid), e]),
-  );
+  const ipByVmid = buildUniqueAssignedIpMap(ipEntries);
 
   let enrichedProxmox: ProxmoxConfigStatus = proxmox;
   let proxmoxLiveOk = false;
+  let serverRegistryChanged = false;
   if (proxmox.configured) {
     const [health, live] = await Promise.all([
       probeProxmoxClusterHealth(),
@@ -816,8 +902,12 @@ export async function listManagedInfraServers(): Promise<{
         }
 
         liveVmids.add(vmid);
-        const mappedIp = ipByVmid.get(vmid);
         const existingByVmid = Array.from(serverStore.values()).find((s) => s.vmid === vmid);
+        const candidateIp = ipByVmid.get(vmid);
+        const mappedIp = candidateIp &&
+          (!candidateIp.assignedServerId || candidateIp.assignedServerId === existingByVmid?.id)
+          ? candidateIp
+          : undefined;
         if (existingByVmid?.subscriptionStatus === "terminated") {
           // Keep terminated service records as durable tombstones so discovery cannot
           // make a canceled subscription active again if the VM reappears briefly.
@@ -874,7 +964,7 @@ export async function listManagedInfraServers(): Promise<{
           os: existing?.os || "Linux (Cloud-Init)",
           ...(existing?.osId ? { osId: existing.osId } : {}),
           status,
-          ipv4: existing?.ipv4 || mappedIp?.publicIpv4 || "Unassigned",
+          ipv4: mappedIp?.publicIpv4 || existing?.ipv4 || "Unassigned",
           ...(existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp
             ? { tunnelPrivateIp: existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp }
             : {}),
@@ -942,6 +1032,9 @@ export async function listManagedInfraServers(): Promise<{
         };
 
         serverStore.set(id, updatedServer);
+        if (mappedIp && existing?.ipv4 !== mappedIp.publicIpv4) {
+          serverRegistryChanged = true;
+        }
 
         if (isActivelyProvisioning && updatedServer.provisioningUpid) {
           const activeUpid = updatedServer.provisioningUpid;
@@ -986,6 +1079,8 @@ export async function listManagedInfraServers(): Promise<{
         await Promise.all(taskLogRefreshJobs);
       }
 
+      if (serverRegistryChanged) persistServerStoreToDisk();
+
       for (const [key, srv] of serverStore.entries()) {
         if (
           key.startsWith(`pve-${proxmox.node}-`) &&
@@ -1003,6 +1098,7 @@ export async function listManagedInfraServers(): Promise<{
     };
 
     if (
+      !options?.suppressQueueDrain &&
       enrichedProxmox.nodeOnline &&
       ipEntries.some((e) => e.status === "free") &&
       Array.from(serverStore.values()).some(
@@ -1550,6 +1646,22 @@ export function findInfraPublicIpConflicts(
     counts.set(ip, (counts.get(ip) ?? 0) + 1);
   }
   return new Set(Array.from(counts).filter(([, count]) => count > 1).map(([ip]) => ip));
+}
+
+export function buildUniqueAssignedIpMap(
+  entries: Awaited<ReturnType<typeof listOvhTunnelIps>>,
+): Map<number, (typeof entries)[number]> {
+  const entriesByVmid = new Map<number, (typeof entries)[number][]>();
+  for (const entry of entries) {
+    if (entry.status !== "assigned" || !entry.assignedVmid) continue;
+    const vmid = Number(entry.assignedVmid);
+    entriesByVmid.set(vmid, [...(entriesByVmid.get(vmid) ?? []), entry]);
+  }
+  return new Map(
+    Array.from(entriesByVmid).flatMap(([vmid, assignedEntries]) =>
+      assignedEntries.length === 1 ? [[vmid, assignedEntries[0]!] as const] : [],
+    ),
+  );
 }
 
 /**

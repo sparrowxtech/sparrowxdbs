@@ -16,14 +16,22 @@ export const Route = createFileRoute("/api/infra/servers/")({
             );
           }
 
+          const isAdmin = isAdminKey || claims?.role === "admin";
+          const url = new URL(request.url);
+          const requestedScope = url.searchParams.get("scope");
+          const reconcileIpAssignments = url.searchParams.get("reconcile") === "ip";
+          if (reconcileIpAssignments && !isAdmin) {
+            return Response.json(
+              { ok: false, error: "Admin authorization required." },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           const { listManagedInfraServers } = await import(
             "@/lib/server/proxmox.server"
           );
-          const data = await listManagedInfraServers();
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const data = await listManagedInfraServers({ suppressQueueDrain: reconcileIpAssignments });
           const callerEmail = claims?.email?.trim().toLowerCase() || "";
-          const url = new URL(request.url);
-          const requestedScope = url.searchParams.get("scope");
           const ownedServers = data.servers.filter(
             (s) => Boolean(callerEmail) && (s.ownerEmail || "").toLowerCase() === callerEmail,
           );

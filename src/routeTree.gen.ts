@@ -88,6 +88,7 @@ import { Route as ApiAuthGoogleLoginRouteImport } from './routes/api/auth/google
 import { Route as ApiDeployGithubReposRouteImport } from './routes/api/deploy/github.repos'
 import { Route as ApiDeployInternalAskRouteImport } from './routes/api/deploy/internal.ask'
 import { Route as ApiDeployProjectsIdRouteImport } from './routes/api/deploy/projects.$id'
+import { Route as ApiInfraProxmoxVerifyRouteImport } from './routes/api/infra/proxmox/verify'
 import { Route as ApiInfraServersIndexRouteImport } from './routes/api/infra/servers/index'
 import { Route as ApiInfraServersActionRouteImport } from './routes/api/infra/servers/action'
 import { Route as ApiInfraServersBackupRouteImport } from './routes/api/infra/servers/backup'
@@ -494,6 +495,11 @@ const ApiDeployProjectsIdRoute = ApiDeployProjectsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiDeployProjectsRoute,
 } as any)
+const ApiInfraProxmoxVerifyRoute = ApiInfraProxmoxVerifyRouteImport.update({
+  id: '/api/infra/proxmox/verify',
+  path: '/api/infra/proxmox/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInfraServersIndexRoute = ApiInfraServersIndexRouteImport.update({
   id: '/api/infra/servers/',
   path: '/api/infra/servers/',
@@ -613,6 +619,7 @@ export interface FileRoutesByFullPath {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
@@ -701,6 +708,7 @@ export interface FileRoutesByTo {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
@@ -790,6 +798,7 @@ export interface FileRoutesById {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
@@ -880,6 +889,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
@@ -968,6 +978,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
@@ -1056,6 +1067,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
@@ -1143,6 +1155,7 @@ export interface RootRouteChildren {
   ApiAuthGoogleLoginRoute: typeof ApiAuthGoogleLoginRoute
   ApiDeployGithubReposRoute: typeof ApiDeployGithubReposRoute
   ApiDeployInternalAskRoute: typeof ApiDeployInternalAskRoute
+  ApiInfraProxmoxVerifyRoute: typeof ApiInfraProxmoxVerifyRoute
   ApiInfraServersActionRoute: typeof ApiInfraServersActionRoute
   ApiInfraServersBackupRoute: typeof ApiInfraServersBackupRoute
   ApiInfraServersConsoleRoute: typeof ApiInfraServersConsoleRoute
@@ -1706,6 +1719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDeployProjectsIdRouteImport
       parentRoute: typeof ApiDeployProjectsRoute
     }
+    '/api/infra/proxmox/verify': {
+      id: '/api/infra/proxmox/verify'
+      path: '/api/infra/proxmox/verify'
+      fullPath: '/api/infra/proxmox/verify'
+      preLoaderRoute: typeof ApiInfraProxmoxVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/infra/servers/': {
       id: '/api/infra/servers/'
       path: '/api/infra/servers'
@@ -1869,6 +1889,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleLoginRoute: ApiAuthGoogleLoginRoute,
   ApiDeployGithubReposRoute: ApiDeployGithubReposRoute,
   ApiDeployInternalAskRoute: ApiDeployInternalAskRoute,
+  ApiInfraProxmoxVerifyRoute: ApiInfraProxmoxVerifyRoute,
   ApiInfraServersActionRoute: ApiInfraServersActionRoute,
   ApiInfraServersBackupRoute: ApiInfraServersBackupRoute,
   ApiInfraServersConsoleRoute: ApiInfraServersConsoleRoute,

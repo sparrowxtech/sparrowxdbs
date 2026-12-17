@@ -11,10 +11,12 @@ import { SparrowxInfraEngine } from "@/components/SparrowxInfraEngine";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import {
   clearInfraServerStoreForTests,
+  buildUniqueAssignedIpMap,
   executeServerAction,
   findInfraPublicIpConflicts,
   listManagedInfraServers,
   provisionServerFromPaidOrder,
+  verifyProxmoxCredentials,
 } from "@/lib/server/proxmox.server";
 import {
   createUpiOrder,
@@ -23,6 +25,48 @@ import {
 } from "@/lib/server/upi-payments.server";
 
 describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Processors", () => {
+  it("maps only unambiguous assigned IP pool entries to VMIDs", () => {
+    const entry = (id: string, vmid: number, ip: string) => ({
+      id,
+      publicIpv4: ip,
+      tunnelPrivateIp: `10.10.10.${vmid - 90}`,
+      cidrPrefix: 24,
+      gateway: "10.10.10.1",
+      bridge: "vmbr1",
+      region: "sg-sin",
+      status: "assigned" as const,
+      assignedVmid: vmid,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+    const mapped = buildUniqueAssignedIpMap([
+      entry("one", 100, "51.79.190.180"),
+      entry("two-a", 101, "51.79.190.181"),
+      entry("two-b", 101, "51.79.190.182"),
+      { ...entry("free", 102, "51.79.190.183"), status: "free", assignedVmid: undefined },
+    ]);
+
+    expect(mapped.get(100)?.publicIpv4).toBe("51.79.190.180");
+    expect(mapped.has(101)).toBe(false);
+    expect(mapped.has(102)).toBe(false);
+  });
+
+  it("rejects unsafe or incomplete Proxmox test credentials before making a request", async () => {
+    await expect(verifyProxmoxCredentials({
+      apiUrl: "http://pve.example:8006",
+      node: "spa",
+      tokenId: "dashboard@pve!webapp",
+      tokenSecret: "secret-value",
+    })).resolves.toMatchObject({ ok: false, error: expect.stringContaining("HTTPS") });
+
+    await expect(verifyProxmoxCredentials({
+      apiUrl: "https://pve.example:8006",
+      node: "spa",
+      tokenId: "dashboard@pve",
+      tokenSecret: "secret-value",
+    })).resolves.toMatchObject({ ok: false, error: expect.stringContaining("complete") });
+  });
+
   it("detects duplicate public IP assignments only among active servers", () => {
     expect(
       findInfraPublicIpConflicts([
