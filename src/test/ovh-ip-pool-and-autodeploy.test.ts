@@ -138,6 +138,9 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
     expect(matchTemplateVmidForOs(spaTemplates, "debian-12", "Debian 12 Bookworm")).toBe(9003);
     expect(matchTemplateVmidForOs(spaTemplates, "almalinux-9", "AlmaLinux 9.4 Enterprise")).toBe(9004);
     expect(matchTemplateVmidForOs(spaTemplates, "rocky-9", "Rocky Linux 9 Enterprise")).toBe(9005);
+    expect(matchTemplateVmidForOs(spaTemplates, "debian-11", "Debian 11 Bullseye")).toBeNull();
+    expect(matchTemplateVmidForOs(spaTemplates, "docker-ubuntu", "Docker on Ubuntu")).toBeNull();
+    expect(matchTemplateVmidForOs(spaTemplates, "unknown-image", "Unknown image")).toBeNull();
   });
 
   it("derives authoritative plan CPU/RAM/NVMe specs when provisioning a paid order", () => {

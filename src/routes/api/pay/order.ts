@@ -138,7 +138,36 @@ export const Route = createFileRoute("/api/pay/order")({
           let verifiedDiskTotalGb: number | undefined;
           let verifiedBandwidthQuotaTb: number | undefined;
           if (rawService === "infra") {
-            const { INFRA_PLANS, parsePlanHardwareSpecs } = await import("@/lib/infra-plans");
+            const { INFRA_OS_IMAGES, INFRA_PLANS, parsePlanHardwareSpecs } = await import("@/lib/infra-plans");
+            const requestedOsId = typeof rawMeta.osId === "string" ? rawMeta.osId.trim() : "";
+            const requestedOs = INFRA_OS_IMAGES.find((os) => os.id === requestedOsId);
+            if (
+              !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(requestedOsId) ||
+              requestedOsId.length > 64 ||
+              requestedOs?.family === "Windows" ||
+              /^(?:win|windows)(?:-|$)/i.test(requestedOsId)
+            ) {
+              return Response.json(
+                { ok: false, error: "This operating system is not supported for automated deployment." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { listProxmoxTemplates, matchTemplateVmidForOs } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            const templates = await listProxmoxTemplates();
+            if (!matchTemplateVmidForOs(templates, requestedOsId)) {
+              const osDescription =
+                requestedOs?.label ||
+                (typeof rawMeta.os === "string" ? rawMeta.os.slice(0, 64) : requestedOsId);
+              return Response.json(
+                {
+                  ok: false,
+                  error: `${osDescription} is not installed as a matching deployment template. No payment order was created.`,
+                },
+                { status: 409, headers: { "Cache-Control": "no-store" } },
+              );
+            }
             const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
             if (matchedPlan) {
               const specs = parsePlanHardwareSpecs(matchedPlan);

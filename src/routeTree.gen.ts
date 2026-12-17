@@ -68,6 +68,7 @@ import { Route as ApiGamePanelSsoRouteImport } from './routes/api/game/panel-sso
 import { Route as ApiInfraDiagnosticsRouteImport } from './routes/api/infra/diagnostics'
 import { Route as ApiInfraIpPoolRouteImport } from './routes/api/infra/ip-pool'
 import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/latency-probe'
+import { Route as ApiInfraOsOptionsRouteImport } from './routes/api/infra/os-options'
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
 import { Route as ApiPayVerifyRouteImport } from './routes/api/pay/verify'
@@ -394,6 +395,11 @@ const ApiInfraLatencyProbeRoute = ApiInfraLatencyProbeRouteImport.update({
   path: '/api/infra/latency-probe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInfraOsOptionsRoute = ApiInfraOsOptionsRouteImport.update({
+  id: '/api/infra/os-options',
+  path: '/api/infra/os-options',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPayOrderRoute = ApiPayOrderRouteImport.update({
   id: '/api/pay/order',
   path: '/api/pay/order',
@@ -599,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -688,6 +695,7 @@ export interface FileRoutesByTo {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -778,6 +786,7 @@ export interface FileRoutesById {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -869,6 +878,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
@@ -958,6 +968,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
@@ -1047,6 +1058,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
@@ -1136,6 +1148,7 @@ export interface RootRouteChildren {
   ApiInfraDiagnosticsRoute: typeof ApiInfraDiagnosticsRoute
   ApiInfraIpPoolRoute: typeof ApiInfraIpPoolRoute
   ApiInfraLatencyProbeRoute: typeof ApiInfraLatencyProbeRoute
+  ApiInfraOsOptionsRoute: typeof ApiInfraOsOptionsRoute
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
   ApiPayVerifyRoute: typeof ApiPayVerifyRoute
@@ -1579,6 +1592,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInfraLatencyProbeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/infra/os-options': {
+      id: '/api/infra/os-options'
+      path: '/api/infra/os-options'
+      fullPath: '/api/infra/os-options'
+      preLoaderRoute: typeof ApiInfraOsOptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pay/order': {
       id: '/api/pay/order'
       path: '/api/pay/order'
@@ -1870,6 +1890,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInfraDiagnosticsRoute: ApiInfraDiagnosticsRoute,
   ApiInfraIpPoolRoute: ApiInfraIpPoolRoute,
   ApiInfraLatencyProbeRoute: ApiInfraLatencyProbeRoute,
+  ApiInfraOsOptionsRoute: ApiInfraOsOptionsRoute,
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,
   ApiPayVerifyRoute: ApiPayVerifyRoute,

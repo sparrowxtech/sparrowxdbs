@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -127,6 +127,9 @@ export function SparrowxInfraConfigurator({
   );
   const [osFamilyFilter, setOsFamilyFilter] = useState<"all" | InfraOsImage["family"]>("all");
   const [selectedOsId, setSelectedOsId] = useState<string>("ubuntu-24-04");
+  const [osAvailability, setOsAvailability] = useState<Record<string, boolean> | null>(null);
+  const [detectedOsImages, setDetectedOsImages] = useState<InfraOsImage[]>([]);
+  const [osCheckError, setOsCheckError] = useState<string>("");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialCycle);
   const [currency, setCurrency] = useState<"INR" | "USD">(initialCurrency);
   const [extraIpv4, setExtraIpv4] = useState<number>(0);
@@ -139,14 +142,44 @@ export function SparrowxInfraConfigurator({
   const [showUpiCheckout, setShowUpiCheckout] = useState<boolean>(false);
   const [orderError, setOrderError] = useState<string>("");
 
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/infra/os-options", { headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          osOptions?: Array<{ id: string; available: boolean }>;
+          detectedOs?: InfraOsImage[];
+          error?: string;
+        };
+        if (!response.ok || !payload.ok || !Array.isArray(payload.osOptions)) {
+          throw new Error(payload.error || "Could not check installed operating systems.");
+        }
+        if (!active) return;
+        const availability = Object.fromEntries(payload.osOptions.map((item) => [item.id, item.available]));
+        setOsAvailability(availability);
+        setDetectedOsImages(Array.isArray(payload.detectedOs) ? payload.detectedOs : []);
+        if (!availability[selectedOsId]) {
+          const firstAvailable = payload.osOptions.find((item) => item.available);
+          if (firstAvailable) setSelectedOsId(firstAvailable.id);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setOsCheckError(error instanceof Error ? error.message : "Could not check installed operating systems.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const selectedPlan = useMemo(
     () => INFRA_PLANS.find((p) => p.id === selectedPlanId) ?? INFRA_PLANS[0]!,
     [selectedPlanId],
   );
 
   const selectedOs = useMemo(
-    () => INFRA_OS_IMAGES.find((o) => o.id === selectedOsId) ?? INFRA_OS_IMAGES[0]!,
-    [selectedOsId],
+    () => [...INFRA_OS_IMAGES, ...detectedOsImages].find((o) => o.id === selectedOsId) ?? INFRA_OS_IMAGES[0]!,
+    [detectedOsImages, selectedOsId],
   );
 
   const selectedRegionObj = useMemo(
@@ -162,13 +195,10 @@ export function SparrowxInfraConfigurator({
     return INFRA_PLANS.filter((p) => p.processorTier === planFilter);
   }, [planFilter]);
 
-  const visibleOsImages = useMemo(
-    () =>
-      osFamilyFilter === "all"
-        ? INFRA_OS_IMAGES
-        : INFRA_OS_IMAGES.filter((o) => o.family === osFamilyFilter),
-    [osFamilyFilter],
-  );
+  const visibleOsImages = useMemo(() => {
+    const osImages = [...INFRA_OS_IMAGES, ...detectedOsImages];
+    return osFamilyFilter === "all" ? osImages : osImages.filter((os) => os.family === osFamilyFilter);
+  }, [detectedOsImages, osFamilyFilter]);
 
   const addonMonthlyUsd =
     selectedOs.monthlyAddonUsd +
@@ -231,6 +261,10 @@ export function SparrowxInfraConfigurator({
   );
 
   const handleOpenCheckout = () => {
+    if (osAvailability?.[selectedOs.id] !== true) {
+      setOrderError("This operating system has no matching Proxmox image available, so checkout is disabled.");
+      return;
+    }
     if (!contactEmail.trim() || !contactEmail.includes("@")) {
       setOrderError("Enter a valid email address so we can deliver your server IP & SSH credentials.");
       return;
@@ -512,13 +546,15 @@ export function SparrowxInfraConfigurator({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {visibleOsImages.map((os) => {
                   const active = os.id === selectedOsId;
+                  const available = osAvailability?.[os.id] === true;
                   return (
                     <button
                       key={os.id}
                       type="button"
                       onClick={() => setSelectedOsId(os.id)}
+                      disabled={!available}
                       data-os-id={os.id}
-                      className={`group relative rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+                      className={`group relative rounded-xl border p-3.5 text-left transition-all ${available ? "cursor-pointer" : "cursor-not-allowed opacity-50"} ${
                         active
                           ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
                           : "border-white/10 bg-[#05070D] hover:border-white/25 hover:bg-white/[0.03]"
@@ -543,7 +579,7 @@ export function SparrowxInfraConfigurator({
                             ? currency === "INR"
                               ? `+₹${os.monthlyAddonInr.toLocaleString("en-IN")}/mo`
                               : `+$${os.monthlyAddonUsd}/mo`
-                            : "Included"}
+                            : available ? "Proxmox image ready" : "Unavailable"}
                         </span>
                       </div>
 
@@ -556,6 +592,15 @@ export function SparrowxInfraConfigurator({
                         <p className="mt-1 text-[11px] text-zinc-400 leading-snug">
                           {os.tagline}
                         </p>
+                        {!available && (
+                          <p className="mt-2 text-[10px] text-rose-300">
+                            {os.family === "Windows"
+                              ? "Windows deployment is not configured yet"
+                              : osAvailability === null
+                                ? "Checking Proxmox image…"
+                                : "No exact matching Proxmox image"}
+                          </p>
+                        )}
                       </div>
                     </button>
                   );
@@ -885,15 +930,19 @@ export function SparrowxInfraConfigurator({
                 <button
                   type="button"
                   onClick={handleOpenCheckout}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
+                  disabled={osAvailability?.[selectedOs.id] !== true}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-45 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
                 >
                   <span>
-                    {selectedPlan.processorTier === "ryzen-9950x"
+                    {osAvailability?.[selectedOs.id] !== true
+                      ? "Select an available OS image"
+                      : selectedPlan.processorTier === "ryzen-9950x"
                       ? "Request Ryzen Server (24h Delivery)"
                       : "Deploy Server (Coins / UPI / USDT)"}
                   </span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
+                {osCheckError && <p className="text-xs text-rose-300">{osCheckError} Refresh the page to retry.</p>}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <a

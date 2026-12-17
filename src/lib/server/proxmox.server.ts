@@ -585,7 +585,7 @@ export function isProxmoxTemplateVm(
 }
 
 export function inferOsKeyFromTemplateName(name: string): string {
-  const lower = name.toLowerCase();
+  const lower = name.toLowerCase().replace(/^(?:tpl|template)[-_]+/, "");
   if (lower.includes("docker")) return "docker-ubuntu";
   if (lower.includes("ubuntu") || lower.includes("noble") || lower.includes("jammy") || lower.includes("focal")) {
     if (lower.includes("24") || lower.includes("noble")) return "ubuntu-24-04";
@@ -628,7 +628,7 @@ export function inferOsKeyFromTemplateName(name: string): string {
 }
 
 export function normalizeRequestedOsKey(osId?: string, osLabel?: string): string {
-  const combined = `${osId || ""} ${osLabel || ""}`.trim();
+  const combined = (osId || osLabel || "").trim();
   if (!combined) return "ubuntu-24-04";
   const inferred = inferOsKeyFromTemplateName(combined);
   return inferred && inferred !== "linux" ? inferred : "ubuntu-24-04";
@@ -641,27 +641,7 @@ export function matchTemplateVmidForOs(
 ): number | null {
   const key = normalizeRequestedOsKey(osId, osLabel);
   const exact = templates.find((t) => t.osKey === key);
-  if (exact) return exact.vmid;
-
-  // Docker + Ubuntu can safely clone from ubuntu-24-04 when no dedicated docker-ubuntu template exists
-  if (key === "docker-ubuntu") {
-    const u24 = templates.find((t) => t.osKey === "ubuntu-24-04");
-    if (u24) return u24.vmid;
-  }
-
-  // Same OS family fallback (e.g. debian-12 -> debian-11 if only one Debian version is imported)
-  const familyPrefix = key.split("-")[0];
-  if (familyPrefix && familyPrefix.length >= 4) {
-    const familyMatch = templates.find((t) => t.osKey.startsWith(`${familyPrefix}-`));
-    if (familyMatch) return familyMatch.vmid;
-  }
-
-  const envExplicit = Number(process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || 0);
-  if (envExplicit > 0) return envExplicit;
-
-  const ubuntuFallback = templates.find((t) => t.osKey.startsWith("ubuntu-"));
-  if (ubuntuFallback) return ubuntuFallback.vmid;
-  return templates[0]?.vmid ?? null;
+  return exact?.vmid ?? null;
 }
 
 export async function listProxmoxTemplates(node?: string): Promise<ProxmoxTemplateSummary[]> {
