@@ -381,7 +381,7 @@ export function SparrowxInfraDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ action: "retry_queued" }),
+        body: JSON.stringify({ action: "retry_queued", includeFailed: true }),
       });
       const json = (await res.json()) as {
         ok?: boolean;

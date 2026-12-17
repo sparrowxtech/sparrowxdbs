@@ -525,24 +525,29 @@ SQL
 
 drain_awaiting_vps_orders() {
   pg_ready || return 0
-  local awaiting_cnt free_cnt
-  awaiting_cnt="$(docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -Atc \
-    "SELECT COUNT(*) FROM public.infra_servers WHERE provisioning_state = 'awaiting_ip';" 2>/dev/null | tr -d '[:space:]' || echo 0)"
-  [ "${awaiting_cnt:-0}" -gt 0 ] 2>/dev/null || return 0
-
-  free_cnt="$(docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -Atc \
-    "SELECT COUNT(*) FROM public.infra_ip_pool WHERE status = 'free';" 2>/dev/null | tr -d '[:space:]' || echo 0)"
-  [ "${free_cnt:-0}" -gt 0 ] 2>/dev/null || return 0
-
   local app_port="${APP_HOST_PORT:-3000}"
   local admin_key="${SPARROWX_ADMIN_API_KEY:-}"
+  # Infra orders live in the app's persistent infra-servers.json registry, not
+  # in a PostgreSQL infra_servers table. Ask the app to drain its own queue;
+  # the endpoint checks the IP pool and only starts orders waiting for an IP.
+  # Avoid retrying failed deployments on this 15-second loop; admins can retry
+  # those explicitly from the dashboard.
   if [ -n "${admin_key}" ] && command -v curl >/dev/null 2>&1; then
-    local res
-    res="$(curl -fsS -m 8 -X POST "http://127.0.0.1:${app_port}/api/infra/ip-pool" \
+    local res http_code
+    res="$(curl -sS -m 8 -w $'\n%{http_code}' -X POST "http://127.0.0.1:${app_port}/api/infra/ip-pool" \
       -H "Content-Type: application/json" \
       -H "x-sparrowx-admin-key: ${admin_key}" \
       -d '{"action":"retry_queued"}' 2>/dev/null || true)"
-    [ -n "${res}" ] && log_msg "DRAIN" "Triggered auto-provision for ${awaiting_cnt} awaiting_ip VM(s): ${res:0:180}"
+    http_code="${res##*$'\\n'}"
+    res="${res%$'\\n'*}"
+    if [ "${http_code}" = "200" ]; then
+      case "${res}" in
+        *'"autoDeployTriggered":0'*) ;;
+        *) log_msg "DRAIN" "Infra IP queue check: ${res:0:180}" ;;
+      esac
+    elif [ -n "${res}" ]; then
+      log_msg "WARN" "Infra IP queue check returned HTTP ${http_code}: ${res:0:180}"
+    fi
   fi
 }
 

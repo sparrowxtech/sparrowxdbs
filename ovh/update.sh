@@ -170,12 +170,7 @@ ensure_env_key() {
   local key="$1"
   local val="$2"
   local env_file="${INSTALL_DIR}/.env"
-  touch "${env_file}"
-  if grep -q "^${key}=" "${env_file}" 2>/dev/null; then
-    sed -i "s|^${key}=.*|${key}=${val}|" "${env_file}"
-  else
-    echo "${key}=${val}" >> "${env_file}"
-  fi
+  upsert_env_kv_file "${env_file}" "${key}" "${val}"
 }
 
 is_port_busy() {
@@ -1835,6 +1830,25 @@ load_env_file "${INSTALL_DIR}/.env"
 load_env_file "/etc/sparrowx/app.env"
 load_env_file "/etc/sparrowx/cf.env"
 
+# Encode credentials before embedding them in a PostgreSQL URI. Compose does
+# not URL-encode interpolated values, so characters such as @, :, /, #, and %
+# otherwise make PostgREST authenticate with a different password.
+urlencode_component() {
+  local LC_ALL=C input="$1" output="" char code escaped i
+  for ((i = 0; i < ${#input}; i++)); do
+    char="${input:i:1}"
+    case "${char}" in
+      [a-zA-Z0-9.~_-]) output+="${char}" ;;
+      *)
+        printf -v code '%d' "'${char}"
+        printf -v escaped '%%%02X' "${code}"
+        output+="${escaped}"
+        ;;
+    esac
+  done
+  printf '%s' "${output}"
+}
+
 # Authenticate the Proxmox probe using the same strict TLS rules as the app.
 # Normal CA/hostname verification is mandatory unless an explicit certificate
 # fingerprint pin is configured. Never fall back to an insecure curl request.
@@ -1999,6 +2013,7 @@ if [ -z "${POSTGRES_PASSWORD:-}" ] || [ "${#POSTGRES_PASSWORD}" -lt 12 ] || [ "$
     POSTGRES_PASSWORD="SpxPg_$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   fi
 fi
+POSTGRES_PASSWORD_URLENCODED="$(urlencode_component "${POSTGRES_PASSWORD}")"
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
   _ESC_PG_PASS="${POSTGRES_PASSWORD//\'/\'\'}"
   for _pg_cand in "${POSTGRES_USER}" "sparrowx" "postgres"; do
@@ -2079,6 +2094,7 @@ ensure_env_key "PGRST_HOST_PORT" "${PGRST_HOST_PORT}"
 ensure_env_key "PG_HOST_PORT" "${PG_HOST_PORT}"
 ensure_env_key "POSTGRES_USER" "${POSTGRES_USER}"
 ensure_env_key "POSTGRES_PASSWORD" "${POSTGRES_PASSWORD}"
+ensure_env_key "POSTGRES_PASSWORD_URLENCODED" "${POSTGRES_PASSWORD_URLENCODED}"
 ensure_env_key "POSTGRES_DB" "${POSTGRES_DB}"
 ensure_env_key "SPARROWX_JWT_SECRET" "${SPARROWX_JWT_SECRET}"
 ensure_env_key "SPARROWX_MASTER_SSO_SECRET" "${SPARROWX_MASTER_SSO_SECRET}"

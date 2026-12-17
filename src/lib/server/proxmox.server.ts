@@ -196,7 +196,14 @@ export function clearInfraServerStoreForTests(): void {
 }
 
 function normalizeFingerprint(fp: string): string {
-  return fp.trim().toUpperCase().replace(/[^0-9A-F]/g, "");
+  // Proxmox/OpenSSL prints `sha256 Fingerprint=<hex>`. Accept that complete
+  // output as well as a bare colon-separated SHA-256 value from the dashboard.
+  const value = fp
+    .trim()
+    .replace(/^sha-?256(?:\s+fingerprint)?\s*[=:]\s*/i, "")
+    .replace(/^fingerprint\s*[=:]\s*/i, "");
+  const hex = value.toUpperCase().replace(/[^0-9A-F]/g, "");
+  return hex.length === 64 ? hex : "";
 }
 
 function timingSafeHexMatch(a: string, b: string): boolean {
@@ -864,7 +871,10 @@ async function allocateNextProxmoxVmid(): Promise<number> {
   return 200 + Math.floor(Math.random() * 5000);
 }
 
-export async function listManagedInfraServers(options?: { suppressQueueDrain?: boolean }): Promise<{
+export async function listManagedInfraServers(options?: {
+  suppressQueueDrain?: boolean;
+  reconcileIpAssignments?: boolean;
+}): Promise<{
   proxmox: ProxmoxConfigStatus;
   servers: ManagedInfraServer[];
 }> {
@@ -925,6 +935,30 @@ export async function listManagedInfraServers(options?: { suppressQueueDrain?: b
         const id = existingByVmid?.id || pveId;
         const existing = existingByVmid || serverStore.get(id);
 
+        // On an explicit admin reconciliation, remove a stale duplicate IP
+        // from a VM only when the pool has exactly one assignment for that IP,
+        // it maps to a different live VMID, and that VMID's unique mapping is
+        // the same pool row. Keep the unassigned VM blocked from IP-dependent
+        // actions until an address is provisioned for it.
+        const existingIp = existing?.ipv4.trim() || "";
+        const competingAssignments = options?.reconcileIpAssignments && existing && hasRealIpv4(existingIp)
+          ? ipEntries.filter((entry) => entry.status === "assigned" && entry.publicIpv4.trim() === existingIp)
+          : [];
+        const assignedElsewhere = competingAssignments.length === 1
+          ? competingAssignments[0]
+          : undefined;
+        const assignedVmid = Number(assignedElsewhere?.assignedVmid || 0);
+        const assignedServer = Array.from(serverStore.values()).find((server) => server.vmid === assignedVmid);
+        const staleDuplicateIp = Boolean(
+          assignedElsewhere &&
+          assignedVmid > 0 &&
+          assignedVmid !== vmid &&
+          live.data instanceof Array &&
+          live.data.some((guest) => Number((guest as Record<string, unknown>).vmid || 0) === assignedVmid) &&
+          ipByVmid.get(assignedVmid)?.id === assignedElsewhere.id &&
+          (!assignedElsewhere.assignedServerId || assignedElsewhere.assignedServerId === assignedServer?.id),
+        );
+
         const isActivelyProvisioning =
           existing?.provisioningState === "cloning" ||
           existing?.provisioningState === "configuring";
@@ -973,7 +1007,7 @@ export async function listManagedInfraServers(options?: { suppressQueueDrain?: b
           os: existing?.os || "Linux (Cloud-Init)",
           ...(existing?.osId ? { osId: existing.osId } : {}),
           status,
-          ipv4: mappedIp?.publicIpv4 || existing?.ipv4 || "Unassigned",
+          ipv4: mappedIp?.publicIpv4 || (staleDuplicateIp ? "Unassigned" : existing?.ipv4) || "Unassigned",
           ...(existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp
             ? { tunnelPrivateIp: existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp }
             : {}),
@@ -1041,7 +1075,7 @@ export async function listManagedInfraServers(options?: { suppressQueueDrain?: b
         };
 
         serverStore.set(id, updatedServer);
-        if (mappedIp && existing?.ipv4 !== mappedIp.publicIpv4) {
+        if ((mappedIp && existing?.ipv4 !== mappedIp.publicIpv4) || (staleDuplicateIp && existing?.ipv4 !== "Unassigned")) {
           serverRegistryChanged = true;
         }
 

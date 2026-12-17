@@ -234,7 +234,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ action: "retry_queued" }),
+        body: JSON.stringify({ action: "retry_queued", includeFailed: true }),
       });
       const data = (await res.json()) as {
         ok?: boolean;

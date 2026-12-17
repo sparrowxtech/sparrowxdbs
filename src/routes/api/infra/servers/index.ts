@@ -30,7 +30,10 @@ export const Route = createFileRoute("/api/infra/servers/")({
           const { listManagedInfraServers } = await import(
             "@/lib/server/proxmox.server"
           );
-          const data = await listManagedInfraServers({ suppressQueueDrain: reconcileIpAssignments });
+          const data = await listManagedInfraServers({
+            suppressQueueDrain: reconcileIpAssignments,
+            reconcileIpAssignments,
+          });
           const callerEmail = claims?.email?.trim().toLowerCase() || "";
           const ownedServers = data.servers.filter(
             (s) => Boolean(callerEmail) && (s.ownerEmail || "").toLowerCase() === callerEmail,

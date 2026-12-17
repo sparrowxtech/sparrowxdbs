@@ -58,7 +58,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               "@/lib/server/proxmox.server"
             );
             const cfg = getProxmoxConfigStatus();
-            const drain = await drainAwaitingIpServers({ includeFailed: true });
+            const drain = await drainAwaitingIpServers({ includeFailed: body.includeFailed === true });
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
