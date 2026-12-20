@@ -16,7 +16,6 @@ function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose 
       return "victory";
     case "infra":
     case "ai":
-    case "agents":
       return "analyzing";
     default:
       return "greeting";

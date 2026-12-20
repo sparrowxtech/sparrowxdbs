@@ -10,7 +10,6 @@ export type RootRedirectTarget = {
     | "/infra"
     | "/deploy"
     | "/ai"
-    | "/agents"
     | "/dpdp"
     | "/security";
   search: Record<string, unknown>;
@@ -29,7 +28,6 @@ export type SubdomainProduct =
   | "infra"
   | "deploy"
   | "ai"
-  | "agents"
   | "dpdp";
 
 /**
@@ -47,7 +45,6 @@ const SUBDOMAIN_RULES: ReadonlyArray<{
   { prefixes: ["infra.", "metal.", "vps.", "cloud."], product: "infra", route: "/infra" },
   { prefixes: ["deploy."], product: "deploy", route: "/deploy" },
   { prefixes: ["ai."], product: "ai", route: "/ai" },
-  { prefixes: ["agents."], product: "agents", route: "/agents" },
   { prefixes: ["dpdp."], product: "dpdp", route: "/dpdp" },
   { prefixes: ["db.", "studio.", "supabase.", "sparrowbase."], product: "db", route: "/db" },
   { prefixes: ["sec.", "shield."], product: "shield", route: "/shield" },
@@ -75,7 +72,6 @@ const ROUTING_FLAG_KEYS = new Set([
   "vps",
   "deploy",
   "ai",
-  "agents",
   "dpdp",
 ]);
 
@@ -149,7 +145,6 @@ export type CanonicalProductKey =
   | "infra"
   | "deploy"
   | "ai"
-  | "agents"
   | "dpdp"
   | "game"
   | "game-dash"
@@ -168,7 +163,6 @@ const CANONICAL_PRODUCT_TARGETS: Record<
   infra: { prodBase: "https://infra.sparrowx.net", localPath: "/infra" },
   deploy: { prodBase: "https://deploy.sparrowx.net", localPath: "/deploy" },
   ai: { prodBase: "https://ai.sparrowx.net", localPath: "/ai" },
-  agents: { prodBase: "https://agents.sparrowx.net", localPath: "/agents" },
   dpdp: { prodBase: "https://dpdp.sparrowx.net", localPath: "/dpdp" },
   game: { prodBase: "https://sparrowx.net/game", localPath: "/game" },
   "game-dash": { prodBase: "https://sparrowx.net/game/dashboard", localPath: "/game/dashboard" },
@@ -274,8 +268,6 @@ export function resolveRootRedirectTarget(input: {
     destination = "/deploy";
   } else if (search.ai === "1") {
     destination = "/ai";
-  } else if (search.agents === "1") {
-    destination = "/agents";
   } else if (search.dpdp === "1") {
     destination = "/dpdp";
   }

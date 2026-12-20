@@ -10,7 +10,6 @@ export type RowieServiceId =
   | "drop"
   | "keys"
   | "ai"
-  | "agents"
   | "dpdp"
   | "master";
 
@@ -71,9 +70,6 @@ export function detectRowieServiceContext(
   }
   if (host.startsWith("ai.") || path.startsWith("/ai")) {
     return { id: "ai", label: "SparrowX AI Hosting" };
-  }
-  if (host.startsWith("agents.") || path.startsWith("/agents")) {
-    return { id: "agents", label: "SparrowX Agents" };
   }
   if (host.startsWith("dpdp.") || path.startsWith("/dpdp")) {
     return { id: "dpdp", label: "SparrowX DPDP" };
@@ -341,7 +337,7 @@ export function resolveRowieInstantReply(
     return {
       pose: "victory",
       answer:
-        "All SparrowX plans feature transparent INR (₹) pricing with 0% payment gateway fee via Direct UPI QR (instant UTR auto-verification), Binance USDT (TRC20 / BEP20), and SparrowX Coins! 1 SparrowX Coin = ₹1.00 INR, and your unified Coin balance works seamlessly across Cloud Infra VPS/VDS (infra.sparrowx.net), Game Hosting, Cloud DB, Deploy, Shield, AI, Agents, DPDP, Drop, and NetSec!",
+        "All SparrowX plans feature transparent INR (₹) pricing with 0% payment gateway fee via Direct UPI QR (instant UTR auto-verification), Binance USDT (TRC20 / BEP20), and SparrowX Coins! 1 SparrowX Coin = ₹1.00 INR, and your unified Coin balance works seamlessly across Cloud Infra VPS/VDS (infra.sparrowx.net), Game Hosting, Cloud DB, Deploy, Shield, AI, DPDP, Drop, and NetSec!",
       actions: [
         { label: "Deploy Infra with Coins", href: "/infra/configure" },
         { label: "Explore All Platforms", href: "/#platforms" },

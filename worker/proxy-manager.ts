@@ -33,7 +33,6 @@ const RESERVED_PLATFORM_HOSTS = new Set([
   "ai.sparrowx.net",
   "file.sparrowx.net",
   "password.sparrowx.net",
-  "agents.sparrowx.net",
   "dpdp.sparrowx.net",
   "game.sparrowx.net",
   "game.panel.sparrowx.net",

@@ -29,7 +29,7 @@ export type CheckoutPayMethod = "sparrowx_coins" | "upi" | "binance_usdt_trc20" 
 export interface UpiCheckoutOrder {
   orderId: string;
   method?: CheckoutPayMethod;
-  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy" | "ai" | "agents" | "dpdp" | "gateway";
+  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy" | "ai" | "dpdp" | "gateway";
   planId: string;
   planName: string;
   amountInr: number;

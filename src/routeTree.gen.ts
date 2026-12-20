@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as DbRouteImport } from './routes/db'
 import { Route as DeployRouteImport } from './routes/deploy'
@@ -19,6 +18,7 @@ import { Route as DomainsRouteImport } from './routes/domains'
 import { Route as DpdpRouteImport } from './routes/dpdp'
 import { Route as DropRouteImport } from './routes/drop'
 import { Route as ErrorsRouteImport } from './routes/errors'
+import { Route as FreeHostingRouteImport } from './routes/free-hosting'
 import { Route as GatewayRouteImport } from './routes/gateway'
 import { Route as KeysRouteImport } from './routes/keys'
 import { Route as LoginRouteImport } from './routes/login'
@@ -43,6 +43,9 @@ import { Route as InfraConfigureRouteImport } from './routes/infra.configure'
 import { Route as InfraDashboardRouteImport } from './routes/infra.dashboard'
 import { Route as ProjectsIdRouteImport } from './routes/projects.$id'
 import { Route as ApiAdminCoinsRouteImport } from './routes/api/admin/coins'
+import { Route as ApiAdminFreeHostingRouteImport } from './routes/api/admin/free-hosting'
+import { Route as ApiAdminPromosRouteImport } from './routes/api/admin/promos'
+import { Route as ApiAdminPteroSecurityRouteImport } from './routes/api/admin/ptero-security'
 import { Route as ApiAiAdminRouteImport } from './routes/api/ai/admin'
 import { Route as ApiAiInstancesRouteImport } from './routes/api/ai/instances'
 import { Route as ApiAuthMasterSsoRouteImport } from './routes/api/auth/master-sso'
@@ -62,6 +65,8 @@ import { Route as ApiDeployDomainsRouteImport } from './routes/api/deploy/domain
 import { Route as ApiDeployProjectsRouteImport } from './routes/api/deploy/projects'
 import { Route as ApiDeploySiteRouteImport } from './routes/api/deploy/site'
 import { Route as ApiDeployUsageRouteImport } from './routes/api/deploy/usage'
+import { Route as ApiFreeHostingProvisionRouteImport } from './routes/api/free-hosting/provision'
+import { Route as ApiFreeHostingStatusRouteImport } from './routes/api/free-hosting/status'
 import { Route as ApiGameDiagnosticsRouteImport } from './routes/api/game/diagnostics'
 import { Route as ApiGameEggsCatalogRouteImport } from './routes/api/game/eggs-catalog'
 import { Route as ApiGamePanelSsoRouteImport } from './routes/api/game/panel-sso'
@@ -84,6 +89,8 @@ import { Route as ApiSystemBackboneRouteImport } from './routes/api/system/backb
 import { Route as ApiSystemConfigStatusRouteImport } from './routes/api/system/config-status'
 import { Route as ApiTelemetryDiscordRouteImport } from './routes/api/telemetry/discord'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api/webhooks/github'
+import { Route as ApiAuthDiscordCallbackRouteImport } from './routes/api/auth/discord/callback'
+import { Route as ApiAuthDiscordLoginRouteImport } from './routes/api/auth/discord/login'
 import { Route as ApiAuthGithubCallbackRouteImport } from './routes/api/auth/github/callback'
 import { Route as ApiAuthGithubLoginRouteImport } from './routes/api/auth/github/login'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
@@ -91,6 +98,7 @@ import { Route as ApiAuthGoogleLoginRouteImport } from './routes/api/auth/google
 import { Route as ApiDeployGithubReposRouteImport } from './routes/api/deploy/github.repos'
 import { Route as ApiDeployInternalAskRouteImport } from './routes/api/deploy/internal.ask'
 import { Route as ApiDeployProjectsIdRouteImport } from './routes/api/deploy/projects.$id'
+import { Route as ApiFreeHostingRenewServerIdRouteImport } from './routes/api/free-hosting/renew.$serverId'
 import { Route as ApiInfraProxmoxVerifyRouteImport } from './routes/api/infra/proxmox/verify'
 import { Route as ApiInfraServersIndexRouteImport } from './routes/api/infra/servers/index'
 import { Route as ApiInfraServersActionRouteImport } from './routes/api/infra/servers/action'
@@ -103,11 +111,6 @@ import { Route as ApiDeployDeploymentsIdStreamRouteImport } from './routes/api/d
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AgentsRoute = AgentsRouteImport.update({
-  id: '/agents',
-  path: '/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiRoute = AiRouteImport.update({
@@ -148,6 +151,11 @@ const DropRoute = DropRouteImport.update({
 const ErrorsRoute = ErrorsRouteImport.update({
   id: '/errors',
   path: '/errors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FreeHostingRoute = FreeHostingRouteImport.update({
+  id: '/free-hosting',
+  path: '/free-hosting',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GatewayRoute = GatewayRouteImport.update({
@@ -270,6 +278,21 @@ const ApiAdminCoinsRoute = ApiAdminCoinsRouteImport.update({
   path: '/api/admin/coins',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminFreeHostingRoute = ApiAdminFreeHostingRouteImport.update({
+  id: '/api/admin/free-hosting',
+  path: '/api/admin/free-hosting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminPromosRoute = ApiAdminPromosRouteImport.update({
+  id: '/api/admin/promos',
+  path: '/api/admin/promos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminPteroSecurityRoute = ApiAdminPteroSecurityRouteImport.update({
+  id: '/api/admin/ptero-security',
+  path: '/api/admin/ptero-security',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiAdminRoute = ApiAiAdminRouteImport.update({
   id: '/api/ai/admin',
   path: '/api/ai/admin',
@@ -365,6 +388,16 @@ const ApiDeploySiteRoute = ApiDeploySiteRouteImport.update({
 const ApiDeployUsageRoute = ApiDeployUsageRouteImport.update({
   id: '/api/deploy/usage',
   path: '/api/deploy/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFreeHostingProvisionRoute = ApiFreeHostingProvisionRouteImport.update({
+  id: '/api/free-hosting/provision',
+  path: '/api/free-hosting/provision',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFreeHostingStatusRoute = ApiFreeHostingStatusRouteImport.update({
+  id: '/api/free-hosting/status',
+  path: '/api/free-hosting/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGameDiagnosticsRoute = ApiGameDiagnosticsRouteImport.update({
@@ -478,6 +511,16 @@ const ApiWebhooksGithubRoute = ApiWebhooksGithubRouteImport.update({
   path: '/api/webhooks/github',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthDiscordCallbackRoute = ApiAuthDiscordCallbackRouteImport.update({
+  id: '/api/auth/discord/callback',
+  path: '/api/auth/discord/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthDiscordLoginRoute = ApiAuthDiscordLoginRouteImport.update({
+  id: '/api/auth/discord/login',
+  path: '/api/auth/discord/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthGithubCallbackRoute = ApiAuthGithubCallbackRouteImport.update({
   id: '/api/auth/github/callback',
   path: '/api/auth/github/callback',
@@ -513,6 +556,12 @@ const ApiDeployProjectsIdRoute = ApiDeployProjectsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiDeployProjectsRoute,
 } as any)
+const ApiFreeHostingRenewServerIdRoute =
+  ApiFreeHostingRenewServerIdRouteImport.update({
+    id: '/api/free-hosting/renew/$serverId',
+    path: '/api/free-hosting/renew/$serverId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInfraProxmoxVerifyRoute = ApiInfraProxmoxVerifyRouteImport.update({
   id: '/api/infra/proxmox/verify',
   path: '/api/infra/proxmox/verify',
@@ -559,7 +608,6 @@ const ApiDeployDeploymentsIdStreamRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
   '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
@@ -568,6 +616,7 @@ export interface FileRoutesByFullPath {
   '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
+  '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
@@ -592,6 +641,9 @@ export interface FileRoutesByFullPath {
   '/game/': typeof GameIndexRoute
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
+  '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/promos': typeof ApiAdminPromosRoute
+  '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -611,6 +663,8 @@ export interface FileRoutesByFullPath {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/free-hosting/provision': typeof ApiFreeHostingProvisionRoute
+  '/api/free-hosting/status': typeof ApiFreeHostingStatusRoute
   '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
@@ -633,6 +687,8 @@ export interface FileRoutesByFullPath {
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/login': typeof ApiAuthDiscordLoginRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
   '/api/auth/github/login': typeof ApiAuthGithubLoginRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -640,6 +696,7 @@ export interface FileRoutesByFullPath {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/free-hosting/renew/$serverId': typeof ApiFreeHostingRenewServerIdRoute
   '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
@@ -651,7 +708,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
   '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
@@ -660,6 +716,7 @@ export interface FileRoutesByTo {
   '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
+  '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
@@ -684,6 +741,9 @@ export interface FileRoutesByTo {
   '/game': typeof GameIndexRoute
   '/infra': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
+  '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/promos': typeof ApiAdminPromosRoute
+  '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -703,6 +763,8 @@ export interface FileRoutesByTo {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/free-hosting/provision': typeof ApiFreeHostingProvisionRoute
+  '/api/free-hosting/status': typeof ApiFreeHostingStatusRoute
   '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
@@ -725,6 +787,8 @@ export interface FileRoutesByTo {
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/login': typeof ApiAuthDiscordLoginRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
   '/api/auth/github/login': typeof ApiAuthGithubLoginRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -732,6 +796,7 @@ export interface FileRoutesByTo {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/free-hosting/renew/$serverId': typeof ApiFreeHostingRenewServerIdRoute
   '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
@@ -744,7 +809,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
   '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
@@ -753,6 +817,7 @@ export interface FileRoutesById {
   '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
+  '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
@@ -777,6 +842,9 @@ export interface FileRoutesById {
   '/game/': typeof GameIndexRoute
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
+  '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/promos': typeof ApiAdminPromosRoute
+  '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/ai/admin': typeof ApiAiAdminRoute
   '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
@@ -796,6 +864,8 @@ export interface FileRoutesById {
   '/api/deploy/projects': typeof ApiDeployProjectsRouteWithChildren
   '/api/deploy/site': typeof ApiDeploySiteRoute
   '/api/deploy/usage': typeof ApiDeployUsageRoute
+  '/api/free-hosting/provision': typeof ApiFreeHostingProvisionRoute
+  '/api/free-hosting/status': typeof ApiFreeHostingStatusRoute
   '/api/game/diagnostics': typeof ApiGameDiagnosticsRoute
   '/api/game/eggs-catalog': typeof ApiGameEggsCatalogRoute
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
@@ -818,6 +888,8 @@ export interface FileRoutesById {
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/login': typeof ApiAuthDiscordLoginRoute
   '/api/auth/github/callback': typeof ApiAuthGithubCallbackRoute
   '/api/auth/github/login': typeof ApiAuthGithubLoginRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -825,6 +897,7 @@ export interface FileRoutesById {
   '/api/deploy/github/repos': typeof ApiDeployGithubReposRoute
   '/api/deploy/internal/ask': typeof ApiDeployInternalAskRoute
   '/api/deploy/projects/$id': typeof ApiDeployProjectsIdRoute
+  '/api/free-hosting/renew/$serverId': typeof ApiFreeHostingRenewServerIdRoute
   '/api/infra/proxmox/verify': typeof ApiInfraProxmoxVerifyRoute
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
@@ -838,7 +911,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/agents'
     | '/ai'
     | '/db'
     | '/deploy'
@@ -847,6 +919,7 @@ export interface FileRouteTypes {
     | '/dpdp'
     | '/drop'
     | '/errors'
+    | '/free-hosting'
     | '/gateway'
     | '/keys'
     | '/login'
@@ -871,6 +944,9 @@ export interface FileRouteTypes {
     | '/game/'
     | '/infra/'
     | '/api/admin/coins'
+    | '/api/admin/free-hosting'
+    | '/api/admin/promos'
+    | '/api/admin/ptero-security'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -890,6 +966,8 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/free-hosting/provision'
+    | '/api/free-hosting/status'
     | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
@@ -912,6 +990,8 @@ export interface FileRouteTypes {
     | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
+    | '/api/auth/discord/callback'
+    | '/api/auth/discord/login'
     | '/api/auth/github/callback'
     | '/api/auth/github/login'
     | '/api/auth/google/callback'
@@ -919,6 +999,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/free-hosting/renew/$serverId'
     | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
@@ -930,7 +1011,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/agents'
     | '/ai'
     | '/db'
     | '/deploy'
@@ -939,6 +1019,7 @@ export interface FileRouteTypes {
     | '/dpdp'
     | '/drop'
     | '/errors'
+    | '/free-hosting'
     | '/gateway'
     | '/keys'
     | '/login'
@@ -963,6 +1044,9 @@ export interface FileRouteTypes {
     | '/game'
     | '/infra'
     | '/api/admin/coins'
+    | '/api/admin/free-hosting'
+    | '/api/admin/promos'
+    | '/api/admin/ptero-security'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -982,6 +1066,8 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/free-hosting/provision'
+    | '/api/free-hosting/status'
     | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
@@ -1004,6 +1090,8 @@ export interface FileRouteTypes {
     | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
+    | '/api/auth/discord/callback'
+    | '/api/auth/discord/login'
     | '/api/auth/github/callback'
     | '/api/auth/github/login'
     | '/api/auth/google/callback'
@@ -1011,6 +1099,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/free-hosting/renew/$serverId'
     | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
@@ -1022,7 +1111,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/agents'
     | '/ai'
     | '/db'
     | '/deploy'
@@ -1031,6 +1119,7 @@ export interface FileRouteTypes {
     | '/dpdp'
     | '/drop'
     | '/errors'
+    | '/free-hosting'
     | '/gateway'
     | '/keys'
     | '/login'
@@ -1055,6 +1144,9 @@ export interface FileRouteTypes {
     | '/game/'
     | '/infra/'
     | '/api/admin/coins'
+    | '/api/admin/free-hosting'
+    | '/api/admin/promos'
+    | '/api/admin/ptero-security'
     | '/api/ai/admin'
     | '/api/ai/instances'
     | '/api/auth/master-sso'
@@ -1074,6 +1166,8 @@ export interface FileRouteTypes {
     | '/api/deploy/projects'
     | '/api/deploy/site'
     | '/api/deploy/usage'
+    | '/api/free-hosting/provision'
+    | '/api/free-hosting/status'
     | '/api/game/diagnostics'
     | '/api/game/eggs-catalog'
     | '/api/game/panel-sso'
@@ -1096,6 +1190,8 @@ export interface FileRouteTypes {
     | '/api/system/config-status'
     | '/api/telemetry/discord'
     | '/api/webhooks/github'
+    | '/api/auth/discord/callback'
+    | '/api/auth/discord/login'
     | '/api/auth/github/callback'
     | '/api/auth/github/login'
     | '/api/auth/google/callback'
@@ -1103,6 +1199,7 @@ export interface FileRouteTypes {
     | '/api/deploy/github/repos'
     | '/api/deploy/internal/ask'
     | '/api/deploy/projects/$id'
+    | '/api/free-hosting/renew/$serverId'
     | '/api/infra/proxmox/verify'
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
@@ -1115,7 +1212,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AgentsRoute: typeof AgentsRoute
   AiRoute: typeof AiRoute
   DbRoute: typeof DbRoute
   DeployRoute: typeof DeployRouteWithChildren
@@ -1124,6 +1220,7 @@ export interface RootRouteChildren {
   DpdpRoute: typeof DpdpRoute
   DropRoute: typeof DropRoute
   ErrorsRoute: typeof ErrorsRoute
+  FreeHostingRoute: typeof FreeHostingRoute
   GatewayRoute: typeof GatewayRoute
   KeysRoute: typeof KeysRoute
   LoginRoute: typeof LoginRoute
@@ -1147,6 +1244,9 @@ export interface RootRouteChildren {
   GameIndexRoute: typeof GameIndexRoute
   InfraIndexRoute: typeof InfraIndexRoute
   ApiAdminCoinsRoute: typeof ApiAdminCoinsRoute
+  ApiAdminFreeHostingRoute: typeof ApiAdminFreeHostingRoute
+  ApiAdminPromosRoute: typeof ApiAdminPromosRoute
+  ApiAdminPteroSecurityRoute: typeof ApiAdminPteroSecurityRoute
   ApiAiAdminRoute: typeof ApiAiAdminRoute
   ApiAiInstancesRoute: typeof ApiAiInstancesRoute
   ApiAuthMasterSsoRoute: typeof ApiAuthMasterSsoRoute
@@ -1166,6 +1266,8 @@ export interface RootRouteChildren {
   ApiDeployProjectsRoute: typeof ApiDeployProjectsRouteWithChildren
   ApiDeploySiteRoute: typeof ApiDeploySiteRoute
   ApiDeployUsageRoute: typeof ApiDeployUsageRoute
+  ApiFreeHostingProvisionRoute: typeof ApiFreeHostingProvisionRoute
+  ApiFreeHostingStatusRoute: typeof ApiFreeHostingStatusRoute
   ApiGameDiagnosticsRoute: typeof ApiGameDiagnosticsRoute
   ApiGameEggsCatalogRoute: typeof ApiGameEggsCatalogRoute
   ApiGamePanelSsoRoute: typeof ApiGamePanelSsoRoute
@@ -1188,12 +1290,15 @@ export interface RootRouteChildren {
   ApiSystemConfigStatusRoute: typeof ApiSystemConfigStatusRoute
   ApiTelemetryDiscordRoute: typeof ApiTelemetryDiscordRoute
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
+  ApiAuthDiscordCallbackRoute: typeof ApiAuthDiscordCallbackRoute
+  ApiAuthDiscordLoginRoute: typeof ApiAuthDiscordLoginRoute
   ApiAuthGithubCallbackRoute: typeof ApiAuthGithubCallbackRoute
   ApiAuthGithubLoginRoute: typeof ApiAuthGithubLoginRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiAuthGoogleLoginRoute: typeof ApiAuthGoogleLoginRoute
   ApiDeployGithubReposRoute: typeof ApiDeployGithubReposRoute
   ApiDeployInternalAskRoute: typeof ApiDeployInternalAskRoute
+  ApiFreeHostingRenewServerIdRoute: typeof ApiFreeHostingRenewServerIdRoute
   ApiInfraProxmoxVerifyRoute: typeof ApiInfraProxmoxVerifyRoute
   ApiInfraServersActionRoute: typeof ApiInfraServersActionRoute
   ApiInfraServersBackupRoute: typeof ApiInfraServersBackupRoute
@@ -1210,13 +1315,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agents': {
-      id: '/agents'
-      path: '/agents'
-      fullPath: '/agents'
-      preLoaderRoute: typeof AgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai': {
@@ -1273,6 +1371,13 @@ declare module '@tanstack/react-router' {
       path: '/errors'
       fullPath: '/errors'
       preLoaderRoute: typeof ErrorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/free-hosting': {
+      id: '/free-hosting'
+      path: '/free-hosting'
+      fullPath: '/free-hosting'
+      preLoaderRoute: typeof FreeHostingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gateway': {
@@ -1443,6 +1548,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminCoinsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/free-hosting': {
+      id: '/api/admin/free-hosting'
+      path: '/api/admin/free-hosting'
+      fullPath: '/api/admin/free-hosting'
+      preLoaderRoute: typeof ApiAdminFreeHostingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/promos': {
+      id: '/api/admin/promos'
+      path: '/api/admin/promos'
+      fullPath: '/api/admin/promos'
+      preLoaderRoute: typeof ApiAdminPromosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/ptero-security': {
+      id: '/api/admin/ptero-security'
+      path: '/api/admin/ptero-security'
+      fullPath: '/api/admin/ptero-security'
+      preLoaderRoute: typeof ApiAdminPteroSecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/admin': {
       id: '/api/ai/admin'
       path: '/api/ai/admin'
@@ -1574,6 +1700,20 @@ declare module '@tanstack/react-router' {
       path: '/api/deploy/usage'
       fullPath: '/api/deploy/usage'
       preLoaderRoute: typeof ApiDeployUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/free-hosting/provision': {
+      id: '/api/free-hosting/provision'
+      path: '/api/free-hosting/provision'
+      fullPath: '/api/free-hosting/provision'
+      preLoaderRoute: typeof ApiFreeHostingProvisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/free-hosting/status': {
+      id: '/api/free-hosting/status'
+      path: '/api/free-hosting/status'
+      fullPath: '/api/free-hosting/status'
+      preLoaderRoute: typeof ApiFreeHostingStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/game/diagnostics': {
@@ -1730,6 +1870,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksGithubRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/discord/callback': {
+      id: '/api/auth/discord/callback'
+      path: '/api/auth/discord/callback'
+      fullPath: '/api/auth/discord/callback'
+      preLoaderRoute: typeof ApiAuthDiscordCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/discord/login': {
+      id: '/api/auth/discord/login'
+      path: '/api/auth/discord/login'
+      fullPath: '/api/auth/discord/login'
+      preLoaderRoute: typeof ApiAuthDiscordLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/github/callback': {
       id: '/api/auth/github/callback'
       path: '/api/auth/github/callback'
@@ -1778,6 +1932,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/deploy/projects/$id'
       preLoaderRoute: typeof ApiDeployProjectsIdRouteImport
       parentRoute: typeof ApiDeployProjectsRoute
+    }
+    '/api/free-hosting/renew/$serverId': {
+      id: '/api/free-hosting/renew/$serverId'
+      path: '/api/free-hosting/renew/$serverId'
+      fullPath: '/api/free-hosting/renew/$serverId'
+      preLoaderRoute: typeof ApiFreeHostingRenewServerIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/infra/proxmox/verify': {
       id: '/api/infra/proxmox/verify'
@@ -1873,7 +2034,6 @@ const ApiDeployProjectsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AgentsRoute: AgentsRoute,
   AiRoute: AiRoute,
   DbRoute: DbRoute,
   DeployRoute: DeployRouteWithChildren,
@@ -1882,6 +2042,7 @@ const rootRouteChildren: RootRouteChildren = {
   DpdpRoute: DpdpRoute,
   DropRoute: DropRoute,
   ErrorsRoute: ErrorsRoute,
+  FreeHostingRoute: FreeHostingRoute,
   GatewayRoute: GatewayRoute,
   KeysRoute: KeysRoute,
   LoginRoute: LoginRoute,
@@ -1905,6 +2066,9 @@ const rootRouteChildren: RootRouteChildren = {
   GameIndexRoute: GameIndexRoute,
   InfraIndexRoute: InfraIndexRoute,
   ApiAdminCoinsRoute: ApiAdminCoinsRoute,
+  ApiAdminFreeHostingRoute: ApiAdminFreeHostingRoute,
+  ApiAdminPromosRoute: ApiAdminPromosRoute,
+  ApiAdminPteroSecurityRoute: ApiAdminPteroSecurityRoute,
   ApiAiAdminRoute: ApiAiAdminRoute,
   ApiAiInstancesRoute: ApiAiInstancesRoute,
   ApiAuthMasterSsoRoute: ApiAuthMasterSsoRoute,
@@ -1924,6 +2088,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeployProjectsRoute: ApiDeployProjectsRouteWithChildren,
   ApiDeploySiteRoute: ApiDeploySiteRoute,
   ApiDeployUsageRoute: ApiDeployUsageRoute,
+  ApiFreeHostingProvisionRoute: ApiFreeHostingProvisionRoute,
+  ApiFreeHostingStatusRoute: ApiFreeHostingStatusRoute,
   ApiGameDiagnosticsRoute: ApiGameDiagnosticsRoute,
   ApiGameEggsCatalogRoute: ApiGameEggsCatalogRoute,
   ApiGamePanelSsoRoute: ApiGamePanelSsoRoute,
@@ -1946,12 +2112,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSystemConfigStatusRoute: ApiSystemConfigStatusRoute,
   ApiTelemetryDiscordRoute: ApiTelemetryDiscordRoute,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
+  ApiAuthDiscordCallbackRoute: ApiAuthDiscordCallbackRoute,
+  ApiAuthDiscordLoginRoute: ApiAuthDiscordLoginRoute,
   ApiAuthGithubCallbackRoute: ApiAuthGithubCallbackRoute,
   ApiAuthGithubLoginRoute: ApiAuthGithubLoginRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiAuthGoogleLoginRoute: ApiAuthGoogleLoginRoute,
   ApiDeployGithubReposRoute: ApiDeployGithubReposRoute,
   ApiDeployInternalAskRoute: ApiDeployInternalAskRoute,
+  ApiFreeHostingRenewServerIdRoute: ApiFreeHostingRenewServerIdRoute,
   ApiInfraProxmoxVerifyRoute: ApiInfraProxmoxVerifyRoute,
   ApiInfraServersActionRoute: ApiInfraServersActionRoute,
   ApiInfraServersBackupRoute: ApiInfraServersBackupRoute,

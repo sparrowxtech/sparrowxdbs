@@ -1528,7 +1528,7 @@ ensure_game_letsencrypt_ssl() {
   issue_le_cert_to_ovh_ssl "${infra_domain}" "infra"
   issue_le_cert_to_ovh_ssl "${php_domain}" "php"
   local extra_sub
-  for extra_sub in ai deploy dpdp agents; do
+  for extra_sub in ai deploy dpdp; do
     issue_le_cert_to_ovh_ssl "${extra_sub}.${SPARROWX_DOMAIN}" "${extra_sub}"
   done
   if dig +short A "dpd.${SPARROWX_DOMAIN}" @1.1.1.1 2>/dev/null | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -1572,7 +1572,6 @@ ensure_core_letsencrypt_ssl() {
     "metal.${root_domain}"
     "deploy.${root_domain}"
     "ai.${root_domain}"
-    "agents.${root_domain}"
     "dpdp.${root_domain}"
     "dpd.${root_domain}"
     "console.${root_domain}"
@@ -2034,7 +2033,6 @@ DOMAIN_INFRA="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN}}"
 DOMAIN_AI="${DOMAIN_AI:-ai.${SPARROWX_DOMAIN}}"
 DOMAIN_DEPLOY="${DOMAIN_DEPLOY:-deploy.${SPARROWX_DOMAIN}}"
 DOMAIN_DPDP="${DOMAIN_DPDP:-dpdp.${SPARROWX_DOMAIN}}"
-DOMAIN_AGENTS="${DOMAIN_AGENTS:-agents.${SPARROWX_DOMAIN}}"
 DOMAIN_CONSOLE="${DOMAIN_CONSOLE:-console.${SPARROWX_DOMAIN}}"
 DOMAIN_ADMIN="${DOMAIN_ADMIN:-admin.${SPARROWX_DOMAIN}}"
 DOMAIN_PHP="${DOMAIN_PHP:-php.${SPARROWX_DOMAIN}}"
@@ -2128,7 +2126,6 @@ ensure_env_key "DOMAIN_INFRA" "${DOMAIN_INFRA}"
 ensure_env_key "DOMAIN_AI" "${DOMAIN_AI}"
 ensure_env_key "DOMAIN_DEPLOY" "${DOMAIN_DEPLOY}"
 ensure_env_key "DOMAIN_DPDP" "${DOMAIN_DPDP}"
-ensure_env_key "DOMAIN_AGENTS" "${DOMAIN_AGENTS}"
 ensure_env_key "DOMAIN_CONSOLE" "${DOMAIN_CONSOLE}"
 ensure_env_key "DOMAIN_ADMIN" "${DOMAIN_ADMIN}"
 ensure_env_key "DOMAIN_PHP" "${DOMAIN_PHP}"
@@ -2170,7 +2167,7 @@ ensure_env_key "PTERO_SSO_SECRET" "${PTERO_SSO_SECRET}"
 [ -n "${GITHUB_CLIENT_ID:-}" ] && ensure_env_key "GITHUB_CLIENT_ID" "${GITHUB_CLIENT_ID}"
 [ -n "${GITHUB_CLIENT_SECRET:-}" ] && ensure_env_key "GITHUB_CLIENT_SECRET" "${GITHUB_CLIENT_SECRET}"
 [ -n "${GITHUB_REDIRECT_URI:-}" ] && ensure_env_key "GITHUB_REDIRECT_URI" "${GITHUB_REDIRECT_URI}"
-export SPARROWX_DOMAIN SPARROWX_STUDIO_DOMAIN DOMAIN_INFRA DOMAIN_AI DOMAIN_DEPLOY DOMAIN_DPDP DOMAIN_AGENTS DOMAIN_CONSOLE DOMAIN_ADMIN DOMAIN_PHP DOMAIN_GAME DOMAIN_GAME_WEB DOMAIN_GAME_DASH DOMAIN_GAMESEC GAMESEC_PORT GAMESEC_REPO_URL GAMESEC_DIR GAMESEC_UPSTREAM_URL DOMAIN_NETSEC NETSEC_PORT NETSEC_REPO_URL NETSEC_DIR NETSEC_UPSTREAM_URL PTERO_PORT SPARROWX_PUBLIC_IP HTTP_PORT HTTPS_PORT APP_HOST_PORT PGRST_HOST_PORT PG_HOST_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB SPARROWX_JWT_SECRET SPARROWX_MASTER_SSO_SECRET SPARROWX_REDIS_SECRET PTERO_URL PTERO_SSO_SECRET PTERO_ADMIN_EMAIL PTERO_ADMIN_USER PTERO_ADMIN_PASSWORD PTERO_DB_NAME PTERO_DB_USER PTERO_DB_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GITHUB_REDIRECT_URI
+export SPARROWX_DOMAIN SPARROWX_STUDIO_DOMAIN DOMAIN_INFRA DOMAIN_AI DOMAIN_DEPLOY DOMAIN_DPDP DOMAIN_CONSOLE DOMAIN_ADMIN DOMAIN_PHP DOMAIN_GAME DOMAIN_GAME_WEB DOMAIN_GAME_DASH DOMAIN_GAMESEC GAMESEC_PORT GAMESEC_REPO_URL GAMESEC_DIR GAMESEC_UPSTREAM_URL DOMAIN_NETSEC NETSEC_PORT NETSEC_REPO_URL NETSEC_DIR NETSEC_UPSTREAM_URL PTERO_PORT SPARROWX_PUBLIC_IP HTTP_PORT HTTPS_PORT APP_HOST_PORT PGRST_HOST_PORT PG_HOST_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB SPARROWX_JWT_SECRET SPARROWX_MASTER_SSO_SECRET SPARROWX_REDIS_SECRET PTERO_URL PTERO_SSO_SECRET PTERO_ADMIN_EMAIL PTERO_ADMIN_USER PTERO_ADMIN_PASSWORD PTERO_DB_NAME PTERO_DB_USER PTERO_DB_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GITHUB_REDIRECT_URI
 
 log_ok "Environment validated (${SPARROWX_DOMAIN} @ ${SPARROWX_PUBLIC_IP})"
 
@@ -2377,7 +2374,7 @@ if [ ! -s "${SSL_CERT}" ] || [ ! -s "${SSL_KEY}" ] || ! openssl x509 -in "${SSL_
     -keyout "${SSL_KEY}" \
     -out "${SSL_CERT}" \
     -subj "/CN=${SPARROWX_DOMAIN}" \
-    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_AGENTS},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
+    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
     openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
       -keyout "${SSL_KEY}" \
       -out "${SSL_CERT}" \
@@ -2389,7 +2386,7 @@ if is_pterodactyl_installed; then
   heal_pterodactyl_host_nginx
 fi
 
-for _cert_prefix in ptero game-web game-dash gamesec netsec infra php ai deploy dpdp agents; do
+for _cert_prefix in ptero game-web game-dash gamesec netsec infra php ai deploy dpdp; do
   if [ ! -s "${INSTALL_DIR}/ovh/ssl/${_cert_prefix}-fullchain.pem" ] && [ -s "${INSTALL_DIR}/ovh/ssl/fullchain.pem" ]; then
     cp -f "${INSTALL_DIR}/ovh/ssl/fullchain.pem" "${INSTALL_DIR}/ovh/ssl/${_cert_prefix}-fullchain.pem" 2>/dev/null || true
   fi
@@ -3073,9 +3070,9 @@ server {
 }
 EOF
 
-  # 11. Standalone Platform Subdomains (ai, deploy, dpdp+dpd, agents, console, admin)
+  # 11. Standalone Platform Subdomains (ai, deploy, dpdp+dpd, console, admin)
   local _sub _sub_dom _sub_server_names _sub_cert _sub_key _sub_extra_headers
-  for _sub in ai deploy dpdp agents; do
+  for _sub in ai deploy dpdp; do
     _sub_dom="${_sub}.${SPARROWX_DOMAIN:-sparrowx.local}"
     _sub_server_names="${_sub_dom}"
     if [ "${_sub}" = "dpdp" ]; then
@@ -3165,7 +3162,7 @@ EOF
 }
 
 render_sparrowx_nginx_conf
-log_ok "Nginx reverse proxy configured for SparrowX + ${DOMAIN_INFRA}, ${DOMAIN_AI}, ${DOMAIN_DEPLOY}, ${DOMAIN_DPDP}, ${DOMAIN_AGENTS}, ${DOMAIN_PHP}, ${DOMAIN_GAME_WEB}, ${DOMAIN_GAME_DASH}, ${DOMAIN_GAMESEC}, ${DOMAIN_NETSEC} & ${DOMAIN_GAME}"
+log_ok "Nginx reverse proxy configured for SparrowX + ${DOMAIN_INFRA}, ${DOMAIN_AI}, ${DOMAIN_DEPLOY}, ${DOMAIN_DPDP}, ${DOMAIN_PHP}, ${DOMAIN_GAME_WEB}, ${DOMAIN_GAME_DASH}, ${DOMAIN_GAMESEC}, ${DOMAIN_NETSEC} & ${DOMAIN_GAME}"
 
 # ==============================================================================
 # STEP 5/7: Auto-Upgrade Systemd Daemon & CLI Symlinks
@@ -3644,7 +3641,6 @@ PLATFORM_DOMAINS_ALL=(
   "${DOMAIN_DEPLOY}"
   "${DOMAIN_DPDP}"
   "dpd.${SPARROWX_DOMAIN}"
-  "${DOMAIN_AGENTS}"
   "db.${SPARROWX_DOMAIN}"
   "sec.${SPARROWX_DOMAIN}"
   "file.${SPARROWX_DOMAIN}"
@@ -3694,7 +3690,7 @@ if [ "${#FAILED_PLAT_DOMAINS[@]}" -gt 0 ]; then
     log_err "Subdomain(s) still returning errors after heal: ${STILL_FAILED_PLAT[*]}"
   fi
 else
-  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, agents, db, sec, file, password, api, game)"
+  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, db, sec, file, password, api, game)"
 fi
 
 INFRA_EDGE_CODE="$(probe_platform_domain "${DOMAIN_INFRA}")"

@@ -14,7 +14,6 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
     expect(resolveAutoCorrectedPath("/infra/dashboard", "infra.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/deploy", "deploy.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/ai", "ai.sparrowx.net")).toBeNull();
-    expect(resolveAutoCorrectedPath("/agents", "agents.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/dpdp", "dpdp.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/docs/db", "db.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/terms", "sparrowx.net")).toBeNull();

@@ -100,9 +100,6 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/ai", "")).toBe(
       "https://ai.sparrowx.net/",
     );
-    expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/agents", "")).toBe(
-      "https://agents.sparrowx.net/",
-    );
     expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/dpdp", "")).toBe(
       "https://dpdp.sparrowx.net/",
     );
@@ -143,7 +140,7 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     const org = masterGraph.find((n) => n["@type"] === "Organization") as {
       hasOfferCatalog?: { itemListElement?: unknown[] };
     };
-    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(12);
+    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(11);
 
     for (const profile of profiles) {
       const serialized = JSON.stringify(profile).toLowerCase();

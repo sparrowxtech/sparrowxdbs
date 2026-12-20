@@ -18,7 +18,6 @@ export type SubdomainKey =
   | "api"
   | "deploy"
   | "ai"
-  | "agents"
   | "dpdp";
 
 export interface SubdomainProfile {
@@ -107,13 +106,6 @@ export const SUBDOMAIN_PROFILES: Record<SubdomainKey, SubdomainProfile> = {
     dashboardPath: "/ai",
     docsPath: "/docs",
   },
-  agents: {
-    key: "agents",
-    canonicalHost: "agents.sparrowx.net",
-    homePath: "/agents",
-    dashboardPath: "/agents",
-    docsPath: "/docs",
-  },
   dpdp: {
     key: "dpdp",
     canonicalHost: "dpdp.sparrowx.net",
@@ -157,7 +149,6 @@ export const VALID_STATIC_PATHS = new Set<string>([
   "/usage",
   "/login",
   "/ai",
-  "/agents",
   "/dpdp",
   "/f",
 ]);
@@ -228,7 +219,6 @@ const DOC_SLUG_ALIASES: Record<string, string> = {
   paas: "infra",
   ai: "api",
   llm: "api",
-  agents: "api",
   dpdp: "shield",
   compliance: "shield",
 };
@@ -283,7 +273,6 @@ const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
   gateway: "api",
   deploy: "deploy",
   ai: "ai",
-  agents: "agents",
   dpdp: "dpdp",
   www: "master",
 };
@@ -365,7 +354,6 @@ const PATH_ALIASES: Record<string, string> = {
   "/about": "/story",
   "/deploy": "/deploy",
   "/ai": "/ai",
-  "/agents": "/agents",
   "/dpdp": "/dpdp",
 };
 
@@ -637,7 +625,7 @@ export function resolveAutoCorrectedPath(
     const second = parts[1]!;
     const closestRoot = findClosestKey(
       first,
-      ["infra", "game", "db", "shield", "drop", "keys", "gateway", "docs", "deploy", "ai", "agents", "dpdp"],
+      ["infra", "game", "db", "shield", "drop", "keys", "gateway", "docs", "deploy", "ai", "dpdp"],
       2,
     );
     if (closestRoot === "docs") {

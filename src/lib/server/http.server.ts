@@ -32,7 +32,6 @@ const FIRST_PARTY_SPARROWX_HOSTS = new Set<string>([
   "game.panel.sparrowx.net",
   "deploy.sparrowx.net",
   "ai.sparrowx.net",
-  "agents.sparrowx.net",
   "dpdp.sparrowx.net",
   "dpd.sparrowx.net",
   "console.sparrowx.net",

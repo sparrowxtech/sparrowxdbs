@@ -167,7 +167,7 @@ export function SparrowxWalletPill({
           </div>
 
           <div className="text-[11px] text-zinc-300 leading-snug">
-            Valid across <strong>Cloud Infra VPS/VDS</strong>, Game Hosting, Cloud DB, Deploy, Shield, AI, Agents &amp; DPDP.
+            Valid across <strong>Cloud Infra VPS/VDS</strong>, Game Hosting, Cloud DB, Deploy, Shield, AI &amp; DPDP.
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">

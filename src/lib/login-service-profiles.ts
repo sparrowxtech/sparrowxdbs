@@ -12,7 +12,6 @@ export interface LoginServiceProfile {
     | "shield"
     | "gateway"
     | "ai"
-    | "agents"
     | "dpdp"
     | "drop"
     | "keys"
@@ -211,32 +210,6 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
       },
     ],
   },
-  agents: {
-    id: "agents",
-    title: "SparrowX Agents",
-    shortLabel: "Autonomous Agents",
-    domain: "agents.sparrowx.net",
-    logoSrc: "/logos/sparrowx-main.png",
-    logoAlt: "SparrowX Agents Logo",
-    homeHref: "/agents",
-    badge: "GUARDRAILED AGENTS",
-    tagline:
-      "Build, trace, and govern autonomous AI workflows with prompt-injection defense and live tool-execution audits.",
-    highlights: [
-      {
-        title: "Prompt & Tool Guardrails",
-        detail: "Enforce strict safety policies and stop prompt-injection attempts before execution.",
-      },
-      {
-        title: "Live Execution Tracing",
-        detail: "Inspect multi-step agent reasoning, tool latency, and structured outputs in real time.",
-      },
-      {
-        title: "Isolated Agent Sandboxes",
-        detail: "Run automated workflows safely inside tenant-isolated SparrowX containers.",
-      },
-    ],
-  },
   dpdp: {
     id: "dpdp",
     title: "SparrowX DPDP",
@@ -364,7 +337,6 @@ export function resolveLoginServiceProfile(
   if (path.startsWith("/shield") || host.startsWith("sec.")) return LOGIN_SERVICE_PROFILES.shield;
   if (path.startsWith("/gateway") || host.startsWith("api.")) return LOGIN_SERVICE_PROFILES.gateway;
   if (path.startsWith("/ai") || host.startsWith("ai.")) return LOGIN_SERVICE_PROFILES.ai;
-  if (path.startsWith("/agents") || host.startsWith("agents.")) return LOGIN_SERVICE_PROFILES.agents;
   if (path.startsWith("/dpdp") || host.startsWith("dpdp.")) return LOGIN_SERVICE_PROFILES.dpdp;
   if (path.startsWith("/drop") || host.startsWith("file.")) return LOGIN_SERVICE_PROFILES.drop;
   if (path.startsWith("/keys") || host.startsWith("password.")) return LOGIN_SERVICE_PROFILES.keys;

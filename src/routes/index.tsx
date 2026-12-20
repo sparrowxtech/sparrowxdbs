@@ -103,9 +103,6 @@ const SparrowxDeployDashboard = lazy(() =>
 const SparrowxAiPlatform = lazy(() =>
   import("@/components/SparrowxAiPlatform").then((m) => ({ default: m.SparrowxAiPlatform })),
 );
-const SparrowxAgentsPlatform = lazy(() =>
-  import("@/components/SparrowxAgentsPlatform").then((m) => ({ default: m.SparrowxAgentsPlatform })),
-);
 const SparrowxDpdpPlatform = lazy(() =>
   import("@/components/SparrowxDpdpPlatform").then((m) => ({ default: m.SparrowxDpdpPlatform })),
 );
@@ -1606,6 +1603,9 @@ function Dashboard() {
         "Checkpoints & Probes",
         "Client Subscriptions",
         "Coins & Users",
+        "Free Hosting & Nodes",
+        "Promo Codes",
+        "Ptero Security Audit",
         "Performance & Kill-Switch",
         "Access Control & Audit",
       ];
@@ -1683,6 +1683,9 @@ function Dashboard() {
     if (
       navLabel === "Client Subscriptions" ||
       navLabel === "Coins & Users" ||
+      navLabel === "Free Hosting & Nodes" ||
+      navLabel === "Promo Codes" ||
+      navLabel === "Ptero Security Audit" ||
       navLabel === "Performance & Kill-Switch" ||
       navLabel === "Error Monitoring"
     ) {
@@ -1926,7 +1929,6 @@ function Dashboard() {
   const isInfraDomain = seoKey === "infra";
   const isDeployDomain = seoKey === "deploy";
   const isAiDomain = seoKey === "ai";
-  const isAgentsDomain = seoKey === "agents";
   const isDpdpDomain = seoKey === "dpdp";
 
   useEffect(() => {
@@ -2227,14 +2229,6 @@ function Dashboard() {
         </Suspense>
       );
     }
-    if (isAgentsDomain) {
-      return (
-        <Suspense fallback={lazyEngineFallback}>
-          <SparrowxAgentsPlatform />
-          <BackgroundEngineToaster />
-        </Suspense>
-      );
-    }
     if (isDpdpDomain) {
       return (
         <Suspense fallback={lazyEngineFallback}>
@@ -2269,7 +2263,6 @@ function Dashboard() {
                     infra: "https://infra.sparrowx.net",
                     deploy: "https://deploy.sparrowx.net",
                     ai: "https://ai.sparrowx.net",
-                    agents: "https://agents.sparrowx.net",
                     dpdp: "https://dpdp.sparrowx.net",
                     netsec: "https://netsec.sparrowx.net",
                     game: "https://game.sparrowx.net",
@@ -2286,7 +2279,6 @@ function Dashboard() {
                     infra: "/infra",
                     deploy: "/deploy",
                     ai: "/ai",
-                    agents: "/agents",
                     dpdp: "/dpdp",
                     game: "/game",
                     api: "/gateway",
@@ -5665,6 +5657,9 @@ function AppSidebar({
         count: tenantCount > 0 ? String(tenantCount) : undefined,
       },
       { label: "Coins & Users", icon: Coins },
+      { label: "Free Hosting & Nodes", icon: Server },
+      { label: "Promo Codes", icon: Sparkles },
+      { label: "Ptero Security Audit", icon: ShieldAlert },
       { label: "Performance & Kill-Switch", icon: Activity },
       { label: "Error Monitoring", icon: AlertTriangle },
       { label: "System Status", icon: Activity },

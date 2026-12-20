@@ -183,17 +183,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     logo: "/logos/sparrowx-main.png",
   },
   {
-    id: "agents",
-    name: "SparrowX Agents",
-    shortName: "Agents Fleet",
-    domain: "agents.sparrowx.net",
-    prodUrl: "https://agents.sparrowx.net",
-    desc: "Autonomous AI agent orchestration, live execution traces, and vector memory.",
-    badge: "AGENTICS",
-    category: "ai-utilities",
-    logo: "/logos/sparrowx-main.png",
-  },
-  {
     id: "api",
     name: "SparrowX API Gateway",
     shortName: "API Gateway",
@@ -325,20 +314,6 @@ const WORKLOAD_CONSOLES = [
       "[09:41:00] Zero packet loss · auto-backup checkpoint saved",
     ],
   },
-  {
-    id: "agents",
-    label: "AI Agent",
-    instance: "support-copilot · Guardrails",
-    metrics: "cpu 6%    mem 680 MB   tokens 142/s",
-    logs: [
-      "[09:42:05] Incoming request routed via ai.sparrowx.net",
-      "[09:42:05] Prompt-injection score: 0.01 (clean)",
-      "[09:42:06] Retrieved 6 pgvector chunks from db.sparrowx.net",
-      "[09:42:07] PII redaction filter checked (DPDP 2023 active)",
-      "[09:42:08] Streamed 318 tokens · billed 0.14 SparrowX Coins",
-      "[09:42:08] Trace archived -> agents.sparrowx.net/traces/99c",
-    ],
-  },
 ] as const;
 
 const SECURITY_HOPS = [
@@ -372,7 +347,6 @@ const WORKLOAD_LINKS: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], { targetI
   paas: { targetId: "deploy", url: "https://deploy.sparrowx.net", cta: "Open Deploy PaaS" },
   db: { targetId: "db", url: "https://db.sparrowx.net", cta: "Open Cloud DB" },
   game: { targetId: "game", url: "https://sparrowx.net/game", cta: "Open Game Hosting" },
-  agents: { targetId: "agents", url: "https://agents.sparrowx.net", cta: "Open AI Agents" },
 };
 
 const ZONE_MATRIX_NODES = [
@@ -543,7 +517,6 @@ export function SparrowxMasterLanding({
       paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (5ms)`,
       db: `[${ts}] Snapshot verified · pgvector index hit 99.8%`,
       game: `[${ts}] Tick health 20.0 TPS · Singapore & Sydney relay clean`,
-      agents: `[${ts}] Guardrail passed (0.00 risk) · trace streamed`,
     };
     setExtraWorkloadLog((prev) => ({ ...prev, [workloadId]: eventByTab[workloadId] }));
   };
@@ -777,7 +750,6 @@ export function SparrowxMasterLanding({
     infra: "/infra",
     deploy: "/deploy",
     ai: "/ai",
-    agents: "/agents",
     dpdp: "/dpdp",
   };
 

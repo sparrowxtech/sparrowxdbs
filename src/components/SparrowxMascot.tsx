@@ -169,7 +169,7 @@ export function resolveServiceExplanation(contextKey?: string): ServiceExplanati
     title: "Hi! I'm your SparrowX Engineer",
     badge: "24/7 Support & Architecture Guide",
     explanation:
-      "One SparrowX account connects Cloud Infra VPS/VDS, Cloud DB, Deploy PaaS, Shield WAF, NetSec DDoS, Game Hosting, AI Carbon, and Agents.",
+      "One SparrowX account connects Cloud Infra VPS/VDS, Cloud DB, Deploy PaaS, Shield WAF, NetSec DDoS, Game Hosting, and AI Carbon.",
     coinsNote: "1 SparrowX Coin = ₹1.00 INR · Universal balance accepted across every SparrowX service.",
     docsHref: "/docs",
   };

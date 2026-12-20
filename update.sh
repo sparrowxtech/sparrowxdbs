@@ -23,12 +23,32 @@ XDP_SETUP_MODE="auto"
 FORCE_REBUILD="false"
 VAULT_PASS_ARG=""
 SKIP_VAULT="false"
+EXPORT_BUNDLE_PATH=""
+IMPORT_BUNDLE_PATH=""
 ORIG_ARGS=("$@")
 
 while [ "$#" -gt 0 ]; do
   arg="$1"
   case "${arg}" in
-    --auto|-y|--yes) AUTO_MODE="true" ;;
+    --auto|-y|--yes|--non-interactive) AUTO_MODE="true" ;;
+    --export-bundle)
+      if [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]]; then
+        shift || true
+        EXPORT_BUNDLE_PATH="$1"
+      else
+        EXPORT_BUNDLE_PATH="/root/sparrowx-migration-$(date +%Y%m%d-%H%M%S).tar.gz.enc"
+      fi
+      ;;
+    --export-bundle=*)
+      EXPORT_BUNDLE_PATH="${arg#--export-bundle=}"
+      ;;
+    --import-bundle)
+      shift || true
+      IMPORT_BUNDLE_PATH="${1:-}"
+      ;;
+    --import-bundle=*)
+      IMPORT_BUNDLE_PATH="${arg#--import-bundle=}"
+      ;;
     --reinstall-db|--force-db) FORCE_DB_INSTALL="true" ;;
     --fix|--doctor) DELEGATE_FIX="true" ;;
     --ddos|--xdp) XDP_SETUP_MODE="auto" ;;
@@ -50,15 +70,17 @@ Usage:
   ./update.sh [options]
 
 Options:
-  --auto, -y            Non-interactive mode (used by systemd auto-updater)
-  --reinstall-db        Force re-sync of Local OVH PostgreSQL & per-user folders
-  --ddos, --xdp         Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
-  --no-xdp              Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
-  --rebuild             Force fresh app container image + host Vite/Nitro build
-  --vault-pass <pass>   Unlock deploy/secrets.vault.enc & cache key in /etc/sparrowx/vault.key
-  --skip-vault          Skip automatic decryption of deploy/secrets.vault.enc
-  --fix, --doctor       Run deep 12-stage recovery engine (./fix.sh) immediately
-  --help, -h            Show this help screen
+  --auto, -y, --non-interactive  Non-interactive mode (used by systemd auto-updater)
+  --reinstall-db                 Force re-sync of Local OVH PostgreSQL & per-user folders
+  --ddos, --xdp                  Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
+  --no-xdp                       Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
+  --rebuild                      Force fresh app container image + host Vite/Nitro build
+  --export-bundle [file.enc]     Export encrypted one-file migration bundle (DB + .env + DKIM + storage)
+  --import-bundle <file.enc>     Restore encrypted migration bundle onto a new server & auto-start stack
+  --vault-pass <pass>            Unlock deploy/secrets.vault.enc & cache key in /etc/sparrowx/vault.key
+  --skip-vault                   Skip automatic decryption of deploy/secrets.vault.enc
+  --fix, --doctor                Run deep 12-stage recovery engine (./fix.sh) immediately
+  --help, -h                     Show this help screen
 HELP
       exit 0
       ;;
@@ -103,6 +125,84 @@ fi
 
 if [ "${DELEGATE_FIX}" = "true" ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
   exec bash "${INSTALL_DIR}/fix.sh" "${ORIG_ARGS[@]}"
+fi
+
+# ------------------------------------------------------------------------------
+# One-File Encrypted Server Migration Bundle (Export / Import)
+# ------------------------------------------------------------------------------
+resolve_bundle_passphrase() {
+  if [ -n "${VAULT_PASS_ARG:-}" ]; then
+    printf '%s' "${VAULT_PASS_ARG}"
+  elif [ -f /etc/sparrowx/vault.key ]; then
+    tr -d '\r\n' < /etc/sparrowx/vault.key
+  elif [ -n "${SPARROWX_BUNDLE_PASS:-}" ]; then
+    printf '%s' "${SPARROWX_BUNDLE_PASS}"
+  elif [ -t 0 ] && [ "${AUTO_MODE}" != "true" ]; then
+    local _p=""
+    read -r -s -p "Enter encryption passphrase for migration bundle: " _p >&2
+    echo "" >&2
+    printf '%s' "${_p}"
+  fi
+}
+
+if [ -n "${EXPORT_BUNDLE_PATH}" ]; then
+  echo "  [BUNDLE] Creating encrypted SparrowX migration bundle -> ${EXPORT_BUNDLE_PATH}"
+  _BPASS="$(resolve_bundle_passphrase)"
+  if [ -z "${_BPASS}" ]; then
+    echo "  [ERR ] Missing passphrase. Pass --vault-pass <pass> or set SPARROWX_BUNDLE_PASS." >&2
+    exit 1
+  fi
+  _STAGE="$(mktemp -d /tmp/spx-export-XXXXXX)"
+  trap 'rm -rf "${_STAGE}"' EXIT
+  mkdir -p "${_STAGE}/etc_sparrowx" "${_STAGE}/ovh_dkim" "${_STAGE}/data_storage"
+  [ -f "${INSTALL_DIR}/.env" ] && cp -af "${INSTALL_DIR}/.env" "${_STAGE}/dotenv"
+  [ -f /etc/sparrowx/app.env ] && cp -af /etc/sparrowx/app.env "${_STAGE}/etc_sparrowx/app.env"
+  [ -f /etc/sparrowx/cf.env ] && cp -af /etc/sparrowx/cf.env "${_STAGE}/etc_sparrowx/cf.env"
+  [ -d "${INSTALL_DIR}/ovh/dkim" ] && cp -af "${INSTALL_DIR}/ovh/dkim/." "${_STAGE}/ovh_dkim/" 2>/dev/null || true
+  [ -d "${INSTALL_DIR}/data/storage" ] && cp -af "${INSTALL_DIR}/data/storage/." "${_STAGE}/data_storage/" 2>/dev/null || true
+  if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
+    _PGU="$(grep -E '^POSTGRES_USER=' "${INSTALL_DIR}/.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"'"'"'\r')"
+    _PGD="$(grep -E '^POSTGRES_DB=' "${INSTALL_DIR}/.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"'"'"'\r')"
+    _PGU="${_PGU:-sparrowx}"
+    _PGD="${_PGD:-sparrowx_db}"
+    docker exec sparrowx-postgres pg_dump -U "${_PGU}" -d "${_PGD}" --clean --if-exists --no-owner > "${_STAGE}/postgres-dump.sql"
+    echo "  [ OK ]   Dumped PostgreSQL database (${_PGD})"
+  fi
+  mkdir -p "$(dirname "${EXPORT_BUNDLE_PATH}")"
+  (cd "${_STAGE}" && tar -czf - .) | openssl enc -aes-256-cbc -salt -pbkdf2 -pass "pass:${_BPASS}" -out "${EXPORT_BUNDLE_PATH}"
+  chmod 600 "${EXPORT_BUNDLE_PATH}"
+  echo "  [ OK ]   Encrypted bundle saved: ${EXPORT_BUNDLE_PATH}"
+  echo "  [INFO]   Restore on new server: sudo bash update.sh --import-bundle ${EXPORT_BUNDLE_PATH}"
+  exit 0
+fi
+
+if [ -n "${IMPORT_BUNDLE_PATH}" ]; then
+  if [ ! -f "${IMPORT_BUNDLE_PATH}" ]; then
+    echo "  [ERR ] Migration bundle not found: ${IMPORT_BUNDLE_PATH}" >&2
+    exit 1
+  fi
+  echo "  [BUNDLE] Restoring encrypted SparrowX migration bundle <- ${IMPORT_BUNDLE_PATH}"
+  _BPASS="$(resolve_bundle_passphrase)"
+  if [ -z "${_BPASS}" ]; then
+    echo "  [ERR ] Missing passphrase. Pass --vault-pass <pass> or set SPARROWX_BUNDLE_PASS." >&2
+    exit 1
+  fi
+  _STAGE="$(mktemp -d /tmp/spx-import-XXXXXX)"
+  trap 'rm -rf "${_STAGE}"' EXIT
+  openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:${_BPASS}" -in "${IMPORT_BUNDLE_PATH}" | tar -xzf - -C "${_STAGE}"
+  mkdir -p /etc/sparrowx "${INSTALL_DIR}/ovh/dkim" "${INSTALL_DIR}/data/storage"
+  chmod 700 /etc/sparrowx
+  [ -f "${_STAGE}/dotenv" ] && cp -af "${_STAGE}/dotenv" "${INSTALL_DIR}/.env" && chmod 600 "${INSTALL_DIR}/.env"
+  [ -f "${_STAGE}/etc_sparrowx/app.env" ] && cp -af "${_STAGE}/etc_sparrowx/app.env" /etc/sparrowx/app.env && chmod 600 /etc/sparrowx/app.env
+  [ -f "${_STAGE}/etc_sparrowx/cf.env" ] && cp -af "${_STAGE}/etc_sparrowx/cf.env" /etc/sparrowx/cf.env && chmod 600 /etc/sparrowx/cf.env
+  [ -d "${_STAGE}/ovh_dkim" ] && cp -af "${_STAGE}/ovh_dkim/." "${INSTALL_DIR}/ovh/dkim/" 2>/dev/null || true
+  [ -d "${_STAGE}/data_storage" ] && cp -af "${_STAGE}/data_storage/." "${INSTALL_DIR}/data/storage/" 2>/dev/null || true
+  if [ -f "${_STAGE}/postgres-dump.sql" ]; then
+    cp -af "${_STAGE}/postgres-dump.sql" /tmp/sparrowx-pending-restore.sql
+    chmod 600 /tmp/sparrowx-pending-restore.sql
+    echo "  [ OK ]   Staged PostgreSQL dump for automatic restore after container boot"
+  fi
+  echo "  [ OK ]   Bundle files restored — continuing with full automated update & boot..."
 fi
 
 # ------------------------------------------------------------------------------
@@ -1528,7 +1628,7 @@ ensure_game_letsencrypt_ssl() {
   issue_le_cert_to_ovh_ssl "${infra_domain}" "infra"
   issue_le_cert_to_ovh_ssl "${php_domain}" "php"
   local extra_sub
-  for extra_sub in ai deploy dpdp agents; do
+  for extra_sub in ai deploy dpdp; do
     issue_le_cert_to_ovh_ssl "${extra_sub}.${SPARROWX_DOMAIN}" "${extra_sub}"
   done
   if dig +short A "dpd.${SPARROWX_DOMAIN}" @1.1.1.1 2>/dev/null | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -1572,7 +1672,6 @@ ensure_core_letsencrypt_ssl() {
     "metal.${root_domain}"
     "deploy.${root_domain}"
     "ai.${root_domain}"
-    "agents.${root_domain}"
     "dpdp.${root_domain}"
     "dpd.${root_domain}"
     "console.${root_domain}"
@@ -2034,7 +2133,6 @@ DOMAIN_INFRA="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN}}"
 DOMAIN_AI="${DOMAIN_AI:-ai.${SPARROWX_DOMAIN}}"
 DOMAIN_DEPLOY="${DOMAIN_DEPLOY:-deploy.${SPARROWX_DOMAIN}}"
 DOMAIN_DPDP="${DOMAIN_DPDP:-dpdp.${SPARROWX_DOMAIN}}"
-DOMAIN_AGENTS="${DOMAIN_AGENTS:-agents.${SPARROWX_DOMAIN}}"
 DOMAIN_CONSOLE="${DOMAIN_CONSOLE:-console.${SPARROWX_DOMAIN}}"
 DOMAIN_ADMIN="${DOMAIN_ADMIN:-admin.${SPARROWX_DOMAIN}}"
 DOMAIN_PHP="${DOMAIN_PHP:-php.${SPARROWX_DOMAIN}}"
@@ -2128,7 +2226,6 @@ ensure_env_key "DOMAIN_INFRA" "${DOMAIN_INFRA}"
 ensure_env_key "DOMAIN_AI" "${DOMAIN_AI}"
 ensure_env_key "DOMAIN_DEPLOY" "${DOMAIN_DEPLOY}"
 ensure_env_key "DOMAIN_DPDP" "${DOMAIN_DPDP}"
-ensure_env_key "DOMAIN_AGENTS" "${DOMAIN_AGENTS}"
 ensure_env_key "DOMAIN_CONSOLE" "${DOMAIN_CONSOLE}"
 ensure_env_key "DOMAIN_ADMIN" "${DOMAIN_ADMIN}"
 ensure_env_key "DOMAIN_PHP" "${DOMAIN_PHP}"
@@ -2167,10 +2264,42 @@ ensure_env_key "PTERO_SSO_SECRET" "${PTERO_SSO_SECRET}"
 [ -n "${GOOGLE_CLIENT_ID:-}" ] && ensure_env_key "GOOGLE_CLIENT_ID" "${GOOGLE_CLIENT_ID}"
 [ -n "${GOOGLE_CLIENT_SECRET:-}" ] && ensure_env_key "GOOGLE_CLIENT_SECRET" "${GOOGLE_CLIENT_SECRET}"
 [ -n "${GOOGLE_REDIRECT_URI:-}" ] && ensure_env_key "GOOGLE_REDIRECT_URI" "${GOOGLE_REDIRECT_URI}"
+# Enforce canonical Compose project name so /opt/sparrowx symlink never forks Postgres volumes
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-sparrowxdbs}"
+ensure_env_key "COMPOSE_PROJECT_NAME" "${COMPOSE_PROJECT_NAME}"
+export COMPOSE_PROJECT_NAME
+
+# Keep GITHUB_CALLBACK_URL and GITHUB_REDIRECT_URI synchronized without touching GITHUB_CLIENT_SECRET
+if [ -n "${GITHUB_CLIENT_ID:-}" ]; then
+  _CANON_GH_CB="https://${SPARROWX_DOMAIN}/api/auth/github/callback"
+  GITHUB_REDIRECT_URI="${GITHUB_REDIRECT_URI:-${GITHUB_CALLBACK_URL:-${_CANON_GH_CB}}}"
+  GITHUB_CALLBACK_URL="${GITHUB_CALLBACK_URL:-${GITHUB_REDIRECT_URI}}"
+  ensure_env_key "GITHUB_CALLBACK_URL" "${GITHUB_CALLBACK_URL}"
+  export GITHUB_CALLBACK_URL
+fi
+
+# Guard against UI display region labels mistakenly set as real Proxmox node hostname
+case "${PROXMOX_NODE:-}" in
+  sg-sin|in-bom|de-fra|us-east|cloud|ryzen-manual-queue)
+    log_warn "PROXMOX_NODE='${PROXMOX_NODE}' is a UI region label — correcting to real Proxmox node 'spa'"
+    PROXMOX_NODE="spa"
+    ensure_env_key "PROXMOX_NODE" "spa"
+    export PROXMOX_NODE
+    ;;
+esac
+
+# Preserve Discord Free-Hosting OAuth/Bot configuration keys without overwriting operator values
+[ -n "${DISCORD_CLIENT_ID:-}" ] && ensure_env_key "DISCORD_CLIENT_ID" "${DISCORD_CLIENT_ID}"
+[ -n "${DISCORD_CLIENT_SECRET:-}" ] && ensure_env_key "DISCORD_CLIENT_SECRET" "${DISCORD_CLIENT_SECRET}"
+[ -n "${DISCORD_REDIRECT_URI:-}" ] && ensure_env_key "DISCORD_REDIRECT_URI" "${DISCORD_REDIRECT_URI}"
+[ -n "${DISCORD_BOT_TOKEN:-}" ] && ensure_env_key "DISCORD_BOT_TOKEN" "${DISCORD_BOT_TOKEN}"
+[ -n "${DISCORD_GUILD_ID:-}" ] && ensure_env_key "DISCORD_GUILD_ID" "${DISCORD_GUILD_ID}"
+[ -n "${DISCORD_INVITE_URL:-}" ] && ensure_env_key "DISCORD_INVITE_URL" "${DISCORD_INVITE_URL}"
+
 [ -n "${GITHUB_CLIENT_ID:-}" ] && ensure_env_key "GITHUB_CLIENT_ID" "${GITHUB_CLIENT_ID}"
 [ -n "${GITHUB_CLIENT_SECRET:-}" ] && ensure_env_key "GITHUB_CLIENT_SECRET" "${GITHUB_CLIENT_SECRET}"
 [ -n "${GITHUB_REDIRECT_URI:-}" ] && ensure_env_key "GITHUB_REDIRECT_URI" "${GITHUB_REDIRECT_URI}"
-export SPARROWX_DOMAIN SPARROWX_STUDIO_DOMAIN DOMAIN_INFRA DOMAIN_AI DOMAIN_DEPLOY DOMAIN_DPDP DOMAIN_AGENTS DOMAIN_CONSOLE DOMAIN_ADMIN DOMAIN_PHP DOMAIN_GAME DOMAIN_GAME_WEB DOMAIN_GAME_DASH DOMAIN_GAMESEC GAMESEC_PORT GAMESEC_REPO_URL GAMESEC_DIR GAMESEC_UPSTREAM_URL DOMAIN_NETSEC NETSEC_PORT NETSEC_REPO_URL NETSEC_DIR NETSEC_UPSTREAM_URL PTERO_PORT SPARROWX_PUBLIC_IP HTTP_PORT HTTPS_PORT APP_HOST_PORT PGRST_HOST_PORT PG_HOST_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB SPARROWX_JWT_SECRET SPARROWX_MASTER_SSO_SECRET SPARROWX_REDIS_SECRET PTERO_URL PTERO_SSO_SECRET PTERO_ADMIN_EMAIL PTERO_ADMIN_USER PTERO_ADMIN_PASSWORD PTERO_DB_NAME PTERO_DB_USER PTERO_DB_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GITHUB_REDIRECT_URI
+export SPARROWX_DOMAIN SPARROWX_STUDIO_DOMAIN DOMAIN_INFRA DOMAIN_AI DOMAIN_DEPLOY DOMAIN_DPDP DOMAIN_CONSOLE DOMAIN_ADMIN DOMAIN_PHP DOMAIN_GAME DOMAIN_GAME_WEB DOMAIN_GAME_DASH DOMAIN_GAMESEC GAMESEC_PORT GAMESEC_REPO_URL GAMESEC_DIR GAMESEC_UPSTREAM_URL DOMAIN_NETSEC NETSEC_PORT NETSEC_REPO_URL NETSEC_DIR NETSEC_UPSTREAM_URL PTERO_PORT SPARROWX_PUBLIC_IP HTTP_PORT HTTPS_PORT APP_HOST_PORT PGRST_HOST_PORT PG_HOST_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB SPARROWX_JWT_SECRET SPARROWX_MASTER_SSO_SECRET SPARROWX_REDIS_SECRET PTERO_URL PTERO_SSO_SECRET PTERO_ADMIN_EMAIL PTERO_ADMIN_USER PTERO_ADMIN_PASSWORD PTERO_DB_NAME PTERO_DB_USER PTERO_DB_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GITHUB_REDIRECT_URI
 
 log_ok "Environment validated (${SPARROWX_DOMAIN} @ ${SPARROWX_PUBLIC_IP})"
 
@@ -2222,6 +2351,12 @@ if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
     mkdir -p /etc/sparrowx 2>/dev/null || true
     (umask 077; cp -af "${INSTALL_DIR}/.env" "${_SPX_ENV_PRESERVE}") 2>/dev/null || true
     chmod 600 "${_SPX_ENV_PRESERVE}" 2>/dev/null || true
+  fi
+  # Backup any local ovh/nginx.conf changes before git reset so pull never loses operator tweaks
+  if ! git -C "${INSTALL_DIR}" diff --quiet -- ovh/nginx.conf 2>/dev/null; then
+    _NGX_BAK="/root/nginx-local-backup-$(date +%Y%m%d-%H%M%S).patch"
+    git -C "${INSTALL_DIR}" diff -- ovh/nginx.conf > "${_NGX_BAK}" 2>/dev/null || true
+    log_warn "Backed up local ovh/nginx.conf diff to ${_NGX_BAK} before syncing origin/main"
   fi
   _GIT_SYNC_OK="false"
   if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main"; then
@@ -2377,7 +2512,7 @@ if [ ! -s "${SSL_CERT}" ] || [ ! -s "${SSL_KEY}" ] || ! openssl x509 -in "${SSL_
     -keyout "${SSL_KEY}" \
     -out "${SSL_CERT}" \
     -subj "/CN=${SPARROWX_DOMAIN}" \
-    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_AGENTS},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
+    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
     openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
       -keyout "${SSL_KEY}" \
       -out "${SSL_CERT}" \
@@ -2389,7 +2524,7 @@ if is_pterodactyl_installed; then
   heal_pterodactyl_host_nginx
 fi
 
-for _cert_prefix in ptero game-web game-dash gamesec netsec infra php ai deploy dpdp agents; do
+for _cert_prefix in ptero game-web game-dash gamesec netsec infra php ai deploy dpdp; do
   if [ ! -s "${INSTALL_DIR}/ovh/ssl/${_cert_prefix}-fullchain.pem" ] && [ -s "${INSTALL_DIR}/ovh/ssl/fullchain.pem" ]; then
     cp -f "${INSTALL_DIR}/ovh/ssl/fullchain.pem" "${INSTALL_DIR}/ovh/ssl/${_cert_prefix}-fullchain.pem" 2>/dev/null || true
   fi
@@ -3073,9 +3208,9 @@ server {
 }
 EOF
 
-  # 11. Standalone Platform Subdomains (ai, deploy, dpdp+dpd, agents, console, admin)
+  # 11. Standalone Platform Subdomains (ai, deploy, dpdp+dpd, console, admin)
   local _sub _sub_dom _sub_server_names _sub_cert _sub_key _sub_extra_headers
-  for _sub in ai deploy dpdp agents; do
+  for _sub in ai deploy dpdp; do
     _sub_dom="${_sub}.${SPARROWX_DOMAIN:-sparrowx.local}"
     _sub_server_names="${_sub_dom}"
     if [ "${_sub}" = "dpdp" ]; then
@@ -3165,7 +3300,7 @@ EOF
 }
 
 render_sparrowx_nginx_conf
-log_ok "Nginx reverse proxy configured for SparrowX + ${DOMAIN_INFRA}, ${DOMAIN_AI}, ${DOMAIN_DEPLOY}, ${DOMAIN_DPDP}, ${DOMAIN_AGENTS}, ${DOMAIN_PHP}, ${DOMAIN_GAME_WEB}, ${DOMAIN_GAME_DASH}, ${DOMAIN_GAMESEC}, ${DOMAIN_NETSEC} & ${DOMAIN_GAME}"
+log_ok "Nginx reverse proxy configured for SparrowX + ${DOMAIN_INFRA}, ${DOMAIN_AI}, ${DOMAIN_DEPLOY}, ${DOMAIN_DPDP}, ${DOMAIN_PHP}, ${DOMAIN_GAME_WEB}, ${DOMAIN_GAME_DASH}, ${DOMAIN_GAMESEC}, ${DOMAIN_NETSEC} & ${DOMAIN_GAME}"
 
 # ==============================================================================
 # STEP 5/7: Auto-Upgrade Systemd Daemon & CLI Symlinks
@@ -3499,6 +3634,15 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
       docker exec -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d postgres -c "CREATE DATABASE \"${POSTGRES_DB}\" OWNER \"${POSTGRES_USER}\";" >/dev/null 2>&1 || true
     fi
   fi
+  if [ -f /tmp/sparrowx-pending-restore.sql ]; then
+    log_info "Restoring PostgreSQL database from migration bundle..."
+    if docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < /tmp/sparrowx-pending-restore.sql >/dev/null 2>&1; then
+      log_ok "Migration bundle PostgreSQL dump restored successfully"
+    else
+      log_warn "PostgreSQL restore hit non-fatal warnings — continuing with idempotent schema sync"
+    fi
+    rm -f /tmp/sparrowx-pending-restore.sql
+  fi
   if [ -f "${INSTALL_DIR}/ovh/schema.sql" ]; then
     if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
       if [ -n "${_PG_SU}" ]; then
@@ -3514,6 +3658,16 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
     else
       log_warn "PostgreSQL TCP verification failed for ${POSTGRES_USER}@${POSTGRES_DB} — check sparrowx-postgres logs"
     fi
+  fi
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-redis"; then
+    log_ok "Redis 7 rate-limiter & BullMQ queue running (sparrowx-redis)"
+  else
+    compose_cmd -f "${COMPOSE_FILE}" up -d redis >/dev/null 2>&1 && log_ok "Started sparrowx-redis" || log_warn "Could not start sparrowx-redis"
+  fi
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "deploy-worker"; then
+    log_ok "BullMQ worker + Free-Hosting lifecycle & Ptero Security Auditor active"
+  else
+    compose_cmd -f "${COMPOSE_FILE}" up -d deploy-worker >/dev/null 2>&1 && log_ok "Started deploy-worker" || log_warn "deploy-worker not started (check compose profile/logs)"
   fi
   if [ -x "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ] || [ -f "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ]; then
     mkdir -p "${INSTALL_DIR}/backups" 2>/dev/null || true
@@ -3644,7 +3798,6 @@ PLATFORM_DOMAINS_ALL=(
   "${DOMAIN_DEPLOY}"
   "${DOMAIN_DPDP}"
   "dpd.${SPARROWX_DOMAIN}"
-  "${DOMAIN_AGENTS}"
   "db.${SPARROWX_DOMAIN}"
   "sec.${SPARROWX_DOMAIN}"
   "file.${SPARROWX_DOMAIN}"
@@ -3694,7 +3847,7 @@ if [ "${#FAILED_PLAT_DOMAINS[@]}" -gt 0 ]; then
     log_err "Subdomain(s) still returning errors after heal: ${STILL_FAILED_PLAT[*]}"
   fi
 else
-  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, agents, db, sec, file, password, api, game)"
+  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, db, sec, file, password, api, game)"
 fi
 
 INFRA_EDGE_CODE="$(probe_platform_domain "${DOMAIN_INFRA}")"

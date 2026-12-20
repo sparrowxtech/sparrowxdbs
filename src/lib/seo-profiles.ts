@@ -10,7 +10,6 @@ export type SeoProfileKey =
   | "netsec"
   | "deploy"
   | "ai"
-  | "agents"
   | "dpdp";
 
 export interface SeoProfile {
@@ -116,7 +115,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description:
-            "SparrowX Technologies builds 12 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX Agents (agents.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
+            "SparrowX Technologies builds 11 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -221,15 +220,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                   "@type": "SoftwareApplication",
                   name: "SparrowX AI",
                   url: "https://ai.sparrowx.net/",
-                  applicationCategory: "DeveloperApplication",
-                },
-              },
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "SoftwareApplication",
-                  name: "SparrowX Autonomous Agents",
-                  url: "https://agents.sparrowx.net/",
                   applicationCategory: "DeveloperApplication",
                 },
               },
@@ -1134,85 +1124,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     },
   },
 
-  agents: {
-    key: "agents",
-    siteName: "SparrowX Autonomous Agents",
-    canonicalUrl: "https://agents.sparrowx.net/",
-    title: "SparrowX Agents — Autonomous AI Agent Runtime, Tools & Live Traces",
-    description:
-      "Deploy autonomous AI agents powered by SparrowX AI Carbon with persistent pgvector memory, authorized security & database tools, Sentinel guardrails, cron/webhook triggers, and live execution traces at agents.sparrowx.net.",
-    keywords:
-      "autonomous ai agents, ai agent runtime, multi-agent orchestration, guardrailed ai agents, pgvector agent memory, webhook ai agents, sparrowx agents, agents.sparrowx.net",
-    ogTitle: "SparrowX Agents — Autonomous AI Agent Runtime & Orchestration",
-    ogDescription:
-      "Run guardrailed autonomous AI agents with pgvector memory, webhook/cron triggers, authorized tools, and live execution traces.",
-    ogImage: "https://agents.sparrowx.net/logos/sparrowx-main.png",
-    ogImageAlt: "SparrowX Autonomous Agents — Managed Agent Runtime",
-    twitterTitle: "SparrowX Agents — Autonomous AI Agent Runtime",
-    twitterDescription:
-      "Managed runtime for autonomous AI agents with pgvector memory, tools, guardrails, and live traces.",
-    iconHref: "/logos/sparrowx-main.png",
-    themeColor: "#10B981",
-    robots: "index, follow, max-image-preview:large, max-snippet:-1",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://agents.sparrowx.net/#software",
-          name: "SparrowX Autonomous Agents",
-          applicationCategory: "DeveloperApplication",
-          operatingSystem: "Web, Linux",
-          url: "https://agents.sparrowx.net/",
-          image: "https://agents.sparrowx.net/logos/sparrowx-main.png",
-          description:
-            "Managed autonomous AI agent runtime with persistent pgvector memory, authorized security/database tools, Sentinel guardrails, cron/webhook triggers, and real-time execution traces.",
-          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
-          featureList: [
-            "Autonomous Multi-Agent Fleet Orchestration (Webhook, Cron & Event Stream)",
-            "Persistent PostgreSQL + pgvector Long-Term Memory",
-            "Sandboxed Tool Execution with Sentinel Prompt & PII Guardrails",
-            "Real-Time Step-by-Step Execution Traces & Audit History",
-          ],
-          offers: {
-            "@type": "Offer",
-            price: "799",
-            priceCurrency: "INR",
-            availability: "https://schema.org/InStock",
-          },
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: "How are SparrowX Autonomous Agents triggered and monitored?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Agents run on schedule (Cron), inbound webhooks, live event streams, or manual console triggers, with full step-by-step execution traces and latency metrics.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "Can agents safely inspect databases and security telemetry?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Yes. Every agent runs with explicit tool permissions and Sentinel guardrails so read-only database inspection, compliance reviews, and SOC triage stay strictly within policy boundaries.",
-              },
-            },
-          ],
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX Agents", item: "https://agents.sparrowx.net/" },
-          ],
-        },
-      ],
-    },
-  },
-
   dpdp: {
     key: "dpdp",
     siteName: "SparrowX DPDP Compliance",
@@ -1308,7 +1219,6 @@ export function resolveSeoProfileKeyForHost(rawHost: string | null | undefined):
   if (host.startsWith("infra.") || host.startsWith("metal.") || host.startsWith("vps.")) return "infra";
   if (host.startsWith("deploy.")) return "deploy";
   if (host.startsWith("ai.")) return "ai";
-  if (host.startsWith("agents.")) return "agents";
   if (host.startsWith("dpdp.")) return "dpdp";
   if (host.startsWith("api.") || host.startsWith("rest.")) return "gateway";
   if (host.startsWith("netsec.")) return "netsec";
@@ -1394,7 +1304,7 @@ export function buildRouteHeadFromProfile(profile: SeoProfile) {
  *
  * Enforces strict host isolation:
  * 1. Legacy path mirrors on `sparrowx.net` / `www.sparrowx.net` (`/db`, `/shield`, `/drop`,
- *    `/keys`, `/infra`, `/deploy`, `/ai`, `/agents`, `/dpdp`, `/gateway`) 301 to their canonical subdomain.
+ *    `/keys`, `/infra`, `/deploy`, `/ai`, `/dpdp`, `/gateway`) 301 to their canonical subdomain.
  * 2. Cross-subdomain path leaks (e.g. `db.sparrowx.net/infra`, `sec.sparrowx.net/story`,
  *    `api.sparrowx.net/db`) 301 directly to the owning canonical host in a single hop.
  * 3. Localhost / non-production hosts always return `null` so local routing stays intact.
@@ -1465,7 +1375,6 @@ export function resolveCanonicalSubdomainRedirect(
     },
     { match: (p) => p === "/deploy", ownerHost: "deploy.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/ai", ownerHost: "ai.sparrowx.net", destPath: () => "/" },
-    { match: (p) => p === "/agents", ownerHost: "agents.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/dpdp", ownerHost: "dpdp.sparrowx.net", destPath: () => "/" },
     {
       match: (p) =>
@@ -1554,7 +1463,6 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Disallow: /infra",
       "Disallow: /deploy",
       "Disallow: /ai",
-      "Disallow: /agents",
       "Disallow: /dpdp",
       "Disallow: /gateway",
       "Disallow: /game/dashboard",

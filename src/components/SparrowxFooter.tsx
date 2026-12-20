@@ -17,7 +17,6 @@ export type SparrowxServiceKey =
   | "infra"
   | "deploy"
   | "ai"
-  | "agents"
   | "dpdp"
   | "game";
 
@@ -120,21 +119,6 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
       { label: "One-Click Templates", href: "/ai#templates" },
       { label: "AI Compute Pricing", href: "/ai#pricing" },
       { label: "AI Hosting Documentation", href: "/docs/ai" },
-    ],
-  },
-  agents: {
-    brandTitle: "SPARROWX AGENTS",
-    domain: "agents.sparrowx.net",
-    logoSrc: "/sparrowx-logo.png",
-    logoAlt: "SparrowX Autonomous Agents Platform",
-    description:
-      "Production orchestration for autonomous multi-agent workers with sandboxed execution, policy guardrails, live run traces, and webhook triggers.",
-    sectionTitle: "Autonomous Agents",
-    docsPath: "/docs/agents",
-    links: [
-      { label: "Agents Workspace", href: "/agents" },
-      { label: "Workflow & Tool Policies", href: "/agents#architecture" },
-      { label: "Agents Documentation", href: "/docs/agents" },
     ],
   },
   api: {
@@ -282,12 +266,6 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
     serviceKey: "ai",
   },
   {
-    label: "Autonomous Agents",
-    sublabel: "agents.sparrowx.net",
-    href: "https://agents.sparrowx.net",
-    serviceKey: "agents",
-  },
-  {
     label: "DPDP Compliance",
     sublabel: "dpdp.sparrowx.net",
     href: "https://dpdp.sparrowx.net",
@@ -355,7 +333,6 @@ export function SparrowxFooter({
         infra: "/infra",
         deploy: "/deploy",
         ai: "/ai",
-        agents: "/agents",
         dpdp: "/dpdp",
         game: "/game",
       };
