@@ -20,6 +20,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { SystemReadinessMatrix } from "@/components/ui/NotConfiguredNotice";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { AdminFreeHostingManager } from "@/components/portals/AdminFreeHostingManager";
+import { AdminPromoManager } from "@/components/portals/AdminPromoManager";
+import { AdminPteroSecurityAuditor } from "@/components/portals/AdminPteroSecurityAuditor";
 import {
   adminAdjustCoins,
   adminAssignSubscription,
@@ -38,7 +41,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { errorText, useRefreshAll } from "./hooks";
 
-type AdminTab = "users" | "subscriptions" | "ledger" | "config";
+type AdminTab = "users" | "subscriptions" | "ledger" | "config" | "free-hosting" | "promos" | "ptero-security";
 
 const ALL_ADMIN_PLAN_GROUPS = Object.values(EGG_RESOURCE_PROFILES).map((profile) => ({
   groupLabel: `${profile.label} (${profile.ramRangeLabel})`,
@@ -365,6 +368,9 @@ export function AdminControlPanel() {
             { id: "users" as const, label: `Users & Coins (${data.clients.length})`, icon: Users },
             { id: "subscriptions" as const, label: `Subscriptions & Plans (${data.subscriptions.length})`, icon: Sliders },
             { id: "ledger" as const, label: `Coin Audit Log (${data.recentTransactions.length})`, icon: History },
+            { id: "free-hosting" as const, label: "Free Hosting & Nodes", icon: Server },
+            { id: "promos" as const, label: "Promo Codes", icon: CreditCard },
+            { id: "ptero-security" as const, label: "Ptero Security", icon: ShieldCheck },
             { id: "config" as const, label: "System Config Status", icon: Server },
           ] as const
         ).map((item) => {
@@ -722,6 +728,21 @@ export function AdminControlPanel() {
       {/* TAB 4: SYSTEM CONFIG & INTEGRATION STATUS */}
       <div role="tabpanel" aria-labelledby={`${baseId}-tab-config`} hidden={tab !== "config"} className="space-y-4">
         <SystemReadinessMatrix title="Platform Configuration & Integration Status" />
+      </div>
+
+      {/* TAB 5: FREE HOSTING & NODE POOL */}
+      <div role="tabpanel" aria-labelledby={`${baseId}-tab-free-hosting`} hidden={tab !== "free-hosting"} className="space-y-4">
+        {tab === "free-hosting" && <AdminFreeHostingManager />}
+      </div>
+
+      {/* TAB 6: PROMO CODES STUDIO */}
+      <div role="tabpanel" aria-labelledby={`${baseId}-tab-promos`} hidden={tab !== "promos"} className="space-y-4">
+        {tab === "promos" && <AdminPromoManager />}
+      </div>
+
+      {/* TAB 7: PTERO SECURITY AUDIT & AUTO-BAN */}
+      <div role="tabpanel" aria-labelledby={`${baseId}-tab-ptero-security`} hidden={tab !== "ptero-security"} className="space-y-4">
+        {tab === "ptero-security" && <AdminPteroSecurityAuditor />}
       </div>
 
       {/* MODAL 1: ADJUST USER COINS */}

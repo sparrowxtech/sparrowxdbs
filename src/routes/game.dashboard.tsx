@@ -220,6 +220,11 @@ function GameDashboard() {
                 <span>{showAdminPanel ? "Back to Client Area" : "Admin Console"}</span>
               </Button>
             )}
+            <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex border border-sky-400/35 text-sky-200 hover:bg-sky-500/15">
+              <Link to="/free-hosting">
+                <Gift className="size-4 text-sky-400" /> Free Hosting
+              </Link>
+            </Button>
             <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex">
               <a href="https://php.sparrowx.net" target="_blank" rel="noreferrer">
                 <Database className="size-4 text-sky-400" /> phpMyAdmin <ExternalLink className="size-3.5" />

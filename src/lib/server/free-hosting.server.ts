@@ -1,0 +1,1472 @@
+/**
+ * SparrowX Controlled Free Game Hosting Engine (Game Eggs Only)
+ * - 100% live-configurable via Master Admin UI (`free_hosting_config`, `free_hosting_nodes`, `free_hosting_plans`)
+ * - Strict backend egg allowlist + defense-in-depth blocklist (never FiveM, modded MC, Rust, CS2, bots, or generic Linux)
+ * - Atomic PostgreSQL advisory-lock provisioning (prevents double-click 1-per-user & slot-cap race conditions)
+ * - 5-day renewal loop, Discord OAuth + guild membership check, and hourly suspend/delete lifecycle sweep
+ */
+import crypto from "node:crypto";
+import pg from "pg";
+import { env, integrations, panelUrl } from "./config.server";
+import { isEmailVerifiedInDb } from "./email-verification.server";
+import * as ptero from "./ptero.server";
+import * as db from "./db.server";
+import { resolveLiveClient } from "./portal.server";
+import type { MasterSsoClaims } from "./master-sso.server";
+
+const { Pool } = pg;
+
+export const HARD_BLOCKED_FREE_EGG_REGEX =
+  /\b(fivem|txadmin|redm|alt:?v|forge|fabric|neoforge|modpack|curseforge|ftb|rust|ark|palworld|cs2|csgo|counter-strike\s*2|valheim|discord|lavalink|bot|node\.?js|python|generic|bash|ubuntu|debian|alpine)\b/i;
+
+export interface AllowedFreeEgg {
+  nestId: number;
+  eggId: number;
+  label: string;
+}
+
+export interface FreeHostingConfig {
+  enabled: boolean;
+  batchLabel: string;
+  globalSlotCap: number;
+  renewalDays: number;
+  graceDeleteDays: number;
+  idleSleepMinutes: number;
+  requireVerifiedEmail: boolean;
+  requireDiscordOauth: boolean;
+  requireDiscordGuild: boolean;
+  discordLeaveGraceHours: number;
+  discordGuildId: string;
+  discordInviteUrl: string;
+  motdBranding: string;
+  upgradeBannerText: string;
+  updatedAt: string;
+}
+
+export interface FreeHostingNode {
+  pteroNodeId: number;
+  pteroLocationId: number;
+  name: string;
+  fqdn: string;
+  publicAlias: string;
+  enabled: boolean;
+  maxSlots: number;
+  priority: number;
+  updatedAt: string;
+}
+
+export interface FreeHostingPlan {
+  id: string;
+  name: string;
+  enabled: boolean;
+  ramMb: number;
+  cpuPercent: number;
+  diskMb: number;
+  databasesLimit: number;
+  backupsLimit: number;
+  allocationsLimit: number;
+  ioWeight: number;
+  slotCap: number;
+  allowedEggs: AllowedFreeEgg[];
+  startupEnv: Record<string, string>;
+  sortOrder: number;
+  updatedAt: string;
+}
+
+export interface FreeServerRecord {
+  subscriptionId: string;
+  clientId: string;
+  clientEmail: string | null;
+  discordOauthId: string | null;
+  discordUsername: string | null;
+  pteroServerId: number | null;
+  freePlanId: string;
+  planName: string;
+  pteroNodeId: number | null;
+  pteroEggId: number | null;
+  status: "active" | "expired" | "cancelled";
+  expiresAt: string;
+  graceDeleteAt: string | null;
+  discordLeftAt: string | null;
+  suspendedReason: string | null;
+  claimedIp: string | null;
+  createdAt: string;
+}
+
+export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
+  enabled: true,
+  batchLabel: "Batch #1",
+  globalSlotCap: 60,
+  renewalDays: 5,
+  graceDeleteDays: 5,
+  idleSleepMinutes: 20,
+  requireVerifiedEmail: true,
+  requireDiscordOauth: true,
+  requireDiscordGuild: true,
+  discordLeaveGraceHours: 24,
+  discordGuildId: "",
+  discordInviteUrl: "https://discord.gg/sparrowx",
+  motdBranding: "Powered by SparrowX.net",
+  upgradeBannerText:
+    "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.",
+  updatedAt: new Date(0).toISOString(),
+};
+
+export const DEFAULT_FREE_PLANS: FreeHostingPlan[] = [
+  {
+    id: "free-lite",
+    name: "Free Lite",
+    enabled: true,
+    ramMb: 512,
+    cpuPercent: 75,
+    diskMb: 3072,
+    databasesLimit: 1,
+    backupsLimit: 0,
+    allocationsLimit: 1,
+    ioWeight: 100,
+    slotCap: 30,
+    allowedEggs: [],
+    startupEnv: {},
+    sortOrder: 1,
+    updatedAt: new Date(0).toISOString(),
+  },
+  {
+    id: "free-bedrock",
+    name: "Free Bedrock",
+    enabled: true,
+    ramMb: 1024,
+    cpuPercent: 100,
+    diskMb: 4096,
+    databasesLimit: 0,
+    backupsLimit: 0,
+    allocationsLimit: 1,
+    ioWeight: 100,
+    slotCap: 15,
+    allowedEggs: [],
+    startupEnv: { SERVER_NAME: "Powered by SparrowX.net" },
+    sortOrder: 2,
+    updatedAt: new Date(0).toISOString(),
+  },
+  {
+    id: "free-papermc",
+    name: "Free PaperMC",
+    enabled: true,
+    ramMb: 2048,
+    cpuPercent: 100,
+    diskMb: 5120,
+    databasesLimit: 0,
+    backupsLimit: 0,
+    allocationsLimit: 1,
+    ioWeight: 100,
+    slotCap: 15,
+    allowedEggs: [],
+    startupEnv: {
+      VIEW_DISTANCE: "6",
+      SIMULATION_DISTANCE: "4",
+      MAX_PLAYERS: "8",
+      SERVER_MOTD: "Powered by SparrowX.net",
+      MOTD: "Powered by SparrowX.net",
+    },
+    sortOrder: 3,
+    updatedAt: new Date(0).toISOString(),
+  },
+];
+
+// Dedicated lightweight pool sharing env configuration
+let freePool: pg.Pool | null = null;
+let freeSchemaReady = false;
+
+export function getFreeHostingPgPool(): pg.Pool | null {
+  const connStr = env("DATABASE_URL");
+  const host = env("POSTGRES_HOST") || env("PGHOST");
+  const pass = env("POSTGRES_PASSWORD") || env("PGPASSWORD");
+  if (!connStr && !host && !pass) return null;
+
+  if (!freePool) {
+    freePool = connStr
+      ? new Pool({ connectionString: connStr, max: 6, connectionTimeoutMillis: 3000 })
+      : new Pool({
+          host: host || (process.env.NODE_ENV === "production" ? "postgres" : "127.0.0.1"),
+          port: Number(env("POSTGRES_PORT") || env("PGPORT") || 5432),
+          user: env("POSTGRES_USER") || env("PGUSER") || "sparrowx",
+          password: pass || "",
+          database: env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db",
+          max: 6,
+          connectionTimeoutMillis: 3000,
+        });
+  }
+  return freePool;
+}
+
+const FREE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS public.free_hosting_config (
+  id                         TEXT PRIMARY KEY DEFAULT 'default',
+  enabled                    BOOLEAN NOT NULL DEFAULT TRUE,
+  batch_label                TEXT NOT NULL DEFAULT 'Batch #1',
+  global_slot_cap            INTEGER NOT NULL DEFAULT 60,
+  renewal_days               INTEGER NOT NULL DEFAULT 5,
+  grace_delete_days          INTEGER NOT NULL DEFAULT 5,
+  idle_sleep_minutes         INTEGER NOT NULL DEFAULT 20,
+  require_verified_email     BOOLEAN NOT NULL DEFAULT TRUE,
+  require_discord_oauth      BOOLEAN NOT NULL DEFAULT TRUE,
+  require_discord_guild      BOOLEAN NOT NULL DEFAULT TRUE,
+  discord_leave_grace_hours  INTEGER NOT NULL DEFAULT 24,
+  discord_guild_id           TEXT,
+  discord_invite_url         TEXT,
+  motd_branding              TEXT NOT NULL DEFAULT 'Powered by SparrowX.net',
+  upgrade_banner_text        TEXT NOT NULL DEFAULT 'Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.',
+  updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS public.free_hosting_nodes (
+  ptero_node_id      INTEGER PRIMARY KEY,
+  ptero_location_id  INTEGER NOT NULL,
+  name               TEXT NOT NULL,
+  fqdn               TEXT,
+  public_alias       TEXT,
+  enabled            BOOLEAN NOT NULL DEFAULT TRUE,
+  max_slots          INTEGER NOT NULL DEFAULT 60,
+  priority           INTEGER NOT NULL DEFAULT 10,
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS public.free_hosting_plans (
+  id                 TEXT PRIMARY KEY,
+  name               TEXT NOT NULL,
+  enabled            BOOLEAN NOT NULL DEFAULT TRUE,
+  ram_mb             INTEGER NOT NULL,
+  cpu_percent        INTEGER NOT NULL,
+  disk_mb            INTEGER NOT NULL,
+  databases_limit    INTEGER NOT NULL DEFAULT 0,
+  backups_limit      INTEGER NOT NULL DEFAULT 0,
+  allocations_limit  INTEGER NOT NULL DEFAULT 1,
+  io_weight          INTEGER NOT NULL DEFAULT 100,
+  slot_cap           INTEGER NOT NULL,
+  allowed_egg_ids    JSONB NOT NULL DEFAULT '[]'::jsonb,
+  startup_env        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  sort_order         INTEGER NOT NULL DEFAULT 0,
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO public.free_hosting_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.free_hosting_plans (id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit, allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order)
+VALUES
+  ('free-lite', 'Free Lite', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
+  ('free-bedrock', 'Free Bedrock', TRUE, 1024, 100, 4096, 0, 0, 1, 100, 15, '[]'::jsonb, '{"SERVER_NAME":"Powered by SparrowX.net"}'::jsonb, 2),
+  ('free-papermc', 'Free PaperMC', TRUE, 2048, 100, 5120, 0, 0, 1, 100, 15, '[]'::jsonb, '{"VIEW_DISTANCE":"6","SIMULATION_DISTANCE":"4","MAX_PLAYERS":"8","SERVER_MOTD":"Powered by SparrowX.net","MOTD":"Powered by SparrowX.net"}'::jsonb, 3)
+ON CONFLICT (id) DO NOTHING;
+`;
+
+export async function ensureFreeHostingSchema(): Promise<pg.Pool | null> {
+  const pool = getFreeHostingPgPool();
+  if (!pool) return null;
+  if (!freeSchemaReady) {
+    await pool.query(FREE_SCHEMA_SQL).catch(() => {});
+    freeSchemaReady = true;
+  }
+  return pool;
+}
+
+function parseNestEggEnv(varName: string, label: string): AllowedFreeEgg | null {
+  const raw = env(varName);
+  const m = raw?.match(/^(\d+):(\d+)$/);
+  if (!m) return null;
+  return { nestId: Number(m[1]), eggId: Number(m[2]), label };
+}
+
+function getEnvFallbackEggsForPlan(planId: string): AllowedFreeEgg[] {
+  if (planId === "free-lite") {
+    return [
+      parseNestEggEnv("PTERO_FREE_EGG_OPENMP", "open.mp / SA-MP"),
+      parseNestEggEnv("PTERO_FREE_EGG_TERRARIA", "Terraria"),
+      parseNestEggEnv("PTERO_FREE_EGG_CS16", "Counter-Strike 1.6"),
+    ].filter((x): x is AllowedFreeEgg => Boolean(x));
+  }
+  if (planId === "free-bedrock") {
+    return [
+      parseNestEggEnv("PTERO_FREE_EGG_POCKETMINE", "PocketMine-MP"),
+      parseNestEggEnv("PTERO_FREE_EGG_BEDROCK", "Minecraft Bedrock"),
+    ].filter((x): x is AllowedFreeEgg => Boolean(x));
+  }
+  if (planId === "free-papermc") {
+    return [
+      parseNestEggEnv("PTERO_FREE_EGG_PAPERMC", "PaperMC"),
+      parseNestEggEnv("PTERO_FREE_EGG_PURPUR", "Purpur"),
+    ].filter((x): x is AllowedFreeEgg => Boolean(x));
+  }
+  return [];
+}
+
+/** Strict allowlist + defense-in-depth blocklist check for free game tier. */
+export function isHardBlockedFreeEggName(name: string): boolean {
+  return HARD_BLOCKED_FREE_EGG_REGEX.test(name);
+}
+
+export function assertAllowedFreePlanAndEgg(
+  plans: FreeHostingPlan[],
+  planId: string,
+  eggId: number,
+): { plan: FreeHostingPlan; egg: AllowedFreeEgg } {
+  const cleanPlanId = String(planId || "").trim().toLowerCase();
+  const plan = plans.find((p) => p.id === cleanPlanId && p.enabled);
+  if (!plan) {
+    throw new Error(`Free plan "${cleanPlanId}" is not available or disabled.`);
+  }
+  const egg = plan.allowedEggs.find((e) => e.eggId === Number(eggId));
+  if (!egg) {
+    throw new Error(
+      `Egg #${eggId} is blocked on ${plan.name}. Only admin-approved game eggs are permitted on the free tier.`,
+    );
+  }
+  if (isHardBlockedFreeEggName(egg.label)) {
+    throw new Error(
+      `Egg "${egg.label}" is strictly blocked on the free tier (reserved for Paid NVMe plans).`,
+    );
+  }
+  return { plan, egg };
+}
+
+/** Merges plan startup env defaults with SparrowX MOTD branding safely. */
+export function buildSafeFreeStartupEnv(
+  plan: FreeHostingPlan,
+  motdBranding: string,
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+  if (plan.id === "free-papermc") {
+    merged.VIEW_DISTANCE = "6";
+    merged.SIMULATION_DISTANCE = "4";
+    merged.MAX_PLAYERS = "8";
+    merged.SERVER_MOTD = motdBranding;
+    merged.MOTD = motdBranding;
+  }
+  for (const [k, v] of Object.entries(plan.startupEnv ?? {})) {
+    const cleanKey = k.trim().toUpperCase();
+    if (/^[A-Z][A-Z0-9_]{1,40}$/.test(cleanKey)) {
+      merged[cleanKey] = String(v);
+    }
+  }
+  if (plan.id === "free-papermc" && motdBranding) {
+    merged.SERVER_MOTD = merged.SERVER_MOTD || motdBranding;
+    merged.MOTD = merged.MOTD || motdBranding;
+  }
+  return merged;
+}
+
+export function checkSlotAvailability(params: {
+  globalCap: number;
+  usedGlobal: number;
+  planCap: number;
+  usedPlan: number;
+}): { allowed: boolean; reason?: "SLOTS_FULL" | "PLAN_SLOTS_FULL" } {
+  if (params.usedGlobal >= params.globalCap) {
+    return { allowed: false, reason: "SLOTS_FULL" };
+  }
+  if (params.usedPlan >= params.planCap) {
+    return { allowed: false, reason: "PLAN_SLOTS_FULL" };
+  }
+  return { allowed: true };
+}
+
+export async function getFreeHostingConfig(): Promise<FreeHostingConfig> {
+  const fallback: FreeHostingConfig = {
+    ...DEFAULT_FREE_CONFIG,
+    discordGuildId: env("DISCORD_GUILD_ID") || "",
+    discordInviteUrl: env("DISCORD_INVITE_URL") || DEFAULT_FREE_CONFIG.discordInviteUrl,
+  };
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return fallback;
+  try {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT * FROM public.free_hosting_config WHERE id = 'default' LIMIT 1`,
+    );
+    const row = res.rows[0];
+    if (!row) return fallback;
+    return {
+      enabled: Boolean(row.enabled),
+      batchLabel: String(row.batch_label || "Batch #1"),
+      globalSlotCap: Number(row.global_slot_cap ?? 60),
+      renewalDays: Number(row.renewal_days ?? 5),
+      graceDeleteDays: Number(row.grace_delete_days ?? 5),
+      idleSleepMinutes: Number(row.idle_sleep_minutes ?? 20),
+      requireVerifiedEmail: Boolean(row.require_verified_email),
+      requireDiscordOauth: Boolean(row.require_discord_oauth),
+      requireDiscordGuild: Boolean(row.require_discord_guild),
+      discordLeaveGraceHours: Number(row.discord_leave_grace_hours ?? 24),
+      discordGuildId: String(row.discord_guild_id || env("DISCORD_GUILD_ID") || ""),
+      discordInviteUrl: String(
+        row.discord_invite_url || env("DISCORD_INVITE_URL") || DEFAULT_FREE_CONFIG.discordInviteUrl,
+      ),
+      motdBranding: String(row.motd_branding || "Powered by SparrowX.net"),
+      upgradeBannerText: String(row.upgrade_banner_text || DEFAULT_FREE_CONFIG.upgradeBannerText),
+      updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : new Date().toISOString(),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function updateFreeHostingConfig(
+  patch: { [K in keyof Omit<FreeHostingConfig, "updatedAt">]?: FreeHostingConfig[K] | undefined },
+): Promise<FreeHostingConfig> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) throw new Error("PostgreSQL is required to save Free Hosting configuration.");
+  const current = await getFreeHostingConfig();
+  const next: FreeHostingConfig = {
+    enabled: patch.enabled ?? current.enabled,
+    batchLabel: (patch.batchLabel ?? current.batchLabel).trim().slice(0, 60) || "Batch #1",
+    globalSlotCap: Math.max(0, Math.min(5000, Math.floor(patch.globalSlotCap ?? current.globalSlotCap))),
+    renewalDays: Math.max(1, Math.min(90, Math.floor(patch.renewalDays ?? current.renewalDays))),
+    graceDeleteDays: Math.max(1, Math.min(60, Math.floor(patch.graceDeleteDays ?? current.graceDeleteDays))),
+    idleSleepMinutes: Math.max(5, Math.min(240, Math.floor(patch.idleSleepMinutes ?? current.idleSleepMinutes))),
+    requireVerifiedEmail: patch.requireVerifiedEmail ?? current.requireVerifiedEmail,
+    requireDiscordOauth: patch.requireDiscordOauth ?? current.requireDiscordOauth,
+    requireDiscordGuild: patch.requireDiscordGuild ?? current.requireDiscordGuild,
+    discordLeaveGraceHours: Math.max(
+      1,
+      Math.min(168, Math.floor(patch.discordLeaveGraceHours ?? current.discordLeaveGraceHours)),
+    ),
+    discordGuildId: (patch.discordGuildId ?? current.discordGuildId).trim().slice(0, 64),
+    discordInviteUrl: (patch.discordInviteUrl ?? current.discordInviteUrl).trim().slice(0, 240),
+    motdBranding: (patch.motdBranding ?? current.motdBranding).trim().slice(0, 120) || "Powered by SparrowX.net",
+    upgradeBannerText:
+      (patch.upgradeBannerText ?? current.upgradeBannerText).trim().slice(0, 320) ||
+      DEFAULT_FREE_CONFIG.upgradeBannerText,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await pool.query(
+    `INSERT INTO public.free_hosting_config (
+       id, enabled, batch_label, global_slot_cap, renewal_days, grace_delete_days,
+       idle_sleep_minutes, require_verified_email, require_discord_oauth, require_discord_guild,
+       discord_leave_grace_hours, discord_guild_id, discord_invite_url, motd_branding,
+       upgrade_banner_text, updated_at
+     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       enabled = EXCLUDED.enabled,
+       batch_label = EXCLUDED.batch_label,
+       global_slot_cap = EXCLUDED.global_slot_cap,
+       renewal_days = EXCLUDED.renewal_days,
+       grace_delete_days = EXCLUDED.grace_delete_days,
+       idle_sleep_minutes = EXCLUDED.idle_sleep_minutes,
+       require_verified_email = EXCLUDED.require_verified_email,
+       require_discord_oauth = EXCLUDED.require_discord_oauth,
+       require_discord_guild = EXCLUDED.require_discord_guild,
+       discord_leave_grace_hours = EXCLUDED.discord_leave_grace_hours,
+       discord_guild_id = EXCLUDED.discord_guild_id,
+       discord_invite_url = EXCLUDED.discord_invite_url,
+       motd_branding = EXCLUDED.motd_branding,
+       upgrade_banner_text = EXCLUDED.upgrade_banner_text,
+       updated_at = NOW()`,
+    [
+      next.enabled,
+      next.batchLabel,
+      next.globalSlotCap,
+      next.renewalDays,
+      next.graceDeleteDays,
+      next.idleSleepMinutes,
+      next.requireVerifiedEmail,
+      next.requireDiscordOauth,
+      next.requireDiscordGuild,
+      next.discordLeaveGraceHours,
+      next.discordGuildId || null,
+      next.discordInviteUrl || null,
+      next.motdBranding,
+      next.upgradeBannerText,
+    ],
+  );
+  return getFreeHostingConfig();
+}
+
+export async function listFreeHostingNodes(): Promise<FreeHostingNode[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) {
+    const envNode = Number(env("PTERO_FREE_NODE_ID") || 0);
+    const envLoc = Number(env("PTERO_FREE_LOCATION_ID") || 1);
+    if (envNode > 0) {
+      return [
+        {
+          pteroNodeId: envNode,
+          pteroLocationId: envLoc,
+          name: "India — Free Sandbox",
+          fqdn: "",
+          publicAlias: "",
+          enabled: true,
+          maxSlots: 60,
+          priority: 10,
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    }
+    return [];
+  }
+  const res = await pool.query<Record<string, unknown>>(
+    `SELECT * FROM public.free_hosting_nodes ORDER BY priority ASC, ptero_node_id ASC`,
+  );
+  return res.rows.map((r) => ({
+    pteroNodeId: Number(r.ptero_node_id),
+    pteroLocationId: Number(r.ptero_location_id),
+    name: String(r.name || `Node #${r.ptero_node_id}`),
+    fqdn: String(r.fqdn || ""),
+    publicAlias: String(r.public_alias || ""),
+    enabled: Boolean(r.enabled),
+    maxSlots: Number(r.max_slots ?? 60),
+    priority: Number(r.priority ?? 10),
+    updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : new Date().toISOString(),
+  }));
+}
+
+export async function upsertFreeHostingNode(node: Omit<FreeHostingNode, "updatedAt">): Promise<FreeHostingNode[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) throw new Error("PostgreSQL is required to manage Free Hosting nodes.");
+  await pool.query(
+    `INSERT INTO public.free_hosting_nodes (ptero_node_id, ptero_location_id, name, fqdn, public_alias, enabled, max_slots, priority, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+     ON CONFLICT (ptero_node_id) DO UPDATE SET
+       ptero_location_id = EXCLUDED.ptero_location_id,
+       name = EXCLUDED.name,
+       fqdn = EXCLUDED.fqdn,
+       public_alias = EXCLUDED.public_alias,
+       enabled = EXCLUDED.enabled,
+       max_slots = EXCLUDED.max_slots,
+       priority = EXCLUDED.priority,
+       updated_at = NOW()`,
+    [
+      Math.floor(node.pteroNodeId),
+      Math.floor(node.pteroLocationId),
+      node.name.trim().slice(0, 100),
+      node.fqdn.trim().slice(0, 200) || null,
+      node.publicAlias.trim().slice(0, 200) || null,
+      Boolean(node.enabled),
+      Math.max(0, Math.min(2000, Math.floor(node.maxSlots))),
+      Math.max(1, Math.min(1000, Math.floor(node.priority))),
+    ],
+  );
+  return listFreeHostingNodes();
+}
+
+export async function deleteFreeHostingNode(nodeId: number): Promise<FreeHostingNode[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) throw new Error("PostgreSQL is required to delete Free Hosting nodes.");
+  await pool.query(`DELETE FROM public.free_hosting_nodes WHERE ptero_node_id = $1`, [nodeId]);
+  return listFreeHostingNodes();
+}
+
+export async function listFreeHostingPlans(): Promise<FreeHostingPlan[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) {
+    return DEFAULT_FREE_PLANS.map((p) => ({
+      ...p,
+      allowedEggs: getEnvFallbackEggsForPlan(p.id),
+    }));
+  }
+  const res = await pool.query<Record<string, unknown>>(
+    `SELECT * FROM public.free_hosting_plans ORDER BY sort_order ASC, id ASC`,
+  );
+  if (res.rows.length === 0) {
+    return DEFAULT_FREE_PLANS.map((p) => ({
+      ...p,
+      allowedEggs: getEnvFallbackEggsForPlan(p.id),
+    }));
+  }
+  return res.rows.map((r) => {
+    const id = String(r.id);
+    const dbEggs = Array.isArray(r.allowed_egg_ids) ? (r.allowed_egg_ids as AllowedFreeEgg[]) : [];
+    const envFallback = dbEggs.length === 0 ? getEnvFallbackEggsForPlan(id) : dbEggs;
+    return {
+      id,
+      name: String(r.name),
+      enabled: Boolean(r.enabled),
+      ramMb: Number(r.ram_mb),
+      cpuPercent: Number(r.cpu_percent),
+      diskMb: Number(r.disk_mb),
+      databasesLimit: Number(r.databases_limit ?? 0),
+      backupsLimit: Number(r.backups_limit ?? 0),
+      allocationsLimit: Number(r.allocations_limit ?? 1),
+      ioWeight: Number(r.io_weight ?? 100),
+      slotCap: Number(r.slot_cap ?? 15),
+      allowedEggs: envFallback.filter((e) => e && Number.isInteger(e.eggId) && Number.isInteger(e.nestId)),
+      startupEnv:
+        r.startup_env && typeof r.startup_env === "object" && !Array.isArray(r.startup_env)
+          ? (r.startup_env as Record<string, string>)
+          : {},
+      sortOrder: Number(r.sort_order ?? 0),
+      updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : new Date().toISOString(),
+    };
+  });
+}
+
+export async function upsertFreeHostingPlan(
+  plan: Omit<FreeHostingPlan, "updatedAt">,
+): Promise<FreeHostingPlan[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) throw new Error("PostgreSQL is required to update Free Hosting plans.");
+
+  // Reject any hard-blocked egg from being saved into a free plan allowlist
+  const safeEggs = plan.allowedEggs.filter((e) => {
+    if (!Number.isInteger(e.nestId) || !Number.isInteger(e.eggId)) return false;
+    return !isHardBlockedFreeEggName(e.label || "");
+  });
+
+  await pool.query(
+    `INSERT INTO public.free_hosting_plans (
+       id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit,
+       allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order, updated_at
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::jsonb,$14,NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       name = EXCLUDED.name,
+       enabled = EXCLUDED.enabled,
+       ram_mb = EXCLUDED.ram_mb,
+       cpu_percent = EXCLUDED.cpu_percent,
+       disk_mb = EXCLUDED.disk_mb,
+       databases_limit = EXCLUDED.databases_limit,
+       backups_limit = EXCLUDED.backups_limit,
+       allocations_limit = EXCLUDED.allocations_limit,
+       io_weight = EXCLUDED.io_weight,
+       slot_cap = EXCLUDED.slot_cap,
+       allowed_egg_ids = EXCLUDED.allowed_egg_ids,
+       startup_env = EXCLUDED.startup_env,
+       sort_order = EXCLUDED.sort_order,
+       updated_at = NOW()`,
+    [
+      plan.id.trim().toLowerCase().slice(0, 40),
+      plan.name.trim().slice(0, 80),
+      Boolean(plan.enabled),
+      Math.max(128, Math.min(8192, Math.floor(plan.ramMb))),
+      Math.max(25, Math.min(400, Math.floor(plan.cpuPercent))),
+      Math.max(512, Math.min(51200, Math.floor(plan.diskMb))),
+      Math.max(0, Math.min(10, Math.floor(plan.databasesLimit))),
+      Math.max(0, Math.min(10, Math.floor(plan.backupsLimit))),
+      Math.max(1, Math.min(5, Math.floor(plan.allocationsLimit))),
+      Math.max(10, Math.min(1000, Math.floor(plan.ioWeight))),
+      Math.max(0, Math.min(2000, Math.floor(plan.slotCap))),
+      JSON.stringify(safeEggs),
+      JSON.stringify(plan.startupEnv ?? {}),
+      Math.floor(plan.sortOrder ?? 0),
+    ],
+  );
+  return listFreeHostingPlans();
+}
+
+export async function checkDiscordGuildMembership(
+  discordUserId: string,
+  guildId: string,
+): Promise<{ checked: boolean; inGuild: boolean; skipped?: boolean }> {
+  const botToken = env("DISCORD_BOT_TOKEN");
+  const cleanGuild = guildId.trim();
+  if (!botToken || !cleanGuild || !/^\d{15,22}$/.test(discordUserId)) {
+    return { checked: false, inGuild: true, skipped: true };
+  }
+  try {
+    const res = await fetch(
+      `https://discord.com/api/v10/guilds/${encodeURIComponent(cleanGuild)}/members/${encodeURIComponent(discordUserId)}`,
+      {
+        headers: { Authorization: `Bot ${botToken}` },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (res.status === 200) return { checked: true, inGuild: true };
+    if (res.status === 404) return { checked: true, inGuild: false };
+    return { checked: false, inGuild: true, skipped: true };
+  } catch {
+    return { checked: false, inGuild: true, skipped: true };
+  }
+}
+
+export async function getClientFreeTierProfile(clientId: string): Promise<{
+  discordOauthId: string | null;
+  discordOauthUsername: string | null;
+  isBanned: boolean;
+  banReason: string | null;
+}> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) {
+    return { discordOauthId: null, discordOauthUsername: null, isBanned: false, banReason: null };
+  }
+  const res = await pool.query<{
+    discord_oauth_id: string | null;
+    discord_oauth_username: string | null;
+    is_banned: boolean;
+    ban_reason: string | null;
+  }>(
+    `SELECT discord_oauth_id, discord_oauth_username, is_banned, ban_reason
+       FROM public.clients WHERE id = $1 LIMIT 1`,
+    [clientId],
+  );
+  const r = res.rows[0];
+  return {
+    discordOauthId: r?.discord_oauth_id ?? null,
+    discordOauthUsername: r?.discord_oauth_username ?? null,
+    isBanned: Boolean(r?.is_banned),
+    banReason: r?.ban_reason ?? null,
+  };
+}
+
+export async function linkDiscordOAuthToClient(params: {
+  claims: MasterSsoClaims;
+  discordUserId: string;
+  discordUsername: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return { ok: false, error: "Database unavailable to link Discord account." };
+
+  const client = await resolveLiveClient(params.claims);
+  if (!client) return { ok: false, error: "Could not resolve your SparrowX account." };
+
+  // Anti-alt: reject if this Discord ID is already linked to a different client
+  const conflict = await pool.query<{ id: string }>(
+    `SELECT id FROM public.clients WHERE discord_oauth_id = $1 AND id <> $2 LIMIT 1`,
+    [params.discordUserId, client.id],
+  );
+  if (conflict.rows.length > 0) {
+    return {
+      ok: false,
+      error: "This Discord account is already linked to another SparrowX account.",
+    };
+  }
+
+  await pool.query(
+    `UPDATE public.clients
+        SET discord_oauth_id = $2,
+            discord_oauth_username = $3,
+            discord_linked_at = NOW()
+      WHERE id = $1`,
+    [client.id, params.discordUserId, params.discordUsername.slice(0, 80)],
+  );
+  return { ok: true };
+}
+
+function mapFreeServerRow(r: Record<string, unknown>): FreeServerRecord {
+  return {
+    subscriptionId: String(r.id),
+    clientId: String(r.client_id),
+    clientEmail: r.email ? String(r.email) : null,
+    discordOauthId: r.discord_oauth_id ? String(r.discord_oauth_id) : null,
+    discordUsername: r.discord_oauth_username ? String(r.discord_oauth_username) : null,
+    pteroServerId: r.ptero_server_id == null ? null : Number(r.ptero_server_id),
+    freePlanId: String(r.free_plan_id || "free-lite"),
+    planName: String(r.plan_name || "Free Game Server"),
+    pteroNodeId: r.ptero_node_id == null ? null : Number(r.ptero_node_id),
+    pteroEggId: r.ptero_egg_id == null ? null : Number(r.ptero_egg_id),
+    status: String(r.status) as FreeServerRecord["status"],
+    expiresAt: new Date(String(r.expires_at)).toISOString(),
+    graceDeleteAt: r.grace_delete_at ? new Date(String(r.grace_delete_at)).toISOString() : null,
+    discordLeftAt: r.discord_left_at ? new Date(String(r.discord_left_at)).toISOString() : null,
+    suspendedReason: r.suspended_reason ? String(r.suspended_reason) : null,
+    claimedIp: r.claimed_ip ? String(r.claimed_ip) : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
+  };
+}
+
+export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null) {
+  const [config, plans, nodes] = await Promise.all([
+    getFreeHostingConfig(),
+    listFreeHostingPlans(),
+    listFreeHostingNodes(),
+  ]);
+
+  const pool = await ensureFreeHostingSchema();
+  let usedGlobal = 0;
+  const usedByPlan: Record<string, number> = {};
+  let existingFreeServer: FreeServerRecord | null = null;
+  let emailVerified = false;
+  let discordLinked = false;
+  let discordUsername: string | null = null;
+  let inDiscordGuild = false;
+  let isBanned = false;
+  let banReason: string | null = null;
+
+  if (pool) {
+    const countsRes = await pool.query<{ free_plan_id: string | null; cnt: string }>(
+      `SELECT free_plan_id, COUNT(*)::text AS cnt
+         FROM public.subscriptions
+        WHERE is_free_tier = TRUE AND status IN ('active', 'expired')
+        GROUP BY free_plan_id`,
+    );
+    for (const row of countsRes.rows) {
+      const cnt = Number(row.cnt || 0);
+      usedGlobal += cnt;
+      if (row.free_plan_id) usedByPlan[row.free_plan_id] = cnt;
+    }
+
+    if (claims) {
+      emailVerified = await isEmailVerifiedInDb(claims.email);
+      const client = await db.findClientByEmail(claims.email).catch(() => null);
+      if (client) {
+        const profile = await getClientFreeTierProfile(client.id);
+        discordLinked = Boolean(profile.discordOauthId);
+        discordUsername = profile.discordOauthUsername;
+        isBanned = profile.isBanned;
+        banReason = profile.banReason;
+        if (profile.discordOauthId) {
+          if (config.discordGuildId) {
+            const check = await checkDiscordGuildMembership(profile.discordOauthId, config.discordGuildId);
+            inDiscordGuild = check.inGuild;
+          } else {
+            inDiscordGuild = true;
+          }
+        }
+
+        const srvRes = await pool.query<Record<string, unknown>>(
+          `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+             FROM public.subscriptions s
+             JOIN public.clients c ON c.id = s.client_id
+            WHERE s.client_id = $1 AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
+            ORDER BY s.created_at DESC
+            LIMIT 1`,
+          [client.id],
+        );
+        if (srvRes.rows[0]) {
+          existingFreeServer = mapFreeServerRow(srvRes.rows[0]);
+        }
+      }
+    }
+  }
+
+  const enabledNodes = nodes.filter((n) => n.enabled);
+  const availableSlots = Math.max(0, config.globalSlotCap - usedGlobal);
+
+  return {
+    ok: true as const,
+    enabled: config.enabled,
+    batchLabel: config.batchLabel,
+    globalCap: config.globalSlotCap,
+    usedSlots: usedGlobal,
+    availableSlots,
+    slotsFull: !config.enabled || availableSlots <= 0,
+    renewalDays: config.renewalDays,
+    graceDeleteDays: config.graceDeleteDays,
+    idleSleepMinutes: config.idleSleepMinutes,
+    discordInviteUrl: config.discordInviteUrl,
+    discordOAuthConfigured: integrations().discordOAuth,
+    panelUrl: panelUrl(),
+    upgradeBannerText: config.upgradeBannerText,
+    motdBranding: config.motdBranding,
+    nodeCount: enabledNodes.length,
+    plans: plans.map((p) => {
+      const used = usedByPlan[p.id] ?? 0;
+      const remaining = Math.max(0, p.slotCap - used);
+      return {
+        id: p.id,
+        name: p.name,
+        enabled: p.enabled,
+        ramMb: p.ramMb,
+        cpuPercent: p.cpuPercent,
+        diskMb: p.diskMb,
+        databasesLimit: p.databasesLimit,
+        backupsLimit: p.backupsLimit,
+        allocationsLimit: p.allocationsLimit,
+        ioWeight: p.ioWeight,
+        slotCap: p.slotCap,
+        usedSlots: used,
+        availableSlots: remaining,
+        slotsFull: !p.enabled || remaining <= 0 || availableSlots <= 0,
+        allowedEggs: p.allowedEggs,
+      };
+    }),
+    user: claims
+      ? {
+          email: claims.email,
+          emailVerified,
+          discordLinked,
+          discordUsername,
+          inDiscordGuild,
+          isBanned,
+          banReason,
+          requireVerifiedEmail: config.requireVerifiedEmail,
+          requireDiscordOauth: config.requireDiscordOauth,
+          requireDiscordGuild: config.requireDiscordGuild,
+          existingFreeServer,
+        }
+      : null,
+  };
+}
+
+export async function provisionFreeServerForUser(params: {
+  claims: MasterSsoClaims;
+  planId: string;
+  eggId: number;
+  serverName: string;
+  clientIp: string;
+}): Promise<
+  | { ok: true; server: FreeServerRecord; identifier: string }
+  | { ok: false; code: string; status: number; error: string; discordInviteUrl?: string }
+> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) {
+    return { ok: false, code: "DB_UNAVAILABLE", status: 503, error: "Database is temporarily unavailable." };
+  }
+  if (!integrations().pterodactyl) {
+    return {
+      ok: false,
+      code: "PANEL_UNAVAILABLE",
+      status: 503,
+      error: "Game panel API is not configured on this server yet.",
+    };
+  }
+
+  const [config, plans, nodes] = await Promise.all([
+    getFreeHostingConfig(),
+    listFreeHostingPlans(),
+    listFreeHostingNodes(),
+  ]);
+
+  if (!config.enabled) {
+    return {
+      ok: false,
+      code: "FREE_TIER_PAUSED",
+      status: 403,
+      error: `${config.batchLabel} free slots are temporarily paused. Join Discord for the next drop!`,
+      discordInviteUrl: config.discordInviteUrl,
+    };
+  }
+
+  let validatedPlan: FreeHostingPlan;
+  let validatedEgg: AllowedFreeEgg;
+  try {
+    const res = assertAllowedFreePlanAndEgg(plans, params.planId, params.eggId);
+    validatedPlan = res.plan;
+    validatedEgg = res.egg;
+  } catch (err) {
+    return {
+      ok: false,
+      code: "EGG_NOT_ALLOWED",
+      status: 400,
+      error: err instanceof Error ? err.message : "Invalid free plan or blocked game egg.",
+    };
+  }
+
+  const enabledNodes = nodes.filter((n) => n.enabled);
+  if (enabledNodes.length === 0) {
+    return {
+      ok: false,
+      code: "NO_FREE_NODES",
+      status: 503,
+      error: "No free sandbox nodes are currently enabled in Master Admin. Please check back shortly.",
+    };
+  }
+
+  const client = await resolveLiveClient(params.claims);
+  if (!client || !client.ptero_user_id) {
+    return {
+      ok: false,
+      code: "PANEL_USER_SYNC_FAILED",
+      status: 502,
+      error: "Could not sync your game panel user account. Please sign in again.",
+    };
+  }
+
+  const profile = await getClientFreeTierProfile(client.id);
+  if (profile.isBanned) {
+    return {
+      ok: false,
+      code: "ACCOUNT_BANNED",
+      status: 403,
+      error: profile.banReason
+        ? `Account suspended from free hosting: ${profile.banReason}`
+        : "Your account is restricted from free hosting.",
+    };
+  }
+
+  if (config.requireVerifiedEmail) {
+    const verified = await isEmailVerifiedInDb(params.claims.email);
+    if (!verified) {
+      return {
+        ok: false,
+        code: "EMAIL_NOT_VERIFIED",
+        status: 403,
+        error: "Please verify your email address before claiming a free game server.",
+      };
+    }
+  }
+
+  if (config.requireDiscordOauth && !profile.discordOauthId) {
+    return {
+      ok: false,
+      code: "DISCORD_NOT_LINKED",
+      status: 403,
+      error: "Please link your Discord account to claim your free game server.",
+    };
+  }
+
+  if (config.requireDiscordGuild && profile.discordOauthId && config.discordGuildId) {
+    const member = await checkDiscordGuildMembership(profile.discordOauthId, config.discordGuildId);
+    if (member.checked && !member.inGuild) {
+      return {
+        ok: false,
+        code: "DISCORD_GUILD_REQUIRED",
+        status: 403,
+        error: "Please join the SparrowX Discord server before claiming a free game server.",
+        discordInviteUrl: config.discordInviteUrl,
+      };
+    }
+  }
+
+  // Atomic transaction with advisory lock so concurrent requests cannot race past 1-per-user or slot caps
+  const txClient = await pool.connect();
+  let reservedSubId: string | null = null;
+  let chosenNode: FreeHostingNode | null = null;
+
+  try {
+    await txClient.query("BEGIN");
+    await txClient.query("SELECT pg_advisory_xact_lock(789456123)");
+
+    // 1. Check existing free server for this user
+    const existing = await txClient.query<{ id: string }>(
+      `SELECT id FROM public.subscriptions
+        WHERE client_id = $1 AND is_free_tier = TRUE AND status IN ('active', 'expired')
+        LIMIT 1`,
+      [client.id],
+    );
+    if (existing.rows.length > 0) {
+      await txClient.query("ROLLBACK");
+      return {
+        ok: false,
+        code: "ALREADY_CLAIMED",
+        status: 409,
+        error: "You already have an active or suspended free game server (limit: 1 per user).",
+      };
+    }
+
+    // 2. Check IP alt-account cap from security policy
+    const secPolicyRes = await txClient
+      .query<{ block_multi_account_ip: boolean; max_free_per_ip: number }>(
+        `SELECT block_multi_account_ip, max_free_per_ip FROM public.ptero_security_policy WHERE id = 'default' LIMIT 1`,
+      )
+      .catch(() => ({ rows: [] }));
+    const blockIp = secPolicyRes.rows[0]?.block_multi_account_ip ?? true;
+    const maxPerIp = Math.max(1, Number(secPolicyRes.rows[0]?.max_free_per_ip ?? 1));
+    if (blockIp && params.clientIp && params.clientIp !== "127.0.0.1") {
+      const ipRes = await txClient.query<{ cnt: string }>(
+        `SELECT COUNT(DISTINCT client_id)::text AS cnt
+           FROM public.subscriptions
+          WHERE is_free_tier = TRUE AND status IN ('active', 'expired') AND claimed_ip = $1`,
+        [params.clientIp],
+      );
+      if (Number(ipRes.rows[0]?.cnt ?? 0) >= maxPerIp) {
+        await txClient.query("ROLLBACK");
+        return {
+          ok: false,
+          code: "IP_LIMIT_REACHED",
+          status: 429,
+          error: "Maximum free servers per network/IP reached.",
+        };
+      }
+    }
+
+    // 3. Check global & plan slot caps
+    const globalRes = await txClient.query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt FROM public.subscriptions WHERE is_free_tier = TRUE AND status IN ('active', 'expired')`,
+    );
+    const planRes = await txClient.query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt FROM public.subscriptions WHERE is_free_tier = TRUE AND status IN ('active', 'expired') AND free_plan_id = $1`,
+      [validatedPlan.id],
+    );
+    const slotCheck = checkSlotAvailability({
+      globalCap: config.globalSlotCap,
+      usedGlobal: Number(globalRes.rows[0]?.cnt ?? 0),
+      planCap: validatedPlan.slotCap,
+      usedPlan: Number(planRes.rows[0]?.cnt ?? 0),
+    });
+    if (!slotCheck.allowed) {
+      await txClient.query("ROLLBACK");
+      return {
+        ok: false,
+        code: slotCheck.reason || "SLOTS_FULL",
+        status: 409,
+        error:
+          slotCheck.reason === "PLAN_SLOTS_FULL"
+            ? `All ${validatedPlan.name} slots are currently full. Try another free plan or join our Discord waitlist.`
+            : `${config.batchLabel} free slots are full (${config.globalSlotCap}/${config.globalSlotCap}). Join our Discord waitlist for Batch #2!`,
+        discordInviteUrl: config.discordInviteUrl,
+      };
+    }
+
+    // 4. Select least-loaded enabled node under its max_slots cap
+    const nodeCountsRes = await txClient.query<{ ptero_node_id: number; cnt: string }>(
+      `SELECT ptero_node_id, COUNT(*)::text AS cnt
+         FROM public.subscriptions
+        WHERE is_free_tier = TRUE AND status IN ('active', 'expired') AND ptero_node_id IS NOT NULL
+        GROUP BY ptero_node_id`,
+    );
+    const nodeCounts = new Map<number, number>();
+    for (const r of nodeCountsRes.rows) {
+      nodeCounts.set(Number(r.ptero_node_id), Number(r.cnt || 0));
+    }
+
+    const candidates = enabledNodes
+      .filter((n) => (nodeCounts.get(n.pteroNodeId) ?? 0) < n.maxSlots)
+      .sort((a, b) => {
+        const diff = (nodeCounts.get(a.pteroNodeId) ?? 0) - (nodeCounts.get(b.pteroNodeId) ?? 0);
+        return diff !== 0 ? diff : a.priority - b.priority;
+      });
+    chosenNode = candidates[0] ?? null;
+    if (!chosenNode) {
+      await txClient.query("ROLLBACK");
+      return {
+        ok: false,
+        code: "SLOTS_FULL",
+        status: 409,
+        error: "All free sandbox nodes are at full capacity. Join our Discord waitlist!",
+        discordInviteUrl: config.discordInviteUrl,
+      };
+    }
+
+    // 5. Reserve slot row before calling Pterodactyl API
+    reservedSubId = crypto.randomUUID();
+    const serviceType =
+      validatedPlan.id === "free-lite" && /open\.?mp|sa-?mp/i.test(validatedEgg.label)
+        ? "samp"
+        : "minecraft";
+
+    await txClient.query(
+      `INSERT INTO public.subscriptions (
+         id, client_id, ptero_server_id, service_type, plan_name, price_coins, status,
+         expires_at, is_free_tier, free_plan_id, ptero_node_id, ptero_egg_id, claimed_ip
+       ) VALUES ($1,$2,NULL,$3,$4,0,'active', NOW() + make_interval(days => $5), TRUE, $6, $7, $8, $9)`,
+      [
+        reservedSubId,
+        client.id,
+        serviceType,
+        `${validatedPlan.name} · ${validatedEgg.label}`,
+        config.renewalDays,
+        validatedPlan.id,
+        chosenNode.pteroNodeId,
+        validatedEgg.eggId,
+        params.clientIp || null,
+      ],
+    );
+    await txClient.query("COMMIT");
+  } catch (err) {
+    await txClient.query("ROLLBACK").catch(() => {});
+    const msg = err instanceof Error ? err.message : "Database reservation failed.";
+    if (/idx_one_free_server_per_client|duplicate key/i.test(msg)) {
+      return {
+        ok: false,
+        code: "ALREADY_CLAIMED",
+        status: 409,
+        error: "You already own a free game server (limit: 1 per user).",
+      };
+    }
+    return { ok: false, code: "PROVISION_DB_ERROR", status: 500, error: "Could not reserve free server slot." };
+  } finally {
+    txClient.release();
+  }
+
+  // 6. Provision on Pterodactyl strictly targeting chosen free node & safe startup env
+  const cleanName = params.serverName.trim().replace(/[^a-zA-Z0-9 _.-]/g, "").slice(0, 48) ||
+    `${validatedPlan.name} Server`;
+  const forcedEnv = buildSafeFreeStartupEnv(validatedPlan, config.motdBranding);
+
+  try {
+    const created = await ptero.createFreeServer({
+      userId: client.ptero_user_id,
+      name: cleanName,
+      nodeId: chosenNode.pteroNodeId,
+      locationId: chosenNode.pteroLocationId,
+      nestId: validatedEgg.nestId,
+      eggId: validatedEgg.eggId,
+      limits: {
+        ramMb: validatedPlan.ramMb,
+        cpuPercent: validatedPlan.cpuPercent,
+        diskMb: validatedPlan.diskMb,
+        ioWeight: validatedPlan.ioWeight,
+        databases: validatedPlan.databasesLimit,
+        backups: validatedPlan.backupsLimit,
+        allocations: validatedPlan.allocationsLimit,
+      },
+      forcedEnv,
+      motdBranding: config.motdBranding,
+    });
+
+    const updated = await pool.query<Record<string, unknown>>(
+      `UPDATE public.subscriptions s
+          SET ptero_server_id = $2
+         FROM public.clients c
+        WHERE s.id = $1 AND c.id = s.client_id
+        RETURNING s.*, c.email, c.discord_oauth_id, c.discord_oauth_username`,
+      [reservedSubId, created.id],
+    );
+
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "billing",
+          severity: "info",
+          service: "SparrowX Free Hosting",
+          title: `Free Server Deployed · ${validatedPlan.name} (${validatedEgg.label})`,
+          fields: {
+            User: params.claims.email,
+            Discord: profile.discordOauthUsername || "Linked",
+            Node: chosenNode!.name,
+            ServerID: created.id,
+            Batch: config.batchLabel,
+          },
+        }),
+      )
+      .catch(() => {});
+
+    return {
+      ok: true,
+      server: mapFreeServerRow(updated.rows[0]!),
+      identifier: created.identifier,
+    };
+  } catch (err) {
+    // Roll back slot reservation so it is immediately released
+    await pool.query(`DELETE FROM public.subscriptions WHERE id = $1`, [reservedSubId]).catch(() => {});
+    return {
+      ok: false,
+      code: "PTERO_PROVISION_FAILED",
+      status: 502,
+      error: ptero.formatPteroError(err),
+    };
+  }
+}
+
+export async function renewFreeServerForUser(params: {
+  claims: MasterSsoClaims;
+  serverId: string;
+}): Promise<
+  | { ok: true; server: FreeServerRecord }
+  | { ok: false; code: string; status: number; error: string }
+> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return { ok: false, code: "DB_UNAVAILABLE", status: 503, error: "Database unavailable." };
+
+  const client = await db.findClientByEmail(params.claims.email).catch(() => null);
+  if (!client) return { ok: false, code: "NOT_FOUND", status: 404, error: "Client account not found." };
+
+  const profile = await getClientFreeTierProfile(client.id);
+  if (profile.isBanned) {
+    return {
+      ok: false,
+      code: "ACCOUNT_BANNED",
+      status: 403,
+      error: profile.banReason ? `Account banned: ${profile.banReason}` : "Account restricted.",
+    };
+  }
+
+  const config = await getFreeHostingConfig();
+  if (config.requireDiscordGuild && profile.discordOauthId && config.discordGuildId) {
+    const check = await checkDiscordGuildMembership(profile.discordOauthId, config.discordGuildId);
+    if (check.checked && !check.inGuild) {
+      return {
+        ok: false,
+        code: "DISCORD_GUILD_REQUIRED",
+        status: 403,
+        error: "You must stay in the SparrowX Discord server to renew your free server.",
+      };
+    }
+  }
+
+  const isNumeric = /^\d+$/.test(params.serverId);
+  const findRes = await pool.query<Record<string, unknown>>(
+    isNumeric
+      ? `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+           FROM public.subscriptions s JOIN public.clients c ON c.id = s.client_id
+          WHERE s.client_id = $1 AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired') AND s.ptero_server_id = $2
+          LIMIT 1`
+      : `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+           FROM public.subscriptions s JOIN public.clients c ON c.id = s.client_id
+          WHERE s.client_id = $1 AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired') AND s.id::text = $2
+          LIMIT 1`,
+    [client.id, isNumeric ? Number(params.serverId) : params.serverId],
+  );
+  const row = findRes.rows[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", status: 404, error: "Free game server not found for your account." };
+  }
+
+  const current = mapFreeServerRow(row);
+  if (current.pteroServerId && current.status === "expired" && integrations().pterodactyl) {
+    await ptero.unsuspendServer(current.pteroServerId).catch(() => {});
+  }
+
+  const updated = await pool.query<Record<string, unknown>>(
+    `UPDATE public.subscriptions s
+        SET status = 'active',
+            expires_at = NOW() + make_interval(days => $2),
+            grace_delete_at = NULL,
+            discord_left_at = NULL,
+            suspended_reason = NULL
+       FROM public.clients c
+      WHERE s.id = $1 AND c.id = s.client_id
+      RETURNING s.*, c.email, c.discord_oauth_id, c.discord_oauth_username`,
+    [current.subscriptionId, config.renewalDays],
+  );
+
+  return { ok: true, server: mapFreeServerRow(updated.rows[0]!) };
+}
+
+export async function runFreeHostingLifecycleSweep(): Promise<{
+  ok: true;
+  suspendedExpired: number;
+  discordFlagged: number;
+  suspendedDiscord: number;
+  deletedPastGrace: number;
+}> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) {
+    return { ok: true, suspendedExpired: 0, discordFlagged: 0, suspendedDiscord: 0, deletedPastGrace: 0 };
+  }
+  const config = await getFreeHostingConfig();
+  let suspendedExpired = 0;
+  let discordFlagged = 0;
+  let suspendedDiscord = 0;
+  let deletedPastGrace = 0;
+
+  // Stage A: Suspend expired active free servers & start grace countdown
+  const expiredRes = await pool.query<{ id: string; ptero_server_id: number | null; client_id: string }>(
+    `SELECT id, ptero_server_id, client_id
+       FROM public.subscriptions
+      WHERE is_free_tier = TRUE AND status = 'active' AND expires_at < NOW()`,
+  );
+  for (const srv of expiredRes.rows) {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.suspendServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions
+          SET status = 'expired',
+              grace_delete_at = NOW() + make_interval(days => $2),
+              suspended_reason = 'Renewal expired'
+        WHERE id = $1`,
+      [srv.id, config.graceDeleteDays],
+    );
+    suspendedExpired++;
+  }
+
+  // Stage B: Discord guild membership check (if bot token + guild ID configured)
+  if (config.requireDiscordGuild && env("DISCORD_BOT_TOKEN") && config.discordGuildId) {
+    const activeRes = await pool.query<{
+      id: string;
+      ptero_server_id: number | null;
+      discord_oauth_id: string | null;
+      discord_left_at: string | null;
+    }>(
+      `SELECT s.id, s.ptero_server_id, c.discord_oauth_id, s.discord_left_at
+         FROM public.subscriptions s
+         JOIN public.clients c ON c.id = s.client_id
+        WHERE s.is_free_tier = TRUE AND s.status = 'active' AND c.discord_oauth_id IS NOT NULL`,
+    );
+    for (const row of activeRes.rows) {
+      if (!row.discord_oauth_id) continue;
+      const check = await checkDiscordGuildMembership(row.discord_oauth_id, config.discordGuildId);
+      if (!check.checked) continue;
+      if (check.inGuild) {
+        if (row.discord_left_at) {
+          await pool.query(`UPDATE public.subscriptions SET discord_left_at = NULL WHERE id = $1`, [row.id]);
+        }
+        continue;
+      }
+      if (!row.discord_left_at) {
+        await pool.query(`UPDATE public.subscriptions SET discord_left_at = NOW() WHERE id = $1`, [row.id]);
+        discordFlagged++;
+      } else {
+        const leftMs = new Date(row.discord_left_at).getTime();
+        if (Date.now() - leftMs >= config.discordLeaveGraceHours * 3600_000) {
+          if (row.ptero_server_id && integrations().pterodactyl) {
+            await ptero.suspendServer(row.ptero_server_id).catch(() => {});
+          }
+          await pool.query(
+            `UPDATE public.subscriptions
+                SET status = 'expired',
+                    grace_delete_at = NOW() + make_interval(days => $2),
+                    suspended_reason = 'Left SparrowX Discord server'
+              WHERE id = $1`,
+            [row.id, config.graceDeleteDays],
+          );
+          suspendedDiscord++;
+        }
+      }
+    }
+  }
+
+  // Stage C: Permanently delete free servers past Day-10 grace deadline to recycle slots
+  const deleteRes = await pool.query<{ id: string; ptero_server_id: number | null; client_id: string }>(
+    `SELECT id, ptero_server_id, client_id
+       FROM public.subscriptions
+      WHERE is_free_tier = TRUE AND status = 'expired' AND grace_delete_at IS NOT NULL AND grace_delete_at < NOW()`,
+  );
+  for (const srv of deleteRes.rows) {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.deleteServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = 'Auto-deleted after grace period' WHERE id = $1`,
+      [srv.id],
+    );
+    deletedPastGrace++;
+  }
+
+  return { ok: true, suspendedExpired, discordFlagged, suspendedDiscord, deletedPastGrace };
+}
+
+export async function adminListFreeServers(): Promise<FreeServerRecord[]> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return [];
+  const res = await pool.query<Record<string, unknown>>(
+    `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+       FROM public.subscriptions s
+       JOIN public.clients c ON c.id = s.client_id
+      WHERE s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
+      ORDER BY s.created_at DESC
+      LIMIT 300`,
+  );
+  return res.rows.map(mapFreeServerRow);
+}
+
+export async function adminActionFreeServer(
+  subscriptionId: string,
+  action: "renew" | "suspend" | "unsuspend" | "delete",
+): Promise<{ ok: true; action: string }> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) throw new Error("PostgreSQL is unavailable.");
+  const config = await getFreeHostingConfig();
+
+  const res = await pool.query<{ id: string; ptero_server_id: number | null }>(
+    `SELECT id, ptero_server_id FROM public.subscriptions WHERE id = $1 AND is_free_tier = TRUE LIMIT 1`,
+    [subscriptionId],
+  );
+  const srv = res.rows[0];
+  if (!srv) throw new Error("Free server subscription not found.");
+
+  if (action === "renew") {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.unsuspendServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions
+          SET status = 'active', expires_at = NOW() + make_interval(days => $2),
+              grace_delete_at = NULL, discord_left_at = NULL, suspended_reason = NULL
+        WHERE id = $1`,
+      [srv.id, config.renewalDays],
+    );
+  } else if (action === "suspend") {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.suspendServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions
+          SET status = 'expired', grace_delete_at = NOW() + make_interval(days => $2),
+              suspended_reason = 'Suspended by Master Admin'
+        WHERE id = $1`,
+      [srv.id, config.graceDeleteDays],
+    );
+  } else if (action === "unsuspend") {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.unsuspendServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions
+          SET status = 'active', grace_delete_at = NULL, suspended_reason = NULL
+        WHERE id = $1`,
+      [srv.id],
+    );
+  } else if (action === "delete") {
+    if (srv.ptero_server_id && integrations().pterodactyl) {
+      await ptero.deleteServer(srv.ptero_server_id).catch(() => {});
+    }
+    await pool.query(
+      `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = 'Deleted by Master Admin' WHERE id = $1`,
+      [srv.id],
+    );
+  }
+  return { ok: true, action };
+}

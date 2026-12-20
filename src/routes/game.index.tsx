@@ -65,6 +65,24 @@ function GameIndex() {
       <Navbar service={service.id} onService={setService} />
       <main>
         <Hero service={service} onService={setService} />
+        <div className="mx-auto max-w-7xl px-5 pt-6">
+          <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/30 bg-[#090B11] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                Batch #1 Live · 60 Free Game Slots
+              </p>
+              <p className="text-sm font-semibold text-white">
+                Try open.mp / SA-MP, Terraria, CS 1.6, Minecraft Bedrock or PaperMC free on our India Sandbox node.
+              </p>
+            </div>
+            <a
+              href="/free-hosting"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+            >
+              Claim Free Server →
+            </a>
+          </div>
+        </div>
         <GameHostingShowcase />
         <div className="mx-auto max-w-7xl px-5 py-12">
           <div className="relative">

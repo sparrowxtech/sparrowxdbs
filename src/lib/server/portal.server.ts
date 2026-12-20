@@ -774,28 +774,27 @@ export async function redeemPromo(rawCode: string) {
   if (!client) {
     throw new PortalError("UNAVAILABLE", "Database connection is required to redeem promo codes.");
   }
-  const promo = await db.findPromo(code);
-  if (!promo) throw new PortalError("NOT_FOUND", "That promo code isn't valid");
-  const r = await db.creditCoins(
-    client.id,
-    promo.coins,
-    "promo",
-    `Promo code ${code}`,
-    `promo:${code}:${client.id}`,
-  );
-  if (!r.applied) throw new PortalError("BAD_REQUEST", "You've already redeemed this code");
+  const { redeemPromoCodeEnhanced } = await import("./promo-codes.server");
+  let res: Awaited<ReturnType<typeof redeemPromoCodeEnhanced>>;
+  try {
+    res = await redeemPromoCodeEnhanced(client.id, code);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not redeem promo code.";
+    if (/not valid/i.test(msg)) throw new PortalError("NOT_FOUND", msg);
+    throw new PortalError("BAD_REQUEST", msg);
+  }
   void import("./discord-webhook.server")
     .then(({ emitServerTelemetry }) =>
       emitServerTelemetry({
         category: "billing",
         severity: "info",
         service: "SparrowX Game Hosting",
-        title: `Promo Code Redeemed · ${code} (+${promo.coins} Coins)`,
-        fields: { Customer: client.email ?? claims.email, Code: code, Coins: promo.coins, Balance: r.balance },
+        title: `Promo Code Redeemed · ${code} (${res.rewardDesc})`,
+        fields: { Customer: client.email ?? claims.email, Code: code, Reward: res.rewardDesc, Balance: res.coins },
       }),
     )
     .catch(() => {});
-  return { coins: r.balance, added: promo.coins };
+  return { coins: res.coins, added: res.addedCoins, rewardDesc: res.rewardDesc, rewardType: res.rewardType };
 }
 
 export async function liveClientId(): Promise<string> {

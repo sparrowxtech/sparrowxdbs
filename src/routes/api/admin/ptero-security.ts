@@ -1,0 +1,187 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+async function requireAdmin(request: Request) {
+  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+
+  const isAdminKey = hasValidAdminKey(request);
+  const claims = await readMasterSsoFromRequest(request);
+  if (!isAdminKey && !claims) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { ok: false, error: "Authentication required." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      ),
+    };
+  }
+  const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
+  if (!isAdmin) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { ok: false, error: "Forbidden: Master Administrator privileges required." },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      ),
+    };
+  }
+  return { ok: true as const, actor: claims?.email || "master-admin-key" };
+}
+
+const PolicyUpdateSchema = z.object({
+  action: z.literal("update_policy"),
+  enabled: z.boolean().optional(),
+  scanIntervalMinutes: z.coerce.number().int().min(1).max(60).optional(),
+  enforcementMode: z.enum(["audit_only", "auto_suspend", "auto_ban"]).optional(),
+  cpuAbuseThresholdPct: z.coerce.number().int().min(50).max(100).optional(),
+  cpuAbuseStrikes: z.coerce.number().int().min(1).max(20).optional(),
+  diskAbuseThresholdPct: z.coerce.number().int().min(70).max(100).optional(),
+  blockDisallowedEggs: z.boolean().optional(),
+  detectMinerSignatures: z.boolean().optional(),
+  blockMultiAccountIp: z.boolean().optional(),
+  maxFreePerIp: z.coerce.number().int().min(1).max(10).optional(),
+  whitelistedServerIds: z.array(z.coerce.number().int().positive()).optional(),
+});
+
+const ScanNowSchema = z.object({
+  action: z.literal("scan_now"),
+  dryRun: z.boolean().default(false),
+});
+
+const BanSchema = z.object({
+  action: z.literal("ban_client"),
+  clientId: z.string().uuid().optional(),
+  email: z.string().trim().email().optional(),
+  reason: z.string().trim().min(3).max(240),
+  suspendAllServers: z.boolean().default(true),
+});
+
+const UnbanSchema = z.object({
+  action: z.literal("unban_client"),
+  clientId: z.string().uuid(),
+  unsuspendServers: z.boolean().default(true),
+});
+
+const ServerModerationSchema = z.object({
+  action: z.literal("moderate_server"),
+  pteroServerId: z.coerce.number().int().positive(),
+  operation: z.enum(["suspend", "unsuspend"]),
+});
+
+const SecurityActionSchema = z.discriminatedUnion("action", [
+  PolicyUpdateSchema,
+  ScanNowSchema,
+  BanSchema,
+  UnbanSchema,
+  ServerModerationSchema,
+]);
+
+export const Route = createFileRoute("/api/admin/ptero-security")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+
+        const sec = await import("@/lib/server/ptero-security-auditor.server");
+        const { integrations } = await import("@/lib/server/config.server");
+        const [policy, logs, bannedClients] = await Promise.all([
+          sec.getPteroSecurityPolicy(),
+          sec.listPteroSecurityAuditLogs(120),
+          sec.listBannedClients(),
+        ]);
+        return Response.json(
+          {
+            ok: true,
+            policy,
+            logs,
+            bannedClients,
+            panelConfigured: integrations().pterodactyl,
+            clientApiConfigured: integrations().pteroLiveUsage,
+          },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      },
+
+      POST: async ({ request }) => {
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+
+        const raw = await request.json().catch(() => null);
+        const parsed = SecurityActionSchema.safeParse(raw);
+        if (!parsed.success) {
+          return Response.json(
+            { ok: false, error: parsed.error.issues[0]?.message || "Invalid security request." },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+
+        const sec = await import("@/lib/server/ptero-security-auditor.server");
+        const ptero = await import("@/lib/server/ptero.server");
+        try {
+          const d = parsed.data;
+          if (d.action === "update_policy") {
+            const { action: _a, ...rawPatch } = d;
+            const patch = Object.fromEntries(
+              Object.entries(rawPatch).filter(([, v]) => v !== undefined),
+            );
+            const policy = await sec.updatePteroSecurityPolicy(patch);
+            return Response.json({ ok: true, policy }, { headers: { "Cache-Control": "no-store" } });
+          }
+          if (d.action === "scan_now") {
+            const summary = await sec.runPteroSecurityAuditScan({
+              dryRun: d.dryRun,
+              ignoreDisabled: true,
+            });
+            const logs = await sec.listPteroSecurityAuditLogs(120);
+            return Response.json({ ...summary, logs }, { headers: { "Cache-Control": "no-store" } });
+          }
+          if (d.action === "ban_client") {
+            if (!d.clientId && !d.email) {
+              return Response.json(
+                { ok: false, error: "Provide a client ID or email address to ban." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const res = await sec.banClientAccount({
+              clientId: d.clientId,
+              email: d.email,
+              reason: d.reason,
+              suspendAllServers: d.suspendAllServers,
+              actor: auth.actor,
+            });
+            const [bannedClients, logs] = await Promise.all([
+              sec.listBannedClients(),
+              sec.listPteroSecurityAuditLogs(120),
+            ]);
+            return Response.json({ ...res, bannedClients, logs }, { headers: { "Cache-Control": "no-store" } });
+          }
+          if (d.action === "unban_client") {
+            const res = await sec.unbanClientAccount({
+              clientId: d.clientId,
+              unsuspendServers: d.unsuspendServers,
+              actor: auth.actor,
+            });
+            const bannedClients = await sec.listBannedClients();
+            return Response.json({ ...res, bannedClients }, { headers: { "Cache-Control": "no-store" } });
+          }
+          if (d.action === "moderate_server") {
+            if (d.operation === "suspend") await ptero.suspendServer(d.pteroServerId);
+            else await ptero.unsuspendServer(d.pteroServerId);
+            return Response.json(
+              { ok: true, pteroServerId: d.pteroServerId, operation: d.operation },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          return Response.json({ ok: false, error: "Unsupported action." }, { status: 400 });
+        } catch (err) {
+          return Response.json(
+            { ok: false, error: err instanceof Error ? err.message : "Security operation failed." },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
+    },
+  },
+});

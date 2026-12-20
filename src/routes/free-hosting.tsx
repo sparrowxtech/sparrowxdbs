@@ -1,0 +1,677 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Gamepad2,
+  Loader2,
+  Lock,
+  Mail,
+  RefreshCw,
+  Rocket,
+  ShieldAlert,
+  Sparkles,
+  Users,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Toaster } from "@/components/ui/sonner";
+
+export const Route = createFileRoute("/free-hosting")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Free Game Hosting (Batch #1) — SparrowX Technologies" },
+      {
+        name: "description",
+        content:
+          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) on SparrowX's isolated India Free Sandbox node.",
+      },
+    ],
+  }),
+  component: FreeHostingPage,
+});
+
+interface FreePlanView {
+  id: string;
+  name: string;
+  enabled: boolean;
+  ramMb: number;
+  cpuPercent: number;
+  diskMb: number;
+  databasesLimit: number;
+  backupsLimit: number;
+  allocationsLimit: number;
+  ioWeight: number;
+  slotCap: number;
+  usedSlots: number;
+  availableSlots: number;
+  slotsFull: boolean;
+  allowedEggs: Array<{ nestId: number; eggId: number; label: string }>;
+}
+
+interface ExistingServerView {
+  subscriptionId: string;
+  pteroServerId: number | null;
+  freePlanId: string;
+  planName: string;
+  status: "active" | "expired" | "cancelled";
+  expiresAt: string;
+  graceDeleteAt: string | null;
+  suspendedReason: string | null;
+}
+
+interface FreeStatusPayload {
+  ok: true;
+  enabled: boolean;
+  batchLabel: string;
+  globalCap: number;
+  usedSlots: number;
+  availableSlots: number;
+  slotsFull: boolean;
+  renewalDays: number;
+  graceDeleteDays: number;
+  idleSleepMinutes: number;
+  discordInviteUrl: string;
+  discordOAuthConfigured: boolean;
+  panelUrl: string;
+  upgradeBannerText: string;
+  motdBranding: string;
+  nodeCount: number;
+  plans: FreePlanView[];
+  user: {
+    email: string;
+    emailVerified: boolean;
+    discordLinked: boolean;
+    discordUsername: string | null;
+    inDiscordGuild: boolean;
+    isBanned: boolean;
+    banReason: string | null;
+    requireVerifiedEmail: boolean;
+    requireDiscordOauth: boolean;
+    requireDiscordGuild: boolean;
+    existingFreeServer: ExistingServerView | null;
+  } | null;
+}
+
+function formatCountdown(iso: string): string {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return "Expired — renew now";
+  const hours = Math.floor(diff / 3600_000);
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return days > 0 ? `${days}d ${remHours}h remaining` : `${Math.max(1, remHours)}h remaining`;
+}
+
+function formatDiskGb(mb: number): string {
+  const gb = mb / 1024;
+  return Number.isInteger(gb) ? `${gb} GB` : `${gb.toFixed(1)} GB`;
+}
+
+function FreeHostingPage() {
+  const [status, setStatus] = useState<FreeStatusPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedEggs, setSelectedEggs] = useState<Record<string, number>>({});
+  const [serverNames, setServerNames] = useState<Record<string, string>>({});
+  const [deployingPlan, setDeployingPlan] = useState<string | null>(null);
+  const [renewing, setRenewing] = useState(false);
+
+  const loadStatus = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/free-hosting/status", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const json = (await res.json()) as FreeStatusPayload;
+      if (json.ok) {
+        setStatus(json);
+        setSelectedEggs((prev) => {
+          const next = { ...prev };
+          for (const plan of json.plans) {
+            if (!next[plan.id] && plan.allowedEggs[0]) {
+              next[plan.id] = plan.allowedEggs[0].eggId;
+            }
+          }
+          return next;
+        });
+      }
+    } catch {
+      toast.error("Failed to load live free hosting slots.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStatus();
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("discord_linked") === "1") {
+        toast.success("Discord account linked successfully!");
+      }
+      if (sp.get("discord_warning")) toast.warning(sp.get("discord_warning")!);
+      if (sp.get("discord_error")) toast.error(sp.get("discord_error")!);
+    }
+  }, [loadStatus]);
+
+  const handleDeploy = async (plan: FreePlanView) => {
+    const eggId = selectedEggs[plan.id] ?? plan.allowedEggs[0]?.eggId;
+    if (!eggId) {
+      toast.error(`No game eggs are currently configured for ${plan.name}.`);
+      return;
+    }
+    const serverName = (serverNames[plan.id] || `${plan.name} Server`).trim();
+    setDeployingPlan(plan.id);
+    try {
+      const res = await fetch("/api/free-hosting/provision", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: plan.id, eggId, serverName }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        code?: string;
+        discordInviteUrl?: string;
+      };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error || "Could not deploy free server.");
+        if (json.code === "SLOTS_FULL" || json.code === "PLAN_SLOTS_FULL") {
+          await loadStatus();
+        }
+        return;
+      }
+      toast.success(`${plan.name} server deployed! Opening panel shortly…`);
+      await loadStatus();
+    } catch {
+      toast.error("Network error deploying server.");
+    } finally {
+      setDeployingPlan(null);
+    }
+  };
+
+  const handleRenew = async (server: ExistingServerView) => {
+    setRenewing(true);
+    try {
+      const idOrSub = server.pteroServerId ?? server.subscriptionId;
+      const res = await fetch(`/api/free-hosting/renew/${encodeURIComponent(String(idOrSub))}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error || "Could not renew free server.");
+        return;
+      }
+      toast.success(`Renewed for another ${status?.renewalDays ?? 5} days!`);
+      await loadStatus();
+    } catch {
+      toast.error("Failed to renew server.");
+    } finally {
+      setRenewing(false);
+    }
+  };
+
+  const u = status?.user ?? null;
+  const emailOk = !u?.requireVerifiedEmail || Boolean(u?.emailVerified);
+  const discordOk = !u?.requireDiscordOauth || Boolean(u?.discordLinked);
+  const guildOk = !u?.requireDiscordGuild || Boolean(u?.inDiscordGuild);
+  const isEligible = Boolean(u && !u.isBanned && emailOk && discordOk && guildOk);
+
+  return (
+    <div className="min-h-screen bg-[#05060A] text-zinc-100">
+      <Toaster theme="dark" position="bottom-right" />
+
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#05060A]/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img
+              src="/logos/sparrowx-silver.png"
+              alt="SparrowX logo"
+              className="size-7 object-contain"
+            />
+            <span className="font-display text-sm font-bold tracking-[0.16em] text-white">
+              SPARROWX
+            </span>
+            <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+              Free Sandbox
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/game"
+              search={{}}
+              className="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
+            >
+              Paid Plans
+            </Link>
+            <Link
+              to="/game/dashboard"
+              search={{}}
+              className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+            >
+              Client Area
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-8 px-5 py-10">
+        {/* Hero + Live Batch Counter */}
+        <section className="rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+                <Gamepad2 className="size-3.5" />
+                <span>{status?.batchLabel ?? "Batch #1"} · India — Free Sandbox</span>
+              </div>
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                Free Game Server Hosting
+              </h1>
+              <p className="text-sm leading-relaxed text-zinc-400">
+                Game eggs only, ring-fenced inside an isolated sandbox node with DDoS-shielded routing.
+                One free server per player with {status?.renewalDays ?? 5}-day free renewal and{" "}
+                {status?.idleSleepMinutes ?? 20}-minute idle auto-sleep.
+              </p>
+            </div>
+
+            <div className="w-full max-w-xs rounded-2xl border border-white/10 bg-[#05060A] p-5 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-400 font-medium">Live Slot Availability</span>
+                <button
+                  type="button"
+                  onClick={() => void loadStatus()}
+                  className="text-zinc-400 hover:text-white"
+                  aria-label="Refresh slot count"
+                >
+                  <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+              <div className="flex items-baseline gap-2 tabular-nums">
+                <span className="font-display text-3xl font-bold text-white">
+                  {status ? status.availableSlots : "—"}
+                </span>
+                <span className="text-sm text-zinc-400">/ {status?.globalCap ?? 60} slots left</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full transition-all ${
+                    status?.slotsFull ? "bg-rose-500" : "bg-sky-400"
+                  }`}
+                  style={{
+                    width: status
+                      ? `${Math.min(100, Math.round((status.usedSlots / Math.max(1, status.globalCap)) * 100))}%`
+                      : "0%",
+                  }}
+                />
+              </div>
+              {status?.slotsFull ? (
+                <a
+                  href={status.discordInviteUrl || "https://discord.gg/sparrowx"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                >
+                  <Users className="size-3.5" /> Join Waitlist on Discord
+                </a>
+              ) : (
+                <p className="font-mono text-[10px] text-zinc-400">
+                  {status?.nodeCount ?? 0} active sandbox node{(status?.nodeCount ?? 0) === 1 ? "" : "s"} · MOTD:{" "}
+                  {status?.motdBranding ?? "Powered by SparrowX.net"}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Existing Free Server Card & 5-Day Renewal Loop */}
+        {u?.existingFreeServer && (
+          <section className="rounded-3xl border border-sky-400/35 bg-[#090B11] p-6 space-y-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      u.existingFreeServer.status === "active"
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
+                        : "bg-amber-500/20 text-amber-300 border border-amber-400/35"
+                    }`}
+                  >
+                    {u.existingFreeServer.status === "active" ? "Active Free Server" : "Suspended — Grace Period"}
+                  </span>
+                  {u.existingFreeServer.pteroServerId && (
+                    <span className="font-mono text-[11px] text-zinc-400">
+                      Panel #{u.existingFreeServer.pteroServerId}
+                    </span>
+                  )}
+                </div>
+                <h2 className="font-display text-xl font-bold text-white">
+                  {u.existingFreeServer.planName}
+                </h2>
+                <p className="flex items-center gap-1.5 text-xs text-zinc-300">
+                  <Clock className="size-3.5 text-sky-400" />
+                  <span className="tabular-nums">{formatCountdown(u.existingFreeServer.expiresAt)}</span>
+                  {u.existingFreeServer.suspendedReason && (
+                    <span className="text-amber-300">· {u.existingFreeServer.suspendedReason}</span>
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={renewing}
+                  onClick={() => void handleRenew(u.existingFreeServer!)}
+                  className="rounded-xl bg-sky-500 text-zinc-950 font-semibold hover:bg-sky-400"
+                >
+                  {renewing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                  Renew Free ({status?.renewalDays ?? 5} Days)
+                </Button>
+                <a
+                  href="/api/game/panel-sso?next=%2F"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  Open Game Panel <ExternalLink className="size-3.5" />
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-zinc-200">
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-sky-300" />
+                <span>
+                  {status?.upgradeBannerText ??
+                    "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF."}
+                </span>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Link
+                  to="/game/dashboard"
+                  search={{}}
+                  className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                >
+                  Upgrade Now (50% OFF)
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Verification Gate Checklist */}
+        {!u?.existingFreeServer && (
+          <section className="rounded-2xl border border-white/[0.08] bg-[#090B11] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-white">Unlock Checklist (Anti-Abuse Gate)</h2>
+              {u?.isBanned && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-300">
+                  <ShieldAlert className="size-3.5" />
+                  Account restricted{u.banReason ? `: ${u.banReason}` : ""}
+                </span>
+              )}
+            </div>
+
+            {!u ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4">
+                <p className="text-xs text-zinc-300">
+                  Sign in with your SparrowX account to verify email, link Discord, and claim a free server.
+                </p>
+                <a
+                  href={`/login?next=${encodeURIComponent("/free-hosting")}`}
+                  className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                >
+                  Sign In to Claim
+                </a>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <Mail className={`size-4 ${emailOk ? "text-emerald-400" : "text-amber-400"}`} />
+                    <div>
+                      <p className="font-semibold text-white">Verified Email</p>
+                      <p className="text-[11px] text-zinc-400 truncate max-w-[150px]">{u.email}</p>
+                    </div>
+                  </div>
+                  {emailOk ? (
+                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <Link
+                      to="/game/dashboard"
+                      search={{}}
+                      className="rounded-md bg-amber-500/20 px-2.5 py-1 text-[10px] font-semibold text-amber-200"
+                    >
+                      Verify
+                    </Link>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <Users className={`size-4 ${discordOk ? "text-emerald-400" : "text-sky-400"}`} />
+                    <div>
+                      <p className="font-semibold text-white">Discord Linked</p>
+                      <p className="text-[11px] text-zinc-400">
+                        {u.discordLinked ? u.discordUsername || "Connected" : "Required (1 per user)"}
+                      </p>
+                    </div>
+                  </div>
+                  {discordOk ? (
+                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <a
+                      href="/api/auth/discord/login?next=/free-hosting"
+                      className="rounded-md bg-sky-500 px-2.5 py-1 text-[10px] font-semibold text-zinc-950 hover:bg-sky-400"
+                    >
+                      Link
+                    </a>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <ShieldAlert className={`size-4 ${guildOk ? "text-emerald-400" : "text-amber-400"}`} />
+                    <div>
+                      <p className="font-semibold text-white">Discord Server</p>
+                      <p className="text-[11px] text-zinc-400">
+                        {guildOk ? "Member verified" : "Join to stay active"}
+                      </p>
+                    </div>
+                  </div>
+                  {guildOk ? (
+                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <a
+                      href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/20"
+                    >
+                      Join
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 3 Free Game Plan Cards */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold text-white">Approved Game-Only Free Plans</h2>
+            <span className="font-mono text-[11px] text-zinc-400">
+              Modded MC, FiveM, Rust, ARK, Palworld &amp; CS2 blocked on Free Tier
+            </span>
+          </div>
+
+          {loading && !status ? (
+            <div className="flex items-center justify-center rounded-3xl border border-white/10 bg-[#090B11] py-16 text-sm text-zinc-400">
+              <Loader2 className="mr-2 size-4 animate-spin text-sky-400" /> Loading live free slots…
+            </div>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-3">
+              {(status?.plans ?? []).map((plan) => {
+                const selectedEggId = selectedEggs[plan.id];
+                const hasEggs = plan.allowedEggs.length > 0;
+                const canDeploy =
+                  isEligible &&
+                  !u?.existingFreeServer &&
+                  !plan.slotsFull &&
+                  hasEggs &&
+                  (status?.nodeCount ?? 0) > 0;
+
+                return (
+                  <article
+                    key={plan.id}
+                    className="flex flex-col justify-between rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 space-y-5"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-display text-lg font-bold text-white">{plan.name}</h3>
+                          <p className="font-mono text-[11px] text-sky-300">₹0 / free · Renew every {status?.renewalDays ?? 5}d</p>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                            plan.slotsFull
+                              ? "border border-rose-500/40 bg-rose-500/15 text-rose-300"
+                              : "border border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                          }`}
+                        >
+                          {plan.availableSlots} / {plan.slotCap}
+                        </span>
+                      </div>
+
+                      <dl className="grid grid-cols-2 gap-2 rounded-2xl border border-white/[0.07] bg-[#05060A] p-3.5 text-xs">
+                        <div>
+                          <dt className="text-zinc-500">RAM</dt>
+                          <dd className="font-mono font-semibold text-white">{plan.ramMb} MB</dd>
+                        </div>
+                        <div>
+                          <dt className="text-zinc-500">CPU Limit</dt>
+                          <dd className="font-mono font-semibold text-white">{plan.cpuPercent}%</dd>
+                        </div>
+                        <div>
+                          <dt className="text-zinc-500">Disk</dt>
+                          <dd className="font-mono font-semibold text-white">{formatDiskGb(plan.diskMb)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-zinc-500">DB / Backups</dt>
+                          <dd className="font-mono font-semibold text-white">
+                            {plan.databasesLimit} DB / {plan.backupsLimit} BK
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          Allowed Game Eggs
+                        </p>
+                        {!hasEggs ? (
+                          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex items-center gap-2">
+                            <XCircle className="size-3.5 shrink-0" />
+                            <span>Admin is linking eggs for this plan. Check back soon.</span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {plan.allowedEggs.map((egg) => {
+                              const active = selectedEggId === egg.eggId;
+                              return (
+                                <button
+                                  key={egg.eggId}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedEggs((prev) => ({ ...prev, [plan.id]: egg.eggId }))
+                                  }
+                                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                                    active
+                                      ? "border-sky-400 bg-sky-500/20 text-sky-200"
+                                      : "border-white/10 bg-[#05060A] text-zinc-300 hover:border-white/25"
+                                  }`}
+                                >
+                                  {egg.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {hasEggs && !u?.existingFreeServer && (
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`free-name-${plan.id}`}
+                            className="text-[11px] font-medium text-zinc-400"
+                          >
+                            Server Name
+                          </label>
+                          <Input
+                            id={`free-name-${plan.id}`}
+                            value={serverNames[plan.id] ?? ""}
+                            onChange={(e) =>
+                              setServerNames((prev) => ({ ...prev, [plan.id]: e.target.value }))
+                            }
+                            placeholder={`My ${plan.name} Server`}
+                            maxLength={48}
+                            className="border-white/10 bg-[#05060A] text-xs text-white"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-3 pt-2">
+                      {plan.slotsFull ? (
+                        <a
+                          href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                        >
+                          <Lock className="size-3.5" /> Slots Full — Join Waitlist
+                        </a>
+                      ) : (
+                        <Button
+                          type="button"
+                          disabled={!canDeploy || deployingPlan !== null}
+                          onClick={() => void handleDeploy(plan)}
+                          className="w-full rounded-xl bg-sky-500 font-semibold text-zinc-950 hover:bg-sky-400 disabled:bg-white/10 disabled:text-zinc-500"
+                        >
+                          {deployingPlan === plan.id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : (
+                            <Rocket className="size-4" />
+                          )}
+                          {u?.existingFreeServer
+                            ? "Already Claimed (1/User)"
+                            : !u
+                              ? "Sign In to Deploy"
+                              : !isEligible
+                                ? "Complete Checklist Above"
+                                : `Deploy ${plan.name}`}
+                        </Button>
+                      )}
+
+                      <p className="text-[11px] leading-snug text-zinc-400">
+                        Need Modpacks, Backups, NVMe &amp; SG/SYD nodes?{" "}
+                        <Link to="/game/dashboard" search={{}} className="text-sky-300 hover:underline">
+                          Upgrade with Sparrow Coins or 50% OFF
+                        </Link>
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

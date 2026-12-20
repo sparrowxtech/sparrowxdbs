@@ -1606,6 +1606,7 @@ function Dashboard() {
         "Free Hosting & Nodes",
         "Promo Codes",
         "Ptero Security Audit",
+        "SparrowX AI Brain",
         "Performance & Kill-Switch",
         "Access Control & Audit",
       ];
@@ -1686,6 +1687,7 @@ function Dashboard() {
       navLabel === "Free Hosting & Nodes" ||
       navLabel === "Promo Codes" ||
       navLabel === "Ptero Security Audit" ||
+      navLabel === "SparrowX AI Brain" ||
       navLabel === "Performance & Kill-Switch" ||
       navLabel === "Error Monitoring"
     ) {
@@ -3080,6 +3082,7 @@ function Dashboard() {
                 setPortalMode("client");
                 setActiveNav("Client Overview");
               }}
+              onSelectAdminNav={(nav) => handleNavigate(nav)}
               onRecordAudit={recordAudit}
               onRotateTenantKey={handleRotateTenantKey}
               onToggleTenantLockdown={handleToggleTenantLockdown}

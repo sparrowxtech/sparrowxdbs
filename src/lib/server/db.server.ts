@@ -209,7 +209,14 @@ CREATE TABLE IF NOT EXISTS public.clients (
 DO $$
 BEGIN
   ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS user_uid TEXT;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS discord_oauth_id TEXT;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS discord_oauth_username TEXT;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS discord_linked_at TIMESTAMPTZ;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS is_banned BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS ban_reason TEXT;
+  ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
   CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_user_uid ON public.clients (user_uid) WHERE user_uid IS NOT NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_discord_oauth_id ON public.clients (discord_oauth_id) WHERE discord_oauth_id IS NOT NULL;
 EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
@@ -230,6 +237,17 @@ DO $$
 BEGIN
   ALTER TABLE public.subscriptions DROP CONSTRAINT IF EXISTS subscriptions_price_coins_check;
   ALTER TABLE public.subscriptions ADD CONSTRAINT subscriptions_price_coins_check CHECK (price_coins >= 0);
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS is_free_tier BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS free_plan_id TEXT;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS ptero_node_id INTEGER;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS ptero_egg_id INTEGER;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS grace_delete_at TIMESTAMPTZ;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS discord_left_at TIMESTAMPTZ;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS suspended_reason TEXT;
+  ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS claimed_ip TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_one_free_server_per_client
+    ON public.subscriptions (client_id)
+    WHERE is_free_tier = TRUE AND status IN ('active', 'expired');
 EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
@@ -249,11 +267,144 @@ CREATE TABLE IF NOT EXISTS public.coin_transactions (
 CREATE INDEX IF NOT EXISTS coin_tx_client_idx ON public.coin_transactions(client_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.promo_codes (
-  code        TEXT PRIMARY KEY,
-  coins       INTEGER NOT NULL CHECK (coins > 0),
-  active      BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  code              TEXT PRIMARY KEY,
+  coins             INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+  active            BOOLEAN NOT NULL DEFAULT TRUE,
+  reward_type       TEXT NOT NULL DEFAULT 'coins' CHECK (reward_type IN ('coins', 'percent_discount', 'flat_discount')),
+  discount_percent  INTEGER NOT NULL DEFAULT 0,
+  discount_flat     INTEGER NOT NULL DEFAULT 0,
+  max_uses          INTEGER,
+  uses_count        INTEGER NOT NULL DEFAULT 0,
+  max_uses_per_user INTEGER NOT NULL DEFAULT 1,
+  first_paid_only   BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at        TIMESTAMPTZ,
+  description       TEXT,
+  created_by        TEXT,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+  ALTER TABLE public.promo_codes DROP CONSTRAINT IF EXISTS promo_codes_coins_check;
+  ALTER TABLE public.promo_codes ADD CONSTRAINT promo_codes_coins_check CHECK (coins >= 0);
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS reward_type TEXT NOT NULL DEFAULT 'coins';
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS discount_percent INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS discount_flat INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS uses_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS max_uses_per_user INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS first_paid_only BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS description TEXT;
+  ALTER TABLE public.promo_codes ADD COLUMN IF NOT EXISTS created_by TEXT;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.promo_redemptions (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code         TEXT NOT NULL REFERENCES public.promo_codes(code) ON DELETE CASCADE,
+  client_id    UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  reward_desc  TEXT NOT NULL,
+  redeemed_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (code, client_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.free_hosting_config (
+  id                         TEXT PRIMARY KEY DEFAULT 'default',
+  enabled                    BOOLEAN NOT NULL DEFAULT TRUE,
+  batch_label                TEXT NOT NULL DEFAULT 'Batch #1',
+  global_slot_cap            INTEGER NOT NULL DEFAULT 60,
+  renewal_days               INTEGER NOT NULL DEFAULT 5,
+  grace_delete_days          INTEGER NOT NULL DEFAULT 5,
+  idle_sleep_minutes         INTEGER NOT NULL DEFAULT 20,
+  require_verified_email     BOOLEAN NOT NULL DEFAULT TRUE,
+  require_discord_oauth      BOOLEAN NOT NULL DEFAULT TRUE,
+  require_discord_guild      BOOLEAN NOT NULL DEFAULT TRUE,
+  discord_leave_grace_hours  INTEGER NOT NULL DEFAULT 24,
+  discord_guild_id           TEXT,
+  discord_invite_url         TEXT,
+  motd_branding              TEXT NOT NULL DEFAULT 'Powered by SparrowX.net',
+  upgrade_banner_text        TEXT NOT NULL DEFAULT 'Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.',
+  updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.free_hosting_nodes (
+  ptero_node_id      INTEGER PRIMARY KEY,
+  ptero_location_id  INTEGER NOT NULL,
+  name               TEXT NOT NULL,
+  fqdn               TEXT,
+  public_alias       TEXT,
+  enabled            BOOLEAN NOT NULL DEFAULT TRUE,
+  max_slots          INTEGER NOT NULL DEFAULT 60,
+  priority           INTEGER NOT NULL DEFAULT 10,
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.free_hosting_plans (
+  id                 TEXT PRIMARY KEY,
+  name               TEXT NOT NULL,
+  enabled            BOOLEAN NOT NULL DEFAULT TRUE,
+  ram_mb             INTEGER NOT NULL,
+  cpu_percent        INTEGER NOT NULL,
+  disk_mb            INTEGER NOT NULL,
+  databases_limit    INTEGER NOT NULL DEFAULT 0,
+  backups_limit      INTEGER NOT NULL DEFAULT 0,
+  allocations_limit  INTEGER NOT NULL DEFAULT 1,
+  io_weight          INTEGER NOT NULL DEFAULT 100,
+  slot_cap           INTEGER NOT NULL,
+  allowed_egg_ids    JSONB NOT NULL DEFAULT '[]'::jsonb,
+  startup_env        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  sort_order         INTEGER NOT NULL DEFAULT 0,
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ptero_security_policy (
+  id                        TEXT PRIMARY KEY DEFAULT 'default',
+  enabled                   BOOLEAN NOT NULL DEFAULT TRUE,
+  scan_interval_minutes     INTEGER NOT NULL DEFAULT 5,
+  enforcement_mode          TEXT NOT NULL DEFAULT 'auto_suspend'
+    CHECK (enforcement_mode IN ('audit_only', 'auto_suspend', 'auto_ban')),
+  cpu_abuse_threshold_pct   INTEGER NOT NULL DEFAULT 95,
+  cpu_abuse_strikes         INTEGER NOT NULL DEFAULT 3,
+  disk_abuse_threshold_pct  INTEGER NOT NULL DEFAULT 98,
+  block_disallowed_eggs     BOOLEAN NOT NULL DEFAULT TRUE,
+  detect_miner_signatures   BOOLEAN NOT NULL DEFAULT TRUE,
+  block_multi_account_ip    BOOLEAN NOT NULL DEFAULT TRUE,
+  max_free_per_ip           INTEGER NOT NULL DEFAULT 1,
+  whitelisted_server_ids    JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ptero_security_audit_logs (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ptero_server_id  INTEGER,
+  server_ident     TEXT,
+  client_id        UUID REFERENCES public.clients(id) ON DELETE SET NULL,
+  client_email     TEXT,
+  rule_code        TEXT NOT NULL,
+  severity         TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+  action_taken     TEXT NOT NULL,
+  evidence         JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_ptero_sec_audit_created ON public.ptero_security_audit_logs (created_at DESC);
+
+INSERT INTO public.free_hosting_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.ptero_security_policy (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.free_hosting_plans (id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit, allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order)
+VALUES
+  ('free-lite', 'Free Lite', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
+  ('free-bedrock', 'Free Bedrock', TRUE, 1024, 100, 4096, 0, 0, 1, 100, 15, '[]'::jsonb, '{"SERVER_NAME":"Powered by SparrowX.net"}'::jsonb, 2),
+  ('free-papermc', 'Free PaperMC', TRUE, 2048, 100, 5120, 0, 0, 1, 100, 15, '[]'::jsonb, '{"VIEW_DISTANCE":"6","SIMULATION_DISTANCE":"4","MAX_PLAYERS":"8","SERVER_MOTD":"Powered by SparrowX.net","MOTD":"Powered by SparrowX.net"}'::jsonb, 3)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.promo_codes (code, coins, active, reward_type, discount_percent, discount_flat, max_uses, max_uses_per_user, first_paid_only, description, created_by)
+VALUES
+  ('SPARROW200', 200, TRUE, 'coins', 0, 0, NULL, 1, FALSE, 'Batch #1 launch bonus — 200 free Sparrow Coins', 'system'),
+  ('UPGRADE50', 0, TRUE, 'percent_discount', 50, 0, NULL, 1, TRUE, '50% OFF first paid game server upgrade', 'system')
+ON CONFLICT (code) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.spend_coins(p_client_id UUID, p_amount INTEGER, p_description TEXT)
 RETURNS INTEGER LANGUAGE plpgsql AS $$
@@ -289,14 +440,13 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sparrowx_service') THEN
     GRANT USAGE ON SCHEMA public TO sparrowx_service;
-    GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO sparrowx_service;
-    GRANT SELECT ON public.promo_codes TO sparrowx_service;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs TO sparrowx_service;
     GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO sparrowx_service;
     GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'web_anon') THEN
     -- Security invariant: web_anon MUST NEVER have access to wallet/subscription tables or coin RPCs
-    REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes FROM web_anon;
+    REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs FROM web_anon;
     REVOKE EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) FROM web_anon;
     REVOKE EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) FROM web_anon;
   END IF;

@@ -1,6 +1,9 @@
 import { emitEngineActivity, emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { AdminCoinsManager } from "@/components/portals/AdminCoinsManager";
+import { AdminFreeHostingManager } from "@/components/portals/AdminFreeHostingManager";
+import { AdminPromoManager } from "@/components/portals/AdminPromoManager";
+import { AdminPteroSecurityAuditor } from "@/components/portals/AdminPteroSecurityAuditor";
 import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { useState, useEffect } from "react";
@@ -3204,6 +3207,7 @@ export function AdminPortalView({
   onRotateTenantKey,
   onDeleteTenant,
   onPreviewClientPortal,
+  onSelectAdminNav,
   staffMfaEnforced,
   setStaffMfaEnforced,
   jitTenantApproval,
@@ -3234,6 +3238,7 @@ export function AdminPortalView({
   onRotateTenantKey: (tenantId: string) => Promise<void>;
   onDeleteTenant: (tenantId: string) => Promise<void>;
   onPreviewClientPortal: (tenantId: string) => void;
+  onSelectAdminNav?: ((nav: string) => void) | undefined;
   staffMfaEnforced: boolean;
   setStaffMfaEnforced: (v: boolean) => void;
   jitTenantApproval: boolean;
@@ -3279,24 +3284,68 @@ export function AdminPortalView({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <AdminMasterAiBrainConsole
-        activeNav={activeNav}
-        tenants={tenants}
-        reports={reports}
-        incidents={incidents}
-        vulnerabilities={vulnerabilities}
-        assets={assets}
-        protectedServices={protectedServices}
-        threatIndicators={threatIndicators}
-        auditLogs={auditLogs}
-        onPreviewClientPortal={onPreviewClientPortal}
-        onEnforceGlobalAutoBlock={onEnforceGlobalAutoBlock}
-        onRecordAudit={onRecordAudit}
-      />
+    <div className="flex min-w-0 flex-col gap-5 overflow-x-hidden">
+      {/* Compact Admin Master Quick-Switch Command Bar */}
+      <nav
+        aria-label="Admin Master Tools"
+        className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1.5"
+      >
+        {[
+          "Client Subscriptions",
+          "Coins & Users",
+          "Free Hosting & Nodes",
+          "Promo Codes",
+          "Ptero Security Audit",
+          "Performance & Kill-Switch",
+          "Access Control & Audit",
+        ].map((label) => {
+          const isActive = activeNav === label;
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onSelectAdminNav?.(label)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? "bg-sky-500 text-zinc-950 font-semibold"
+                  : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* AI Brain Console — strictly scoped to its own nav tab so it never clutters real admin tools */}
+      {activeNav === "SparrowX AI Brain" && (
+        <AdminMasterAiBrainConsole
+          activeNav={activeNav}
+          tenants={tenants}
+          reports={reports}
+          incidents={incidents}
+          vulnerabilities={vulnerabilities}
+          assets={assets}
+          protectedServices={protectedServices}
+          threatIndicators={threatIndicators}
+          auditLogs={auditLogs}
+          onPreviewClientPortal={onPreviewClientPortal}
+          onEnforceGlobalAutoBlock={onEnforceGlobalAutoBlock}
+          onRecordAudit={onRecordAudit}
+        />
+      )}
 
       {/* 1.5 COINS & USERS WALLET MANAGER */}
       {activeNav === "Coins & Users" && <AdminCoinsManager />}
+
+      {/* 1.6 FREE HOSTING & NODE POOL MANAGER */}
+      {activeNav === "Free Hosting & Nodes" && <AdminFreeHostingManager />}
+
+      {/* 1.7 PROMO CODES STUDIO */}
+      {activeNav === "Promo Codes" && <AdminPromoManager />}
+
+      {/* 1.8 PTERODACTYL REAL-TIME SECURITY AUDIT & AUTO-BAN */}
+      {activeNav === "Ptero Security Audit" && <AdminPteroSecurityAuditor />}
 
       {/* 1. CLIENT SUBSCRIPTIONS & DYNAMIC MODULE CONTROL */}
       {activeNav === "Client Subscriptions" && (

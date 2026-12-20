@@ -50,9 +50,31 @@ export function resolveCanonicalGithubRedirectUri(origin: string): string {
   return `${origin.replace(/\/+$/, "")}/api/auth/github/callback`;
 }
 
+export function discordOAuthCredentials(): { clientId: string; clientSecret: string } {
+  const clientId = env("DISCORD_CLIENT_ID") ?? "";
+  const clientSecret = env("DISCORD_CLIENT_SECRET") ?? "";
+  return { clientId, clientSecret };
+}
+
+export function resolveCanonicalDiscordRedirectUri(origin: string): string {
+  const explicit = env("DISCORD_REDIRECT_URI") || env("DISCORD_CALLBACK_URL");
+  if (explicit) return explicit;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "sparrowx.net" || host.endsWith(".sparrowx.net")) {
+      return "https://sparrowx.net/api/auth/discord/callback";
+    }
+  } catch {
+    // ignore URL parse error
+  }
+  return `${origin.replace(/\/+$/, "")}/api/auth/discord/callback`;
+}
+
 export function integrations() {
   const googleCreds = googleOAuthCredentials();
   const githubCreds = githubOAuthCredentials();
+  const discordCreds = discordOAuthCredentials();
   return {
     database: !!(
       env("POSTGREST_URL") ||
@@ -66,6 +88,7 @@ export function integrations() {
     ),
     google: !!(googleCreds.clientId && googleCreds.clientSecret),
     github: !!(githubCreds.clientId && githubCreds.clientSecret),
+    discordOAuth: !!(discordCreds.clientId && discordCreds.clientSecret),
     pterodactyl: !!(env("PTERO_URL") && env("PTERO_APPLICATION_API_KEY")),
     pteroLiveUsage: !!env("PTERO_CLIENT_API_KEY"),
     razorpay: !!(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET")),

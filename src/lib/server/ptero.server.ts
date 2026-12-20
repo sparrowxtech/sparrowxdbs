@@ -1113,3 +1113,291 @@ export async function sendServerCommand(identifier: string, command: string): Pr
     throw new PteroError(res.status, body);
   }
 }
+
+export async function sendServerPowerSignal(
+  identifier: string,
+  signal: "start" | "stop" | "restart" | "kill",
+): Promise<void> {
+  const key = env("PTERO_CLIENT_API_KEY");
+  if (!key) {
+    throw new Error("PTERO_CLIENT_API_KEY is not configured for power signals");
+  }
+  const cleanId = assertValidIdentifier(identifier);
+  const res = await fetchPteroEndpoint(
+    `/servers/${cleanId}/power`,
+    {
+      method: "POST",
+      body: JSON.stringify({ signal }),
+    },
+    key,
+    "/api/client",
+  );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new PteroError(res.status, body);
+  }
+}
+
+export interface PteroLocationSummary {
+  id: number;
+  short: string;
+  long: string;
+}
+
+export async function listLocations(): Promise<PteroLocationSummary[]> {
+  const res = await app<{
+    data: Array<{
+      attributes: {
+        id: number;
+        short?: string;
+        long?: string | null;
+      };
+    }>;
+  }>(`/locations?per_page=100`);
+  return (res.data ?? [])
+    .map((l) => l.attributes)
+    .filter((a) => Number.isInteger(a?.id))
+    .map((a) => ({
+      id: a.id,
+      short: String(a.short || `loc-${a.id}`),
+      long: String(a.long || a.short || `Location #${a.id}`),
+    }));
+}
+
+export interface PteroNodeSummary {
+  id: number;
+  name: string;
+  fqdn: string;
+  locationId: number;
+  locationShort: string | null;
+  memoryMb: number;
+  memoryAllocatedMb: number;
+  diskMb: number;
+  diskAllocatedMb: number;
+  maintenanceMode: boolean;
+  freeAllocationsCount: number;
+  totalAllocationsCount: number;
+}
+
+export async function listNodes(): Promise<PteroNodeSummary[]> {
+  const res = await app<{
+    data: Array<{
+      attributes: {
+        id: number;
+        name: string;
+        fqdn?: string;
+        location_id: number;
+        memory: number;
+        disk: number;
+        maintenance_mode?: boolean;
+        allocated_resources?: {
+          memory?: number;
+          disk?: number;
+        };
+        relationships?: {
+          location?: { attributes?: { short?: string } };
+          allocations?: { data?: Array<{ attributes?: { assigned?: boolean } }> };
+        };
+      };
+    }>;
+  }>(`/nodes?include=allocations,location&per_page=100`);
+
+  return (res.data ?? [])
+    .map((n) => n.attributes)
+    .filter((a) => Number.isInteger(a?.id))
+    .map((a) => {
+      const allocs = a.relationships?.allocations?.data ?? [];
+      const freeAllocs = allocs.filter((al) => al.attributes && !al.attributes.assigned).length;
+      return {
+        id: a.id,
+        name: String(a.name || `Node #${a.id}`),
+        fqdn: String(a.fqdn || ""),
+        locationId: Number(a.location_id || 1),
+        locationShort: a.relationships?.location?.attributes?.short ?? null,
+        memoryMb: Number(a.memory || 0),
+        memoryAllocatedMb: Number(a.allocated_resources?.memory ?? 0),
+        diskMb: Number(a.disk || 0),
+        diskAllocatedMb: Number(a.allocated_resources?.disk ?? 0),
+        maintenanceMode: Boolean(a.maintenance_mode),
+        freeAllocationsCount: freeAllocs,
+        totalAllocationsCount: allocs.length,
+      };
+    });
+}
+
+export async function findFreeAllocationOnNode(nodeId: number): Promise<number | null> {
+  let page = 1;
+  while (page <= 10) {
+    const res = await app<{
+      data: Array<{ attributes: { id: number; assigned: boolean } }>;
+      meta?: { pagination?: { current_page?: number; total_pages?: number } };
+    }>(`/nodes/${nodeId}/allocations?per_page=200&page=${page}`);
+    const free = (res.data ?? []).find((a) => a.attributes && !a.attributes.assigned);
+    if (free?.attributes?.id) return free.attributes.id;
+    const cur = res.meta?.pagination?.current_page ?? page;
+    const total = res.meta?.pagination?.total_pages ?? 1;
+    if (cur >= total) break;
+    page += 1;
+  }
+  return null;
+}
+
+export interface PteroAuditServerSummary {
+  id: number;
+  identifier: string;
+  name: string;
+  nodeId: number | null;
+  userId: number | null;
+  ownerEmail: string | null;
+  nestId: number | null;
+  eggId: number | null;
+  eggName: string | null;
+  dockerImage: string | null;
+  startup: string | null;
+  suspended: boolean;
+  status: string | null;
+  limits: {
+    memory: number;
+    disk: number;
+    cpu: number;
+    io: number;
+  };
+}
+
+export async function listAllServers(maxPages = 20): Promise<PteroAuditServerSummary[]> {
+  const results: PteroAuditServerSummary[] = [];
+  let page = 1;
+  while (page <= maxPages) {
+    const res = await app<{
+      data: Array<
+        PServer & {
+          attributes: PServer["attributes"] & {
+            node?: number;
+            container?: { startup_command?: string; image?: string };
+            relationships?: {
+              egg?: { attributes?: { id?: number; nest?: number; name?: string; docker_image?: string; startup?: string } };
+              user?: { attributes?: { email?: string } };
+            };
+          };
+        }
+      >;
+      meta?: { pagination?: { current_page?: number; total_pages?: number } };
+    }>(`/servers?include=egg,user&per_page=100&page=${page}`);
+
+    for (const s of res.data ?? []) {
+      const a = s.attributes;
+      if (!a || !Number.isInteger(a.id)) continue;
+      results.push({
+        id: a.id,
+        identifier: a.identifier,
+        name: a.name,
+        nodeId: typeof a.node === "number" ? a.node : null,
+        userId: typeof a.user === "number" ? a.user : null,
+        ownerEmail: a.relationships?.user?.attributes?.email ?? null,
+        nestId: a.nest ?? a.relationships?.egg?.attributes?.nest ?? null,
+        eggId: a.egg ?? a.relationships?.egg?.attributes?.id ?? null,
+        eggName: a.relationships?.egg?.attributes?.name ?? null,
+        dockerImage: a.container?.image ?? a.relationships?.egg?.attributes?.docker_image ?? null,
+        startup: a.container?.startup_command ?? a.relationships?.egg?.attributes?.startup ?? null,
+        suspended: Boolean(a.suspended || a.status === "suspended"),
+        status: a.status ?? null,
+        limits: {
+          memory: Number(a.limits?.memory ?? 0),
+          disk: Number(a.limits?.disk ?? 0),
+          cpu: Number(a.limits?.cpu ?? 0),
+          io: Number(a.limits?.io ?? 500),
+        },
+      });
+    }
+
+    const cur = res.meta?.pagination?.current_page ?? page;
+    const total = res.meta?.pagination?.total_pages ?? 1;
+    if (cur >= total) break;
+    page += 1;
+  }
+  return results;
+}
+
+export async function createFreeServer(input: {
+  userId: number;
+  name: string;
+  nodeId: number;
+  locationId: number;
+  nestId: number;
+  eggId: number;
+  limits: {
+    ramMb: number;
+    cpuPercent: number;
+    diskMb: number;
+    ioWeight: number;
+    databases: number;
+    backups: number;
+    allocations: number;
+  };
+  forcedEnv?: Record<string, string>;
+  motdBranding?: string;
+}): Promise<{ id: number; identifier: string; allocationId: number | null }> {
+  const eggInfo = await getEggDetails(input.nestId, input.eggId);
+  const environment: Record<string, string> = {};
+  for (const v of eggInfo.variables) {
+    environment[v.envVariable] = v.defaultValue;
+  }
+
+  // Apply locked free-tier startup defaults (never arbitrary user overrides)
+  const forced = input.forcedEnv ?? {};
+  for (const [k, val] of Object.entries(forced)) {
+    if (k in environment || /^[A-Z][A-Z0-9_]{1,40}$/.test(k)) {
+      environment[k] = String(val);
+    }
+  }
+  if (input.motdBranding) {
+    for (const motdKey of ["SERVER_MOTD", "MOTD", "SERVER_NAME"]) {
+      if (motdKey in environment && !forced[motdKey]) {
+        environment[motdKey] = input.motdBranding;
+      }
+    }
+  }
+
+  const freeAllocationId = await findFreeAllocationOnNode(input.nodeId).catch(() => null);
+  const payload: Record<string, unknown> = {
+    name: input.name.slice(0, 64),
+    user: input.userId,
+    egg: input.eggId,
+    docker_image: eggInfo.dockerImage,
+    startup: eggInfo.startup,
+    environment,
+    limits: {
+      memory: input.limits.ramMb,
+      swap: 0,
+      disk: input.limits.diskMb,
+      io: input.limits.ioWeight || 100,
+      cpu: input.limits.cpuPercent,
+    },
+    feature_limits: {
+      databases: input.limits.databases,
+      allocations: input.limits.allocations,
+      backups: input.limits.backups,
+    },
+    start_on_completion: true,
+  };
+
+  if (freeAllocationId) {
+    payload.allocation = { default: freeAllocationId };
+  } else {
+    payload.deploy = {
+      locations: [input.locationId],
+      dedicated_ip: false,
+      port_range: [],
+    };
+  }
+
+  const r = await app<{ attributes: { id: number; identifier: string } }>(`/servers`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return {
+    id: r.attributes.id,
+    identifier: r.attributes.identifier,
+    allocationId: freeAllocationId,
+  };
+}
