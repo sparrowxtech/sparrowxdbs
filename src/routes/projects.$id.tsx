@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowLeft,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
   Globe,
   KeyRound,
   LayoutGrid,
+  Loader2,
   Play,
   Plus,
   RefreshCw,
@@ -164,6 +166,7 @@ function ProjectControlPlanePage() {
   const [logLevel, setLogLevel] = useState<"all" | "info" | "warn" | "error" | "success">("all");
   const [autoScroll, setAutoScroll] = useState(true);
   const [sseConnected, setSseConnected] = useState(false);
+  const [nowTs, setNowTs] = useState(() => Date.now());
   const logBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Env Vars state
@@ -272,6 +275,63 @@ function ProjectControlPlanePage() {
       logBottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [streamLogs, autoScroll, tab]);
+
+  const activeDeployment = useMemo(() => {
+    if (!data) return null;
+    if (activeDeploymentId) {
+      return data.deployments.find((d) => d.id === activeDeploymentId) ?? data.deployments[0] ?? null;
+    }
+    return data.deployments[0] ?? null;
+  }, [data, activeDeploymentId]);
+
+  const isBuildActive = Boolean(
+    data &&
+      (data.project.status === "Queued" ||
+        data.project.status === "Building" ||
+        activeDeployment?.status === "Queued" ||
+        activeDeployment?.status === "Building"),
+  );
+
+  // Live 1s elapsed/ETA ticker while a build is active
+  useEffect(() => {
+    if (!isBuildActive) return;
+    setNowTs(Date.now());
+    const t = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [isBuildActive]);
+
+  // Auto-sync polling (4s) while Queued or Building so status, commit SHA & missed logs stay fresh
+  useEffect(() => {
+    if (!user || !isBuildActive) return;
+    const poll = setInterval(() => {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/deploy/projects/${encodeURIComponent(id)}`, {
+            credentials: "include",
+          });
+          if (!res.ok) return;
+          const json = await res.json();
+          if (!json?.ok) return;
+          const payload = json as ProjectControlPayload;
+          setData(payload);
+          setStreamLogs((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const merged = [...prev];
+            for (const entry of payload.logs) {
+              if (!seen.has(entry.id)) {
+                merged.push(entry);
+                seen.add(entry.id);
+              }
+            }
+            return merged.length > prev.length ? merged.slice(-500) : prev;
+          });
+        } catch {
+          // ignore transient polling failure
+        }
+      })();
+    }, 4000);
+    return () => clearInterval(poll);
+  }, [user, id, isBuildActive]);
 
   const copyText = (key: string, value: string) => {
     navigator.clipboard?.writeText(value).catch(() => {});
@@ -544,9 +604,83 @@ function ProjectControlPlanePage() {
 
   const project = data?.project;
   const hostDomain = data?.hostDomain || "sparrowx.net";
+  const defaultProjectDomain = project ? `${project.slug}.deploy.${hostDomain}` : "";
+  const defaultProjectUrl = defaultProjectDomain ? `https://${defaultProjectDomain}` : "";
   const primaryUrl = project
-    ? `https://${project.customDomain || `${project.slug}.deploy.${hostDomain}`}`
+    ? `https://${project.customDomain || defaultProjectDomain}`
     : "";
+
+  const buildProgress = (() => {
+    const depStatus = (activeDeployment?.status || project?.status || "Queued").toLowerCase();
+    const stagesSeen = new Set(streamLogs.map((l) => l.stage));
+    const isFailed = depStatus === "failed";
+    const isReady = depStatus === "live" || depStatus === "ready";
+    const lastStage =
+      streamLogs.length > 0 ? streamLogs[streamLogs.length - 1]?.stage : undefined;
+
+    let currentStage: "queued" | "clone" | "build" | "healthcheck" | "route" | "ready" | "failed" =
+      "queued";
+    let progressPct = 8;
+    let activeStepText = "Waiting for an available build runner...";
+    let estimatedTotalSec = 75;
+
+    if (isFailed) {
+      currentStage = "failed";
+      progressPct = 100;
+      activeStepText = activeDeployment?.errorMessage || "Build failed — inspect the error lines below.";
+    } else if (isReady) {
+      currentStage = "ready";
+      progressPct = 100;
+      activeStepText = `Live and serving HTTPS traffic at ${defaultProjectDomain}`;
+    } else if (stagesSeen.has("route") || lastStage === "route") {
+      currentStage = "route";
+      progressPct = 95;
+      activeStepText = `Activating HTTPS route for ${defaultProjectDomain}...`;
+      estimatedTotalSec = 75;
+    } else if (stagesSeen.has("healthcheck") || lastStage === "healthcheck") {
+      currentStage = "healthcheck";
+      progressPct = 84;
+      activeStepText = `Verifying container healthcheck on port ${project?.port ?? 3000}...`;
+      estimatedTotalSec = 75;
+    } else if (stagesSeen.has("build") || lastStage === "build") {
+      currentStage = "build";
+      progressPct = 58;
+      activeStepText = `Building container image & installing dependencies (${project?.buildMethod === "dockerfile" ? "Docker BuildKit" : "Railpack"})...`;
+      estimatedTotalSec = 85;
+    } else if (stagesSeen.has("clone") || lastStage === "clone") {
+      currentStage = "clone";
+      progressPct = 24;
+      activeStepText = `Cloning repository from GitHub (branch: ${project?.branch || "main"})...`;
+      estimatedTotalSec = 75;
+    }
+
+    const startRef = activeDeployment?.createdAt || streamLogs[0]?.createdAt;
+    const startMs = startRef ? new Date(startRef).getTime() : nowTs;
+    const elapsedSec = activeDeployment?.durationMs
+      ? Math.max(0, Math.round(activeDeployment.durationMs / 1000))
+      : Math.max(0, Math.floor((nowTs - startMs) / 1000));
+    const fmtClock = (s: number) =>
+      `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    const remainingSec = Math.max(5, estimatedTotalSec - elapsedSec);
+    const etaLabel = isFailed
+      ? "Build failed"
+      : isReady
+        ? `Completed in ${activeDeployment?.durationMs ? `${(activeDeployment.durationMs / 1000).toFixed(1)}s` : `${elapsedSec}s`}`
+        : elapsedSec > estimatedTotalSec
+          ? "Finalizing (~10–20s left)"
+          : `ETA ~${remainingSec}s remaining`;
+
+    return {
+      currentStage,
+      stagesSeen,
+      isFailed,
+      isReady,
+      progressPct,
+      activeStepText,
+      elapsedLabel: fmtClock(elapsedSec),
+      etaLabel,
+    };
+  })();
 
   const chartData =
     data && data.metrics.length > 0
@@ -852,34 +986,175 @@ function ProjectControlPlanePage() {
           {/* TAB 3: FULL-BLEED JETBRAINS MONO LIVE SSE LOG TERMINAL */}
           {tab === "logs" && (
             <div className="rounded-2xl spx-obsidian-card overflow-hidden">
-              {/* Stage Progress Pipeline */}
-              <div className="px-4 py-3 border-b border-white/[0.07] bg-[#07090F] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {BUILD_STAGES.map((s, idx) => {
-                    const seen = streamLogs.some((l) => l.stage === s.id);
-                    return (
-                      <span
-                        key={s.id}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] spx-mono ${
-                          seen
+              {/* Live Build Progress & ETA Header */}
+              <div className="px-4 py-3.5 border-b border-white/[0.07] bg-[#07090F] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {BUILD_STAGES.map((s, idx) => {
+                      const stageIdx = BUILD_STAGES.findIndex(
+                        (x) => x.id === buildProgress.currentStage,
+                      );
+                      const isDone =
+                        buildProgress.isReady ||
+                        (buildProgress.stagesSeen.has(s.id) &&
+                          (buildProgress.currentStage !== s.id || buildProgress.isFailed));
+                      const isActive =
+                        isBuildActive &&
+                        buildProgress.currentStage === s.id &&
+                        !buildProgress.isReady &&
+                        !buildProgress.isFailed;
+                      const isPending = !isDone && !isActive && stageIdx < idx;
+                      return (
+                        <span
+                          key={s.id}
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] spx-mono ${
+                            isDone
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              : isActive
+                                ? "border-sky-400/45 bg-sky-500/15 text-sky-200"
+                                : isPending
+                                  ? "border-white/[0.07] bg-white/[0.02] text-zinc-500"
+                                  : "border-white/[0.07] bg-white/[0.02] text-zinc-400"
+                          }`}
+                        >
+                          {isDone ? (
+                            <Check className="size-3 text-emerald-400" />
+                          ) : isActive ? (
+                            <Loader2 className="size-3 text-sky-300 animate-spin" />
+                          ) : (
+                            <span>0{idx + 1}</span>
+                          )}
+                          <span>{s.label}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] spx-mono">
+                    <span className="inline-flex items-center gap-1.5 text-zinc-300 tabular-nums">
+                      <Clock className="size-3 text-zinc-500" />
+                      <span>Elapsed {buildProgress.elapsedLabel}</span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 tabular-nums ${
+                        buildProgress.isFailed
+                          ? "border-red-500/35 bg-red-500/10 text-red-300"
+                          : buildProgress.isReady
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            : "border-white/[0.07] bg-white/[0.02] text-zinc-500"
+                            : "border-sky-400/35 bg-sky-500/10 text-sky-200"
+                      }`}
+                    >
+                      <span>{buildProgress.etaLabel}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          sseConnected || isBuildActive
+                            ? "bg-sky-400 animate-pulse"
+                            : "bg-zinc-600"
                         }`}
-                      >
-                        <span>0{idx + 1}</span>
-                        <span>{s.label}</span>
+                      />
+                      <span>
+                        {sseConnected
+                          ? "SSE Stream Live"
+                          : isBuildActive
+                            ? "Auto-sync Live"
+                            : "History Loaded"}
                       </span>
-                    );
-                  })}
+                    </span>
+                  </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] spx-mono text-zinc-400">
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      sseConnected ? "bg-sky-400 animate-pulse" : "bg-zinc-600"
-                    }`}
-                  />
-                  <span>{sseConnected ? "SSE Stream Live" : "History Loaded"}</span>
-                </span>
+
+                {/* Animated Progress Bar & Active Step */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 text-zinc-200 truncate">
+                      {isBuildActive ? (
+                        <Loader2 className="size-3.5 text-sky-400 animate-spin shrink-0" />
+                      ) : buildProgress.isReady ? (
+                        <Check className="size-3.5 text-emerald-400 shrink-0" />
+                      ) : (
+                        <Terminal className="size-3.5 text-red-400 shrink-0" />
+                      )}
+                      <span className="truncate">{buildProgress.activeStepText}</span>
+                    </span>
+                    <span className="spx-mono text-[11px] text-zinc-400 tabular-nums shrink-0">
+                      {buildProgress.progressPct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        buildProgress.isFailed
+                          ? "bg-red-500"
+                          : buildProgress.isReady
+                            ? "bg-emerald-500"
+                            : "bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 animate-pulse"
+                      }`}
+                      style={{ width: `${buildProgress.progressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Useful Deployment Info Strip */}
+                {project && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5 text-[11px] spx-mono">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#040508]/90 px-3 py-2 flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                          Live Domain
+                        </div>
+                        <a
+                          href={defaultProjectUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-300 hover:underline truncate block"
+                        >
+                          {defaultProjectDomain}
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyText("logs-domain", defaultProjectUrl)}
+                        className="text-zinc-500 hover:text-white shrink-0 cursor-pointer"
+                        title="Copy live URL"
+                      >
+                        {copiedId === "logs-domain" ? (
+                          <Check className="size-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#040508]/90 px-3 py-2 min-w-0">
+                      <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                        Source
+                      </div>
+                      <div className="text-zinc-200 truncate">
+                        {project.branch}
+                        {activeDeployment?.commitSha || project.commitSha
+                          ? ` · ${(activeDeployment?.commitSha || project.commitSha || "").slice(0, 7)}`
+                          : ""}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#040508]/90 px-3 py-2 min-w-0">
+                      <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                        Build
+                      </div>
+                      <div className="text-zinc-200 truncate">
+                        {project.framework} · {project.buildMethod} · :{project.port}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#040508]/90 px-3 py-2 min-w-0">
+                      <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                        Compute
+                      </div>
+                      <div className="text-zinc-200 truncate tabular-nums">
+                        {project.tier} · {project.region} · {streamLogs.length} lines
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Log Toolbar */}
@@ -966,6 +1241,12 @@ function ProjectControlPlanePage() {
                       </span>
                     </div>
                   ))
+                )}
+                {isBuildActive && (
+                  <div className="flex items-center gap-2 pt-2 text-sky-300/90 animate-pulse">
+                    <span>▸</span>
+                    <span>{buildProgress.activeStepText} streaming live output</span>
+                  </div>
                 )}
                 <div ref={logBottomRef} />
               </div>

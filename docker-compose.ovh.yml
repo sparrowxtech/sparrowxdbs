@@ -11,6 +11,9 @@ networks:
   sparrowx_net:
     name: sparrowx_net
     driver: bridge
+  sparrowx_apps:
+    name: sparrowx_apps
+    driver: bridge
 
 services:
   postgres:
@@ -122,6 +125,7 @@ services:
       SMTP_HELO_DOMAIN: ${SPARROWX_DOMAIN:-sparrowx.net}
       # Distributed Build Queue (Redis 7)
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      SPARROWX_DEPLOY_ENCRYPTION_KEY: ${SPARROWX_DEPLOY_ENCRYPTION_KEY:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
     volumes:
       - sparrowx_appdata:/app/data
     ports:
@@ -187,6 +191,42 @@ services:
           - redis
           - sparrowx-redis
 
+  deploy-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: sparrowx-deploy-worker
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+    env_file:
+      - path: /etc/sparrowx/app.env
+        required: false
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-sparrowx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sparrowx_db}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sparrowx}:${POSTGRES_PASSWORD_URLENCODED:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}}@postgres:5432/${POSTGRES_DB:-sparrowx_db}
+      SPARROWX_DOMAIN: ${SPARROWX_DOMAIN:-sparrowx.net}
+      SPARROWX_JWT_SECRET: ${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}
+      SPARROWX_DEPLOY_ENCRYPTION_KEY: ${SPARROWX_DEPLOY_ENCRYPTION_KEY:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
+      SPARROWX_APPS_NETWORK: sparrowx_apps
+      SPARROWX_NGINX_APPS_DIR: /etc/nginx/conf.d/apps
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./ovh/deploy-apps:/etc/nginx/conf.d/apps
+    networks:
+      - sparrowx_net
+      - sparrowx_apps
+
   nginx:
     image: nginx:1.27-alpine
     container_name: sparrowx-nginx
@@ -201,6 +241,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./ovh/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ovh/deploy-apps:/etc/nginx/conf.d/apps:ro
       - ./ovh/ssl:/etc/nginx/ssl:ro
       - ./ovh/certbot-www:/var/www/certbot:ro
     networks:
@@ -209,6 +250,7 @@ services:
           - nginx
           - sparrowx-nginx
           - sparrowx-edge-proxy
+      sparrowx_apps:
 
 volumes:
   sparrowx_pgdata:

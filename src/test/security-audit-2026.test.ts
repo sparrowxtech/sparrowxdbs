@@ -504,4 +504,40 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     // Preserve H-05: never trust unverified profile.email as fallback
     expect(ghCallback).not.toMatch(/verifiedEmail\s*=\s*.*profile\.email/);
   });
+
+  it("Deploy PaaS Live Worker, ETA Logs & *.deploy.sparrowx.net Routing", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+
+    const dockerfile = fs.readFileSync(path.resolve(process.cwd(), "Dockerfile"), "utf8");
+    expect(dockerfile).toContain("apk add --no-cache git docker-cli docker-cli-buildx");
+
+    const compose = fs.readFileSync(path.resolve(process.cwd(), "docker-compose.ovh.yml"), "utf8");
+    expect(compose).toContain("deploy-worker:");
+    expect(compose).toContain("container_name: sparrowx-deploy-worker");
+    expect(compose).toContain("SPARROWX_NGINX_APPS_DIR: /etc/nginx/conf.d/apps");
+    expect(compose).toContain("SPARROWX_DEPLOY_ENCRYPTION_KEY:");
+    expect(compose).toContain("sparrowx_apps:");
+
+    const nginx = fs.readFileSync(path.resolve(process.cwd(), "ovh/nginx.conf"), "utf8");
+    expect(nginx).toContain("include /etc/nginx/conf.d/apps/*.conf;");
+
+    const updateScript = fs.readFileSync(path.resolve(process.cwd(), "update.sh"), "utf8");
+    expect(updateScript).toContain("include /etc/nginx/conf.d/apps/*.conf;");
+    expect(updateScript).toContain('mkdir -p "${INSTALL_DIR}/ovh/deploy-apps"');
+
+    const worker = fs.readFileSync(path.resolve(process.cwd(), "worker/deploy-worker.ts"), "utf8");
+    expect(worker).toContain("const defaultProjectDomain = `${project.slug}.deploy.${hostDomain}`;");
+    expect(worker).toContain('"--progress"');
+    expect(worker).toContain("Attempt #${attempt}");
+
+    const projectPage = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/projects.$id.tsx"),
+      "utf8",
+    );
+    expect(projectPage).toContain("Elapsed {buildProgress.elapsedLabel}");
+    expect(projectPage).toContain("buildProgress.etaLabel");
+    expect(projectPage).toContain("Auto-sync Live");
+    expect(projectPage).toContain("streaming live output");
+  });
 });

@@ -139,17 +139,25 @@ async function waitForContainerHealth(
   port: number,
   healthcheckPath: string,
   maxWaitSec = 60,
+  onProgress?: (attempt: number, elapsedSec: number, statusDetail: string) => Promise<void> | void,
 ): Promise<boolean> {
   const safePath = healthcheckPath.startsWith("/") ? healthcheckPath : `/${healthcheckPath}`;
-  const deadline = Date.now() + maxWaitSec * 1000;
+  const startMs = Date.now();
+  const deadline = startMs + maxWaitSec * 1000;
+  let attempt = 0;
   while (Date.now() < deadline) {
+    attempt += 1;
+    const elapsedSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
     try {
       const { stdout: state } = await execFileAsync(
         "docker",
         ["inspect", "-f", "{{.State.Running}}", containerName],
         { timeout: 4000 },
       );
-      if (state.trim() !== "true") return false;
+      if (state.trim() !== "true") {
+        await onProgress?.(attempt, elapsedSec, "container stopped unexpectedly");
+        return false;
+      }
 
       const { stdout: ipOut } = await execFileAsync(
         "docker",
@@ -168,11 +176,23 @@ async function waitForContainerHealth(
           signal: AbortSignal.timeout(3000),
         }).catch(() => null);
         if (res && res.status < 500) {
+          await onProgress?.(attempt, elapsedSec, `HTTP ${res.status} OK`);
           return true;
         }
+        if (attempt === 1 || attempt % 3 === 0) {
+          await onProgress?.(
+            attempt,
+            elapsedSec,
+            res ? `HTTP ${res.status}, retrying` : "app still starting",
+          );
+        }
+      } else if (attempt === 1 || attempt % 3 === 0) {
+        await onProgress?.(attempt, elapsedSec, "waiting for bridge IP");
       }
     } catch {
-      // retry until deadline
+      if (attempt === 1 || attempt % 3 === 0) {
+        await onProgress?.(attempt, elapsedSec, "waiting for container socket");
+      }
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
@@ -263,6 +283,15 @@ async function startBlueGreenContainer(params: {
     project.port,
     project.healthcheckPath,
     60,
+    (attempt, elapsedSec, detail) =>
+      appendLog(
+        project.id,
+        deploymentId,
+        "healthcheck",
+        detail.endsWith("OK") ? "success" : "info",
+        `Attempt #${attempt} — waiting for HTTP <500 on :${project.port} (${elapsedSec}s elapsed · ${detail})...`,
+        secrets,
+      ),
   );
   if (!healthy) {
     await execFileAsync("docker", ["rm", "-f", containerName], { timeout: 10_000 }).catch(() => {});
@@ -371,12 +400,15 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
     .from(deployDomains)
     .where(eq(deployDomains.projectId, project.id));
   const hostDomain = process.env.SPARROWX_DOMAIN?.trim() || "sparrowx.net";
-  const activeDomains = domainRows
-    .filter((d) => d.isDefault || d.verified)
-    .map((d) => d.domain);
-  if (activeDomains.length === 0) {
-    activeDomains.push(`${project.slug}.deploy.${hostDomain}`);
-  }
+  const defaultProjectDomain = `${project.slug}.deploy.${hostDomain}`;
+  const activeDomains = Array.from(
+    new Set([
+      defaultProjectDomain,
+      ...domainRows.filter((d) => d.isDefault || d.verified).map((d) => d.domain),
+    ]),
+  );
+  const tierSpec =
+    DEPLOY_TIERS[(project.tier as DeployTierId) in DEPLOY_TIERS ? (project.tier as DeployTierId) : "starter"];
 
   await db
     .update(deployDeployments)
@@ -386,6 +418,15 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
     .update(deployProjects)
     .set({ status: "Building" })
     .where(eq(deployProjects.id, project.id));
+
+  await appendLog(
+    project.id,
+    payload.deploymentId,
+    "clone",
+    "info",
+    `Worker picked up ${payload.kind} job · target https://${defaultProjectDomain} · ${project.framework}/${project.buildMethod} · ${tierSpec.vcpu} vCPU / ${tierSpec.ramMb}MB RAM`,
+    secrets,
+  );
 
   try {
     // 1-CLICK ROLLBACK PATH (reuses immutable image tag without rebuilding!)
@@ -526,6 +567,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         "git",
         [
           "clone",
+          "--progress",
           "-c",
           "core.symlinks=false",
           "-c",
@@ -735,7 +777,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         payload.deploymentId,
         "route",
         "success",
-        `Deployment live at https://${activeDomains[0]} in ${(durationMs / 1000).toFixed(1)}s.`,
+        `Deployment live at https://${defaultProjectDomain} in ${(durationMs / 1000).toFixed(1)}s.${activeDomains.length > 1 ? ` Custom domains: ${activeDomains.slice(1).join(", ")}` : ""}`,
         secrets,
       );
     } finally {

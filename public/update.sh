@@ -3119,6 +3119,12 @@ ${_sub_extra_headers}
 }
 EOF
   done
+  mkdir -p "${INSTALL_DIR}/ovh/deploy-apps"
+  cat >> "${INSTALL_DIR}/ovh/nginx.conf" <<EOF
+
+# Dynamic SparrowX Deploy PaaS Project Routes (*.deploy.${SPARROWX_DOMAIN:-sparrowx.net})
+include /etc/nginx/conf.d/apps/*.conf;
+EOF
 }
 
 render_sparrowx_nginx_conf
