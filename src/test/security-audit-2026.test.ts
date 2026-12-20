@@ -446,4 +446,20 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("Deploy Routing: /deploy parent route renders <Outlet /> for /deploy/new child route", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const deployRoute = fs.readFileSync(path.resolve(process.cwd(), "src/routes/deploy.tsx"), "utf8");
+    expect(deployRoute).toContain("Outlet");
+    expect(deployRoute).toContain("<Outlet />");
+    expect(deployRoute).toContain('pathname.startsWith("/deploy/")');
+
+    const deployDash = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/SparrowxDeployDashboard.tsx"),
+      "utf8",
+    );
+    expect(deployDash).not.toContain("OVH Mumbai Edge");
+    expect(deployDash).not.toContain("OVH BOM Edge");
+  });
 });

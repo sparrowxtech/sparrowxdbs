@@ -227,7 +227,7 @@ export function SparrowxDeployDashboard() {
               Overview
             </h1>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Git-to-live web applications &amp; containers on OVH Mumbai Edge.
+              Git-to-live web applications &amp; containers on SparrowX Cloud Edge.
             </p>
           </div>
 
@@ -331,7 +331,7 @@ export function SparrowxDeployDashboard() {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-white">SparrowX NetSec</span>
-              <span className="text-[10px] spx-mono text-sky-400">OVH BOM Edge</span>
+              <span className="text-[10px] spx-mono text-sky-400">SparrowX APAC Edge</span>
             </div>
           </div>
 
