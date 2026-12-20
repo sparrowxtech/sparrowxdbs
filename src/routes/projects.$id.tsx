@@ -125,6 +125,40 @@ interface ProjectControlPayload {
     networkTxMb: number;
     recordedAt: string;
   }>;
+  analytics?: {
+    source: "nginx-json" | "none";
+    windowHours: number;
+    uniqueVisitors: number;
+    pageViews: number;
+    totalRequests: number;
+    bandwidthMb: number;
+    avgLatencyMs: number;
+    wafBlockedCount: number;
+    errorRatePct: number;
+    statusBreakdown: {
+      s2xx: number;
+      s3xx: number;
+      s4xx: number;
+      s5xx: number;
+    };
+    topPaths: Array<{
+      path: string;
+      requests: number;
+      avgLatencyMs: number;
+    }>;
+    hourlySeries: Array<{
+      t: string;
+      visitors: number;
+      requests: number;
+      blocked: number;
+    }>;
+    waf: {
+      active: boolean;
+      autoSsl: boolean;
+      rateLimitRps: number;
+      shieldHeaders: boolean;
+    };
+  };
   hostDomain: string;
 }
 
@@ -911,6 +945,222 @@ function ProjectControlPlanePage() {
                   </div>
                 </div>
               </div>
+
+              {/* Vercel-Style Visitor, Traffic, WAF & Edge Usage Analytics */}
+              {(() => {
+                const analytics = data.analytics ?? {
+                  source: "none" as const,
+                  windowHours: 24,
+                  uniqueVisitors: 0,
+                  pageViews: 0,
+                  totalRequests: 0,
+                  bandwidthMb: 0,
+                  avgLatencyMs: 0,
+                  wafBlockedCount: 0,
+                  errorRatePct: 0,
+                  statusBreakdown: { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0 },
+                  topPaths: [],
+                  hourlySeries: [],
+                  waf: { active: true, autoSsl: true, rateLimitRps: 45, shieldHeaders: true },
+                };
+                const totalStatus =
+                  analytics.statusBreakdown.s2xx +
+                  analytics.statusBreakdown.s3xx +
+                  analytics.statusBreakdown.s4xx +
+                  analytics.statusBreakdown.s5xx;
+                const series =
+                  analytics.hourlySeries.length > 0
+                    ? analytics.hourlySeries
+                    : [{ t: "Now", visitors: 0, requests: 0, blocked: 0 }];
+                return (
+                  <div className="rounded-2xl spx-obsidian-card p-5 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                          <Globe className="size-4 text-emerald-400" />
+                          <span>Visitor, Usage &amp; WAF Analytics</span>
+                        </h2>
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          Live {analytics.windowHours}h edge telemetry parsed from structured access
+                          logs for <span className="spx-mono text-zinc-200">{defaultProjectDomain}</span>
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] spx-mono">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">
+                          <ShieldCheck className="size-3" />
+                          <span>SparrowX WAF Active</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
+                          <span>Auto-SSL TLS 1.3</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-violet-300">
+                          <span>5s Zipped Backup</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 4 Vercel-Style KPI Cards */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 space-y-1">
+                        <div className="text-[11px] text-zinc-400">Unique Visitors (24h)</div>
+                        <div className="text-2xl font-semibold text-white tabular-nums spx-mono">
+                          {analytics.uniqueVisitors.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 spx-mono">
+                          SHA-256 privacy-hashed IPs
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 space-y-1">
+                        <div className="text-[11px] text-zinc-400">Page Views &amp; Requests</div>
+                        <div className="text-2xl font-semibold text-white tabular-nums spx-mono">
+                          {analytics.pageViews.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 spx-mono tabular-nums">
+                          {analytics.totalRequests.toLocaleString()} total requests
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 space-y-1">
+                        <div className="text-[11px] text-zinc-400">WAF Threats Blocked</div>
+                        <div className="text-2xl font-semibold text-emerald-300 tabular-nums spx-mono">
+                          {analytics.wafBlockedCount.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 spx-mono">
+                          HTTP 403 / 429 · {analytics.waf.rateLimitRps} rps limit
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 space-y-1">
+                        <div className="text-[11px] text-zinc-400">Bandwidth &amp; Avg Latency</div>
+                        <div className="text-2xl font-semibold text-sky-300 tabular-nums spx-mono">
+                          {analytics.bandwidthMb.toFixed(2)} MB
+                        </div>
+                        <div className="text-[10px] text-zinc-500 spx-mono tabular-nums">
+                          {analytics.avgLatencyMs}ms avg · {analytics.errorRatePct}% 5xx
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Chart + Top Paths / Status Breakdown */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                      <div className="lg:col-span-7 rounded-xl border border-white/[0.07] bg-[#06080E] p-4 space-y-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-zinc-200">
+                            Visitors &amp; Edge Traffic (12h)
+                          </span>
+                          <span className="text-[10px] spx-mono text-zinc-500">
+                            Visitors · Requests · Blocked
+                          </span>
+                        </div>
+                        {analytics.totalRequests === 0 ? (
+                          <div className="h-44 flex items-center justify-center text-center text-xs text-zinc-500 px-4">
+                            Waiting for first live visitor request on {defaultProjectDomain}. Real
+                            traffic, visitor counts, and WAF blocks appear automatically.
+                          </div>
+                        ) : (
+                          <div className="h-44 w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <AreaChart data={series}>
+                                <XAxis dataKey="t" stroke="#52525B" fontSize={10} />
+                                <YAxis stroke="#52525B" fontSize={10} width={30} />
+                                <Tooltip
+                                  contentStyle={{
+                                    background: "#090B11",
+                                    border: "1px solid rgba(255,255,255,0.12)",
+                                    borderRadius: 8,
+                                    fontSize: 11,
+                                  }}
+                                />
+                                <Area
+                                  type="monotone"
+                                  dataKey="requests"
+                                  name="Requests"
+                                  stroke="#38BDF8"
+                                  fill="rgba(56,189,248,0.16)"
+                                />
+                                <Area
+                                  type="monotone"
+                                  dataKey="visitors"
+                                  name="Visitors"
+                                  stroke="#10B981"
+                                  fill="rgba(16,185,129,0.14)"
+                                />
+                                <Area
+                                  type="monotone"
+                                  dataKey="blocked"
+                                  name="WAF Blocked"
+                                  stroke="#F59E0B"
+                                  fill="rgba(245,158,11,0.14)"
+                                />
+                              </AreaChart>
+                            </ResponsiveContainer>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="lg:col-span-5 rounded-xl border border-white/[0.07] bg-[#06080E] p-4 space-y-4">
+                        <div className="space-y-2">
+                          <div className="text-xs font-medium text-zinc-200">
+                            HTTP Status Breakdown
+                          </div>
+                          <div className="grid grid-cols-4 gap-2 text-center text-[11px] spx-mono tabular-nums">
+                            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 py-2">
+                              <div className="text-emerald-300 font-semibold">
+                                {analytics.statusBreakdown.s2xx}
+                              </div>
+                              <div className="text-[10px] text-zinc-500">2xx</div>
+                            </div>
+                            <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 py-2">
+                              <div className="text-sky-300 font-semibold">
+                                {analytics.statusBreakdown.s3xx}
+                              </div>
+                              <div className="text-[10px] text-zinc-500">3xx</div>
+                            </div>
+                            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 py-2">
+                              <div className="text-amber-300 font-semibold">
+                                {analytics.statusBreakdown.s4xx}
+                              </div>
+                              <div className="text-[10px] text-zinc-500">4xx</div>
+                            </div>
+                            <div className="rounded-lg border border-red-500/20 bg-red-500/5 py-2">
+                              <div className="text-red-300 font-semibold">
+                                {analytics.statusBreakdown.s5xx}
+                              </div>
+                              <div className="text-[10px] text-zinc-500">5xx</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-zinc-200">Top Paths</span>
+                            <span className="text-[10px] spx-mono text-zinc-500">
+                              {totalStatus} total
+                            </span>
+                          </div>
+                          {analytics.topPaths.length === 0 ? (
+                            <div className="text-[11px] text-zinc-500 py-2">
+                              No route hits logged yet.
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {analytics.topPaths.map((tp) => (
+                                <div
+                                  key={tp.path}
+                                  className="flex items-center justify-between gap-2 text-[11px] spx-mono"
+                                >
+                                  <span className="text-zinc-300 truncate">{tp.path}</span>
+                                  <span className="text-zinc-500 shrink-0 tabular-nums">
+                                    {tp.requests} req · {tp.avgLatencyMs}ms
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

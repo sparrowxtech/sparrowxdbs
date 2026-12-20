@@ -194,7 +194,7 @@ async function waitForContainerHealth(
         await onProgress?.(attempt, elapsedSec, "waiting for container socket");
       }
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, attempt <= 10 ? 1000 : 2000));
   }
   return false;
 }
@@ -574,6 +574,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
           "http.followRedirects=false",
           "--depth",
           "1",
+          "--single-branch",
           "--branch",
           project.branch,
           "--",
@@ -640,7 +641,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         );
         await runStreamingCommand(
           "docker",
-          ["build", "--progress=plain", "-t", imageTag, buildDir],
+          ["build", "--progress=plain", "--build-arg", "BUILDKIT_INLINE_CACHE=1", "-t", imageTag, buildDir],
           {
             env: {
               PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -716,11 +717,11 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
             ? `FROM nginx:1.27-alpine\nCOPY . /usr/share/nginx/html\nEXPOSE ${safePort}\n`
             : isPython
               ? `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi\nEXPOSE ${safePort}\nCMD ${pythonCmd}\n`
-              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN npm install --no-audit --no-fund\nCOPY . .\n${rawBuild ? `RUN ${rawBuild}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
+              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund; else npm install --prefer-offline --no-audit --no-fund; fi\nCOPY . .\n${rawBuild ? `RUN ${rawBuild}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
           fs.writeFileSync(autoDockerfile, dockerfileBody, "utf8");
           await runStreamingCommand(
             "docker",
-            ["build", "--progress=plain", "-f", autoDockerfile, "-t", imageTag, buildDir],
+            ["build", "--progress=plain", "--build-arg", "BUILDKIT_INLINE_CACHE=1", "-f", autoDockerfile, "-t", imageTag, buildDir],
             {
               env: {
                 PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",

@@ -32,6 +32,7 @@ import {
   publishDeployLog,
   type StreamedDeployLog,
 } from "@/lib/server/deploy-queue.server";
+import { getProjectTrafficAnalytics } from "@/lib/server/deploy-analytics.server";
 import {
   createDeployProject as createFallbackDeployProject,
   deleteDeployProject as deleteFallbackDeployProject,
@@ -788,6 +789,7 @@ export async function getProjectControlPlane(projectId: string, actor: DeployAct
         networkTxMb: Number(m.networkTxMb.toFixed(2)),
         recordedAt: m.recordedAt.toISOString(),
       })),
+    analytics: getProjectTrafficAnalytics(project.slug),
     hostDomain: getDeployHostDomain(),
   };
 }

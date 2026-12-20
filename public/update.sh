@@ -2551,6 +2551,8 @@ limit_req_zone \$binary_remote_addr zone=spx_edge_req:20m rate=250r/s;
 limit_req_zone \$binary_remote_addr zone=spx_api_req:10m rate=120r/s;
 limit_conn_zone \$binary_remote_addr zone=spx_conn_limit:10m;
 
+log_format spx_app_json escape=json '{"ts":"\$time_iso8601","ip":"\$remote_addr","method":"\$request_method","uri":"\$uri","status":\$status,"bytes":\$body_bytes_sent,"rt":\$request_time,"ref":"\$http_referer","ua":"\$http_user_agent"}';
+
 # 1. Master SparrowX Command Center & Default Fallback (${SPARROWX_DOMAIN})
 server {
     listen 80 default_server;
@@ -3119,7 +3121,7 @@ ${_sub_extra_headers}
 }
 EOF
   done
-  mkdir -p "${INSTALL_DIR}/ovh/deploy-apps"
+  mkdir -p "${INSTALL_DIR}/ovh/deploy-apps" "${INSTALL_DIR}/ovh/deploy-logs"
   cat >> "${INSTALL_DIR}/ovh/nginx.conf" <<EOF
 
 # Dynamic SparrowX Deploy PaaS Project Routes (*.deploy.${SPARROWX_DOMAIN:-sparrowx.net})

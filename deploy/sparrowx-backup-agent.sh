@@ -161,13 +161,15 @@ compute_delta_fingerprint() {
     fi
   done
 
-  local appdata_mp data_sig netsec_sig appvol_sig
+  local appdata_mp data_sig netsec_sig appvol_sig deploy_apps_sig deploy_logs_sig
   appdata_mp="$(get_appdata_mountpoint)"
   data_sig="$(fast_dir_stat "${INSTALL_DIR}/data")"
   netsec_sig="$(fast_dir_stat "/opt/sparrowx-netsec/storage")"
   appvol_sig="$( [ -n "${appdata_mp}" ] && fast_dir_stat "${appdata_mp}" || echo "none" )"
+  deploy_apps_sig="$(fast_dir_stat "${INSTALL_DIR}/ovh/deploy-apps")"
+  deploy_logs_sig="$(fast_dir_stat "${INSTALL_DIR}/ovh/deploy-logs")"
 
-  printf '%s|%s|%s|%s|%s|%s' "${pg_stat}" "${maria_stat}" "${files_stat}" "${data_sig}" "${netsec_sig}" "${appvol_sig}" \
+  printf '%s|%s|%s|%s|%s|%s|%s|%s' "${pg_stat}" "${maria_stat}" "${files_stat}" "${data_sig}" "${netsec_sig}" "${appvol_sig}" "${deploy_apps_sig}" "${deploy_logs_sig}" \
     | sha256sum 2>/dev/null | awk '{print $1}'
 }
 
@@ -306,6 +308,7 @@ run_snapshot_cycle() {
     "${LIVE_STATE_DIR}/mariadb" \
     "${LIVE_STATE_DIR}/env" \
     "${LIVE_STATE_DIR}/appdata" \
+    "${LIVE_STATE_DIR}/deploy" \
     "${LIVE_STATE_DIR}/ssl" \
     "${LIVE_STATE_DIR}/dkim" \
     "${LIVE_STATE_DIR}/pterodactyl" 2>/dev/null || true
@@ -370,6 +373,17 @@ run_snapshot_cycle() {
   [ -d "${INSTALL_DIR}/data" ] && sync_dir_fast "${INSTALL_DIR}/data" "${LIVE_STATE_DIR}/appdata/repo_data"
   [ -d "/opt/sparrowx-netsec/storage" ] && sync_dir_fast "/opt/sparrowx-netsec/storage" "${LIVE_STATE_DIR}/appdata/netsec_storage"
 
+  # 4b. Deployed PaaS Routes (*.deploy.sparrowx.net) & Visitor Analytics Logs
+  local deploy_apps_count=0
+  if [ -d "${INSTALL_DIR}/ovh/deploy-apps" ]; then
+    sync_dir_fast "${INSTALL_DIR}/ovh/deploy-apps" "${LIVE_STATE_DIR}/deploy/deploy-apps"
+    deploy_apps_count="$(find "${INSTALL_DIR}/ovh/deploy-apps" -maxdepth 1 -name 'app-*.conf' 2>/dev/null | wc -l | tr -d '[:space:]' || echo 0)"
+    [[ "${deploy_apps_count}" =~ ^[0-9]+$ ]] || deploy_apps_count=0
+  fi
+  if [ -d "${INSTALL_DIR}/ovh/deploy-logs" ]; then
+    sync_dir_fast "${INSTALL_DIR}/ovh/deploy-logs" "${LIVE_STATE_DIR}/deploy/deploy-logs"
+  fi
+
   # 5. SSL Certificates & DKIM (refreshed whenever certs change)
   local ssl_sig prev_ssl_sig=""
   ssl_sig="$(stat -c '%Y' /etc/letsencrypt/live "${INSTALL_DIR}/ovh/ssl/fullchain.pem" "${INSTALL_DIR}/ovh/dkim" 2>/dev/null | tr '\n' ':' || echo none)"
@@ -403,6 +417,7 @@ run_snapshot_cycle() {
   "git_commit": "${git_sha}",
   "users_count": ${LAST_USER_COUNT},
   "databases_count": ${LAST_DB_COUNT},
+  "deploy_apps_count": ${deploy_apps_count},
   "components": {
     "postgres_dump": ${pg_dumped},
     "mariadb_dump": ${maria_dumped},
@@ -566,6 +581,18 @@ cmd_restore_pre() {
   elif [ -f "${stage}/docker-volumes/repo_data.tar.gz" ]; then
     tar -xzf "${stage}/docker-volumes/repo_data.tar.gz" -C "${target_dir}" 2>/dev/null || true
     log_bak OK "Restored ${target_dir}/data persistent files (v2 format)"
+  fi
+
+  # 5b. Restore deployed PaaS WAF/Auto-SSL routes & visitor analytics logs
+  if [ -d "${stage}/deploy/deploy-apps" ]; then
+    mkdir -p "${target_dir}/ovh/deploy-apps" 2>/dev/null || true
+    sync_dir_fast "${stage}/deploy/deploy-apps" "${target_dir}/ovh/deploy-apps"
+    log_bak OK "Restored ${target_dir}/ovh/deploy-apps PaaS routes"
+  fi
+  if [ -d "${stage}/deploy/deploy-logs" ]; then
+    mkdir -p "${target_dir}/ovh/deploy-logs" 2>/dev/null || true
+    sync_dir_fast "${stage}/deploy/deploy-logs" "${target_dir}/ovh/deploy-logs"
+    log_bak OK "Restored ${target_dir}/ovh/deploy-logs visitor analytics logs"
   fi
 
   echo "${archive}" > "${stage}/.source_archive_path"

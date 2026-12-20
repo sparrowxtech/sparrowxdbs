@@ -126,8 +126,10 @@ services:
       # Distributed Build Queue (Redis 7)
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       SPARROWX_DEPLOY_ENCRYPTION_KEY: ${SPARROWX_DEPLOY_ENCRYPTION_KEY:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
+      SPARROWX_NGINX_APPS_LOG_DIR: /var/log/nginx/apps
     volumes:
       - sparrowx_appdata:/app/data
+      - ./ovh/deploy-logs:/var/log/nginx/apps:ro
     ports:
       - "127.0.0.1:${APP_HOST_PORT:-3000}:3000"
     networks:
@@ -223,6 +225,8 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./ovh/deploy-apps:/etc/nginx/conf.d/apps
+      - ./ovh/ssl:/etc/nginx/ssl
+      - ./ovh/certbot-www:/var/www/certbot
     networks:
       - sparrowx_net
       - sparrowx_apps
@@ -242,6 +246,7 @@ services:
     volumes:
       - ./ovh/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./ovh/deploy-apps:/etc/nginx/conf.d/apps:ro
+      - ./ovh/deploy-logs:/var/log/nginx/apps
       - ./ovh/ssl:/etc/nginx/ssl:ro
       - ./ovh/certbot-www:/var/www/certbot:ro
     networks:

@@ -540,4 +540,65 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(projectPage).toContain("Auto-sync Live");
     expect(projectPage).toContain("streaming live output");
   });
+
+  it("Deploy PaaS WAF, Auto-SSL, Vercel-Style Visitor Analytics & 5s Zipped Backups", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const os = await import("node:os");
+    const { getProjectTrafficAnalytics } = await import("@/lib/server/deploy-analytics.server");
+
+    // Clean zeroed analytics when no log exists yet (zero mock data)
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "spx-deploy-logs-"));
+    try {
+      const empty = getProjectTrafficAnalytics("missing-site", { logDir: tmpDir });
+      expect(empty.source).toBe("none");
+      expect(empty.totalRequests).toBe(0);
+      expect(empty.uniqueVisitors).toBe(0);
+
+      // Real structured JSON access logs
+      const now = Date.parse("2026-12-20T14:00:00Z");
+      const entries = [
+        { ts: "2026-12-20T13:10:00Z", ip: "1.1.1.1", method: "GET", uri: "/", status: 200, bytes: 1024 * 512, rt: 0.04 },
+        { ts: "2026-12-20T13:15:00Z", ip: "1.1.1.1", method: "GET", uri: "/assets/app.js", status: 200, bytes: 1024 * 512, rt: 0.01 },
+        { ts: "2026-12-20T13:20:00Z", ip: "2.2.2.2", method: "GET", uri: "/pricing", status: 200, bytes: 1024 * 256, rt: 0.07 },
+        { ts: "2026-12-20T13:25:00Z", ip: "3.3.3.3", method: "GET", uri: "/.env", status: 403, bytes: 512, rt: 0.002 },
+        { ts: "2026-12-20T13:26:00Z", ip: "3.3.3.3", method: "GET", uri: "/api/login", status: 429, bytes: 256, rt: 0.001 },
+        { ts: "2026-12-20T13:30:00Z", ip: "4.4.4.4", method: "GET", uri: "/boom", status: 500, bytes: 1024, rt: 0.12 },
+      ];
+      fs.writeFileSync(
+        path.join(tmpDir, "app-game-land.log"),
+        entries.map((e) => JSON.stringify(e)).join("\n") + "\n",
+        "utf8",
+      );
+      const parsed = getProjectTrafficAnalytics("game-land", { logDir: tmpDir, nowMs: now });
+      expect(parsed.source).toBe("nginx-json");
+      expect(parsed.uniqueVisitors).toBe(4);
+      expect(parsed.pageViews).toBe(2);
+      expect(parsed.totalRequests).toBe(6);
+      expect(parsed.wafBlockedCount).toBe(2);
+      expect(parsed.statusBreakdown).toEqual({ s2xx: 3, s3xx: 0, s4xx: 2, s5xx: 1 });
+      expect(parsed.bandwidthMb).toBeGreaterThan(1.2);
+      expect(parsed.topPaths.length).toBeGreaterThan(0);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+
+    const proxyMgr = fs.readFileSync(path.resolve(process.cwd(), "worker/proxy-manager.ts"), "utf8");
+    expect(proxyMgr).toContain("limit_req zone=spx_edge_req");
+    expect(proxyMgr).toContain("/.well-known/acme-challenge/");
+    expect(proxyMgr).toContain("spx_app_json");
+    expect(proxyMgr).toContain("triggerAutoSslIfAvailable");
+
+    const backupAgent = fs.readFileSync(
+      path.resolve(process.cwd(), "deploy/sparrowx-backup-agent.sh"),
+      "utf8",
+    );
+    expect(backupAgent).toContain("ovh/deploy-apps");
+    expect(backupAgent).toContain("ovh/deploy-logs");
+    expect(backupAgent).toContain("deploy_apps_count");
+
+    const compose = fs.readFileSync(path.resolve(process.cwd(), "docker-compose.ovh.yml"), "utf8");
+    expect(compose).toContain("./ovh/deploy-logs:/var/log/nginx/apps");
+    expect(compose).toContain("SPARROWX_NGINX_APPS_LOG_DIR: /var/log/nginx/apps");
+  });
 });
