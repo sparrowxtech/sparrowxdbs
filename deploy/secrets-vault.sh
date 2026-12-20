@@ -389,16 +389,28 @@ apply_payload_to_target() {
   local before_sha="" after_sha=""
   [ -f "${target_env}" ] && before_sha="$(sha256_file "${target_env}")"
 
-  local applied=0 preserved=0 line key val existing_val
+  local applied=0 preserved=0 line key val existing_val repo_env_val
+  local repo_env_file="${REPO_DIR}/.env"
   while IFS= read -r line || [ -n "${line}" ]; do
     [ -n "${line}" ] || continue
     key="${line%%=*}"
     val="${line#*=}"
-    if [ "${OVERWRITE_EXISTING:-false}" != "true" ] && [ -f "${target_env}" ]; then
-      existing_val="$(get_existing_kv_value "${target_env}" "${key}")"
-      if ! is_placeholder_value "${existing_val}"; then
-        preserved=$((preserved + 1))
-        continue
+    if [ "${OVERWRITE_EXISTING:-false}" != "true" ]; then
+      if [ -f "${target_env}" ]; then
+        existing_val="$(get_existing_kv_value "${target_env}" "${key}")"
+        if ! is_placeholder_value "${existing_val}"; then
+          preserved=$((preserved + 1))
+          continue
+        fi
+      fi
+      # Also skip writing vault defaults into /etc/sparrowx/app.env if the operator already set
+      # this key in ${REPO_DIR}/.env (otherwise app.env would shadow .env in Docker Compose).
+      if [ "${sync_cf}" = "true" ] && [ -f "${repo_env_file}" ] && [ "${repo_env_file}" != "${target_env}" ]; then
+        repo_env_val="$(get_existing_kv_value "${repo_env_file}" "${key}")"
+        if ! is_placeholder_value "${repo_env_val}"; then
+          preserved=$((preserved + 1))
+          continue
+        fi
       fi
     fi
     upsert_kv_safe "${target_env}" "${key}" "${val}"

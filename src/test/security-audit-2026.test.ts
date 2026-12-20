@@ -406,6 +406,11 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(vaultScript).toContain("--overwrite|--force-overwrite");
     expect(vaultScript).toContain("get_existing_kv_value");
     expect(vaultScript).toContain("preserved ${PRESERVED:-0} existing");
+    expect(vaultScript).toContain('local repo_env_file="${REPO_DIR}/.env"');
+
+    const updateScript = fs.readFileSync(path.resolve(process.cwd(), "update.sh"), "utf8");
+    expect(updateScript).toContain('_SPX_ENV_PRESERVE="/etc/sparrowx/.env.git-preserve"');
+    expect(updateScript).toContain("Proxmox config conflict: /etc/sparrowx/app.env overrides");
 
     const {
       clearSavedProxmoxCredentialsForTests,

@@ -2182,7 +2182,23 @@ if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
 
   git -C "${INSTALL_DIR}" config core.fileMode false 2>/dev/null || true
   BEFORE_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
-  if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && ([ -f .env ] && cp -af .env /tmp/.spx-env-preserve.$$ || true) && git fetch origin main --depth=1 && git reset --hard origin/main && ([ -f /tmp/.spx-env-preserve.$$ ] && mv -f /tmp/.spx-env-preserve.$$ .env && chmod 600 .env || true)"; then
+  _SPX_ENV_PRESERVE="/etc/sparrowx/.env.git-preserve"
+  if [ -f "${INSTALL_DIR}/.env" ]; then
+    mkdir -p /etc/sparrowx 2>/dev/null || true
+    (umask 077; cp -af "${INSTALL_DIR}/.env" "${_SPX_ENV_PRESERVE}") 2>/dev/null || true
+    chmod 600 "${_SPX_ENV_PRESERVE}" 2>/dev/null || true
+  fi
+  _GIT_SYNC_OK="false"
+  if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main"; then
+    _GIT_SYNC_OK="true"
+  fi
+  # Unconditionally restore operator .env in parent shell so git reset --hard can never revert it to the repo template
+  if [ -f "${_SPX_ENV_PRESERVE}" ]; then
+    mv -f "${_SPX_ENV_PRESERVE}" "${INSTALL_DIR}/.env" 2>/dev/null || cp -af "${_SPX_ENV_PRESERVE}" "${INSTALL_DIR}/.env" 2>/dev/null || true
+    rm -f "${_SPX_ENV_PRESERVE}" 2>/dev/null || true
+    chmod 600 "${INSTALL_DIR}/.env" 2>/dev/null || true
+  fi
+  if [ "${_GIT_SYNC_OK}" = "true" ]; then
     AFTER_HASH="$(git rev-parse HEAD 2>/dev/null || echo "")"
     log_ok "Repository synced to commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     strip_crlf_all
@@ -3658,6 +3674,18 @@ _FLOW_NEEDS_PVE_WIZARD="false"
 [ "${#STILL_FAILED_PLAT[@]:-0}" -gt 0 ] 2>/dev/null && _FLOW_NEEDS_CORE_FIX="true"
 if ! curl -fsS --max-time 4 "http://127.0.0.1:${APP_HOST_PORT:-3000}/api/v1/health" >/dev/null 2>&1; then
   _FLOW_NEEDS_CORE_FIX="true"
+fi
+
+# Detect conflicting Proxmox values where /etc/sparrowx/app.env shadows ${INSTALL_DIR}/.env in Docker Compose
+if [ -f "${INSTALL_DIR}/.env" ] && [ -f "/etc/sparrowx/app.env" ]; then
+  _ENV_PVE_TID="$(awk -F= '/^PROXMOX_TOKEN_ID=/{sub(/^[^=]*=/,""); print; exit}' "${INSTALL_DIR}/.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+  _APP_PVE_TID="$(awk -F= '/^PROXMOX_TOKEN_ID=/{sub(/^[^=]*=/,""); print; exit}' "/etc/sparrowx/app.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+  _ENV_PVE_URL="$(awk -F= '/^PROXMOX_API_URL=/{sub(/^[^=]*=/,""); print; exit}' "${INSTALL_DIR}/.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+  _APP_PVE_URL="$(awk -F= '/^PROXMOX_API_URL=/{sub(/^[^=]*=/,""); print; exit}' "/etc/sparrowx/app.env" 2>/dev/null | tr -d "\"'\r[:space:]" || true)"
+  if { [ -n "${_ENV_PVE_TID}" ] && [ -n "${_APP_PVE_TID}" ] && [ "${_ENV_PVE_TID}" != "${_APP_PVE_TID}" ]; } || \
+     { [ -n "${_ENV_PVE_URL}" ] && [ -n "${_APP_PVE_URL}" ] && [ "${_ENV_PVE_URL}" != "${_APP_PVE_URL}" ]; }; then
+    log_warn "Proxmox config conflict: /etc/sparrowx/app.env overrides ${INSTALL_DIR}/.env in Docker Compose! Sync them or remove stale PROXMOX_* lines from /etc/sparrowx/app.env (or click 'Verify & Save Live Connection' in Infra Setup)."
+  fi
 fi
 
 _UPD_PVE_URL="${PROXMOX_API_URL:-${PVE_URL:-}}"
