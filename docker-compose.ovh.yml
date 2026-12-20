@@ -5,6 +5,8 @@
 # PG_HOST_PORT, PGRST_HOST_PORT, APP_HOST_PORT) so port conflicts never occur.
 # ============================================================================
 
+name: ${COMPOSE_PROJECT_NAME:-sparrowxdbs}
+
 networks:
   sparrowx_net:
     name: sparrowx_net

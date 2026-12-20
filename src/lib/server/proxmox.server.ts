@@ -257,6 +257,55 @@ function timingSafeHexMatch(a: string, b: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(na, "utf8"), Buffer.from(nb, "utf8"));
 }
 
+const DISPLAY_REGION_LABELS = new Set([
+  "sg-sin",
+  "sg-sin1",
+  "in-bom",
+  "in-bom1",
+  "in-maa",
+  "de-fra",
+  "eu-fra",
+  "us-east",
+  "us-west",
+  "ap-south",
+  "ap-southeast",
+  "singapore",
+  "singapore apac",
+  "mumbai",
+  "chennai",
+  "cloud",
+  "ryzen-manual-queue",
+]);
+
+/**
+ * Separates UI display region labels (e.g. "sg-sin") from real Proxmox node hostnames (e.g. "spa")
+ * so `/api2/json/nodes/{node}/qemu/{vmid}/...` always targets the actual hypervisor node.
+ */
+export function resolveRealProxmoxNode(candidateNode?: string, fallbackNode?: string): string {
+  const cleanCandidate = (candidateNode || "").trim();
+  const cleanFallback = (
+    fallbackNode ||
+    process.env.PROXMOX_NODE ||
+    process.env.PVE_NODE ||
+    "spa"
+  ).trim();
+  if (
+    cleanCandidate &&
+    /^[a-zA-Z0-9._-]{1,64}$/.test(cleanCandidate) &&
+    !DISPLAY_REGION_LABELS.has(cleanCandidate.toLowerCase())
+  ) {
+    return cleanCandidate;
+  }
+  if (
+    cleanFallback &&
+    /^[a-zA-Z0-9._-]{1,64}$/.test(cleanFallback) &&
+    !DISPLAY_REGION_LABELS.has(cleanFallback.toLowerCase())
+  ) {
+    return cleanFallback;
+  }
+  return "spa";
+}
+
 export function getProxmoxConfigStatus(): ProxmoxConfigStatus {
   const url = (process.env.PROXMOX_API_URL || process.env.PVE_URL || "").trim().replace(/\/+$/, "");
   const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID || "").trim();
@@ -941,11 +990,26 @@ export async function listManagedInfraServers(options?: {
   let proxmoxLiveOk = false;
   let serverRegistryChanged = false;
   if (proxmox.configured) {
-    const [health, live] = await Promise.all([
+    let activeNode = resolveRealProxmoxNode(proxmox.node, "spa");
+    let [health, live] = await Promise.all([
       probeProxmoxClusterHealth(),
-      callProxmoxApi("GET", `/nodes/${encodeURIComponent(proxmox.node)}/qemu`),
+      callProxmoxApi("GET", `/nodes/${encodeURIComponent(activeNode)}/qemu`),
     ]);
     enrichedProxmox = health.proxmox;
+
+    // If configured node name failed (e.g. defaulted to "pve" while real node is "spa"), retry discovered online node once
+    const discoveredNode = resolveRealProxmoxNode(health.proxmox.node, activeNode);
+    if ((!live.ok || !Array.isArray(live.data)) && discoveredNode && discoveredNode !== activeNode) {
+      console.warn(
+        `[SparrowX Proxmox] /nodes/${activeNode}/qemu failed (${live.error || "API error"}); retrying discovered node '${discoveredNode}'.`,
+      );
+      activeNode = discoveredNode;
+      live = await callProxmoxApi("GET", `/nodes/${encodeURIComponent(activeNode)}/qemu`);
+    } else if (!live.ok) {
+      console.warn(
+        `[SparrowX Proxmox] /nodes/${activeNode}/qemu failed: ${live.error || "API error"}`,
+      );
+    }
 
     const discoveredTemplates: ProxmoxTemplateSummary[] = [];
     const liveVmids = new Set<number>();
@@ -957,7 +1021,7 @@ export async function listManagedInfraServers(options?: {
       for (const vm of live.data as Array<Record<string, unknown>>) {
         const vmid = Number(vm.vmid || 0);
         if (!vmid) continue;
-        const pveId = `pve-${proxmox.node}-${vmid}`;
+        const pveId = `pve-${activeNode}-${vmid}`;
 
         // Never expose Proxmox VM templates (e.g. tpl-debian-12 / template=1) as active tenant servers
         if (isProxmoxTemplateVm(vm, configuredTemplateVmid)) {
@@ -1048,7 +1112,7 @@ export async function listManagedInfraServers(options?: {
           id,
           ...(existing?.ownerEmail ? { ownerEmail: existing.ownerEmail } : {}),
           vmid,
-          node: proxmox.node,
+          node: activeNode,
           name: existing?.name || String(vm.name || `vm-${vmid}`),
           hostname: existing?.hostname || `${String(vm.name || `vm-${vmid}`)}.sparrowx.net`,
           category: existing?.category || "vps",
@@ -1156,9 +1220,31 @@ export async function listManagedInfraServers(options?: {
           );
         }
 
+        if (status === "running" && !isActivelyProvisioning && (updatedServer.uptimeSeconds === 0 || updatedServer.ramUsedGb === 0 || updatedServer.cpuUsagePct === 0)) {
+          taskLogRefreshJobs.push(
+            getProxmoxVmLiveStatus(activeNode, vmid)
+              .then((detail) => {
+                if (detail.ok && detail.status) {
+                  updatedServer.cpuUsagePct = detail.status.cpuPct;
+                  if (detail.status.ramTotalGb > 0) updatedServer.ramTotalGb = Math.max(1, Math.round(detail.status.ramTotalGb));
+                  updatedServer.ramUsedGb = detail.status.ramUsedGb;
+                  if (detail.status.diskTotalGb > 0) updatedServer.diskTotalGb = Math.max(1, Math.round(detail.status.diskTotalGb));
+                  if (detail.status.diskUsedGb > 0) updatedServer.diskUsedGb = detail.status.diskUsedGb;
+                  if (detail.status.uptimeSeconds > 0) updatedServer.uptimeSeconds = detail.status.uptimeSeconds;
+                  updatedServer.status = detail.status.status === "running" ? "running" : updatedServer.status;
+                } else if (detail.error) {
+                  console.warn(`[SparrowX Proxmox] Live telemetry /nodes/${activeNode}/qemu/${vmid}/status/current failed: ${detail.error}`);
+                }
+              })
+              .catch((err) => {
+                console.warn(`[SparrowX Proxmox] Live telemetry error for VMID ${vmid} on node '${activeNode}':`, err instanceof Error ? err.message : err);
+              }),
+          );
+        }
+
         if (status === "running" && diskUsedGb === 0 && !isActivelyProvisioning) {
           taskLogRefreshJobs.push(
-            fetchGuestAgentRootDiskUsedGb(proxmox.node, vmid)
+            fetchGuestAgentRootDiskUsedGb(activeNode, vmid)
               .then((usedGb) => {
                 if (usedGb !== null) {
                   updatedServer.diskUsedGb = usedGb;
@@ -1177,7 +1263,7 @@ export async function listManagedInfraServers(options?: {
 
       for (const [key, srv] of serverStore.entries()) {
         if (
-          key.startsWith(`pve-${proxmox.node}-`) &&
+          (key.startsWith(`pve-${activeNode}-`) || key.startsWith(`pve-${proxmox.node}-`)) &&
           !liveVmids.has(srv.vmid) &&
           srv.subscriptionStatus !== "terminated"
         ) {
@@ -2054,7 +2140,8 @@ export async function executeServerAction(
     }
   }
 
-  const node = encodeURIComponent(server.node);
+  const realNode = resolveRealProxmoxNode(server.node);
+  const node = encodeURIComponent(realNode);
   const vmid = encodeURIComponent(String(server.vmid));
   let proxmoxTask: string | undefined;
 
@@ -2455,7 +2542,7 @@ export async function createServerConsoleSession(
 
   const res = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(server.node)}/qemu/${encodeURIComponent(String(server.vmid))}/termproxy`,
+    `/nodes/${encodeURIComponent(resolveRealProxmoxNode(server.node))}/qemu/${encodeURIComponent(String(server.vmid))}/termproxy`,
   );
   if (res.ok && res.data && typeof res.data === "object") {
     const payload = res.data as { ticket?: string; port?: number };
@@ -2505,9 +2592,10 @@ export async function getProxmoxVmLiveStatus(
   node: string,
   vmid: number,
 ): Promise<{ ok: boolean; status?: ProxmoxVmLiveStatus; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "GET",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/current`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/status/current`,
   );
   if (!res.ok || !res.data || typeof res.data !== "object") {
     return { ok: false, error: res.error || "Unable to fetch live VM status." };

@@ -133,12 +133,27 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             error_description?: string;
           };
           if (!tokenData.access_token) {
+            const safeErrCode = String(tokenData.error || "unknown_error")
+              .replace(/[^a-zA-Z0-9_.-]/g, "")
+              .slice(0, 64);
+            const safeErrDesc = String(tokenData.error_description || "")
+              .replace(/(gh[pousr]_[A-Za-z0-9_]+|secret=[^&\s]+)/gi, "[redacted]")
+              .slice(0, 200);
             console.error(
               "[SparrowX GitHub OAuth] Access token missing:",
-              tokenData.error || "unknown_error",
-              tokenData.error_description || "",
+              safeErrCode,
+              safeErrDesc,
+              `redirect_uri=${redirectUri}`,
             );
-            return failRedirect("GitHub did not return an access token. Please verify your GitHub OAuth callback URL.");
+            const hint =
+              safeErrCode === "redirect_uri_mismatch"
+                ? `GitHub callback URL mismatch (${safeErrCode}). Expected ${redirectUri}.`
+                : safeErrCode === "bad_verification_code"
+                  ? "GitHub sign-in code expired. Please try signing in again."
+                  : safeErrCode === "incorrect_client_credentials"
+                    ? "GitHub OAuth client credentials are invalid on this server."
+                    : `GitHub did not return an access token (${safeErrCode}). Please verify your GitHub OAuth callback URL.`;
+            return failRedirect(hint);
           }
 
           const ghHeaders = {

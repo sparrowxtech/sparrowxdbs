@@ -358,4 +358,42 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(rls).toContain("ALTER TABLE");
     expect(rls).toContain("current_user <> 'web_anon'");
   });
+
+  it("Server Sync: GitHub callback env fallback, Compose symlink project lock, Nginx hardening & Proxmox node resolution", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { resolveCanonicalGithubRedirectUri } = await import("@/lib/server/config.server");
+    const { resolveRealProxmoxNode } = await import("@/lib/server/proxmox.server");
+
+    const prevRedirect = process.env.GITHUB_REDIRECT_URI;
+    const prevCallback = process.env.GITHUB_CALLBACK_URL;
+    try {
+      delete process.env.GITHUB_REDIRECT_URI;
+      process.env.GITHUB_CALLBACK_URL = "https://sparrowx.net/api/auth/github/callback";
+      expect(resolveCanonicalGithubRedirectUri("https://deploy.sparrowx.net")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+      delete process.env.GITHUB_CALLBACK_URL;
+      expect(resolveCanonicalGithubRedirectUri("https://deploy.sparrowx.net")).toBe(
+        "https://sparrowx.net/api/auth/github/callback",
+      );
+    } finally {
+      if (prevRedirect === undefined) delete process.env.GITHUB_REDIRECT_URI;
+      else process.env.GITHUB_REDIRECT_URI = prevRedirect;
+      if (prevCallback === undefined) delete process.env.GITHUB_CALLBACK_URL;
+      else process.env.GITHUB_CALLBACK_URL = prevCallback;
+    }
+
+    expect(resolveRealProxmoxNode("sg-sin", "spa")).toBe("spa");
+    expect(resolveRealProxmoxNode("cloud", "spa")).toBe("spa");
+    expect(resolveRealProxmoxNode("spa", "pve")).toBe("spa");
+
+    const compose = fs.readFileSync(path.resolve(process.cwd(), "docker-compose.ovh.yml"), "utf8");
+    expect(compose).toContain("name: ${COMPOSE_PROJECT_NAME:-sparrowxdbs}");
+
+    const nginx = fs.readFileSync(path.resolve(process.cwd(), "ovh/nginx.conf"), "utf8");
+    expect(nginx).toContain("server_tokens off;");
+    expect(nginx).toContain("debug|test|metrics|swagger|openapi|internal");
+    expect(nginx).toContain("proxy_read_timeout 60s;");
+  });
 });

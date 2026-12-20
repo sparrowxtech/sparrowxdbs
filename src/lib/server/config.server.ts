@@ -36,7 +36,7 @@ export function githubOAuthCredentials(): { clientId: string; clientSecret: stri
 }
 
 export function resolveCanonicalGithubRedirectUri(origin: string): string {
-  const explicit = env("GITHUB_REDIRECT_URI");
+  const explicit = env("GITHUB_REDIRECT_URI") || env("GITHUB_CALLBACK_URL");
   if (explicit) return explicit;
   try {
     const parsed = new URL(origin);
