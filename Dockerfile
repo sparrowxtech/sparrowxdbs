@@ -35,7 +35,7 @@ FROM node:22-alpine AS worker
 WORKDIR /app
 ENV NODE_ENV="production"
 
-RUN apk add --no-cache git docker-cli docker-cli-buildx ca-certificates curl
+RUN apk add --no-cache git docker-cli docker-cli-buildx ca-certificates curl certbot
 
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json

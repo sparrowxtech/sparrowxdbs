@@ -600,5 +600,16 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     const compose = fs.readFileSync(path.resolve(process.cwd(), "docker-compose.ovh.yml"), "utf8");
     expect(compose).toContain("./ovh/deploy-logs:/var/log/nginx/apps");
     expect(compose).toContain("SPARROWX_NGINX_APPS_LOG_DIR: /var/log/nginx/apps");
+    expect(compose).toContain("/etc/letsencrypt:/etc/letsencrypt");
+
+    const dockerfile = fs.readFileSync(path.resolve(process.cwd(), "Dockerfile"), "utf8");
+    expect(dockerfile).toContain("ca-certificates curl certbot");
+
+    const worker = fs.readFileSync(path.resolve(process.cwd(), "worker/deploy-worker.ts"), "utf8");
+    expect(worker).toContain("--legacy-peer-deps");
+    expect(worker).toContain("npx --yes serve");
+
+    expect(proxyMgr).not.toContain('domains.filter((d) => !d.endsWith(`.deploy.${hostDomain}`))');
+    expect(proxyMgr).toContain("writeNginxAppConfig");
   });
 });

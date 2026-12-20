@@ -315,6 +315,7 @@ async function startBlueGreenContainer(params: {
     domains,
     upstreamHost: containerName,
     upstreamPort: project.port,
+    onLog: (level, message) => appendLog(project.id, deploymentId, "route", level, message, secrets),
   });
 
   await appendLog(project.id, deploymentId, "route", "success", routeRes.detail, secrets);
@@ -691,7 +692,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
           const SAFE_CMD_RE = /^[a-zA-Z0-9._:/@\-=+ ]*$/;
           const safePort = Number.isInteger(project.port) && project.port >= 80 && project.port <= 65535 ? project.port : 3000;
           const rawBuild = (project.buildCommand || "").trim();
-          const rawStart = (project.startCommand || "").trim();
+          const rawStart = (project.startCommand || "").trim().replace(/\bnpx\s+serve\b/g, "npx --yes serve");
           if ((rawBuild && !SAFE_CMD_RE.test(rawBuild)) || (rawStart && !SAFE_CMD_RE.test(rawStart))) {
             throw new Error("Build or start command failed security validation.");
           }
@@ -717,7 +718,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
             ? `FROM nginx:1.27-alpine\nCOPY . /usr/share/nginx/html\nEXPOSE ${safePort}\n`
             : isPython
               ? `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi\nEXPOSE ${safePort}\nCMD ${pythonCmd}\n`
-              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund; else npm install --prefer-offline --no-audit --no-fund; fi\nCOPY . .\n${rawBuild ? `RUN ${rawBuild}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
+              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund --legacy-peer-deps || npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; else npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; fi\nCOPY . .\n${rawBuild ? `RUN ${rawBuild}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
           fs.writeFileSync(autoDockerfile, dockerfileBody, "utf8");
           await runStreamingCommand(
             "docker",

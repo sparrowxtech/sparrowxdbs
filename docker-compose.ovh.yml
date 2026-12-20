@@ -227,6 +227,7 @@ services:
       - ./ovh/deploy-apps:/etc/nginx/conf.d/apps
       - ./ovh/ssl:/etc/nginx/ssl
       - ./ovh/certbot-www:/var/www/certbot
+      - /etc/letsencrypt:/etc/letsencrypt
     networks:
       - sparrowx_net
       - sparrowx_apps
