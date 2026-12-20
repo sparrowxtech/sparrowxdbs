@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Lock, LogOut, Mail, ShieldCheck, User } from "lucide-react";
+import { ArrowRight, Lock, LogOut, Mail, User } from "lucide-react";
 import {
   buildGithubLoginHref,
   buildGoogleLoginHref,
@@ -171,11 +171,7 @@ export function SparrowxLoginPage({
 
         {/* Card Header with Official Logo */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-zinc-300">
-              <ShieldCheck className="size-3 text-emerald-400" aria-hidden="true" />
-              <span>SparrowX Unified SSO</span>
-            </div>
+          <div className="flex items-center justify-end gap-3">
             <img
               src={profile.logoSrc}
               alt={profile.logoAlt}

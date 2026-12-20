@@ -73,9 +73,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     env_file:
-      - path: .env
-        required: false
       - path: /etc/sparrowx/app.env
+        required: false
+      - path: .env
         required: false
     environment:
       NODE_ENV: production

@@ -462,4 +462,46 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(deployDash).not.toContain("OVH Mumbai Edge");
     expect(deployDash).not.toContain("OVH BOM Edge");
   });
+
+  it("Login UI & GitHub OAuth: removes SSO/badge clutter, prioritizes .env in compose, and supports Connect Mode safely", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+
+    const loginLayout = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/auth/SparrowxLoginLayout.tsx"),
+      "utf8",
+    );
+    expect(loginLayout).not.toContain("One SparrowX SSO Account");
+    expect(loginLayout).not.toContain("Valid across *.sparrowx.net");
+    expect(loginLayout).not.toContain("HttpOnly SSO · *.sparrowx.net");
+    expect(loginLayout).not.toContain("{profile.badge}");
+    expect(loginLayout).not.toContain("{profile.domain}");
+    expect(loginLayout).not.toContain("SparrowX APAC Edge");
+
+    const loginPage = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/login.tsx"),
+      "utf8",
+    );
+    expect(loginPage).not.toContain("<span>SparrowX Unified SSO</span>");
+
+    const compose = fs.readFileSync(
+      path.resolve(process.cwd(), "docker-compose.ovh.yml"),
+      "utf8",
+    );
+    const appEnvIdx = compose.indexOf("- path: /etc/sparrowx/app.env");
+    const dotEnvIdx = compose.indexOf("- path: .env");
+    expect(appEnvIdx).toBeGreaterThan(-1);
+    expect(dotEnvIdx).toBeGreaterThan(appEnvIdx);
+
+    const ghCallback = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/api/auth/github/callback.ts"),
+      "utf8",
+    );
+    expect(ghCallback).toContain("readMasterSsoFromRequest");
+    expect(ghCallback).toContain("isDeployConnectTarget");
+    expect(ghCallback).toContain("findLinkedGithubUserEmail");
+    expect(ghCallback).toContain("Email addresses: Read-only");
+    // Preserve H-05: never trust unverified profile.email as fallback
+    expect(ghCallback).not.toMatch(/verifiedEmail\s*=\s*.*profile\.email/);
+  });
 });

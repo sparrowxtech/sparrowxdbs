@@ -125,6 +125,31 @@ export function SparrowxDeployDashboard() {
 
   useEffect(() => {
     if (user) {
+      if (typeof window !== "undefined") {
+        const sp = new URLSearchParams(window.location.search);
+        const authErr = sp.get("auth_error");
+        const ghConnected = sp.get("github_connected");
+        let dirty = false;
+        if (authErr) {
+          setApiWarning(authErr);
+          toast.error(authErr);
+          sp.delete("auth_error");
+          dirty = true;
+        }
+        if (ghConnected === "1") {
+          toast.success("GitHub connected successfully.");
+          sp.delete("github_connected");
+          dirty = true;
+        }
+        if (dirty) {
+          const nextSearch = sp.toString();
+          window.history.replaceState(
+            {},
+            "",
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`,
+          );
+        }
+      }
       void loadWorkspace();
     }
   }, [user]);

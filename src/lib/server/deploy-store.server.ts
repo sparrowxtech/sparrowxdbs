@@ -216,6 +216,27 @@ export async function saveGithubOAuthToken(params: {
   }
 }
 
+export async function findLinkedGithubUserEmail(
+  providerAccountId: string,
+): Promise<string | null> {
+  const cleanId = String(providerAccountId || "").trim();
+  if (!cleanId) return null;
+  const conn = await getDeployDb();
+  if (!conn) return null;
+  const [row] = await conn.db
+    .select({ email: deployUsers.email })
+    .from(deployOauthAccounts)
+    .innerJoin(deployUsers, eq(deployOauthAccounts.userId, deployUsers.id))
+    .where(
+      and(
+        eq(deployOauthAccounts.provider, "github"),
+        eq(deployOauthAccounts.providerAccountId, cleanId),
+      ),
+    )
+    .limit(1);
+  return row?.email ? row.email.trim().toLowerCase() : null;
+}
+
 export async function getGithubConnectionForActor(actor: DeployActor): Promise<{
   connected: boolean;
   username: string | null;

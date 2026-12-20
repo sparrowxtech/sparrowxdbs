@@ -21,6 +21,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           buildUnifiedClientSessionCookieHeader,
           createMasterSsoToken,
           extractAllCookieValues,
+          readMasterSsoFromRequest,
           sanitizeGoogleNextUrl,
           upsertGoogleSsoUserInDb,
           verifyGoogleOAuthState,
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
         const reqUrl = new URL(request.url);
         const origin = resolveRequestOrigin(request);
         const stateParam = reqUrl.searchParams.get("state") || "";
+        const existingClaims = await readMasterSsoFromRequest(request);
 
         const rawStateCookies = extractAllCookieValues(
           request.headers.get("cookie"),
@@ -63,12 +65,15 @@ export const Route = createFileRoute("/api/auth/github/callback")({
 
         const failRedirect = (message: string) => {
           const dest = new URL(fallbackNext);
-          if (dest.pathname === "/game/dashboard" || dest.pathname === "/deploy") {
+          if (
+            !existingClaims &&
+            (dest.pathname === "/game/dashboard" || dest.pathname === "/deploy")
+          ) {
             const nextParam = `${dest.pathname}${dest.search}`;
             dest.pathname = "/login";
             dest.search = "";
             dest.searchParams.set("next", nextParam);
-          } else if (dest.pathname === "/infra/dashboard") {
+          } else if (!existingClaims && dest.pathname === "/infra/dashboard") {
             dest.pathname = "/infra";
           }
           dest.searchParams.set("auth_error", message);
@@ -184,6 +189,54 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             email?: string | null;
           };
 
+          const resolvedScope =
+            tokenData.scope ||
+            (clientId.startsWith("Iv") ? "github_app" : "read:user user:email repo");
+
+          const fallbackDestUrl = new URL(fallbackNext);
+          const isDeployConnectTarget =
+            fallbackDestUrl.pathname === "/deploy" ||
+            fallbackDestUrl.pathname.startsWith("/deploy/") ||
+            fallbackDestUrl.pathname === "/projects" ||
+            fallbackDestUrl.pathname.startsWith("/projects/") ||
+            fallbackDestUrl.hostname.toLowerCase() === "deploy.sparrowx.net";
+
+          // Connect Mode: user is already signed in to SparrowX and clicked "Connect GitHub" from Deploy.
+          // Link the token directly to the active session without requiring /user/emails or switching accounts.
+          if (existingClaims && isDeployConnectTarget) {
+            const { saveGithubOAuthToken } = await import("@/lib/server/deploy-store.server");
+            try {
+              await saveGithubOAuthToken({
+                email: existingClaims.email,
+                fullName: existingClaims.fullName,
+                userId: existingClaims.sub,
+                providerAccountId: String(profile.id || existingClaims.email),
+                ...(profile.login ? { username: profile.login } : {}),
+                accessToken: tokenData.access_token!,
+                scope: resolvedScope,
+              });
+            } catch (err) {
+              console.error("[SparrowX GitHub OAuth] Failed to persist GitHub token:", err);
+              return failRedirect("Could not save your GitHub connection. Please try again.");
+            }
+
+            const connectDest = new URL(fallbackNext);
+            connectDest.searchParams.delete("auth_error");
+            connectDest.searchParams.set("github_connected", "1");
+
+            const headers = new Headers();
+            headers.set("Location", connectDest.toString());
+            headers.set("Cache-Control", "no-store");
+            headers.append("Set-Cookie", buildGoogleStateCookieHeader(request, "", 0));
+            const clearHostState = buildHostOnlyClearCookieHeader(
+              request,
+              GOOGLE_OAUTH_STATE_COOKIE,
+              { httpOnly: true },
+            );
+            if (clearHostState) headers.append("Set-Cookie", clearHostState);
+            return new Response(null, { status: 302, headers });
+          }
+
           let verifiedEmail = "";
           if (emailsRes.ok) {
             const emails = (await emailsRes.json()) as Array<{
@@ -202,9 +255,20 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             );
           }
 
-          // Security (H-05): ONLY accept explicitly verified emails from GitHub /user/emails.
-          // Never fall back to unverified `profile.email` which can be arbitrarily set on GitHub profiles.
+          // Returning GitHub App (Iv...) users who already linked their GitHub ID to a SparrowX account
+          if (!verifiedEmail && profile.id) {
+            const { findLinkedGithubUserEmail } = await import("@/lib/server/deploy-store.server");
+            verifiedEmail = (await findLinkedGithubUserEmail(String(profile.id)).catch(() => null)) || "";
+          }
+
+          // Security (H-05): ONLY accept explicitly verified emails from GitHub /user/emails
+          // or an already-linked SparrowX account ID. Never fall back to unverified `profile.email`.
           if (!verifiedEmail) {
+            if (emailsRes.status === 403 || emailsRes.status === 404) {
+              return failRedirect(
+                `GitHub App cannot read your verified email (HTTP ${emailsRes.status}). Enable Account permission 'Email addresses: Read-only' in your GitHub App settings, or sign in with Google/Email first and connect GitHub from Deploy.`,
+              );
+            }
             return failRedirect("Your GitHub account must have a verified email address.");
           }
 
@@ -224,12 +288,12 @@ export const Route = createFileRoute("/api/auth/github/callback")({
                 providerAccountId: String(profile.id || verifiedEmail),
                 ...(profile.login ? { username: profile.login } : {}),
                 accessToken: tokenData.access_token!,
-                scope:
-                  tokenData.scope ||
-                  (clientId.startsWith("Iv") ? "github_app" : "read:user user:email repo"),
+                scope: resolvedScope,
               }),
             )
-            .catch(() => {});
+            .catch((err) => {
+              console.error("[SparrowX GitHub OAuth] Failed to persist GitHub token:", err);
+            });
 
           // Proactively provision/link Pterodactyl Game Panel user on sign-in
           await import("@/lib/server/portal.server")

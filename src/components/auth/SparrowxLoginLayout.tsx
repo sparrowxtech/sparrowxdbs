@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, CheckCircle2, Globe, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { RowieSticker, type RowiePose } from "@/components/mascot/RowieMascot3D";
 
 function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose {
@@ -24,7 +24,6 @@ function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose 
 }
 import { SparrowxAmbientBackdrop } from "@/components/landing/SparrowxAmbientBackdrop";
 import {
-  DotGridMiniIcon,
   DotMatrixSparrowBackdrop,
   HalftoneHorizonArc,
 } from "@/components/landing/DotMatrixArt";
@@ -135,11 +134,6 @@ export function SparrowxLoginLayout({
                 <span>Back to {profile.shortLabel}</span>
               </a>
             )}
-
-            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
-              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              <span>SparrowX APAC Edge</span>
-            </span>
           </div>
         </div>
       </header>
@@ -155,7 +149,7 @@ export function SparrowxLoginLayout({
             aria-label={`About ${profile.title}`}
             className="lg:col-span-6 space-y-6 text-left"
           >
-            {/* Official Service Logo Tile + Badge */}
+            {/* Official Service Logo Tile */}
             <div className="flex items-center gap-4">
               <div className="relative size-14 sm:size-16 rounded-2xl border border-white/[0.14] bg-[#0B0E16]/90 p-2.5 grid place-items-center shadow-[0_12px_36px_rgba(0,0,0,0.65)] shrink-0">
                 <img
@@ -165,17 +159,6 @@ export function SparrowxLoginLayout({
                   height={48}
                   className="size-10 sm:size-11 object-contain drop-shadow-[0_4px_14px_rgba(255,255,255,0.22)]"
                 />
-              </div>
-
-              <div className="space-y-1.5 min-w-0">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-[0.14em] text-amber-200/95">
-                  <DotGridMiniIcon tone="amber" className="size-2.5" />
-                  <span>{profile.badge}</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-400">
-                  <Globe className="size-3.5 text-[#93B4FF] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{profile.domain}</span>
-                </div>
               </div>
             </div>
 
@@ -215,18 +198,6 @@ export function SparrowxLoginLayout({
             </div>
 
             {leftFooterNote}
-
-            {/* Unified SSO Trust Strip */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[11px] font-mono text-zinc-400">
-              <span className="inline-flex items-center gap-1.5 text-zinc-300">
-                <ShieldCheck className="size-3.5 text-emerald-400" aria-hidden="true" />
-                <span>One SparrowX SSO Account</span>
-              </span>
-              <span className="text-zinc-600" aria-hidden="true">
-                ·
-              </span>
-              <span>Valid across *.sparrowx.net</span>
-            </div>
           </section>
 
           {/* RIGHT COLUMN: Sign-In Card with Zero-Space Die-Cut Rowie Corner Sticker */}
@@ -260,7 +231,6 @@ export function SparrowxLoginLayout({
             />
             <span>© {new Date().getFullYear()} SparrowX Technologies</span>
           </div>
-          <span className="font-mono text-zinc-400">HttpOnly SSO · *.sparrowx.net</span>
         </div>
       </footer>
     </div>
