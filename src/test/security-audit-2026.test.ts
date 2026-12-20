@@ -396,4 +396,49 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(nginx).toContain("debug|test|metrics|swagger|openapi|internal");
     expect(nginx).toContain("proxy_read_timeout 60s;");
   });
+
+  it("Permanent Proxmox Token Fix: vault preserves existing operator keys and saved credentials encrypt secret at rest", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const os = await import("node:os");
+    const vaultScript = fs.readFileSync(path.resolve(process.cwd(), "deploy/secrets-vault.sh"), "utf8");
+    expect(vaultScript).toContain('OVERWRITE_EXISTING="false"');
+    expect(vaultScript).toContain("--overwrite|--force-overwrite");
+    expect(vaultScript).toContain("get_existing_kv_value");
+    expect(vaultScript).toContain("preserved ${PRESERVED:-0} existing");
+
+    const {
+      clearSavedProxmoxCredentialsForTests,
+      getProxmoxConfigStatus,
+      saveVerifiedProxmoxCredentials,
+    } = await import("@/lib/server/proxmox.server");
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "spx-pve-creds-"));
+    const prevDir = process.env.SPARROWX_DATA_DIR;
+    process.env.SPARROWX_DATA_DIR = tmpDir;
+    try {
+      clearSavedProxmoxCredentialsForTests();
+      const fakeSecret = "super-secret-pve-token-uuid-99999999";
+      saveVerifiedProxmoxCredentials({
+        apiUrl: "https://10.99.0.2:8006",
+        node: "sg-sin",
+        tokenId: "dashboard@pve!live-token",
+        tokenSecret: fakeSecret,
+        tlsFingerprint: "AA:BB:CC:DD",
+      });
+      const rawFile = fs.readFileSync(path.join(tmpDir, "proxmox-credentials.enc.json"), "utf8");
+      expect(rawFile).not.toContain(fakeSecret);
+      expect(rawFile).toContain("spx_enc_v1:");
+
+      const status = getProxmoxConfigStatus();
+      expect(status.configured).toBe(true);
+      expect(status.node).toBe("spa");
+      expect(status.tlsPinned).toBe(true);
+      expect(status.url).toBe("https://10.99.0.2:8006");
+    } finally {
+      clearSavedProxmoxCredentialsForTests();
+      if (prevDir === undefined) delete process.env.SPARROWX_DATA_DIR;
+      else process.env.SPARROWX_DATA_DIR = prevDir;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -362,6 +362,25 @@ decrypt_vault_to_payload() {
   return 0
 }
 
+# Read existing value for KEY from target env file (returns empty if missing)
+get_existing_kv_value() {
+  local target_file="$1"
+  local key="$2"
+  [ -f "${target_file}" ] || return 0
+  SPX_K="${key}" awk '
+    BEGIN {
+      prefix = ENVIRON["SPX_K"] "=";
+      plen = length(prefix);
+    }
+    substr($0, 1, plen) == prefix {
+      val = substr($0, plen + 1);
+      sub(/\r$/, "", val);
+      print val;
+      exit;
+    }
+  ' "${target_file}"
+}
+
 apply_payload_to_target() {
   local payload_file="$1"
   local target_env="$2"
@@ -370,11 +389,18 @@ apply_payload_to_target() {
   local before_sha="" after_sha=""
   [ -f "${target_env}" ] && before_sha="$(sha256_file "${target_env}")"
 
-  local applied=0 line key val
+  local applied=0 preserved=0 line key val existing_val
   while IFS= read -r line || [ -n "${line}" ]; do
     [ -n "${line}" ] || continue
     key="${line%%=*}"
     val="${line#*=}"
+    if [ "${OVERWRITE_EXISTING:-false}" != "true" ] && [ -f "${target_env}" ]; then
+      existing_val="$(get_existing_kv_value "${target_env}" "${key}")"
+      if ! is_placeholder_value "${existing_val}"; then
+        preserved=$((preserved + 1))
+        continue
+      fi
+    fi
     upsert_kv_safe "${target_env}" "${key}" "${val}"
     if [ "${sync_cf}" = "true" ] && [ "${key}" = "CF_DNS_API_TOKEN" ]; then
       upsert_kv_safe "${HOST_CF_ENV}" "CF_DNS_API_TOKEN" "${val}"
@@ -384,9 +410,9 @@ apply_payload_to_target() {
 
   [ -f "${target_env}" ] && after_sha="$(sha256_file "${target_env}")"
   if [ "${before_sha}" != "${after_sha}" ]; then
-    printf 'CHANGED|%s\n' "${applied}"
+    printf 'CHANGED|%s|%s\n' "${applied}" "${preserved}"
   else
-    printf 'UNCHANGED|%s\n' "${applied}"
+    printf 'UNCHANGED|%s|%s\n' "${applied}" "${preserved}"
   fi
 }
 
@@ -402,9 +428,10 @@ Commands:
       Encrypt API keys from .env.local and/or /etc/sparrowx/app.env + cf.env
       into deploy/secrets.vault.enc (safe to commit to GitHub).
 
-  decrypt [--vault FILE] [--target FILE] [--no-prompt] [--no-save-key] [--pass PASS]
-      Decrypt deploy/secrets.vault.enc and merge all keys into /etc/sparrowx/app.env
-      (plus CF_DNS_API_TOKEN into /etc/sparrowx/cf.env). Caches passphrase on VPS
+  decrypt [--vault FILE] [--target FILE] [--overwrite] [--no-prompt] [--no-save-key] [--pass PASS]
+      Decrypt deploy/secrets.vault.enc and merge missing keys into /etc/sparrowx/app.env
+      (plus CF_DNS_API_TOKEN into /etc/sparrowx/cf.env). Preserves existing non-empty
+      operator-managed values unless --overwrite is passed. Caches passphrase on VPS
       at /etc/sparrowx/vault.key (chmod 600) so future updates are 100% unattended.
 
   set KEY=VALUE [--vault FILE] [--pass PASS]
@@ -431,6 +458,7 @@ CLI_PASS=""
 NO_PROMPT="false"
 NO_SAVE_KEY="false"
 ALLOW_HOST_KEYS="false"
+OVERWRITE_EXISTING="false"
 FROM_FILES=()
 SET_PAIRS=()
 
@@ -448,6 +476,7 @@ while [ "$#" -gt 0 ]; do
     --pass=*|--vault-pass=*) CLI_PASS="${1#*=}" ;;
     --no-prompt) NO_PROMPT="true" ;;
     --no-save-key) NO_SAVE_KEY="true" ;;
+    --overwrite|--force-overwrite) OVERWRITE_EXISTING="true" ;;
     --include-host-keys) ALLOW_HOST_KEYS="true" ;;
     --help|-h) usage; exit 0 ;;
     *)
@@ -500,9 +529,8 @@ case "${CMD}" in
     fi
     persist_host_key_if_writable "${PASS}"
     RES="$(apply_payload_to_target "${PAYLOAD}" "${TARGET_ENV}" "true")"
-    STATE="${RES%%|*}"
-    COUNT="${RES#*|}"
-    log_v_ok "Unlocked ${COUNT} secret(s) -> ${TARGET_ENV} (${STATE}; chmod 600)."
+    IFS='|' read -r STATE COUNT PRESERVED <<< "${RES}"
+    log_v_ok "Unlocked ${COUNT} secret(s), preserved ${PRESERVED:-0} existing -> ${TARGET_ENV} (${STATE}; chmod 600)."
     ;;
 
   export-local)

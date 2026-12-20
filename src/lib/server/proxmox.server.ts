@@ -232,11 +232,142 @@ export function isInfraOrderProvisioned(orderId: string): boolean {
   return Boolean(clean && redeemedOrderIds.has(clean));
 }
 
+function getSavedProxmoxCredentialsPath(): string {
+  const dir = process.env.SPARROWX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
+  return path.join(dir, "proxmox-credentials.enc.json");
+}
+
+interface SavedProxmoxCredentials {
+  apiUrl: string;
+  node: string;
+  tokenId: string;
+  tokenSecret: string;
+  tlsFingerprint: string;
+  updatedAt: string;
+}
+
+let savedProxmoxCredsCache: SavedProxmoxCredentials | null | undefined = undefined;
+
+export function loadSavedProxmoxCredentials(): SavedProxmoxCredentials | null {
+  if (savedProxmoxCredsCache !== undefined) return savedProxmoxCredsCache;
+  const credsPath = getSavedProxmoxCredentialsPath();
+  if (!fs.existsSync(credsPath)) {
+    savedProxmoxCredsCache = null;
+    return null;
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(credsPath, "utf8")) as Partial<{
+      apiUrl: string;
+      node: string;
+      tokenId: string;
+      tokenSecretEnc: string;
+      tlsFingerprint: string;
+      updatedAt: string;
+    }>;
+    const tokenSecret = raw.tokenSecretEnc ? decryptDiskSecret(raw.tokenSecretEnc) : "";
+    if (!raw.apiUrl || !raw.tokenId || !tokenSecret) {
+      savedProxmoxCredsCache = null;
+      return null;
+    }
+    savedProxmoxCredsCache = {
+      apiUrl: raw.apiUrl.trim().replace(/\/+$/, ""),
+      node: resolveRealProxmoxNode(raw.node, "spa"),
+      tokenId: raw.tokenId.trim(),
+      tokenSecret: tokenSecret.trim(),
+      tlsFingerprint: (raw.tlsFingerprint || "").trim(),
+      updatedAt: raw.updatedAt || new Date().toISOString(),
+    };
+    return savedProxmoxCredsCache;
+  } catch {
+    savedProxmoxCredsCache = null;
+    return null;
+  }
+}
+
+export function saveVerifiedProxmoxCredentials(input: {
+  apiUrl: string;
+  node: string;
+  tokenId: string;
+  tokenSecret: string;
+  tlsFingerprint?: string;
+}): { apiUrl: string; node: string; tokenIdMasked: string; tlsPinned: boolean } {
+  const apiUrl = input.apiUrl.trim().replace(/\/+$/, "");
+  const node = resolveRealProxmoxNode(input.node, "spa");
+  const tokenId = input.tokenId.trim();
+  const tokenSecret = input.tokenSecret.trim();
+  const tlsFingerprint = (input.tlsFingerprint || "").trim();
+  const credsPath = getSavedProxmoxCredentialsPath();
+  fs.mkdirSync(path.dirname(credsPath), { recursive: true, mode: 0o700 });
+  const updatedAt = new Date().toISOString();
+  const payload = {
+    apiUrl,
+    node,
+    tokenId,
+    tokenSecretEnc: encryptDiskSecret(tokenSecret),
+    tlsFingerprint,
+    updatedAt,
+  };
+  const tmpPath = `${credsPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(tmpPath, credsPath);
+  savedProxmoxCredsCache = { apiUrl, node, tokenId, tokenSecret, tlsFingerprint, updatedAt };
+  return {
+    apiUrl,
+    node,
+    tokenIdMasked: `${tokenId.slice(0, 6)}***${tokenId.slice(-4)}`,
+    tlsPinned: Boolean(tlsFingerprint),
+  };
+}
+
+export function clearSavedProxmoxCredentialsForTests(): void {
+  savedProxmoxCredsCache = undefined;
+  try {
+    fs.rmSync(getSavedProxmoxCredentialsPath(), { force: true });
+  } catch {
+    // ignore cleanup error
+  }
+}
+
+function resolveActiveProxmoxCredentials(): {
+  url: string;
+  node: string;
+  tokenId: string;
+  tokenSecret: string;
+  tlsFingerprint: string;
+  source: "saved" | "env" | "none";
+} {
+  const saved = loadSavedProxmoxCredentials();
+  if (saved && saved.apiUrl && saved.tokenId && saved.tokenSecret) {
+    return {
+      url: saved.apiUrl,
+      node: resolveRealProxmoxNode(saved.node, "spa"),
+      tokenId: saved.tokenId,
+      tokenSecret: saved.tokenSecret,
+      tlsFingerprint: saved.tlsFingerprint,
+      source: "saved",
+    };
+  }
+  const url = (process.env.PROXMOX_API_URL || process.env.PVE_URL || "").trim().replace(/\/+$/, "");
+  const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID || "").trim();
+  const tokenSecret = (process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET || "").trim();
+  const node = resolveRealProxmoxNode(process.env.PROXMOX_NODE || process.env.PVE_NODE || "spa", "spa");
+  const tlsFingerprint = (process.env.PROXMOX_TLS_FINGERPRINT || process.env.PVE_TLS_FINGERPRINT || "").trim();
+  return {
+    url,
+    node,
+    tokenId,
+    tokenSecret,
+    tlsFingerprint,
+    source: url && tokenId && tokenSecret ? "env" : "none",
+  };
+}
+
 export function clearInfraServerStoreForTests(): void {
   serverStore.clear();
   redeemedOrderIds.clear();
   provisioningInFlight.clear();
   serverStoreLoadedFromDisk = true;
+  savedProxmoxCredsCache = undefined;
 }
 
 function normalizeFingerprint(fp: string): string {
@@ -307,22 +438,18 @@ export function resolveRealProxmoxNode(candidateNode?: string, fallbackNode?: st
 }
 
 export function getProxmoxConfigStatus(): ProxmoxConfigStatus {
-  const url = (process.env.PROXMOX_API_URL || process.env.PVE_URL || "").trim().replace(/\/+$/, "");
-  const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID || "").trim();
-  const tokenSecret = (process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET || "").trim();
-  const node = (process.env.PROXMOX_NODE || process.env.PVE_NODE || "pve").trim();
-  const tlsFingerprint = (process.env.PROXMOX_TLS_FINGERPRINT || process.env.PVE_TLS_FINGERPRINT || "").trim();
-  const configured = Boolean(url && tokenId && tokenSecret);
+  const active = resolveActiveProxmoxCredentials();
+  const configured = Boolean(active.url && active.tokenId && active.tokenSecret);
 
   return {
     configured,
     mode: configured ? "live" : "unconfigured",
-    url: url || "",
-    node,
-    tokenIdMasked: tokenId
-      ? `${tokenId.slice(0, 6)}***${tokenId.slice(-4)}`
+    url: active.url || "",
+    node: active.node,
+    tokenIdMasked: active.tokenId
+      ? `${active.tokenId.slice(0, 6)}***${active.tokenId.slice(-4)}`
       : "Not configured",
-    tlsPinned: Boolean(tlsFingerprint),
+    tlsPinned: Boolean(active.tlsFingerprint),
   };
 }
 
@@ -530,23 +657,19 @@ async function callProxmoxApi(
   apiPath: string,
   body?: Record<string, string | number>,
 ): Promise<{ ok: boolean; data?: unknown; error?: string }> {
-  const cfg = getProxmoxConfigStatus();
-  if (!cfg.configured) {
+  const active = resolveActiveProxmoxCredentials();
+  if (!active.url || !active.tokenId || !active.tokenSecret) {
     return { ok: false, error: "Proxmox API credentials not configured in server environment" };
   }
 
-  const tokenId = (process.env.PROXMOX_TOKEN_ID || process.env.PVE_TOKEN_ID)!.trim();
-  const tokenSecret = (process.env.PROXMOX_TOKEN_SECRET || process.env.PVE_TOKEN_SECRET)!.trim();
-  const pinnedFingerprint = (
-    process.env.PROXMOX_TLS_FINGERPRINT ||
-    process.env.PVE_TLS_FINGERPRINT ||
-    ""
-  ).trim();
+  const tokenId = active.tokenId;
+  const tokenSecret = active.tokenSecret;
+  const pinnedFingerprint = active.tlsFingerprint;
   const allowInsecureTls =
     process.env.PROXMOX_TLS_INSECURE === "true" ||
     process.env.PVE_TLS_INSECURE === "true" ||
     process.env.PROXMOX_VERIFY_TLS === "false";
-  const target = `${cfg.url}/api2/json${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+  const target = `${active.url}/api2/json${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
   const headers: Record<string, string> = {
     Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`,
     Accept: "application/json",

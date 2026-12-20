@@ -643,6 +643,8 @@ if [ "${NON_INTERACTIVE}" != "true" ] && [ -t 0 ]; then
 
     for envf in "${INSTALL_DIR}/.env" "/etc/sparrowx/app.env"; do
       if [ -f "${envf}" ]; then
+        # Strip stale legacy PVE_* aliases so mismatched tokens cannot shadow PROXMOX_* values
+        sed -i '/^PVE_TOKEN_ID=/d; /^PVE_TOKEN_SECRET=/d; /^PVE_URL=/d' "${envf}" 2>/dev/null || true
         upsert_env_key "${envf}" "PROXMOX_API_URL" "${FINAL_API_URL}"
         upsert_env_key "${envf}" "PROXMOX_NODE" "${FINAL_NODE}"
         [ -n "${PARSED_TOKEN_ID}" ] && upsert_env_key "${envf}" "PROXMOX_TOKEN_ID" "${PARSED_TOKEN_ID}"

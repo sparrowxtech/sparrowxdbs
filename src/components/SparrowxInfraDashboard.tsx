@@ -180,7 +180,7 @@ export function SparrowxInfraDashboard() {
     window.setTimeout(() => setToastMsg(null), 4500);
   };
 
-  const verifyProxmoxSetup = async () => {
+  const verifyProxmoxSetup = async (save = false) => {
     setPveVerifyBusy(true);
     setPveVerifyResult(null);
     try {
@@ -188,10 +188,17 @@ export function SparrowxInfraDashboard() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pveVerifyFields),
+        body: JSON.stringify({ ...pveVerifyFields, save }),
       });
-      const result = (await res.json()) as { ok?: boolean; error?: string };
-      setPveVerifyResult({ ok: Boolean(result.ok), ...(result.error ? { error: result.error } : {}) });
+      const result = (await res.json()) as { ok?: boolean; saved?: boolean; error?: string };
+      setPveVerifyResult({
+        ok: Boolean(result.ok),
+        ...(result.error ? { error: result.error } : {}),
+      });
+      if (result.ok && save && result.saved) {
+        notify("ok", "Proxmox credentials verified and saved encrypted. Refreshing live telemetry…");
+        await fetchServers();
+      }
     } catch {
       setPveVerifyResult({ ok: false, error: "Could not reach the verification endpoint." });
     } finally {
@@ -2248,7 +2255,7 @@ export function SparrowxInfraDashboard() {
                   <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-4 space-y-3">
                     <div>
                       <h3 className="text-sm font-semibold text-white">Step 1 · Verify Proxmox credentials</h3>
-                      <p className="text-xs text-zinc-400 mt-1">Credentials are checked against the selected online node and its VM list. They are sent only for this request and are never saved by this page. Fix HTTP 401 by issuing a fresh Proxmox token, then verify it here before adding it to the server environment.</p>
+                      <p className="text-xs text-zinc-400 mt-1">Credentials are verified live against the selected online node and VM list. Click <strong>Verify &amp; Save Live Connection</strong> to persist them encrypted at rest (survives all future <code>update.sh</code> runs without overwriting).</p>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                       <input aria-label="Proxmox API URL" value={pveVerifyFields.apiUrl} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, apiUrl: e.target.value })); setPveVerifyResult(null); }} placeholder="https://your-proxmox-host:8006" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
@@ -2258,12 +2265,15 @@ export function SparrowxInfraDashboard() {
                       <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="SHA-256 TLS fingerprint (required for self-signed Proxmox certificates)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" onClick={() => void verifyProxmoxSetup()} disabled={pveVerifyBusy} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50">
+                      <button type="button" onClick={() => void verifyProxmoxSetup(false)} disabled={pveVerifyBusy} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50 cursor-pointer">
                         {pveVerifyBusy ? "Testing token…" : "Test token & node"}
+                      </button>
+                      <button type="button" onClick={() => void verifyProxmoxSetup(true)} disabled={pveVerifyBusy} className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-3.5 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-50 cursor-pointer">
+                        {pveVerifyBusy ? "Saving…" : "Verify & Save Live Connection"}
                       </button>
                       {pveVerifyResult && (
                         <span role="status" className={`text-xs flex-1 basis-full break-words ${pveVerifyResult.ok ? "text-emerald-300" : "text-rose-300"}`}>
-                          {pveVerifyResult.ok ? "Verified: node is online and VM list access works. Continue to Step 2." : pveVerifyResult.error}
+                          {pveVerifyResult.ok ? "Verified: node is online and VM list access works." : pveVerifyResult.error}
                         </span>
                       )}
                     </div>

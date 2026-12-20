@@ -6,12 +6,13 @@ export const Route = createFileRoute("/api/infra/proxmox/verify")({
       POST: async ({ request }) => {
         const headers = { "Cache-Control": "no-store" };
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
           const { hasValidAdminKey, checkDbRateLimit, extractClientIp } =
             await import("@/lib/server/db-auth.server");
           const isAdminKey = hasValidAdminKey(request);
           const claims = await readMasterSsoFromRequest(request);
-          if (!isAdminKey && claims?.role !== "admin") {
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
+          if (!isAdmin) {
             return Response.json(
               { ok: false, error: "Admin authorization required." },
               { status: 403, headers },
@@ -42,16 +43,30 @@ export const Route = createFileRoute("/api/infra/proxmox/verify")({
             );
           }
 
-          const { verifyProxmoxCredentials } = await import("@/lib/server/proxmox.server");
+          const { saveVerifiedProxmoxCredentials, verifyProxmoxCredentials } = await import(
+            "@/lib/server/proxmox.server"
+          );
+          const tlsFingerprint =
+            typeof body.tlsFingerprint === "string" && body.tlsFingerprint.length <= 256
+              ? body.tlsFingerprint
+              : undefined;
           const result = await verifyProxmoxCredentials({
             apiUrl: body.apiUrl as string,
             node: body.node as string,
             tokenId: body.tokenId as string,
             tokenSecret: body.tokenSecret as string,
-            ...(typeof body.tlsFingerprint === "string" && body.tlsFingerprint.length <= 256
-              ? { tlsFingerprint: body.tlsFingerprint }
-              : {}),
+            ...(tlsFingerprint ? { tlsFingerprint } : {}),
           });
+          if (result.ok && body.save === true) {
+            const saved = saveVerifiedProxmoxCredentials({
+              apiUrl: body.apiUrl as string,
+              node: body.node as string,
+              tokenId: body.tokenId as string,
+              tokenSecret: body.tokenSecret as string,
+              ...(tlsFingerprint ? { tlsFingerprint } : {}),
+            });
+            return Response.json({ ...result, saved: true, savedSummary: saved }, { status: 200, headers });
+          }
           return Response.json(result, { status: result.ok ? 200 : 422, headers });
         } catch {
           return Response.json(
