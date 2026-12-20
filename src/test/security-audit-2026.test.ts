@@ -608,6 +608,12 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     const worker = fs.readFileSync(path.resolve(process.cwd(), "worker/deploy-worker.ts"), "utf8");
     expect(worker).toContain("--legacy-peer-deps");
     expect(worker).toContain("npx --yes serve");
+    expect(worker).toContain("HOST=0.0.0.0");
+    expect(worker).toContain("HOSTNAME=0.0.0.0");
+    expect(worker).toContain("const candidatePorts = Array.from(new Set([port, 80, 4173, 5173, 8080, 8000]))");
+    expect(worker).toContain('["logs", "--tail", "30", containerName]');
+    expect(worker).toContain("isViteSpa && !hasStartScript");
+    expect(worker).toContain("serve -s dist -l tcp://0.0.0.0:${safePort}");
 
     expect(proxyMgr).not.toContain('domains.filter((d) => !d.endsWith(`.deploy.${hostDomain}`))');
     expect(proxyMgr).toContain("writeNginxAppConfig");

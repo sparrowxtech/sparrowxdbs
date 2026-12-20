@@ -140,8 +140,9 @@ async function waitForContainerHealth(
   healthcheckPath: string,
   maxWaitSec = 60,
   onProgress?: (attempt: number, elapsedSec: number, statusDetail: string) => Promise<void> | void,
-): Promise<boolean> {
+): Promise<{ healthy: boolean; detectedPort: number; containerStopped?: boolean }> {
   const safePath = healthcheckPath.startsWith("/") ? healthcheckPath : `/${healthcheckPath}`;
+  const candidatePorts = Array.from(new Set([port, 80, 4173, 5173, 8080, 8000]));
   const startMs = Date.now();
   const deadline = startMs + maxWaitSec * 1000;
   let attempt = 0;
@@ -156,7 +157,7 @@ async function waitForContainerHealth(
       );
       if (state.trim() !== "true") {
         await onProgress?.(attempt, elapsedSec, "container stopped unexpectedly");
-        return false;
+        return { healthy: false, detectedPort: port, containerStopped: true };
       }
 
       const { stdout: ipOut } = await execFileAsync(
@@ -171,19 +172,31 @@ async function waitForContainerHealth(
       );
       const ip = ipOut.trim();
       if (ip) {
-        const res = await fetch(`http://${ip}:${port}${safePath}`, {
-          method: "GET",
-          signal: AbortSignal.timeout(3000),
-        }).catch(() => null);
-        if (res && res.status < 500) {
-          await onProgress?.(attempt, elapsedSec, `HTTP ${res.status} OK`);
-          return true;
+        let lastStatus: number | null = null;
+        for (const candidatePort of candidatePorts) {
+          const res = await fetch(`http://${ip}:${candidatePort}${safePath}`, {
+            method: "GET",
+            signal: AbortSignal.timeout(candidatePort === port ? 2500 : 800),
+          }).catch(() => null);
+          if (res && res.status < 500) {
+            await onProgress?.(
+              attempt,
+              elapsedSec,
+              candidatePort === port
+                ? `HTTP ${res.status} OK`
+                : `HTTP ${res.status} OK (auto-detected :${candidatePort})`,
+            );
+            return { healthy: true, detectedPort: candidatePort };
+          }
+          if (candidatePort === port && res) {
+            lastStatus = res.status;
+          }
         }
         if (attempt === 1 || attempt % 3 === 0) {
           await onProgress?.(
             attempt,
             elapsedSec,
-            res ? `HTTP ${res.status}, retrying` : "app still starting",
+            lastStatus !== null ? `HTTP ${lastStatus}, retrying` : "app still starting",
           );
         }
       } else if (attempt === 1 || attempt % 3 === 0) {
@@ -196,7 +209,7 @@ async function waitForContainerHealth(
     }
     await new Promise((r) => setTimeout(r, attempt <= 10 ? 1000 : 2000));
   }
-  return false;
+  return { healthy: false, detectedPort: port };
 }
 
 async function startBlueGreenContainer(params: {
@@ -221,6 +234,8 @@ async function startBlueGreenContainer(params: {
   const envFile = path.join(os.tmpdir(), `spx-env-${deploymentId}.env`);
   const envLines = [
     `PORT=${project.port}`,
+    `HOST=0.0.0.0`,
+    `HOSTNAME=0.0.0.0`,
     `NODE_ENV=production`,
     ...envEntries.map((e) => `${e.key}=${e.value.replace(/\r?\n/g, "")}`),
   ];
@@ -278,7 +293,7 @@ async function startBlueGreenContainer(params: {
     secrets,
   );
 
-  const healthy = await waitForContainerHealth(
+  const health = await waitForContainerHealth(
     containerName,
     project.port,
     project.healthcheckPath,
@@ -288,24 +303,52 @@ async function startBlueGreenContainer(params: {
         project.id,
         deploymentId,
         "healthcheck",
-        detail.endsWith("OK") ? "success" : "info",
+        detail.includes("OK") ? "success" : "info",
         `Attempt #${attempt} — waiting for HTTP <500 on :${project.port} (${elapsedSec}s elapsed · ${detail})...`,
         secrets,
       ),
   );
-  if (!healthy) {
+  if (!health.healthy) {
+    // Stream the container's runtime logs into the Live Logs terminal before removing it
+    try {
+      const { stdout: logOut, stderr: logErr } = await execFileAsync(
+        "docker",
+        ["logs", "--tail", "30", containerName],
+        { timeout: 6000 },
+      );
+      const combined = `${logOut || ""}\n${logErr || ""}`
+        .split(/\r?\n/)
+        .map((l) => l.trimEnd())
+        .filter(Boolean);
+      if (combined.length > 0) {
+        await appendLog(
+          project.id,
+          deploymentId,
+          "runtime",
+          "warn",
+          `--- Last ${combined.length} container runtime log line(s) ---`,
+          secrets,
+        );
+        for (const line of combined) {
+          await appendLog(project.id, deploymentId, "runtime", "error", line, secrets);
+        }
+      }
+    } catch {
+      // ignore if logs unavailable
+    }
     await execFileAsync("docker", ["rm", "-f", containerName], { timeout: 10_000 }).catch(() => {});
     throw new Error(
       `Healthcheck failed on ${project.healthcheckPath}:${project.port}. Previous deployment remains active.`,
     );
   }
 
+  const upstreamPort = health.detectedPort;
   await appendLog(
     project.id,
     deploymentId,
     "route",
     "info",
-    `Healthcheck passed — cutting over reverse proxy route for ${domains.join(", ")}...`,
+    `Healthcheck passed on :${upstreamPort} — cutting over reverse proxy route for ${domains.join(", ")}...`,
     secrets,
   );
 
@@ -314,7 +357,7 @@ async function startBlueGreenContainer(params: {
     slug: project.slug,
     domains,
     upstreamHost: containerName,
-    upstreamPort: project.port,
+    upstreamPort,
     onLog: (level, message) => appendLog(project.id, deploymentId, "route", level, message, secrets),
   });
 
@@ -708,17 +751,58 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
             project.framework === "python" ||
             fs.existsSync(path.join(buildDir, "requirements.txt"));
           const isStatic = project.framework === "static";
+          let pkgMeta: {
+            scripts?: Record<string, string>;
+            dependencies?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+          } = {};
+          const pkgJsonPath = path.join(buildDir, "package.json");
+          if (!isPython && !isStatic && fs.existsSync(pkgJsonPath)) {
+            try {
+              pkgMeta = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")) as typeof pkgMeta;
+            } catch {
+              pkgMeta = {};
+            }
+          }
+          const hasStartScript = Boolean(pkgMeta.scripts?.start);
+          const hasBuildScript = Boolean(pkgMeta.scripts?.build);
+          const allDeps = { ...(pkgMeta.dependencies ?? {}), ...(pkgMeta.devDependencies ?? {}) };
+          const isNext = Boolean(allDeps.next);
+          const isTanstack = Boolean(allDeps["@tanstack/react-start"]);
+          const isViteSpa = Boolean(allDeps.vite) && !isNext && !isTanstack;
+
+          const effectiveBuildCmd =
+            rawBuild || (hasBuildScript && (isViteSpa || isNext || isTanstack) ? "npm run build" : "");
+
+          let needsServeGlobal = false;
+          let nodeCmdArr: string[];
+          if (rawStart && !(rawStart === "npm run start" && !hasStartScript)) {
+            nodeCmdArr = ["sh", "-c", rawStart];
+            if (rawStart.includes("serve")) needsServeGlobal = true;
+          } else if (isViteSpa && !hasStartScript) {
+            needsServeGlobal = true;
+            nodeCmdArr = [
+              "sh",
+              "-c",
+              `if [ -d dist ]; then serve -s dist -l tcp://0.0.0.0:${safePort}; else serve -s build -l tcp://0.0.0.0:${safePort}; fi`,
+            ];
+          } else if (isNext && hasStartScript) {
+            nodeCmdArr = ["sh", "-c", `npx next start -H 0.0.0.0 -p ${safePort}`];
+          } else if (isTanstack && !hasStartScript) {
+            nodeCmdArr = ["node", ".output/server/index.mjs"];
+          } else {
+            nodeCmdArr = ["npm", "run", "start"];
+          }
+
           const pythonCmd = rawStart
             ? JSON.stringify(["sh", "-c", rawStart])
             : JSON.stringify(["uvicorn", "main:app", "--host", "0.0.0.0", "--port", String(safePort)]);
-          const nodeCmd = rawStart
-            ? JSON.stringify(["sh", "-c", rawStart])
-            : JSON.stringify(["npm", "run", "start"]);
+          const nodeCmd = JSON.stringify(nodeCmdArr);
           const dockerfileBody = isStatic
             ? `FROM nginx:1.27-alpine\nCOPY . /usr/share/nginx/html\nEXPOSE ${safePort}\n`
             : isPython
               ? `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi\nEXPOSE ${safePort}\nCMD ${pythonCmd}\n`
-              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund --legacy-peer-deps || npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; else npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; fi\nCOPY . .\n${rawBuild ? `RUN ${rawBuild}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
+              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund --legacy-peer-deps || npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; else npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; fi\n${needsServeGlobal ? "RUN npm install -g serve --no-audit --no-fund\n" : ""}COPY . .\n${effectiveBuildCmd ? `RUN ${effectiveBuildCmd}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
           fs.writeFileSync(autoDockerfile, dockerfileBody, "utf8");
           await runStreamingCommand(
             "docker",
