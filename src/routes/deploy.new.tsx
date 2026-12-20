@@ -542,6 +542,22 @@ function NewDeployProjectPage() {
               )}
             </div>
 
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="space-y-0.5">
+                <div className="font-semibold text-emerald-300">
+                  Smart Auto-Detect &amp; Auto-Fix Active
+                </div>
+                <p className="text-[11px] text-zinc-300">
+                  SparrowX automatically detects your framework, package manager (npm/bun/pnpm/yarn),
+                  output folder, and port — and auto-fixes common lint, TypeScript, memory, and build
+                  issues. Leave build &amp; start commands blank and click Deploy.
+                </p>
+              </div>
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] spx-mono text-emerald-200 shrink-0">
+                WAF + Auto-SSL Included
+              </span>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 block">Project Name</label>

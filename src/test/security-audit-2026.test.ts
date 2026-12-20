@@ -606,17 +606,117 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(dockerfile).toContain("ca-certificates curl certbot");
 
     const worker = fs.readFileSync(path.resolve(process.cwd(), "worker/deploy-worker.ts"), "utf8");
-    expect(worker).toContain("--legacy-peer-deps");
-    expect(worker).toContain("npx --yes serve");
+    expect(worker).toContain("detectSmartAppPlan");
+    expect(worker).toContain("diagnoseAndPlanBuildAutoFix");
+    expect(worker).toContain("synthesizeSmartDockerfile");
     expect(worker).toContain("HOST=0.0.0.0");
     expect(worker).toContain("HOSTNAME=0.0.0.0");
     expect(worker).toContain("const candidatePorts = Array.from(new Set([port, 80, 4173, 5173, 8080, 8000]))");
     expect(worker).toContain('["logs", "--tail", "30", containerName]');
-    expect(worker).toContain("isViteSpa && !hasStartScript");
-    expect(worker).toContain("serve -s dist -l tcp://0.0.0.0:${safePort}");
+
+    const smartDetect = fs.readFileSync(
+      path.resolve(process.cwd(), "worker/deploy-smart-detect.ts"),
+      "utf8",
+    );
+    expect(smartDetect).toContain("--legacy-peer-deps");
+    expect(smartDetect).toContain("npx --yes serve");
+    expect(smartDetect).toContain("serve -s dist -l tcp://0.0.0.0:");
 
     expect(proxyMgr).not.toContain('domains.filter((d) => !d.endsWith(`.deploy.${hostDomain}`))');
     expect(proxyMgr).toContain("writeNginxAppConfig");
+  });
+
+  it("Smart App Inspector & Self-Healing Auto-Fix: detects Vite/Bun/Next/Python/Static & plans targeted fixes", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const os = await import("node:os");
+    const {
+      detectSmartAppPlan,
+      diagnoseAndPlanBuildAutoFix,
+      synthesizeSmartDockerfile,
+    } = await import("../../worker/deploy-smart-detect");
+
+    const mkTmp = (name: string) => fs.mkdtempSync(path.join(os.tmpdir(), `spx-smart-${name}-`));
+    const dirs: string[] = [];
+    try {
+      // 1. Vite + React SPA (bun) without scripts.start
+      const viteDir = mkTmp("vite");
+      dirs.push(viteDir);
+      fs.writeFileSync(
+        path.join(viteDir, "package.json"),
+        JSON.stringify({ scripts: { build: "tsc && vite build" }, devDependencies: { vite: "^6.0.0" } }),
+      );
+      fs.writeFileSync(path.join(viteDir, "bun.lock"), "");
+      const vitePlan = detectSmartAppPlan(viteDir, { port: 3000 });
+      expect(vitePlan.framework).toBe("vite");
+      expect(vitePlan.packageManager).toBe("bun");
+      expect(vitePlan.needsServeGlobal).toBe(true);
+      expect(vitePlan.buildCommand).toBe("bun run build");
+      const viteDf = synthesizeSmartDockerfile(vitePlan);
+      expect(viteDf).toContain("FROM oven/bun:1-alpine");
+      expect(viteDf).toContain("bun add -g serve");
+
+      // 2. Next.js SSR vs Static Export
+      const nextSsrDir = mkTmp("next-ssr");
+      dirs.push(nextSsrDir);
+      fs.writeFileSync(
+        path.join(nextSsrDir, "package.json"),
+        JSON.stringify({ scripts: { build: "next build", start: "next start" }, dependencies: { next: "15.0.0" } }),
+      );
+      const nextSsrPlan = detectSmartAppPlan(nextSsrDir, { port: 3000 });
+      expect(nextSsrPlan.framework).toBe("nextjs");
+      expect(nextSsrPlan.label).toBe("Next.js (SSR)");
+      expect(nextSsrPlan.startCommandArr.join(" ")).toContain("npx next start -H 0.0.0.0 -p 3000");
+
+      const nextExportDir = mkTmp("next-export");
+      dirs.push(nextExportDir);
+      fs.writeFileSync(
+        path.join(nextExportDir, "package.json"),
+        JSON.stringify({ scripts: { build: "next build" }, dependencies: { next: "15.0.0" } }),
+      );
+      fs.writeFileSync(path.join(nextExportDir, "next.config.mjs"), "export default { output: 'export' };");
+      const nextExportPlan = detectSmartAppPlan(nextExportDir, { port: 3000 });
+      expect(nextExportPlan.label).toBe("Next.js (Static Export)");
+      expect(nextExportPlan.outputDir).toBe("out");
+      expect(nextExportPlan.needsServeGlobal).toBe(true);
+
+      // 3. Python FastAPI
+      const pyDir = mkTmp("python");
+      dirs.push(pyDir);
+      fs.writeFileSync(path.join(pyDir, "requirements.txt"), "fastapi\nuvicorn\n");
+      fs.writeFileSync(path.join(pyDir, "main.py"), "from fastapi import FastAPI\napp = FastAPI()\n");
+      const pyPlan = detectSmartAppPlan(pyDir, { port: 8000 });
+      expect(pyPlan.framework).toBe("python");
+      expect(pyPlan.label).toBe("Python / FastAPI");
+      expect(pyPlan.startCommandArr[0]).toBe("uvicorn");
+
+      // 4. Plain Static HTML
+      const staticDir = mkTmp("static");
+      dirs.push(staticDir);
+      fs.writeFileSync(path.join(staticDir, "index.html"), "<h1>Hello</h1>");
+      const staticPlan = detectSmartAppPlan(staticDir, { port: 3000 });
+      expect(staticPlan.framework).toBe("static");
+      expect(staticPlan.port).toBe(80);
+      expect(synthesizeSmartDockerfile(staticPlan)).toContain("FROM nginx:1.27-alpine");
+
+      // 5. Auto-Fix Diagnosis
+      const oomFix = diagnoseAndPlanBuildAutoFix(["FATAL ERROR: Reached heap limit JavaScript heap out of memory"], vitePlan, { usedUserDockerfile: false });
+      expect(oomFix?.fixes.extraMemory).toBe(true);
+      expect(synthesizeSmartDockerfile(vitePlan, oomFix!.fixes)).toContain('NODE_OPTIONS="--max-old-space-size=1536"');
+
+      const gypFix = diagnoseAndPlanBuildAutoFix(["gyp ERR! find Python python3: not found"], nextSsrPlan, { usedUserDockerfile: false });
+      expect(gypFix?.fixes.nativeBuildTools).toBe(true);
+      expect(synthesizeSmartDockerfile(nextSsrPlan, gypFix!.fixes)).toContain("python3 make g++");
+
+      const tsFix = diagnoseAndPlanBuildAutoFix(["src/App.tsx: error TS2322: Type 'string' is not assignable"], vitePlan, { usedUserDockerfile: false });
+      expect(tsFix?.fixes.relaxLintTs).toBe(true);
+      expect(synthesizeSmartDockerfile(vitePlan, tsFix!.fixes)).toContain("RUN npx vite build");
+
+      const dfFix = diagnoseAndPlanBuildAutoFix(["ERROR: Dockerfile syntax error"], vitePlan, { usedUserDockerfile: true });
+      expect(dfFix?.fixes.fallbackFromUserDockerfile).toBe(true);
+    } finally {
+      for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+    }
   });
 
   it("Pterodactyl 500 Prevention: update.sh preserves working DB password and restores www-data ownership", async () => {

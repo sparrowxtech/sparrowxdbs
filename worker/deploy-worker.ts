@@ -42,6 +42,11 @@ import {
   type StreamedDeployLog,
 } from "../src/lib/server/deploy-queue.server";
 import { removeProjectProxyRoute, upsertProjectProxyRoute } from "./proxy-manager";
+import {
+  detectSmartAppPlan,
+  diagnoseAndPlanBuildAutoFix,
+  synthesizeSmartDockerfile,
+} from "./deploy-smart-detect";
 
 const execFileAsync = promisify(execFile);
 const APPS_NETWORK = process.env.SPARROWX_APPS_NETWORK || "sparrowx_apps";
@@ -671,158 +676,133 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
       const buildDir = realBuildDir;
 
       const imageTag = `sparrowx/${project.id.toLowerCase()}:${payload.deploymentId.toLowerCase()}`;
-      const hasDockerfile = fs.existsSync(path.join(buildDir, "Dockerfile"));
-      const useDockerfile = project.buildMethod === "dockerfile" || hasDockerfile;
+      const plan = detectSmartAppPlan(buildDir, {
+        framework: project.framework,
+        buildCommand: project.buildCommand,
+        startCommand: project.startCommand,
+        port: project.port,
+      });
+      const appBuildDir = plan.appDir;
 
-      if (useDockerfile) {
-        await appendLog(
-          project.id,
-          payload.deploymentId,
-          "build",
-          "info",
-          `Building OCI image ${imageTag} with Docker BuildKit (Dockerfile)...`,
-          secrets,
-        );
-        await runStreamingCommand(
-          "docker",
-          ["build", "--progress=plain", "--build-arg", "BUILDKIT_INLINE_CACHE=1", "-t", imageTag, buildDir],
-          {
-            env: {
-              PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-              DOCKER_BUILDKIT: "1",
-            },
-            timeoutMs: 360_000,
-            onLine: (line, isErr) => {
-              void appendLog(
-                project.id,
-                payload.deploymentId,
-                "build",
-                isErr ? "info" : "info",
-                line,
-                secrets,
-              );
-            },
-          },
-        );
-      } else {
-        await appendLog(
-          project.id,
-          payload.deploymentId,
-          "build",
-          "info",
-          `Building OCI image ${imageTag} with Railpack Zero-Config (BuildKit)...`,
-          secrets,
-        );
-        // Generate Railpack plan or invoke railpack CLI when installed on host
-        const railpackAvailable = await execFileAsync("railpack", ["--version"], { timeout: 3000 })
-          .then(() => true)
-          .catch(() => false);
+      await appendLog(
+        project.id,
+        payload.deploymentId,
+        "build",
+        "info",
+        `Smart Inspector detected: ${plan.label} (${plan.packageManager} · strategy: ${plan.strategySummary} · port ${plan.port}${plan.subDirLabel !== "." ? ` · subdir: ${plan.subDirLabel}` : ""})`,
+        secrets,
+      );
 
-        if (railpackAvailable) {
-          await runStreamingCommand("railpack", ["build", "--name", imageTag, buildDir], {
-            env: {
-              PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-              DOCKER_BUILDKIT: "1",
-            },
-            timeoutMs: 360_000,
-            onLine: (line) => {
-              void appendLog(project.id, payload.deploymentId, "build", "info", line, secrets);
-            },
-          });
-        } else {
-          // Synthesize deterministic zero-config BuildKit Dockerfile for Node/Python/Static
-          // Defense-in-depth (C-05): single-line allowlist (NO \r/\n newline injection!)
-          const SAFE_CMD_RE = /^[a-zA-Z0-9._:/@\-=+ ]*$/;
-          const safePort = Number.isInteger(project.port) && project.port >= 80 && project.port <= 65535 ? project.port : 3000;
-          const rawBuild = (project.buildCommand || "").trim();
-          const rawStart = (project.startCommand || "").trim().replace(/\bnpx\s+serve\b/g, "npx --yes serve");
-          if ((rawBuild && !SAFE_CMD_RE.test(rawBuild)) || (rawStart && !SAFE_CMD_RE.test(rawStart))) {
-            throw new Error("Build or start command failed security validation.");
-          }
-          const autoDockerfile = path.join(buildDir, ".Dockerfile.sparrowx");
-          // Reject/remove any pre-existing committed symlink at .Dockerfile.sparrowx before writing
-          try {
-            const st = fs.lstatSync(autoDockerfile);
-            if (st.isSymbolicLink()) fs.unlinkSync(autoDockerfile);
-          } catch {
-            // File does not exist yet
-          }
-          const isPython =
-            project.framework === "python" ||
-            fs.existsSync(path.join(buildDir, "requirements.txt"));
-          const isStatic = project.framework === "static";
-          let pkgMeta: {
-            scripts?: Record<string, string>;
-            dependencies?: Record<string, string>;
-            devDependencies?: Record<string, string>;
-          } = {};
-          const pkgJsonPath = path.join(buildDir, "package.json");
-          if (!isPython && !isStatic && fs.existsSync(pkgJsonPath)) {
-            try {
-              pkgMeta = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")) as typeof pkgMeta;
-            } catch {
-              pkgMeta = {};
-            }
-          }
-          const hasStartScript = Boolean(pkgMeta.scripts?.start);
-          const hasBuildScript = Boolean(pkgMeta.scripts?.build);
-          const allDeps = { ...(pkgMeta.dependencies ?? {}), ...(pkgMeta.devDependencies ?? {}) };
-          const isNext = Boolean(allDeps.next);
-          const isTanstack = Boolean(allDeps["@tanstack/react-start"]);
-          const isViteSpa = Boolean(allDeps.vite) && !isNext && !isTanstack;
+      const useUserDockerfile = project.buildMethod === "dockerfile" || plan.hasDockerfile;
+      const autoDockerfile = path.join(appBuildDir, ".Dockerfile.sparrowx");
+      const capturedBuildLines: string[] = [];
+      const captureLine = (line: string) => {
+        capturedBuildLines.push(line);
+        if (capturedBuildLines.length > 80) capturedBuildLines.shift();
+      };
 
-          const effectiveBuildCmd =
-            rawBuild || (hasBuildScript && (isViteSpa || isNext || isTanstack) ? "npm run build" : "");
-
-          let needsServeGlobal = false;
-          let nodeCmdArr: string[];
-          if (rawStart && !(rawStart === "npm run start" && !hasStartScript)) {
-            nodeCmdArr = ["sh", "-c", rawStart];
-            if (rawStart.includes("serve")) needsServeGlobal = true;
-          } else if (isViteSpa && !hasStartScript) {
-            needsServeGlobal = true;
-            nodeCmdArr = [
-              "sh",
-              "-c",
-              `if [ -d dist ]; then serve -s dist -l tcp://0.0.0.0:${safePort}; else serve -s build -l tcp://0.0.0.0:${safePort}; fi`,
-            ];
-          } else if (isNext && hasStartScript) {
-            nodeCmdArr = ["sh", "-c", `npx next start -H 0.0.0.0 -p ${safePort}`];
-          } else if (isTanstack && !hasStartScript) {
-            nodeCmdArr = ["node", ".output/server/index.mjs"];
-          } else {
-            nodeCmdArr = ["npm", "run", "start"];
-          }
-
-          const pythonCmd = rawStart
-            ? JSON.stringify(["sh", "-c", rawStart])
-            : JSON.stringify(["uvicorn", "main:app", "--host", "0.0.0.0", "--port", String(safePort)]);
-          const nodeCmd = JSON.stringify(nodeCmdArr);
-          const dockerfileBody = isStatic
-            ? `FROM nginx:1.27-alpine\nCOPY . /usr/share/nginx/html\nEXPOSE ${safePort}\n`
-            : isPython
-              ? `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi\nEXPOSE ${safePort}\nCMD ${pythonCmd}\n`
-              : `FROM node:22-slim\nWORKDIR /app\nCOPY package*.json ./\nRUN if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund --legacy-peer-deps || npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; else npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps; fi\n${needsServeGlobal ? "RUN npm install -g serve --no-audit --no-fund\n" : ""}COPY . .\n${effectiveBuildCmd ? `RUN ${effectiveBuildCmd}\n` : ""}EXPOSE ${safePort}\nCMD ${nodeCmd}\n`;
-          fs.writeFileSync(autoDockerfile, dockerfileBody, "utf8");
-          await runStreamingCommand(
-            "docker",
-            ["build", "--progress=plain", "--build-arg", "BUILDKIT_INLINE_CACHE=1", "-f", autoDockerfile, "-t", imageTag, buildDir],
-            {
-              env: {
-                PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                DOCKER_BUILDKIT: "1",
-              },
-              timeoutMs: 360_000,
-              onLine: (line) => {
-                void appendLog(project.id, payload.deploymentId, "build", "info", line, secrets);
-              },
-            },
-          );
+      const removeAutoDockerfileSymlink = () => {
+        try {
+          const st = fs.lstatSync(autoDockerfile);
+          if (st.isSymbolicLink()) fs.unlinkSync(autoDockerfile);
+        } catch {
+          // File does not exist yet
         }
+      };
+
+      const runBuildCommand = async (args: string[], cmd = "docker") => {
+        await runStreamingCommand(cmd, args, {
+          env: {
+            PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            DOCKER_BUILDKIT: "1",
+          },
+          timeoutMs: 360_000,
+          onLine: (line) => {
+            captureLine(line);
+            void appendLog(project.id, payload.deploymentId, "build", "info", line, secrets);
+          },
+        });
+      };
+
+      let usedUserDockerfile = false;
+      try {
+        if (useUserDockerfile) {
+          usedUserDockerfile = true;
+          await appendLog(
+            project.id,
+            payload.deploymentId,
+            "build",
+            "info",
+            `Building OCI image ${imageTag} with Docker BuildKit (Dockerfile)...`,
+            secrets,
+          );
+          await runBuildCommand([
+            "build",
+            "--progress=plain",
+            "--build-arg",
+            "BUILDKIT_INLINE_CACHE=1",
+            "-t",
+            imageTag,
+            appBuildDir,
+          ]);
+        } else {
+          await appendLog(
+            project.id,
+            payload.deploymentId,
+            "build",
+            "info",
+            `Building OCI image ${imageTag} with SparrowX Smart Zero-Config (BuildKit)...`,
+            secrets,
+          );
+          removeAutoDockerfileSymlink();
+          fs.writeFileSync(autoDockerfile, synthesizeSmartDockerfile(plan), "utf8");
+          await runBuildCommand([
+            "build",
+            "--progress=plain",
+            "--build-arg",
+            "BUILDKIT_INLINE_CACHE=1",
+            "-f",
+            autoDockerfile,
+            "-t",
+            imageTag,
+            appBuildDir,
+          ]);
+        }
+      } catch (firstBuildErr) {
+        const autoFix = diagnoseAndPlanBuildAutoFix(capturedBuildLines, plan, {
+          usedUserDockerfile,
+        });
+        if (!autoFix) {
+          throw firstBuildErr;
+        }
+        await appendLog(
+          project.id,
+          payload.deploymentId,
+          "build",
+          "warn",
+          `Auto-Fix triggered: ${autoFix.reason} — applying fix & rebuilding automatically...`,
+          secrets,
+        );
+        removeAutoDockerfileSymlink();
+        fs.writeFileSync(autoDockerfile, synthesizeSmartDockerfile(plan, autoFix.fixes), "utf8");
+        capturedBuildLines.length = 0;
+        await runBuildCommand([
+          "build",
+          "--progress=plain",
+          "--build-arg",
+          "BUILDKIT_INLINE_CACHE=1",
+          "-f",
+          autoDockerfile,
+          "-t",
+          imageTag,
+          appBuildDir,
+        ]);
       }
 
+      const projectForRun =
+        plan.port !== project.port ? { ...project, port: plan.port } : project;
       const { containerName } = await startBlueGreenContainer({
-        project,
+        project: projectForRun,
         deploymentId: payload.deploymentId,
         imageTag,
         domains: activeDomains,
@@ -849,6 +829,8 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         .update(deployProjects)
         .set({
           status: "Ready",
+          framework: plan.framework,
+          port: plan.port,
           commitSha: commitSha || null,
           commitMessage: commitMessage || `Deployed ${project.branch}`,
           activeDeploymentId: payload.deploymentId,
@@ -863,7 +845,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         payload.deploymentId,
         "route",
         "success",
-        `Deployment live at https://${defaultProjectDomain} in ${(durationMs / 1000).toFixed(1)}s.${activeDomains.length > 1 ? ` Custom domains: ${activeDomains.slice(1).join(", ")}` : ""}`,
+        `Ready! Your live HTTPS website is live at https://${defaultProjectDomain} in ${(durationMs / 1000).toFixed(1)}s (WAF + Auto-SSL + Visitor Analytics active).${activeDomains.length > 1 ? ` Custom domains: ${activeDomains.slice(1).join(", ")}` : ""}`,
         secrets,
       );
     } finally {

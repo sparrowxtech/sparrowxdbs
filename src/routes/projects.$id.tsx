@@ -1407,6 +1407,57 @@ function ProjectControlPlanePage() {
                 )}
               </div>
 
+              {/* Ready Hand-Off Banner when Live */}
+              {project && buildProgress.isReady && (
+                <div className="px-4 py-3 border-b border-emerald-500/25 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center size-6 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
+                      <Check className="size-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-emerald-200">
+                        Your Website Is Live!
+                      </div>
+                      <a
+                        href={defaultProjectUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] spx-mono text-emerald-300 hover:underline truncate block"
+                      >
+                        {defaultProjectUrl}
+                      </a>
+                    </div>
+                    <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] spx-mono text-emerald-200">
+                      <ShieldCheck className="size-3" />
+                      <span>WAF Protected · Auto-SSL · Analytics Live</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => copyText("handoff-url", defaultProjectUrl)}
+                      className="h-8 rounded-md spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs cursor-pointer"
+                    >
+                      {copiedId === "handoff-url" ? (
+                        <Check className="size-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                      <span>Copy URL</span>
+                    </button>
+                    <a
+                      href={defaultProjectUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="h-8 rounded-md bg-emerald-500 hover:bg-emerald-400 text-[#05060A] font-semibold inline-flex items-center gap-1.5 px-3 text-xs transition-colors"
+                    >
+                      <span>Open Live Site</span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {/* Log Toolbar */}
               <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[180px]">
