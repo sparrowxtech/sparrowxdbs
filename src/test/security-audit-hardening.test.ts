@@ -76,6 +76,39 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     const aliceCookie = await makeSsoCookie("alice@company.in", "client");
     const bobCookie = await makeSsoCookie("bob@rival.in", "client");
 
+    const { clearEntitlementGrantsForTests, upsertEntitlementGrant } = await import(
+      "@/lib/server/entitlements.server"
+    );
+    clearEntitlementGrantsForTests();
+
+    // Unentitled caller MUST receive 402 Payment Required
+    const unentitledCreate = await postH({
+      request: new Request("https://ai.sparrowx.net/api/ai/instances", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: aliceCookie,
+          "x-real-ip": "198.51.100.20",
+        },
+        body: JSON.stringify({
+          name: "alice-unentitled-agent",
+          subdomain: `alice-unent-${Date.now().toString(36).slice(-5)}`,
+          sourceType: "template",
+          templateId: "tpl-mcp-runtime",
+          planId: "starter",
+        }),
+      }),
+    });
+    expect(unentitledCreate.status).toBe(402);
+
+    upsertEntitlementGrant({
+      email: "alice@company.in",
+      service: "ai",
+      active: true,
+      plan: "starter",
+      grantedBy: "vitest-suite",
+    });
+
     const createRes = await postH({
       request: new Request("https://ai.sparrowx.net/api/ai/instances", {
         method: "POST",
@@ -403,7 +436,7 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(canonical).toContain('"allowed_mentions": {"parse": []}');
     expect(canonical).toContain("parsed.hostname not in {\"discord.com\"");
     expect(canonical).toContain("Do not print urllib's exception");
-    expect(canonical).toContain("HTTP 401/403 is reported as an operator configuration blocker");
+    expect(canonical).toContain('inspector_finding "BLOCKER" "Proxmox API returned HTTP ${_UPD_PVE_HTTP}');
   });
 
   it("preserves /etc/sparrowx/app.env during routine updater runs", () => {

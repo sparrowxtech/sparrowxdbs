@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import os from "node:os";
 import pg from "pg";
+import { decryptText, encryptText } from "./crypto.server";
 import {
   computeStorageUsagePct,
   resolveDbPlan,
@@ -10,10 +11,11 @@ import {
 const { Client, Pool } = pg;
 
 const SAFE_PG_IDENTIFIER_RE = /^[a-z][a-z0-9_]{2,54}$/;
-// Defense-in-depth blocklist preventing privilege escalation (SET/RESET ROLE, set_config,
-// DO blocks, SECURITY DEFINER functions, COPY PROGRAM, server filesystem / dblink access).
+// Defense-in-depth blocklist preventing privilege escalation (C-1: transaction-termination escape
+// out of SET LOCAL ROLE, SET/RESET ROLE, set_config, SECURITY DEFINER, untrusted languages,
+// COPY PROGRAM, server filesystem / dblink access).
 const DANGEROUS_SQL_RE =
-  /\b(alter\s+system|drop\s+database|create\s+database|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|pg_execute_server_program|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|lo_import|lo_export|lo_get|lo_put|dblink|create\s+role|alter\s+role|drop\s+role|set\s+(?:local\s+|session\s+)?role|reset\s+role|reset\s+all|discard\s+all|set\s+(?:local\s+|session\s+)?session\s+authorization|reset\s+session\s+authorization|set_config\s*\(|security\s+definer|create\s+(?:or\s+replace\s+)?(?:function|procedure)|create\s+language|create\s+extension\s+(?:if\s+not\s+exists\s+)?(?:dblink|file_fdw|adminpack|plperlu|plpython3u|pltclu|plpgsql))\b|copy\s+[\s\S]+?\s+(?:from|to)\s+program\b|\bcopy\s+[\s\S]+?\s+(?:from|to)\s+'|\bsuperuser\b|\bdo\s*(?:\$|\b(?:language|'|"|\$\$))/i;
+  /\b(alter\s+system|drop\s+database|create\s+database|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|pg_execute_server_program|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|lo_import|lo_export|lo_get|lo_put|dblink|create\s+role|alter\s+role|drop\s+role|set\s+(?:local\s+|session\s+)?role|reset\s+role|reset\s+all|discard\s+(?:all|plans|sequences|temp|temporary)|set\s+(?:local\s+|session\s+)?session\s+authorization|reset\s+session\s+authorization|set_config\s*\(|security\s+definer|create\s+language|language\s+['"]?(?:c|internal|plperlu|plpython3u|plpythonu|pltclu)['"]?|create\s+extension\s+(?:if\s+not\s+exists\s+)?(?:dblink|file_fdw|adminpack|plperlu|plpython3u|pltclu)|commit\b|rollback\b|abort\b|prepare\s+transaction|end\s*(?:transaction|work)?\s*;)\b|\bdo\s+(?:\$|language\b)|copy\s+[\s\S]+?\s+(?:from|to)\s+program\b|\bcopy\s+[\s\S]+?\s+(?:from|to)\s+'|\bsuperuser\b/i;
 
 export interface ProvisionDbRequest {
   tenantId: string;
@@ -114,7 +116,7 @@ export interface DbClusterHealth {
   clusterSizePretty: string;
   walLsn: string;
   xactCommit: number;
-  cacheHitPct: string;
+  cacheHitPct: number;
   hostCpuCores: number;
   hostLoad1m: number;
   hostMemTotalMb: number;
@@ -181,11 +183,13 @@ export function assertSafePgIdentifier(name: string): string {
   return name;
 }
 
-function stripSqlComments(sql: string): string {
-  // Strip block and line comments before keyword policy evaluation so comment obfuscation cannot bypass checks.
+function stripSqlCommentsAndStrings(sql: string): string {
+  // Strip SQL comments and normalize string literals so comments cannot obfuscate keywords
+  // and normal text literals do not trigger false positives on words like "commit".
   return sql
     .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/--[^\r\n]*/g, " ");
+    .replace(/--[^\r\n]*/g, " ")
+    .replace(/'(?:''|[^'])*'/g, "''");
 }
 
 export function validateTenantSqlSafety(sql: string): string {
@@ -196,11 +200,11 @@ export function validateTenantSqlSafety(sql: string): string {
   if (trimmed.length > 32_000) {
     throw new DbProvisionerError(400, "SQL query exceeds 32 KB limit.");
   }
-  const normalizedForCheck = stripSqlComments(trimmed);
-  if (DANGEROUS_SQL_RE.test(trimmed) || DANGEROUS_SQL_RE.test(normalizedForCheck)) {
+  const normalizedForCheck = stripSqlCommentsAndStrings(trimmed);
+  if (DANGEROUS_SQL_RE.test(normalizedForCheck)) {
     throw new DbProvisionerError(
       403,
-      "Cluster-level or filesystem PostgreSQL commands are blocked in tenant SQL runner.",
+      "Cluster-level, transaction-escape, or filesystem PostgreSQL commands are blocked in tenant SQL runner.",
     );
   }
   return trimmed;
@@ -275,6 +279,43 @@ async function openAdminPool(targetDatabase?: string): Promise<pg.Pool> {
   }
 }
 
+async function openTenantDirectPool(
+  dbName: string,
+  dbUser: string,
+  dbPassword: string,
+): Promise<pg.Pool> {
+  const cfg = getPgAdminConfig();
+  const primary = new Pool({
+    host: cfg.host,
+    port: cfg.port,
+    user: dbUser,
+    password: dbPassword,
+    database: dbName,
+    connectionTimeoutMillis: 3000,
+    max: 2,
+  });
+  try {
+    await primary.query("SELECT 1");
+    return primary;
+  } catch (err) {
+    await primary.end().catch(() => {});
+    if (cfg.host !== "127.0.0.1") {
+      const fallback = new Pool({
+        host: "127.0.0.1",
+        port: cfg.port,
+        user: dbUser,
+        password: dbPassword,
+        database: dbName,
+        connectionTimeoutMillis: 3000,
+        max: 2,
+      });
+      await fallback.query("SELECT 1");
+      return fallback;
+    }
+    throw err;
+  }
+}
+
 async function ensureProvisionRegistryTables(pool: pg.Pool): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.provisioned_databases (
@@ -306,6 +347,7 @@ async function ensureProvisionRegistryTables(pool: pg.Pool): Promise<void> {
       ADD COLUMN IF NOT EXISTS storage_limit_mb INTEGER NOT NULL DEFAULT 500,
       ADD COLUMN IF NOT EXISTS max_connections INTEGER NOT NULL DEFAULT 10,
       ADD COLUMN IF NOT EXISTS statement_timeout_ms INTEGER NOT NULL DEFAULT 10000,
+      ADD COLUMN IF NOT EXISTS enc_password TEXT,
       ADD COLUMN IF NOT EXISTS last_backup_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
   `);
@@ -433,6 +475,17 @@ export async function provisionSeparateUserDatabase(
           `Database ${dbName} is already owned by another account. Choose a unique tenant/project ID.`,
         );
       }
+      // Security (M-2): Prevent suspended tenants from self-reactivating by calling /api/db/provision
+      const statusCheck = await adminPool.query<{ status: string }>(
+        `SELECT status FROM public.provisioned_databases WHERE db_name = $1 LIMIT 1`,
+        [dbName],
+      );
+      if (statusCheck.rows[0]?.status === "Suspended" && !input.isAdminOverride) {
+        throw new DbProvisionerError(
+          403,
+          `Database ${dbName} is suspended. Contact SparrowX support to restore access.`,
+        );
+      }
     }
 
     // 1. Create or update dedicated least-privilege PostgreSQL login role
@@ -493,15 +546,16 @@ export async function provisionSeparateUserDatabase(
 
     const endpoint = getPublicDbEndpoint();
     const recordId = `PDB-${Date.now().toString(36).toUpperCase()}`;
+    const encryptedTenantPass = await encryptText(dbPassword).catch(() => null);
 
     await adminPool.query(
       `
       INSERT INTO public.provisioned_databases (
         id, tenant_id, user_id, user_email, project_name, plan_id,
         storage_limit_mb, max_connections, statement_timeout_ms,
-        db_name, db_user, db_host, db_port, status, updated_at
+        db_name, db_user, db_host, db_port, enc_password, status, updated_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Active', NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'Active', NOW())
       ON CONFLICT (db_name) DO UPDATE
         SET user_email = EXCLUDED.user_email,
             tenant_id = EXCLUDED.tenant_id,
@@ -512,6 +566,7 @@ export async function provisionSeparateUserDatabase(
             statement_timeout_ms = EXCLUDED.statement_timeout_ms,
             db_host = EXCLUDED.db_host,
             db_port = EXCLUDED.db_port,
+            enc_password = COALESCE(EXCLUDED.enc_password, public.provisioned_databases.enc_password),
             status = 'Active',
             updated_at = NOW();
       `,
@@ -529,6 +584,7 @@ export async function provisionSeparateUserDatabase(
         dbUser,
         endpoint.host,
         endpoint.port,
+        encryptedTenantPass,
       ],
     );
 
@@ -583,8 +639,9 @@ async function assertDatabaseOwnership(
     db_user: string;
     plan_id: string;
     status: string;
+    enc_password: string | null;
   }>(
-    `SELECT id, tenant_id, user_id, user_email, db_user, plan_id, status
+    `SELECT id, tenant_id, user_id, user_email, db_user, plan_id, status, enc_password
      FROM public.provisioned_databases
      WHERE db_name = $1`,
     [safeDb],
@@ -623,14 +680,18 @@ export async function rotateProvisionedDbPassword(
   try {
     await ensureProvisionRegistryTables(adminPool);
     const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
     const dbUser = assertSafePgIdentifier(row.db_user);
     const newPassword = randomBytes(20).toString("base64url");
+    const encryptedNewPass = await encryptText(newPassword).catch(() => null);
     await adminPool.query(
       `ALTER ROLE "${dbUser}" WITH PASSWORD '${escapeSqlLiteral(newPassword)}';`,
     );
     await adminPool.query(
-      `UPDATE public.provisioned_databases SET updated_at = NOW() WHERE db_name = $1`,
-      [dbName],
+      `UPDATE public.provisioned_databases SET enc_password = COALESCE($2, enc_password), updated_at = NOW() WHERE db_name = $1`,
+      [dbName, encryptedNewPass],
     );
     await recordAuditLog(adminPool, {
       action: "rotate_password",
@@ -662,6 +723,9 @@ export async function createDatabaseSnapshot(
   try {
     await ensureProvisionRegistryTables(adminPool);
     const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
     const plan = resolveDbPlan(row.plan_id);
 
     const sizeRes = await adminPool.query<{ bytes: string; pretty: string }>(
@@ -879,17 +943,39 @@ export async function executeTenantSqlQuery(
 
   const plan = resolveDbPlan(row.plan_id);
   const tenantRole = row.db_user ? assertSafePgIdentifier(row.db_user) : null;
-  const tenantPool = await openAdminPool(dbName);
+  // Security (C-1): Connect directly as the tenant's own least-privilege login role (NOSUPERUSER,
+  // NOCREATEDB, NOCREATEROLE) whenever encrypted credentials exist, preventing any session-level
+  // privilege escalation via transaction control (COMMIT/ROLLBACK out of SET LOCAL ROLE).
+  let directTenantPassword: string | null = null;
+  if (tenantRole && !isAdmin && row.enc_password) {
+    directTenantPassword = await decryptText(row.enc_password).catch(() => null);
+  }
+  const usingDirectTenantRole = Boolean(tenantRole && directTenantPassword && !isAdmin);
+  const tenantPool = usingDirectTenantRole
+    ? await openTenantDirectPool(dbName, tenantRole!, directTenantPassword!)
+    : await openAdminPool(dbName);
   const started = Date.now();
   const client = await tenantPool.connect();
+  let releaseDestroy = false;
   try {
-    await client.query("BEGIN");
-    await client.query(`SET LOCAL statement_timeout = '${plan.statementTimeoutMs}ms';`);
-    if (tenantRole && !isAdmin) {
-      await client.query(`SET LOCAL ROLE "${tenantRole}";`);
+    const isNonTxSingleStmt =
+      usingDirectTenantRole &&
+      /^(vacuum|create\s+(?:unique\s+)?index\s+concurrently|drop\s+index\s+concurrently)\b/i.test(safeSql) &&
+      !safeSql.replace(/;\s*$/, "").includes(";");
+
+    let rawResult: pg.QueryResult | pg.QueryResult[];
+    if (isNonTxSingleStmt) {
+      await client.query(`SET statement_timeout = '${plan.statementTimeoutMs}ms';`);
+      rawResult = (await client.query(safeSql)) as pg.QueryResult | pg.QueryResult[];
+    } else {
+      await client.query("BEGIN");
+      await client.query(`SET LOCAL statement_timeout = '${plan.statementTimeoutMs}ms';`);
+      if (tenantRole && !isAdmin && !usingDirectTenantRole) {
+        await client.query(`SET LOCAL ROLE "${tenantRole}";`);
+      }
+      rawResult = (await client.query(safeSql)) as pg.QueryResult | pg.QueryResult[];
+      await client.query("COMMIT");
     }
-    const rawResult = (await client.query(safeSql)) as pg.QueryResult | pg.QueryResult[];
-    await client.query("COMMIT");
     const durationMs = Date.now() - started;
 
     const resultList = Array.isArray(rawResult) ? rawResult : [rawResult];
@@ -930,6 +1016,7 @@ export async function executeTenantSqlQuery(
       statementCount: resultList.length,
     };
   } catch (err) {
+    releaseDestroy = true;
     await client.query("ROLLBACK").catch(() => {});
     if (err instanceof DbProvisionerError) throw err;
     const pgErr = err as {
@@ -946,8 +1033,103 @@ export async function executeTenantSqlQuery(
       position: pgErr?.position,
     });
   } finally {
-    await client.query("RESET ROLE;").catch(() => {});
-    client.release();
+    if (!usingDirectTenantRole) {
+      await client.query("RESET ROLE;").catch(() => {});
+    }
+    client.release(releaseDestroy || !usingDirectTenantRole);
+    await tenantPool.end().catch(() => {});
+  }
+}
+
+/** Exports a genuine logical SQL dump (DDL + indexes + INSERT statements) of the tenant's public schema. */
+export async function exportTenantDatabaseSql(
+  dbName: string,
+  actor: string,
+  isAdmin = false,
+  actorTenantId?: string,
+): Promise<{ filename: string; sql: string; sha256: string; tableCount: number; rowCount: number }> {
+  assertSafePgIdentifier(dbName);
+  const adminPool = await openAdminPool();
+  try {
+    await ensureProvisionRegistryTables(adminPool);
+    const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+
+  const tenantPool = await openAdminPool(dbName);
+  try {
+    const tablesRes = await tenantPool.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename ASC`,
+    );
+    const lines: string[] = [
+      `-- SparrowX Cloud DB Logical Backup`,
+      `-- Database: ${dbName}`,
+      `-- GeneratedAt: ${new Date().toISOString()}`,
+      `BEGIN;`,
+      ``,
+    ];
+    let totalRows = 0;
+    const quoteSqlVal = (val: unknown): string => {
+      if (val === null || val === undefined) return "NULL";
+      if (typeof val === "number") return Number.isFinite(val) ? String(val) : "NULL";
+      if (typeof val === "boolean") return val ? "TRUE" : "FALSE";
+      if (val instanceof Date) return `'${val.toISOString().replace(/'/g, "''")}'`;
+      if (typeof val === "object") return `'${JSON.stringify(val).replace(/'/g, "''")}'::jsonb`;
+      return `'${String(val).replace(/'/g, "''")}'`;
+    };
+
+    for (const t of tablesRes.rows) {
+      const table = t.tablename;
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table)) continue;
+      const colsRes = await tenantPool.query<{
+        column_name: string;
+        data_type: string;
+        udt_name: string;
+        is_nullable: string;
+        column_default: string | null;
+      }>(
+        `SELECT column_name, data_type, udt_name, is_nullable, column_default
+           FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = $1
+          ORDER BY ordinal_position ASC`,
+        [table],
+      );
+      const colDefs = colsRes.rows.map((c) => {
+        const pgType = c.data_type === "USER-DEFINED" ? c.udt_name : c.data_type;
+        const nullable = c.is_nullable === "NO" ? " NOT NULL" : "";
+        const def = c.column_default ? ` DEFAULT ${c.column_default}` : "";
+        return `  "${c.column_name.replace(/"/g, '""')}" ${pgType}${nullable}${def}`;
+      });
+      lines.push(`CREATE TABLE IF NOT EXISTS "public"."${table}" (`);
+      lines.push(colDefs.join(",\n"));
+      lines.push(`);`);
+
+      const dataRes = await tenantPool.query(`SELECT * FROM "public"."${table}" LIMIT 5000`);
+      for (const rowObj of dataRes.rows as Array<Record<string, unknown>>) {
+        const keys = Object.keys(rowObj);
+        if (keys.length === 0) continue;
+        const colList = keys.map((k) => `"${k.replace(/"/g, '""')}"`).join(", ");
+        const valList = keys.map((k) => quoteSqlVal(rowObj[k])).join(", ");
+        lines.push(`INSERT INTO "public"."${table}" (${colList}) VALUES (${valList});`);
+        totalRows += 1;
+      }
+      lines.push("");
+    }
+    lines.push("COMMIT;");
+    const sql = lines.join("\n") + "\n";
+    const sha256 = createHash("sha256").update(sql, "utf8").digest("hex");
+    return {
+      filename: `${dbName}-${new Date().toISOString().replace(/[:.]/g, "-")}.sql`,
+      sql,
+      sha256,
+      tableCount: tablesRes.rows.length,
+      rowCount: totalRows,
+    };
+  } finally {
     await tenantPool.end().catch(() => {});
   }
 }
@@ -1128,7 +1310,7 @@ export async function getDbClusterHealth(): Promise<DbClusterHealth> {
       clusterSizePretty: statsRes.rows[0]?.cluster_size || "0 bytes",
       walLsn: perfRow?.wal_lsn || "0/0",
       xactCommit: Number(perfRow?.xact_commit ?? 0),
-      cacheHitPct: `${perfRow?.cache_hit_pct || "100.00"}%`,
+      cacheHitPct: Number(perfRow?.cache_hit_pct ?? 100),
       hostCpuCores: os.cpus().length || 1,
       hostLoad1m: load1m,
       hostMemTotalMb,
@@ -1180,18 +1362,32 @@ async function openDedicatedPgClient(targetDatabase: string): Promise<pg.Client>
   }
 }
 
+export interface RealtimeTableStatus {
+  schema: string;
+  table: string;
+  enabled: boolean;
+  triggerName: string | null;
+}
+
 /** Lists all public tables in a tenant database that have real PostgreSQL LISTEN/NOTIFY triggers attached. */
 export async function listRealtimeTables(
   dbName: string,
   actor: string,
   isAdmin = false,
   actorTenantId?: string,
-): Promise<{ enabledTables: string[]; allPublicTables: string[] }> {
+): Promise<{
+  enabledTables: string[];
+  allPublicTables: string[];
+  tables: RealtimeTableStatus[];
+}> {
   assertSafePgIdentifier(dbName);
   const adminPool = await openAdminPool();
   try {
     await ensureProvisionRegistryTables(adminPool);
-    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
   } finally {
     await adminPool.end().catch(() => {});
   }
@@ -1202,16 +1398,29 @@ export async function listRealtimeTables(
       tenantPool.query<{ tablename: string }>(
         `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename ASC`,
       ),
-      tenantPool.query<{ event_object_table: string }>(
-        `SELECT DISTINCT event_object_table
+      tenantPool.query<{ event_object_table: string; trigger_name: string }>(
+        `SELECT DISTINCT event_object_table, trigger_name
          FROM information_schema.triggers
          WHERE trigger_schema = 'public' AND trigger_name LIKE 'spx_rt_%'
          ORDER BY event_object_table ASC`,
       ),
     ]);
+    const allPublicTables = tablesRes.rows.map((r) => r.tablename);
+    const triggerMap = new Map<string, string>();
+    for (const r of triggersRes.rows) {
+      triggerMap.set(r.event_object_table, r.trigger_name);
+    }
+    const enabledTables = Array.from(triggerMap.keys());
+    const tables: RealtimeTableStatus[] = allPublicTables.map((table) => ({
+      schema: "public",
+      table,
+      enabled: triggerMap.has(table),
+      triggerName: triggerMap.get(table) ?? null,
+    }));
     return {
-      allPublicTables: tablesRes.rows.map((r) => r.tablename),
-      enabledTables: triggersRes.rows.map((r) => r.event_object_table),
+      allPublicTables,
+      enabledTables,
+      tables,
     };
   } finally {
     await tenantPool.end().catch(() => {});
@@ -1236,7 +1445,10 @@ export async function setTableRealtimeEnabled(
   const adminPool = await openAdminPool();
   try {
     await ensureProvisionRegistryTables(adminPool);
-    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
   } finally {
     await adminPool.end().catch(() => {});
   }
@@ -1334,12 +1546,18 @@ export async function openTenantRealtimeListener(
 ): Promise<{
   client: pg.Client;
   sampleDbMetrics: () => Promise<{
+    sizeBytes: number;
     sizePretty: string;
     activeConnections: number;
     xactCommit: number;
-    cacheHitPct: string;
+    cacheHitPct: number;
+    walLsn: string;
+    hostCpuCores: number;
     hostLoad1m: number;
+    hostMemUsedMb: number;
+    hostMemTotalMb: number;
     hostMemUsedPct: number;
+    sampledAt: string;
     ts: string;
   }>;
   close: () => Promise<void>;
@@ -1348,7 +1566,10 @@ export async function openTenantRealtimeListener(
   const adminPool = await openAdminPool();
   try {
     await ensureProvisionRegistryTables(adminPool);
-    await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    const row = await assertDatabaseOwnership(adminPool, dbName, actor, isAdmin, actorTenantId);
+    if (row.status === "Suspended" && !isAdmin) {
+      throw new DbProvisionerError(403, `Database ${dbName} is suspended.`);
+    }
   } finally {
     await adminPool.end().catch(() => {});
   }
@@ -1358,12 +1579,15 @@ export async function openTenantRealtimeListener(
 
   const sampleDbMetrics = async () => {
     const res = await client.query<{
+      size_bytes: string;
       size_pretty: string;
       active_conns: number;
       xact_commit: string;
       cache_hit_pct: string;
+      wal_lsn: string;
     }>(
       `SELECT
+        pg_database_size(current_database())::text AS size_bytes,
         pg_size_pretty(pg_database_size(current_database())) AS size_pretty,
         (SELECT COUNT(*)::int FROM pg_stat_activity WHERE datname = current_database()) AS active_conns,
         COALESCE(xact_commit, 0)::text AS xact_commit,
@@ -1371,21 +1595,30 @@ export async function openTenantRealtimeListener(
           CASE WHEN COALESCE(blks_hit + blks_read, 0) = 0 THEN 100
                ELSE (blks_hit::numeric / NULLIF(blks_hit + blks_read, 0)) * 100 END,
           2
-        )::text AS cache_hit_pct
+        )::text AS cache_hit_pct,
+        CASE WHEN pg_is_in_recovery() THEN pg_last_wal_receive_lsn()::text
+             ELSE pg_current_wal_lsn()::text END AS wal_lsn
        FROM pg_stat_database
        WHERE datname = current_database()`,
     );
     const row = res.rows[0];
     const totalMem = os.totalmem();
     const usedMem = Math.max(0, totalMem - os.freemem());
+    const nowIso = new Date().toISOString();
     return {
+      sizeBytes: Number(row?.size_bytes ?? 0),
       sizePretty: row?.size_pretty || "0 bytes",
       activeConnections: Number(row?.active_conns ?? 1),
       xactCommit: Number(row?.xact_commit ?? 0),
-      cacheHitPct: `${row?.cache_hit_pct || "100.00"}%`,
+      cacheHitPct: Number(row?.cache_hit_pct ?? 100),
+      walLsn: row?.wal_lsn || "0/0",
+      hostCpuCores: os.cpus().length || 1,
       hostLoad1m: Number((os.loadavg()[0] ?? 0).toFixed(2)),
+      hostMemUsedMb: Math.round(usedMem / (1024 * 1024)),
+      hostMemTotalMb: Math.round(totalMem / (1024 * 1024)),
       hostMemUsedPct: totalMem > 0 ? Math.round((usedMem / totalMem) * 1000) / 10 : 0,
-      ts: new Date().toISOString(),
+      sampledAt: nowIso,
+      ts: nowIso,
     };
   };
 

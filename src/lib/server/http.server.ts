@@ -17,19 +17,51 @@ export function redirect302(location: string): Response {
   });
 }
 
+const FIRST_PARTY_SPARROWX_HOSTS = new Set<string>([
+  "sparrowx.net",
+  "www.sparrowx.net",
+  "sec.sparrowx.net",
+  "netsec.sparrowx.net",
+  "db.sparrowx.net",
+  "api.sparrowx.net",
+  "file.sparrowx.net",
+  "password.sparrowx.net",
+  "infra.sparrowx.net",
+  "game.sparrowx.net",
+  "game.dash.sparrowx.net",
+  "game.panel.sparrowx.net",
+  "deploy.sparrowx.net",
+  "ai.sparrowx.net",
+  "agents.sparrowx.net",
+  "dpdp.sparrowx.net",
+  "dpd.sparrowx.net",
+  "console.sparrowx.net",
+  "admin.sparrowx.net",
+  "edge.sparrowx.net",
+]);
+
+/**
+ * Returns true ONLY for explicit first-party SparrowX hosts (strictly excluding
+ * untrusted multi-tenant wildcard subdomains like *.deploy.sparrowx.net or *.ai.sparrowx.net).
+ */
+export function isFirstPartySparrowxHost(rawHost: string): boolean {
+  if (!/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost)) return false;
+  const hostname = rawHost.split(":")[0]?.toLowerCase() ?? "";
+  return FIRST_PARTY_SPARROWX_HOSTS.has(hostname);
+}
+
 /**
  * Resolves the external request origin safely against Host Header Injection.
- * Only honors reverse-proxy headers for allowlisted SparrowX / loopback hosts.
+ * Only honors reverse-proxy headers for explicit first-party SparrowX hosts (and loopback in non-prod).
  */
 function isAllowedOriginHost(rawHost: string): boolean {
   if (!/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost)) return false;
   const hostname = rawHost.split(":")[0]?.toLowerCase() ?? "";
-  return (
-    hostname === "sparrowx.net" ||
-    hostname.endsWith(".sparrowx.net") ||
-    hostname === "localhost" ||
-    hostname === "127.0.0.1"
-  );
+  if (FIRST_PARTY_SPARROWX_HOSTS.has(hostname)) return true;
+  if (process.env.NODE_ENV !== "production" && (hostname === "localhost" || hostname === "127.0.0.1")) {
+    return true;
+  }
+  return false;
 }
 
 export function resolveRequestOrigin(request: Request): string {

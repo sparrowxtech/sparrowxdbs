@@ -210,11 +210,9 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
   const tableName = match[1]!;
   const corsHeaders = buildCorsHeaders(request);
 
-  // Enforce authentication for ALL mutations and ALL sensitive table reads
-  const isMutation = request.method !== "GET" && request.method !== "HEAD";
-  const requiresAuth = isMutation || SENSITIVE_REST_TABLES.has(tableName);
-  const auth = requiresAuth ? await authorizeDbRequest(request) : null;
-  if (requiresAuth && (!auth || !auth.authorized)) {
+  // Security (C-07): Fail closed — require authentication for ALL /rest/v1/:table reads & mutations
+  const auth = await authorizeDbRequest(request);
+  if (!auth || !auth.authorized) {
     return new Response(JSON.stringify({ error: "Authentication required." }), {
       status: 401,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
@@ -292,7 +290,15 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
         combinedRows = combinedRows.filter(
           (r) => actorEmail && String(r.email ?? "").toLowerCase() === actorEmail,
         );
-      } else if (tableName === "incidents" || tableName === "tenant_ips" || tableName === "audit_logs") {
+      } else if (
+        tableName === "incidents" ||
+        tableName === "tenant_ips" ||
+        tableName === "audit_logs" ||
+        tableName === "protected_services" ||
+        tableName === "assets" ||
+        tableName === "vulnerabilities" ||
+        tableName === "integrations"
+      ) {
         combinedRows = combinedRows.filter(
           (r) => actorTenant && String(r.tenant_id ?? r.tenantId ?? "") === actorTenant,
         );
@@ -329,8 +335,9 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
     });
   }
 
-  // Enforce strict RBAC & tenant isolation on ALL write operations (POST / PATCH / DELETE)
-  const NON_ADMIN_WRITABLE_TABLES = new Set(["incidents", "tenant_ips", "contact_inquiries", "audit_logs"]);
+  // Enforce strict RBAC & tenant isolation on ALL write operations (POST / PATCH / DELETE).
+  // Security (C-07): audit_logs is append-only / server-managed and NEVER writable/deletable by non-admins.
+  const NON_ADMIN_WRITABLE_TABLES = new Set(["incidents", "tenant_ips", "contact_inquiries"]);
 
   if (auth && !auth.isAdmin) {
     if (!NON_ADMIN_WRITABLE_TABLES.has(tableName)) {
@@ -370,94 +377,144 @@ async function handleSovereignRestApi(request: Request, url: URL): Promise<Respo
         }
         url.searchParams.set("tenant_id", `eq.${actorTenant}`);
       }
-    } else if (tableName === "contact_inquiries" && (request.method === "PATCH" || request.method === "DELETE")) {
+    } else if (tableName === "contact_inquiries") {
       if (!actorEmail) {
         return new Response(JSON.stringify({ error: "Forbidden: account scope required." }), {
           status: 403,
           headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
         });
       }
-      url.searchParams.set("email", `eq.${actorEmail}`);
+      if (request.method === "PATCH" || request.method === "DELETE") {
+        url.searchParams.set("email", `eq.${actorEmail}`);
+      }
     }
   }
 
-  // Forward write operations (POST / PATCH / DELETE) to PostgREST in background/parallel while updating memory store
-  const clonedBodyText =
-    request.method !== "GET" && request.method !== "HEAD"
-      ? await request.clone().text()
-      : undefined;
-  try {
-    const upstreamUrl = `${postgrestInternal.replace(/\/+$/, "")}/${tableName}${url.search}`;
-    await fetch(upstreamUrl, {
-      method: request.method,
-      headers: {
-        "Content-Type": request.headers.get("Content-Type") || "application/json",
-        Accept: request.headers.get("Accept") || "application/json",
-        ...(request.headers.get("Prefer") ? { Prefer: request.headers.get("Prefer")! } : {}),
-      },
-      ...(clonedBodyText !== undefined ? { body: clonedBodyText } : {}),
-    });
-  } catch {
-    // Ignore if PostgREST container is offline; memory store handles it below
-  }
+  // Sanitize request payloads BEFORE forwarding to PostgREST so non-admins cannot inject or reassign tenant_id/email
+  let sanitizedWritePayload: unknown;
+  let forwardBodyText: string | undefined;
+  const rawPreferHeader = request.headers.get("Prefer") || "";
+  const safePreferHeader =
+    !auth.isAdmin && /merge-duplicates/i.test(rawPreferHeader) ? "" : rawPreferHeader;
 
   if (request.method === "POST") {
     try {
       const payload = (await request.json()) as Record<string, unknown> | Array<Record<string, unknown>>;
       const incoming = Array.isArray(payload) ? payload : [payload];
-      const inserted: Array<Record<string, unknown>> = [];
-      for (const item of incoming) {
-        const record: Record<string, unknown> = {
+      const normalized = incoming.map((item) => {
+        const rec: Record<string, unknown> = {
           ...item,
           created_at: item.created_at || new Date().toISOString(),
         };
-        const recordId = record.id ? String(record.id) : "";
-        if (recordId) {
-          const existingIdx = rows.findIndex((r) => String(r.id ?? "") === recordId);
-          if (existingIdx >= 0) {
-            const merged = { ...rows[existingIdx], ...record };
-            rows[existingIdx] = merged;
-            inserted.push(stripSecretColumns(merged));
-            continue;
+        if (!auth.isAdmin) {
+          if (tableName === "incidents" || tableName === "tenant_ips") {
+            rec.tenant_id = auth.tenantId;
+            delete rec.tenantId;
+          } else if (tableName === "contact_inquiries") {
+            rec.email = (auth.actorEmail || "").toLowerCase();
           }
         }
-        rows.unshift(record);
-        inserted.push(stripSecretColumns(record));
-      }
-      return new Response(JSON.stringify(inserted), {
-        status: 201,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+        return rec;
       });
+      sanitizedWritePayload = Array.isArray(payload) ? normalized : normalized[0];
+      forwardBodyText = JSON.stringify(sanitizedWritePayload);
     } catch {
       return new Response(JSON.stringify({ error: "Invalid JSON payload" }), {
         status: 400,
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
-  }
-
-  if (request.method === "PATCH") {
+  } else if (request.method === "PATCH") {
     try {
-      const patch = (await request.json()) as Record<string, unknown>;
-      const updated: Array<Record<string, unknown>> = [];
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        if (row && matchesPostgrestFilters(row, url.searchParams)) {
-          const merged = { ...row, ...patch };
-          rows[i] = merged;
-          updated.push(stripSecretColumns(merged));
-        }
+      const patch = { ...((await request.json()) as Record<string, unknown>) };
+      if (!auth.isAdmin) {
+        delete patch.id;
+        delete patch.tenant_id;
+        delete patch.tenantId;
+        delete patch.email;
       }
-      return new Response(JSON.stringify(updated), {
-        status: 200,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
-      });
+      sanitizedWritePayload = patch;
+      forwardBodyText = JSON.stringify(patch);
     } catch {
       return new Response(JSON.stringify({ error: "Invalid PATCH payload" }), {
         status: 400,
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
+  }
+
+  // Forward sanitized write operations (POST / PATCH / DELETE) to PostgREST
+  try {
+    const upstreamUrl = `${postgrestInternal.replace(/\/+$/, "")}/${tableName}${url.search}`;
+    await fetch(upstreamUrl, {
+      method: request.method,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: request.headers.get("Accept") || "application/json",
+        ...(safePreferHeader ? { Prefer: safePreferHeader } : {}),
+      },
+      ...(forwardBodyText !== undefined ? { body: forwardBodyText } : {}),
+    });
+  } catch {
+    // Ignore if PostgREST container is offline; memory store handles it below
+  }
+
+  if (request.method === "POST") {
+    const incoming = Array.isArray(sanitizedWritePayload)
+      ? (sanitizedWritePayload as Array<Record<string, unknown>>)
+      : [sanitizedWritePayload as Record<string, unknown>];
+    const inserted: Array<Record<string, unknown>> = [];
+    for (const record of incoming) {
+      const recordId = record.id ? String(record.id) : "";
+      if (recordId) {
+        const existingIdx = rows.findIndex((r) => String(r.id ?? "") === recordId);
+        if (existingIdx >= 0) {
+          const existingRow = rows[existingIdx]!;
+          // Prevent cross-tenant ID overwrite by non-admins
+          if (!auth.isAdmin) {
+            const existingTenant = String(existingRow.tenant_id ?? existingRow.tenantId ?? "");
+            const existingEmail = String(existingRow.email ?? "").toLowerCase();
+            const ownsRow =
+              tableName === "contact_inquiries"
+                ? existingEmail === (auth.actorEmail || "").toLowerCase()
+                : Boolean(auth.tenantId && existingTenant === auth.tenantId);
+            if (!ownsRow) {
+              return new Response(JSON.stringify({ error: "Conflict: record belongs to another tenant." }), {
+                status: 409,
+                headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+              });
+            }
+          }
+          const merged = { ...existingRow, ...record };
+          rows[existingIdx] = merged;
+          inserted.push(stripSecretColumns(merged));
+          continue;
+        }
+      }
+      rows.unshift(record);
+      inserted.push(stripSecretColumns(record));
+    }
+    return new Response(JSON.stringify(inserted), {
+      status: 201,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+    });
+  }
+
+  if (request.method === "PATCH") {
+    const patch = sanitizedWritePayload as Record<string, unknown>;
+    const updated: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row && matchesPostgrestFilters(row, url.searchParams)) {
+        const merged = { ...row, ...patch };
+        rows[i] = merged;
+        updated.push(stripSecretColumns(merged));
+      }
+    }
+    return new Response(JSON.stringify(updated), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+    });
   }
 
   if (request.method === "DELETE") {
@@ -736,6 +793,24 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
     const newApiKey = `spx_live_${rawId}_${randKey}`;
     const newApiClientId = `spx_cid_${rawId.toLowerCase()}_${randCid}`;
 
+    // Security (M-01): Actually persist rotated credentials and invalidate the old key immediately
+    const tenantRows = getTableRows("client_tenants");
+    const targetTenant = tenantRows.find((r) => String(r.id ?? "") === tenantId);
+    if (targetTenant) {
+      targetTenant.api_key = newApiKey;
+      targetTenant.api_client_id = newApiClientId;
+      targetTenant.updated_at = new Date().toISOString();
+    }
+    const postgrestInternal = process.env.POSTGREST_INTERNAL_URL || "http://127.0.0.1:3001";
+    await fetch(
+      `${postgrestInternal.replace(/\/+$/, "")}/client_tenants?id=eq.${encodeURIComponent(tenantId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ api_key: newApiKey, api_client_id: newApiClientId }),
+      },
+    ).catch(() => {});
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -940,6 +1015,13 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
         { status: 429, headers: { "Content-Type": "application/json", ...corsHeaders } },
       );
     }
+    const auth = await authorizeDbRequest(request);
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Authentication required to create a payment order." }),
+        { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+      );
+    }
     try {
       const body = (await request.json()) as {
         service?: "infra" | "game" | "db" | "shield" | "netsec" | "wallet";
@@ -952,22 +1034,71 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
           hostname?: string;
           region?: string;
           os?: string;
+          osId?: string;
         };
       };
-      const amount = Number(body.amountInr || 0);
-      if (!Number.isFinite(amount) || amount < 1 || amount > 500_000) {
-        return new Response(JSON.stringify({ ok: false, error: "Amount must be between ₹1 and ₹500,000." }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        });
+      const service = body.service || "wallet";
+      let amount = Math.round(Number(body.amountInr || 0));
+      let planName = String(body.planName || "SparrowX Cloud Service").slice(0, 120);
+      let safeMeta: Parameters<typeof createUpiOrder>[0]["metadata"];
+
+      if (service === "infra") {
+        const { INFRA_PLANS, parsePlanHardwareSpecs } = await import("./lib/infra-plans");
+        const matched = INFRA_PLANS.find((p) => p.id === String(body.planId || "").trim());
+        if (!matched) {
+          return new Response(JSON.stringify({ ok: false, error: "Unknown Cloud Infra plan." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+          });
+        }
+        const specs = parsePlanHardwareSpecs(matched);
+        planName = matched.name;
+        amount = Math.max(matched.priceMonthlyInr, amount);
+        safeMeta = {
+          category: matched.category,
+          ...(body.metadata?.hostname ? { hostname: String(body.metadata.hostname).slice(0, 120) } : {}),
+          ...(body.metadata?.region ? { region: String(body.metadata.region).slice(0, 64) } : {}),
+          ...(body.metadata?.os ? { os: String(body.metadata.os).slice(0, 64) } : {}),
+          ...(body.metadata?.osId ? { osId: String(body.metadata.osId).slice(0, 48) } : {}),
+          cpuCores: specs.cpuCores,
+          ramTotalGb: specs.ramTotalGb,
+          diskTotalGb: specs.diskTotalGb,
+          bandwidthQuotaTb: specs.bandwidthQuotaTb,
+        };
+      } else if (service === "db") {
+        const { SPARROWX_DB_PLANS } = await import("./lib/sparrowx-db-plans");
+        const matched = Object.values(SPARROWX_DB_PLANS).find((p) => p.id === String(body.planId || "").trim());
+        if (!matched || matched.priceInrMonthly <= 0) {
+          return new Response(JSON.stringify({ ok: false, error: "Invalid Cloud DB plan." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+          });
+        }
+        planName = matched.name;
+        amount = Math.max(matched.priceInrMonthly, amount);
+      } else if (service === "wallet") {
+        if (!Number.isFinite(amount) || amount < 10 || amount > 500_000) {
+          return new Response(JSON.stringify({ ok: false, error: "Amount must be between ₹10 and ₹500,000." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          });
+        }
+      } else {
+        if (!Number.isFinite(amount) || amount < 199 || amount > 500_000) {
+          return new Response(JSON.stringify({ ok: false, error: "Minimum service order amount is ₹199." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          });
+        }
       }
+
       const order = createUpiOrder({
-        service: body.service || "infra",
-        planId: String(body.planId || "custom"),
-        planName: String(body.planName || "SparrowX Cloud Service"),
+        service,
+        planId: String(body.planId || "custom").slice(0, 80),
+        planName,
         amountInr: amount,
-        customerEmail: String(body.customerEmail || "client@sparrowx.net"),
-        metadata: body.metadata,
+        customerEmail: auth.actorEmail || String(body.customerEmail || "client@sparrowx.net"),
+        metadata: safeMeta,
       });
       const cfg = getUpiGatewayConfig();
       void import("./lib/server/discord-webhook.server")
@@ -1027,10 +1158,10 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
           auth.actorEmail.toLowerCase() === order.customerEmail.toLowerCase()));
     const safeOrder = isOwnerOrAdmin
       ? order
-      : {
-          ...order,
-          customerEmail: "***",
-        };
+      : (() => {
+          const { provisionedServer: _ps, utr: _u, ...rest } = order;
+          return { ...rest, customerEmail: "***" };
+        })();
     return new Response(JSON.stringify({ ok: true, order: safeOrder }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
@@ -1069,14 +1200,22 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
-    const result = processUpiAutoWebhook({
-      rawBody,
-      headers: {
-        "x-razorpay-signature": request.headers.get("x-razorpay-signature") ?? undefined,
-        "x-sparrowx-upi-secret": request.headers.get("x-sparrowx-upi-secret") ?? undefined,
-      },
-      payload,
-    });
+    let result: ReturnType<typeof processUpiAutoWebhook>;
+    try {
+      result = processUpiAutoWebhook({
+        rawBody,
+        headers: {
+          "x-razorpay-signature": request.headers.get("x-razorpay-signature") ?? undefined,
+          "x-sparrowx-upi-secret": request.headers.get("x-sparrowx-upi-secret") ?? undefined,
+        },
+        payload,
+      });
+    } catch {
+      return new Response(JSON.stringify({ ok: false, message: "Webhook verification failed" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+      });
+    }
     if (result.ok && result.order) {
       const paidOrder = result.order;
       void import("./lib/server/discord-webhook.server")
@@ -1115,10 +1254,28 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
     }
     try {
       const body = (await request.json()) as { orderId?: string; utr?: string };
+      const auth = await authorizeDbRequest(request);
       const result = verifyUpiUtr({
         orderId: String(body.orderId || ""),
         utr: String(body.utr || ""),
       });
+      const isOwnerOrAdmin = Boolean(
+        auth.authorized &&
+          result.order &&
+          (auth.isAdmin ||
+            (auth.actorEmail &&
+              auth.actorEmail.toLowerCase() === result.order.customerEmail.toLowerCase())),
+      );
+      const safeResult =
+        result.order && !isOwnerOrAdmin
+          ? {
+              ...result,
+              order: (() => {
+                const { provisionedServer: _ps, utr: _u, ...rest } = result.order!;
+                return { ...rest, customerEmail: "***" };
+              })(),
+            }
+          : result;
       if (result.ok && result.order) {
         const paidOrder = result.order;
         void import("./lib/server/discord-webhook.server")
@@ -1140,7 +1297,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
           )
           .catch(() => {});
       }
-      return new Response(JSON.stringify(result), {
+      return new Response(JSON.stringify(safeResult), {
         status: result.ok ? 200 : 400,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
       });

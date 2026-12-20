@@ -57,6 +57,11 @@ export interface SparrowxPayOrder {
     ramTotalGb?: number;
     diskTotalGb?: number;
     bandwidthQuotaTb?: number;
+    billingCycle?: "monthly" | "quarterly" | "annual";
+    periodDays?: number;
+    extraIpv4?: number;
+    enableNightlyBackup?: boolean;
+    enableWireguardMesh?: boolean;
     coinsToCredit?: number;
   };
   provisionedServer?: ManagedInfraServer;
@@ -100,11 +105,30 @@ function readLedger(): PayLedgerDisk {
   }
 }
 
+let ledgerMutex: Promise<void> = Promise.resolve();
+
+async function withLedgerLock<T>(fn: () => Promise<T>): Promise<T> {
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const prev = ledgerMutex;
+  ledgerMutex = prev.then(() => next);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+const binancePollCooldown = new Map<string, number>();
+
 function writeLedger(ledger: PayLedgerDisk): void {
   const fp = getLedgerPath();
   fs.mkdirSync(path.dirname(fp), { recursive: true });
-  const tmp = `${fp}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(ledger, null, 2), "utf8");
+  const tmp = `${fp}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(ledger, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, fp);
 }
 
@@ -376,7 +400,9 @@ async function finalizePaidOrder(
         ...(order.metadata?.bandwidthQuotaTb ? { bandwidthQuotaTb: order.metadata.bandwidthQuotaTb } : {}),
         monthlyPriceInr: order.amountInr,
       });
-      order.provisionedServer = server;
+      // Security: never store plaintext root password inside the payment ledger snapshot
+      const { initialRootPassword: _redactedPwd, ...safeServerSnapshot } = server;
+      order.provisionedServer = safeServerSnapshot;
     } catch {
       // Payment stays PAID even if hypervisor provisioning is queued
     }
@@ -411,8 +437,10 @@ export function verifyUpiBridgeHmac(rawBody: string, signatureHex: string): bool
   if (!secret || !signatureHex) return false;
   const expected = crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
   const cleanSig = signatureHex.trim().replace(/^sha256=/i, "");
-  if (expected.length !== cleanSig.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(cleanSig, "utf8"));
+  const bufA = Buffer.from(expected, "utf8");
+  const bufB = Buffer.from(cleanSig, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**
@@ -434,49 +462,51 @@ export async function ingestVerifiedUpiCredit(input: {
   }
   const exactAmountStr = numAmount.toFixed(2);
 
-  const ledger = readLedger();
-  expireStaleOrders(ledger);
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
 
-  if (ledger.usedRefs.includes(cleanUtr)) {
-    throw new Error("Duplicate UTR: this bank credit was already processed.");
-  }
+    if (ledger.usedRefs.includes(cleanUtr)) {
+      throw new Error("Duplicate UTR: this bank credit was already processed.");
+    }
 
-  const receipt: IngestedUpiReceipt = {
-    utr: cleanUtr,
-    amountInr: numAmount,
-    exactAmountStr,
-    ...(input.orderId ? { orderId: input.orderId.trim().toUpperCase() } : {}),
-    ...(input.senderText ? { senderText: input.senderText.slice(0, 240) } : {}),
-    receivedAt: new Date().toISOString(),
-  };
+    const receipt: IngestedUpiReceipt = {
+      utr: cleanUtr,
+      amountInr: numAmount,
+      exactAmountStr,
+      ...(input.orderId ? { orderId: input.orderId.trim().toUpperCase() } : {}),
+      ...(input.senderText ? { senderText: input.senderText.slice(0, 240) } : {}),
+      receivedAt: new Date().toISOString(),
+    };
 
-  // Match by explicit orderId first, then by unique exact paise amount among active PENDING UPI orders
-  let match: SparrowxPayOrder | undefined;
-  if (receipt.orderId) {
-    match = ledger.orders.find(
-      (o) =>
-        o.orderId === receipt.orderId &&
-        o.status === "PENDING" &&
-        o.method === "upi" &&
-        o.exactAmount === exactAmountStr,
-    );
-  }
-  if (!match) {
-    match = ledger.orders.find(
-      (o) => o.status === "PENDING" && o.method === "upi" && o.exactAmount === exactAmountStr,
-    );
-  }
+    // Match by explicit orderId first, then by unique exact paise amount among active PENDING UPI orders
+    let match: SparrowxPayOrder | undefined;
+    if (receipt.orderId) {
+      match = ledger.orders.find(
+        (o) =>
+          o.orderId === receipt.orderId &&
+          o.status === "PENDING" &&
+          o.method === "upi" &&
+          o.exactAmount === exactAmountStr,
+      );
+    }
+    if (!match) {
+      match = ledger.orders.find(
+        (o) => o.status === "PENDING" && o.method === "upi" && o.exactAmount === exactAmountStr,
+      );
+    }
 
-  if (match) {
-    receipt.matchedOrderId = match.orderId;
+    if (match) {
+      receipt.matchedOrderId = match.orderId;
+      ledger.receipts.unshift(receipt);
+      const finalized = await finalizePaidOrder(ledger, match, cleanUtr, "upi_bank_bridge");
+      return { matched: true, order: finalized, receipt };
+    }
+
     ledger.receipts.unshift(receipt);
-    const finalized = await finalizePaidOrder(ledger, match, cleanUtr, "upi_bank_bridge");
-    return { matched: true, order: finalized, receipt };
-  }
-
-  ledger.receipts.unshift(receipt);
-  writeLedger(ledger);
-  return { matched: false, receipt };
+    writeLedger(ledger);
+    return { matched: false, receipt };
+  });
 }
 
 /**
@@ -493,39 +523,41 @@ export async function verifySubmittedUtr(
     return { verified: false, order: null, message: "Enter a valid 12-digit UPI UTR reference." };
   }
 
-  const ledger = readLedger();
-  expireStaleOrders(ledger);
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
 
-  const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
-  if (!order) return { verified: false, order: null, message: "Order not found." };
-  if (order.status === "PAID") {
-    return { verified: true, order, message: "Order is already confirmed." };
-  }
-  if (order.status === "EXPIRED") {
-    return { verified: false, order, message: "Order expired. Please generate a new payment QR." };
-  }
-  if (ledger.usedRefs.includes(cleanUtr)) {
-    return { verified: false, order, message: "This UTR has already been used for another order." };
-  }
+    const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
+    if (!order) return { verified: false, order: null, message: "Order not found." };
+    if (order.status === "PAID") {
+      return { verified: true, order, message: "Order is already confirmed." };
+    }
+    if (order.status === "EXPIRED") {
+      return { verified: false, order, message: "Order expired. Please generate a new payment QR." };
+    }
+    if (ledger.usedRefs.includes(cleanUtr)) {
+      return { verified: false, order, message: "This UTR has already been used for another order." };
+    }
 
-  const receipt = ledger.receipts.find(
-    (r) =>
-      r.utr === cleanUtr &&
-      !r.matchedOrderId &&
-      r.exactAmountStr === order.exactAmount,
-  );
-  if (!receipt) {
-    return {
-      verified: false,
-      order,
-      message:
-        "Payment reference not matched yet. Verifying your transfer (usually 5–15 seconds).",
-    };
-  }
+    const receipt = ledger.receipts.find(
+      (r) =>
+        r.utr === cleanUtr &&
+        !r.matchedOrderId &&
+        r.exactAmountStr === order.exactAmount,
+    );
+    if (!receipt) {
+      return {
+        verified: false,
+        order,
+        message:
+          "Payment reference not matched yet. Verifying your transfer (usually 5–15 seconds).",
+      };
+    }
 
-  receipt.matchedOrderId = order.orderId;
-  const finalized = await finalizePaidOrder(ledger, order, cleanUtr, "upi_bank_bridge");
-  return { verified: true, order: finalized, message: "Payment verified." };
+    receipt.matchedOrderId = order.orderId;
+    const finalized = await finalizePaidOrder(ledger, order, cleanUtr, "upi_bank_bridge");
+    return { verified: true, order: finalized, message: "Payment verified." };
+  });
 }
 
 export function buildBinanceSignedQuery(params: Record<string, string | number>, secret: string): string {
@@ -556,17 +588,17 @@ export async function pollBinanceDepositForOrder(
   fetcher: typeof fetch = fetch,
 ): Promise<{ verified: boolean; order: SparrowxPayOrder | null; message: string }> {
   const cleanOrderId = orderId.trim().toUpperCase();
-  const ledger = readLedger();
-  expireStaleOrders(ledger);
+  const initialLedger = readLedger();
+  expireStaleOrders(initialLedger);
 
-  const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
-  if (!order) return { verified: false, order: null, message: "Order not found." };
-  if (order.status === "PAID") return { verified: true, order, message: "Order already confirmed." };
-  if (order.status === "EXPIRED") {
-    return { verified: false, order, message: "Order expired. Create a new payment order." };
+  const initialOrder = initialLedger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
+  if (!initialOrder) return { verified: false, order: null, message: "Order not found." };
+  if (initialOrder.status === "PAID") return { verified: true, order: initialOrder, message: "Order already confirmed." };
+  if (initialOrder.status === "EXPIRED") {
+    return { verified: false, order: initialOrder, message: "Order expired. Create a new payment order." };
   }
-  if (order.currency !== "USDT") {
-    return { verified: false, order, message: "Not a Binance USDT order." };
+  if (initialOrder.currency !== "USDT") {
+    return { verified: false, order: initialOrder, message: "Not a Binance USDT order." };
   }
 
   const apiKey = process.env.SPARROWX_BINANCE_API_KEY?.trim();
@@ -574,12 +606,25 @@ export async function pollBinanceDepositForOrder(
   if (!apiKey || !apiSecret) {
     return {
       verified: false,
-      order,
+      order: initialOrder,
       message: "SparrowX Pay USDT verification is not configured on this server yet.",
     };
   }
 
-  const createdMs = new Date(order.createdAt).getTime();
+  // Throttle repeated external Binance API calls per order when using default live fetch
+  if (fetcher === fetch) {
+    const lastPoll = binancePollCooldown.get(cleanOrderId) ?? 0;
+    if (Date.now() - lastPoll < 8_000) {
+      return {
+        verified: false,
+        order: initialOrder,
+        message: `Verifying ${initialOrder.exactAmount} USDT (${initialOrder.network}) transfer…`,
+      };
+    }
+    binancePollCooldown.set(cleanOrderId, Date.now());
+  }
+
+  const createdMs = new Date(initialOrder.createdAt).getTime();
   const signedQs = buildBinanceSignedQuery(
     {
       coin: "USDT",
@@ -591,6 +636,7 @@ export async function pollBinanceDepositForOrder(
     apiSecret,
   );
 
+  // Network I/O executes OUTSIDE the ledger lock so concurrent orders/receipts are never overwritten
   const res = await fetcher(`https://api.binance.com/sapi/v1/capital/deposit/hisrec?${signedQs}`, {
     headers: { "X-MBX-APIKEY": apiKey },
     signal: AbortSignal.timeout(8000),
@@ -598,42 +644,54 @@ export async function pollBinanceDepositForOrder(
   if (!res.ok) {
     return {
       verified: false,
-      order,
+      order: initialOrder,
       message: `Binance API returned HTTP ${res.status}.`,
     };
   }
 
   const deposits = (await res.json()) as BinanceDepositRecord[];
   if (!Array.isArray(deposits)) {
-    return { verified: false, order, message: "Unexpected Binance API response." };
+    return { verified: false, order: initialOrder, message: "Unexpected Binance API response." };
   }
 
-  const expectedAmount = Number(order.exactAmount);
-  const expectedNet = order.network === "TRC20" ? "TRX" : "BSC";
+  // Re-read fresh ledger INSIDE lock before matching & finalizing atomically
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
+    const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
+    if (!order) return { verified: false, order: null, message: "Order not found." };
+    if (order.status === "PAID") return { verified: true, order, message: "Order already confirmed." };
+    if (order.status === "EXPIRED") {
+      return { verified: false, order, message: "Order expired. Create a new payment order." };
+    }
 
-  const match = deposits.find((d) => {
-    if (d.status !== 1 || d.coin !== "USDT" || !d.txId) return false;
-    if (ledger.usedRefs.includes(d.txId.trim().toUpperCase())) return false;
-    const amtDiff = Math.abs(Number(d.amount) - expectedAmount);
-    if (amtDiff > 0.0001) return false;
-    if (d.network && d.network !== expectedNet && d.network !== order.network) return false;
-    return true;
-  });
+    const expectedAmount = Number(order.exactAmount);
+    const expectedNet = order.network === "TRC20" ? "TRX" : "BSC";
 
-  if (!match) {
+    const match = deposits.find((d) => {
+      if (d.status !== 1 || d.coin !== "USDT" || !d.txId) return false;
+      if (ledger.usedRefs.includes(d.txId.trim().toUpperCase())) return false;
+      const amtDiff = Math.abs(Number(d.amount) - expectedAmount);
+      if (amtDiff > 0.0001) return false;
+      if (d.network && d.network !== expectedNet && d.network !== order.network) return false;
+      return true;
+    });
+
+    if (!match) {
+      return {
+        verified: false,
+        order,
+        message: `Verifying ${order.exactAmount} USDT (${order.network}) transfer…`,
+      };
+    }
+
+    const finalized = await finalizePaidOrder(ledger, order, match.txId, "binance_spot_api");
     return {
-      verified: false,
-      order,
-      message: `Verifying ${order.exactAmount} USDT (${order.network}) transfer…`,
+      verified: true,
+      order: finalized,
+      message: `Verified ${order.exactAmount} USDT transfer (${match.txId.slice(0, 12)}…).`,
     };
-  }
-
-  const finalized = await finalizePaidOrder(ledger, order, match.txId, "binance_spot_api");
-  return {
-    verified: true,
-    order: finalized,
-    message: `Verified ${order.exactAmount} USDT transfer (${match.txId.slice(0, 12)}…).`,
-  };
+  });
 }
 
 export function getSparrowxPayOrder(orderId: string): SparrowxPayOrder | null {
@@ -672,55 +730,58 @@ export async function payOrderWithSparrowxCoins(input: {
     return { ok: false, status: 401, error: "Sign in with your SparrowX account to pay with SparrowX Coins." };
   }
 
-  const ledger = readLedger();
-  expireStaleOrders(ledger);
-  const order = ledger.orders.find((o) => o.orderId === input.orderId.trim().toUpperCase());
-  if (!order) {
-    return { ok: false, status: 404, error: "Order not found." };
-  }
-  if (order.service === "wallet") {
-    return {
-      ok: false,
-      status: 400,
-      error: "Use UPI QR or Binance USDT to top up SparrowX Coins.",
-    };
-  }
-  if (order.customerEmail && order.customerEmail.toLowerCase() !== cleanEmail) {
-    return { ok: false, status: 403, error: "Forbidden: order belongs to another account." };
-  }
-  if (order.status === "PAID") {
-    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
-    const w = await getUnifiedWalletForEmail(cleanEmail, 1);
-    return { ok: true, order, balance: w.coins };
-  }
-  if (order.status === "EXPIRED") {
-    return { ok: false, status: 410, error: "Order has expired. Please reopen checkout to create a fresh order." };
-  }
+  // Acquire process-wide ledger mutex so concurrent requests cannot double-spend or double-provision
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
+    const order = ledger.orders.find((o) => o.orderId === input.orderId.trim().toUpperCase());
+    if (!order) {
+      return { ok: false, status: 404, error: "Order not found." };
+    }
+    if (order.service === "wallet") {
+      return {
+        ok: false,
+        status: 400,
+        error: "Use UPI QR or Binance USDT to top up SparrowX Coins.",
+      };
+    }
+    if (order.customerEmail && order.customerEmail.toLowerCase() !== cleanEmail) {
+      return { ok: false, status: 403, error: "Forbidden: order belongs to another account." };
+    }
+    if (order.status === "PAID") {
+      const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+      const w = await getUnifiedWalletForEmail(cleanEmail, 1);
+      return { ok: true, order, balance: w.coins };
+    }
+    if (order.status === "EXPIRED") {
+      return { ok: false, status: 410, error: "Order has expired. Please reopen checkout to create a fresh order." };
+    }
 
-  // Bind customerEmail to the authenticated SSO email so entitlements & server ownership attach cleanly
-  order.customerEmail = cleanEmail;
-  order.method = "sparrowx_coins";
-  order.currency = "COINS";
-  order.exactAmount = String(order.amountInr);
+    // Bind customerEmail to the authenticated SSO email so entitlements & server ownership attach cleanly
+    order.customerEmail = cleanEmail;
+    order.method = "sparrowx_coins";
+    order.currency = "COINS";
+    order.exactAmount = String(order.amountInr);
 
-  const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
-  const spend = await spendUnifiedWalletCoins({
-    email: cleanEmail,
-    coins: order.amountInr,
-    description: `${order.planName} (${order.service.toUpperCase()}) · Order ${order.orderId}`,
+    const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+    const spend = await spendUnifiedWalletCoins({
+      email: cleanEmail,
+      coins: order.amountInr,
+      description: `${order.planName} (${order.service.toUpperCase()}) · Order ${order.orderId}`,
+    });
+
+    if (!spend.ok) {
+      return {
+        ok: false,
+        status: 402,
+        error: spend.error,
+        balance: spend.balance,
+        shortfall: spend.shortfall,
+      };
+    }
+
+    const ref = `COIN-${order.orderId}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const finalized = await finalizePaidOrder(ledger, order, ref, "sparrowx_coins");
+    return { ok: true, order: finalized, balance: spend.balance };
   });
-
-  if (!spend.ok) {
-    return {
-      ok: false,
-      status: 402,
-      error: spend.error,
-      balance: spend.balance,
-      shortfall: spend.shortfall,
-    };
-  }
-
-  const ref = `COIN-${order.orderId}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-  const finalized = await finalizePaidOrder(ledger, order, ref, "sparrowx_coins");
-  return { ok: true, order: finalized, balance: spend.balance };
 }

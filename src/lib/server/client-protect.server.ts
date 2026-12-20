@@ -287,8 +287,11 @@ export async function createBoundClientVpsBundle(input: {
 
   await withRegistryLock(async () => {
     const existing = await readClientVpsRegistry();
-    existing.unshift(record);
-    await writeClientVpsRegistry(existing.slice(0, 500));
+    // Security (M-7): Bound per-account agents (max 25 per email) instead of evicting other tenants' agents
+    const ownAgents = existing.filter((a) => a.email.toLowerCase() === emailClean);
+    const otherAgents = existing.filter((a) => a.email.toLowerCase() !== emailClean);
+    const nextOwn = [record, ...ownAgents].slice(0, 25);
+    await writeClientVpsRegistry([...nextOwn, ...otherAgents]);
   });
 
   const filename = `sparrowx-protect-${username}-${shortRand}.sh`;

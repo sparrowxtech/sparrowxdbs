@@ -416,9 +416,10 @@ ensure_firewall_web_ports() {
   local ipt changed=0
   ipt="$(command -v iptables || echo /usr/sbin/iptables)"
   if [ -x "${ipt}" ]; then
-    ensure_ipt_rule filter INPUT INSERT -p tcp --dport "${HTTP_PORT}" -j ACCEPT && changed=1
-    ensure_ipt_rule filter INPUT INSERT -p tcp --dport "${HTTPS_PORT}" -j ACCEPT && changed=1
-    ensure_ipt_rule filter INPUT INSERT -p tcp --dport 22 -j ACCEPT && changed=1
+    # Append ACCEPT rules instead of inserting at position 1 so Fail2Ban / DDoS DROP chains stay enforced first
+    ensure_ipt_rule filter INPUT APPEND -p tcp --dport "${HTTP_PORT}" -j ACCEPT && changed=1
+    ensure_ipt_rule filter INPUT APPEND -p tcp --dport "${HTTPS_PORT}" -j ACCEPT && changed=1
+    ensure_ipt_rule filter INPUT APPEND -p tcp --dport 22 -j ACCEPT && changed=1
     # Remove any non-DOCKER PREROUTING hijack on 80/443
     local bad_nat
     while read -r bad_nat; do
@@ -434,7 +435,7 @@ ensure_firewall_web_ports() {
     ufw allow "${HTTPS_PORT}/tcp" >/dev/null 2>&1 || true
     if [ -f /etc/wireguard/wg0.conf ]; then
       ufw allow 51820/udp >/dev/null 2>&1 || true
-      ufw allow 8006/tcp >/dev/null 2>&1 || true
+      # Security: keep Proxmox port 8006 accessible over WireGuard rather than forcing 0.0.0.0/0 UFW allow
     fi
   fi
   [ "${changed}" -eq 1 ] && HEALED+=("fw:opened-web-ports")

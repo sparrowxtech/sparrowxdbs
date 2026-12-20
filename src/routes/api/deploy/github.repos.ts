@@ -16,7 +16,19 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
         const detectRepo = url.searchParams.get("detect");
 
         // Optional framework auto-detection for a public or private GitHub repo (`owner/repo`)
-        if (detectRepo && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(detectRepo)) {
+        const repoParts = detectRepo ? detectRepo.split("/") : [];
+        const safeOwner = repoParts.length === 2 ? (repoParts[0] ?? "") : "";
+        const safeRepo = repoParts.length === 2 ? (repoParts[1] ?? "") : "";
+        const isSafeRepoSlug =
+          Boolean(safeOwner && safeRepo) &&
+          safeOwner !== "." &&
+          safeOwner !== ".." &&
+          safeRepo !== "." &&
+          safeRepo !== ".." &&
+          /^[a-zA-Z0-9_.-]+$/.test(safeOwner) &&
+          /^[a-zA-Z0-9_.-]+$/.test(safeRepo);
+        if (isSafeRepoSlug) {
+          const safeRepoPath = `${encodeURIComponent(safeOwner)}/${encodeURIComponent(safeRepo)}`;
           const headers: Record<string, string> = {
             Accept: "application/vnd.github+json",
             "User-Agent": "SparrowX-Deploy/2.0",
@@ -24,7 +36,7 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
           if (gh.accessToken) headers.Authorization = `Bearer ${gh.accessToken}`;
 
           try {
-            const contentsRes = await fetch(`https://api.github.com/repos/${detectRepo}/contents`, {
+            const contentsRes = await fetch(`https://api.github.com/repos/${safeRepoPath}/contents`, {
               headers,
               signal: AbortSignal.timeout(6000),
             });
@@ -53,7 +65,7 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
               port = 8000;
             } else if (names.has("package.json")) {
               const pkgRes = await fetch(
-                `https://api.github.com/repos/${detectRepo}/contents/package.json`,
+                `https://api.github.com/repos/${safeRepoPath}/contents/package.json`,
                 { headers, signal: AbortSignal.timeout(5000) },
               ).catch(() => null);
               let depsText = "";

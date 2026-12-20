@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { timingSafeEqual } from "./crypto.server";
 import { provisionServerFromPaidOrder, type ManagedInfraServer } from "./proxmox.server";
 
 export type UpiOrderStatus = "PENDING" | "PAID" | "EXPIRED";
@@ -47,6 +48,7 @@ interface IncomingBridgeReceipt {
 
 const upiOrderStore = new Map<string, UpiPaymentOrder>();
 const unmatchedBridgeReceipts = new Map<string, IncomingBridgeReceipt>();
+const usedLegacyUtrs = new Set<string>();
 
 export function getUpiGatewayConfig() {
   const upiId = (process.env.SPARROWX_UPI_ID || "sparrowx@okaxis").trim();
@@ -150,7 +152,7 @@ function finalizePaidOrder(
   order.paidAt = new Date().toISOString();
 
   if (order.service === "infra" && !order.provisionedServer) {
-    order.provisionedServer = provisionServerFromPaidOrder({
+    const server = provisionServerFromPaidOrder({
       orderId: order.orderId,
       ownerEmail: order.customerEmail,
       planId: order.planId,
@@ -167,6 +169,9 @@ function finalizePaidOrder(
       ...(order.metadata?.bandwidthQuotaTb ? { bandwidthQuotaTb: order.metadata.bandwidthQuotaTb } : {}),
       monthlyPriceInr: order.amountInr,
     });
+    // Never retain plaintext initialRootPassword inside legacy payment order state
+    const { initialRootPassword: _redacted, ...safeServer } = server;
+    order.provisionedServer = safeServer;
   }
 
   upiOrderStore.set(order.orderId, order);
@@ -191,19 +196,17 @@ export function processUpiAutoWebhook(input: {
 
   if (rzpSecret && rzpSig) {
     const expected = crypto.createHmac("sha256", rzpSecret).update(input.rawBody).digest("hex");
-    if (
-      expected.length === rzpSig.length &&
-      crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(rzpSig))
-    ) {
+    if (timingSafeEqual(expected, rzpSig)) {
+      // Only honor captured payment events on Razorpay webhooks
+      if (input.payload.event && input.payload.event !== "payment.captured") {
+        return { ok: true, status: 200, message: "Ignored non-captured Razorpay event." };
+      }
       verifiedSource = "gateway_webhook";
     } else {
       return { ok: false, status: 401, message: "Invalid Razorpay webhook HMAC signature." };
     }
   } else if (bridgeSecret && bridgeToken) {
-    if (
-      bridgeSecret.length === bridgeToken.length &&
-      crypto.timingSafeEqual(Buffer.from(bridgeSecret), Buffer.from(bridgeToken))
-    ) {
+    if (timingSafeEqual(bridgeSecret, bridgeToken)) {
       verifiedSource = "android_upi_bridge";
     } else {
       return { ok: false, status: 401, message: "Invalid SparrowX UPI Bridge secret." };
@@ -218,7 +221,14 @@ export function processUpiAutoWebhook(input: {
   const utr = String(input.payload.utr || input.payload.rrn || `UTR${Date.now().toString().slice(-9)}`)
     .trim()
     .toUpperCase();
-  const amountVal = Number(input.payload.amountInr || input.payload.amount || 0);
+  if (usedLegacyUtrs.has(utr)) {
+    return { ok: false, status: 409, message: `Duplicate UTR ${utr} already redeemed.` };
+  }
+  const rawAmt = Number(input.payload.amountInr || input.payload.amount || 0);
+  const amountVal =
+    verifiedSource === "gateway_webhook" && !input.payload.amountInr && rawAmt >= 100
+      ? rawAmt / 100
+      : rawAmt;
 
   let target = orderId ? upiOrderStore.get(orderId) : undefined;
   // Security (C-09): Always verify exact amount match even when orderId matches to prevent underpayment bypass
@@ -255,6 +265,7 @@ export function processUpiAutoWebhook(input: {
     };
   }
 
+  usedLegacyUtrs.add(utr);
   const finalized = finalizePaidOrder(target, utr, verifiedSource);
   return {
     ok: true,

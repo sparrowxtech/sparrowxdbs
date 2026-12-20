@@ -181,6 +181,12 @@ int xdp_anti_ddos(struct xdp_md *ctx) {
         return XDP_PASS;
       }
 
+      /* Always fast-pass WireGuard tunnel packets (UDP 51820) so OVH <-> Proxmox never drops */
+      if (bpf_ntohs(udp->dest) == 51820 || bpf_ntohs(udp->source) == 51820) {
+        stat_inc(3);
+        return XDP_PASS;
+      }
+
       struct ip_rate_state *st = bpf_map_lookup_elem(&ip_rate_map, &src_ip);
       if (!st) {
         struct ip_rate_state init_st = {

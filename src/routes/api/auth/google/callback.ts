@@ -145,7 +145,7 @@ export const Route = createFileRoute("/api/auth/google/callback")({
             name?: string;
           };
 
-          if (!profile.email || profile.email_verified === false) {
+          if (!profile.email || profile.email_verified !== true) {
             return failRedirect("Your Google account must have a verified email address.");
           }
 

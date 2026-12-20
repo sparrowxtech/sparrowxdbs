@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+const seenGithubDeliveries = new Set<string>();
+
 export const Route = createFileRoute("/api/webhooks/github")({
   server: {
     handlers: {
@@ -39,6 +41,16 @@ export const Route = createFileRoute("/api/webhooks/github")({
 
         const eventType = request.headers.get("x-github-event") || "unknown";
         const deliveryId = request.headers.get("x-github-delivery");
+        if (deliveryId) {
+          if (seenGithubDeliveries.has(deliveryId)) {
+            return Response.json({ ok: true, deduplicated: true, deliveryId });
+          }
+          if (seenGithubDeliveries.size > 5000) {
+            const oldest = seenGithubDeliveries.values().next().value;
+            if (oldest) seenGithubDeliveries.delete(oldest);
+          }
+          seenGithubDeliveries.add(deliveryId);
+        }
 
         if (eventType === "ping") {
           return Response.json({ ok: true, pong: true, deliveryId });

@@ -56,11 +56,11 @@ export const Route = createFileRoute("/api/infra/os-options")({
               return {
                 id,
                 label,
-                version: "Proxmox template",
+                version: "Cloud Image",
                 family,
                 iconKey,
                 brandColor: isWindows ? "#00A4EF" : "#38BDF8",
-                tagline: "Detected from a Proxmox template",
+                tagline: "Ready for instant SparrowX Cloud deployment",
                 monthlyAddonUsd: 0,
                 monthlyAddonInr: 0,
               };

@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 type LifecycleAction =
   | "rotate_password"
   | "backup"
+  | "export_sql"
   | "list_backups"
   | "upgrade_plan"
   | "suspend"
@@ -99,6 +100,18 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.tenantId,
               );
               return Response.json({ ok: true, snapshot });
+            }
+            case "export_sql": {
+              const dump = await provisioner.exportTenantDatabaseSql(
+                dbName,
+                actor,
+                auth.isAdmin,
+                auth.tenantId,
+              );
+              return Response.json(
+                { ok: true, ...dump },
+                { headers: { "Cache-Control": "no-store" } },
+              );
             }
             case "list_backups": {
               const snapshots = await provisioner.listDatabaseSnapshots(

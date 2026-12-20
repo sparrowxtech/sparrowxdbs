@@ -184,7 +184,28 @@ export const createProjectSchema = z.object({
     .string()
     .trim()
     .url("Must be a valid HTTPS Git repository URL")
-    .refine((u) => u.startsWith("https://"), "Only HTTPS Git repositories are allowed"),
+    .refine((u) => {
+      try {
+        const parsed = new URL(u);
+        if (parsed.protocol !== "https:") return false;
+        if (parsed.username || parsed.password) return false;
+        const h = parsed.hostname.toLowerCase();
+        if (
+          !h ||
+          !h.includes(".") ||
+          h === "localhost" ||
+          h.endsWith(".local") ||
+          h.endsWith(".internal") ||
+          h.endsWith(".lan") ||
+          /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?f[cd]|\[?fe80)/i.test(h)
+        ) {
+          return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Only public HTTPS Git repositories without credentials or private hosts are allowed"),
   branch: z
     .string()
     .trim()

@@ -579,7 +579,7 @@ export function SparrowxInfraConfigurator({
                             ? currency === "INR"
                               ? `+₹${os.monthlyAddonInr.toLocaleString("en-IN")}/mo`
                               : `+$${os.monthlyAddonUsd}/mo`
-                            : available ? "Proxmox image ready" : "Unavailable"}
+                            : available ? "Cloud image ready" : "Unavailable"}
                         </span>
                       </div>
 
@@ -597,8 +597,8 @@ export function SparrowxInfraConfigurator({
                             {os.family === "Windows"
                               ? "Windows deployment is not configured yet"
                               : osAvailability === null
-                                ? "Checking Proxmox image…"
-                                : "No exact matching Proxmox image"}
+                                ? "Checking cloud image…"
+                                : "OS image currently unavailable"}
                           </p>
                         )}
                       </div>
@@ -1006,6 +1006,10 @@ export function SparrowxInfraConfigurator({
           region,
           os: `${selectedOs.label} ${selectedOs.version}`,
           osId: selectedOs.id,
+          billingCycle,
+          extraIpv4,
+          enableNightlyBackup,
+          enableWireguardMesh,
           ...(sshPublicKey.trim() ? { sshPublicKey: sshPublicKey.trim() } : {}),
           ...parsePlanHardwareSpecs(selectedPlan),
           hostname: hostnameInput || `${selectedPlan.id}.sparrowx.net`,

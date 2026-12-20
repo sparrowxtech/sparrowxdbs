@@ -59,8 +59,9 @@ export const getSecurityAuditChain = createServerFn({ method: "GET" })
   .handler(async ({ data: tenantId }): Promise<ImmutableAuditLogEntry[]> => {
     const auth = await requireSocAuth(tenantId);
     const { getTenantAuditLogs } = await import("./server/security-soc.server");
-    const scopedTenant = auth.isAdmin ? tenantId : auth.tenantId || tenantId;
-    return getTenantAuditLogs(scopedTenant);
+    const scopedTenant = auth.isAdmin ? tenantId : auth.tenantId;
+    if (!auth.isAdmin && !scopedTenant) return [];
+    return getTenantAuditLogs(scopedTenant, { isAdmin: auth.isAdmin });
   });
 
 export const verifyAuditChainIntegrity = createServerFn({ method: "GET" }).handler(
@@ -93,11 +94,14 @@ export const executeContainmentAction = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ContainmentResult> => {
     const auth = await requireSocAuth(data.tenantId);
     const { executeSocContainment } = await import("./server/security-soc.server");
-    return executeSocContainment({
-      ...data,
-      actor: auth.actorEmail || data.actor,
-      tenantId: auth.isAdmin ? data.tenantId : auth.tenantId || data.tenantId,
-    });
+    return executeSocContainment(
+      {
+        ...data,
+        actor: auth.actorEmail || data.actor,
+        tenantId: auth.isAdmin ? data.tenantId : auth.tenantId || data.tenantId,
+      },
+      { isAdmin: auth.isAdmin },
+    );
   });
 
 export const getFirewallRules = createServerFn({ method: "GET" })

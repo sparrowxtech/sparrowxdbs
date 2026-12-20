@@ -3,13 +3,40 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/db/health")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         try {
-          const { getDbClusterHealth } = await import(
-            "@/lib/server/pg-provisioner.server"
+          const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
+            "@/lib/server/db-auth.server"
           );
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`db-health:${ip}`, 40, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
+            );
+          }
+          const auth = await authorizeDbRequest(request);
+          const { getDbClusterHealth } = await import("@/lib/server/pg-provisioner.server");
           const health = await getDbClusterHealth();
-          return Response.json(health);
+          // Security (L-1): Restrict host CPU/RAM/WAL/database counts to authenticated Studio users & admins
+          if (!auth.authorized) {
+            return Response.json(
+              {
+                ok: health.ok,
+                status: health.ok ? "healthy" : "degraded",
+                engine: health.engine,
+                pgvectorAvailable: health.pgvectorAvailable,
+                pgcryptoAvailable: health.pgcryptoAvailable,
+                realtimeAvailable: health.realtimeAvailable,
+                originRegion: health.originRegion,
+                originLocation: health.originLocation,
+                checkedAt: health.checkedAt,
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          return Response.json(health, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const message = err instanceof Error ? err.message : "PostgreSQL cluster unreachable";
           const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");

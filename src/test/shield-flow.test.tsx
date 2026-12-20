@@ -20,6 +20,7 @@ vi.mock("@/lib/supabase", async () => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 const DEMO_OPERATOR: AppUser = {
@@ -52,6 +53,30 @@ describe("SparrowX Security (sec.sparrowx.net) Landing -> Client Area -> SOC Das
   });
 
   it("lands authenticated users in the Client Area first (with Off / Not Configured states) before entering the Security + SOC Dashboard", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/client/entitlements")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              authenticated: true,
+              email: DEMO_OPERATOR.email,
+              isAdmin: false,
+              services: {
+                shield: { active: true, source: "grant" },
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
     render(<SparrowxShieldEngine currentUser={DEMO_OPERATOR} initialStage="client-area" />);
 
     await waitFor(() => {

@@ -26,8 +26,8 @@ interface CatalogAddOn {
 const MINECRAFT_PLUGINS: CatalogAddOn[] = [
   { id: "essentialsx", name: "EssentialsX", category: "Core", description: "Homes, warps, economy, kits & moderation commands", version: "2.21.0" },
   { id: "luckperms", name: "LuckPerms", category: "Permissions", description: "High-performance rank & permission web editor", version: "5.4.145" },
-  { id: "worldedit", name: "FastAsyncWorldEdit", category: "Building", description: "Blazing-fast async terrain & schematic editing", version: "2.11.2" },
-  { id: "geyser", name: "GeyserMC + Floodgate", category: "Crossplay", description: "Allow Bedrock Edition players to join Java servers", version: "2.4.2" },
+  { id: "viaversion", name: "ViaVersion", category: "Compatibility", description: "Allow newer Minecraft client versions to join cleanly", version: "5.2.0" },
+  { id: "geyser", name: "GeyserMC", category: "Crossplay", description: "Allow Bedrock Edition players to join Java servers", version: "2.4.2" },
   { id: "spark", name: "Spark Profiler", category: "Performance", description: "Live 20.0 TPS & CPU/memory lag profiler", version: "1.10.109" },
   { id: "vault", name: "Vault", category: "API", description: "Universal economy, chat & permissions bridge", version: "1.7.3" },
 ];
@@ -127,6 +127,7 @@ export function ServerSmartToolbox({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"addons" | "ai-config" | "connections">("addons");
   const [installedIds, setInstalledIds] = useState<string[]>([]);
+  const [installingId, setInstallingId] = useState<string | null>(null);
   const [copiedConfig, setCopiedConfig] = useState(false);
 
   const service = server.service ?? "minecraft";
@@ -140,12 +141,54 @@ export function ServerSmartToolbox({
           : { title: "Discord Bot Runtime & Packages", badge: "Node.js / Python / Lavalink", items: BOT_PRESETS };
 
   const aiConfig = buildAiConfigForServer(server);
+  const LIVE_INSTALLABLE_IDS = new Set([
+    "essentialsx",
+    "luckperms",
+    "vault",
+    "viaversion",
+    "geyser",
+    "spark",
+  ]);
 
-  const handleInstallAddon = (item: CatalogAddOn) => {
-    if (installedIds.includes(item.id)) return;
+  const handleInstallAddon = async (item: CatalogAddOn) => {
+    if (installedIds.includes(item.id) || installingId === item.id) return;
+
+    if (service === "minecraft" && LIVE_INSTALLABLE_IDS.has(item.id) && server.id && server.identifier) {
+      setInstallingId(item.id);
+      try {
+        const res = await fetch("/api/game/diagnostics", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "install_plugin",
+            serverId: server.id,
+            identifier: server.identifier,
+            pluginId: item.id,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as { ok?: boolean; detail?: string; error?: string } | null;
+        if (!res.ok || !data?.ok) {
+          toast.error(`Failed to install ${item.name}`, {
+            description: data?.detail || data?.error || "Verify the server node is online and retry.",
+          });
+          return;
+        }
+        setInstalledIds((prev) => [...prev, item.id]);
+        toast.success(`Installed ${item.name} onto ${server.name}`, {
+          description: data.detail || "Downloaded directly into /plugins. Restart the server to activate.",
+        });
+      } catch {
+        toast.error(`Network error while pulling ${item.name}`);
+      } finally {
+        setInstallingId(null);
+      }
+      return;
+    }
+
     setInstalledIds((prev) => [...prev, item.id]);
-    toast.success(`Queued ${item.name} v${item.version}`, {
-      description: `Open Pterodactyl Panel on ${server.name} to apply & restart cleanly.`,
+    toast.success(`Prepared ${item.name} v${item.version}`, {
+      description: `Open SparrowX Game Control Panel on ${server.name} to apply & restart cleanly.`,
     });
   };
 
@@ -240,12 +283,23 @@ export function ServerSmartToolbox({
                       <Button
                         type="button"
                         size="sm"
+                        disabled={installingId === item.id}
                         variant={isInstalled ? "secondary" : "outline"}
                         className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
-                        onClick={() => handleInstallAddon(item)}
+                        onClick={() => void handleInstallAddon(item)}
                       >
                         {isInstalled ? <Check className="size-3 text-emerald-400" /> : <Download className="size-3" />}
-                        <span>{isInstalled ? "Queued" : "Install"}</span>
+                        <span>
+                          {installingId === item.id
+                            ? "Pulling..."
+                            : isInstalled
+                              ? service === "minecraft" && LIVE_INSTALLABLE_IDS.has(item.id)
+                                ? "Installed"
+                                : "Prepared"
+                              : service === "minecraft" && LIVE_INSTALLABLE_IDS.has(item.id)
+                                ? "1-Click Install"
+                                : "Prepare"}
+                        </span>
                       </Button>
                     </div>
                   );
@@ -311,7 +365,7 @@ export function ServerSmartToolbox({
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Invite staff/co-owners with scoped permissions (Console, Files, Startup, Backups) or inspect live active player connections directly inside the Pterodactyl Console.
+                Invite staff/co-owners with scoped permissions (Console, Files, Startup, Backups) or inspect live active player connections directly inside the SparrowX Game Console.
               </p>
             </div>
           )}

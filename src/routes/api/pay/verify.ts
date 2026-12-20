@@ -28,11 +28,11 @@ export const Route = createFileRoute("/api/pay/verify")({
           }
 
           const mod = await import("@/lib/server/sparrowx-pay.server");
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
           const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
           const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
           const claims = await readMasterSsoFromRequest(request);
-          const isAdmin = hasValidAdminKey(request) || claims?.role === "admin";
+          const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 
           const existing = mod.getSparrowxPayOrder(orderId);
           if (!existing) {

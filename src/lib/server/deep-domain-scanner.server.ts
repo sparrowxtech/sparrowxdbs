@@ -86,14 +86,18 @@ function isPrivateOrReservedIp(ip: string): boolean {
     clean === "::1" ||
     clean === "::" ||
     clean === "0.0.0.0" ||
+    /^0{1,4}(:0{1,4}){6}:0{0,3}[01]$/.test(clean) ||
     /^fe[89ab][0-9a-f]:/.test(clean) ||
     /^f[cd][0-9a-f]{2}:/.test(clean) ||
     /^ff[0-9a-f]{2}:/.test(clean) ||
-    /^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(clean)
+    /^64:ff9b::/.test(clean) ||
+    /^100::/.test(clean) ||
+    /^2001:db8:/.test(clean) ||
+    /^(?:0{0,4}:){0,5}ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(clean)
   ) {
     return true;
   }
-  const v4Mapped = clean.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  const v4Mapped = clean.match(/^(?:::ffff:|(?:0{1,4}:){5}ffff:|::)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
   const ipv4Candidate = v4Mapped ? v4Mapped[1]! : clean;
   const parts = ipv4Candidate.split(".").map(Number);
   if (parts.length === 4 && parts.every((n) => !Number.isNaN(n) && n >= 0 && n <= 255)) {

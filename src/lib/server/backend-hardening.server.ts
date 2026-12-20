@@ -3,10 +3,14 @@ import { checkDbRateLimit, extractClientIp } from "./db-auth.server";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_JSON_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB
-const FILE_UPLOAD_PATH_PREFIXES = ["/api/drop", "/api/files"];
+const FILE_UPLOAD_PATH_PREFIXES = ["/api/drop", "/api/files", "/api/storage"];
 const EXTERNAL_INGEST_PATH_PREFIXES = [
-  "/api/pay/webhook",
-  "/api/upi/webhook",
+  "/api/pay/upi-ingest",
+  "/api/payments/upi/webhook",
+  "/api/public/razorpay/webhook",
+  "/api/webhooks/github",
+  "/api/v1/telemetry",
+  "/api/v1/verify",
   "/api/v1/ingest",
   "/api/client-protect/",
 ];
@@ -44,6 +48,12 @@ export function applyBackendSecurityHeaders(headers: Headers, request: Request):
   }
   if (!headers.has("X-Request-Id")) {
     headers.set("X-Request-Id", crypto.randomUUID());
+  }
+  if (!headers.has("Content-Security-Policy")) {
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
+    );
   }
   if (isHttpsRequest(request) && !headers.has("Strict-Transport-Security")) {
     headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
@@ -91,11 +101,18 @@ export function guardApiRequestHardening(
     }
   }
 
-  // 2. Browser Origin CSRF guard (exempt server-to-server webhooks & public telemetry SDKs)
+  // 2. Browser Origin & Sec-Fetch-Site CSRF guard (exempt server-to-server webhooks & public telemetry SDKs)
   const isExternalIngest = EXTERNAL_INGEST_PATH_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix),
   );
   const originHeader = (request.headers.get("origin") || "").trim();
+  const secFetchSite = (request.headers.get("sec-fetch-site") || "").trim().toLowerCase();
+  if (!isExternalIngest && !originHeader && secFetchSite === "cross-site") {
+    return Response.json(
+      { ok: false, error: "Cross-site request blocked." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!isExternalIngest && originHeader) {
     let originAllowed = false;
     try {

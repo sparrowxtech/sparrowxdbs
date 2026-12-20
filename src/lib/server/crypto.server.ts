@@ -6,6 +6,9 @@ import { sessionSecret } from "./config.server";
  * Used for all newly created and migrated server-side password hashes.
  */
 export function hashPasswordScrypt(password: string): string {
+  if (typeof password !== "string" || password.length === 0 || password.length > 256) {
+    throw new Error("Password must be between 1 and 256 characters.");
+  }
   const salt = nodeCrypto.randomBytes(16);
   const N = 16384;
   const r = 8;
@@ -19,14 +22,28 @@ export function isScryptHash(stored: string): boolean {
 }
 
 export function verifyPasswordScrypt(password: string, stored: string): boolean {
-  if (!password || !isScryptHash(stored)) return false;
+  if (!password || password.length > 256 || !isScryptHash(stored)) return false;
   const parts = stored.trim().split("$");
   const N = Number(parts[1]);
   const r = Number(parts[2]);
   const p = Number(parts[3]);
   const saltHex = parts[4];
   const expectedHex = parts[5];
-  if (!saltHex || !expectedHex || !Number.isFinite(N) || N < 1024 || N > 65536) return false;
+  if (
+    !saltHex ||
+    !expectedHex ||
+    !Number.isFinite(N) ||
+    N < 1024 ||
+    N > 65536 ||
+    !Number.isFinite(r) ||
+    r < 1 ||
+    r > 16 ||
+    !Number.isFinite(p) ||
+    p < 1 ||
+    p > 4
+  ) {
+    return false;
+  }
   try {
     const salt = Buffer.from(saltHex, "hex");
     const expected = Buffer.from(expectedHex, "hex");
@@ -95,10 +112,10 @@ export async function hmacSha256Hex(key: string, message: string): Promise<strin
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
+  // Compare fixed-length SHA-256 digests so secret length is never leaked by early return
+  const hashA = nodeCrypto.createHash("sha256").update(a, "utf8").digest();
+  const hashB = nodeCrypto.createHash("sha256").update(b, "utf8").digest();
+  return nodeCrypto.timingSafeEqual(hashA, hashB) && a.length === b.length;
 }
 
 /** Pterodactyl usernames: lowercase letters, digits, dot, dash, underscore; must start & end alphanumeric. */

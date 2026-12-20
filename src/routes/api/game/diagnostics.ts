@@ -24,10 +24,10 @@ export const Route = createFileRoute("/api/game/diagnostics")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { getPanelSsoIdentity, isGameAdminEmail } = await import(
+          const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import(
             "@/lib/server/portal.server"
           );
-          const { listUserServers } = await import("@/lib/server/ptero.server");
+          const { listUserServers, pullServerFileFromUrl } = await import("@/lib/server/ptero.server");
           const { diagnoseGameServer, executeGameAutoFix } = await import(
             "@/lib/server/game-autofix.server"
           );
@@ -41,10 +41,11 @@ export const Route = createFileRoute("/api/game/diagnostics")({
           }
 
           const body = (await request.json().catch(() => null)) as {
-            action?: "diagnose" | "autofix";
+            action?: "diagnose" | "autofix" | "install_plugin";
             serverId?: number;
             identifier?: string;
             fixAction?: GameFixAction;
+            pluginId?: string;
           } | null;
 
           const action = body?.action;
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/api/game/diagnostics")({
           const identifier = String(body?.identifier || "").trim();
 
           if (
-            (action !== "diagnose" && action !== "autofix") ||
+            (action !== "diagnose" && action !== "autofix" && action !== "install_plugin") ||
             !Number.isInteger(serverId) ||
             serverId <= 0 ||
             !/^[a-z0-9]{6,16}$/i.test(identifier)
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/api/game/diagnostics")({
             );
           }
 
-          const isAdmin = isGameAdminEmail(identity.email);
+          const isAdmin = await isEffectiveGameAdmin(identity.email);
           if (!isAdmin) {
             if (!identity.pteroUserId) {
               return Response.json(
@@ -86,6 +87,90 @@ export const Route = createFileRoute("/api/game/diagnostics")({
           if (action === "diagnose") {
             const report = await diagnoseGameServer(serverId, identifier);
             return Response.json(report, { headers: { "Cache-Control": "no-store" } });
+          }
+
+          if (action === "install_plugin") {
+            const CURATED_GAME_PLUGINS: Record<
+              string,
+              { name: string; url: string; directory: string; filename: string }
+            > = {
+              essentialsx: {
+                name: "EssentialsX",
+                url: "https://github.com/EssentialsX/Essentials/releases/latest/download/EssentialsX.jar",
+                directory: "/plugins",
+                filename: "EssentialsX.jar",
+              },
+              luckperms: {
+                name: "LuckPerms",
+                url: "https://download.luckperms.net/1560/bukkit/loader/LuckPerms-Bukkit-5.4.145.jar",
+                directory: "/plugins",
+                filename: "LuckPerms-Bukkit.jar",
+              },
+              vault: {
+                name: "Vault",
+                url: "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar",
+                directory: "/plugins",
+                filename: "Vault.jar",
+              },
+              viaversion: {
+                name: "ViaVersion",
+                url: "https://github.com/ViaVersion/ViaVersion/releases/latest/download/ViaVersion.jar",
+                directory: "/plugins",
+                filename: "ViaVersion.jar",
+              },
+              geyser: {
+                name: "GeyserMC",
+                url: "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot",
+                directory: "/plugins",
+                filename: "Geyser-Spigot.jar",
+              },
+              spark: {
+                name: "spark Profiler",
+                url: "https://ci.lucko.me/job/spark/lastSuccessfulBuild/artifact/spark-bukkit/build/libs/spark-bukkit.jar",
+                directory: "/plugins",
+                filename: "spark.jar",
+              },
+            };
+            const pluginKey = String(body?.pluginId || "").trim().toLowerCase();
+            const curated = CURATED_GAME_PLUGINS[pluginKey];
+            if (!curated) {
+              return Response.json(
+                { ok: false, error: "Unsupported or unverified plugin ID." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            try {
+              await pullServerFileFromUrl(
+                identifier,
+                curated.url,
+                curated.directory,
+                curated.filename,
+              );
+              return Response.json(
+                {
+                  ok: true,
+                  plugin: curated.name,
+                  directory: curated.directory,
+                  filename: curated.filename,
+                  detail: `${curated.name} downloaded into ${curated.directory}/${curated.filename}. Restart your server to activate.`,
+                },
+                { status: 200, headers: { "Cache-Control": "no-store" } },
+              );
+            } catch (pullErr) {
+              return Response.json(
+                {
+                  ok: false,
+                  plugin: curated.name,
+                  directory: curated.directory,
+                  filename: curated.filename,
+                  detail:
+                    pullErr instanceof Error
+                      ? pullErr.message
+                      : `Failed to pull ${curated.name} onto server.`,
+                },
+                { status: 502, headers: { "Cache-Control": "no-store" } },
+              );
+            }
           }
 
           const fixAction = body?.fixAction;

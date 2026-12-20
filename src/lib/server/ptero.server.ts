@@ -205,6 +205,10 @@ export async function setUserPassword(userId: number, password: string) {
   return updated?.attributes ?? u;
 }
 
+export async function deleteServer(serverId: number): Promise<void> {
+  await app(`/servers/${serverId}`, { method: "DELETE" });
+}
+
 export async function suspendServer(serverId: number): Promise<void> {
   await app(`/servers/${serverId}/suspend`, { method: "POST" });
 }
@@ -1049,6 +1053,9 @@ const ALLOWED_PULL_HOSTS = new Set([
   "cdn.modrinth.com",
   "api.modrinth.com",
   "ci.codemc.io",
+  "download.luckperms.net",
+  "download.geysermc.org",
+  "ci.lucko.me",
 ]);
 
 export async function pullServerFileFromUrl(

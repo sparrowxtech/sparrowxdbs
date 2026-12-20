@@ -77,9 +77,10 @@ describe("SparrowX Monetization & 6 Subscription Plans", () => {
   it("handles instant plan subscription and retrieves active client subscription", () => {
     localStorage.clear();
 
+    // Hardened default: unsubscribed tenants start inactive until they subscribe/activate a plan
     const initial = getClientActiveSubscription("tenant-test-1");
-    expect(initial.planName).toBe("SparrowX Shield Pulse");
-    expect(initial.status).toBe("active");
+    expect(initial.planName).toBe("No Active Subscription (Demo Required)");
+    expect(initial.status).toBe("inactive");
 
     // Upgrade to SparrowX Sentinel SOC
     const upgraded = subscribeToPlan("plan-business-pro", "monthly", "Corporate Card", "tenant-test-1");
@@ -90,5 +91,6 @@ describe("SparrowX Monetization & 6 Subscription Plans", () => {
     const retrieved = getClientActiveSubscription("tenant-test-1");
     expect(retrieved.planId).toBe("plan-business-pro");
     expect(retrieved.maxDomains).toBe(10);
+    expect(retrieved.status).toBe("active");
   });
 });

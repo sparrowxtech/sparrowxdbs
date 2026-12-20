@@ -295,11 +295,10 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'web_anon') THEN
-    GRANT USAGE ON SCHEMA public TO web_anon;
-    GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO web_anon;
-    GRANT SELECT ON public.promo_codes TO web_anon;
-    GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO web_anon;
-    GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO web_anon;
+    -- Security invariant: web_anon MUST NEVER have access to wallet/subscription tables or coin RPCs
+    REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes FROM web_anon;
+    REVOKE EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) FROM web_anon;
+    REVOKE EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) FROM web_anon;
   END IF;
   PERFORM pg_notify('pgrst', 'reload schema');
 EXCEPTION WHEN OTHERS THEN

@@ -18,11 +18,12 @@ export const Route = createFileRoute("/api/auth/verify-email")({
 
         try {
           if (statusOnly) {
-            const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+            const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
             const claims = await readMasterSsoFromRequest(request);
+            const isAdmin = await isActiveAdminClaims(claims);
             const canCheck =
               Boolean(claims) &&
-              (claims!.role === "admin" || claims!.email.toLowerCase() === email);
+              (isAdmin || claims!.email.toLowerCase() === email);
             const verified = canCheck && email ? await isEmailVerifiedInDb(email) : false;
             return Response.json(
               {
@@ -119,13 +120,56 @@ export const Route = createFileRoute("/api/auth/verify-email")({
             });
           }
 
-          const origin = resolveRequestOrigin(request);
+          // Require an authenticated session matching the target email (or verified admin) so
+          // SparrowX's DKIM-signed SMTP relay cannot be abused for unauthenticated phishing/spam.
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
+          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const claims = await readMasterSsoFromRequest(request);
+          const isAdminCaller = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
+          if (!isAdminCaller && (!claims || claims.email.trim().toLowerCase() !== email)) {
+            return Response.json(
+              { ok: false, error: "Sign in to request a verification email for your account." },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const ALLOWED_SERVICE_NAMES = new Set([
+            "SparrowX",
+            "SparrowX Cloud",
+            "SparrowX Cloud DB",
+            "SparrowX Infra",
+            "SparrowX Shield",
+            "SparrowX Game Hosting",
+            "SparrowX Deploy",
+            "SparrowX Drop",
+            "SparrowX Keys",
+            "SparrowX AI",
+            "SparrowX Agents",
+            "SparrowX DPDP",
+            "SparrowX API Gateway",
+          ]);
+          const cleanServiceName =
+            body.serviceName && ALLOWED_SERVICE_NAMES.has(String(body.serviceName).trim())
+              ? String(body.serviceName).trim()
+              : "SparrowX";
+          const cleanFullName = String(body.fullName || claims?.fullName || "")
+            .replace(/[\r\n<>]/g, "")
+            .trim()
+            .slice(0, 80);
+          // Canonical first-party origin only (prevents Host-header link poisoning)
+          const canonicalOrigin =
+            process.env.NODE_ENV === "production"
+              ? "https://sparrowx.net"
+              : resolveRequestOrigin(request);
+
           const sendResult = await issueAndSendEmailVerification({
             email,
-            fullName: body.fullName,
-            userId: body.userId ?? null,
-            serviceName: body.serviceName,
-            origin,
+            fullName: cleanFullName || undefined,
+            userId: claims?.sub ?? null,
+            serviceName: cleanServiceName,
+            origin: canonicalOrigin,
           });
 
           return Response.json(sendResult, {

@@ -25,13 +25,19 @@ BEGIN
     CREATE ROLE web_anon NOLOGIN;
   END IF;
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'authenticator') THEN
-    CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'sparrowx_ovh_authenticator';
+    -- Password is set at deploy time via ALTER ROLE authenticator (never commit static passwords)
+    CREATE ROLE authenticator NOINHERIT NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'sparrowx_service') THEN
+    CREATE ROLE sparrowx_service NOLOGIN;
   END IF;
 END
 $$;
 
 GRANT web_anon TO authenticator;
+GRANT sparrowx_service TO authenticator;
 GRANT USAGE ON SCHEMA public TO web_anon;
+GRANT USAGE ON SCHEMA public TO sparrowx_service;
 
 -- 2. Security Incidents Table
 CREATE TABLE IF NOT EXISTS public.incidents (
@@ -247,9 +253,11 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs (creat
 CREATE INDEX IF NOT EXISTS idx_app_users_email ON public.app_users (LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_billing_tx_tenant ON public.billing_transactions (tenant_id, created_at DESC);
 
--- Grant full CRUD on public tables to PostgREST role
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO web_anon;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO web_anon;
+-- Security invariant: grant full CRUD on platform tables ONLY to sparrowx_service (never web_anon).
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sparrowx_service;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sparrowx_service;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM web_anon;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM web_anon;
 
 COMMIT;
 
@@ -382,10 +390,9 @@ GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coi
 GRANT SELECT ON public.promo_codes TO sparrowx_service;
 GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO sparrowx_service;
 GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
-GRANT SELECT, INSERT, UPDATE ON public.clients, public.subscriptions, public.coin_transactions TO web_anon;
-GRANT SELECT ON public.promo_codes TO web_anon;
-GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO web_anon;
-GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO web_anon;
+REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes FROM web_anon;
+REVOKE EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) FROM web_anon;
+REVOKE EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) FROM web_anon;
 
 -- 17. NetSec DDoS Control Panel (netsec.sparrowx.net / sparrowx.sbs) tables backed by sovereign PostgreSQL
 CREATE TABLE IF NOT EXISTS public.sbs_users (

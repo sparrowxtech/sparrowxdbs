@@ -215,33 +215,13 @@ export function SparrowxDropEngine() {
           return;
         }
       }
-      // Fallback from localStorage
+      // Fallback from localStorage (never seed fake non-existent files)
       const local = localStorage.getItem("sparrowx_persistent_files");
       if (local) {
-        setPersistentFiles(JSON.parse(local));
+        const parsed = JSON.parse(local);
+        setPersistentFiles(Array.isArray(parsed) ? parsed : []);
       } else {
-        const seed: PersistentFile[] = [
-          {
-            id: "spx_f_docs_2026",
-            name: "SparrowX-Sovereign-Whitepaper.pdf",
-            size: 4820000,
-            type: "application/pdf",
-            createdAt: "2026-11-09T18:20:00.000Z",
-            downloads: 48,
-            url: "https://file.sparrowx.net/f/spx_f_docs_2026",
-          },
-          {
-            id: "spx_f_assets_img",
-            name: "SparrowX-Cyber-Hawk-HighRes.png",
-            size: 1240000,
-            type: "image/png",
-            createdAt: "2026-11-09T19:10:00.000Z",
-            downloads: 128,
-            url: "https://file.sparrowx.net/f/spx_f_assets_img",
-          },
-        ];
-        setPersistentFiles(seed);
-        localStorage.setItem("sparrowx_persistent_files", JSON.stringify(seed));
+        setPersistentFiles([]);
       }
     } catch {
       const local = localStorage.getItem("sparrowx_persistent_files");
@@ -373,8 +353,14 @@ export function SparrowxDropEngine() {
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [copiedDirectLink, setCopiedDirectLink] = useState<boolean>(false);
   const [ttlSeconds, setTtlSeconds] = useState<number>(15 * 60);
+  const [selectedTtlMinutes, setSelectedTtlMinutes] = useState<number>(15);
+  const [burnAfterDownload, setBurnAfterDownload] = useState<boolean>(true);
+  const [activeDropId, setActiveDropId] = useState<string | null>(null);
+  const [activeDeleteToken, setActiveDeleteToken] = useState<string | null>(null);
+  const [relayMode, setRelayMode] = useState<"server_ram" | "local_only">("server_ram");
   const [sessionActive, setSessionActive] = useState<boolean>(false);
   const [burnNotice, setBurnNotice] = useState<string | null>(null);
+  const [verifiedIncomingSha256, setVerifiedIncomingSha256] = useState<string | null>(null);
 
   // Incoming Drop Receiver State (for visitors opening a drop link)
   const [incomingDrop, setIncomingDrop] = useState<{
@@ -506,6 +492,12 @@ export function SparrowxDropEngine() {
 
     try {
       const buffer = await rawFile.arrayBuffer();
+      // Compute real cryptographic SHA-256 digest of plaintext for end-to-end integrity verification
+      const digestBuf = await window.crypto.subtle.digest("SHA-256", buffer);
+      const plaintextSha256 = Array.from(new Uint8Array(digestBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
       const key = await window.crypto.subtle.generateKey(
         { name: "AES-GCM", length: 256 },
         true,
@@ -539,9 +531,11 @@ export function SparrowxDropEngine() {
 
       const dropId = `spx_drop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
-      // Post encrypted ciphertext into server RAM (Zero bytes to disk)
+      // Post encrypted ciphertext into server RAM (Zero bytes to disk) & capture deleteToken
+      let uploadedToServer = false;
+      let serverDeleteToken: string | null = null;
       try {
-        await fetch(`/api/drop/payload/${dropId}`, {
+        const res = await fetch(`/api/drop/payload/${dropId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -550,10 +544,26 @@ export function SparrowxDropEngine() {
             filename: rawFile.name,
             type: rawFile.type,
             size: rawFile.size,
+            sha256: plaintextSha256,
+            burnAfterDownload,
+            maxDownloads: burnAfterDownload ? 1 : 25,
+            ttlMinutes: selectedTtlMinutes,
           }),
         });
+        if (res.ok) {
+          uploadedToServer = true;
+          const payload = (await res.json().catch(() => null)) as { deleteToken?: string } | null;
+          serverDeleteToken = payload?.deleteToken ?? null;
+        } else {
+          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+          setBurnNotice(
+            errJson?.error
+              ? `Server RAM relay rejected payload (${errJson.error}). Link is cached in this browser tab only.`
+              : `Server RAM relay unavailable (HTTP ${res.status}). Link works in this browser only.`,
+          );
+        }
       } catch {
-        // Silent fallback to local encrypted session cache
+        setBurnNotice("Edge RAM relay unreachable. Link is cached in this browser tab only.");
       }
 
       // Also cache in sessionStorage so same-browser / local tab always succeeds
@@ -563,6 +573,7 @@ export function SparrowxDropEngine() {
           filename: rawFile.name,
           type: rawFile.type,
           size: rawFile.size,
+          sha256: plaintextSha256,
         }));
       } catch {
         // Ignore sessionStorage quota limits for large files
@@ -574,10 +585,13 @@ export function SparrowxDropEngine() {
         size: rawFile.size,
         type: rawFile.type || "application/octet-stream",
         encryptedBytesLength: combined.byteLength,
-        hash: keyHex.slice(0, 16),
+        hash: plaintextSha256,
       };
 
       setEphemeralFile(staged);
+      setActiveDropId(dropId);
+      setActiveDeleteToken(serverDeleteToken);
+      setRelayMode(uploadedToServer ? "server_ram" : "local_only");
       setSecretKeyHex(keyHex);
 
       const origin = typeof window !== "undefined" ? window.location.origin : "https://file.sparrowx.net";
@@ -597,7 +611,7 @@ export function SparrowxDropEngine() {
       setEphemeralShareLink(isFileDomain ? canonicalLink : currentHostLink);
       setDirectShareLink(currentHostLink);
       setSessionActive(true);
-      setTtlSeconds(15 * 60);
+      setTtlSeconds(selectedTtlMinutes * 60);
     } catch {
       setBurnNotice("Failed to encrypt file in browser memory.");
     } finally {
@@ -617,6 +631,7 @@ export function SparrowxDropEngine() {
 
     try {
       let base64Ciphertext = "";
+      let expectedSha256 = "";
 
       // 1. Fetch from server RAM endpoint
       if (incomingDrop.dropId) {
@@ -625,6 +640,7 @@ export function SparrowxDropEngine() {
           if (res.ok) {
             const data = await res.json();
             base64Ciphertext = data.ciphertext;
+            if (typeof data.sha256 === "string") expectedSha256 = data.sha256;
           }
         } catch {
           // Silent fallback to local cache
@@ -638,6 +654,7 @@ export function SparrowxDropEngine() {
           if (cached) {
             const parsed = JSON.parse(cached);
             base64Ciphertext = parsed.ciphertext;
+            if (typeof parsed.sha256 === "string") expectedSha256 = parsed.sha256;
           }
         } catch {
           // Ignore malformed localStorage cache
@@ -646,7 +663,7 @@ export function SparrowxDropEngine() {
 
       if (!base64Ciphertext) {
         throw new Error(
-          "Encrypted drop not found in RAM or the 15-minute TTL has expired. Please request a new drop from the sender."
+          "Encrypted drop not found in RAM, already burned after download, or TTL has expired. Please request a new drop from the sender."
         );
       }
 
@@ -665,11 +682,16 @@ export function SparrowxDropEngine() {
       const iv = combined.slice(0, 12);
       const ciphertext = combined.slice(12);
 
-      // Import key
+      // Validate & import 256-bit hex key safely
       const keyHex = incomingDrop.keyHex.trim();
-      const keyBytes = new Uint8Array(
-        keyHex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
-      );
+      if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+        throw new Error("Malformed decryption key in URL fragment (expected 64 hex characters).");
+      }
+      const hexPairs = keyHex.match(/.{2}/g);
+      if (!hexPairs) {
+        throw new Error("Malformed decryption key in URL fragment.");
+      }
+      const keyBytes = new Uint8Array(hexPairs.map((byte) => parseInt(byte, 16)));
 
       const cryptoKey = await window.crypto.subtle.importKey(
         "raw",
@@ -684,6 +706,16 @@ export function SparrowxDropEngine() {
         cryptoKey,
         ciphertext
       );
+
+      // Verify SHA-256 plaintext digest when provided by sender
+      const actualDigestBuf = await window.crypto.subtle.digest("SHA-256", decrypted);
+      const actualSha256 = Array.from(new Uint8Array(actualDigestBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      if (expectedSha256 && expectedSha256.toLowerCase() !== actualSha256.toLowerCase()) {
+        throw new Error("SHA-256 integrity verification failed! Payload may have been altered.");
+      }
+      setVerifiedIncomingSha256(actualSha256);
 
       // Trigger file download
       const blob = new Blob([decrypted], { type: "application/octet-stream" });
@@ -705,17 +737,38 @@ export function SparrowxDropEngine() {
     }
   };
 
-  const burnSession = useCallback((reason = "Session destroyed by sender") => {
-    if (fileBufferRef.current) {
-      new Uint8Array(fileBufferRef.current).fill(0);
-      fileBufferRef.current = null;
-    }
-    setEphemeralFile(null);
-    setSecretKeyHex("");
-    setEphemeralShareLink("");
-    setSessionActive(false);
-    setBurnNotice(reason);
-  }, []);
+  const burnSession = useCallback(
+    (reason = "Session destroyed by sender") => {
+      if (activeDropId) {
+        try {
+          sessionStorage.removeItem(`spx_drop_${activeDropId}`);
+        } catch {
+          // ignore
+        }
+        const headers: Record<string, string> = {};
+        if (activeDeleteToken) {
+          headers["x-drop-delete-token"] = activeDeleteToken;
+        }
+        void fetch(`/api/drop/payload/${encodeURIComponent(activeDropId)}`, {
+          method: "DELETE",
+          credentials: "include",
+          headers,
+        }).catch(() => {});
+      }
+      if (fileBufferRef.current) {
+        new Uint8Array(fileBufferRef.current).fill(0);
+        fileBufferRef.current = null;
+      }
+      setActiveDropId(null);
+      setActiveDeleteToken(null);
+      setEphemeralFile(null);
+      setSecretKeyHex("");
+      setEphemeralShareLink("");
+      setSessionActive(false);
+      setBurnNotice(reason);
+    },
+    [activeDropId, activeDeleteToken],
+  );
 
   useEffect(() => {
     const handleBeforeUnload = () => {
@@ -878,6 +931,7 @@ export function SparrowxDropEngine() {
                     localStorage.removeItem("sparrowx_auth_user");
                     setVaultUser(null);
                     setIsVaultAuthenticated(false);
+                    void clearMasterSsoSession();
                   }}
                   className="px-3 py-1.5 rounded-md border border-white/15 bg-[#090B12] hover:border-purple-500/40 text-zinc-300 hover:text-white transition-colors cursor-pointer font-medium"
                 >
@@ -1605,7 +1659,7 @@ export function SparrowxDropEngine() {
                               </button>
 
                               <a
-                                href={file.url}
+                                href={`/api/storage/download/${encodeURIComponent(file.id)}`}
                                 download={file.name}
                                 className="inline-flex items-center gap-1 rounded bg-[#A855F7] hover:bg-[#A855F7]/90 text-white font-bold px-2.5 py-1 text-[11px] cursor-pointer"
                                 title="Download file"
@@ -1702,37 +1756,75 @@ export function SparrowxDropEngine() {
             )}
 
             {!sessionActive ? (
-              <div
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                    processAndEncryptFile(e.dataTransfer.files[0]);
-                  }
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onClick={() => ephemeralInputRef.current?.click()}
-                className="rounded-2xl border-2 border-dashed border-[#1E293B] hover:border-purple-500/60 bg-[#090B12]/60 p-12 text-center cursor-pointer transition-all hover:bg-[#090B12] group space-y-4"
-              >
-                <input
-                  type="file"
-                  ref={ephemeralInputRef}
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      processAndEncryptFile(e.target.files[0]);
+              <div className="space-y-4">
+                {/* Wormhole-class Transfer Controls: Burn-After-Download & Custom TTL */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-500/20 bg-[#090B12] px-4 py-3 text-xs font-mono">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer text-zinc-200">
+                    <input
+                      type="checkbox"
+                      checked={burnAfterDownload}
+                      onChange={(e) => setBurnAfterDownload(e.target.checked)}
+                      className="accent-purple-500 size-4 rounded"
+                    />
+                    <Flame className="size-3.5 text-purple-400" />
+                    <span>Burn After First Download (1-Read Self-Destruct)</span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-zinc-400">Auto-Purge TTL:</span>
+                    {[
+                      { label: "15m", mins: 15 },
+                      { label: "1h", mins: 60 },
+                      { label: "6h", mins: 360 },
+                      { label: "24h", mins: 1440 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.mins}
+                        type="button"
+                        onClick={() => setSelectedTtlMinutes(opt.mins)}
+                        className={`px-2.5 py-1 rounded text-[11px] cursor-pointer transition-colors ${
+                          selectedTtlMinutes === opt.mins
+                            ? "bg-[#A855F7] text-white font-bold"
+                            : "bg-white/[0.04] border border-white/10 text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                      processAndEncryptFile(e.dataTransfer.files[0]);
                     }
                   }}
-                  className="hidden"
-                />
-                <div className="size-16 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 grid place-items-center mx-auto group-hover:scale-105 transition-transform">
-                  <UploadCloud className="size-8" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-white">
-                    {encrypting ? "Encrypting file in browser RAM..." : "Drag and drop file for zero-disk transfer"}
-                  </p>
-                  <p className="text-xs text-zinc-500 font-mono">
-                    AES-GCM-256 encrypted • 15-minute TTL • Zero disk footprint
-                  </p>
+                  onDragOver={(e) => e.preventDefault()}
+                  onClick={() => ephemeralInputRef.current?.click()}
+                  className="rounded-2xl border-2 border-dashed border-[#1E293B] hover:border-purple-500/60 bg-[#090B12]/60 p-12 text-center cursor-pointer transition-all hover:bg-[#090B12] group space-y-4"
+                >
+                  <input
+                    type="file"
+                    ref={ephemeralInputRef}
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        processAndEncryptFile(e.target.files[0]);
+                      }
+                    }}
+                    className="hidden"
+                  />
+                  <div className="size-16 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 grid place-items-center mx-auto group-hover:scale-105 transition-transform">
+                    <UploadCloud className="size-8" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-white">
+                      {encrypting ? "Encrypting file in browser RAM..." : "Drag and drop file for zero-disk transfer"}
+                    </p>
+                    <p className="text-xs text-zinc-500 font-mono">
+                      AES-GCM-256 + SHA-256 Integrity • {burnAfterDownload ? "Burns after 1st download" : "Multi-download"} • {selectedTtlMinutes >= 60 ? `${selectedTtlMinutes / 60}h` : `${selectedTtlMinutes}m`} TTL
+                    </p>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -1769,7 +1861,7 @@ export function SparrowxDropEngine() {
                       <div className="truncate">
                         <p className="font-bold text-white truncate">{ephemeralFile.name}</p>
                         <p className="text-[11px] text-zinc-500">
-                          {formatSize(ephemeralFile.size)} • Encrypted Payload: {formatSize(ephemeralFile.encryptedBytesLength)}
+                          {formatSize(ephemeralFile.size)} • Encrypted Payload: {formatSize(ephemeralFile.encryptedBytesLength)} • SHA-256: {ephemeralFile.hash.slice(0, 16)}… • {relayMode === "server_ram" ? "Edge RAM Relay" : "Local Tab Only"}
                         </p>
                       </div>
                     </div>
@@ -1998,10 +2090,10 @@ export function SparrowxDropEngine() {
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-white">₹249</span>
+                    <span className="text-3xl font-bold text-white">₹199</span>
                     <span className="text-xs text-zinc-400 font-mono">/month</span>
                   </div>
-                  <span className="text-xs font-mono text-purple-300/80">($2.99)</span>
+                  <span className="text-xs font-mono text-purple-300/80">($2.39)</span>
                 </div>
                 <p className="text-xs text-zinc-300">
                   High-capacity encrypted file delivery for freelancers and indie studios.

@@ -44,7 +44,7 @@ describe("SparrowX Hardened Security & SOC Engine (Cryptographic Chaining & Cont
   });
 
   it("detects tampering when an audit block hash or content is manipulated", () => {
-    const logs = getTenantAuditLogs();
+    const logs = getTenantAuditLogs(undefined, { isAdmin: true });
     expect(logs.length).toBeGreaterThan(0);
 
     // Verify currently valid

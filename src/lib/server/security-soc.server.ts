@@ -209,8 +209,13 @@ export function verifyAuditChain(): { valid: boolean; totalEntries: number; brok
 /**
  * Get audit logs filtered by tenant.
  */
-export function getTenantAuditLogs(tenantId?: string): ImmutableAuditLogEntry[] {
+export function getTenantAuditLogs(
+  tenantId?: string,
+  options: { isAdmin?: boolean } = {},
+): ImmutableAuditLogEntry[] {
   if (!tenantId || tenantId === "all" || tenantId === "tnt-system") {
+    // Security (H-3): Never dump the global cross-tenant audit chain unless caller is explicitly verified admin
+    if (!options.isAdmin) return [];
     return [...GLOBAL_AUDIT_CHAIN].reverse().slice(0, 100);
   }
   return GLOBAL_AUDIT_CHAIN.filter((e) => e.tenantId === tenantId)
@@ -223,6 +228,7 @@ export function getTenantAuditLogs(tenantId?: string): ImmutableAuditLogEntry[] 
  */
 export async function executeSocContainment(
   req: ContainmentRequest,
+  options: { isAdmin?: boolean } = {},
 ): Promise<ContainmentResult> {
   const actionId = `ACT-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
   const timestamp = new Date().toISOString();
@@ -257,8 +263,11 @@ export async function executeSocContainment(
       break;
     }
     case "unblock_ip": {
+      // Security (H-3): Only verified admins may delete global platform-wide ("tnt-system") firewall rules
       const idx = FIREWALL_RULES_STORE.findIndex(
-        (r) => r.value === req.target && (r.tenantId === req.tenantId || r.tenantId === "tnt-system"),
+        (r) =>
+          r.value === req.target &&
+          (r.tenantId === req.tenantId || (Boolean(options.isAdmin) && r.tenantId === "tnt-system")),
       );
       if (idx !== -1) {
         FIREWALL_RULES_STORE.splice(idx, 1);

@@ -73,7 +73,7 @@ describe("Backend Request & Security Header Hardening", () => {
     });
     expect(guardApiRequestHardening(firstPartyReq, ALLOWED_HOSTS)).toBeNull();
 
-    const webhookReq = new Request("https://sparrowx.net/api/pay/webhook", {
+    const webhookReq = new Request("https://sparrowx.net/api/public/razorpay/webhook", {
       method: "POST",
       headers: {
         Origin: "https://razorpay.com",

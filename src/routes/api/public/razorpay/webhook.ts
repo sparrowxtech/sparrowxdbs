@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
           }
           return new Response("invalid signature", { status: 401 });
         }
-        let evt: { event?: string; payload?: { payment?: { entity?: { id?: string; amount?: number; status?: string; notes?: { client_id?: string } } } } };
+        let evt: { event?: string; payload?: { payment?: { entity?: { id?: string; amount?: number; currency?: string; status?: string; notes?: { client_id?: string } } } } };
         try {
           evt = JSON.parse(raw);
         } catch {
@@ -40,6 +40,8 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
         if (
           evt.event !== "payment.captured" ||
           !p?.id ||
+          p.status !== "captured" ||
+          (p.currency && p.currency.toUpperCase() !== "INR") ||
           typeof p.amount !== "number" ||
           !Number.isFinite(p.amount) ||
           p.amount < 100 ||

@@ -12,7 +12,7 @@ const AdminCoinMutationSchema = z.object({
 
 async function requireAdminSession(request: Request) {
   const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-  const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
 
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
@@ -27,7 +27,8 @@ async function requireAdminSession(request: Request) {
     };
   }
 
-  if (!isAdminKey && claims?.role !== "admin") {
+  const verifiedAdmin = isAdminKey || (await isActiveAdminClaims(claims));
+  if (!verifiedAdmin) {
     return {
       ok: false as const,
       response: Response.json(

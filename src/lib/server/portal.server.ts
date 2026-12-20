@@ -666,6 +666,7 @@ export async function deploy(
     throw e;
   }
 
+  let createdPteroServerId: number | null = null;
   try {
     const cleanEggOverride = eggOverride
       ? {
@@ -682,6 +683,7 @@ export async function deploy(
       plan,
       ...(cleanEggOverride ? { eggOverride: cleanEggOverride } : {}),
     });
+    createdPteroServerId = srv.id;
     await db.insertSubscription({
       client_id: client.id,
       ptero_server_id: srv.id,
@@ -729,6 +731,10 @@ export async function deploy(
       .catch(() => {});
     return { coins: balance, serverName: name };
   } catch (e) {
+    // Security (M-10): Delete orphaned Pterodactyl server if DB subscription write failed before refunding coins
+    if (createdPteroServerId !== null) {
+      await ptero.deleteServer(createdPteroServerId).catch(() => {});
+    }
     const refund = await db.creditCoins(
       client.id,
       cost,

@@ -70,7 +70,15 @@ export async function upsertProjectProxyRoute(config: ProxyRouteConfig): Promise
                 "X-Real-IP": ["{http.request.remote.host}"],
                 "X-Forwarded-Proto": ["{http.request.scheme}"],
               },
-              delete: ["Cookie", "Authorization"],
+              // Strip ONLY SparrowX platform SSO cookies (never break the deployed user app's own Cookie/Authorization headers!)
+              replace: {
+                Cookie: [
+                  {
+                    search_regexp: "(?:^|;\\s*)(?:spx_master_sso|sx_session|spx_unified_session|spx_google_oauth_state)=[^;]*",
+                    replace: "",
+                  },
+                ],
+              },
             },
           },
         },
@@ -137,8 +145,12 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Cookie "";
-        proxy_set_header Authorization "";
+        # Preserve the deployed app's own cookies & Authorization while stripping SparrowX platform auth cookies if present
+        set $filtered_cookie $http_cookie;
+        if ($filtered_cookie ~* "(spx_master_sso|sx_session|spx_unified_session|spx_google_oauth_state)=") {
+            set $filtered_cookie "";
+        }
+        proxy_set_header Cookie $filtered_cookie;
     }
 }
 `;

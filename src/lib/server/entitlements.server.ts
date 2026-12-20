@@ -23,6 +23,7 @@ export const ENTITLED_SERVICES = [
   "ai",
   "agents",
   "dpdp",
+  "drop",
 ] as const;
 
 export type EntitledService = (typeof ENTITLED_SERVICES)[number];
@@ -96,11 +97,15 @@ function isFuture(iso: string | undefined): boolean {
   return Number.isFinite(t) && t > Date.now();
 }
 
-/** Period inferred from plan id naming (annual/quarterly) else 30 days. */
-function paidPeriodDays(planId: string): number {
-  const id = planId.toLowerCase();
-  if (/(annual|yearly|12m|-year)/.test(id)) return 365;
-  if (/(quarter|3m)/.test(id)) return 90;
+/** Authoritative billing period derived from server-recorded order metadata (fallback 30d). */
+function paidPeriodDays(order: { planId: string; metadata?: { periodDays?: number; billingCycle?: string } }): number {
+  const recorded = order.metadata?.periodDays;
+  if (typeof recorded === "number" && Number.isFinite(recorded) && recorded >= 1 && recorded <= 366) {
+    return Math.round(recorded);
+  }
+  const cycle = order.metadata?.billingCycle;
+  if (cycle === "annual") return 365;
+  if (cycle === "quarterly") return 90;
   return DEFAULT_PAID_PERIOD_DAYS;
 }
 
@@ -161,7 +166,7 @@ export async function resolveEntitlementsForEmail(
       const svc = order.service === "netsec" ? "shield" : order.service;
       if (!isEntitledService(svc) || revoked.has(svc)) continue;
       const expiresAt = new Date(
-        Date.parse(order.paidAt) + paidPeriodDays(order.planId) * 86_400_000,
+        Date.parse(order.paidAt) + paidPeriodDays(order) * 86_400_000,
       ).toISOString();
       services[svc] = better(services[svc], {
         active: isFuture(expiresAt),

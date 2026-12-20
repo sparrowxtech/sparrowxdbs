@@ -526,7 +526,7 @@ SQL
 drain_awaiting_vps_orders() {
   pg_ready || return 0
   local app_port="${APP_HOST_PORT:-3000}"
-  local admin_key="${SPARROWX_ADMIN_API_KEY:-}"
+  local admin_key="${SPARROWX_ADMIN_API_KEY:-${SPARROWX_SERVICE_KEY:-}}"
   # Infra orders live in the app's persistent infra-servers.json registry, not
   # in a PostgreSQL infra_servers table. Ask the app to drain its own queue;
   # the endpoint checks the IP pool and only starts orders waiting for an IP.
@@ -538,8 +538,8 @@ drain_awaiting_vps_orders() {
       -H "Content-Type: application/json" \
       -H "x-sparrowx-admin-key: ${admin_key}" \
       -d '{"action":"retry_queued"}' 2>/dev/null || true)"
-    http_code="${res##*$'\\n'}"
-    res="${res%$'\\n'*}"
+    http_code="${res##*$'\n'}"
+    res="${res%$'\n'*}"
     if [ "${http_code}" = "200" ]; then
       case "${res}" in
         *'"autoDeployTriggered":0'*) ;;

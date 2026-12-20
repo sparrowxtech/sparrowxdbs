@@ -531,9 +531,16 @@ export function createAiInstance(
     vmid,
   });
 
+  const tenantWsSlug =
+    actorEmail
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "default";
+
   const record: AiInstanceRecord = {
     id,
-    workspaceId: "ws-sparrowx-in",
+    workspaceId: `ws-${tenantWsSlug}`,
     ownerEmail: actorEmail,
     name: input.name,
     subdomain: input.subdomain,
@@ -568,7 +575,8 @@ export function createAiInstance(
     webhookWafEnabled: input.webhookWafEnabled,
     smtpOutboundBlocked: true,
     executionPruneEnabled: true,
-    kycVerified: input.kycPhoneVerified,
+    // Security (L-4): Never trust client-asserted kycPhoneVerified boolean; require server-side verification
+    kycVerified: false,
     monthlyInr: plan.monthlyInr,
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -676,6 +684,19 @@ export function performAiInstanceAction(
     });
     if (inst.logs.length > 100) inst.logs.shift();
   };
+
+  // Security (M-2): Prevent non-admin owners from self-reactivating suspended/paused instances
+  if (
+    !isAdmin &&
+    inst.status === "paused" &&
+    (input.action === "start" ||
+      input.action === "resume" ||
+      input.action === "restart" ||
+      input.action === "rebuild" ||
+      input.action === "restore_snapshot")
+  ) {
+    throw new Error("Forbidden: this AI instance is paused by policy/billing. Contact support to resume.");
+  }
 
   switch (input.action) {
     case "start":

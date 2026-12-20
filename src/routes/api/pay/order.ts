@@ -44,9 +44,9 @@ export const Route = createFileRoute("/api/pay/order")({
             );
           }
 
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
-          const isAdmin = hasValidAdminKey(request) || claims?.role === "admin";
+          const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 
           // Authenticated customer order history (`GET /api/pay/order?mine=1`)
           if (url.searchParams.get("mine") === "1") {
@@ -115,30 +115,77 @@ export const Route = createFileRoute("/api/pay/order")({
             body.method === "sparrowx_coins"
               ? body.method
               : "upi";
-          const rawService = typeof body.service === "string" ? body.service.trim() : "wallet";
-          const planId = typeof body.planId === "string" ? body.planId.trim() : "coins-topup";
-          let planName = typeof body.planName === "string" ? body.planName.trim() : "SparrowX Coins";
-          let amountInr = Number(body.amountInr) || 0;
+          const ALLOWED_PAY_SERVICES = new Set<PayService>([
+            "wallet",
+            "infra",
+            "db",
+            "shield",
+            "netsec",
+            "game",
+            "deploy",
+            "ai",
+            "agents",
+            "dpdp",
+            "gateway",
+            "drop",
+          ]);
+          const rawService = typeof body.service === "string" ? body.service.trim().toLowerCase() : "wallet";
+          if (!ALLOWED_PAY_SERVICES.has(rawService as PayService)) {
+            return Response.json(
+              { ok: false, error: "Unsupported payment service specified." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const service = rawService as PayService;
+          const planId = typeof body.planId === "string" ? body.planId.trim().slice(0, 80) : "coins-topup";
+          let planName = typeof body.planName === "string" ? body.planName.trim().slice(0, 120) : "SparrowX Coins";
+          let amountInr = Math.round(Number(body.amountInr) || 0);
           const rawMeta =
             typeof body.metadata === "object" && body.metadata
               ? (body.metadata as Record<string, unknown>)
               : {};
 
-          // Security (C-09): Authoritative server-side SKU floor pricing & hardware specs for known Infra & DB plans
-          // prevents client-side price or resource tampering (e.g. paying ₹1 for a ₹16,799 VDS).
-          let verifiedCategory: "bare-metal" | "dedicated" | "vds" | "vps" | undefined =
-            rawMeta.category === "bare-metal" ||
-            rawMeta.category === "dedicated" ||
-            rawMeta.category === "vds" ||
-            rawMeta.category === "vps"
-              ? rawMeta.category
-              : undefined;
+          const rawCycle = String(rawMeta.billingCycle || body.billingCycle || "monthly").trim().toLowerCase();
+          const billingCycle: "monthly" | "quarterly" | "annual" =
+            rawCycle === "annual" ? "annual" : rawCycle === "quarterly" ? "quarterly" : "monthly";
+          let verifiedPeriodDays = billingCycle === "annual" ? 365 : billingCycle === "quarterly" ? 90 : 30;
+
+          // Security (C-04): Authoritative server-side SKU pricing & hardware specs across ALL services.
+          // Never trust client-supplied prices, arbitrary hardware specs, or unvalidated category overrides.
+          let verifiedCategory: "bare-metal" | "dedicated" | "vds" | "vps" | undefined;
           let verifiedCpuCores: number | undefined;
           let verifiedRamTotalGb: number | undefined;
           let verifiedDiskTotalGb: number | undefined;
           let verifiedBandwidthQuotaTb: number | undefined;
-          if (rawService === "infra") {
-            const { INFRA_OS_IMAGES, INFRA_PLANS, parsePlanHardwareSpecs } = await import("@/lib/infra-plans");
+          let verifiedExtraIpv4 = 0;
+          let verifiedNightlyBackup = false;
+          let verifiedWireguardMesh = true;
+
+          if (service === "wallet") {
+            verifiedPeriodDays = 0;
+            if (!Number.isFinite(amountInr) || amountInr < 10 || amountInr > 500_000) {
+              return Response.json(
+                { ok: false, error: "Wallet top-up amount must be between ₹10 and ₹500,000." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            planName = `${amountInr.toLocaleString("en-IN")} SparrowX Coins`;
+          } else if (service === "infra") {
+            const {
+              computePlanPrice,
+              DEDICATED_IPV4_ADDON_INR,
+              DEDICATED_IPV4_ADDON_USD,
+              INFRA_OS_IMAGES,
+              INFRA_PLANS,
+              parsePlanHardwareSpecs,
+            } = await import("@/lib/infra-plans");
+            const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
+            if (!matchedPlan) {
+              return Response.json(
+                { ok: false, error: "Unknown Cloud Infra plan selected. Please select a valid plan." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
             const requestedOsId = typeof rawMeta.osId === "string" ? rawMeta.osId.trim() : "";
             const requestedOs = INFRA_OS_IMAGES.find((os) => os.id === requestedOsId);
             if (
@@ -163,40 +210,102 @@ export const Route = createFileRoute("/api/pay/order")({
               return Response.json(
                 {
                   ok: false,
-                  error: `${osDescription} is not installed as a matching deployment template. No payment order was created.`,
+                  error: `${osDescription} is not installed as a matching deployment image. No payment order was created.`,
                 },
                 { status: 409, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
-            if (matchedPlan) {
-              const specs = parsePlanHardwareSpecs(matchedPlan);
-              planName = matchedPlan.name;
-              verifiedCategory = matchedPlan.category;
-              verifiedCpuCores = specs.cpuCores;
-              verifiedRamTotalGb = specs.ramTotalGb;
-              verifiedDiskTotalGb = specs.diskTotalGb;
-              verifiedBandwidthQuotaTb = specs.bandwidthQuotaTb;
-              // Allow up to 20% annual discount floor + optional add-ons, never below discounted monthly base
-              const minAllowedInr = Math.floor(matchedPlan.priceMonthlyInr * 0.8);
-              if (amountInr < minAllowedInr) {
-                amountInr = matchedPlan.priceMonthlyInr;
-              }
-            }
-          } else if (rawService === "db") {
+            const specs = parsePlanHardwareSpecs(matchedPlan);
+            planName = matchedPlan.name;
+            verifiedCategory = matchedPlan.category;
+            verifiedCpuCores = specs.cpuCores;
+            verifiedRamTotalGb = specs.ramTotalGb;
+            verifiedDiskTotalGb = specs.diskTotalGb;
+            verifiedBandwidthQuotaTb = specs.bandwidthQuotaTb;
+            verifiedExtraIpv4 = Math.max(0, Math.min(4, Math.floor(Number(rawMeta.extraIpv4) || 0)));
+            verifiedNightlyBackup = Boolean(rawMeta.enableNightlyBackup);
+            verifiedWireguardMesh = rawMeta.enableWireguardMesh !== false;
+            const addonMonthlyInr =
+              (requestedOs?.monthlyAddonInr ?? 0) +
+              verifiedExtraIpv4 * DEDICATED_IPV4_ADDON_INR +
+              (verifiedNightlyBackup ? 679 : 0);
+            const addonMonthlyUsd =
+              (requestedOs?.monthlyAddonUsd ?? 0) +
+              verifiedExtraIpv4 * DEDICATED_IPV4_ADDON_USD +
+              (verifiedNightlyBackup ? 8 : 0);
+            const computed = computePlanPrice(matchedPlan, "INR", billingCycle, addonMonthlyUsd, addonMonthlyInr);
+            amountInr = Math.max(matchedPlan.priceMonthlyInr, Math.round(computed.totalAmount));
+          } else if (service === "db") {
             const { SPARROWX_DB_PLANS } = await import("@/lib/sparrowx-db-plans");
             const matchedDb = Object.values(SPARROWX_DB_PLANS).find((p) => p.id === planId);
-            if (matchedDb && matchedDb.priceInrMonthly > 0) {
-              planName = matchedDb.name;
-              if (amountInr < matchedDb.priceInrMonthly) {
-                amountInr = matchedDb.priceInrMonthly;
-              }
+            if (!matchedDb || matchedDb.priceInrMonthly <= 0) {
+              return Response.json(
+                { ok: false, error: "Invalid paid Cloud DB plan selected." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            planName = matchedDb.name;
+            const multiplier = billingCycle === "annual" ? 12 * 0.8 : billingCycle === "quarterly" ? 3 * 0.85 : 1;
+            amountInr = Math.max(matchedDb.priceInrMonthly, Math.round(matchedDb.priceInrMonthly * multiplier));
+          } else if (service === "shield" || service === "netsec") {
+            const { SPARROWX_PLANS } = await import("@/lib/sparrowx-plans");
+            const matchedShield = SPARROWX_PLANS.find((p) => p.id === planId);
+            if (!matchedShield) {
+              return Response.json(
+                { ok: false, error: "Invalid SparrowX Shield subscription plan selected." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            planName = matchedShield.name;
+            const usdTotal =
+              billingCycle === "annual"
+                ? matchedShield.annualPriceMonthly * 12
+                : billingCycle === "quarterly"
+                  ? matchedShield.monthlyPrice * 3
+                  : matchedShield.monthlyPrice;
+            amountInr = Math.max(429, Math.round(usdTotal * 86));
+          } else if (service === "drop") {
+            if (planId !== "drop-pro" && planId !== "drop-pro-annual") {
+              return Response.json(
+                { ok: false, error: "Invalid SparrowX Drop plan selected." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const isAnnual = planId === "drop-pro-annual" || billingCycle === "annual";
+            verifiedPeriodDays = isAnnual ? 365 : 30;
+            planName = isAnnual ? "SparrowX Drop Pro (Annual)" : "SparrowX Drop Pro Vault";
+            amountInr = isAnnual ? 1910 : 199;
+          } else {
+            // Authoritative minimum SKU pricing for Deploy, AI, Agents, DPDP, Gateway, Game plans
+            const SERVICE_MIN_MONTHLY_INR: Record<string, number> = {
+              deploy: 499,
+              ai: 499,
+              agents: 499,
+              dpdp: 999,
+              gateway: 499,
+              game: 199,
+            };
+            const floorMonthly = SERVICE_MIN_MONTHLY_INR[service] ?? 499;
+            const minRequired =
+              billingCycle === "annual"
+                ? Math.round(floorMonthly * 12 * 0.8)
+                : billingCycle === "quarterly"
+                  ? Math.round(floorMonthly * 3 * 0.85)
+                  : floorMonthly;
+            if (!Number.isFinite(amountInr) || amountInr < minRequired) {
+              return Response.json(
+                {
+                  ok: false,
+                  error: `Invalid plan pricing for ${service}. Minimum ${billingCycle} plan total is ₹${minRequired}.`,
+                },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
             }
           }
 
-          if (!Number.isFinite(amountInr) || amountInr < 1 || amountInr > 500_000) {
+          if (!Number.isFinite(amountInr) || amountInr < 10 || amountInr > 500_000) {
             return Response.json(
-              { ok: false, error: "Payment amount must be between ₹1 and ₹500,000." },
+              { ok: false, error: "Payment amount must be between ₹10 and ₹500,000." },
               { status: 400 },
             );
           }
@@ -209,7 +318,7 @@ export const Route = createFileRoute("/api/pay/order")({
 
           const order = mod.createSparrowxPayOrder({
             method,
-            service: rawService as PayService,
+            service,
             planId,
             planName,
             amountInr,
@@ -226,6 +335,15 @@ export const Route = createFileRoute("/api/pay/order")({
               ...(verifiedRamTotalGb ? { ramTotalGb: verifiedRamTotalGb } : {}),
               ...(verifiedDiskTotalGb ? { diskTotalGb: verifiedDiskTotalGb } : {}),
               ...(verifiedBandwidthQuotaTb ? { bandwidthQuotaTb: verifiedBandwidthQuotaTb } : {}),
+              billingCycle,
+              ...(verifiedPeriodDays > 0 ? { periodDays: verifiedPeriodDays } : {}),
+              ...(service === "infra"
+                ? {
+                    extraIpv4: verifiedExtraIpv4,
+                    enableNightlyBackup: verifiedNightlyBackup,
+                    enableWireguardMesh: verifiedWireguardMesh,
+                  }
+                : {}),
               // Security (C-09): ALWAYS derive coinsToCredit server-side from verified amountInr
               coinsToCredit: Math.round(amountInr),
             },

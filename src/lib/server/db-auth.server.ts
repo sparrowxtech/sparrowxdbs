@@ -1,6 +1,6 @@
 import { env } from "./config.server";
 import { timingSafeEqual } from "./crypto.server";
-import { readMasterSsoFromRequest } from "./master-sso.server";
+import { isActiveAdminClaims, readMasterSsoFromRequest } from "./master-sso.server";
 import { getAppSession } from "./session.server";
 
 export interface DbAuthContext {
@@ -116,9 +116,10 @@ export async function authorizeDbRequest(
   }
 
   const masterSso = await readMasterSsoFromRequest(request).catch(() => null);
+  const verifiedMasterAdmin = masterSso ? await isActiveAdminClaims(masterSso) : false;
 
   if (options?.requireAdmin) {
-    if (masterSso && masterSso.role === "admin") {
+    if (masterSso && verifiedMasterAdmin) {
       return {
         authorized: true,
         isAdmin: true,
@@ -150,7 +151,7 @@ export async function authorizeDbRequest(
   }
 
   if (masterSso) {
-    const isAdmin = masterSso.role === "admin";
+    const isAdmin = verifiedMasterAdmin;
     if (!isAdmin) {
       if (
         options?.targetEmail &&

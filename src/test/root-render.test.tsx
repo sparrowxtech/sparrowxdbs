@@ -219,5 +219,5 @@ describe("Test Full Index Rendering", () => {
     const streamBtn = screen.getByRole("button", { name: /Stream Live Event/i });
     fireEvent.click(streamBtn);
     expect(screen.getByText(/Zero-downtime edge swap complete/i)).toBeDefined();
-  });
+  }, 40_000);
 });

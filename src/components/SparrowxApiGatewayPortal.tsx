@@ -20,11 +20,12 @@ import {
   RefreshCw,
   LogOut,
   RotateCcw,
+  Trash2,
+  Plus,
 } from "lucide-react";
 import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
-  generateSecureSparrowKey,
   persistAppUserToBackend,
   type AppUser,
 } from "@/lib/supabase";
@@ -49,41 +50,31 @@ const API_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface EndpointMeta {
   path: string;
-  method: "GET" | "POST" | "PATCH";
+  method: "GET" | "POST" | "PATCH" | "DELETE";
   description: string;
-  category: "Workspace Tables" | "Security Telemetry" | "System Health";
+  category: "Database Tables" | "Schema Discovery" | "System Health";
   exampleQuery: string;
   payload?: string;
 }
 
-const ENDPOINTS: EndpointMeta[] = [
+interface GatewayKeyRecord {
+  id: string;
+  label: string;
+  prefix: string;
+  dbName: string;
+  scopes: ("read" | "write")[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  usageCount: number;
+}
+
+const BASE_ENDPOINTS: EndpointMeta[] = [
   {
-    path: "/rest/v1/client_tenants",
+    path: "/api/gateway/v1",
     method: "GET",
-    description: "Your organization workspaces, connection metadata, and active service quotas.",
-    category: "Workspace Tables",
-    exampleQuery: "select=*&status=eq.Active",
-  },
-  {
-    path: "/rest/v1/protected_services",
-    method: "GET",
-    description: "Active web services, endpoints, and microservices guarded by SparrowX.",
-    category: "Workspace Tables",
-    exampleQuery: "select=*&order=created_at.desc&limit=10",
-  },
-  {
-    path: "/rest/v1/incidents",
-    method: "GET",
-    description: "Real-time edge security incidents, WAF triggers, and mitigation logs.",
-    category: "Security Telemetry",
-    exampleQuery: "select=*&severity=eq.High&order=created_at.desc&limit=5",
-  },
-  {
-    path: "/rest/v1/threat_feeds",
-    method: "GET",
-    description: "Harvested IOCs, malicious IP ranges, and MITRE ATT&CK patterns.",
-    category: "Security Telemetry",
-    exampleQuery: "select=*&severity=eq.High&limit=10",
+    description: "Discover all public PostgreSQL tables in your selected SparrowX Cloud DB.",
+    category: "Schema Discovery",
+    exampleQuery: "meta=tables",
   },
   {
     path: "/api/v1/health",
@@ -100,16 +91,6 @@ const ENDPOINTS: EndpointMeta[] = [
     exampleQuery: "",
   },
 ];
-
-function getOrCreateUserDbApiKey(userId: string): string {
-  const fallback = generateSecureSparrowKey("spx_db");
-  if (typeof window === "undefined") return fallback;
-  const storageKey = `spx_user_db_api_key_${userId}`;
-  const existing = window.localStorage.getItem(storageKey);
-  if (existing && existing.startsWith("spx_")) return existing;
-  window.localStorage.setItem(storageKey, fallback);
-  return fallback;
-}
 
 export function SparrowxApiGatewayPortal() {
   const [sessionUser, setSessionUser] = useState<AppUser | null>(null);
@@ -158,16 +139,26 @@ export function SparrowxApiGatewayPortal() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [userApiKey, setUserApiKey] = useState<string>("");
+  const [gatewayKeys, setGatewayKeys] = useState<GatewayKeyRecord[]>([]);
+  const [userDatabases, setUserDatabases] = useState<string[]>([]);
+  const [selectedDbName, setSelectedDbName] = useState<string>("");
+  const [discoveredTables, setDiscoveredTables] = useState<string[]>([]);
+  const [newlyMintedSecret, setNewlyMintedSecret] = useState<string>("");
+  const [newKeyLabel, setNewKeyLabel] = useState<string>("Production App Key");
+  const [newKeyWriteScope, setNewKeyWriteScope] = useState<boolean>(false);
+  const [keyBusy, setKeyBusy] = useState<boolean>(false);
+  const [keyNotice, setKeyNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [selectedEndpoint, setSelectedEndpoint] = useState<EndpointMeta>(() => ENDPOINTS[0]!);
-  const [customParams, setCustomParams] = useState(ENDPOINTS[0]?.exampleQuery ?? "");
+  const [selectedEndpoint, setSelectedEndpoint] = useState<EndpointMeta>(() => BASE_ENDPOINTS[0]!);
+  const [requestMethod, setRequestMethod] = useState<"GET" | "POST" | "PATCH" | "DELETE">("GET");
+  const [requestBody, setRequestBody] = useState<string>('{\n  "name": "example"\n}');
+  const [customParams, setCustomParams] = useState(BASE_ENDPOINTS[0]?.exampleQuery ?? "");
   const [apiResponse, setApiResponse] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusCode, setStatusCode] = useState<number | null>(null);
-  const [latencyMs, setLatencyMs] = useState<string>("0.8ms");
+  const [latencyMs, setLatencyMs] = useState<string>("—");
   const [activeCodeTab, setActiveCodeTab] = useState<"curl" | "typescript" | "python">("curl");
-  const [apiBaseUrl, setApiBaseUrl] = useState("https://db.sparrowx.net");
+  const [apiBaseUrl, setApiBaseUrl] = useState("https://api.sparrowx.net");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -175,13 +166,77 @@ export function SparrowxApiGatewayPortal() {
     }
   }, []);
 
+  const loadGatewayWorkspace = async () => {
+    if (!sessionUser) return;
+    try {
+      const [dbRes, keyRes] = await Promise.all([
+        fetch(`/api/db/summary?email=${encodeURIComponent(sessionUser.email)}`, { credentials: "include" }),
+        fetch("/api/gateway/keys", { credentials: "include" }),
+      ]);
+      if (dbRes.ok) {
+        const dbData = (await dbRes.json()) as { databases?: Array<{ dbName: string }> };
+        const names = (dbData.databases ?? []).map((d) => d.dbName).filter(Boolean);
+        setUserDatabases(names);
+        if (names.length > 0 && !selectedDbName) {
+          setSelectedDbName(names[0]!);
+        }
+      }
+      if (keyRes.ok) {
+        const keyData = (await keyRes.json()) as { keys?: GatewayKeyRecord[] };
+        setGatewayKeys(Array.isArray(keyData.keys) ? keyData.keys : []);
+      }
+    } catch {
+      // ignore transient network failure
+    }
+  };
+
   useEffect(() => {
     if (sessionUser) {
-      setUserApiKey(getOrCreateUserDbApiKey(sessionUser.id));
+      void loadGatewayWorkspace();
     } else {
-      setUserApiKey("");
+      setGatewayKeys([]);
+      setUserDatabases([]);
+      setSelectedDbName("");
+      setDiscoveredTables([]);
+      setNewlyMintedSecret("");
     }
   }, [sessionUser]);
+
+  useEffect(() => {
+    if (!sessionUser || !selectedDbName) {
+      setDiscoveredTables([]);
+      return;
+    }
+    let active = true;
+    void fetch(`/api/gateway/v1?meta=tables&dbName=${encodeURIComponent(selectedDbName)}`, {
+      credentials: "include",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { tables?: string[] } | null) => {
+        if (active && Array.isArray(data?.tables)) {
+          setDiscoveredTables(data.tables);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sessionUser, selectedDbName]);
+
+  const endpointsCatalog: EndpointMeta[] = [
+    ...discoveredTables.map((tbl) => ({
+      path: "/api/gateway/v1",
+      method: "GET" as const,
+      description: `Live CRUD endpoint for public.${tbl} in ${selectedDbName || "your database"}.`,
+      category: "Database Tables" as const,
+      exampleQuery: `table=${encodeURIComponent(tbl)}&limit=25${selectedDbName ? `&dbName=${encodeURIComponent(selectedDbName)}` : ""}`,
+    })),
+    ...BASE_ENDPOINTS.map((ep) =>
+      ep.path === "/api/gateway/v1" && selectedDbName
+        ? { ...ep, exampleQuery: `meta=tables&dbName=${encodeURIComponent(selectedDbName)}` }
+        : ep,
+    ),
+  ];
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,11 +307,56 @@ export function SparrowxApiGatewayPortal() {
     }
   };
 
-  const handleRotateKey = () => {
-    if (!sessionUser || typeof window === "undefined") return;
-    const nextKey = generateSecureSparrowKey("spx_db");
-    window.localStorage.setItem(`spx_user_db_api_key_${sessionUser.id}`, nextKey);
-    setUserApiKey(nextKey);
+  const handleCreateGatewayKey = async () => {
+    if (!sessionUser || keyBusy) return;
+    setKeyBusy(true);
+    setKeyNotice(null);
+    try {
+      const res = await fetch("/api/gateway/keys", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dbName: selectedDbName || undefined,
+          label: newKeyLabel.trim() || "Production App Key",
+          scopes: newKeyWriteScope ? ["read", "write"] : ["read"],
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        key?: GatewayKeyRecord;
+        rawSecret?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok || !data.rawSecret || !data.key) {
+        setKeyNotice(data?.error || "Could not create API key. Provision a database in DB Studio first.");
+        return;
+      }
+      setNewlyMintedSecret(data.rawSecret);
+      setGatewayKeys((prev) => [data.key!, ...prev]);
+      setKeyNotice("New scoped API key minted. Copy the secret now — it is hashed (SHA-256) on the server and won't be shown again.");
+    } catch {
+      setKeyNotice("Network error while minting API key.");
+    } finally {
+      setKeyBusy(false);
+    }
+  };
+
+  const handleRevokeGatewayKey = async (id: string) => {
+    if (!sessionUser || keyBusy) return;
+    setKeyBusy(true);
+    try {
+      const res = await fetch(`/api/gateway/keys?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) {
+        setGatewayKeys((prev) => prev.filter((k) => k.id !== id));
+        setKeyNotice("API key permanently revoked.");
+      }
+    } finally {
+      setKeyBusy(false);
+    }
   };
 
   const handleSignOut = async () => {
@@ -264,6 +364,7 @@ export function SparrowxApiGatewayPortal() {
     setSessionUser(null);
     setApiResponse(null);
     setStatusCode(null);
+    setNewlyMintedSecret("");
     await clearMasterSsoSession();
   };
 
@@ -274,7 +375,7 @@ export function SparrowxApiGatewayPortal() {
   };
 
   const handleRunRequest = async () => {
-    if (!sessionUser || !userApiKey) return;
+    if (!sessionUser) return;
     setLoading(true);
     setApiResponse(null);
     setStatusCode(null);
@@ -283,13 +384,22 @@ export function SparrowxApiGatewayPortal() {
       const fullUrl = `${apiBaseUrl}${selectedEndpoint.path}${
         customParams ? `?${customParams}` : ""
       }`;
-      const res = await fetch(fullUrl, {
-        headers: {
-          apikey: userApiKey,
-          Authorization: `Bearer ${userApiKey}`,
-          Accept: "application/json",
-        },
-      });
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+      };
+      if (newlyMintedSecret) {
+        headers["x-sparrowx-gateway-key"] = newlyMintedSecret;
+      }
+      const init: RequestInit = {
+        method: requestMethod,
+        credentials: "include",
+        headers,
+      };
+      if (requestMethod === "POST" || requestMethod === "PATCH") {
+        headers["Content-Type"] = "application/json";
+        init.body = requestBody;
+      }
+      const res = await fetch(fullUrl, init);
       const end = performance.now();
       setLatencyMs((end - start).toFixed(1) + "ms");
       setStatusCode(res.status);
@@ -298,6 +408,9 @@ export function SparrowxApiGatewayPortal() {
         setApiResponse(JSON.stringify(JSON.parse(text), null, 2));
       } catch {
         setApiResponse(text);
+      }
+      if (newlyMintedSecret) {
+        void loadGatewayWorkspace();
       }
     } catch (err) {
       const end = performance.now();
@@ -318,43 +431,45 @@ export function SparrowxApiGatewayPortal() {
     }
   };
 
-  // Generate code snippet based on activeCodeTab
+  // Generate real working code snippets using standard HTTP / fetch / requests
   const getCodeSnippet = () => {
-    const activeKey = userApiKey || "spx_db_sign_in_to_generate";
+    const activeKey =
+      newlyMintedSecret ||
+      (gatewayKeys[0] ? `${gatewayKeys[0].prefix}...YOUR_SECRET` : "spx_gw_create_key_above");
     const fullUrl = `${apiBaseUrl}${selectedEndpoint.path}${
       customParams ? `?${customParams}` : ""
     }`;
+    const hasBody = requestMethod === "POST" || requestMethod === "PATCH";
+    const compactBody = requestBody.replace(/\s+/g, " ").trim();
 
     if (activeCodeTab === "curl") {
-      return `curl -X ${selectedEndpoint.method} "${fullUrl}" \\
-  -H "apikey: ${activeKey}" \\
-  -H "Authorization: Bearer ${activeKey}" \\
-  -H "Accept: application/json"`;
+      return `curl -X ${requestMethod} "${fullUrl}" \\
+  -H "x-sparrowx-gateway-key: ${activeKey}" \\
+  -H "Accept: application/json"${hasBody ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${compactBody}'` : ""}`;
     }
 
     if (activeCodeTab === "typescript") {
-      return `import { createClient } from '@sparrowx/client';
+      return `const response = await fetch("${fullUrl}", {
+  method: "${requestMethod}",
+  headers: {
+    "x-sparrowx-gateway-key": "${activeKey}",
+    Accept: "application/json",${hasBody ? '\n    "Content-Type": "application/json",' : ""}
+  },${hasBody ? `\n  body: JSON.stringify(${requestBody}),` : ""}
+});
 
-const sparrowx = createClient('${apiBaseUrl}', '${activeKey}');
-
-const { data, error } = await sparrowx
-  .from('${selectedEndpoint.path.replace("/rest/v1/", "")}')
-  .select('*')
-  .limit(5);
-
-console.log(data);`;
+const payload = await response.json();
+console.log(payload);`;
     }
 
     return `import requests
 
 url = "${fullUrl}"
 headers = {
-    "apikey": "${activeKey}",
-    "Authorization": "Bearer ${activeKey}",
-    "Accept": "application/json"
+    "x-sparrowx-gateway-key": "${activeKey}",
+    "Accept": "application/json",
 }
 
-response = requests.get(url, headers=headers)
+response = requests.request("${requestMethod}", url, headers=headers${hasBody ? `, json=${compactBody}` : ""})
 print(response.json())`;
   };
 
@@ -487,60 +602,146 @@ print(response.json())`;
           embedded
           description="Expose your hosted PostgreSQL tables over authenticated REST APIs with scoped credentials. Contact our team on Discord or WhatsApp for a live walkthrough."
         >
-        {/* Top Technical Banner & Personal Key Generator */}
-        <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono">
-              Your Hosted Database REST API
-            </h1>
-            <p className="text-xs text-[#9CA3AF] max-w-2xl">
-              Authenticated REST endpoints scoped to your account. Use or rotate your personal key below to connect apps to your hosted SparrowX database.
-            </p>
+        {/* Top Technical Banner & Server-Backed Scoped Key Vault */}
+        <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono">
+                Your Hosted Database REST API
+              </h1>
+              <p className="text-xs text-[#9CA3AF] max-w-2xl">
+                Server-validated SHA-256 scoped API keys (`read` / `write`) bound directly to your isolated PostgreSQL 16 database. Every request executes under your tenant database role.
+              </p>
+            </div>
+
+            {/* Active Database Selector & Mint Form */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+              {userDatabases.length > 0 ? (
+                <select
+                  value={selectedDbName}
+                  onChange={(e) => setSelectedDbName(e.target.value)}
+                  className="rounded border border-white/15 bg-[#14171F] px-2.5 py-1.5 text-emerald-300"
+                  aria-label="Target PostgreSQL Database"
+                >
+                  {userDatabases.map((db) => (
+                    <option key={db} value={db}>
+                      DB: {db}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <a
+                  href={buildProductHref("db")}
+                  className="rounded border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-amber-300 hover:bg-amber-500/20"
+                >
+                  + Provision DB in Studio
+                </a>
+              )}
+
+              <input
+                type="text"
+                value={newKeyLabel}
+                onChange={(e) => setNewKeyLabel(e.target.value)}
+                placeholder="Key label..."
+                className="w-40 rounded border border-white/15 bg-[#14171F] px-2.5 py-1.5 text-white placeholder:text-zinc-500"
+              />
+
+              <label className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#14171F] px-2.5 py-1.5 text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newKeyWriteScope}
+                  onChange={(e) => setNewKeyWriteScope(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                <span>Allow Write</span>
+              </label>
+
+              <button
+                type="button"
+                disabled={keyBusy}
+                onClick={() => void handleCreateGatewayKey()}
+                className="px-3 py-1.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50"
+              >
+                <Plus className="size-3.5" />
+                <span>{keyBusy ? "Minting..." : "Mint Scoped Key"}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Personal API Key Widget */}
-          <div className="border border-white/[0.08] bg-[#14171F] p-3 rounded-sm flex flex-wrap items-center gap-3 text-xs font-mono">
-            <div className="space-y-0.5">
-              <span className="text-[10px] text-[#64748B] uppercase block">Your Personal DB API Key:</span>
-              <code className="text-emerald-400 text-[11px] block select-all">{userApiKey}</code>
+          {keyNotice && (
+            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-mono text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <span>{keyNotice}</span>
+              {newlyMintedSecret && (
+                <div className="flex items-center gap-2">
+                  <code className="rounded bg-black/60 px-2 py-1 text-emerald-300 select-all">
+                    {newlyMintedSecret}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(newlyMintedSecret, "minted-secret")}
+                    className="px-2.5 py-1 rounded bg-white text-black font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedKey === "minted-secret" ? <Check className="size-3" /> : <Copy className="size-3" />}
+                    <span>{copiedKey === "minted-secret" ? "Copied" : "Copy Secret"}</span>
+                  </button>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => handleCopy(userApiKey, "anon-top")}
-              className="px-2.5 py-1 rounded bg-[#08090C] border border-white/10 hover:border-white/20 text-[#9CA3AF] hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-            >
-              {copiedKey === "anon-top" ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
-              <span>{copiedKey === "anon-top" ? "Copied" : "Copy"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleRotateKey}
-              className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer flex items-center gap-1"
-            >
-              <RotateCcw className="size-3" />
-              <span>Generate New Key</span>
-            </button>
-          </div>
+          )}
+
+          {gatewayKeys.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs font-mono">
+              {gatewayKeys.map((k) => (
+                <div
+                  key={k.id}
+                  className="rounded border border-white/[0.08] bg-[#14171F] px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-white truncate">{k.label}</span>
+                      <span className="rounded bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                        {k.scopes.join("+")}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#9CA3AF] truncate mt-0.5">
+                      {k.prefix}… · {k.dbName} · {k.usageCount} reqs
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRevokeGatewayKey(k.id)}
+                    className="p-1.5 rounded text-zinc-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
+                    title="Revoke API key"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Two-Pane Workspace Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Pane: Endpoint Catalog & Schema Rules */}
+          {/* Left Pane: Live Auto-Discovered Endpoint Catalog */}
           <div className="lg:col-span-4 border border-white/[0.08] bg-[#0E1015] rounded-md overflow-hidden space-y-0">
             <div className="border-b border-white/[0.08] bg-[#14171F] px-4 py-2.5 flex items-center justify-between text-xs font-mono">
               <span className="font-bold text-white uppercase text-[11px]">Endpoints Catalog</span>
-              <span className="text-[10px] text-[#64748B]">{ENDPOINTS.length} Routes</span>
+              <span className="text-[10px] text-[#64748B]">{endpointsCatalog.length} Routes</span>
             </div>
 
             <div className="divide-y divide-white/[0.06] max-h-[640px] overflow-y-auto">
-              {ENDPOINTS.map((ep) => {
-                const isSelected = selectedEndpoint.path === ep.path;
+              {endpointsCatalog.map((ep, idx) => {
+                const isSelected =
+                  selectedEndpoint.path === ep.path &&
+                  selectedEndpoint.exampleQuery === ep.exampleQuery;
                 return (
                   <button
-                    key={ep.path}
+                    key={`${ep.path}-${ep.exampleQuery}-${idx}`}
                     type="button"
                     onClick={() => {
                       setSelectedEndpoint(ep);
+                      setRequestMethod(ep.method);
                       setCustomParams(ep.exampleQuery);
                       setApiResponse(null);
                       setStatusCode(null);
@@ -557,7 +758,9 @@ print(response.json())`;
                       </span>
                       <span className="text-[10px] text-[#64748B] font-mono">{ep.category}</span>
                     </div>
-                    <code className="text-xs font-mono text-white block truncate">{ep.path}</code>
+                    <code className="text-xs font-mono text-white block truncate">
+                      {ep.path}{ep.exampleQuery ? `?${ep.exampleQuery}` : ""}
+                    </code>
                     <p className="text-[11px] text-[#9CA3AF] mt-1 line-clamp-1">{ep.description}</p>
                   </button>
                 );
@@ -571,40 +774,64 @@ print(response.json())`;
             <div className="border-b border-white/[0.08] bg-[#14171F] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
+                  <select
+                    value={requestMethod}
+                    onChange={(e) => setRequestMethod(e.target.value as "GET" | "POST" | "PATCH" | "DELETE")}
+                    className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300"
+                    aria-label="HTTP Method"
+                  >
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                  </select>
                   <span className="font-bold text-white text-sm">{selectedEndpoint.path}</span>
-                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded border border-emerald-500/30">
-                    {selectedEndpoint.method}
-                  </span>
                 </div>
                 <div className="text-[11px] text-[#9CA3AF]">{selectedEndpoint.description}</div>
               </div>
 
               <button
                 type="button"
-                onClick={handleRunRequest}
+                onClick={() => void handleRunRequest()}
                 disabled={loading}
                 className="px-4 py-2 rounded bg-white text-black font-semibold text-xs hover:bg-neutral-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
               >
                 {loading ? <RefreshCw className="size-3 animate-spin" /> : <Play className="size-3 fill-current" />}
-                <span>{loading ? "Executing..." : "Execute (0.8ms)"}</span>
+                <span>{loading ? "Executing..." : "Execute Query"}</span>
               </button>
             </div>
 
-            {/* URL Parameter Editor (Mobile-friendly stacked input) */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] bg-[#08090C] space-y-2 font-mono text-xs">
-              <label className="text-[10px] text-[#64748B] uppercase block">PostgREST Query Parameters:</label>
-              <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#14171F] px-3 py-2 gap-1.5 sm:gap-0">
-                <span className="text-emerald-400 shrink-0 select-none text-[11px] truncate max-w-full">
-                  {apiBaseUrl}{selectedEndpoint.path}?
-                </span>
-                <input
-                  type="text"
-                  value={customParams}
-                  onChange={(e) => setCustomParams(e.target.value)}
-                  placeholder="select=*&limit=10"
-                  className="bg-transparent text-white focus:outline-none flex-1 sm:ml-1 text-xs min-w-0"
-                />
+            {/* URL Parameter & Body Editor */}
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] bg-[#08090C] space-y-3 font-mono text-xs">
+              <div className="space-y-1.5">
+                <label className="text-[10px] text-[#64748B] uppercase block">Gateway Query Parameters:</label>
+                <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#14171F] px-3 py-2 gap-1.5 sm:gap-0">
+                  <span className="text-emerald-400 shrink-0 select-none text-[11px] truncate max-w-full">
+                    {apiBaseUrl}{selectedEndpoint.path}?
+                  </span>
+                  <input
+                    type="text"
+                    value={customParams}
+                    onChange={(e) => setCustomParams(e.target.value)}
+                    placeholder="table=users&limit=25"
+                    className="bg-transparent text-white focus:outline-none flex-1 sm:ml-1 text-xs min-w-0"
+                  />
+                </div>
               </div>
+
+              {(requestMethod === "POST" || requestMethod === "PATCH") && (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] text-[#64748B] uppercase block">
+                    JSON Request Body ({requestMethod === "PATCH" ? "pass &pkCol=id&pkVal=1 in query" : "columns to insert"}):
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={requestBody}
+                    onChange={(e) => setRequestBody(e.target.value)}
+                    className="w-full rounded border border-white/10 bg-[#14171F] p-3 text-xs text-emerald-300 focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Code Snippet Multi-Language Tabs */}
@@ -627,7 +854,7 @@ print(response.json())`;
                       activeCodeTab === "typescript" ? "bg-white text-black font-semibold" : "text-[#9CA3AF] hover:text-white"
                     }`}
                   >
-                    TypeScript SDK
+                    <span>TypeScript (fetch)</span>
                   </button>
                   <button
                     type="button"

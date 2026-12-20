@@ -17,6 +17,22 @@ const VALID_POSES = new Set<RowiePose>([
   "analyzing",
 ]);
 
+const VALID_ROWIE_SERVICES = new Set<string>([
+  "master",
+  "infra",
+  "game",
+  "db",
+  "deploy",
+  "shield",
+  "netsec",
+  "drop",
+  "keys",
+  "ai",
+  "agents",
+  "dpdp",
+  "gateway",
+]);
+
 export const Route = createFileRoute("/api/support/rowie")({
   server: {
     handlers: {
@@ -45,7 +61,10 @@ export const Route = createFileRoute("/api/support/rowie")({
           } | null;
 
           const message = String(body?.message || "").trim().slice(0, 800);
-          const service = (body?.service || "master") as RowieServiceId;
+          const rawService = String(body?.service || "master").trim().toLowerCase();
+          const service = (
+            VALID_ROWIE_SERVICES.has(rawService) ? rawService : "master"
+          ) as RowieServiceId;
 
           if (!message) {
             return Response.json(

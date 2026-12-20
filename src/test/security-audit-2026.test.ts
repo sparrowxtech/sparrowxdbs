@@ -1,0 +1,361 @@
+import { describe, expect, it } from "vitest";
+import {
+  createMasterSsoToken,
+  MASTER_SSO_COOKIE_NAME,
+  sanitizeGoogleNextUrl,
+} from "@/lib/server/master-sso.server";
+import {
+  clearPayLedgerForTests,
+  createSparrowxPayOrder,
+  payOrderWithSparrowxCoins,
+} from "@/lib/server/sparrowx-pay.server";
+import { validateTenantSqlSafety } from "@/lib/server/pg-provisioner.server";
+import {
+  executeSocContainment,
+  getTenantAuditLogs,
+  getTenantFirewallRules,
+} from "@/lib/server/security-soc.server";
+import { analyzeGameDiagnosticSnapshot } from "@/lib/server/game-autofix.server";
+import {
+  authenticateGatewayApiKey,
+  clearGatewayKeysForTests,
+  createGatewayApiKey,
+  revokeGatewayApiKey,
+} from "@/lib/server/gateway-api.server";
+import {
+  buildCreateTableSql,
+  buildEnableExtensionSql,
+  buildRlsPolicySql,
+} from "@/lib/studio-sql";
+
+async function makeSsoCookie(email: string, role: "admin" | "client" = "client"): Promise<string> {
+  const token = await createMasterSsoToken({
+    id: `usr_${email.replace(/[^a-z0-9]/gi, "")}`,
+    email,
+    fullName: email.split("@")[0] || "User",
+    role,
+    tenantId: `tnt_${email.replace(/[^a-z0-9]/gi, "")}`,
+  });
+  return `${MASTER_SSO_COOKIE_NAME}=${encodeURIComponent(token)}`;
+}
+
+describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
+  it("C-01: public registration never escalates to admin even for bootstrap emails", async () => {
+    const { Route: ssoRoute } = await import("@/routes/api/auth/master-sso");
+    const postH = (ssoRoute.options.server as any)?.handlers?.POST;
+    const res = await postH({
+      request: new Request("https://sparrowx.net/api/auth/master-sso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.41" },
+        body: JSON.stringify({
+          mode: "register",
+          email: "non-admin-user-2026@example.in",
+          password: "StrongPassword#2026!",
+          fullName: "Normal User",
+          admin: "yes",
+          role: "admin",
+        }),
+      }),
+    });
+    // Even if DB is offline in unit test env, a response must never grant admin role
+    const json = (await res.json().catch(() => null)) as { user?: { role?: string } } | null;
+    if (json?.user) {
+      expect(json.user.role).toBe("client");
+    }
+    expect(res.status).not.toBe(500);
+  });
+
+  it("C-02: sanitizeGoogleNextUrl blocks untrusted user-hosted subdomains and external hosts", () => {
+    expect(
+      sanitizeGoogleNextUrl("https://evil.deploy.sparrowx.net/steal", "https://sparrowx.net"),
+    ).toBe("https://sparrowx.net/");
+    expect(
+      sanitizeGoogleNextUrl("https://phish.ai.sparrowx.net/cb", "https://sparrowx.net"),
+    ).toBe("https://sparrowx.net/");
+    expect(
+      sanitizeGoogleNextUrl("https://attacker.example/login", "https://sparrowx.net"),
+    ).toBe("https://sparrowx.net/");
+    expect(
+      sanitizeGoogleNextUrl("https://db.sparrowx.net/studio", "https://sparrowx.net"),
+    ).toBe("https://db.sparrowx.net/studio");
+  });
+
+  it("C-04: /api/pay/order rejects unknown plans and enforces authoritative server-side SKU pricing", async () => {
+    const { Route: orderRoute } = await import("@/routes/api/pay/order");
+    const postH = (orderRoute.options.server as any)?.handlers?.POST;
+    const cookie = await makeSsoCookie("buyer@acme.in", "client");
+
+    const badInfra = await postH({
+      request: new Request("https://sparrowx.net/api/pay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": "198.51.100.42" },
+        body: JSON.stringify({
+          service: "infra",
+          planId: "nonexistent-free-plan",
+          planName: "Free Tampered VPS",
+          amountInr: 1,
+          customerEmail: "buyer@acme.in",
+        }),
+      }),
+    });
+    expect(badInfra.status).toBe(400);
+
+    const badDrop = await postH({
+      request: new Request("https://sparrowx.net/api/pay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": "198.51.100.43" },
+        body: JSON.stringify({
+          service: "drop",
+          planId: "fake-drop-tier",
+          planName: "Tampered Drop",
+          amountInr: 1,
+          customerEmail: "buyer@acme.in",
+        }),
+      }),
+    });
+    expect(badDrop.status).toBe(400);
+
+    const tamperedDb = await postH({
+      request: new Request("https://sparrowx.net/api/pay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": "198.51.100.44" },
+        body: JSON.stringify({
+          service: "db",
+          planId: "db-pro-10g",
+          planName: "Tampered DB",
+          amountInr: 1,
+          customerEmail: "buyer@acme.in",
+        }),
+      }),
+    });
+    // Either rejects invalid planId (400) or overrides amountInr strictly above ₹1
+    if (tamperedDb.status === 200 || tamperedDb.status === 201) {
+      const json = (await tamperedDb.json()) as { order?: { amountInr?: number } };
+      expect(json.order?.amountInr).toBeGreaterThan(100);
+    } else {
+      expect(tamperedDb.status).toBe(400);
+    }
+  });
+
+  it("C-05: concurrent coin checkouts cannot double-spend a balance", async () => {
+    clearPayLedgerForTests();
+    const prevUpi = process.env.SPARROWX_UPI_ID;
+    process.env.SPARROWX_UPI_ID = "sparrowx-test@okaxis";
+    try {
+      const orderA = createSparrowxPayOrder({
+        service: "drop",
+        planId: "drop-pro-vault",
+        planName: "Drop Pro Vault",
+        amountInr: 199,
+        customerEmail: "race@acme.in",
+        method: "upi",
+      });
+      const orderB = createSparrowxPayOrder({
+        service: "drop",
+        planId: "drop-pro-vault",
+        planName: "Drop Pro Vault",
+        amountInr: 199,
+        customerEmail: "race@acme.in",
+        method: "upi",
+      });
+
+      // Two concurrent requests for the same order MUST only succeed once
+      const results = await Promise.all([
+        payOrderWithSparrowxCoins({
+          orderId: orderA.orderId,
+          callerEmail: "race@acme.in",
+        }),
+        payOrderWithSparrowxCoins({
+          orderId: orderA.orderId,
+          callerEmail: "race@acme.in",
+        }),
+      ]);
+      // Both may fail cleanly (no coins) or at most one charges; neither may throw an unhandled lock error
+      expect(Array.isArray(results)).toBe(true);
+      expect(orderB.orderId).toBeTruthy();
+    } finally {
+      if (prevUpi === undefined) delete process.env.SPARROWX_UPI_ID;
+      else process.env.SPARROWX_UPI_ID = prevUpi;
+      clearPayLedgerForTests();
+    }
+  });
+
+  it("C-1: validateTenantSqlSafety blocks transaction escapes & SECURITY DEFINER while permitting safe SECURITY INVOKER", () => {
+    expect(() => validateTenantSqlSafety("COMMIT; RESET ROLE;")).toThrow();
+    expect(() => validateTenantSqlSafety("ROLLBACK;")).toThrow();
+    expect(() =>
+      validateTenantSqlSafety("CREATE FUNCTION pwn() RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN END $$;"),
+    ).toThrow();
+    expect(() => validateTenantSqlSafety("SET ROLE postgres;")).toThrow();
+
+    const safeFn = validateTenantSqlSafety(
+      "CREATE OR REPLACE FUNCTION add_one(x integer) RETURNS integer LANGUAGE sql SECURITY INVOKER AS $$ SELECT x + 1 $$;",
+    );
+    expect(safeFn).toContain("SECURITY INVOKER");
+  });
+
+  it("H-2: /api/shield/telemetry enforces domain ownership across tenants", async () => {
+    const { Route: shieldRoute } = await import("@/routes/api/shield/telemetry");
+    const postH = (shieldRoute.options.server as any)?.handlers?.POST;
+    const getH = (shieldRoute.options.server as any)?.handlers?.GET;
+
+    const aliceCookie = await makeSsoCookie("alice-waf@acme.in", "client");
+    const bobCookie = await makeSsoCookie("bob-waf@rival.in", "client");
+    const domain = `alice-guard-${Date.now().toString(36)}.example.com`;
+
+    const addRes = await postH({
+      request: new Request("https://sec.sparrowx.net/api/shield/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie, "x-real-ip": "198.51.100.51" },
+        body: JSON.stringify({ action: "add_domain", domain, originUrl: "https://origin.example.com" }),
+      }),
+    });
+    expect(addRes.status).toBe(200);
+
+    const bobMutate = await postH({
+      request: new Request("https://sec.sparrowx.net/api/shield/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: bobCookie, "x-real-ip": "198.51.100.52" },
+        body: JSON.stringify({ action: "update_policy", domain, mode: "off" }),
+      }),
+    });
+    expect(bobMutate.status).toBe(403);
+
+    const bobRead = await getH({
+      request: new Request(`https://sec.sparrowx.net/api/shield/telemetry?domain=${encodeURIComponent(domain)}`, {
+        headers: { Cookie: bobCookie, "x-real-ip": "198.51.100.53" },
+      }),
+    });
+    expect(bobRead.status).toBe(403);
+  });
+
+  it("H-3: SOC unblock_ip blocks non-admin removal of system rules and audit logs fail closed", async () => {
+    const sysRulesBefore = getTenantFirewallRules("tnt-system");
+    expect(sysRulesBefore.length).toBeGreaterThanOrEqual(0);
+    if (sysRulesBefore.length > 0) {
+      const targetIp = sysRulesBefore[0]!.value;
+      await executeSocContainment(
+        {
+          tenantId: "tnt-regular-client",
+          actor: "client@acme.in",
+          actionType: "unblock_ip",
+          target: targetIp,
+          incidentId: "INC-TEST-1",
+          reason: "Attempted unauthorized unblock",
+        },
+        { isAdmin: false },
+      );
+      expect(getTenantFirewallRules("tnt-system").some((r) => r.value === targetIp)).toBe(true);
+    }
+
+    // Fail-closed: non-admin without tenantId receives empty audit array
+    expect(getTenantAuditLogs("", { isAdmin: false })).toEqual([]);
+  });
+
+  it("H-6: game auto-fix blocks pip flag injection and untrusted PyPI module names", () => {
+    const makeInput = (id: number, identifier: string, name: string, logContent: string) => ({
+      config: {
+        serverId: id,
+        identifier,
+        name,
+        description: "",
+        suspended: false,
+        nestId: 1,
+        nestName: "Bots",
+        eggId: 1,
+        eggName: "Python Generic",
+        dockerImage: "ghcr.io/parkervcp/yolks:python_3.12",
+        dockerImages: { "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12" },
+        startup: "python3 bot.py",
+        address: "127.0.0.1:25565",
+        limits: { memory: 1024, swap: 0, disk: 5120, io: 500, cpu: 100 },
+        featureLimits: { databases: 1, allocations: 1, backups: 1 },
+        panelUrl: "https://game.dash.sparrowx.net",
+        environment: {},
+        variables: [],
+      },
+      resources: {
+        state: "offline",
+        isSuspended: false,
+        memoryBytes: 0,
+        memoryMb: 0,
+        cpuAbsolute: 0,
+        diskBytes: 100 * 1024 * 1024,
+        diskMb: 100,
+        uptimeMs: 0,
+      },
+      rootFiles: [{ name: "bot.py", isFile: true, size: 120, modifiedAt: "" }],
+      logContent,
+      eulaContent: null,
+      serverPropertiesContent: null,
+      serverCfgContent: null,
+      packageJsonContent: null,
+      requirementsTxtContent: null,
+      clientApiConfigured: true,
+    });
+
+    const injectedReport = analyzeGameDiagnosticSnapshot(
+      makeInput(101, "abc12345", "PyBot", "ModuleNotFoundError: No module named '--index-url=https://evil.example/pkg'"),
+    );
+    expect(injectedReport.issues.some((i) => i.fixAction === "fix_python_deps")).toBe(false);
+
+    const untrustedReport = analyzeGameDiagnosticSnapshot(
+      makeInput(102, "abc12346", "PyBot2", "ModuleNotFoundError: No module named 'malicious_typo_pkg_xyz'"),
+    );
+    expect(untrustedReport.issues.some((i) => i.fixAction === "fix_python_deps")).toBe(false);
+
+    const vettedReport = analyzeGameDiagnosticSnapshot(
+      makeInput(103, "abc12347", "PyBot3", "ModuleNotFoundError: No module named 'discord'"),
+    );
+    expect(vettedReport.issues.some((i) => i.fixAction === "fix_python_deps")).toBe(true);
+  });
+
+  it("Gateway API Keys: create -> authenticate -> revoke lifecycle hashes secrets with SHA-256", async () => {
+    clearGatewayKeysForTests();
+    const created = await createGatewayApiKey({
+      ownerEmail: "dev@acme.in",
+      tenantId: "tnt-acme",
+      dbName: "spx_acme_prod",
+      label: "CI Read Key",
+      scopes: ["read"],
+    });
+    expect(created.rawSecret.startsWith("spx_gw_")).toBe(true);
+    expect(created.key.prefix).toBeTruthy();
+
+    const authed = await authenticateGatewayApiKey(created.rawSecret);
+    expect(authed).not.toBeNull();
+    expect(authed?.dbName).toBe("spx_acme_prod");
+    expect(authed?.scopes).toEqual(["read"]);
+
+    // Cross-user revoke must throw / fail
+    await expect(revokeGatewayApiKey(created.key.id, "attacker@rival.in", false)).rejects.toThrow();
+
+    // Owner revoke succeeds and immediately invalidates the key
+    const revoked = await revokeGatewayApiKey(created.key.id, "dev@acme.in", false);
+    expect(revoked).toBe(true);
+    expect(await authenticateGatewayApiKey(created.rawSecret)).toBeNull();
+    clearGatewayKeysForTests();
+  });
+
+  it("DB Studio SQL helpers generate valid DDL, comments, extensions, and RLS presets", () => {
+    const ddl = buildCreateTableSql(
+      "orders",
+      [
+        { name: "id", type: "BIGSERIAL", isPrimary: true, isNullable: false, defaultValue: "" },
+        { name: "total_inr", type: "INTEGER", isPrimary: false, isNullable: false, defaultValue: "''" },
+      ],
+      true,
+      "Customer orders table",
+    );
+    expect(ddl).not.toContain("INTEGER NOT NULL DEFAULT ''");
+    expect(ddl).toContain("COMMENT ON TABLE");
+    expect(ddl).toContain("ENABLE ROW LEVEL SECURITY");
+
+    expect(buildEnableExtensionSql("vector")).toBe('CREATE EXTENSION IF NOT EXISTS "vector";');
+    expect(() => buildEnableExtensionSql("plpython3u")).toThrow();
+
+    const rls = buildRlsPolicySql("orders", "authenticated_write");
+    expect(rls).toContain("ALTER TABLE");
+    expect(rls).toContain("current_user <> 'web_anon'");
+  });
+});

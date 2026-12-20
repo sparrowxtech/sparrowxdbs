@@ -227,6 +227,34 @@ export function SparrowxDpdpPlatform() {
   const [assetCategory, setAssetCategory] = useState("");
   const [assetPurpose, setAssetPurpose] = useState("");
   const [assetRegion, setAssetRegion] = useState<DataAssetRow["region"]>("Mumbai IN-1");
+  const [assetRetentionDays, setAssetRetentionDays] = useState("365");
+  const [assetEncrypted, setAssetEncrypted] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const breachTimers = useMemo(() => {
+    const parsed = Date.parse(breachDetectedAt.includes("Z") ? breachDetectedAt : `${breachDetectedAt}:00Z`);
+    const detectedMs = Number.isFinite(parsed) ? parsed : nowMs;
+    const certInRemainingMs = detectedMs + 6 * 3600_000 - nowMs;
+    const dpdpRemainingMs = detectedMs + 72 * 3600_000 - nowMs;
+    const fmt = (ms: number) => {
+      if (ms <= 0) return "OVERDUE";
+      const totalMins = Math.floor(ms / 60_000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return `${hrs}h ${mins}m left`;
+    };
+    return {
+      certInOverdue: certInRemainingMs <= 0,
+      certInLabel: fmt(certInRemainingMs),
+      dpdpOverdue: dpdpRemainingMs <= 0,
+      dpdpLabel: fmt(dpdpRemainingMs),
+    };
+  }, [breachDetectedAt, nowMs]);
 
   useEffect(() => {
     setControls(loadStored(STORAGE_KEYS.controls, DEFAULT_CONTROLS));
@@ -381,8 +409,8 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
       category: assetCategory.trim(),
       purpose: assetPurpose.trim() || "Core service delivery",
       region: assetRegion,
-      retentionDays: 365,
-      encrypted: true,
+      retentionDays: Math.max(1, Math.min(3650, Number(assetRetentionDays) || 365)),
+      encrypted: assetEncrypted,
     };
     persistInventory([added, ...inventory]);
     void import("@/lib/discord-telemetry")
@@ -404,6 +432,8 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
     setAssetSystem("");
     setAssetCategory("");
     setAssetPurpose("");
+    setAssetRetentionDays("365");
+    setAssetEncrypted(true);
   };
 
   return (
@@ -442,14 +472,6 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
               <span>Portal</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </a>
-            <button
-              type="button"
-              onClick={exportAuditJson}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-white hover:bg-zinc-200 text-black px-3.5 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Export Audit</span>
-            </button>
           </div>
         </div>
 
@@ -528,6 +550,14 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                     className="rounded-md border border-[#262626] bg-[#111] hover:bg-[#1a1a1a] text-white px-4 py-2 text-xs font-medium cursor-pointer"
                   >
                     Open DSAR Desk ({dsarList.filter((d) => d.status !== "Completed").length} Open)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportAuditJson}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    <span>Export Audit JSON</span>
                   </button>
                 </div>
               </div>
@@ -685,8 +715,9 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
             <div className="lg:col-span-7 space-y-4">
               {/* Live Banner Preview */}
               <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-5 space-y-3">
-                <div className="text-[11px] font-mono text-zinc-400 uppercase">
-                  Live User Consent Banner Preview
+                <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 uppercase">
+                  <span>Live User Consent Banner Preview</span>
+                  <span className="text-emerald-300">6 Languages: EN · HI · TA · TE · MR · BN</span>
                 </div>
                 <div className="rounded-lg border border-white/15 bg-[#05060A] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -849,6 +880,16 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                 <AlertTriangle className="size-4" />
                 <span>DPDP Sec. 8(6) &amp; CERT-In Breach Drafting</span>
               </div>
+              <div className="grid grid-cols-2 gap-2.5 text-[11px] font-mono">
+                <div className={`rounded-lg border px-3 py-2 ${breachTimers.certInOverdue ? "border-red-500/50 bg-red-500/15 text-red-300" : "border-amber-500/35 bg-amber-500/10 text-amber-200"}`}>
+                  <div className="text-[10px] uppercase opacity-75">CERT-In 6h SLA</div>
+                  <div className="font-bold text-xs">{breachTimers.certInLabel}</div>
+                </div>
+                <div className={`rounded-lg border px-3 py-2 ${breachTimers.dpdpOverdue ? "border-red-500/50 bg-red-500/15 text-red-300" : "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"}`}>
+                  <div className="text-[10px] uppercase opacity-75">DPDP Board 72h SLA</div>
+                  <div className="font-bold text-xs">{breachTimers.dpdpLabel}</div>
+                </div>
+              </div>
               <label className="block space-y-1 text-xs">
                 <span className="text-zinc-400">Incident Title</span>
                 <input
@@ -914,7 +955,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
           <div className="space-y-5">
             <form
               onSubmit={handleAddInventory}
-              className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3"
+              className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
             >
               <input
                 required
@@ -930,6 +971,12 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                 onChange={(e) => setAssetCategory(e.target.value)}
                 className="rounded-md border border-[#262626] bg-[#000] px-3 py-2 text-xs text-white"
               />
+              <input
+                placeholder="Declared Purpose (Sec. 5)"
+                value={assetPurpose}
+                onChange={(e) => setAssetPurpose(e.target.value)}
+                className="rounded-md border border-[#262626] bg-[#000] px-3 py-2 text-xs text-white"
+              />
               <select
                 value={assetRegion}
                 onChange={(e) => setAssetRegion(e.target.value as DataAssetRow["region"])}
@@ -940,6 +987,27 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                 <option value="Sydney AU-1">Sydney AU-1</option>
                 <option value="Encrypted Edge">Encrypted Edge</option>
               </select>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={assetRetentionDays}
+                  onChange={(e) => setAssetRetentionDays(e.target.value)}
+                  placeholder="Days"
+                  title="Retention Period (Days)"
+                  className="w-20 rounded-md border border-[#262626] bg-[#000] px-2.5 py-2 text-xs text-white"
+                />
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={assetEncrypted}
+                    onChange={(e) => setAssetEncrypted(e.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  <span>AES-256</span>
+                </label>
+              </div>
               <button
                 type="submit"
                 className="rounded-md bg-white hover:bg-zinc-200 text-black px-3 py-2 text-xs font-semibold cursor-pointer"
@@ -953,7 +1021,7 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                 <thead className="border-b border-[#262626] text-zinc-400 font-mono uppercase text-[10px]">
                   <tr>
                     <th className="px-4 py-3">System</th>
-                    <th className="px-4 py-3">Personal Data</th>
+                    <th className="px-4 py-3">Personal Data &amp; Purpose</th>
                     <th className="px-4 py-3">Residency</th>
                     <th className="px-4 py-3">Retention</th>
                     <th className="px-4 py-3">Safeguard</th>
@@ -964,7 +1032,10 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                   {inventory.map((row) => (
                     <tr key={row.id} className="hover:bg-white/[0.02]">
                       <td className="px-4 py-3 font-medium text-white">{row.system}</td>
-                      <td className="px-4 py-3 text-zinc-300">{row.category}</td>
+                      <td className="px-4 py-3 text-zinc-300">
+                        <div>{row.category}</div>
+                        <div className="text-[11px] text-zinc-500">{row.purpose}</div>
+                      </td>
                       <td className="px-4 py-3 font-mono text-emerald-300">
                         <span className="inline-flex items-center gap-1">
                           <Globe className="size-3" /> {row.region}
@@ -972,8 +1043,8 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
                       </td>
                       <td className="px-4 py-3 font-mono text-zinc-400">{row.retentionDays}d</td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1 text-emerald-400 font-mono">
-                          <Lock className="size-3" /> AES-256
+                        <span className={`inline-flex items-center gap-1 font-mono ${row.encrypted ? "text-emerald-400" : "text-amber-400"}`}>
+                          <Lock className="size-3" /> {row.encrypted ? "AES-256" : "Unencrypted"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">

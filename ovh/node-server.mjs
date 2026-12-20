@@ -1,6 +1,6 @@
 import { createServer, request as httpRequest } from "node:http";
-import { createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
+import { createReadStream, readFileSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir, unlink } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 
@@ -176,14 +176,14 @@ const handler = serverModule?.default ?? serverModule;
 const SECURITY_HEADERS = {
   "X-Frame-Options": "SAMEORIGIN",
   "X-Content-Type-Options": "nosniff",
-  "X-XSS-Protection": "1; mode=block",
+  "X-XSS-Protection": "0",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-site",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "Content-Security-Policy":
-    "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https:; frame-ancestors 'self'; base-uri 'self'",
+    "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
 };
 
 const FIRST_PARTY_CORS_HOSTS = new Set([
@@ -199,10 +199,38 @@ const FIRST_PARTY_CORS_HOSTS = new Set([
   "ai.sparrowx.net",
   "agents.sparrowx.net",
   "dpdp.sparrowx.net",
+  "dpd.sparrowx.net",
   "netsec.sparrowx.net",
   "game.sparrowx.net",
+  "game.dash.sparrowx.net",
   "game.panel.sparrowx.net",
+  "console.sparrowx.net",
+  "admin.sparrowx.net",
+  "edge.sparrowx.net",
 ]);
+
+function isSafeMutationOrigin(req) {
+  const origin = String(req.headers.origin || "").trim();
+  const secFetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+  if (!origin) {
+    return secFetchSite !== "cross-site";
+  }
+  try {
+    const parsed = new URL(origin);
+    const h = parsed.hostname.toLowerCase();
+    if (parsed.protocol === "https:" && FIRST_PARTY_CORS_HOSTS.has(h)) return true;
+    if (
+      process.env.NODE_ENV !== "production" &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (h === "localhost" || h === "127.0.0.1")
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
 
 function getSafeCorsHeaders(req) {
   const origin = String(req.headers.origin || "").trim();
@@ -322,7 +350,13 @@ function verifyHs256Jwt(token) {
   if (!safeEqualStrings(sigB64, expectedSig)) return false;
   const payload = decodeBase64UrlJson(payloadB64);
   if (!payload || typeof payload !== "object") return false;
-  if (typeof payload.exp === "number" && payload.exp <= Math.floor(Date.now() / 1000)) {
+  // Security (C-06): Strictly require non-expired `exp` AND privileged admin/service role
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
+    return false;
+  }
+  const role = String(payload.role || "").trim().toLowerCase();
+  if (role !== "service_role" && role !== "sparrowx_admin") {
     return false;
   }
   return true;
@@ -382,7 +416,13 @@ const server = createServer(async (req, res) => {
     const reqUrl = req.url || "/";
     const pathname = reqUrl.split("?")[0];
     const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
-    const safeForwardedHost = /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(forwardedHost) ? forwardedHost : "";
+    const forwardedHostname = forwardedHost.split(":")[0].toLowerCase();
+    const isAllowedForwardedHost =
+      /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(forwardedHost) &&
+      (FIRST_PARTY_CORS_HOSTS.has(forwardedHostname) ||
+        (process.env.NODE_ENV !== "production" &&
+          (forwardedHostname === "localhost" || forwardedHostname === "127.0.0.1")));
+    const safeForwardedHost = isAllowedForwardedHost ? forwardedHost : "";
     const rawHost = safeForwardedHost || req.headers.host || `${HOST}:${PORT}`;
     const host = rawHost.split(":")[0].toLowerCase();
     const isHealthRoute =
@@ -534,14 +574,34 @@ const server = createServer(async (req, res) => {
         }
         if (parsed.ciphertext && typeof parsed.ciphertext === "string") {
           const deleteToken = randomBytes(16).toString("hex");
-          storeEphemeralDrop(dropId, {
+          const requestedTtlMs = Number(parsed.ttlMinutes || 15) * 60 * 1000;
+          const clampedTtlMs = Math.max(
+            5 * 60 * 1000,
+            Math.min(24 * 60 * 60 * 1000, Number.isFinite(requestedTtlMs) ? requestedTtlMs : 15 * 60 * 1000),
+          );
+          const burnAfterDownload = parsed.burnAfterDownload === true;
+          const maxDownloads = burnAfterDownload
+            ? 1
+            : Math.max(1, Math.min(100, Math.floor(Number(parsed.maxDownloads) || 50)));
+          const expiresAt = Date.now() + clampedTtlMs;
+          const dropRecord = {
             id: dropId,
             ciphertext: parsed.ciphertext,
             filename: String(parsed.filename || "file").slice(0, 240),
             type: String(parsed.type || "application/octet-stream").slice(0, 120),
             size: Number(parsed.size) || 0,
+            sha256: typeof parsed.sha256 === "string" && /^[a-f0-9]{64}$/i.test(parsed.sha256) ? parsed.sha256.toLowerCase() : null,
+            burnAfterDownload,
+            maxDownloads,
+            downloadCount: 0,
+            expiresAt,
             deleteToken,
-          });
+          };
+          storeEphemeralDrop(dropId, dropRecord);
+          if (clampedTtlMs !== 15 * 60 * 1000 && dropRecord.timer) {
+            clearTimeout(dropRecord.timer);
+            dropRecord.timer = setTimeout(() => ephemeralDropStore.delete(dropId), clampedTtlMs);
+          }
 
           res.writeHead(201, {
             "Content-Type": "application/json",
@@ -554,7 +614,9 @@ const server = createServer(async (req, res) => {
               success: true,
               dropId,
               deleteToken,
-              expiresAt: Date.now() + 15 * 60 * 1000,
+              burnAfterDownload,
+              maxDownloads,
+              expiresAt,
             }),
           );
           return;
@@ -573,23 +635,31 @@ const server = createServer(async (req, res) => {
       const dropId = dropGetMatch[1];
       const drop = ephemeralDropStore.get(dropId);
       if (drop) {
+        const payloadBody = JSON.stringify({
+          id: drop.id,
+          ciphertext: drop.ciphertext,
+          filename: drop.filename,
+          type: drop.type,
+          size: drop.size,
+          sha256: drop.sha256 || null,
+          burnAfterDownload: Boolean(drop.burnAfterDownload),
+          remainingDownloads: Math.max(0, (drop.maxDownloads || 50) - (drop.downloadCount || 0) - (req.method === "GET" ? 1 : 0)),
+          expiresAt: drop.expiresAt,
+        });
+        if (req.method === "GET") {
+          drop.downloadCount = (drop.downloadCount || 0) + 1;
+          if (drop.burnAfterDownload || (drop.maxDownloads && drop.downloadCount >= drop.maxDownloads)) {
+            if (drop.timer) clearTimeout(drop.timer);
+            ephemeralDropStore.delete(dropId);
+          }
+        }
         res.writeHead(200, {
           "Content-Type": "application/json",
+          "Cache-Control": "no-store",
           ...corsHeaders,
           ...SECURITY_HEADERS,
         });
-        res.end(
-          req.method === "HEAD"
-            ? undefined
-            : JSON.stringify({
-                id: drop.id,
-                ciphertext: drop.ciphertext,
-                filename: drop.filename,
-                type: drop.type,
-                size: drop.size,
-                expiresAt: drop.expiresAt,
-              })
-        );
+        res.end(req.method === "HEAD" ? undefined : payloadBody);
         return;
       }
       res.writeHead(404, { "Content-Type": "application/json", ...SECURITY_HEADERS });
@@ -600,14 +670,21 @@ const server = createServer(async (req, res) => {
     // 3. Purge drop from RAM immediately: DELETE /api/drop/payload/:id
     const dropDeleteMatch = pathname.match(/^\/api\/drop\/payload\/([a-zA-Z0-9_-]+)$/);
     if (dropDeleteMatch && req.method === "DELETE") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
       const dropId = dropDeleteMatch[1];
       const drop = ephemeralDropStore.get(dropId);
       if (drop) {
         const providedToken = String(req.headers["x-drop-delete-token"] || "").trim();
-        const isAuthed = hasValidAdminHeader(req) || Boolean(verifyMasterSsoCookie(req));
-        if (!isAuthed && (!drop.deleteToken || !safeEqualStrings(providedToken, drop.deleteToken))) {
+        const sso = verifyMasterSsoCookie(req);
+        // Security (H-05): Only verified admins or holders of the drop's deleteToken may purge drops
+        const isAdminCaller = hasValidAdminHeader(req) || Boolean(sso && sso.role === "admin");
+        if (!isAdminCaller && (!drop.deleteToken || !safeEqualStrings(providedToken, drop.deleteToken))) {
           res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
-          res.end(JSON.stringify({ error: "Forbidden: valid delete token or session required" }));
+          res.end(JSON.stringify({ error: "Forbidden: valid delete token or admin privileges required" }));
           return;
         }
         if (drop.timer) clearTimeout(drop.timer);
@@ -644,20 +721,25 @@ const server = createServer(async (req, res) => {
       const item = files.find((f) => f.id === fileId);
       if (item && filePath) {
         try {
-          const content = await readFile(filePath);
-          await withStorageLock(async () => {
-            const latestFiles = await getStoredFiles();
-            const target = latestFiles.find((f) => f.id === fileId);
-            if (target) {
-              target.downloads = (target.downloads || 0) + 1;
-              await saveStoredFiles(latestFiles);
-            }
-          });
+          // Security (M-03): Stream file from NVMe instead of buffering up to 100MB in RAM per request
+          const info = await stat(filePath);
+          if (req.method === "GET") {
+            void withStorageLock(async () => {
+              const latestFiles = await getStoredFiles();
+              const target = latestFiles.find((f) => f.id === fileId);
+              if (target) {
+                target.downloads = (target.downloads || 0) + 1;
+                await saveStoredFiles(latestFiles);
+              }
+            }).catch(() => {});
+          }
 
-          const rawType = String(item.type || "application/octet-stream");
-          const safeType = /html|svg|javascript|ecmascript|xml/i.test(rawType)
-            ? "application/octet-stream"
-            : rawType;
+          const rawType = String(item.type || "application/octet-stream").trim();
+          const isValidMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawType);
+          const safeType =
+            !isValidMime || /html|svg|javascript|ecmascript|xml/i.test(rawType)
+              ? "application/octet-stream"
+              : rawType;
           const safeFilename = String(item.name || "download")
             .replace(/[\r\n"\\/]/g, "_");
 
@@ -665,11 +747,19 @@ const server = createServer(async (req, res) => {
             ...SECURITY_HEADERS,
             "X-Content-Type-Options": "nosniff",
             "Content-Type": safeType,
-            "Content-Length": content.byteLength,
+            "Content-Length": info.size,
             "Content-Disposition": `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(String(item.name || "download"))}`,
             ...corsHeaders,
           });
-          res.end(req.method === "HEAD" ? undefined : content);
+          if (req.method === "HEAD") {
+            res.end();
+            return;
+          }
+          const stream = createReadStream(filePath);
+          stream.on("error", () => {
+            if (!res.writableEnded) res.destroy();
+          });
+          stream.pipe(res);
           return;
         } catch {
           // fall through to 404
@@ -684,12 +774,15 @@ const server = createServer(async (req, res) => {
       const files = await getStoredFiles();
       const item = files.find((f) => f.id === fileId);
       if (item) {
+        // Security (H-05): Strip uploader PII (`ownerEmail`) from unauthenticated file metadata
+        const { ownerEmail: _redactedOwner, ...publicItem } = item;
         res.writeHead(200, {
           "Content-Type": "application/json",
+          "Cache-Control": "no-store",
           ...corsHeaders,
           ...SECURITY_HEADERS,
         });
-        res.end(JSON.stringify(item));
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify(publicItem));
         return;
       }
       res.writeHead(404, { "Content-Type": "application/json", ...SECURITY_HEADERS });
@@ -728,8 +821,13 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // 3b. Upload file to persistent disk: POST /api/storage/upload (verified auth + rate limit + CSPRNG fileId)
+    // 3b. Upload file to persistent disk: POST /api/storage/upload (verified auth + CSRF + rate limit + CSPRNG fileId)
     if (pathname === "/api/storage/upload" && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
       const clientIp = getEdgeClientIp(req);
       const uploadRate = checkEdgeRateLimit(`storage-upload:${clientIp}`, 10, 60_000);
       if (!uploadRate.allowed) {
@@ -779,17 +877,38 @@ const server = createServer(async (req, res) => {
             res.end(JSON.stringify({ error: "Payload exceeds 100MB limit" }));
             return;
           }
+          // Security (M-03): Enforce per-user persistent storage quota (10 GB standard / 500 GB admin)
+          const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+          const maxUserQuotaBytes =
+            isAdmin || claims?.role === "admin"
+              ? 500 * 1024 * 1024 * 1024
+              : 10 * 1024 * 1024 * 1024;
+          const existingFiles = await getStoredFiles();
+          const currentUsedBytes = existingFiles
+            .filter((f) => String(f.ownerEmail || "").toLowerCase() === ownerKey)
+            .reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+          if (currentUsedBytes + buffer.byteLength > maxUserQuotaBytes) {
+            res.writeHead(507, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+            res.end(JSON.stringify({ error: "Persistent storage quota exceeded for this account." }));
+            return;
+          }
+          const sha256 = createHash("sha256").update(buffer).digest("hex");
           await writeFile(safePath, buffer);
 
           const rawProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
           const proto = rawProto === "http" ? "http" : "https";
           const fileDomain = host.includes("file.") ? host : "file.sparrowx.net";
+          const rawMime = String(parsed.type || "application/octet-stream").trim().slice(0, 120);
+          const safeMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawMime)
+            ? rawMime
+            : "application/octet-stream";
           const record = {
             id: fileId,
-            ownerEmail: claims ? claims.email : "admin@sparrowx.net",
+            ownerEmail: ownerKey,
             name: String(parsed.filename).slice(0, 240),
             size: buffer.byteLength,
-            type: String(parsed.type || "application/octet-stream").slice(0, 120),
+            type: safeMime,
+            sha256,
             createdAt: new Date().toISOString(),
             downloads: 0,
             url: `${proto}://${fileDomain}/f/${fileId}`,
@@ -819,8 +938,13 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // 4. Delete file from persistent disk: DELETE /api/storage/files/:id (verified auth + ownership)
+    // 4. Delete file from persistent disk: DELETE /api/storage/files/:id (verified auth + CSRF + ownership)
     if ((pathname.startsWith("/api/storage/files/") || pathname === "/api/storage/files") && req.method === "DELETE") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
       const isAdmin = hasValidAdminHeader(req);
       const claims = isAdmin ? null : verifyMasterSsoCookie(req);
       if (!isAdmin && !claims) {
@@ -1035,7 +1159,7 @@ const server = createServer(async (req, res) => {
         "/errors", "/story", "/terms", "/refund", "/security", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/ai", "/agents", "/dpdp", "/f",
       ]);
       const normPath = pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "").toLowerCase() || "/";
-      if (!validPaths.has(normPath)) {
+      if (!validPaths.has(normPath) && normPath.length <= 128) {
         const lev = (a, b) => {
           const m = a.length, n = b.length;
           const dp = Array.from({ length: n + 1 }, (_, i) => i);

@@ -647,7 +647,7 @@ print_sparrowx_full_summary() {
   if command -v docker >/dev/null 2>&1 && docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
     registered_admins="$(docker exec -e PGPASSWORD="${POSTGRES_PASSWORD:-}" sparrowx-postgres \
       psql -h 127.0.0.1 -U "${POSTGRES_USER:-sparrowx}" -d "${POSTGRES_DB:-sparrowx_db}" -tAc \
-      "SELECT email FROM public.app_users WHERE role IN ('admin','superadmin','owner','developer') ORDER BY created_at ASC LIMIT 3;" 2>/dev/null \
+      "SELECT email FROM public.app_users WHERE LOWER(admin) = 'yes' ORDER BY created_at ASC LIMIT 5;" 2>/dev/null \
       | tr '\n' ',' | sed 's/,$//; s/,/, /g' || true)"
   fi
 
@@ -779,7 +779,7 @@ print_sparrowx_full_summary() {
   echo -e "${C_GREEN}║${C_RESET}   ${C_MAGENTA}[Sovereign PostgreSQL 16 & PostgREST API]${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}    • PostgreSQL Host   : ${C_WHITE}127.0.0.1:${pg_p}${C_RESET} ${C_DIM}(Docker: sparrowx-postgres:5432)${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}    • Database / User   : ${C_WHITE}${POSTGRES_DB:-sparrowx_db} / ${POSTGRES_USER:-sparrowx}${C_RESET}"
-  echo -e "${C_GREEN}║${C_RESET}    • Postgres Password : ${C_YELLOW}${POSTGRES_PASSWORD:-<check .env>}${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}    • Postgres Password : ${C_YELLOW}<redacted — stored in ${summary_file} (chmod 600)>${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}    • PostgREST API     : ${C_WHITE}http://127.0.0.1:${pgrst_p}${C_RESET} ${C_DIM}| https://${domain}${https_sfx}/rest/v1/${C_RESET}"
   if [ "${has_ptero}" = "yes" ]; then
     echo -e "${C_GREEN}║${C_RESET}"
@@ -787,10 +787,10 @@ print_sparrowx_full_summary() {
     echo -e "${C_GREEN}║${C_RESET}    • Panel Login URL   : ${C_WHITE}https://${d_game_panel}${https_sfx}${C_RESET} ${C_DIM}(Internal :${ptero_p})${C_RESET}"
     echo -e "${C_GREEN}║${C_RESET}    • Panel Admin Email : ${C_CYAN}${PTERO_ADMIN_EMAIL:-admin@${domain}}${C_RESET}"
     echo -e "${C_GREEN}║${C_RESET}    • Panel Admin User  : ${C_CYAN}${PTERO_ADMIN_USER:-admin}${C_RESET}"
-    echo -e "${C_GREEN}║${C_RESET}    • Panel Admin Pass  : ${C_YELLOW}${PTERO_ADMIN_PASSWORD:-(run ./fix.sh to sync/reset)}${C_RESET}"
+    echo -e "${C_GREEN}║${C_RESET}    • Panel Admin Pass  : ${C_YELLOW}<redacted — stored in ${summary_file} (chmod 600)>${C_RESET}"
     echo -e "${C_GREEN}║${C_RESET}    • phpMyAdmin URL    : ${C_WHITE}https://${d_php}${https_sfx}${C_RESET}"
     echo -e "${C_GREEN}║${C_RESET}    • MariaDB Host / DB : ${C_WHITE}127.0.0.1:3306 / ${PTERO_DB_NAME:-panel}${C_RESET}"
-    echo -e "${C_GREEN}║${C_RESET}    • MariaDB User/Pass : ${C_WHITE}${PTERO_DB_USER:-pterodactyl}${C_RESET} / ${C_YELLOW}${PTERO_DB_PASSWORD:-(check /var/www/pterodactyl/.env)}${C_RESET}"
+    echo -e "${C_GREEN}║${C_RESET}    • MariaDB User/Pass : ${C_WHITE}${PTERO_DB_USER:-pterodactyl}${C_RESET} / ${C_YELLOW}<redacted — stored in /var/www/pterodactyl/.env>${C_RESET}"
   fi
   echo -e "${C_GREEN}╠════════════════════════════════════════════════════════════════════════════╣${C_RESET}"
   echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}INTEGRATIONS & OPTIONAL FEATURES STATUS:${C_RESET}"

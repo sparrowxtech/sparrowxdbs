@@ -15,15 +15,28 @@ export const Route = createFileRoute("/api/shield/telemetry")({
           }
           const url = new URL(request.url);
           const domain = url.searchParams.get("domain");
-          // Non-admins must scope telemetry reads to a specific domain rather than dumping all tenants
+          // Non-admins must scope telemetry reads to a domain they own rather than dumping all tenants
           if (!auth.isAdmin && !domain) {
             return Response.json(
               { ok: false, error: "Specify a domain you own or sign in as administrator." },
               { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
-          const { getLiveWafTelemetry } = await import("@/lib/server/edge-waf.server");
-          const snapshot = await getLiveWafTelemetry(domain);
+          const waf = await import("@/lib/server/edge-waf.server");
+          if (!auth.isAdmin && domain) {
+            const access = waf.canActorManageWafDomain(domain, auth);
+            if (!access.allowed) {
+              return Response.json(
+                { ok: false, error: access.reason || "Forbidden: domain belongs to another account." },
+                { status: 403, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+          }
+          const snapshot = await waf.getLiveWafTelemetry(domain, {
+            isAdmin: auth.isAdmin,
+            actorEmail: auth.actorEmail,
+            actorTenantId: auth.tenantId,
+          });
           return Response.json(snapshot, {
             headers: { "Cache-Control": "no-store" },
           });
@@ -69,20 +82,19 @@ export const Route = createFileRoute("/api/shield/telemetry")({
 
           const waf = await import("@/lib/server/edge-waf.server");
           const normalizedDom = waf.normalizeWafDomain(domain);
-          const isPlatformDomain =
-            normalizedDom === "sparrowx.net" || normalizedDom.endsWith(".sparrowx.net");
-          if (isPlatformDomain && !auth.isAdmin) {
+          const access = waf.canActorManageWafDomain(normalizedDom, auth);
+          if (!access.allowed) {
             emitServerTelemetry({
               category: "security",
               severity: "high",
               service: "SparrowX Shield WAF",
-              title: `Non-admin attempted WAF policy change on platform domain (${normalizedDom})`,
+              title: `Unauthorized WAF policy mutation blocked (${normalizedDom})`,
               ip: extractClientIp(request),
               fields: { Actor: auth.actorEmail || auth.actorId, Action: action },
             });
             return Response.json(
-              { ok: false, error: "Administrator privileges required for SparrowX platform domains." },
-              { status: 403 },
+              { ok: false, error: access.reason || "Forbidden: domain belongs to another account." },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
 
@@ -90,7 +102,11 @@ export const Route = createFileRoute("/api/shield/telemetry")({
             const ip = extractClientIp(request);
             const ua = request.headers.get("user-agent") || "SparrowX-SOC-Probe/1.0";
             const probe = await waf.runLiveWafTestProbe({ domain, ip, userAgent: ua });
-            const telemetry = await waf.getLiveWafTelemetry(domain);
+            const telemetry = await waf.getLiveWafTelemetry(domain, {
+              isAdmin: auth.isAdmin,
+              actorEmail: auth.actorEmail,
+              actorTenantId: auth.tenantId,
+            });
             return Response.json({ ok: true, probe, telemetry });
           }
 
@@ -99,6 +115,8 @@ export const Route = createFileRoute("/api/shield/telemetry")({
             wafMode: body?.wafMode,
             edgeCheckEnabled: body?.edgeCheckEnabled,
             sensorKey: body?.sensorKey,
+            ownerEmail: auth.actorEmail,
+            ownerTenantId: auth.tenantId,
           });
           emitServerTelemetry({
             category: "audit",
@@ -113,7 +131,11 @@ export const Route = createFileRoute("/api/shield/telemetry")({
               Actor: auth.actorEmail || auth.actorId,
             },
           });
-          const telemetry = await waf.getLiveWafTelemetry(policy.domain);
+          const telemetry = await waf.getLiveWafTelemetry(policy.domain, {
+            isAdmin: auth.isAdmin,
+            actorEmail: auth.actorEmail,
+            actorTenantId: auth.tenantId,
+          });
           return Response.json({ ok: true, policy, telemetry });
         } catch (err) {
           return Response.json(

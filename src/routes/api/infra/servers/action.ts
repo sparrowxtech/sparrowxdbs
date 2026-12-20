@@ -5,7 +5,9 @@ export const Route = createFileRoute("/api/infra/servers/action")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
             "@/lib/server/db-auth.server"
           );
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/api/infra/servers/action")({
             );
           }
 
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
           const body = await request.json();
           const { executeServerAction } = await import(
             "@/lib/server/proxmox.server"
@@ -36,7 +38,30 @@ export const Route = createFileRoute("/api/infra/servers/action")({
             email: claims?.email,
             isAdmin,
           });
-          return Response.json(result, {
+          // Security (H-5): Strip internal hypervisor & tunnel fields from non-admin server payloads
+          const sanitizedResult =
+            !isAdmin && result.server
+              ? (() => {
+                  const {
+                    tunnelPrivateIp: _tp,
+                    tunnelGateway: _tg,
+                    tunnelBridge: _tb,
+                    templateVmid: _tv,
+                    provisioningUpid: _pu,
+                    liveMirror: _lm,
+                    ...rest
+                  } = result.server;
+                  return {
+                    ...result,
+                    server: {
+                      ...rest,
+                      node: result.server.region || "cloud",
+                      wireguardIp: result.server.wireguardEnabled ? "Private VLAN" : "Disabled",
+                    },
+                  };
+                })()
+              : result;
+          return Response.json(sanitizedResult, {
             status: result.ok ? 200 : result.statusCode || 400,
             headers: { "Cache-Control": "no-store" },
           });

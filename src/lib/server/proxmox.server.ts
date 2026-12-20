@@ -4,7 +4,8 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import path from "node:path";
-import type { TLSSocket } from "node:tls";
+import tls from "node:tls";
+import { sessionSecret } from "./config.server";
 import {
   INFRA_PLANS,
   isRyzenManualDeliveryPlan,
@@ -132,6 +133,38 @@ function getServerRegistryPath(): string {
   return path.join(dir, "infra-servers.json");
 }
 
+const ROOT_PASS_ENC_PREFIX = "spx_enc_v1:";
+
+function deriveInfraDiskKey(): Buffer {
+  return crypto.createHash("sha256").update(`${sessionSecret()}:infra-root-pass:v1`, "utf8").digest();
+}
+
+function encryptDiskSecret(plain: string): string {
+  if (!plain || plain.startsWith(ROOT_PASS_ENC_PREFIX)) return plain;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", deriveInfraDiskKey(), iv);
+  const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${ROOT_PASS_ENC_PREFIX}${iv.toString("hex")}:${tag.toString("hex")}:${enc.toString("hex")}`;
+}
+
+function decryptDiskSecret(stored: string): string {
+  if (!stored || !stored.startsWith(ROOT_PASS_ENC_PREFIX)) return stored;
+  try {
+    const [ivHex, tagHex, ctHex] = stored.slice(ROOT_PASS_ENC_PREFIX.length).split(":");
+    if (!ivHex || !tagHex || !ctHex) return "";
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      deriveInfraDiskKey(),
+      Buffer.from(ivHex, "hex"),
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    return Buffer.concat([decipher.update(Buffer.from(ctHex, "hex")), decipher.final()]).toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
 function hydrateServerStoreFromDisk(): void {
   if (serverStoreLoadedFromDisk) return;
   serverStoreLoadedFromDisk = true;
@@ -145,7 +178,12 @@ function hydrateServerStoreFromDisk(): void {
     };
     if (Array.isArray(raw.servers)) {
       for (const s of raw.servers) {
-        if (s?.id) serverStore.set(s.id, s);
+        if (s?.id) {
+          if (s.initialRootPassword) {
+            s.initialRootPassword = decryptDiskSecret(s.initialRootPassword) || undefined;
+          }
+          serverStore.set(s.id, s);
+        }
       }
     }
     if (Array.isArray(raw.redeemedOrderIds)) {
@@ -164,17 +202,23 @@ function persistServerStoreToDisk(): void {
   try {
     fs.mkdirSync(path.dirname(fp), { recursive: true });
     const tmp = `${fp}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    // Security (H-5): Encrypt initialRootPassword at rest & enforce 0600 file permissions
+    const diskServers = Array.from(serverStore.values()).map((s) =>
+      s.initialRootPassword
+        ? { ...s, initialRootPassword: encryptDiskSecret(s.initialRootPassword) }
+        : s,
+    );
     fs.writeFileSync(
       tmp,
       JSON.stringify(
         {
-          servers: Array.from(serverStore.values()),
+          servers: diskServers,
           redeemedOrderIds: Array.from(redeemedOrderIds.values()),
         },
         null,
         2,
       ),
-      "utf8",
+      { encoding: "utf8", mode: 0o600 },
     );
     fs.renameSync(tmp, fp);
   } catch {
@@ -350,49 +394,68 @@ function requestViaNodeTls(
     const transport = isHttps ? https : http;
     const useCustomTlsCheck = isHttps && (Boolean(pinnedFingerprint) || allowInsecureTls);
 
-    const req = transport.request(
-      parsed,
-      {
-        method,
-        headers: {
-          ...headers,
-          ...(formBody ? { "Content-Length": String(Buffer.byteLength(formBody, "utf8")) } : {}),
-        },
-        timeout: 10_000,
-        agent: false,
-        ...(isHttps ? { rejectUnauthorized: !useCustomTlsCheck } : {}),
+    const requestOptions: https.RequestOptions = {
+      method,
+      headers: {
+        ...headers,
+        ...(formBody ? { "Content-Length": String(Buffer.byteLength(formBody, "utf8")) } : {}),
       },
-      (res) => {
-        if (isHttps && pinnedFingerprint) {
-          const tlsSocket = res.socket as TLSSocket;
-          const peerCert = typeof tlsSocket.getPeerCertificate === "function"
-            ? tlsSocket.getPeerCertificate()
-            : undefined;
+      timeout: 10_000,
+      agent: false,
+      ...(isHttps ? { rejectUnauthorized: !useCustomTlsCheck } : {}),
+    };
+
+    // Security (H-4): When PROXMOX_TLS_FINGERPRINT is pinned, verify the peer certificate SHA-256
+    // fingerprint on `secureConnect` BEFORE handing the socket to HTTP so Authorization tokens and
+    // root passwords are NEVER transmitted over an unverified TLS connection.
+    if (isHttps && pinnedFingerprint) {
+      requestOptions.createConnection = (_opts, onCreate) => {
+        const host = parsed.hostname;
+        const port = Number(parsed.port || 443);
+        const socket = tls.connect({
+          host,
+          port,
+          ...(net.isIP(host) === 0 ? { servername: host } : {}),
+          rejectUnauthorized: false,
+          timeout: 10_000,
+        });
+        let settled = false;
+        socket.once("secureConnect", () => {
+          if (settled) return;
+          settled = true;
+          const peerCert = socket.getPeerCertificate();
           const actualFp = peerCert?.fingerprint256 || "";
           if (!timingSafeHexMatch(actualFp, pinnedFingerprint)) {
-            req.destroy();
-            resolve({
-              ok: false,
-              status: 0,
-              rawBody: "",
-              error: "Proxmox TLS certificate fingerprint mismatch — connection aborted for security.",
-            });
+            const err = new Error(
+              "Proxmox TLS certificate fingerprint mismatch — connection aborted before transmitting credentials.",
+            );
+            socket.destroy(err);
+            onCreate(err, socket);
             return;
           }
-        }
-
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-        res.on("end", () => {
-          const status = res.statusCode ?? 0;
-          resolve({
-            ok: status >= 200 && status < 300,
-            status,
-            rawBody: Buffer.concat(chunks).toString("utf8"),
-          });
+          onCreate(null, socket);
         });
-      },
-    );
+        socket.once("error", (err) => {
+          if (settled) return;
+          settled = true;
+          onCreate(err, socket);
+        });
+        return socket;
+      };
+    }
+
+    const req = transport.request(parsed, requestOptions, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      res.on("end", () => {
+        const status = res.statusCode ?? 0;
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          rawBody: Buffer.concat(chunks).toString("utf8"),
+        });
+      });
+    });
 
     req.on("timeout", () => {
       req.destroy();
@@ -2229,10 +2292,17 @@ export async function executeServerAction(
   }
 
   if (input.action === "delete-snapshot" && input.snapshotId) {
+    const targetSnap = server.snapshots.find((s) => s.id === input.snapshotId);
+    if (targetSnap && getProxmoxConfigStatus().configured) {
+      await callProxmoxApi(
+        "DELETE",
+        `/nodes/${node}/qemu/${vmid}/snapshot/${encodeURIComponent(targetSnap.name)}`,
+      ).catch(() => {});
+    }
     server.snapshots = server.snapshots.filter((s) => s.id !== input.snapshotId);
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
-    return { ok: true, message: "Snapshot removed.", server };
+    return { ok: true, message: "Snapshot removed from compute node.", server };
   }
 
   if (input.action === "add-ssh-key") {
@@ -2249,13 +2319,38 @@ export async function executeServerAction(
       addedAt: new Date().toISOString(),
     });
     if (getProxmoxConfigStatus().configured) {
+      // Preserve existing SSH keys in Proxmox Cloud-Init config rather than wiping prior keys
+      let mergedKeys = rawKey;
+      const curCfg = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/config`).catch(() => ({
+        ok: false,
+        data: undefined,
+      }));
+      const existingRaw =
+        curCfg.ok && curCfg.data && typeof curCfg.data === "object"
+          ? String((curCfg.data as Record<string, unknown>).sshkeys || "")
+          : "";
+      if (existingRaw) {
+        let decoded = existingRaw;
+        try {
+          decoded = decodeURIComponent(existingRaw);
+        } catch {
+          // keep raw
+        }
+        const keyLines = decoded
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (!keyLines.includes(rawKey)) keyLines.push(rawKey);
+        mergedKeys = keyLines.join("\n");
+      }
       await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
-        sshkeys: encodeURIComponent(rawKey),
+        sshkeys: encodeURIComponent(mergedKeys),
       });
+      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
     }
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
-    return { ok: true, message: `SSH public key '${label}' injected via Cloud-Init.`, server };
+    return { ok: true, message: `SSH public key '${label}' added via Cloud-Init.`, server };
   }
 
   if (input.action === "set-rdns") {
@@ -2296,7 +2391,7 @@ export async function executeServerAction(
     }
     return {
       ok: true,
-      message: "Root SSH password rotated via Proxmox Cloud-Init.",
+      message: "Root SSH password rotated via Cloud-Init.",
       server,
       generatedPassword,
     };

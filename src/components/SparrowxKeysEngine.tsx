@@ -59,6 +59,85 @@ function generateCryptoUUID(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+// Unbiased CSPRNG integer in [0, max) via rejection sampling (zero modulo bias)
+function secureRandomInt(max: number): number {
+  if (max <= 1) return 0;
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  for (;;) {
+    crypto.getRandomValues(buf);
+    const v = buf[0] ?? 0;
+    if (v < limit) return v % max;
+  }
+}
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32Encode(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const b of bytes) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
+function base32Decode(input: string): Uint8Array | null {
+  const clean = input.toUpperCase().replace(/[\s=-]/g, "");
+  if (!clean || /[^A-Z2-7]/.test(clean)) return null;
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const ch of clean) {
+    value = (value << 5) | BASE32_ALPHABET.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+// RFC 6238 TOTP (HMAC-SHA1, 30s step, 6 digits) via WebCrypto
+async function computeTotp(secretB32: string, nowMs: number): Promise<string | null> {
+  const keyBytes = base32Decode(secretB32);
+  if (!keyBytes || keyBytes.length < 10) return null;
+  const counter = Math.floor(nowMs / 1000 / 30);
+  const msg = new Uint8Array(8);
+  let c = counter;
+  for (let i = 7; i >= 0; i--) {
+    msg[i] = c & 0xff;
+    c = Math.floor(c / 256);
+  }
+  const keyCopy = new Uint8Array(keyBytes.length);
+  keyCopy.set(keyBytes);
+  const key = await crypto.subtle.importKey("raw", keyCopy.buffer, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg));
+  const offset = (sig[sig.length - 1] ?? 0) & 0x0f;
+  const bin =
+    (((sig[offset] ?? 0) & 0x7f) << 24) |
+    ((sig[offset + 1] ?? 0) << 16) |
+    ((sig[offset + 2] ?? 0) << 8) |
+    (sig[offset + 3] ?? 0);
+  return String(bin % 1_000_000).padStart(6, "0");
+}
+
+function toPem(label: string, der: ArrayBuffer): string {
+  const bytes = new Uint8Array(der);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = btoa(bin).replace(/(.{64})/g, "$1\n");
+  return `-----BEGIN ${label}-----\n${b64.trim()}\n-----END ${label}-----`;
+}
+
 export function SparrowxKeysEngine() {
   const [mode, setMode] = useState<"password" | "diceware" | "developer">("password");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -87,22 +166,98 @@ export function SparrowxKeysEngine() {
   const [uuidBatch, setUuidBatch] = useState<string[]>([]);
 
   // Telemetry
-  const [networkDispatched] = useState<number>(0);
   const [generationCount, setGenerationCount] = useState<number>(1);
+  const [clipboardClearIn, setClipboardClearIn] = useState<number>(0);
+  const clipboardSecretRef = React.useRef<string>("");
 
-  // Copy helper
+  // TOTP authenticator & keypair generator state
+  const [totpSecret, setTotpSecret] = useState<string>("");
+  const [totpCode, setTotpCode] = useState<string>("");
+  const [totpRemaining, setTotpRemaining] = useState<number>(30);
+  const [keyAlgo, setKeyAlgo] = useState<"ECDSA-P256" | "RSA-2048">("ECDSA-P256");
+  const [keypairPublic, setKeypairPublic] = useState<string>("");
+  const [keypairPrivate, setKeypairPrivate] = useState<string>("");
+  const [keypairBusy, setKeypairBusy] = useState<boolean>(false);
+
+  // Copy helper with 30s automatic clipboard wipe (like 1Password / Bitwarden)
   const handleCopy = (text: string, id: string) => {
     if (!text) return;
-    navigator.clipboard.writeText(text);
+    void navigator.clipboard.writeText(text).catch(() => {});
+    clipboardSecretRef.current = text;
     setCopiedId(id);
+    setClipboardClearIn(30);
     setTimeout(() => setCopiedId(null), 1800);
   };
 
-  // Secure RNG
-  const getCryptoRandomInt = (max: number): number => {
-    const array = new Uint32Array(1);
-    window.crypto.getRandomValues(array);
-    return (array[0] ?? 0) % max;
+  useEffect(() => {
+    if (clipboardClearIn <= 0) return;
+    const t = setTimeout(() => {
+      if (clipboardClearIn === 1) {
+        const secret = clipboardSecretRef.current;
+        clipboardSecretRef.current = "";
+        void navigator.clipboard
+          .readText()
+          .then((current) => {
+            if (current === secret) return navigator.clipboard.writeText("");
+            return undefined;
+          })
+          .catch(() => navigator.clipboard.writeText("").catch(() => {}));
+      }
+      setClipboardClearIn((s) => s - 1);
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [clipboardClearIn]);
+
+  // Secure RNG (rejection sampling, unbiased)
+  const getCryptoRandomInt = (max: number): number => secureRandomInt(max);
+
+  // Live TOTP ticker
+  useEffect(() => {
+    if (!totpSecret) {
+      setTotpCode("");
+      return;
+    }
+    let active = true;
+    const tick = () => {
+      const now = Date.now();
+      setTotpRemaining(30 - (Math.floor(now / 1000) % 30));
+      void computeTotp(totpSecret, now).then((code) => {
+        if (active) setTotpCode(code ?? "");
+      });
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => {
+      active = false;
+      clearInterval(iv);
+    };
+  }, [totpSecret]);
+
+  const generateTotpSecret = () => {
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    setTotpSecret(base32Encode(bytes));
+  };
+
+  const generateKeypair = async () => {
+    setKeypairBusy(true);
+    try {
+      const pair =
+        keyAlgo === "ECDSA-P256"
+          ? await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])
+          : await crypto.subtle.generateKey(
+              { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+              true,
+              ["sign", "verify"],
+            );
+      const spki = await crypto.subtle.exportKey("spki", pair.publicKey);
+      const pkcs8 = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
+      setKeypairPublic(toPem("PUBLIC KEY", spki));
+      setKeypairPrivate(toPem("PRIVATE KEY", pkcs8));
+      setGenerationCount((c) => c + 1);
+    } finally {
+      setKeypairBusy(false);
+    }
   };
 
   // 1. Password Generator
@@ -128,14 +283,28 @@ export function SparrowxKeysEngine() {
 
     if (!pool) pool = lower;
 
-    const values = new Uint32Array(pwdLength);
-    window.crypto.getRandomValues(values);
-    let result = "";
-    for (let i = 0; i < pwdLength; i++) {
-      const randVal = values[i] ?? 0;
-      result += pool[randVal % pool.length] ?? lower[0]!;
+    const strip = (set: string) =>
+      excludeAmbiguous ? set.split("").filter((c) => !ambiguous.includes(c)).join("") : set;
+    const requiredSets = [
+      useLower ? strip(lower) : "",
+      useUpper ? strip(upper) : "",
+      useNumbers ? strip(numbers) : "",
+      useSymbols ? symbols : "",
+    ].filter(Boolean);
+
+    // Guarantee at least one char from each selected class, then fill & Fisher-Yates shuffle
+    const chars: string[] = [];
+    for (const set of requiredSets) {
+      if (chars.length < pwdLength) chars.push(set[secureRandomInt(set.length)]!);
     }
-    setMasterPassword(result);
+    while (chars.length < pwdLength) {
+      chars.push(pool[secureRandomInt(pool.length)]!);
+    }
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+      [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+    }
+    setMasterPassword(chars.join(""));
     setGenerationCount((c) => c + 1);
   }, [pwdLength, useUpper, useLower, useNumbers, useSymbols, excludeAmbiguous]);
 
@@ -176,12 +345,9 @@ export function SparrowxKeysEngine() {
 
     // Postgres URI safe key (no @, :, /, ?, #)
     const uriCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_~";
-    const uriValues = new Uint32Array(32);
-    window.crypto.getRandomValues(uriValues);
     let uKey = "";
     for (let i = 0; i < 32; i++) {
-      const val = uriValues[i] ?? 0;
-      uKey += uriCharset[val % uriCharset.length] ?? "x";
+      uKey += uriCharset[secureRandomInt(uriCharset.length)] ?? "x";
     }
     setPostgresUriKey(uKey);
 
@@ -234,16 +400,18 @@ export function SparrowxKeysEngine() {
   // Shannon Entropy & Crack Time Calculations (accurate per-set ambiguous char subtraction)
   const entropyBits = useMemo(() => {
     if (mode === "password") {
+      // Exact pool size from the same ambiguous filter used by the generator ("il1Lo0O")
       let poolSize = 0;
-      if (useLower) poolSize += excludeAmbiguous ? 24 : 26; // excludes i, l
-      if (useUpper) poolSize += excludeAmbiguous ? 24 : 26; // excludes I, O
+      if (useLower) poolSize += excludeAmbiguous ? 23 : 26; // excludes i, l, o
+      if (useUpper) poolSize += excludeAmbiguous ? 24 : 26; // excludes L, O
       if (useNumbers) poolSize += excludeAmbiguous ? 8 : 10; // excludes 0, 1
       if (useSymbols) poolSize += 28;
+      if (!useLower && !useUpper && !useNumbers && !useSymbols) poolSize = 26;
       if (poolSize <= 1) return 0;
       return Math.round(pwdLength * (Math.log(poolSize) / Math.LN2));
     }
     if (mode === "diceware") {
-      return Math.round(wordCount * (Math.log(EFF_WORDLIST.length) / Math.LN2) + (appendNumber ? 10 : 0));
+      return Math.round(wordCount * (Math.log(EFF_WORDLIST.length) / Math.LN2) + (appendNumber ? Math.log2(900) : 0));
     }
     return 256;
   }, [mode, pwdLength, useLower, useUpper, useNumbers, useSymbols, excludeAmbiguous, wordCount, appendNumber]);
@@ -313,8 +481,9 @@ export function SparrowxKeysEngine() {
             <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <div className="flex items-center gap-1.5 border border-white/12 bg-[#14171F] px-2.5 py-1 rounded-md">
               <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-              <span className="text-white font-semibold tabular-nums">{networkDispatched}</span>
-              <span className="text-zinc-300">NETWORK CALLS</span>
+              <span className="text-zinc-300">
+                {clipboardClearIn > 0 ? `CLIPBOARD WIPE IN ${clipboardClearIn}s` : "SECRETS NEVER LEAVE BROWSER"}
+              </span>
             </div>
             <div className="hidden sm:flex items-center gap-1.5 border border-white/12 bg-[#14171F] px-2.5 py-1 rounded-md text-zinc-300">
               <span>RNG:</span>
@@ -333,7 +502,7 @@ export function SparrowxKeysEngine() {
               Offline Cryptographic Key Generator
             </h1>
             <p className="text-xs sm:text-sm text-[#9CA3AF]">
-              100% browser-local Web Crypto CSPRNG entropy. Zero network calls.
+              100% browser-local Web Crypto CSPRNG entropy. Generated secrets are never transmitted.
             </p>
           </div>
           <div className="w-36 sm:w-44 shrink-0">
@@ -390,7 +559,7 @@ export function SparrowxKeysEngine() {
           <div className="hidden md:flex items-center gap-2 text-[11px] font-mono text-zinc-300 pr-2">
             <span>PRESS</span>
             <kbd className="px-2 py-0.5 bg-[#14171F] border border-white/15 text-amber-300 rounded text-[10px]">
-              SPACEBAR
+              SHIFT + SPACE
             </kbd>
             <span>TO REGENERATE</span>
           </div>
@@ -488,7 +657,7 @@ export function SparrowxKeysEngine() {
                   else generateDevSecrets();
                 }}
                 className="size-11 sm:size-9 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 rounded-sm border border-white/[0.08] bg-[#14171F] hover:bg-white/[0.08] text-white grid place-items-center transition-colors cursor-pointer"
-                title="Regenerate (Spacebar)"
+                title="Regenerate (Shift + Space)"
               >
                 <RefreshCw className="size-4 text-[#9CA3AF]" />
               </button>
@@ -754,6 +923,99 @@ export function SparrowxKeysEngine() {
           )}
         </div>
 
+        {/* SECTION 2b: AUTHENTICATOR (RFC 6238 TOTP) & ASYMMETRIC KEYPAIR LAB */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-5 space-y-3 font-mono text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-white font-semibold uppercase text-[11px]">2FA Authenticator (RFC 6238 TOTP)</span>
+              <button
+                type="button"
+                onClick={generateTotpSecret}
+                className="px-2.5 py-1 rounded bg-white text-black font-semibold text-[11px] cursor-pointer"
+              >
+                New Secret
+              </button>
+            </div>
+            <input
+              type="text"
+              value={totpSecret}
+              onChange={(e) => setTotpSecret(e.target.value.trim())}
+              placeholder="Paste a Base32 2FA secret or generate one"
+              className="w-full rounded border border-white/10 bg-[#08090C] px-3 py-2 text-[11px] text-white"
+              aria-label="TOTP Base32 secret"
+            />
+            <div className="flex items-center justify-between rounded border border-white/[0.08] bg-[#08090C] px-4 py-3">
+              <span className="text-2xl tracking-[0.3em] text-emerald-400 tabular-nums">
+                {totpCode ? `${totpCode.slice(0, 3)} ${totpCode.slice(3)}` : "--- ---"}
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-zinc-400 tabular-nums">{totpSecret ? `${totpRemaining}s` : ""}</span>
+                <button
+                  type="button"
+                  disabled={!totpCode}
+                  onClick={() => handleCopy(totpCode, "totp")}
+                  className="text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                  aria-label="Copy TOTP code"
+                >
+                  {copiedId === "totp" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                </button>
+              </div>
+            </div>
+            {totpSecret && (
+              <p className="text-[10px] text-zinc-500 break-all">
+                otpauth://totp/SparrowX?secret={totpSecret}&amp;issuer=SparrowX&amp;algorithm=SHA1&amp;digits=6&amp;period=30
+              </p>
+            )}
+          </div>
+
+          <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-5 space-y-3 font-mono text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white font-semibold uppercase text-[11px]">Asymmetric Keypair Lab</span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={keyAlgo}
+                  onChange={(e) => setKeyAlgo(e.target.value as "ECDSA-P256" | "RSA-2048")}
+                  className="rounded border border-white/10 bg-[#08090C] px-2 py-1 text-[11px] text-white"
+                  aria-label="Key algorithm"
+                >
+                  <option value="ECDSA-P256">ECDSA P-256</option>
+                  <option value="RSA-2048">RSA-2048</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={keypairBusy}
+                  onClick={() => void generateKeypair()}
+                  className="px-2.5 py-1 rounded bg-white text-black font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                >
+                  {keypairBusy ? "Generating…" : "Generate"}
+                </button>
+              </div>
+            </div>
+            {keypairPublic ? (
+              <div className="space-y-2">
+                {[
+                  { id: "kp-pub", label: "Public Key (SPKI PEM)", value: keypairPublic },
+                  { id: "kp-priv", label: "Private Key (PKCS#8 PEM)", value: keypairPrivate },
+                ].map((k) => (
+                  <div key={k.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px] text-zinc-400 uppercase">
+                      <span>{k.label}</span>
+                      <button type="button" onClick={() => handleCopy(k.value, k.id)} className="hover:text-white cursor-pointer">
+                        {copiedId === k.id ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="max-h-20 overflow-auto rounded border border-white/[0.08] bg-[#08090C] p-2 text-[10px] text-zinc-300">{k.value}</pre>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-zinc-500">
+                Generate signing keys for JWT (ES256 / RS256), webhooks, or service auth — created by WebCrypto inside this tab.
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* SECTION 3: LOWER HALF — ARCHITECTURAL LANDING & CROSS-DOMAIN BRIDGE */}
         <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-6 sm:p-8 space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
@@ -766,18 +1028,19 @@ export function SparrowxKeysEngine() {
               </p>
             </div>
 
-            {/* Standalone Secret Copy Action */}
+            {/* Standalone Secret Copy Action (copies the active tab's secret) */}
             <button
               type="button"
-              onClick={() => {
-                if (masterPassword) {
-                  navigator.clipboard.writeText(masterPassword);
-                }
-              }}
+              onClick={() =>
+                handleCopy(
+                  mode === "password" ? masterPassword : mode === "diceware" ? passphrase : postgresUriKey,
+                  "bottom",
+                )
+              }
               className="px-4 py-2.5 rounded-sm bg-[#14171F] border border-white/[0.12] hover:border-white/30 text-xs font-mono text-white flex items-center gap-2 transition-all shrink-0 hover:bg-white/[0.06] cursor-pointer"
             >
-              <Shield className="size-3.5 text-emerald-400" />
-              <span>Copy Master Secret</span>
+              {copiedId === "bottom" ? <Check className="size-3.5 text-emerald-400" /> : <Shield className="size-3.5 text-emerald-400" />}
+              <span>{copiedId === "bottom" ? "Copied (auto-wipe 30s)" : "Copy Active Secret"}</span>
             </button>
           </div>
 

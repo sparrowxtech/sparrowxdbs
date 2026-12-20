@@ -239,7 +239,7 @@ describe("Advanced Security & AI Guardrail Features", () => {
       expect(res.error?.length).toBeGreaterThan(0);
     });
 
-    it("hashes persisted accounts, authenticates valid credentials, rejects wrong passwords, and detects duplicates", async () => {
+    it("fails closed without server auth, authenticates valid credentials via /api/auth/master-sso, rejects wrong passwords, and detects duplicates", async () => {
       await persistAppUserToBackend({
         id: "USR-AUTH-991",
         email: "vaulttester@acme.io",
@@ -249,20 +249,66 @@ describe("Advanced Security & AI Guardrail Features", () => {
         tenantId: "TNT-991",
       });
 
-      const validLogin = await authenticateAppUserFromBackend(
+      // Security: offline / localStorage password copies MUST NOT grant authentication
+      const offlineLogin = await authenticateAppUserFromBackend(
         "VaultTester@Acme.IO",
         "VaultStrongPass#99!",
       );
-      expect(validLogin.user).not.toBeNull();
-      expect(validLogin.user?.email).toBe("vaulttester@acme.io");
-      expect(validLogin.user?.password).toBe("");
+      expect(offlineLogin.user).toBeNull();
 
-      const wrongPassLogin = await authenticateAppUserFromBackend(
-        "vaulttester@acme.io",
-        "TotallyWrongPassword",
-      );
-      expect(wrongPassLogin.user).toBeNull();
-      expect(wrongPassLogin.error).toContain("Invalid password");
+      // With Master SSO server available, valid credentials succeed & wrong passwords fail
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        if (url.includes("/api/auth/master-sso")) {
+          const parsed = JSON.parse(String(init?.body || "{}")) as {
+            email?: string;
+            password?: string;
+          };
+          if (
+            parsed.email?.toLowerCase() === "vaulttester@acme.io" &&
+            parsed.password === "VaultStrongPass#99!"
+          ) {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                user: {
+                  id: "USR-AUTH-991",
+                  email: "vaulttester@acme.io",
+                  fullName: "Vault Tester",
+                  role: "client",
+                  tenantId: "TNT-991",
+                },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          return new Response(
+            JSON.stringify({ ok: false, error: "Invalid email or password." }),
+            { status: 401, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return origFetch(input, init);
+      };
+
+      try {
+        const validLogin = await authenticateAppUserFromBackend(
+          "VaultTester@Acme.IO",
+          "VaultStrongPass#99!",
+        );
+        expect(validLogin.user).not.toBeNull();
+        expect(validLogin.user?.email).toBe("vaulttester@acme.io");
+        expect(validLogin.user?.password).toBe("");
+
+        const wrongPassLogin = await authenticateAppUserFromBackend(
+          "vaulttester@acme.io",
+          "TotallyWrongPassword",
+        );
+        expect(wrongPassLogin.user).toBeNull();
+        expect(typeof wrongPassLogin.error).toBe("string");
+      } finally {
+        globalThis.fetch = origFetch;
+      }
 
       const duplicateLookup = await fetchAppUserByEmailFromBackend("VAULTTESTER@acme.io");
       expect(duplicateLookup).not.toBeNull();

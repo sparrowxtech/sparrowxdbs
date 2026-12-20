@@ -3948,6 +3948,9 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
         if ! docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" "${PG_CTR}" psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1; then
           docker exec -i -u postgres "${PG_CTR}" psql -U "${PG_SUPER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
         fi
+        if [ -f "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" ]; then
+          docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" "${PG_CTR}" psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" >/dev/null 2>&1 || true
+        fi
         docker restart "${PGRST_CTR}" >/dev/null 2>&1 || true
         log_ok "PostgreSQL schema verified & synchronized (${POSTGRES_DB} tables, roles & RPCs active)"
       fi

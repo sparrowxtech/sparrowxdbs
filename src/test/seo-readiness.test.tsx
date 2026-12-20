@@ -97,6 +97,7 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     expect(secTxt).toContain("Canonical: https://sparrowx.net/.well-known/security.txt");
 
     const nodeServer = fs.readFileSync(path.resolve(process.cwd(), "ovh/node-server.mjs"), "utf-8");
-    expect(nodeServer).toContain('"X-XSS-Protection": "1; mode=block"');
+    // OWASP/MDN modern best practice: disable legacy buggy XSS auditor ("0") and rely on CSP
+    expect(nodeServer).toContain('"X-XSS-Protection": "0"');
   });
 });

@@ -10,6 +10,8 @@ export interface DomainWafPolicy {
   wafMode: EdgeWafMode;
   edgeCheckEnabled: boolean;
   sensorKey?: string | undefined;
+  ownerEmail?: string | undefined;
+  ownerTenantId?: string | undefined;
   updatedAt: string;
 }
 
@@ -178,8 +180,12 @@ function getClientIp(request: Request): string {
   if (process.env.SPARROWX_TRUST_PROXY !== "false") {
     const realIp = request.headers.get("x-real-ip")?.trim();
     if (realIp) return realIp;
-    const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    if (xff) return xff;
+    const xff = request.headers.get("x-forwarded-for");
+    if (xff) {
+      // Always use the rightmost proxy-appended hop, never client-spoofable leftmost XFF[0]
+      const hops = xff.split(",").map((s) => s.trim()).filter(Boolean);
+      if (hops.length > 0) return hops[hops.length - 1]!;
+    }
   }
   return "127.0.0.1";
 }
@@ -260,6 +266,8 @@ export function upsertDomainWafPolicy(input: {
   wafMode?: EdgeWafMode | undefined;
   edgeCheckEnabled?: boolean | undefined;
   sensorKey?: string | undefined;
+  ownerEmail?: string | undefined;
+  ownerTenantId?: string | undefined;
 }): DomainWafPolicy {
   loadPoliciesFromDisk();
   const dom = normalizeWafDomain(input.domain);
@@ -272,11 +280,47 @@ export function upsertDomainWafPolicy(input: {
         ? input.edgeCheckEnabled
         : existing?.edgeCheckEnabled ?? true,
     sensorKey: input.sensorKey ?? existing?.sensorKey,
+    ownerEmail: existing?.ownerEmail ?? input.ownerEmail?.trim().toLowerCase(),
+    ownerTenantId: existing?.ownerTenantId ?? input.ownerTenantId?.trim(),
     updatedAt: new Date().toISOString(),
   };
   policiesMap.set(dom, next);
   savePoliciesToDisk();
   return next;
+}
+
+export function canActorManageWafDomain(
+  rawDomain: string,
+  actor: { isAdmin?: boolean; actorEmail?: string | undefined; tenantId?: string | undefined },
+): { allowed: boolean; exists: boolean; reason?: string } {
+  loadPoliciesFromDisk();
+  const dom = normalizeWafDomain(rawDomain);
+  if (!dom) return { allowed: false, exists: false, reason: "Invalid domain." };
+  if (actor.isAdmin) return { allowed: true, exists: policiesMap.has(dom) };
+  if (dom === "sparrowx.net" || dom.endsWith(".sparrowx.net")) {
+    return {
+      allowed: false,
+      exists: policiesMap.has(dom),
+      reason: "Administrator privileges required for SparrowX platform domains.",
+    };
+  }
+  const existing = policiesMap.get(dom);
+  if (!existing) {
+    // Domain is unclaimed: allowed for registration by this authenticated caller
+    return { allowed: true, exists: false };
+  }
+  const cleanEmail = (actor.actorEmail || "").trim().toLowerCase();
+  const cleanTenant = (actor.tenantId || "").trim();
+  const ownsByEmail = Boolean(existing.ownerEmail && cleanEmail && existing.ownerEmail.toLowerCase() === cleanEmail);
+  const ownsByTenant = Boolean(existing.ownerTenantId && cleanTenant && existing.ownerTenantId === cleanTenant);
+  if (ownsByEmail || ownsByTenant) {
+    return { allowed: true, exists: true };
+  }
+  return {
+    allowed: false,
+    exists: true,
+    reason: "Forbidden: this domain is protected under another SparrowX account.",
+  };
 }
 
 async function syncConnectedTenantsFromDb(): Promise<void> {
@@ -1621,12 +1665,26 @@ function toPublicPolicy(p: DomainWafPolicy): PublicDomainWafPolicy {
   };
 }
 
-export async function getLiveWafTelemetry(rawDomain?: string | null): Promise<LiveEdgeTelemetrySnapshot> {
+export async function getLiveWafTelemetry(
+  rawDomain?: string | null,
+  scope?: { isAdmin?: boolean; actorEmail?: string | undefined; actorTenantId?: string | undefined },
+): Promise<LiveEdgeTelemetrySnapshot> {
   await syncConnectedTenantsFromDb();
   const cleanDom = normalizeWafDomain(rawDomain);
-  const connected = Array.from(policiesMap.values());
+  const isAdminScope = !scope || Boolean(scope.isAdmin);
+  const cleanEmail = (scope?.actorEmail || "").trim().toLowerCase();
+  const cleanTenant = (scope?.actorTenantId || "").trim();
+  const allConnected = Array.from(policiesMap.values());
+  const connected = isAdminScope
+    ? allConnected
+    : allConnected.filter(
+        (p) =>
+          (p.ownerEmail && cleanEmail && p.ownerEmail.toLowerCase() === cleanEmail) ||
+          (p.ownerTenantId && cleanTenant && p.ownerTenantId === cleanTenant),
+      );
+  const allowedDomainSet = new Set(connected.map((p) => p.domain));
   const policy =
-    (cleanDom && policiesMap.get(cleanDom)) ||
+    (cleanDom && (isAdminScope || allowedDomainSet.has(cleanDom)) && policiesMap.get(cleanDom)) ||
     connected[0] || {
       domain: cleanDom || "sparrowx.net",
       wafMode: "balanced" as const,
@@ -1641,8 +1699,12 @@ export async function getLiveWafTelemetry(rawDomain?: string | null): Promise<Li
   }
 
   const scopedEvents = cleanDom
-    ? recentEvents.filter((e) => e.domain === cleanDom)
-    : recentEvents;
+    ? isAdminScope || allowedDomainSet.has(cleanDom)
+      ? recentEvents.filter((e) => e.domain === cleanDom)
+      : []
+    : isAdminScope
+      ? recentEvents
+      : recentEvents.filter((e) => allowedDomainSet.has(e.domain));
 
   return {
     ok: true,

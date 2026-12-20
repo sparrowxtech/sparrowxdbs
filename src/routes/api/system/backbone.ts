@@ -30,15 +30,27 @@ async function probeHttp(url: string, timeoutMs = 2000): Promise<{ ok: boolean; 
   }
 }
 
+let cachedBackboneProbes:
+  | { expiresAt: number; pgUp: boolean; postgrest: { ok: boolean; status: number }; smtpUp: boolean; pma: { ok: boolean; status: number } }
+  | null = null;
+
 export const Route = createFileRoute("/api/system/backbone")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+        const ip = extractClientIp(request);
+        const rate = checkDbRateLimit(`system-backbone:${ip}`, 30, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
+          );
+        }
         const isAdminKey = hasValidAdminKey(request);
         const claims = await readMasterSsoFromRequest(request);
-        const isAdmin = isAdminKey || claims?.role === "admin";
+        const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
 
         const pgHost = process.env.POSTGRES_HOST || "127.0.0.1";
         const pgPort = Number(process.env.POSTGRES_PORT || 5432);
@@ -49,12 +61,19 @@ export const Route = createFileRoute("/api/system/backbone")({
         const pteroUrl = process.env.PTERO_URL || "";
         const proxmoxStatus = getProxmoxConfigStatus();
 
-        const [pgUp, postgrest, smtpUp, pma] = await Promise.all([
-          probeTcp(pgHost, pgPort),
-          probeHttp(postgrestUrl),
-          probeTcp(smtpHost, smtpPort),
-          probeHttp("http://sparrowx-phpmyadmin:80"),
-        ]);
+        const now = Date.now();
+        let probes = cachedBackboneProbes && cachedBackboneProbes.expiresAt > now ? cachedBackboneProbes : null;
+        if (!probes) {
+          const [pgUp, postgrest, smtpUp, pma] = await Promise.all([
+            probeTcp(pgHost, pgPort),
+            probeHttp(postgrestUrl),
+            probeTcp(smtpHost, smtpPort),
+            isAdmin ? probeHttp("http://sparrowx-phpmyadmin:80") : Promise.resolve({ ok: false, status: 0 }),
+          ]);
+          probes = { expiresAt: now + 10_000, pgUp, postgrest, smtpUp, pma };
+          cachedBackboneProbes = probes;
+        }
+        const { pgUp, postgrest, smtpUp, pma } = probes;
 
         const googleOAuthConfigured = Boolean(
           process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),

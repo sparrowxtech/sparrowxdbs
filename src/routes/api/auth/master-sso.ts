@@ -90,6 +90,24 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             { status: 400 },
           );
         }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
+          return Response.json(
+            { ok: false, error: "Please enter a valid email address." },
+            { status: 400 },
+          );
+        }
+        if (password.length > 128) {
+          return Response.json(
+            { ok: false, error: "Password exceeds maximum length of 128 characters." },
+            { status: 400 },
+          );
+        }
+        if (body.mode === "register" && password.length < 8) {
+          return Response.json(
+            { ok: false, error: "Password must be at least 8 characters long." },
+            { status: 400 },
+          );
+        }
 
         const authResult = await authenticateMasterCredentialsInDb({
           email,
@@ -97,9 +115,9 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           ...(body.mode === "register"
             ? {
                 registerIfMissing: {
-                  ...(body.id ? { id: body.id } : {}),
-                  ...(body.fullName ? { fullName: body.fullName } : {}),
-                  tenantId: body.tenantId ?? null,
+                  ...(body.fullName ? { fullName: String(body.fullName).slice(0, 120) } : {}),
+                  // Security invariant: never accept caller-chosen tenantId or id during public signup
+                  tenantId: null,
                 },
               }
             : {}),
@@ -114,38 +132,16 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             ip,
             fields: { Email: email, Mode: body.mode || "signin", Reason: authResult.reason || "invalid" },
           });
-          const reasonMessageMap: Record<string, { status: number; error: string }> = {
-            email_exists: {
-              status: 409,
-              error:
-                "An account with this email already exists. Sign in with Google, GitHub, or your existing password.",
-            },
-            oauth_only_account: {
-              status: 401,
-              error:
-                "This account uses Google or GitHub sign-in. Click Continue with Google or GitHub above.",
-            },
-            not_found: {
-              status: 401,
-              error:
-                "No account found for this email. Click 'Create an account' below or sign in with Google/GitHub.",
-            },
-            tenant_conflict: {
-              status: 409,
-              error: "Workspace identifier conflict. Please try creating your account again.",
-            },
-            wrong_password: {
-              status: 401,
-              error: "Incorrect email or password. Please try again or continue with Google/GitHub.",
-            },
-          };
-          const mapped = (authResult.reason && reasonMessageMap[authResult.reason]) || {
-            status: 401,
-            error: "Invalid email or password. If you signed up with Google or GitHub, use the OAuth buttons above.",
-          };
+          const isRegister = body.mode === "register";
+          const status = isRegister && authResult.reason === "email_exists" ? 409 : 401;
+          // Return uniform generic errors on signin to prevent account/method enumeration
+          const errorMessage =
+            isRegister && authResult.reason === "email_exists"
+              ? "An account with this email already exists. Sign in with Google, GitHub, or your password."
+              : "Invalid email or password. If you signed up with Google or GitHub, use the OAuth buttons above.";
           return Response.json(
-            { ok: false, error: mapped.error, ...(authResult.reason ? { reason: authResult.reason } : {}) },
-            { status: mapped.status, headers: { "Cache-Control": "no-store" } },
+            { ok: false, error: errorMessage },
+            { status, headers: { "Cache-Control": "no-store" } },
           );
         }
 

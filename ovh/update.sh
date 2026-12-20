@@ -805,6 +805,12 @@ heal_pterodactyl_host_nginx() {
   local ptero_dir="/var/www/pterodactyl"
   local ptero_p="${PTERO_PORT:-8090}"
   local ptero_dom="${DOMAIN_GAME:-game.panel.${SPARROWX_DOMAIN}}"
+  local ptero_nginx_conf="/etc/nginx/sites-available/pterodactyl.conf"
+  local ptero_nginx_backup=""
+  if [ -s "${ptero_nginx_conf}" ]; then
+    ptero_nginx_backup="${ptero_nginx_conf}.sparrowx-backup.$$"
+    cp -p "${ptero_nginx_conf}" "${ptero_nginx_backup}" 2>/dev/null || ptero_nginx_backup=""
+  fi
   if [ "${ptero_dom}" = "game.${SPARROWX_DOMAIN}" ]; then
     ptero_dom="game.panel.${SPARROWX_DOMAIN}"
   fi
@@ -1072,6 +1078,12 @@ heal_pterodactyl_host_nginx() {
     (cd "${ptero_dir}" && "${php_bin}" artisan view:clear >/dev/null 2>&1 || true)
     (cd "${ptero_dir}" && "${php_bin}" artisan route:clear >/dev/null 2>&1 || true)
     (cd "${ptero_dir}" && "${php_bin}" artisan queue:restart >/dev/null 2>&1 || true)
+    systemctl restart pteroq >/dev/null 2>&1 || true
+    for fpm_svc in php8.4-fpm php8.3-fpm php8.2-fpm php8.1-fpm php8.0-fpm; do
+      if systemctl is-active --quiet "${fpm_svc}" 2>/dev/null; then
+        systemctl restart "${fpm_svc}" >/dev/null 2>&1 || true
+      fi
+    done
   fi
 
   mkdir -p "${ptero_dir}/storage/logs" "${ptero_dir}/storage/framework/sessions" "${ptero_dir}/storage/framework/views" "${ptero_dir}/storage/framework/cache/data" "${ptero_dir}/bootstrap/cache" "${ptero_dir}/public"
@@ -1164,30 +1176,34 @@ PTEROEOF
   fi
 
   if command -v nginx >/dev/null 2>&1; then
-    nginx -t >/dev/null 2>&1 || true
+    if ! nginx -t >/dev/null 2>&1; then
+      if [ -n "${ptero_nginx_backup}" ] && [ -s "${ptero_nginx_backup}" ]; then
+        cp -p "${ptero_nginx_backup}" "${ptero_nginx_conf}" 2>/dev/null || true
+      fi
+      if nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx >/dev/null 2>&1 || true
+      fi
+      log_err "Pterodactyl Nginx config failed validation; restored the last known panel vhost and did not restart with the invalid config."
+      return 1
+    fi
     systemctl unmask nginx >/dev/null 2>&1 || true
     systemctl enable nginx >/dev/null 2>&1 || true
-    systemctl restart nginx >/dev/null 2>&1 || systemctl reload nginx >/dev/null 2>&1 || true
+    if ! (systemctl restart nginx >/dev/null 2>&1 || systemctl reload nginx >/dev/null 2>&1) || ! systemctl is-active --quiet nginx 2>/dev/null; then
+      if [ -n "${ptero_nginx_backup}" ] && [ -s "${ptero_nginx_backup}" ]; then
+        cp -p "${ptero_nginx_backup}" "${ptero_nginx_conf}" 2>/dev/null || true
+        nginx -t >/dev/null 2>&1 && systemctl restart nginx >/dev/null 2>&1 || true
+      fi
+      log_err "Pterodactyl Nginx did not recover after config validation; restored the previous vhost where available."
+      return 1
+    fi
+    [ -n "${ptero_nginx_backup}" ] && rm -f "${ptero_nginx_backup}" 2>/dev/null || true
   fi
 
-  # Live Laravel /sanctum/csrf-cookie + POST /auth/login verification (falls back to file cache/session if Redis throws 500)
-  local csrf_code="000" login_probe_code="000" raw_xsrf="" xsrf_tok="" ptero_cj=""
-  ptero_cj="$(mktemp)"
-  csrf_code="$(curl -s -c "${ptero_cj}" -o /dev/null -w "%{http_code}" --max-time 5 -H "Host: ${ptero_dom}" -H "X-Forwarded-Proto: https" "http://127.0.0.1:${ptero_p}/sanctum/csrf-cookie" 2>/dev/null || echo "000")"
-  if echo "${csrf_code}" | grep -qE "^(200|204)$"; then
-    raw_xsrf="$(awk '$6=="XSRF-TOKEN"{print $7; exit}' "${ptero_cj}" 2>/dev/null || true)"
-    if [ -n "${raw_xsrf}" ] && [ -n "${php_bin}" ]; then
-      xsrf_tok="$("${php_bin}" -r 'echo urldecode($argv[1] ?? "");' "${raw_xsrf}" 2>/dev/null || echo "${raw_xsrf}")"
-    else
-      xsrf_tok="${raw_xsrf}"
-    fi
-    if [ -n "${xsrf_tok}" ]; then
-      login_probe_code="$(curl -s -b "${ptero_cj}" -o /dev/null -w "%{http_code}" --max-time 5 -X POST -H "Host: ${ptero_dom}" -H "X-Forwarded-Proto: https" -H "Accept: application/json" -H "Content-Type: application/json" -H "X-XSRF-TOKEN: ${xsrf_tok}" -d '{"user":"__probe__","password":"__probe__"}' "http://127.0.0.1:${ptero_p}/auth/login" 2>/dev/null || echo "000")"
-    fi
-  fi
-  rm -f "${ptero_cj}"
-  if ! echo "${csrf_code}" | grep -qE "^(200|204)$" || [ "${login_probe_code}" = "500" ]; then
-    log_warn "Pterodactyl auth probe returned CSRF:${csrf_code} / LOGIN:${login_probe_code}; switching session & cache drivers to file driver"
+  # Read-only Laravel CSRF endpoint health probe; never submit a fake login.
+  local csrf_code="000"
+  csrf_code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 -H "Host: ${ptero_dom}" -H "X-Forwarded-Proto: https" "http://127.0.0.1:${ptero_p}/sanctum/csrf-cookie" 2>/dev/null || echo "000")"
+  if [ "${csrf_code}" = "500" ]; then
+    log_warn "Pterodactyl CSRF endpoint returned HTTP 500; switching cache/session to the file driver as a targeted recovery. No fake login request was sent."
     if [ -f "${ptero_dir}/.env" ]; then
       set_ptero_env_key "CACHE_DRIVER" "file"
       set_ptero_env_key "SESSION_DRIVER" "file"
@@ -1197,6 +1213,12 @@ PTEROEOF
       (cd "${ptero_dir}" && "${php_bin}" artisan config:clear >/dev/null 2>&1 || true)
       (cd "${ptero_dir}" && "${php_bin}" artisan cache:clear >/dev/null 2>&1 || true)
     fi
+    systemctl restart pteroq >/dev/null 2>&1 || true
+    for fpm_svc in php8.4-fpm php8.3-fpm php8.2-fpm php8.1-fpm php8.0-fpm; do
+      if systemctl is-active --quiet "${fpm_svc}" 2>/dev/null; then
+        systemctl restart "${fpm_svc}" >/dev/null 2>&1 || true
+      fi
+    done
     id -u www-data >/dev/null 2>&1 && chown -R www-data:www-data "${ptero_dir}" 2>/dev/null || true
     chmod -R 775 "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
     chmod 640 "${ptero_dir}/.env" 2>/dev/null || true
@@ -3424,6 +3446,9 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
         docker exec -i -u postgres sparrowx-postgres psql -U "${_PG_SU}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/ovh/schema.sql" >/dev/null 2>&1 || true
       fi
     fi
+    if [ -f "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" ]; then
+      docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" >/dev/null 2>&1 || true
+    fi
     docker restart sparrowx-postgrest >/dev/null 2>&1 || docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
     if docker exec -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc "SELECT 1 FROM public.clients LIMIT 0;" >/dev/null 2>&1; then
       log_ok "Synchronized sovereign PostgreSQL 16 password, schema, roles & Game Portal tables"
@@ -3698,6 +3723,53 @@ if [ "${HEALTH_OK:-false}" = "true" ] && curl -fsS --max-time 5 "http://127.0.0.
 else
   inspector_finding "BLOCKER" "App health endpoint is still unavailable after updater recovery" "Inspect container/service logs, then run ./fix.sh --auto; report is diagnostic and does not claim recovery succeeded."
 fi
+if is_pterodactyl_installed; then
+  _UPD_PTERO_HTTP="${PTERO_EDGE_CODE:-000}"
+  if systemctl is-active --quiet mariadb 2>/dev/null || systemctl is-active --quiet mysql 2>/dev/null; then
+    inspector_check "PASS" "Pterodactyl database service is active."
+  else
+    inspector_finding "BLOCKER" "Pterodactyl database service is not active" "Check systemctl status mariadb/mysql and its journal before retrying panel migrations."
+  fi
+  _ptero_queue_connection="$(awk -F= '/^QUEUE_CONNECTION=/{sub(/^[^=]*=/,""); gsub(/["\047\r]/,"",$0); print tolower($0); exit}' /var/www/pterodactyl/.env 2>/dev/null || true)"
+  if systemctl is-active --quiet pteroq 2>/dev/null; then
+    inspector_check "PASS" "Pterodactyl queue worker is active."
+  elif [ "${_ptero_queue_connection}" = "sync" ]; then
+    inspector_check "INFO" "Pterodactyl uses the synchronous queue; pteroq is not required."
+  else
+    inspector_finding "BLOCKER" "Pterodactyl queue worker is not active" "Check systemctl status pteroq and Laravel queue errors in storage/logs/laravel.log."
+  fi
+  _ptero_cache_driver="$(awk -F= '/^CACHE_(DRIVER|STORE)=/{sub(/^[^=]*=/,""); gsub(/["\047\r]/,"",$0); print tolower($0); exit}' /var/www/pterodactyl/.env 2>/dev/null || true)"
+  _ptero_session_driver="$(awk -F= '/^SESSION_DRIVER=/{sub(/^[^=]*=/,""); gsub(/["\047\r]/,"",$0); print tolower($0); exit}' /var/www/pterodactyl/.env 2>/dev/null || true)"
+  if systemctl is-active --quiet redis-server 2>/dev/null || systemctl is-active --quiet redis 2>/dev/null; then
+    inspector_check "PASS" "Pterodactyl Redis service is active."
+  elif [ "${_ptero_cache_driver}" = "file" ] && [ "${_ptero_session_driver}" = "file" ]; then
+    inspector_check "INFO" "Redis is offline; Pterodactyl cache and sessions are configured for the file fallback."
+  else
+    inspector_finding "WARNING" "Redis is offline and Pterodactyl is not using the file fallback" "Check Redis reachability or switch Laravel cache/session drivers to file after confirming Redis is unavailable."
+  fi
+  if systemctl is-active --quiet nginx 2>/dev/null; then
+    inspector_check "PASS" "Pterodactyl host Nginx is active."
+  else
+    inspector_finding "BLOCKER" "Pterodactyl host Nginx is not active" "Check systemctl status nginx and the Nginx journal after validating the Pterodactyl vhost."
+  fi
+  if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+    inspector_check "PASS" "Nginx configuration passed validation after the Pterodactyl repair."
+  else
+    inspector_finding "BLOCKER" "Nginx configuration is invalid after Pterodactyl repair" "Restore the last known-good Pterodactyl vhost from its .sparrowx-backup file, run nginx -t, then reload Nginx."
+  fi
+  if echo "${_UPD_PTERO_HTTP}" | grep -qE "^(200|301|302)$"; then
+    inspector_check "PASS" "Pterodactyl panel edge returned HTTP ${_UPD_PTERO_HTTP} after repair."
+  else
+    _ptero_log="/var/www/pterodactyl/storage/logs/laravel.log"
+    _ptero_error_signatures="0"
+    if [ -f "${_ptero_log}" ]; then
+      _ptero_error_signatures="$(tail -n 600 "${_ptero_log}" 2>/dev/null | grep -Eic 'SQLSTATE|RedisException|No application encryption key|MaxAttemptsExceededException|Connection refused|SQLSTATE\[HY000\]' || true)"
+    fi
+    inspector_finding "BLOCKER" "Pterodactyl panel edge remains HTTP ${_UPD_PTERO_HTTP} after auto-repair (${_ptero_error_signatures} recent database/cache/queue error signatures)" "Review /var/www/pterodactyl/storage/logs/laravel.log and journalctl -u pteroq -u nginx. Credentials and raw log lines are intentionally omitted from this report."
+  fi
+else
+  inspector_check "INFO" "Pterodactyl is not installed on this host; panel checks were skipped."
+fi
 if [ -z "${_UPD_PVE_URL}" ] || [ -z "${_UPD_PVE_TID}" ] || [ -z "${_UPD_PVE_TSEC}" ]; then
   inspector_finding "CONFIG" "Proxmox API credentials are not fully configured" "Set the URL, token ID, and token secret in /etc/sparrowx/app.env; secret values are never included in this report."
 elif [ "${_UPD_PVE_HTTP}" = "200" ]; then
@@ -3735,8 +3807,8 @@ if [ -n "${_INSPECTOR_REPORT}" ]; then
     if [ "${#HEAL_NOTES[@]}" -eq 0 ]; then echo "- No automatic repair events recorded."; fi
     for _line in "${HEAL_NOTES[@]}"; do echo "- ${_line}"; done
     echo
-    echo "Why/how/where: The Proxmox probe in update.sh now validates the server certificate and hostname by default, or checks the configured PROXMOX_TLS_FINGERPRINT pin for self-signed certificates. It never sends the API token over an unverified connection. HTTP 401/403 is reported as an operator configuration blocker because the updater cannot safely infer or replace credentials."
-    echo "Report contains no credential values."
+    echo "Why/how/where: The updater verifies the Pterodactyl edge, Nginx config, and MariaDB/Redis/queue services after scoped recovery. It only switches cache/session drivers after a confirmed HTTP 500 from the CSRF endpoint and no longer sends a fake login request. The Proxmox probe validates TLS before sending its API token."
+    echo "Report contains no credential values or raw panel log lines."
   } > "${_INSPECTOR_REPORT}"
   if command -v python3 >/dev/null 2>&1; then
     python3 - "${_INSPECTOR_REPORT}" <<'PY_INSPECTOR_REDACT'

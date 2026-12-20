@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+const activeRealtimeStreamsByDb = new Map<string, number>();
+const MAX_CONCURRENT_STREAMS_PER_DB = 4;
+
 export const Route = createFileRoute("/api/db/realtime")({
   server: {
     handlers: {
@@ -15,12 +18,33 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         }
 
-        const { authorizeDbRequest } = await import("@/lib/server/db-auth.server");
+        const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
+          "@/lib/server/db-auth.server"
+        );
+        const ip = extractClientIp(request);
+        const rate = checkDbRateLimit(`realtime-sse:${ip}`, 20, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
+          );
+        }
         const auth = await authorizeDbRequest(request, email ? { targetEmail: email } : {});
         if (!auth.authorized) {
           return Response.json(
             { ok: false, error: auth.reason || "Unauthorized" },
             { status: 401, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+
+        const currentCount = activeRealtimeStreamsByDb.get(dbName) ?? 0;
+        if (currentCount >= MAX_CONCURRENT_STREAMS_PER_DB) {
+          return Response.json(
+            {
+              ok: false,
+              error: `Maximum ${MAX_CONCURRENT_STREAMS_PER_DB} concurrent Realtime streams active for ${dbName}. Close an unused tab and retry.`,
+            },
+            { status: 429, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -54,6 +78,13 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         }
 
+        activeRealtimeStreamsByDb.set(dbName, (activeRealtimeStreamsByDb.get(dbName) ?? 0) + 1);
+        const releaseStreamSlot = () => {
+          const next = Math.max(0, (activeRealtimeStreamsByDb.get(dbName) ?? 1) - 1);
+          if (next === 0) activeRealtimeStreamsByDb.delete(dbName);
+          else activeRealtimeStreamsByDb.set(dbName, next);
+        };
+
         const encoder = new TextEncoder();
         let streamCleanup: (() => Promise<void>) | null = null;
         const stream = new ReadableStream<Uint8Array>({
@@ -73,6 +104,7 @@ export const Route = createFileRoute("/api/db/realtime")({
             const cleanup = async () => {
               if (closed) return;
               closed = true;
+              releaseStreamSlot();
               clearInterval(heartbeatTimer);
               await listener.close();
               try {

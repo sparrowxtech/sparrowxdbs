@@ -25,7 +25,7 @@ export function getBootstrapAdminEmails(): string[] {
       .map((e) => e.trim().toLowerCase())
       .filter((e) => e.includes("@"));
   }
-  return [BOOTSTRAP_PRIMARY_ADMIN_EMAIL, "atchukris@gmail.com"];
+  return [BOOTSTRAP_PRIMARY_ADMIN_EMAIL];
 }
 
 export function isBootstrapAdminEmail(email: string | null | undefined): boolean {
@@ -622,8 +622,9 @@ export async function authenticateMasterCredentialsInDb(input: {
 
         const fullName =
           input.registerIfMissing.fullName?.trim() || emailClean.split("@")[0] || "Developer";
-        // Security invariant: public self-registration never auto-grants admin privileges.
-        const roleAdmin = isBootstrapAdminEmail(emailClean) ? "yes" : "no";
+        // Security invariant: public password self-registration NEVER auto-grants admin privileges.
+        // Bootstrap admins must sign in through verified OAuth or be appointed via DB/CLI.
+        const roleAdmin = "no";
         const digest = hashPasswordScrypt(input.password);
         const newUid = deriveFiveDigitUid(emailClean);
         const inserted = await pool.query<{
@@ -723,14 +724,19 @@ export function sanitizeGoogleNextUrl(rawNext: string | null | undefined, origin
   const trimmed = rawNext.trim();
   if (!trimmed) return fallback;
   // Allow safe relative paths like /infra/dashboard, /db, /sec, /file, /gateway
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
     return `${origin}${trimmed}`;
   }
   try {
     const parsed = new URL(trimmed);
     const host = parsed.hostname.toLowerCase();
-    const isSparrowx = host === "sparrowx.net" || host.endsWith(".sparrowx.net");
-    const isLocal = host === "127.0.0.1" || host === "localhost";
+    // Strictly allow only explicit first-party SparrowX platform hosts (NEVER *.deploy.sparrowx.net / *.ai.sparrowx.net)
+    const isUntrustedTenantSubdomain =
+      host.endsWith(".deploy.sparrowx.net") || host.endsWith(".ai.sparrowx.net");
+    const isSparrowx =
+      !isUntrustedTenantSubdomain && (host === "sparrowx.net" || host.endsWith(".sparrowx.net"));
+    const isLocal =
+      process.env.NODE_ENV !== "production" && (host === "127.0.0.1" || host === "localhost");
     if ((parsed.protocol === "https:" && isSparrowx) || (parsed.protocol === "http:" && isLocal)) {
       return parsed.toString();
     }
@@ -842,8 +848,9 @@ export async function upsertGoogleSsoUserInDb(profile: {
         full_name: string | null;
         admin: string | null;
         tenant_id: string | null;
+        email_verified: boolean | null;
       }>(
-        `SELECT id, user_uid, email, full_name, admin, tenant_id
+        `SELECT id, user_uid, email, full_name, admin, tenant_id, email_verified
            FROM public.app_users
           WHERE LOWER(email) = $1
           LIMIT 1`,
@@ -854,6 +861,10 @@ export async function upsertGoogleSsoUserInDb(profile: {
         const effectiveAdmin =
           isBootstrapAdmin || String(row.admin || "no").toLowerCase() === "yes";
         const resolvedUid = normalizeFiveDigitUid(row.user_uid) || deriveFiveDigitUid(emailClean);
+        // Security invariant (pre-account takeover defense): if an unverified password account
+        // existed before the real owner signed in via verified OAuth, invalidate the pre-set
+        // unverified password hash immediately so the pre-registrar cannot log in.
+        const wasUnverified = row.email_verified !== true;
         await pool
           .query(
             `UPDATE public.app_users
@@ -861,9 +872,10 @@ export async function upsertGoogleSsoUserInDb(profile: {
                     email_verified_at = COALESCE(email_verified_at, NOW()),
                     user_uid = COALESCE(user_uid, $4),
                     admin = CASE WHEN $3 THEN 'yes' ELSE admin END,
+                    password = CASE WHEN $5 THEN $6 ELSE password END,
                     full_name = CASE WHEN COALESCE(full_name, '') = '' THEN $2 ELSE full_name END
               WHERE id = $1`,
-            [row.id, fallbackName, isBootstrapAdmin, resolvedUid],
+            [row.id, fallbackName, isBootstrapAdmin, resolvedUid, wasUnverified, googlePlaceholderDigest],
           )
           .catch(() => {});
         return {
@@ -1041,6 +1053,50 @@ export async function listAppointedAdminEmailsInDb(): Promise<string[]> {
     if (rev !== BOOTSTRAP_PRIMARY_ADMIN_EMAIL) admins.delete(rev);
   }
   return Array.from(admins);
+}
+
+/**
+ * Re-verifies whether an admin SSO claim is still actively authorized (prevents demoted
+ * admins from retaining elevated access for the remaining 7-day cookie TTL).
+ */
+export async function isActiveAdminClaims(claims: MasterSsoClaims | null | undefined): Promise<boolean> {
+  if (!claims || claims.role !== "admin") return false;
+  const clean = claims.email.trim().toLowerCase();
+  if (!clean) return false;
+  if (runtimeRevokedAdmins.has(clean) && clean !== BOOTSTRAP_PRIMARY_ADMIN_EMAIL) {
+    return false;
+  }
+  if (isBootstrapAdminEmail(clean)) return true;
+
+  // In production, require live PostgreSQL / appointed-admin confirmation so demotions
+  // propagate across restarts and replicas immediately.
+  try {
+    const pool = await openMasterAuthPool();
+    try {
+      await ensureAppUsersTable(pool);
+      const res = await pool.query<{ admin: string | null }>(
+        `SELECT admin FROM public.app_users WHERE LOWER(email) = $1 LIMIT 1`,
+        [clean],
+      );
+      const row = res.rows[0];
+      if (row) {
+        const stillAdmin = String(row.admin || "no").toLowerCase() === "yes";
+        if (!stillAdmin) {
+          runtimeAppointedAdmins.delete(clean);
+          runtimeRevokedAdmins.add(clean);
+        }
+        return stillAdmin;
+      }
+      if (process.env.NODE_ENV === "production") return false;
+    } finally {
+      await pool.end().catch(() => {});
+    }
+  } catch {
+    if (process.env.NODE_ENV === "production") {
+      return runtimeAppointedAdmins.has(clean) && !runtimeRevokedAdmins.has(clean);
+    }
+  }
+  return !runtimeRevokedAdmins.has(clean);
 }
 
 /**

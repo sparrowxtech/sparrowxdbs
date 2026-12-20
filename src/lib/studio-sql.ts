@@ -261,6 +261,8 @@ const ALLOWED_COLUMN_TYPES = new Set([
   "vector(1536)",
 ]);
 
+const TEXT_COLUMN_TYPES = new Set(["TEXT", "VARCHAR(255)"]);
+
 export function buildCreateTableSql(
   rawTableName: string,
   columns: Array<{
@@ -271,6 +273,7 @@ export function buildCreateTableSql(
     defaultValue: string;
   }>,
   enableRls: boolean,
+  description?: string,
 ): string {
   const safeTable = sanitizePgObjectName(rawTableName);
   if (!columns.length) {
@@ -283,17 +286,51 @@ export function buildCreateTableSql(
     let def = `  ${quotePgIdent(safeCol)} ${safeType}`;
     if (col.isPrimary) def += " PRIMARY KEY";
     if (!col.isNullable && !col.isPrimary) def += " NOT NULL";
-    if (col.defaultValue && col.defaultValue.trim()) {
-      def += ` DEFAULT ${col.defaultValue.trim()}`;
+    const trimmedDef = (col.defaultValue || "").trim();
+    // Avoid generating invalid `INTEGER DEFAULT ''` / `UUID DEFAULT ''` SQL when switching types
+    if (trimmedDef && !(trimmedDef === "''" && !TEXT_COLUMN_TYPES.has(safeType))) {
+      def += ` DEFAULT ${trimmedDef}`;
     }
     return def;
   });
 
   let ddl = `CREATE TABLE "public".${quotePgIdent(safeTable)} (\n${colDefs.join(",\n")}\n);`;
+  const cleanDesc = (description || "").trim();
+  if (cleanDesc) {
+    ddl += `\n\nCOMMENT ON TABLE "public".${quotePgIdent(safeTable)} IS '${cleanDesc.replace(/'/g, "''").slice(0, 240)}';`;
+  }
   if (enableRls) {
     ddl += `\n\nALTER TABLE "public".${quotePgIdent(safeTable)} ENABLE ROW LEVEL SECURITY;\n\nCREATE POLICY ${quotePgIdent(`${safeTable}_allow_all`)} ON "public".${quotePgIdent(safeTable)}\nFOR ALL USING (true) WITH CHECK (true);`;
   }
   return ddl;
+}
+
+const SAFE_PG_EXTENSIONS = new Set(["vector", "pgcrypto", "uuid-ossp", "pg_trgm", "citext", "hstore"]);
+
+export function buildEnableExtensionSql(extName: string): string {
+  const clean = extName.trim().toLowerCase();
+  if (!SAFE_PG_EXTENSIONS.has(clean)) {
+    throw new Error(`Unsupported extension "${extName}".`);
+  }
+  return `CREATE EXTENSION IF NOT EXISTS "${clean}";`;
+}
+
+export type RlsPolicyPreset = "public_read" | "owner_only" | "authenticated_write" | "readonly_all";
+
+export function buildRlsPolicySql(rawTableName: string, preset: RlsPolicyPreset): string {
+  const safeTable = sanitizePgObjectName(rawTableName);
+  const fq = `"public".${quotePgIdent(safeTable)}`;
+  const enable = `ALTER TABLE ${fq} ENABLE ROW LEVEL SECURITY;`;
+  switch (preset) {
+    case "public_read":
+      return `${enable}\nDROP POLICY IF EXISTS ${quotePgIdent(`${safeTable}_public_read`)} ON ${fq};\nCREATE POLICY ${quotePgIdent(`${safeTable}_public_read`)} ON ${fq}\n  FOR SELECT USING (true);`;
+    case "owner_only":
+      return `${enable}\nDROP POLICY IF EXISTS ${quotePgIdent(`${safeTable}_owner_only`)} ON ${fq};\nCREATE POLICY ${quotePgIdent(`${safeTable}_owner_only`)} ON ${fq}\n  FOR ALL USING (current_user = COALESCE(owner_role, current_user));`;
+    case "authenticated_write":
+      return `${enable}\nDROP POLICY IF EXISTS ${quotePgIdent(`${safeTable}_auth_all`)} ON ${fq};\nCREATE POLICY ${quotePgIdent(`${safeTable}_auth_all`)} ON ${fq}\n  FOR ALL USING (current_user <> 'web_anon') WITH CHECK (current_user <> 'web_anon');`;
+    case "readonly_all":
+      return `${enable}\nDROP POLICY IF EXISTS ${quotePgIdent(`${safeTable}_readonly`)} ON ${fq};\nCREATE POLICY ${quotePgIdent(`${safeTable}_readonly`)} ON ${fq}\n  FOR SELECT USING (true);`;
+  }
 }
 
 export function buildDropTableSql(tableName: string): string {

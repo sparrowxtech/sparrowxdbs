@@ -731,6 +731,7 @@ export async function getProjectControlPlane(projectId: string, actor: DeployAct
   return {
     project: {
       ...project,
+      webhookSecret: "••••••••",
       createdAt: project.createdAt.toISOString(),
       lastDeployedAt: project.lastDeployedAt.toISOString(),
     },
@@ -948,7 +949,20 @@ export async function updateProjectSettingsForActor(
   if (patch.port !== undefined) updates.port = patch.port;
   if (patch.healthcheckPath !== undefined) updates.healthcheckPath = patch.healthcheckPath;
   if (patch.autoDeploy !== undefined) updates.autoDeploy = patch.autoDeploy;
-  if (patch.tier !== undefined) updates.tier = patch.tier;
+  if (patch.tier !== undefined) {
+    // Security (M-1): Enforce workspace plan authorization before upgrading compute tier above starter
+    if (patch.tier !== "starter" && actor.role !== "admin") {
+      const [ws] = await db
+        .select({ plan: deployWorkspaces.plan })
+        .from(deployWorkspaces)
+        .where(eq(deployWorkspaces.id, project.workspaceId))
+        .limit(1);
+      if (!ws || ws.plan === "starter") {
+        throw new Error("Forbidden: upgrade your SparrowX Deploy workspace plan before selecting Growth or Scale compute tiers.");
+      }
+    }
+    updates.tier = patch.tier;
+  }
 
   const [updated] = await db
     .update(deployProjects)
@@ -966,7 +980,7 @@ export async function updateProjectSettingsForActor(
       keys: Object.keys(updates),
     },
   );
-  return updated;
+  return updated ? { ...updated, webhookSecret: "••••••••" } : updated;
 }
 
 export async function upsertEnvVarsForProject(

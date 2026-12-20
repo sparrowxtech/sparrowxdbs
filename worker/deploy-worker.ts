@@ -473,6 +473,45 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
     }
 
     try {
+      // Security (H-1): Re-verify public HTTPS git host & DNS resolution before cloning to block SSRF
+      {
+        const parsedRepo = new URL(project.repoUrl);
+        if (parsedRepo.protocol !== "https:" || parsedRepo.username || parsedRepo.password) {
+          throw new Error("Blocked unsafe non-HTTPS or credentialed Git repository URL.");
+        }
+        const hostLower = parsedRepo.hostname.toLowerCase();
+        if (
+          !hostLower.includes(".") ||
+          hostLower === "localhost" ||
+          hostLower.endsWith(".local") ||
+          hostLower.endsWith(".internal") ||
+          /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostLower)
+        ) {
+          throw new Error("Blocked private or internal Git repository host.");
+        }
+        const dns = await import("node:dns/promises");
+        const addrs = await dns.lookup(hostLower, { all: true }).catch(() => []);
+        if (addrs.length === 0) {
+          throw new Error(`Could not resolve public host ${hostLower}.`);
+        }
+        for (const a of addrs) {
+          const ip = a.address.toLowerCase();
+          if (
+            ip === "::1" ||
+            ip.startsWith("fc") ||
+            ip.startsWith("fd") ||
+            ip.startsWith("fe80") ||
+            ip.startsWith("::ffff:127.") ||
+            ip.startsWith("::ffff:10.") ||
+            ip.startsWith("::ffff:192.168.") ||
+            ip.startsWith("::ffff:169.254.") ||
+            /^(127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)
+          ) {
+            throw new Error(`Blocked Git repository resolving to private/reserved IP (${ip}).`);
+          }
+        }
+      }
+
       await appendLog(
         project.id,
         payload.deploymentId,
@@ -482,9 +521,23 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         secrets,
       );
 
+      // Security (C-2): Disable git symlinks and HTTP redirects during untrusted clone
       await runStreamingCommand(
         "git",
-        ["clone", "--depth", "1", "--branch", project.branch, "--", cloneUrl, workDir],
+        [
+          "clone",
+          "-c",
+          "core.symlinks=false",
+          "-c",
+          "http.followRedirects=false",
+          "--depth",
+          "1",
+          "--branch",
+          project.branch,
+          "--",
+          cloneUrl,
+          workDir,
+        ],
         {
           env: {
             PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -515,10 +568,20 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
       );
 
       const relRoot = (project.rootDir || ".").replace(/^\/+/, "");
-      const buildDir = path.resolve(workDir, relRoot);
-      if (buildDir !== path.resolve(workDir) && !buildDir.startsWith(path.resolve(workDir) + path.sep)) {
+      const realWorkDir = fs.realpathSync(workDir);
+      const candidateBuildDir = path.resolve(realWorkDir, relRoot);
+      if (
+        candidateBuildDir !== realWorkDir &&
+        !candidateBuildDir.startsWith(realWorkDir + path.sep)
+      ) {
         throw new Error("Root directory escaped build workspace.");
       }
+      // Security (C-2): Resolve realpath AFTER clone and verify containment strictly inside realWorkDir
+      const realBuildDir = fs.realpathSync(candidateBuildDir);
+      if (realBuildDir !== realWorkDir && !realBuildDir.startsWith(realWorkDir + path.sep)) {
+        throw new Error("Resolved root directory symlink escaped build workspace.");
+      }
+      const buildDir = realBuildDir;
 
       const imageTag = `sparrowx/${project.id.toLowerCase()}:${payload.deploymentId.toLowerCase()}`;
       const hasDockerfile = fs.existsSync(path.join(buildDir, "Dockerfile"));
@@ -589,8 +652,7 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
           if ((rawBuild && !SAFE_CMD_RE.test(rawBuild)) || (rawStart && !SAFE_CMD_RE.test(rawStart))) {
             throw new Error("Build or start command failed security validation.");
           }
-          const realBuildDir = fs.realpathSync(buildDir);
-          const autoDockerfile = path.join(realBuildDir, ".Dockerfile.sparrowx");
+          const autoDockerfile = path.join(buildDir, ".Dockerfile.sparrowx");
           // Reject/remove any pre-existing committed symlink at .Dockerfile.sparrowx before writing
           try {
             const st = fs.lstatSync(autoDockerfile);

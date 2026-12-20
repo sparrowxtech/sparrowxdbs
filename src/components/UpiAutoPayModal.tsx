@@ -73,6 +73,10 @@ interface UpiAutoPayModalProps {
         ramTotalGb?: number;
         diskTotalGb?: number;
         bandwidthQuotaTb?: number;
+        billingCycle?: "monthly" | "quarterly" | "semiannual" | "annual";
+        extraIpv4?: number;
+        enableNightlyBackup?: boolean;
+        enableWireguardMesh?: boolean;
       }
     | undefined;
   onPaymentConfirmed?: (order: UpiCheckoutOrder) => void;

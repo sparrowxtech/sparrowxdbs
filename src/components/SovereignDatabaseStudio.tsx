@@ -23,7 +23,9 @@ import {
   buildCreateTableSql,
   buildDeleteRowSql,
   buildDropTableSql,
+  buildEnableExtensionSql,
   buildInsertRowSql,
+  buildRlsPolicySql,
   buildSchemaDdlFromTables,
   buildSchemaIntrospectionSql,
   buildSelectTableSql,
@@ -33,6 +35,7 @@ import {
   sanitizePgObjectName,
   type LiveStudioColumn,
   type LiveStudioTable,
+  type RlsPolicyPreset,
 } from "@/lib/studio-sql";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -352,7 +355,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     icon: SiReact,
     accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
     snippet: (restBase, anonKey) =>
-      `// src/lib/sparrowx-db.ts\nimport { createClient } from '@sparrowx/client'\n\nexport const db = createClient(\n  '${restBase.replace("/rest/v1", "")}',\n  '${anonKey}'\n)\n\n// Usage inside a React component:\nconst { data: users } = await db.from('app_users').select('id, email, full_name')`,
+      `// src/lib/sparrowx-db.ts (Zero external SDK needed — standard fetch + Gateway API Key)\nconst API_BASE = '${restBase.replace("/rest/v1", "")}/api/gateway/v1'\n\nexport async function queryTable(table: string, limit = 25) {\n  const res = await fetch(\`\${API_BASE}?table=\${encodeURIComponent(table)}&limit=\${limit}\`, {\n    headers: { 'x-sparrowx-gateway-key': '${anonKey}' },\n  })\n  return res.json()\n}`,
   },
   {
     id: "nextjs",
@@ -360,8 +363,8 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     badge: "Nx",
     icon: SiNextdotjs,
     accent: "text-white border-white/25 bg-white/10",
-    snippet: (restBase, anonKey) =>
-      `// app/api/health/route.ts (Server Route)\nimport { createClient } from '@sparrowx/client'\n\nconst client = createClient(\n  process.env.SPARROWX_URL ?? '${restBase.replace("/rest/v1", "")}',\n  process.env.SPARROWX_ANON_KEY ?? '${anonKey}'\n)\n\nexport async function GET() {\n  const { data } = await client.from('client_tenants').select('*').limit(10)\n  return Response.json({ data })\n}`,
+    snippet: () =>
+      `// app/api/items/route.ts (Standard node-postgres / Drizzle / Prisma)\nimport pg from 'pg'\n\nconst pool = new pg.Pool({ connectionString: process.env.DATABASE_URL })\n\nexport async function GET() {\n  const { rows } = await pool.query('SELECT NOW() AS server_time')\n  return Response.json({ ok: true, rows })\n}`,
   },
   {
     id: "tanstack",
@@ -424,7 +427,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     icon: SiRedwoodjs,
     accent: "text-red-400 border-red-500/30 bg-red-500/10",
     snippet: (restBase, anonKey) =>
-      `// api/src/lib/db.ts\nimport { PrismaClient } from '@prisma/client'\n// Direct PostgreSQL 16 (PgBouncer Port 6543):\n// DATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:6543/spx_db_<user>?sslmode=require"\n// Or PostgREST: ${restBase} (apikey=${anonKey})\nexport const db = new PrismaClient()`,
+      `// api/src/lib/db.ts\nimport { PrismaClient } from '@prisma/client'\n// Direct PostgreSQL 16 (TLS Port 5432):\n// DATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"\n// Or SparrowX Gateway REST: ${restBase} (x-sparrowx-gateway-key=${anonKey})\nexport const db = new PrismaClient()`,
   },
   {
     id: "prisma",
@@ -433,7 +436,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     icon: SiPostgresql,
     accent: "text-[#A3E635] border-[#A3E635]/30 bg-[#A3E635]/10",
     snippet: () =>
-      `# .env (Direct PostgreSQL 16 + PgBouncer Port 6543)\nDATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:6543/spx_db_<user>?sslmode=require"\n\n// Drizzle ORM:\nimport { drizzle } from 'drizzle-orm/node-postgres'\nexport const db = drizzle(process.env.DATABASE_URL!)`,
+      `# .env (Direct PostgreSQL 16 TLS Port 5432)\nDATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"\n\n// Drizzle ORM:\nimport { drizzle } from 'drizzle-orm/node-postgres'\nexport const db = drizzle(process.env.DATABASE_URL!)`,
   },
   {
     id: "python",
@@ -442,7 +445,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     icon: SiPython,
     accent: "text-amber-300 border-amber-400/30 bg-amber-500/10",
     snippet: () =>
-      `# pip install "psycopg[binary]"\nimport os, psycopg\n\nconn = psycopg.connect(\n    "postgresql://spx_u_<user>:<password>@db.sparrowx.net:6543/spx_db_<user>?sslmode=require"\n)\nprint(conn.execute("SELECT version();").fetchone())`,
+      `# pip install "psycopg[binary]"\nimport os, psycopg\n\nconn = psycopg.connect(\n    "postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"\n)\nprint(conn.execute("SELECT version();").fetchone())`,
   },
 ];
 
@@ -464,76 +467,73 @@ interface PricingTier {
 const PRICING_PLANS: PricingTier[] = [
   {
     id: "Free",
-    name: "FREE",
-    tagline: "Perfect for passion projects & simple websites.",
+    name: "SANDBOX",
+    tagline: "Isolated PostgreSQL 16 + pgvector for prototypes & side projects.",
     cta: "Start for Free",
     price: "₹0",
     secondaryPrice: "$0",
     unit: "/ month",
-    subHeader: "Get started with:",
+    subHeader: "Included immediately:",
     features: [
-      { title: "Unlimited API requests" },
-      { title: "50,000 monthly active users" },
-      { title: "500 MB NVMe database size", detail: "Shared CPU • 500 MB RAM" },
-      { title: "5 GB zero-tax egress" },
-      { title: "5 GB cached egress" },
-      { title: "Built-in Auth, pgvector & Studio" },
-      { title: "99.5% Best-Effort Uptime" },
+      { title: "Isolated PostgreSQL 16 database & role" },
+      { title: "500 MB NVMe storage quota", detail: "10 max connections • 10s timeout" },
+      { title: "pgvector + pgcrypto pre-installed" },
+      { title: "Live SQL Editor, Table Editor & Realtime SSE" },
+      { title: "Downloadable logical SQL dumps" },
     ],
   },
   {
     id: "Pro",
-    name: "PRO",
-    badge: "Most Popular",
-    tagline: "For production applications with the power to scale.",
+    name: "STARTER",
+    tagline: "For indie SaaS apps needing real NVMe capacity and automated backups.",
     cta: "Get Started",
-    price: "₹799",
-    secondaryPrice: "$9/mo",
+    price: "₹399",
+    secondaryPrice: "$5/mo",
     unit: "/ month",
-    subPrice: "First project included. Zero surprise egress bills.",
-    subHeader: "Everything in the Free Plan, plus:",
-    highlighted: true,
+    subPrice: "Pay with UPI QR, USDT, or SparrowX Coins (1 Coin = ₹1).",
+    subHeader: "Everything in Sandbox, plus:",
     features: [
-      { title: "100,000 monthly active users", detail: "then ₹0.21 ($0.0025) per MAU" },
-      { title: "8 GB NVMe disk size per project", detail: "then ₹8.50 ($0.10) per GB" },
-      { title: "250 GB zero-tax egress", detail: "Unlimited cached reads" },
-      { title: "Daily automated backups (14-day retention)" },
-      { title: "Dedicated PgBouncer Port 6543 pooler" },
-      { title: "99.9% Uptime SLA & founder support" },
+      { title: "10 GB NVMe database storage", detail: "50 max connections • 30s timeout" },
+      { title: "7-day snapshot retention & SQL exports" },
+      { title: "Scoped API Gateway REST keys" },
+      { title: "Native PostgreSQL LISTEN/NOTIFY Realtime" },
+      { title: "Row-Level Security policy builder" },
     ],
   },
   {
     id: "Team",
-    name: "TEAM",
-    tagline: "Add features such as SSO, backup controls, and compliance certs.",
+    name: "PRO VECTOR",
+    badge: "Most Popular",
+    tagline: "High-throughput PostgreSQL + HNSW pgvector for AI & production apps.",
     cta: "Get Started",
-    price: "₹4,199",
-    secondaryPrice: "$49/mo",
+    price: "₹1,199",
+    secondaryPrice: "$14/mo",
     unit: "/ month",
-    subPrice: "First project included. Additional environments ₹799/mo ($9/mo).",
-    subHeader: "Everything in the Pro Plan, plus:",
+    subPrice: "Zero egress tax • Save 20% on annual billing.",
+    subHeader: "Everything in Starter, plus:",
+    highlighted: true,
     features: [
-      { title: "SOC 2 & ISO 27001 readiness reports" },
-      { title: "Project-scoped and read-only role access" },
-      { title: "Point-in-time recovery (PITR)" },
-      { title: "SSO & custom SAML providers" },
-      { title: "99.95% Uptime SLA & priority engineering support" },
+      { title: "50 GB NVMe storage & HNSW vector tuning", detail: "150 max connections • 60s timeout" },
+      { title: "30-day automated snapshot retention" },
+      { title: "Dedicated work_mem & statement tuning" },
+      { title: "Full SQL audit logs & team isolation" },
+      { title: "Priority Discord & WhatsApp support" },
     ],
   },
   {
     id: "Enterprise",
     name: "ENTERPRISE",
-    tagline: "For large-scale sovereign applications running bare-metal workloads.",
-    cta: "Contact us",
-    price: "Custom",
+    tagline: "Dedicated high-connection sovereign PostgreSQL clusters.",
+    cta: "Get Started",
+    price: "₹3,999",
+    secondaryPrice: "$48/mo",
+    unit: "/ month",
     subHeader: "Dedicated Sovereign Cloud:",
     features: [
-      { title: "Dedicated bare-metal NVMe PostgreSQL clusters" },
-      { title: "Custom uptime SLAs (99.99%)" },
-      { title: "Private VPC peering & custom firewall rules" },
-      { title: "24×7×365 direct engineer escalation" },
-      { title: "Private Discord / Slack channel" },
-      { title: "Custom Security Questionnaires" },
+      { title: "250 GB NVMe PostgreSQL 16 cluster", detail: "300 max connections • 120s timeout" },
+      { title: "90-day snapshot retention & compliance exports" },
+      { title: "Custom firewall / IP allowlists & VPC" },
+      { title: "24×7 direct engineer escalation" },
     ],
   },
 ];
@@ -1186,7 +1186,7 @@ export function SovereignDatabaseStudio({
     const realConn =
       provisionedDb?.connectionString ||
       `postgresql://${dbUser}:[ROTATE-TO-REVEAL-PASSWORD]@${host}:${port}/${dbName}?sslmode=prefer`;
-    const pooledUri = `postgresql://${dbUser}:${provisionedDb?.dbPassword ? encodeURIComponent(provisionedDb.dbPassword) : "[ROTATE-TO-REVEAL-PASSWORD]"}@${host}:6543/${dbName}?pgbouncer=true&sslmode=prefer`;
+    const pooledUri = `postgresql://${dbUser}:${provisionedDb?.dbPassword ? encodeURIComponent(provisionedDb.dbPassword) : "[ROTATE-TO-REVEAL-PASSWORD]"}@${host}:${port}/${dbName}?sslmode=prefer&application_name=sparrowx_app`;
 
     return {
       id: activeDbSummary?.id || projectRefId,
@@ -1195,7 +1195,7 @@ export function SovereignDatabaseStudio({
       environment: (provisionedDb?.status || activeDbSummary?.status || "ACTIVE").toUpperCase(),
       cfg: {
         port,
-        poolerPort: 6543,
+        poolerPort: port,
         poolSize: provisionedDb?.maxConnections || activeDbSummary?.maxConnections || 10,
         label: provisionedDb ? provisionedDb.planName || activeDbSummary?.planName || "ISOLATED PG" : "NOT PROVISIONED",
         branch: provisionedDb ? provisionedDb.dbName : "unprovisioned",
@@ -1204,7 +1204,7 @@ export function SovereignDatabaseStudio({
       dbUser,
       host,
       port,
-      poolerPort: 6543,
+      poolerPort: port,
       maxPoolSize: provisionedDb?.maxConnections || activeDbSummary?.maxConnections || 10,
       connectionUri: realConn,
       directUri: realConn,
@@ -1765,7 +1765,7 @@ export function SovereignDatabaseStudio({
     }
   }, [newTableName, newTableColumns, newTableEnableRls]);
 
-  // Fetch rows for a specific table from REAL PostgreSQL via /api/db/query
+  // Fetch rows for a specific table from REAL PostgreSQL via /api/db/query (plus exact COUNT(*))
   const fetchTableRows = useCallback(
     async (tableName: string, overrideDbName?: string) => {
       const targetDb = overrideDbName || provisionedDb?.dbName;
@@ -1776,10 +1776,18 @@ export function SovereignDatabaseStudio({
       }
       setLoading(true);
       try {
-        const res = await runTenantSql(buildSelectTableSql(tableName, 100), targetDb);
+        const safeTbl = sanitizePgObjectName(tableName);
+        const [res, countRes] = await Promise.all([
+          runTenantSql(buildSelectTableSql(tableName, 100), targetDb),
+          runTenantSql(`SELECT COUNT(*)::int AS total FROM "public"."${safeTbl}";`, targetDb),
+        ]);
         if (res.ok) {
           setRows(res.rows);
-          setTableCounts((prev) => ({ ...prev, [tableName]: res.rows.length }));
+          const exactCount =
+            countRes.ok && typeof countRes.rows[0]?.total === "number"
+              ? countRes.rows[0].total
+              : res.rows.length;
+          setTableCounts((prev) => ({ ...prev, [tableName]: exactCount }));
         } else {
           setRows([]);
           setStatusBanner({
@@ -1908,11 +1916,38 @@ export function SovereignDatabaseStudio({
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
-        tables?: LiveRealtimeTableStatus[];
+        tables?: Array<{
+          tableName?: string;
+          table?: string;
+          realtimeEnabled?: boolean;
+          enabled?: boolean;
+          triggerName?: string | null;
+        }>;
+        allPublicTables?: string[];
+        enabledTables?: string[];
         error?: string;
       } | null;
-      if (res.ok && data?.ok && Array.isArray(data.tables)) {
-        setRealtimeTables(data.tables);
+      if (res.ok && data?.ok) {
+        if (Array.isArray(data.tables)) {
+          setRealtimeTables(
+            data.tables
+              .map((t) => ({
+                tableName: String(t.tableName ?? t.table ?? ""),
+                realtimeEnabled: Boolean(t.realtimeEnabled ?? t.enabled ?? false),
+                triggerName: t.triggerName ?? null,
+              }))
+              .filter((t) => t.tableName.length > 0),
+          );
+        } else if (Array.isArray(data.allPublicTables)) {
+          const enabledSet = new Set(data.enabledTables ?? []);
+          setRealtimeTables(
+            data.allPublicTables.map((t) => ({
+              tableName: t,
+              realtimeEnabled: enabledSet.has(t),
+              triggerName: enabledSet.has(t) ? `spx_rt_${t}`.slice(0, 62) : null,
+            })),
+          );
+        }
         setRealtimeError(null);
       } else if (data?.error) {
         setRealtimeError(data.error);
@@ -2425,7 +2460,7 @@ export function SovereignDatabaseStudio({
     let ddl: string;
     try {
       safeTableName = sanitizePgObjectName(newTableName);
-      ddl = buildCreateTableSql(safeTableName, newTableColumns, newTableEnableRls);
+      ddl = buildCreateTableSql(safeTableName, newTableColumns, newTableEnableRls, newTableDescription);
     } catch (err) {
       setStatusBanner({
         type: "error",
@@ -2477,9 +2512,115 @@ export function SovereignDatabaseStudio({
     });
   };
 
+  // REAL Downloadable Logical SQL Dump (DDL + INSERT statements + SHA-256)
+  const handleDownloadLogicalSqlDump = async () => {
+    if (!provisionedDb?.dbName || !sessionUser) return;
+    setCreatingSnapshot(true);
+    try {
+      const res = await fetch("/api/db/lifecycle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "export_sql",
+          dbName: provisionedDb.dbName,
+          email: sessionUser.email,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        filename?: string;
+        sql?: string;
+        sha256?: string;
+        tableCount?: number;
+        rowCount?: number;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok || !data.sql) {
+        setStatusBanner({ type: "error", message: data?.error || "SQL dump export failed." });
+        return;
+      }
+      const blob = new Blob([data.sql], { type: "application/sql;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.filename || `${provisionedDb.dbName}.sql`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatusBanner({
+        type: "success",
+        message: `Downloaded ${a.download} (${data.tableCount ?? 0} tables, ${data.rowCount ?? 0} rows · SHA-256 ${String(data.sha256 || "").slice(0, 14)}…).`,
+      });
+    } finally {
+      setCreatingSnapshot(false);
+    }
+  };
+
+  // REAL 1-Click Extension & RLS Policy execution
+  const handleEnablePgExtension = async (extName: string) => {
+    if (!provisionedDb?.dbName) return;
+    try {
+      const sql = buildEnableExtensionSql(extName);
+      const res = await runTenantSql(sql);
+      if (!res.ok) {
+        setStatusBanner({ type: "error", message: `Extension ${extName} failed: ${res.error}` });
+        return;
+      }
+      setStatusBanner({ type: "success", message: `Enabled PostgreSQL extension "${extName}" (${res.durationMs}ms).` });
+      await loadCatalogSubTab("extensions");
+    } catch (err) {
+      setStatusBanner({ type: "error", message: err instanceof Error ? err.message : "Extension error" });
+    }
+  };
+
+  const handleApplyRlsPreset = async (tableName: string, preset: RlsPolicyPreset) => {
+    if (!provisionedDb?.dbName || !tableName) return;
+    try {
+      const sql = buildRlsPolicySql(tableName, preset);
+      const res = await runTenantSql(sql);
+      if (!res.ok) {
+        setStatusBanner({ type: "error", message: `RLS policy failed: ${res.error}` });
+        return;
+      }
+      setStatusBanner({ type: "success", message: `Applied RLS policy "${preset}" on public.${tableName} (${res.durationMs}ms).` });
+      await loadCatalogSubTab("policies");
+    } catch (err) {
+      setStatusBanner({ type: "error", message: err instanceof Error ? err.message : "RLS policy error" });
+    }
+  };
+
+  // Export current SQL Editor results as CSV or JSON
+  const handleExportSqlResults = (format: "csv" | "json") => {
+    if (!sqlResults || sqlResults.length === 0) return;
+    const cols = sqlResultFields.length > 0 ? sqlResultFields : Object.keys(sqlResults[0] || {});
+    let content = "";
+    let mime = "application/json";
+    if (format === "json") {
+      content = JSON.stringify(sqlResults, null, 2);
+    } else {
+      mime = "text/csv;charset=utf-8";
+      const esc = (v: unknown) => {
+        const s = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      content = [cols.map(esc).join(","), ...sqlResults.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sparrowx-query-results.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   // REAL SQL Execution directly against PostgreSQL via /api/db/query (Zero Mock Fallback!)
-  const handleExecuteSql = async () => {
-    const queryToRun = activeSql.trim();
+  const handleExecuteSql = async (overrideSql?: string) => {
+    const queryToRun = (overrideSql ?? activeSql).trim();
     if (!queryToRun) {
       setSqlError({ message: "Enter a PostgreSQL query before clicking Run." });
       return;
@@ -2961,7 +3102,7 @@ export function SovereignDatabaseStudio({
                   <Check className="size-3.5 text-[#A3E635]" /> Built-in Auth &amp; RLS
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check className="size-3.5 text-[#A3E635]" /> PgBouncer Port 6543 Pooler
+                  <Check className="size-3.5 text-[#A3E635]" /> Direct TLS Port 5432 + Connection Caps
                 </span>
               </div>
 
@@ -3258,8 +3399,8 @@ export function SovereignDatabaseStudio({
                       copyText(
                         "doc-setup",
                         docSetupTab === "agent"
-                          ? `Help me set up SparrowX Cloud DB:\n1. npm install @sparrowx/client --save-dev\n2. Set SPARROWX_URL=https://db.sparrowx.net`
-                          : `npx sparrowx-db init && sparrowx-db status --host https://db.sparrowx.net`
+                          ? `Help me set up SparrowX Cloud DB:\n1. npm install pg\n2. Set DATABASE_URL=postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer`
+                          : `psql "$DATABASE_URL" -c "SELECT version();"`
                       )
                     }
                     className="p-1.5 rounded border border-[#2E2E2E] bg-[#1D1D21] text-zinc-300 hover:text-white cursor-pointer"
@@ -3274,25 +3415,29 @@ export function SovereignDatabaseStudio({
                   <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
                     <p>Help me get set up with SparrowX Cloud DB. Do the following:</p>
                     <p>
-                      1. Install the client SDK as a project dependency with{" "}
+                      1. Install standard PostgreSQL driver{" "}
                       <code className="px-1.5 py-0.5 rounded bg-[#07090E] border border-[#2A2A2E] text-[#A3E635] font-mono text-[11px]">
-                        npm install @sparrowx/client
-                      </code>
+                        npm install pg
+                      </code>{" "}
+                      (or Prisma / Drizzle / psycopg)
                     </p>
                     <p>
-                      2. Point your client URL to{" "}
+                      2. Connect using your isolated{" "}
                       <code className="px-1.5 py-0.5 rounded bg-[#07090E] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
-                        https://db.sparrowx.net
+                        DATABASE_URL
                       </code>{" "}
-                      with your workspace API key.
+                      from Studio or a scoped key from{" "}
+                      <code className="px-1.5 py-0.5 rounded bg-[#07090E] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
+                        https://api.sparrowx.net
+                      </code>.
                     </p>
                   </div>
                 ) : (
                   <pre className="p-3 rounded-md bg-[#07090E] border border-[#262626] font-mono text-[11px] text-[#A3E635] overflow-x-auto leading-relaxed">
-{`# Direct PostgreSQL 16 + PgBouncer (Port 6543) for psql, Prisma, Drizzle, psycopg
-DATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:6543/spx_db_<user>?sslmode=require"
+{`# Direct PostgreSQL 16 (TLS Port 5432) for psql, Prisma, Drizzle, psycopg
+DATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"
 psql "$DATABASE_URL" -c "SELECT version();"
-curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY"`}
+curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-sparrowx-gateway-key: YOUR_KEY"`}
                   </pre>
                 )}
               </div>
@@ -3385,7 +3530,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                 <div className="p-3.5 rounded-lg bg-[#07090E] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">No Serverless Connection Exhaustion</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
-                    Built-in PgBouncer connection pooler on Port 6543 handles high-concurrency serverless bursts cleanly.
+                    Dedicated per-tenant connection limits and statement timeouts handle serverless bursts cleanly over Port 5432.
                   </p>
                 </div>
               </div>
@@ -3398,7 +3543,7 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
               </div>
               <div className="space-y-3 text-xs">
                 <div className="p-3.5 rounded-lg bg-[#07090E] border border-[#242428] space-y-1">
-                  <div className="text-white font-semibold">High-Capacity Pooler (Port 6543)</div>
+                  <div className="text-white font-semibold">Direct TLS Connection (Port 5432)</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Pre-configured transaction pooling for Node.js, Python, Prisma, and edge runtimes.
                   </p>
@@ -5030,6 +5175,21 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
 
                   <button
                     type="button"
+                    onClick={() => {
+                      const trimmed = activeSql.trim().replace(/;+\s*$/, "");
+                      if (!trimmed) return;
+                      void handleExecuteSql(`EXPLAIN (ANALYZE, BUFFERS) ${trimmed};`);
+                    }}
+                    disabled={executingSql || !activeSql.trim()}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 px-2.5 py-1.5 text-xs font-mono font-medium cursor-pointer disabled:opacity-40"
+                    title="Run PostgreSQL EXPLAIN (ANALYZE, BUFFERS) query plan"
+                  >
+                    <Activity className="size-3.5" />
+                    <span>Explain</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleSaveSqlQuery}
                     className="inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#1D1D20] hover:bg-[#27272B] text-zinc-200 px-3 py-1.5 text-xs font-medium cursor-pointer"
                   >
@@ -5122,16 +5282,36 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                       ))}
                     </div>
 
-                    {sqlError ? (
-                      <span className="text-red-400 text-[11px] font-semibold">
-                        ERROR{sqlError.pgCode ? ` (${sqlError.pgCode})` : ""}
-                      </span>
-                    ) : sqlExecutionStats ? (
-                      <span className="text-[#A3E635] text-[11px]">
-                        {sqlExecutionStats.command} • {sqlExecutionStats.rowCount} row(s) • {sqlExecutionStats.timeMs}ms
-                        {sqlExecutionStats.truncated ? " (truncated at 500)" : ""}
-                      </span>
-                    ) : null}
+                    <div className="flex items-center gap-3">
+                      {sqlResults && sqlResults.length > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleExportSqlResults("csv")}
+                            className="px-2 py-0.5 rounded border border-[#2E2E2E] bg-[#111114] hover:border-[#A3E635] text-zinc-300 text-[10px] cursor-pointer"
+                          >
+                            CSV
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExportSqlResults("json")}
+                            className="px-2 py-0.5 rounded border border-[#2E2E2E] bg-[#111114] hover:border-[#A3E635] text-zinc-300 text-[10px] cursor-pointer"
+                          >
+                            JSON
+                          </button>
+                        </div>
+                      )}
+                      {sqlError ? (
+                        <span className="text-red-400 text-[11px] font-semibold">
+                          ERROR{sqlError.pgCode ? ` (${sqlError.pgCode})` : ""}
+                        </span>
+                      ) : sqlExecutionStats ? (
+                        <span className="text-[#A3E635] text-[11px]">
+                          {sqlExecutionStats.command} • {sqlExecutionStats.rowCount} row(s) • {sqlExecutionStats.timeMs}ms
+                          {sqlExecutionStats.truncated ? " (truncated at 500)" : ""}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="flex-1 overflow-auto p-3">
@@ -5241,37 +5421,80 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                         </div>
                       )
                     ) : sqlResultViewMode === "chart" ? (
-                      <div className="p-4 rounded-lg border border-[#242428] bg-[#111114] space-y-3">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                          <BarChart3 className="size-4 text-[#A3E635]" />
-                          <span>Live Row Distribution Across Public Tables</span>
-                        </div>
-                        {studioTables.length === 0 ? (
-                          <p className="text-xs font-mono text-zinc-500">
-                            No tables in public schema yet. Run a CREATE TABLE statement to get started.
-                          </p>
-                        ) : (
-                          <div className="space-y-2 font-mono text-[11px]">
-                            {studioTables.slice(0, 10).map((t) => {
-                              const count = tableCounts[t.name] ?? t.estimatedRows;
-                              const maxCount = Math.max(
-                                1,
-                                ...studioTables.map((st) => tableCounts[st.name] ?? st.estimatedRows),
-                              );
-                              const pct = Math.min(100, Math.max(4, Math.round((count / maxCount) * 100)));
-                              return (
-                                <div key={t.name} className="flex items-center gap-3">
-                                  <span className="w-36 truncate text-zinc-300">{t.name}</span>
-                                  <div className="flex-1 h-3 rounded bg-[#1B1B1F] overflow-hidden">
-                                    <div className="h-full bg-[#A3E635]/80 rounded" style={{ width: `${pct}%` }} />
-                                  </div>
-                                  <span className="w-14 text-right text-[#A3E635]">{count}</span>
-                                </div>
-                              );
-                            })}
+                      (() => {
+                        const cols = sqlResultFields.length > 0 ? sqlResultFields : Object.keys(sqlResults[0] || {});
+                        const numericCol = cols.find((c) =>
+                          sqlResults.some((r) => typeof r[c] === "number" || (typeof r[c] === "string" && r[c].trim() !== "" && Number.isFinite(Number(r[c])))),
+                        );
+                        const labelCol = cols.find((c) => c !== numericCol) || cols[0];
+                        if (numericCol && sqlResults.length > 0) {
+                          const points = sqlResults.slice(0, 15).map((r, i) => ({
+                            label: labelCol ? String(r[labelCol] ?? `Row ${i + 1}`) : `Row ${i + 1}`,
+                            value: Number(r[numericCol] ?? 0) || 0,
+                          }));
+                          const maxVal = Math.max(1, ...points.map((p) => Math.abs(p.value)));
+                          return (
+                            <div className="p-4 rounded-lg border border-[#242428] bg-[#111114] space-y-3">
+                              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-white">
+                                <span className="inline-flex items-center gap-2">
+                                  <BarChart3 className="size-4 text-[#A3E635]" />
+                                  <span>Query Result Chart — {numericCol} by {labelCol || "row"}</span>
+                                </span>
+                                <span className="font-mono text-[10px] text-zinc-400">
+                                  {points.length} plotted rows
+                                </span>
+                              </div>
+                              <div className="space-y-2 font-mono text-[11px]">
+                                {points.map((pt, idx) => {
+                                  const pct = Math.min(100, Math.max(3, Math.round((Math.abs(pt.value) / maxVal) * 100)));
+                                  return (
+                                    <div key={idx} className="flex items-center gap-3">
+                                      <span className="w-40 truncate text-zinc-300" title={pt.label}>{pt.label}</span>
+                                      <div className="flex-1 h-3 rounded bg-[#1B1B1F] overflow-hidden">
+                                        <div className="h-full bg-[#A3E635]/85 rounded" style={{ width: `${pct}%` }} />
+                                      </div>
+                                      <span className="w-20 text-right text-[#A3E635]">{pt.value.toLocaleString()}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="p-4 rounded-lg border border-[#242428] bg-[#111114] space-y-3">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                              <BarChart3 className="size-4 text-[#A3E635]" />
+                              <span>Live Row Distribution Across Public Tables</span>
+                            </div>
+                            {studioTables.length === 0 ? (
+                              <p className="text-xs font-mono text-zinc-500">
+                                No tables in public schema yet. Run a CREATE TABLE statement to get started.
+                              </p>
+                            ) : (
+                              <div className="space-y-2 font-mono text-[11px]">
+                                {studioTables.slice(0, 10).map((t) => {
+                                  const count = tableCounts[t.name] ?? t.estimatedRows;
+                                  const maxCount = Math.max(
+                                    1,
+                                    ...studioTables.map((st) => tableCounts[st.name] ?? st.estimatedRows),
+                                  );
+                                  const pct = Math.min(100, Math.max(4, Math.round((count / maxCount) * 100)));
+                                  return (
+                                    <div key={t.name} className="flex items-center gap-3">
+                                      <span className="w-36 truncate text-zinc-300">{t.name}</span>
+                                      <div className="flex-1 h-3 rounded bg-[#1B1B1F] overflow-hidden">
+                                        <div className="h-full bg-[#A3E635]/80 rounded" style={{ width: `${pct}%` }} />
+                                      </div>
+                                      <span className="w-14 text-right text-[#A3E635]">{count}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })()
                     ) : (
                       <pre className="text-xs font-mono text-[#A3E635] bg-[#07090E] p-4 rounded-lg overflow-x-auto border border-[#242428]">
                         {JSON.stringify(sqlResults, null, 2)}
@@ -5518,6 +5741,55 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                     </button>
                   </div>
 
+                  {effectiveDatabaseTab === "extensions" && provisionedDb && (
+                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-mono text-zinc-300">
+                        1-Click Enable PostgreSQL 16 Extension:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {["vector", "pgcrypto", "uuid-ossp", "pg_trgm", "citext", "hstore"].map((ext) => (
+                          <button
+                            key={ext}
+                            type="button"
+                            onClick={() => void handleEnablePgExtension(ext)}
+                            className="px-2.5 py-1 rounded-md border border-[#A3E635]/35 bg-[#A3E635]/10 hover:bg-[#A3E635]/20 text-[#A3E635] text-[11px] font-mono font-semibold cursor-pointer"
+                          >
+                            + {ext}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveDatabaseTab === "policies" && provisionedDb && studioTables.length > 0 && (
+                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0D14] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-mono text-zinc-300">
+                        1-Click RLS Policy for <span className="text-[#A3E635]">public.{selectedTable || studioTables[0]?.name}</span>:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            { id: "public_read", label: "Enable Public Read" },
+                            { id: "authenticated_write", label: "Authenticated Read/Write" },
+                            { id: "owner_only", label: "Role-Scoped Owner" },
+                            { id: "readonly_all", label: "Read-Only Table" },
+                          ] as const
+                        ).map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() =>
+                              void handleApplyRlsPreset(selectedTable || studioTables[0]!.name, preset.id)
+                            }
+                            className="px-2.5 py-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[11px] font-mono font-semibold cursor-pointer"
+                          >
+                            + {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {catalogError ? (
                     <div className="rounded-xl border border-red-500/35 bg-red-950/25 p-4 text-xs font-mono text-red-300">
                       {catalogError}
@@ -5598,6 +5870,15 @@ curl -s "https://db.sparrowx.net/rest/v1/app_users?limit=5" -H "apikey: YOUR_KEY
                       >
                         <Archive className="size-3.5" />
                         <span>{creatingSnapshot ? "Recording..." : "Create Snapshot"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={creatingSnapshot || !provisionedDb}
+                        onClick={() => void handleDownloadLogicalSqlDump()}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold px-3.5 py-1.5 text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        <Download className="size-3.5" />
+                        <span>Download Live .sql Dump</span>
                       </button>
                     </div>
                   </div>
@@ -7012,7 +7293,7 @@ PGUSER="${activeProject.dbUser}"`}
           <div className="flex flex-wrap gap-1 border-b border-[#262626] pb-2 text-xs font-mono">
             {[
               { id: "uri" as const, label: "Direct URI" },
-              { id: "pooler" as const, label: "Pooler :6543" },
+              { id: "pooler" as const, label: "App URI :5432" },
               { id: "nextjs" as const, label: "React / Next.js" },
               { id: "prisma" as const, label: "Prisma" },
               { id: "env" as const, label: ".env" },
@@ -7172,7 +7453,7 @@ PGUSER="${activeProject.dbUser}"`}
                       type: "TEXT",
                       isPrimary: false,
                       isNullable: true,
-                      defaultValue: "''",
+                      defaultValue: "",
                     },
                   ])
                 }
@@ -7204,7 +7485,21 @@ PGUSER="${activeProject.dbUser}"`}
                     value={col.type}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setNewTableColumns((prev) => prev.map((c, i) => (i === idx ? { ...c, type: val } : c)));
+                      setNewTableColumns((prev) =>
+                        prev.map((c, i) =>
+                          i === idx
+                            ? {
+                                ...c,
+                                type: val,
+                                // Clear incompatible text default when switching to numeric/boolean/uuid/vector/jsonb
+                                defaultValue:
+                                  c.defaultValue === "''" && val !== "TEXT" && val !== "VARCHAR(255)"
+                                    ? ""
+                                    : c.defaultValue,
+                              }
+                            : c,
+                        ),
+                      );
                     }}
                     className="h-8 rounded border border-zinc-700 bg-zinc-900 px-2 font-mono text-zinc-200"
                   >
@@ -7222,6 +7517,20 @@ PGUSER="${activeProject.dbUser}"`}
                     <option value="vector(384)">vector(384)</option>
                     <option value="vector(1536)">vector(1536)</option>
                   </select>
+
+                  <input
+                    type="text"
+                    aria-label="Default value"
+                    placeholder="Default (optional)"
+                    value={col.defaultValue}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewTableColumns((prev) =>
+                        prev.map((c, i) => (i === idx ? { ...c, defaultValue: val } : c)),
+                      );
+                    }}
+                    className="h-8 w-28 rounded border border-zinc-700 bg-zinc-900 px-2 font-mono text-[11px] text-zinc-300"
+                  />
 
                   <label className="flex items-center gap-1.5 text-zinc-400 text-[11px]">
                     <input
