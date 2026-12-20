@@ -203,4 +203,9 @@ if command -v php >/dev/null 2>&1 && [ -f "${PTERO_DIR}/artisan" ]; then
   (cd "${PTERO_DIR}" && sudo -u www-data env HOME=/tmp php artisan view:cache >/dev/null 2>&1 || php artisan view:cache >/dev/null 2>&1 || true)
 fi
 
+if id -u www-data >/dev/null 2>&1; then
+  chown -R www-data:www-data "${PTERO_DIR}/storage" "${PTERO_DIR}/bootstrap/cache" 2>/dev/null || true
+fi
+chmod -R 775 "${PTERO_DIR}/storage" "${PTERO_DIR}/bootstrap/cache" 2>/dev/null || true
+
 echo "[SparrowX Ptero] Egg sync & lightweight Stellar Midnight Black palette complete."

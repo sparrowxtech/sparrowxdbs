@@ -796,6 +796,20 @@ set_ptero_env_key() {
     { print }
     END { if (!found) print k "=" v }
   ' "${ptero_env}" > "${ptero_env}.tmp" && mv "${ptero_env}.tmp" "${ptero_env}"
+  id -u www-data >/dev/null 2>&1 && chown www-data:www-data "${ptero_env}" 2>/dev/null || true
+  chmod 640 "${ptero_env}" 2>/dev/null || true
+}
+
+fix_ptero_permissions() {
+  local ptero_dir="/var/www/pterodactyl"
+  [ -d "${ptero_dir}" ] || return 0
+  mkdir -p "${ptero_dir}/storage/logs" "${ptero_dir}/storage/framework/sessions" "${ptero_dir}/storage/framework/views" "${ptero_dir}/storage/framework/cache/data" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
+  if id -u www-data >/dev/null 2>&1; then
+    chown -R www-data:www-data "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
+    [ -f "${ptero_dir}/.env" ] && chown www-data:www-data "${ptero_dir}/.env" 2>/dev/null || true
+  fi
+  chmod -R 775 "${ptero_dir}/storage" "${ptero_dir}/bootstrap/cache" 2>/dev/null || true
+  [ -f "${ptero_dir}/.env" ] && chmod 640 "${ptero_dir}/.env" 2>/dev/null || true
 }
 
 heal_pterodactyl_host_nginx() {
@@ -856,8 +870,25 @@ heal_pterodactyl_host_nginx() {
   local db_name="${PTERO_DB_NAME:-panel}"
   local db_user="${PTERO_DB_USER:-pterodactyl}"
   local db_pass="${PTERO_DB_PASSWORD:-}"
-  if [ -n "${db_cli}" ] && [ -n "${db_pass}" ]; then
-    "${db_cli}" -u root -e "
+  local existing_ptero_db_pass=""
+  local ptero_db_already_ok="false"
+  local ptero_db_sync_ok="false"
+
+  if [ -f "${ptero_dir}/.env" ]; then
+    existing_ptero_db_pass="$(awk -F= '/^DB_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}' "${ptero_dir}/.env" 2>/dev/null | tr -d "\"'\r" || true)"
+  fi
+
+  # Preserve a working Panel DB password — NEVER overwrite a live MariaDB/Panel credential
+  if [ -n "${db_cli}" ] && [ -n "${existing_ptero_db_pass}" ]; then
+    if "${db_cli}" -h 127.0.0.1 -P 3306 -u "${db_user}" -p"${existing_ptero_db_pass}" -e "SELECT 1;" "${db_name}" >/dev/null 2>&1; then
+      db_pass="${existing_ptero_db_pass}"
+      ptero_db_already_ok="true"
+      ptero_db_sync_ok="true"
+    fi
+  fi
+
+  if [ "${ptero_db_already_ok}" != "true" ] && [ -n "${db_cli}" ] && [ -n "${db_pass}" ]; then
+    if "${db_cli}" -u root -e "
       CREATE DATABASE IF NOT EXISTS \`${db_name}\`;
       CREATE USER IF NOT EXISTS '${db_user}'@'127.0.0.1' IDENTIFIED BY '${db_pass}';
       ALTER USER '${db_user}'@'127.0.0.1' IDENTIFIED BY '${db_pass}';
@@ -869,7 +900,9 @@ heal_pterodactyl_host_nginx() {
       GRANT ALL PRIVILEGES ON *.* TO '${db_user}'@'localhost' WITH GRANT OPTION;
       GRANT ALL PRIVILEGES ON *.* TO '${db_user}'@'%' WITH GRANT OPTION;
       FLUSH PRIVILEGES;
-    " >/dev/null 2>&1 || true
+    " >/dev/null 2>&1; then
+      ptero_db_sync_ok="true"
+    fi
   fi
 
   if [ ! -f "${ptero_dir}/.env" ] && [ -f "${ptero_dir}/.env.example" ]; then
@@ -885,7 +918,9 @@ heal_pterodactyl_host_nginx() {
     set_ptero_env_key "DB_PORT" "3306"
     set_ptero_env_key "DB_DATABASE" "${db_name}"
     set_ptero_env_key "DB_USERNAME" "${db_user}"
-    [ -n "${db_pass}" ] && set_ptero_env_key "DB_PASSWORD" "${db_pass}"
+    if [ "${ptero_db_sync_ok}" = "true" ] && [ -n "${db_pass}" ]; then
+      set_ptero_env_key "DB_PASSWORD" "${db_pass}"
+    fi
 
     local existing_salt=""
     existing_salt="$(awk -F= '/^HASHIDS_SALT=/{sub(/^[^=]*=/,""); print; exit}' "${ptero_dir}/.env" 2>/dev/null | tr -d "\"'\r" || true)"
@@ -3559,14 +3594,37 @@ if is_pterodactyl_installed; then
     log_info "Checking & syncing ALL official Pterodactyl eggs, first-boot default gamemodes & server repairs..."
     bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
   fi
+  # Always restore www-data ownership after egg/theme scripts bootstrap Laravel as root
+  fix_ptero_permissions
   PTERO_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || echo "000")"
   if ! echo "${PTERO_EDGE_CODE}" | grep -qE "^(200|301|302)$"; then
     heal_pterodactyl_host_nginx
+    fix_ptero_permissions
+    if [ "${PTERO_EDGE_CODE}" = "500" ] && [ -f /var/www/pterodactyl/artisan ]; then
+      local _ptero_php
+      _ptero_php="$(command -v php || true)"
+      if [ -n "${_ptero_php}" ]; then
+        rm -f /var/www/pterodactyl/bootstrap/cache/config.php 2>/dev/null || true
+        (cd /var/www/pterodactyl && sudo -u www-data env HOME=/tmp "${_ptero_php}" artisan config:clear >/dev/null 2>&1 || true)
+        (cd /var/www/pterodactyl && sudo -u www-data env HOME=/tmp "${_ptero_php}" artisan view:clear >/dev/null 2>&1 || true)
+        (cd /var/www/pterodactyl && sudo -u www-data env HOME=/tmp "${_ptero_php}" artisan cache:clear >/dev/null 2>&1 || true)
+        fix_ptero_permissions
+      fi
+    fi
     render_sparrowx_nginx_conf
     docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
     sleep 2
     PTERO_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_GAME}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
     [ -z "${PTERO_EDGE_CODE}" ] && PTERO_EDGE_CODE="000"
+    if [ "${PTERO_EDGE_CODE}" = "500" ]; then
+      local _latest_ptero_log
+      _latest_ptero_log="$(ls -1t /var/www/pterodactyl/storage/logs/laravel*.log 2>/dev/null | head -n1 || true)"
+      if [ -n "${_latest_ptero_log}" ]; then
+        local _ptero_exc
+        _ptero_exc="$(grep -oE '[A-Za-z0-9_\\]+(Exception|Error)' "${_latest_ptero_log}" 2>/dev/null | tail -n1 || true)"
+        log_warn "Pterodactyl returned HTTP 500 (latest exception in $(basename "${_latest_ptero_log}"): ${_ptero_exc:-unknown})."
+      fi
+    fi
   fi
   PTERO_STATUS="$(echo "${PTERO_EDGE_CODE}" | grep -qE "^(200|301|302)$" && echo "ONLINE (:${PTERO_PORT})" || echo "CHECK (HTTP ${PTERO_EDGE_CODE})")"
 fi

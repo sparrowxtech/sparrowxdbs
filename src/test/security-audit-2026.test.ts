@@ -612,4 +612,29 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(proxyMgr).not.toContain('domains.filter((d) => !d.endsWith(`.deploy.${hostDomain}`))');
     expect(proxyMgr).toContain("writeNginxAppConfig");
   });
+
+  it("Pterodactyl 500 Prevention: update.sh preserves working DB password and restores www-data ownership", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+
+    const updateScript = fs.readFileSync(path.resolve(process.cwd(), "update.sh"), "utf8");
+    expect(updateScript).toContain("fix_ptero_permissions()");
+    expect(updateScript).toContain("existing_ptero_db_pass");
+    expect(updateScript).toContain("ptero_db_already_ok");
+    expect(updateScript).toContain('if [ "${ptero_db_sync_ok}" = "true" ] && [ -n "${db_pass}" ]; then');
+    expect(updateScript).toContain("fix_ptero_permissions");
+
+    const eggsSync = fs.readFileSync(
+      path.resolve(process.cwd(), "ovh/ptero-eggs-sync.sh"),
+      "utf8",
+    );
+    expect(eggsSync).toContain('chown -R www-data:www-data "${PTERO_DIR}/storage" "${PTERO_DIR}/bootstrap/cache"');
+
+    const eggPackager = fs.readFileSync(
+      path.resolve(process.cwd(), "deploy/ptero-egg-packager.sh"),
+      "utf8",
+    );
+    expect(eggPackager).toContain("restore_ptero_perms()");
+    expect(eggPackager).toContain("cmd_sync \"$@\"; restore_ptero_perms");
+  });
 });

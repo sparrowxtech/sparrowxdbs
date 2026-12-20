@@ -908,10 +908,18 @@ EOF
 CMD="${1:-help}"
 shift || true
 
+restore_ptero_perms() {
+  [ -d "${PTERO_DIR}" ] || return 0
+  if id -u www-data >/dev/null 2>&1; then
+    chown -R www-data:www-data "${PTERO_DIR}/storage" "${PTERO_DIR}/bootstrap/cache" 2>/dev/null || true
+  fi
+  chmod -R 775 "${PTERO_DIR}/storage" "${PTERO_DIR}/bootstrap/cache" 2>/dev/null || true
+}
+
 case "${CMD}" in
-  sync|upgrade|install) require_root sync "$@"; cmd_sync "$@" ;;
-  patch-defaults)       require_root patch-defaults "$@"; patch_egg_first_boot_defaults ;;
-  repair-servers)       require_root repair-servers "$@"; repair_panel_servers ;;
+  sync|upgrade|install) require_root sync "$@"; cmd_sync "$@"; restore_ptero_perms ;;
+  patch-defaults)       require_root patch-defaults "$@"; patch_egg_first_boot_defaults; restore_ptero_perms ;;
+  repair-servers)       require_root repair-servers "$@"; repair_panel_servers; restore_ptero_perms ;;
   check-updates|check)  cmd_check_updates ;;
   status)               cmd_status ;;
   install-timer)        require_root install-timer "$@"; cmd_install_timer ;;
