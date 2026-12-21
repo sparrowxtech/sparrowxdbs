@@ -30,7 +30,6 @@ import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
 import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
-import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
@@ -375,17 +374,10 @@ export function DeployAppShell({
           </div>
         )}
 
-        {/* Main Workspace Canvas */}
+        {/* Main Workspace Canvas (Free Starter tier allows immediate dashboard access) */}
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] mx-auto w-full">
-          <ServiceDemoGate
-            service="deploy"
-            serviceName="SparrowX Deploy PaaS"
-            embedded
-            description="Ship Git repositories with zero-config builds, instant TLS, and managed PostgreSQL. Contact our engineering team on Discord or WhatsApp for a live demo."
-          >
-            <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
-            {children}
-          </ServiceDemoGate>
+          <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
+          {children}
         </main>
       </div>
 

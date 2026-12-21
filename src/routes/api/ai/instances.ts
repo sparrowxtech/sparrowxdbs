@@ -55,6 +55,22 @@ export const Route = createFileRoute("/api/ai/instances")({
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
 
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "ai");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "SUBSCRIPTION_REQUIRED",
+                error:
+                  "Active SparrowX AI Hosting plan required. Subscribe to unlock the AI dashboard and deploy workloads.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
+
         const { listAiWorkspaceState } = await import("@/lib/server/ai-hosting.server");
         const url = new URL(request.url);
         const requestedEmail = url.searchParams.get("email")?.trim().toLowerCase() || undefined;
@@ -69,6 +85,22 @@ export const Route = createFileRoute("/api/ai/instances")({
       POST: async ({ request }) => {
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
+
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "ai");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "SUBSCRIPTION_REQUIRED",
+                error:
+                  "Active SparrowX AI Hosting plan required. Subscribe to unlock the AI dashboard and deploy workloads.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
 
         const { createAiInstance, InsufficientCoinsError } = await import(
           "@/lib/server/ai-hosting.server"
@@ -143,6 +175,22 @@ export const Route = createFileRoute("/api/ai/instances")({
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
 
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "ai");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "SUBSCRIPTION_REQUIRED",
+                error:
+                  "Active SparrowX AI Hosting plan required. Subscribe to unlock the AI dashboard and deploy workloads.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
+
         const { performAiInstanceAction } = await import("@/lib/server/ai-hosting.server");
         let raw: unknown;
         try {
@@ -188,6 +236,22 @@ export const Route = createFileRoute("/api/ai/instances")({
       DELETE: async ({ request }) => {
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
+
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "ai");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "SUBSCRIPTION_REQUIRED",
+                error:
+                  "Active SparrowX AI Hosting plan required. Subscribe to unlock the AI dashboard and deploy workloads.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
 
         const { deleteAiInstance } = await import("@/lib/server/ai-hosting.server");
         const url = new URL(request.url);

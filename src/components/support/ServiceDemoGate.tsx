@@ -5,6 +5,23 @@ import { SupportChannelButtons } from "@/components/support/SupportChannelButton
 import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
+const LazyUpiAutoPayModal = React.lazy(() =>
+  import("@/components/UpiAutoPayModal").then((m) => ({ default: m.UpiAutoPayModal })),
+);
+
+const DIRECT_SUBSCRIBE_PLANS: Partial<
+  Record<
+    EntitledServiceKey,
+    { planId: string; planName: string; amountInr: number; payService: "ai" | "shield" | "infra" | "dpdp" | "gateway" }
+  >
+> = {
+  ai: { planId: "ai-starter", planName: "SparrowX AI Hosting — Starter", amountInr: 799, payService: "ai" },
+  shield: { planId: "shield-starter", planName: "SparrowX Shield WAF — Starter", amountInr: 999, payService: "shield" },
+  infra: { planId: "infra-starter", planName: "SparrowX Cloud VPS — Starter", amountInr: 499, payService: "infra" },
+  dpdp: { planId: "dpdp-starter", planName: "SparrowX DPDP Suite — Starter", amountInr: 1499, payService: "dpdp" },
+  gateway: { planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799, payService: "gateway" },
+};
+
 /** Paid SparrowX services that require an active subscription/entitlement. */
 export type EntitledServiceKey =
   | "game"
@@ -203,22 +220,27 @@ export function ServiceDemoContactCard({
   serviceName,
   description,
   email,
+  onSubscribed,
 }: {
   service: EntitledServiceKey;
   serviceName: string;
   description?: string | undefined;
   email: string | null;
+  onSubscribed?: (() => void) | undefined;
 }) {
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const directPlan = DIRECT_SUBSCRIBE_PLANS[service];
+
   return (
     <div
       data-testid="service-demo-gate"
       role="region"
       aria-label={`${serviceName} — Contact us for a demo`}
-      className="w-full max-w-xl mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 backdrop-blur-xl p-6 sm:p-8 text-center shadow-[0_24px_80px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] space-y-5"
+      className="w-full max-w-xl mx-auto rounded-xl border border-white/15 bg-[#090C14]/95 p-6 sm:p-8 text-center space-y-5"
     >
       <div className="flex flex-col items-center gap-2">
         <SparrowxMascotAvatar size="lg" showOnlineDot />
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-3.5 py-1 text-xs font-semibold text-amber-200">
+        <div className="inline-flex items-center gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">
           <Lock className="size-3.5" aria-hidden="true" />
           <span>No active {serviceName} subscription</span>
         </div>
@@ -231,10 +253,26 @@ export function ServiceDemoContactCard({
           {description ??
             `Your account doesn't have an active ${serviceName} plan yet. Our engineers will walk you through a live demo, size the right plan, and activate your dashboard.`}
         </p>
-        <p className="inline-flex items-center gap-1.5 rounded-full border border-[#9EB2FF]/25 bg-[#8B9CFF]/10 px-3 py-1 text-[11px] font-mono text-[#C7D2FE]">
-          <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
-          <span>Or activate immediately using SparrowX Coins (1 Coin = ₹1 INR)</span>
-        </p>
+        {directPlan ? (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setSubscribeOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold px-5 py-2.5 text-sm transition-colors cursor-pointer"
+            >
+              <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+              <span>
+                Subscribe &amp; Unlock Dashboard (₹{directPlan.amountInr.toLocaleString("en-IN")}/mo)
+              </span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#C7D2FE]">
+            <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
+            <span>Or activate immediately using SparrowX Coins (1 Coin = ₹1 INR)</span>
+          </p>
+        )}
       </div>
       <SupportChannelButtons
         whatsappMessage={`Hi SparrowX, I'd like a demo of ${serviceName}${email ? ` (account: ${email})` : ""}.`}
@@ -251,6 +289,24 @@ export function ServiceDemoContactCard({
         </span>
       </div>
       <DemoRequestForm service={service} serviceName={serviceName} email={email} />
+      {directPlan && subscribeOpen ? (
+        <React.Suspense fallback={null}>
+          <LazyUpiAutoPayModal
+            open={subscribeOpen}
+            onClose={() => setSubscribeOpen(false)}
+            service={directPlan.payService}
+            planId={directPlan.planId}
+            planName={directPlan.planName}
+            amountInr={directPlan.amountInr}
+            customerEmail={email ?? ""}
+            onPaymentConfirmed={() => {
+              setSubscribeOpen(false);
+              invalidateEntitlementsCache();
+              onSubscribed?.();
+            }}
+          />
+        </React.Suspense>
+      ) : null}
     </div>
   );
 }
@@ -353,6 +409,7 @@ export function ServiceDemoGate({
       serviceName={serviceName}
       description={description}
       email={data?.email ?? null}
+      onSubscribed={() => void reload()}
     />,
   );
 }

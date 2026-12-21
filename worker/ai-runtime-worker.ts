@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { getTemplateById, type AiInstanceRecord, type InstanceLogLine } from "../src/lib/ai/contracts";
 import {
@@ -125,10 +125,91 @@ async function ensureAppsNetwork(): Promise<void> {
   try {
     await execFileAsync("docker", ["network", "inspect", APPS_NETWORK], { timeout: 5000 });
   } catch {
-    await execFileAsync("docker", ["network", "create", APPS_NETWORK], { timeout: 8000 }).catch(
-      () => {},
-    );
+    await execFileAsync("docker", ["network", "create", "--driver", "bridge", APPS_NETWORK], {
+      timeout: 8000,
+    }).catch(() => {});
   }
+  const infraContainers = Array.from(
+    new Set(["sparrowx-deploy-worker", "sparrowx-nginx", os.hostname()]),
+  ).filter(Boolean);
+  for (const name of infraContainers) {
+    await execFileAsync("docker", ["network", "connect", APPS_NETWORK, name], {
+      timeout: 5000,
+    }).catch(() => {});
+  }
+}
+
+async function pullImageWithProgress(instanceId: string, imageRef: string): Promise<void> {
+  // Fast path: skip registry pull if image is already cached locally
+  const alreadyPresent = await execFileAsync("docker", ["image", "inspect", imageRef], {
+    timeout: 5000,
+  })
+    .then(() => true)
+    .catch(() => false);
+  if (alreadyPresent) {
+    updateAiInstanceFromWorker(instanceId, (cur) => {
+      appendWorkerLog(cur, "INFO", "orchestrator", `Image ${imageRef} already cached locally — skipping pull.`);
+    });
+    return;
+  }
+
+  updateAiInstanceFromWorker(instanceId, (cur) => {
+    appendWorkerLog(
+      cur,
+      "INFO",
+      "orchestrator",
+      `Pulling image ${imageRef} (first-time download may take 1–4 minutes)...`,
+    );
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("docker", ["pull", imageRef], {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let lastLogAt = 0;
+    let lastErrLine = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`Timed out pulling ${imageRef} after 10 minutes.`));
+    }, 600_000);
+
+    const handleChunk = (buf: Buffer, isErr: boolean) => {
+      const lines = buf
+        .toString("utf8")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) return;
+      const latest = lines[lines.length - 1]!;
+      if (isErr) lastErrLine = latest;
+      const now = Date.now();
+      if (now - lastLogAt >= 4000) {
+        lastLogAt = now;
+        updateAiInstanceFromWorker(instanceId, (cur) => {
+          appendWorkerLog(cur, "INFO", "orchestrator", `[pull] ${latest}`);
+        });
+      }
+    };
+
+    child.stdout?.on("data", (b: Buffer) => handleChunk(b, false));
+    child.stderr?.on("data", (b: Buffer) => handleChunk(b, true));
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        updateAiInstanceFromWorker(instanceId, (cur) => {
+          appendWorkerLog(cur, "INFO", "orchestrator", `Image ${imageRef} ready.`);
+        });
+        resolve();
+      } else {
+        reject(new Error(lastErrLine || `docker pull exited with code ${code ?? -1}`));
+      }
+    });
+  });
 }
 
 async function buildImageFromGitRepo(
@@ -207,13 +288,7 @@ async function provisionOrRebuild(instanceId: string): Promise<void> {
       imageRef = built.imageTag;
       runtimePort = built.port;
     } else {
-      updateAiInstanceFromWorker(instanceId, (cur) => {
-        appendWorkerLog(cur, "INFO", "orchestrator", `Pulling official image ${imageRef}...`);
-      });
-      await execFileAsync("docker", ["pull", imageRef], {
-        timeout: 240_000,
-        maxBuffer: 2 * 1024 * 1024,
-      });
+      await pullImageWithProgress(instanceId, imageRef);
     }
 
     // Stop & remove any prior container with the same name
@@ -290,7 +365,7 @@ async function provisionOrRebuild(instanceId: string): Promise<void> {
       },
     });
 
-    // Give container up to 45s to stay healthy and verify state
+    // Give container up to 45s to stay healthy and fail fast on crash loops
     let running = false;
     let stateText = "unknown";
     for (let attempt = 0; attempt < 9; attempt += 1) {
@@ -298,16 +373,26 @@ async function provisionOrRebuild(instanceId: string): Promise<void> {
       try {
         const { stdout } = await execFileAsync(
           "docker",
-          ["inspect", "-f", "{{.State.Status}}", containerName],
+          [
+            "inspect",
+            "-f",
+            "{{.State.Status}}|{{.RestartCount}}|{{.State.ExitCode}}",
+            containerName,
+          ],
           { timeout: 5000 },
         );
-        stateText = stdout.trim();
+        const [stRaw = "", rstRaw = "0", exitRaw = "0"] = stdout.trim().split("|");
+        stateText = stRaw.trim();
+        const restartCount = Number.parseInt(rstRaw.trim(), 10) || 0;
+        const exitCode = Number.parseInt(exitRaw.trim(), 10) || 0;
+        if (stateText === "exited" || stateText === "dead" || stateText === "restarting" || restartCount >= 2) {
+          running = false;
+          stateText = `${stateText} (exit=${exitCode}, restarts=${restartCount})`;
+          break;
+        }
         if (stateText === "running") {
           running = true;
           if (attempt >= 1) break;
-        } else if (stateText === "exited" || stateText === "dead") {
-          running = false;
-          break;
         }
       } catch {
         running = false;

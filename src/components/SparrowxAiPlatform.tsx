@@ -23,6 +23,10 @@ import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
+import {
+  invalidateEntitlementsCache,
+  ServiceDemoGate,
+} from "@/components/support/ServiceDemoGate";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { verifySessionToken } from "@/lib/advanced-features";
@@ -426,8 +430,14 @@ export function SparrowxAiPlatform() {
             </div>
           </aside>
 
-          {/* Console Viewport */}
+          {/* Console Viewport — gated behind active SparrowX AI subscription (admin bypasses) */}
           <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+            <ServiceDemoGate
+              service="ai"
+              serviceName="SparrowX AI Hosting"
+              embedded
+              description="Active SparrowX AI Hosting plan required to access the AI dashboard and deploy workloads. Subscribe below to unlock your dashboard immediately."
+            >
             {section === "new" ? (
               <AiDeployWizard
                 {...(wizardTemplateId !== undefined ? { initialTemplateId: wizardTemplateId } : {})}
@@ -569,6 +579,14 @@ export function SparrowxAiPlatform() {
                                 </span>
                               ) : null}
                             </div>
+                            {(inst.status === "queued" ||
+                              inst.status === "allocating" ||
+                              inst.status === "configuring_ssl") &&
+                            inst.logs.length > 0 ? (
+                              <div className="text-[11px] font-mono text-sky-300 truncate max-w-2xl">
+                                {inst.logs[inst.logs.length - 1]?.message}
+                              </div>
+                            ) : null}
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -875,6 +893,7 @@ export function SparrowxAiPlatform() {
             {section === "admin" && isAdmin ? (
               <AiFounderAdminView onInstancesMutated={() => void loadWorkspace()} />
             ) : null}
+            </ServiceDemoGate>
           </main>
         </div>
       )}
@@ -900,11 +919,14 @@ export function SparrowxAiPlatform() {
           amountInr={upiModalPlan.monthlyInr}
           customerEmail={userEmail}
           onPaymentConfirmed={() => {
+            invalidateEntitlementsCache();
             emitEngineToast(
-              `UPI payment confirmed for ${upiModalPlan.name} — refreshing coin balance`,
+              `Subscription active for ${upiModalPlan.name} — opening your AI dashboard`,
               "success",
             );
             setUpiModalPlan(null);
+            setSurface("console");
+            setSection("overview");
             void loadWorkspace(true);
           }}
         />
