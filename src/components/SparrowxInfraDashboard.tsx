@@ -51,6 +51,7 @@ import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-featu
 import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
 import { InfraTelemetryCharts } from "@/components/infra/InfraTelemetryCharts";
+import { InfraLiveTerminal } from "@/components/infra/InfraLiveTerminal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
@@ -138,12 +139,6 @@ export function SparrowxInfraDashboard() {
   const [customResetPass, setCustomResetPass] = useState("");
   const [showCustomResetPass, setShowCustomResetPass] = useState(false);
   const [showInitialPassword, setShowInitialPassword] = useState(false);
-  const [terminalBusy, setTerminalBusy] = useState(false);
-  const [consoleLines, setConsoleLines] = useState<string[]>([
-    "SparrowX Infra Console: Commands execute live on your VPS via the Guest Agent (or connect over SSH).",
-  ]);
-  const [terminalCmd, setTerminalCmd] = useState("");
-  const [consoleConnected, setConsoleConnected] = useState(false);
 
   // Network / OS / Snapshot form state
   const [rdnsInput, setRdnsInput] = useState("");
@@ -313,7 +308,6 @@ export function SparrowxInfraDashboard() {
     if (activeServer) {
       setRdnsInput(activeServer.rdns);
       setSelectedOs(activeServer.os);
-      setConsoleConnected(false);
       setRotatedPass("");
       setResetResult(null);
       setCustomResetPass("");
@@ -374,7 +368,6 @@ export function SparrowxInfraDashboard() {
             ? (servers.find((s) => s.id !== removedId)?.id ?? "")
             : prev,
         );
-        setConsoleConnected(false);
         notify("ok", json.message || "Subscription terminated and server deleted.");
       } else if (json.ok && json.server) {
         setServers((prev) =>
@@ -441,99 +434,6 @@ export function SparrowxInfraDashboard() {
       notify("err", "Network error communicating with SparrowX Infra control plane.");
     } finally {
       setActionBusy("");
-    }
-  };
-
-  const handleConnectConsole = async () => {
-    if (!activeServer) return;
-    setActionBusy("console");
-    try {
-      const res = await fetch("/api/infra/servers/console", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serverId: activeServer.id }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        sshCommand?: string;
-        proxmoxTicket?: string;
-        consolePort?: number;
-        mode?: string;
-        error?: string;
-      };
-      if (json.ok && json.mode === "live") {
-        setConsoleConnected(true);
-        setConsoleLines([
-          `[SparrowX Infra :: LIVE] Connected to ${activeServer.hostname}`,
-          `Direct SSH: ${json.sshCommand}`,
-          `Console Port: ${json.consolePort}`,
-          `root@${activeServer.hostname.split(".")[0]}:~# `,
-        ]);
-      } else {
-        notify("err", json.error || "Live web console is currently unavailable.");
-        setConsoleLines([
-          `[Terminal Notice] ${json.error || "Live web console is currently unavailable."}`,
-          ...(isAdmin
-            ? [
-                `Admin Note: Live web terminal requires SparrowX Infra compute node credentials in /etc/sparrowx/app.env.`,
-              ]
-            : []),
-          `To manage your server directly via SSH: ${json.sshCommand || `ssh ${activeServer.sshUser}@${activeServer.ipv4}`}`,
-        ]);
-      }
-    } catch {
-      notify("err", "Could not reach SparrowX Infra control plane.");
-    } finally {
-      setActionBusy("");
-    }
-  };
-
-  const handleRunTerminalCmd = async (e: React.FormEvent, quickCmd?: string) => {
-    e.preventDefault();
-    const cmd = (quickCmd ?? terminalCmd).trim();
-    if (!activeServer || !cmd || terminalBusy) return;
-    const hostShort = activeServer.hostname.split(".")[0] || "node";
-    if (cmd === "clear") {
-      setConsoleLines([`root@${hostShort}:~# `]);
-      setTerminalCmd("");
-      return;
-    }
-    setTerminalCmd("");
-    setTerminalBusy(true);
-    setConsoleLines((prev) => [
-      ...prev.filter((l, idx) => !(idx === prev.length - 1 && l.endsWith(":~# "))),
-      `root@${hostShort}:~# ${cmd}`,
-    ]);
-    try {
-      const res = await fetch("/api/infra/servers/console", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serverId: activeServer.id, command: cmd }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        agentOnline?: boolean;
-        stdout?: string;
-        stderr?: string;
-        exitcode?: number;
-        error?: string;
-      };
-      const outLines: string[] = [];
-      if (json.stdout?.trim()) outLines.push(json.stdout.trimEnd());
-      if (json.stderr?.trim()) outLines.push(`[stderr] ${json.stderr.trimEnd()}`);
-      if (!json.ok && json.error) outLines.push(`[error] ${json.error}`);
-      if (outLines.length === 0) outLines.push(json.ok ? "(no output, exit 0)" : "(command failed)");
-      setConsoleLines((prev) => [...prev, ...outLines, `root@${hostShort}:~# `]);
-      if (json.agentOnline) setConsoleConnected(true);
-    } catch {
-      setConsoleLines((prev) => [
-        ...prev,
-        "[error] Network error reaching SparrowX Infra console API.",
-        `root@${hostShort}:~# `,
-      ]);
-    } finally {
-      setTerminalBusy(false);
     }
   };
 
@@ -975,10 +875,7 @@ export function SparrowxInfraDashboard() {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setSection("ssh");
-                        void handleConnectConsole();
-                      }}
+                      onClick={() => setSection("ssh")}
                       className={`h-9 inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                         activeServer.status === "running"
                           ? "bg-sky-400 hover:bg-sky-300 text-black"
@@ -986,7 +883,7 @@ export function SparrowxInfraDashboard() {
                       }`}
                     >
                       <Terminal className="size-3.5" aria-hidden="true" />
-                      <span>Browser SSH</span>
+                      <span>Live Terminal</span>
                     </button>
 
                     <button
@@ -1785,42 +1682,39 @@ export function SparrowxInfraDashboard() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
-                          SparrowX Infra Browser SSH Console
+                          Live Server Terminal
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5">
-                          Direct interactive shell access to {activeServer.hostname}
+                          Interactive shell access to {activeServer.hostname} with persistent working directory and command history
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleConnectConsole}
-                          disabled={actionBusy === "console"}
-                          className="rounded-lg bg-sky-400 hover:bg-sky-300 px-3.5 py-2 text-xs font-semibold text-black cursor-pointer"
-                        >
-                          {consoleConnected ? "Reconnect Session" : "Connect Web SSH"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runAction(
-                              "reset-password",
-                              customResetPass.trim()
-                                ? { customPassword: customResetPass.trim() }
-                                : undefined,
-                            )
-                          }
-                          disabled={Boolean(actionBusy)}
-                          className="rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-                        >
-                          {actionBusy === "reset-password"
-                            ? "Resetting Password…"
-                            : customResetPass.trim()
-                              ? "Set Custom Password"
-                              : "Reset Root Password"}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            "reset-password",
+                            customResetPass.trim()
+                              ? { customPassword: customResetPass.trim() }
+                              : undefined,
+                          )
+                        }
+                        disabled={Boolean(actionBusy)}
+                        className="rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                      >
+                        {actionBusy === "reset-password"
+                          ? "Resetting Password…"
+                          : customResetPass.trim()
+                            ? "Set Custom Password"
+                            : "Reset Root Password"}
+                      </button>
                     </div>
+
+                    <InfraLiveTerminal
+                      server={activeServer}
+                      hasAssignedIpv4={hasAssignedIpv4}
+                      onCopy={copyText}
+                      copiedKey={copiedKey}
+                    />
 
                     {/* Optional Custom Root Password Input */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.07] bg-[#070A10] p-3">
@@ -1890,46 +1784,6 @@ export function SparrowxInfraDashboard() {
                         </div>
                       </div>
                     )}
-
-                    {/* Quick Live Diagnostic Commands */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {["uptime", "free -h", "df -h", "ip a", "ss -tulpn", "systemctl status ssh --no-pager"].map((quick) => (
-                        <button
-                          key={quick}
-                          type="button"
-                          disabled={terminalBusy}
-                          onClick={(e) => void handleRunTerminalCmd(e, quick)}
-                          className="rounded-md border border-white/10 bg-[#070A10] hover:border-sky-400/40 hover:text-white px-2.5 py-1 font-mono text-[11px] text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          {quick}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Interactive Terminal Viewport */}
-                    <div className="rounded-xl border border-white/12 bg-[#04060A] p-4 font-mono text-xs text-emerald-300 space-y-1.5 min-h-[220px] max-h-[340px] overflow-y-auto">
-                      {consoleLines.map((line, i) => (
-                        <div key={i} className="whitespace-pre-wrap break-all leading-relaxed">
-                          {line}
-                        </div>
-                      ))}
-                    </div>
-
-                    <form onSubmit={(e) => void handleRunTerminalCmd(e)} className="flex gap-2">
-                      <input
-                        type="text"
-                        value={terminalCmd}
-                        onChange={(e) => setTerminalCmd(e.target.value)}
-                        placeholder="Type a live command (e.g. uname -a, df -h, uptime, clear)"
-                        className="flex-1 rounded-lg border border-white/15 bg-[#06080D] px-3.5 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-semibold text-black cursor-pointer"
-                      >
-                        Run
-                      </button>
-                    </form>
                   </div>
 
                   {/* Cloud-Init SSH Key Manager */}

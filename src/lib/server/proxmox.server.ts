@@ -2757,15 +2757,29 @@ export async function createServerConsoleSession(
   ok: boolean;
   statusCode?: number;
   sshCommand?: string;
-  proxmoxTicket?: string;
-  consolePort?: number;
-  mode: "live" | "unconfigured";
+  mode: "live" | "ssh-only" | "offline" | "unconfigured";
+  agentOnline: boolean;
+  vmStatus?: string;
+  hostname?: string;
+  user?: string;
+  cwd?: string;
+  kernel?: string;
+  uptime?: string;
+  osPretty?: string;
+  loadAvg?: string;
+  hint?: string;
   error?: string;
 }> {
   hydrateServerStoreFromDisk();
   const server = serverStore.get(serverId);
   if (!server) {
-    return { ok: false, statusCode: 404, mode: "unconfigured", error: "Server instance not found." };
+    return {
+      ok: false,
+      statusCode: 404,
+      mode: "unconfigured",
+      agentOnline: false,
+      error: "Server instance not found.",
+    };
   }
   if (actor && !actor.isAdmin) {
     const actorEmail = (actor.email || "").trim().toLowerCase();
@@ -2775,6 +2789,7 @@ export async function createServerConsoleSession(
         ok: false,
         statusCode: 403,
         mode: "unconfigured",
+        agentOnline: false,
         error: "Forbidden: server belongs to another account.",
       };
     }
@@ -2785,32 +2800,91 @@ export async function createServerConsoleSession(
   if (!cfg.configured) {
     return {
       ok: false,
+      statusCode: 503,
       sshCommand,
       mode: "unconfigured",
-      error: "No backend Proxmox VE hypervisor connected. Connect PVE_URL and PVE_TOKEN_ID in server environment to enable live hardware terminal.",
+      agentOnline: false,
+      error: "Compute node control link is not configured.",
     };
   }
 
-  const res = await callProxmoxApi(
-    "POST",
-    `/nodes/${encodeURIComponent(resolveRealProxmoxNode(server.node))}/qemu/${encodeURIComponent(String(server.vmid))}/termproxy`,
-  );
-  if (res.ok && res.data && typeof res.data === "object") {
-    const payload = res.data as { ticket?: string; port?: number };
+  const realNode = resolveRealProxmoxNode(server.node);
+  const [statusRes, agentOnline] = await Promise.all([
+    getProxmoxVmLiveStatus(realNode, server.vmid).catch(() => ({
+      ok: false,
+      status: undefined,
+    })),
+    pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false),
+  ]);
+
+  const vmStatus = statusRes.ok && statusRes.status ? statusRes.status.status : server.status;
+  if (vmStatus !== "running") {
     return {
       ok: true,
+      mode: "offline",
+      agentOnline: false,
+      vmStatus,
       sshCommand,
-      ...(payload.ticket ? { proxmoxTicket: payload.ticket } : {}),
-      consolePort: Number(payload.port || 5900),
-      mode: "live",
+      hint: "Server is currently stopped. Start the server to open a live terminal.",
     };
   }
 
+  if (!agentOnline) {
+    return {
+      ok: true,
+      mode: "ssh-only",
+      agentOnline: false,
+      vmStatus: "running",
+      sshCommand,
+      hint: "Live web terminal agent is not responding on this server yet. Connect over direct SSH or run 'apt install -y qemu-guest-agent && systemctl enable --now qemu-guest-agent' on your server, then click Reconnect.",
+    };
+  }
+
+  const probeScript = [
+    "printf 'HOST=%s\\n' \"$(hostname 2>/dev/null || echo server)\"",
+    "printf 'USER=%s\\n' \"$(whoami 2>/dev/null || echo root)\"",
+    "printf 'CWD=%s\\n' \"${HOME:-$(pwd 2>/dev/null || echo /root)}\"",
+    "printf 'KERNEL=%s\\n' \"$(uname -sr 2>/dev/null || echo Linux)\"",
+    "printf 'UPTIME=%s\\n' \"$(uptime -p 2>/dev/null || uptime 2>/dev/null || true)\"",
+    "if [ -f /etc/os-release ]; then . /etc/os-release 2>/dev/null || true; printf 'OS=%s\\n' \"${PRETTY_NAME:-Linux}\"; else printf 'OS=Linux\\n'; fi",
+    "if [ -f /proc/loadavg ]; then printf 'LOAD=%s\\n' \"$(awk '{print $1, $2, $3}' /proc/loadavg 2>/dev/null)\"; fi",
+  ].join("; ");
+
+  const probe = await execProxmoxGuestAgent(
+    realNode,
+    server.vmid,
+    ["/bin/sh", "-c", probeScript],
+    undefined,
+    8_000,
+  ).catch(() => ({ ok: false, stdout: "" }));
+
+  const fallbackHost = server.hostname.split(".")[0] || "server";
+  const parsed: Record<string, string> = {};
+  if (probe.stdout) {
+    for (const rawLine of probe.stdout.split(/\r?\n/)) {
+      const idx = rawLine.indexOf("=");
+      if (idx > 0) {
+        const key = rawLine.slice(0, idx).trim();
+        const val = rawLine.slice(idx + 1).trim();
+        if (val) parsed[key] = val;
+      }
+    }
+  }
+
+  const rawCwd = parsed.CWD && parsed.CWD.startsWith("/") ? parsed.CWD : "/root";
   return {
-    ok: false,
+    ok: true,
+    mode: "live",
+    agentOnline: true,
+    vmStatus: "running",
     sshCommand,
-    mode: "unconfigured",
-    error: res.error || "SparrowX Infra terminal could not be initialized on the node.",
+    hostname: parsed.HOST || fallbackHost,
+    user: parsed.USER || server.sshUser || "root",
+    cwd: rawCwd,
+    kernel: parsed.KERNEL || "Linux",
+    ...(parsed.UPTIME ? { uptime: parsed.UPTIME } : {}),
+    osPretty: parsed.OS || server.os || "Linux",
+    ...(parsed.LOAD ? { loadAvg: parsed.LOAD } : {}),
   };
 }
 
@@ -2921,7 +2995,15 @@ export async function execProxmoxGuestAgent(
   vmid: number,
   command: string | string[],
   inputData?: string,
-): Promise<{ ok: boolean; exitcode?: number; stdout?: string; stderr?: string; error?: string }> {
+  timeoutMs = 15_000,
+): Promise<{
+  ok: boolean;
+  exitcode?: number;
+  stdout?: string;
+  stderr?: string;
+  timedOut?: boolean;
+  error?: string;
+}> {
   const realNode = resolveRealProxmoxNode(node);
   const body: Record<string, string | number | string[]> = { command };
   if (inputData !== undefined) {
@@ -2940,8 +3022,12 @@ export async function execProxmoxGuestAgent(
     return { ok: false, error: "Guest agent did not return a process ID." };
   }
 
-  for (let i = 0; i < 12; i++) {
-    await new Promise((r) => setTimeout(r, 500));
+  const deadline = Date.now() + Math.max(1_000, timeoutMs);
+  let attempt = 0;
+  while (Date.now() < deadline) {
+    const delayMs = attempt < 8 ? 250 : 500;
+    attempt += 1;
+    await new Promise((r) => setTimeout(r, delayMs));
     const st = await callProxmoxApi(
       "GET",
       `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec-status?pid=${pid}`,
@@ -2963,7 +3049,12 @@ export async function execProxmoxGuestAgent(
     }
   }
 
-  return { ok: false, error: "Guest agent command timed out waiting for exit." };
+  return {
+    ok: false,
+    timedOut: true,
+    error:
+      "Command timed out waiting for exit (interactive/streaming commands like 'top' or 'tail -f' need non-interactive flags such as 'top -bn1' or 'tail -n 50').",
+  };
 }
 
 export async function unlockProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
@@ -3193,10 +3284,33 @@ export async function getProxmoxVmRrdMetrics(
   };
 }
 
+const MAX_TERMINAL_OUTPUT_BYTES = 64 * 1024;
+const CWD_SENTINEL = "__SPX_CWD__:";
+
+function sanitizeTerminalCwd(raw?: string): string {
+  if (typeof raw !== "string") return "/root";
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    !trimmed.startsWith("/") ||
+    trimmed.length > 256 ||
+    /[\0\r\n]/.test(trimmed)
+  ) {
+    return "/root";
+  }
+  return trimmed;
+}
+
+function capTerminalOutput(text: string): string {
+  if (text.length <= MAX_TERMINAL_OUTPUT_BYTES) return text;
+  return `${text.slice(0, MAX_TERMINAL_OUTPUT_BYTES)}\n[output truncated at 64 KB]`;
+}
+
 export async function runServerGuestCommand(
   serverId: string,
   command: string,
   actor?: { email?: string | undefined; isAdmin?: boolean },
+  options?: { cwd?: string | undefined },
 ): Promise<{
   ok: boolean;
   statusCode?: number;
@@ -3204,6 +3318,9 @@ export async function runServerGuestCommand(
   exitcode?: number;
   stdout?: string;
   stderr?: string;
+  cwd?: string;
+  durationMs?: number;
+  timedOut?: boolean;
   error?: string;
 }> {
   hydrateServerStoreFromDisk();
@@ -3224,15 +3341,16 @@ export async function runServerGuestCommand(
     }
   }
   const cleanCmd = command.trim();
-  if (!cleanCmd || cleanCmd.length > 400) {
+  if (!cleanCmd || cleanCmd.length > 1000) {
     return {
       ok: false,
       statusCode: 400,
       agentOnline: false,
-      error: "Command must be between 1 and 400 characters.",
+      error: "Command must be between 1 and 1000 characters.",
     };
   }
 
+  const safeCwd = sanitizeTerminalCwd(options?.cwd);
   const realNode = resolveRealProxmoxNode(server.node);
   const agentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
   if (!agentOnline) {
@@ -3240,17 +3358,68 @@ export async function runServerGuestCommand(
       ok: false,
       statusCode: 503,
       agentOnline: false,
+      cwd: safeCwd,
       error: "Guest agent is not responding on this server. Connect via direct SSH instead.",
     };
   }
 
-  const execRes = await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", cleanCmd]);
+  const wrapperScript =
+    'export TERM=xterm-256color HOME="${HOME:-/root}" PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"; cd -- "$1" 2>/dev/null || cd /root 2>/dev/null || true; eval "$2"; __spx_ec=$?; printf "\\n__SPX_CWD__:%s\\n" "$PWD"; exit "$__spx_ec"';
+
+  const startedAt = Date.now();
+  const execRes = await execProxmoxGuestAgent(
+    realNode,
+    server.vmid,
+    ["/bin/sh", "-c", wrapperScript, "spx-sh", safeCwd, cleanCmd],
+    undefined,
+    20_000,
+  );
+  const durationMs = Math.max(0, Date.now() - startedAt);
+
+  if (execRes.timedOut) {
+    return {
+      ok: false,
+      agentOnline: true,
+      timedOut: true,
+      cwd: safeCwd,
+      durationMs,
+      error:
+        execRes.error ||
+        "Command timed out waiting for exit (interactive/streaming commands like 'top' or 'tail -f' need non-interactive flags such as 'top -bn1' or 'tail -n 50').",
+    };
+  }
+
+  if (execRes.exitcode === undefined) {
+    return {
+      ok: false,
+      agentOnline: true,
+      cwd: safeCwd,
+      durationMs,
+      error: execRes.error || "Unable to execute command on server.",
+    };
+  }
+
+  let stdout = execRes.stdout ?? "";
+  let nextCwd = safeCwd;
+  const sentinelIdx = stdout.lastIndexOf(CWD_SENTINEL);
+  if (sentinelIdx >= 0) {
+    const after = stdout.slice(sentinelIdx + CWD_SENTINEL.length);
+    const firstNewline = after.indexOf("\n");
+    const extracted = (firstNewline >= 0 ? after.slice(0, firstNewline) : after).trim();
+    if (extracted.startsWith("/") && extracted.length <= 256 && !/[\0\r\n]/.test(extracted)) {
+      nextCwd = extracted;
+    }
+    const before = stdout.slice(0, sentinelIdx);
+    stdout = before.endsWith("\n") ? before.slice(0, -1) : before;
+  }
+
   return {
-    ok: execRes.ok,
+    ok: true,
     agentOnline: true,
-    ...(execRes.exitcode !== undefined ? { exitcode: execRes.exitcode } : {}),
-    ...(execRes.stdout !== undefined ? { stdout: execRes.stdout } : {}),
-    ...(execRes.stderr !== undefined ? { stderr: execRes.stderr } : {}),
-    ...(execRes.error ? { error: execRes.error } : {}),
+    exitcode: execRes.exitcode,
+    stdout: capTerminalOutput(stdout),
+    stderr: capTerminalOutput(execRes.stderr ?? ""),
+    cwd: nextCwd,
+    durationMs,
   };
 }

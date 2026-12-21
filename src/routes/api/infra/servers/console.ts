@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             "@/lib/server/db-auth.server"
           );
           const ip = extractClientIp(request);
-          const rate = checkDbRateLimit(`infra-console:${ip}`, 20, 60_000);
+          const rate = checkDbRateLimit(`infra-console:${ip}`, 60, 60_000);
           if (!rate.allowed) {
             return Response.json(
               { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
@@ -28,16 +28,27 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           }
 
           const isAdmin = isAdminKey || claims?.role === "admin";
-          const body = (await request.json()) as { serverId?: string; command?: string };
+          const body = (await request.json()) as {
+            serverId?: string;
+            command?: string;
+            cwd?: string;
+          };
           const serverId = String(body.serverId || "").trim();
-          if (typeof body.command === "string" && body.command.trim().length > 0) {
+          if (typeof body.command === "string") {
             const { runServerGuestCommand } = await import("@/lib/server/proxmox.server");
-            const execResult = await runServerGuestCommand(serverId, body.command, {
-              email: claims?.email,
-              isAdmin,
-            });
+            const execResult = await runServerGuestCommand(
+              serverId,
+              body.command,
+              {
+                email: claims?.email,
+                isAdmin,
+              },
+              typeof body.cwd === "string" ? { cwd: body.cwd } : undefined,
+            );
+            const httpStatus =
+              execResult.ok || execResult.timedOut ? 200 : execResult.statusCode || 400;
             return Response.json(execResult, {
-              status: execResult.ok ? 200 : execResult.statusCode || 400,
+              status: httpStatus,
               headers: { "Cache-Control": "no-store" },
             });
           }

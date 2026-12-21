@@ -3,10 +3,11 @@ import https from "node:https";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearInfraServerStoreForTests,
+  createServerConsoleSession,
   executeServerAction,
   getProxmoxVmRrdMetrics,
   provisionServerFromPaidOrder,
-  saveVerifiedProxmoxCredentials,
+  runServerGuestCommand,
   clearSavedProxmoxCredentialsForTests,
 } from "@/lib/server/proxmox.server";
 
@@ -297,5 +298,210 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
     expect(okRes.current?.telemetryLive).toBe(true);
     expect(okRes.current?.netInTotalGb).toBe(5);
     expect(okRes.current?.netOutTotalGb).toBe(9);
+  });
+
+  describe("Live Interactive Browser Terminal", () => {
+    function makeServer(orderId: string, ownerEmail = "owner@example.com") {
+      return provisionServerFromPaidOrder({
+        orderId,
+        ownerEmail,
+        planId: "xeon-vps-1",
+        planName: "Xeon VPS-1",
+        category: "vps",
+        hostname: "term-box.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        cpuCores: 2,
+        ramTotalGb: 4,
+        diskTotalGb: 50,
+        bandwidthQuotaTb: 1,
+        monthlyPriceInr: 799,
+      });
+    }
+
+    it("performs live Guest Agent handshake using real node 'spa' and returns MOTD details", async () => {
+      const server = makeServer("ord-term-live-1");
+      const calls = mockProxmoxHttps((call) => {
+        if (call.method === "GET" && call.url.endsWith("/status/current")) {
+          return { status: 200, data: { status: "running", uptime: 7200 } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 200, data: { result: {} } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+          return { status: 200, data: { pid: 91 } };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=91")) {
+          return {
+            status: 200,
+            data: {
+              exited: 1,
+              exitcode: 0,
+              "out-data": [
+                "HOST=term-box",
+                "USER=root",
+                "CWD=/root",
+                "KERNEL=Linux 6.8.0-49-generic",
+                "UPTIME=up 2 hours",
+                "OS=Ubuntu 24.04.1 LTS",
+                "LOAD=0.14 0.10 0.08",
+              ].join("\n"),
+              "err-data": "",
+            },
+          };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const forbidden = await createServerConsoleSession(server.id, {
+        email: "intruder@example.com",
+        isAdmin: false,
+      });
+      expect(forbidden.ok).toBe(false);
+      expect(forbidden.statusCode).toBe(403);
+
+      const res = await createServerConsoleSession(server.id, {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.mode).toBe("live");
+      expect(res.agentOnline).toBe(true);
+      expect(res.hostname).toBe("term-box");
+      expect(res.user).toBe("root");
+      expect(res.cwd).toBe("/root");
+      expect(res.kernel).toBe("Linux 6.8.0-49-generic");
+      expect(res.uptime).toBe("up 2 hours");
+      expect(res.osPretty).toBe("Ubuntu 24.04.1 LTS");
+      expect(res.loadAvg).toBe("0.14 0.10 0.08");
+      expect(calls.every((c) => c.url.includes("/nodes/spa/qemu/"))).toBe(true);
+      expect(calls.some((c) => c.url.includes("/sg-sin/"))).toBe(false);
+    });
+
+    it("returns offline mode when VM is stopped and ssh-only when Guest Agent is unreachable", async () => {
+      const server = makeServer("ord-term-offline-1");
+
+      mockProxmoxHttps((call) => {
+        if (call.method === "GET" && call.url.endsWith("/status/current")) {
+          return { status: 200, data: { status: "stopped" } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 500, message: "VM is not running" };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const offlineRes = await createServerConsoleSession(server.id, {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(offlineRes.ok).toBe(true);
+      expect(offlineRes.mode).toBe("offline");
+      expect(offlineRes.agentOnline).toBe(false);
+
+      vi.restoreAllMocks();
+      mockProxmoxHttps((call) => {
+        if (call.method === "GET" && call.url.endsWith("/status/current")) {
+          return { status: 200, data: { status: "running" } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 500, message: "QEMU guest agent is not running" };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const sshOnlyRes = await createServerConsoleSession(server.id, {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(sshOnlyRes.ok).toBe(true);
+      expect(sshOnlyRes.mode).toBe("ssh-only");
+      expect(sshOnlyRes.agentOnline).toBe(false);
+      expect(sshOnlyRes.sshCommand).toContain("ssh root@");
+    });
+
+    it("tracks persistent cwd, strips sentinel, preserves non-zero exit codes, and validates inputs/RBAC", async () => {
+      const server = makeServer("ord-term-cmd-1");
+      let execSeq = 100;
+
+      const calls = mockProxmoxHttps((call) => {
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 200, data: { result: {} } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+          execSeq += 1;
+          return { status: 200, data: { pid: execSeq } };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=101")) {
+          return {
+            status: 200,
+            data: {
+              exited: 1,
+              exitcode: 0,
+              "out-data": "syslog\nauth.log\n__SPX_CWD__:/var/log\n",
+              "err-data": "",
+            },
+          };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=102")) {
+          return {
+            status: 200,
+            data: {
+              exited: 1,
+              exitcode: 2,
+              "out-data": "\n__SPX_CWD__:/var/log\n",
+              "err-data": "ls: cannot access '/missing': No such file or directory\n",
+            },
+          };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const emptyRes = await runServerGuestCommand(server.id, "   ", {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(emptyRes.ok).toBe(false);
+      expect(emptyRes.statusCode).toBe(400);
+
+      const tooLongRes = await runServerGuestCommand(server.id, "a".repeat(1001), {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(tooLongRes.ok).toBe(false);
+      expect(tooLongRes.statusCode).toBe(400);
+
+      const forbiddenRes = await runServerGuestCommand(server.id, "ls", {
+        email: "other@example.com",
+        isAdmin: false,
+      });
+      expect(forbiddenRes.ok).toBe(false);
+      expect(forbiddenRes.statusCode).toBe(403);
+
+      const cdRes = await runServerGuestCommand(
+        server.id,
+        "cd /var/log && ls",
+        { email: "owner@example.com", isAdmin: false },
+        { cwd: "/root" },
+      );
+      expect(cdRes.ok).toBe(true);
+      expect(cdRes.agentOnline).toBe(true);
+      expect(cdRes.exitcode).toBe(0);
+      expect(cdRes.cwd).toBe("/var/log");
+      expect(cdRes.stdout).toBe("syslog\nauth.log");
+      expect(cdRes.stdout).not.toContain("__SPX_CWD__:");
+
+      const failCmdRes = await runServerGuestCommand(
+        server.id,
+        "ls /missing",
+        { email: "owner@example.com", isAdmin: false },
+        { cwd: cdRes.cwd },
+      );
+      expect(failCmdRes.ok).toBe(true);
+      expect(failCmdRes.exitcode).toBe(2);
+      expect(failCmdRes.cwd).toBe("/var/log");
+      expect(failCmdRes.stderr).toContain("No such file or directory");
+      expect(calls.every((c) => c.url.includes("/nodes/spa/qemu/"))).toBe(true);
+    });
   });
 });
