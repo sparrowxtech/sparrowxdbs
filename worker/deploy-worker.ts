@@ -145,6 +145,15 @@ async function ensureAppsNetwork(): Promise<void> {
       }).catch(() => {});
     },
   );
+  // Ensure worker and edge proxy are always attached to APPS_NETWORK so healthcheck probes and routing never fail
+  const infraContainers = Array.from(
+    new Set(["sparrowx-deploy-worker", "sparrowx-nginx", os.hostname()]),
+  ).filter(Boolean);
+  for (const name of infraContainers) {
+    await execFileAsync("docker", ["network", "connect", APPS_NETWORK, name], {
+      timeout: 5000,
+    }).catch(() => {});
+  }
 }
 
 async function waitForContainerHealth(
@@ -165,13 +174,31 @@ async function waitForContainerHealth(
     attempt += 1;
     const elapsedSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
     try {
-      const { stdout: state } = await execFileAsync(
+      const { stdout: stateOut } = await execFileAsync(
         "docker",
-        ["inspect", "-f", "{{.State.Running}}", containerName],
+        [
+          "inspect",
+          "-f",
+          "{{.State.Status}}|{{.RestartCount}}|{{.State.ExitCode}}",
+          containerName,
+        ],
         { timeout: 4000 },
       );
-      if (state.trim() !== "true") {
-        await onProgress?.(attempt, elapsedSec, "container stopped unexpectedly");
+      const [statusRaw = "", restartRaw = "0", exitRaw = "0"] = stateOut.trim().split("|");
+      const status = statusRaw.trim().toLowerCase();
+      const restartCount = Number.parseInt(restartRaw.trim(), 10) || 0;
+      const exitCode = Number.parseInt(exitRaw.trim(), 10) || 0;
+      if (
+        status === "exited" ||
+        status === "dead" ||
+        status === "restarting" ||
+        restartCount >= 2
+      ) {
+        await onProgress?.(
+          attempt,
+          elapsedSec,
+          `container crashed (status=${status || "unknown"}, exit=${exitCode}, restarts=${restartCount})`,
+        );
         return { healthy: false, detectedPort: port, containerStopped: true };
       }
 
@@ -220,15 +247,25 @@ async function waitForContainerHealth(
       const probeHosts: Array<{ host: string; urlHost: string }> = [];
       if (ipv4) probeHosts.push({ host: ipv4, urlHost: ipv4 });
       if (ipv6) probeHosts.push({ host: ipv6, urlHost: `[${ipv6}]` });
+      probeHosts.push({ host: containerName, urlHost: containerName });
 
       if (probeHosts.length > 0) {
         let lastStatus: number | null = null;
+        let lastErrCode: string | null = null;
         for (const candidatePort of candidatePorts) {
           for (const target of probeHosts) {
-            const res = await fetch(`http://${target.urlHost}:${candidatePort}${safePath}`, {
-              method: "GET",
-              signal: AbortSignal.timeout(candidatePort === port ? 2500 : 800),
-            }).catch(() => null);
+            let res: Response | null = null;
+            try {
+              res = await fetch(`http://${target.urlHost}:${candidatePort}${safePath}`, {
+                method: "GET",
+                signal: AbortSignal.timeout(candidatePort === port ? 2500 : 800),
+              });
+            } catch (fetchErr) {
+              if (candidatePort === port && !lastErrCode) {
+                const errObj = fetchErr as { cause?: { code?: string }; name?: string; message?: string };
+                lastErrCode = errObj?.cause?.code || errObj?.name || errObj?.message || null;
+              }
+            }
             if (res && res.status < 500) {
               await onProgress?.(
                 attempt,
@@ -250,7 +287,9 @@ async function waitForContainerHealth(
               ? `listening on loopback only (127.0.0.1:${loopbackOnlyPorts[0]}) — bind to 0.0.0.0`
               : lastStatus !== null
                 ? `HTTP ${lastStatus}, retrying`
-                : "app still starting";
+                : lastErrCode
+                  ? `app still starting (${lastErrCode})`
+                  : "app still starting";
           await onProgress?.(attempt, elapsedSec, detail);
         }
       } else if (attempt === 1 || attempt % 3 === 0) {
@@ -328,6 +367,10 @@ async function startBlueGreenContainer(params: {
         "no-new-privileges:true",
         "--cap-drop=ALL",
         "--cap-add=NET_BIND_SERVICE",
+        "--cap-add=CHOWN",
+        "--cap-add=SETUID",
+        "--cap-add=SETGID",
+        "--cap-add=DAC_OVERRIDE",
         "--label",
         `sparrowx.project=${project.id}`,
         "--label",
