@@ -144,8 +144,15 @@ export async function upsertProjectProxyRoute(config: ProxyRouteConfig): Promise
 
     await writeAndReload();
 
-    // Non-blocking Auto-SSL issuance for ALL project domains (including <slug>.deploy.<hostDomain>)
-    void triggerAutoSslIfAvailable(safeDomains, safeSlug, writeAndReload, config.onLog);
+    // Await Auto-SSL issuance (bounded to 25s) so the live HTTPS cert is ready before marking the deploy Live
+    try {
+      await Promise.race([
+        triggerAutoSslIfAvailable(safeDomains, safeSlug, writeAndReload, config.onLog),
+        new Promise<void>((resolve) => setTimeout(resolve, 25_000)),
+      ]);
+    } catch {
+      // Non-fatal: fallback TLS remains active if Auto-SSL fails
+    }
 
     return {
       provider: "nginx",
@@ -286,6 +293,12 @@ export async function triggerAutoSslIfAvailable(
     `Auto-SSL: requesting Let's Encrypt TLS certificate for ${domains.join(", ")}...`,
   );
 
+  try {
+    fs.mkdirSync("/var/www/certbot/.well-known/acme-challenge", { recursive: true });
+  } catch {
+    // ignore if webroot is managed externally
+  }
+
   const certName = `spx-app-${safeSlug}`;
   const args = [
     "certonly",
@@ -322,10 +335,20 @@ export async function triggerAutoSslIfAvailable(
       );
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message.split(/\r?\n/)[0] : "challenge failed";
+    const execErr = err as { stderr?: string; stdout?: string; message?: string };
+    const stderrLines = String(execErr?.stderr || execErr?.stdout || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const detail =
+      stderrLines.length > 0
+        ? stderrLines.slice(-2).join(" | ")
+        : err instanceof Error
+          ? err.message.split(/\r?\n/)[0]
+          : "challenge failed";
     await onLog?.(
       "warn",
-      `Auto-SSL pending (${msg}) — ensure DNS points to this server (Grey Cloud / DNS-only). Edge TLS fallback stays active.`,
+      `Auto-SSL pending (${detail}) — ensure DNS points to this server (Grey Cloud / DNS-only). Edge TLS fallback stays active.`,
     );
   }
 }
