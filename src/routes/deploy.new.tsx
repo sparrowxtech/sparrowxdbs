@@ -10,8 +10,10 @@ import {
   KeyRound,
   Plus,
   Rocket,
+  RotateCcw,
   Search,
   Server,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -90,12 +92,27 @@ function slugifyName(input: string): string {
   );
 }
 
+interface DetectedRepoPreset {
+  framework: DeployFrameworkId;
+  label: string;
+  packageManager: string;
+  buildMethod: "railpack" | "dockerfile";
+  buildCommand: string;
+  startCommand: string;
+  outputDir: string;
+  port: number;
+  defaultBranch: string;
+  rootDir: string;
+  hasDockerfile?: boolean;
+}
+
 function NewDeployProjectPage() {
   const { user, checking } = useDeploySession(true);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Step 1: Source
   const [githubConnected, setGithubConnected] = useState(false);
+  const [githubError, setGithubError] = useState("");
   const [githubRepos, setGithubRepos] = useState<GithubRepoItem[]>([]);
   const [repoSearch, setRepoSearch] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
@@ -107,12 +124,16 @@ function NewDeployProjectPage() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
-  const [framework, setFramework] = useState<DeployFrameworkId>("nextjs");
+  const [framework, setFramework] = useState<DeployFrameworkId>("node");
   const [buildMethod, setBuildMethod] = useState<"railpack" | "dockerfile">("railpack");
-  const [buildCommand, setBuildCommand] = useState("npm run build");
-  const [startCommand, setStartCommand] = useState("npm run start");
-  const [outputDir, setOutputDir] = useState(".next");
+  const [buildCommand, setBuildCommand] = useState("");
+  const [startCommand, setStartCommand] = useState("");
+  const [outputDir, setOutputDir] = useState("");
   const [port, setPort] = useState(3000);
+  const [detectedPreset, setDetectedPreset] = useState<DetectedRepoPreset | null>(null);
+  const [detectRequiresAuth, setDetectRequiresAuth] = useState(false);
+  const [showManualOverrides, setShowManualOverrides] = useState(false);
+  const [customOverridesEdited, setCustomOverridesEdited] = useState(false);
   const [region, setRegion] = useState<"Mumbai IN-1" | "Chennai IN-2" | "Singapore SG-1">(
     "Mumbai IN-1",
   );
@@ -188,6 +209,7 @@ function NewDeployProjectPage() {
       .then((d) => {
         if (d?.ok) {
           setGithubConnected(Boolean(d.connected));
+          setGithubError(typeof d.error === "string" ? d.error : "");
           if (Array.isArray(d.repos)) setGithubRepos(d.repos);
         }
       })
@@ -216,31 +238,57 @@ function NewDeployProjectPage() {
     const match = urlValue.match(/github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+?)(?:\.git|\/|$)/i);
     if (!match || !match[1]) return;
     setDetecting(true);
+    setDetectRequiresAuth(false);
     try {
       const res = await fetch(`/api/deploy/github/repos?detect=${encodeURIComponent(match[1])}`, {
         credentials: "include",
       });
       const data = await res.json();
+      if (data?.requiresAuth) {
+        setDetectRequiresAuth(true);
+        setDetectedPreset(null);
+        return;
+      }
       if (data?.ok && data.detected) {
-        setFramework(data.detected.framework);
-        setBuildMethod(data.detected.buildMethod);
-        setBuildCommand(data.detected.buildCommand);
-        setStartCommand(data.detected.startCommand);
-        setOutputDir(data.detected.outputDir);
-        setPort(data.detected.port);
+        const d = data.detected as DetectedRepoPreset;
+        setDetectedPreset(d);
+        setFramework(d.framework);
+        setBuildMethod(d.buildMethod);
+        setPort(d.port || 3000);
+        setOutputDir(d.outputDir || "");
+        if (d.defaultBranch) setBranch(d.defaultBranch);
+        if (d.rootDir) setRootDir(d.rootDir);
+        if (!customOverridesEdited) {
+          setBuildCommand("");
+          setStartCommand("");
+        }
       }
     } catch {
-      // keep manual defaults
+      // worker will still auto-detect from the cloned repo
     } finally {
       setDetecting(false);
     }
   };
+
+  useEffect(() => {
+    if (!user) return;
+    const match = repoUrl.match(/github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+?)(?:\.git|\/|$)/i);
+    if (!match || !match[1]) return;
+    const timer = setTimeout(() => {
+      void detectRepoFramework(repoUrl);
+    }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, repoUrl]);
 
   const selectGithubRepo = (repo: GithubRepoItem) => {
     setRepoUrl(repo.htmlUrl);
     setBranch(repo.defaultBranch || "main");
     setName(repo.name);
     setSlug(slugifyName(repo.name));
+    setCustomOverridesEdited(false);
+    setBuildCommand("");
+    setStartCommand("");
     void detectRepoFramework(repo.htmlUrl);
     setStep(2);
   };
@@ -311,9 +359,9 @@ function NewDeployProjectPage() {
           rootDir: rootDir.trim() || "./",
           framework,
           buildMethod,
-          buildCommand,
-          startCommand,
-          outputDir,
+          buildCommand: customOverridesEdited ? buildCommand.trim() : "",
+          startCommand: customOverridesEdited ? startCommand.trim() : "",
+          outputDir: customOverridesEdited ? outputDir.trim() : detectedPreset?.outputDir || "",
           port,
           region,
           tier,
@@ -406,16 +454,30 @@ function NewDeployProjectPage() {
                     Pick a connected GitHub repo or paste any public HTTPS Git URL.
                   </p>
                 </div>
-                {!githubConnected && (
+                <a
+                  href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
+                  className={`h-8 rounded-lg inline-flex items-center gap-1.5 px-3 text-xs border transition-colors ${
+                    githubError
+                      ? "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                      : "spx-ghost-btn"
+                  }`}
+                >
+                  <GitBranch className="size-3.5" />
+                  <span>{githubConnected ? "Reconnect GitHub" : "Connect GitHub"}</span>
+                </a>
+              </div>
+
+              {githubError && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+                  <span>{githubError}</span>
                   <a
                     href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
-                    className="h-8 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs"
+                    className="h-7 rounded-md border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 px-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-100"
                   >
-                    <GitBranch className="size-3.5" />
-                    <span>Connect GitHub</span>
+                    <span>Reconnect GitHub</span>
                   </a>
-                )}
-              </div>
+                </div>
+              )}
 
               {githubConnected && githubRepos.length > 0 && (
                 <div className="space-y-2.5">
@@ -504,6 +566,21 @@ function NewDeployProjectPage() {
                 </div>
               </div>
 
+              {detectRequiresAuth && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+                  <span>
+                    Private repository or restricted access detected — connect or reconnect GitHub
+                    so SparrowX can auto-detect and deploy it.
+                  </span>
+                  <a
+                    href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
+                    className="h-7 rounded-md border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 px-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-100"
+                  >
+                    <span>{githubConnected ? "Reconnect GitHub" : "Connect GitHub"}</span>
+                  </a>
+                </div>
+              )}
+
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
@@ -542,20 +619,110 @@ function NewDeployProjectPage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="space-y-0.5">
-                <div className="font-semibold text-emerald-300">
-                  Smart Auto-Detect &amp; Auto-Fix Active
-                </div>
-                <p className="text-[11px] text-zinc-300">
-                  SparrowX automatically detects your framework, package manager (npm/bun/pnpm/yarn),
-                  output folder, and port — and auto-fixes common lint, TypeScript, memory, and build
-                  issues. Leave build &amp; start commands blank and click Deploy.
-                </p>
+            {detectRequiresAuth && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+                <span>
+                  Couldn&apos;t read this repository automatically. If it is private, connect or
+                  reconnect GitHub with repository read access.
+                </span>
+                <a
+                  href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
+                  className="h-7 rounded-md bg-amber-400 hover:bg-amber-300 text-[#05060A] px-2.5 inline-flex items-center gap-1 text-[11px] font-semibold"
+                >
+                  <span>{githubConnected ? "Reconnect GitHub" : "Connect GitHub"}</span>
+                </a>
               </div>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] spx-mono text-emerald-200 shrink-0">
-                WAF + Auto-SSL Included
-              </span>
+            )}
+
+            {/* Vercel-Style Auto-Detected Preset Card */}
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-8 rounded-lg border border-white/10 bg-[#090B11] grid place-items-center shrink-0">
+                    <FrameworkIcon framework={framework} className="size-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-emerald-300 flex items-center gap-2">
+                      <span>
+                        {detectedPreset
+                          ? `Auto-Detected: ${detectedPreset.label}`
+                          : detecting
+                            ? "Inspecting Git Repository..."
+                            : "Zero-Config Auto-Detect Active"}
+                      </span>
+                      {detectedPreset?.hasDockerfile && (
+                        <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] spx-mono text-sky-200">
+                          Dockerfile found
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-300">
+                      {detectedPreset
+                        ? "Framework, package manager, branch, and build commands were selected directly from your repo — just like Vercel."
+                        : "SparrowX inspects your repo files on clone to automatically pick the framework, package manager, port, and self-healing build recipe."}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualOverrides((v) => !v)}
+                    className="h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1.5 px-2.5 text-[11px] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="size-3" />
+                    <span>{showManualOverrides ? "Hide Build Settings" : "Customize Build Settings"}</span>
+                  </button>
+                  {customOverridesEdited && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomOverridesEdited(false);
+                        setBuildCommand("");
+                        setStartCommand("");
+                        if (detectedPreset) {
+                          setFramework(detectedPreset.framework);
+                          setBuildMethod(detectedPreset.buildMethod);
+                          setPort(detectedPreset.port);
+                          setOutputDir(detectedPreset.outputDir);
+                          setBranch(detectedPreset.defaultBranch);
+                          setRootDir(detectedPreset.rootDir);
+                        }
+                      }}
+                      className="h-7 rounded-md border border-white/10 hover:bg-white/5 inline-flex items-center gap-1 px-2 text-[11px] text-zinc-300 cursor-pointer"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>Reset to Auto</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] spx-mono">
+                <div className="rounded-lg border border-white/[0.06] bg-[#06080E]/80 px-2.5 py-1.5">
+                  <div className="text-[9px] uppercase tracking-wider text-zinc-500">Package Mgr</div>
+                  <div className="text-zinc-200 truncate">{detectedPreset?.packageManager || "auto"}</div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-[#06080E]/80 px-2.5 py-1.5">
+                  <div className="text-[9px] uppercase tracking-wider text-zinc-500">Branch</div>
+                  <div className="text-zinc-200 truncate">{branch || "auto"}</div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-[#06080E]/80 px-2.5 py-1.5">
+                  <div className="text-[9px] uppercase tracking-wider text-zinc-500">Root Dir</div>
+                  <div className="text-zinc-200 truncate">{rootDir || "./"}</div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-[#06080E]/80 px-2.5 py-1.5">
+                  <div className="text-[9px] uppercase tracking-wider text-zinc-500">Build Cmd</div>
+                  <div className="text-zinc-200 truncate">
+                    {customOverridesEdited && buildCommand
+                      ? buildCommand
+                      : detectedPreset?.buildCommand || "auto"}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-[#06080E]/80 px-2.5 py-1.5">
+                  <div className="text-[9px] uppercase tracking-wider text-zinc-500">Port</div>
+                  <div className="text-zinc-200 tabular-nums">{port}</div>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -597,91 +764,7 @@ function NewDeployProjectPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">Build Engine</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["railpack", "dockerfile"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setBuildMethod(m)}
-                      className={`h-10 rounded-lg border text-xs font-medium capitalize cursor-pointer ${
-                        buildMethod === m
-                          ? "border-white/25 bg-white/[0.1] text-white"
-                          : "border-white/[0.07] bg-[#06080E] text-zinc-400"
-                      }`}
-                    >
-                      {m === "railpack" ? "Railpack" : "Dockerfile"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">Framework</label>
-                <div className="flex items-center gap-2 h-10 rounded-lg spx-obsidian-input px-2.5">
-                  <FrameworkIcon framework={framework} className="size-4 shrink-0" />
-                  <select
-                    value={framework}
-                    onChange={(e) => setFramework(e.target.value as DeployFrameworkId)}
-                    className="flex-1 bg-transparent text-xs text-white focus:outline-none"
-                  >
-                    <option value="nextjs" className="bg-[#090B11]">
-                      Next.js
-                    </option>
-                    <option value="tanstack" className="bg-[#090B11]">
-                      TanStack Start
-                    </option>
-                    <option value="vite" className="bg-[#090B11]">
-                      Vite / React
-                    </option>
-                    <option value="node" className="bg-[#090B11]">
-                      Node.js / Express
-                    </option>
-                    <option value="python" className="bg-[#090B11]">
-                      Python / FastAPI
-                    </option>
-                    <option value="static" className="bg-[#090B11]">
-                      Static HTML
-                    </option>
-                    <option value="docker" className="bg-[#090B11]">
-                      Dockerfile
-                    </option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">Exposed Port</label>
-                <input
-                  type="number"
-                  value={port}
-                  onChange={(e) => setPort(Number(e.target.value) || 3000)}
-                  className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">Build Command</label>
-                <input
-                  type="text"
-                  value={buildCommand}
-                  onChange={(e) => setBuildCommand(e.target.value)}
-                  className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">Start Command</label>
-                <input
-                  type="text"
-                  value={startCommand}
-                  onChange={(e) => setStartCommand(e.target.value)}
-                  className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-1">
                 <label className="text-xs font-medium text-zinc-300 block">Edge Region</label>
                 <select
                   value={region}
@@ -700,6 +783,126 @@ function NewDeployProjectPage() {
                 </select>
               </div>
             </div>
+
+            {showManualOverrides && (
+              <div className="rounded-xl border border-white/[0.08] bg-[#06080E]/80 p-4 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-300 block">Build Engine</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["railpack", "dockerfile"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => {
+                            setBuildMethod(m);
+                            setCustomOverridesEdited(true);
+                          }}
+                          className={`h-10 rounded-lg border text-xs font-medium capitalize cursor-pointer ${
+                            buildMethod === m
+                              ? "border-white/25 bg-white/[0.1] text-white"
+                              : "border-white/[0.07] bg-[#06080E] text-zinc-400"
+                          }`}
+                        >
+                          {m === "railpack" ? "Railpack" : "Dockerfile"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-300 block">Framework</label>
+                    <div className="flex items-center gap-2 h-10 rounded-lg spx-obsidian-input px-2.5">
+                      <FrameworkIcon framework={framework} className="size-4 shrink-0" />
+                      <select
+                        value={framework}
+                        onChange={(e) => {
+                          setFramework(e.target.value as DeployFrameworkId);
+                          setCustomOverridesEdited(true);
+                        }}
+                        className="flex-1 bg-transparent text-xs text-white focus:outline-none"
+                      >
+                        <option value="nextjs" className="bg-[#090B11]">
+                          Next.js
+                        </option>
+                        <option value="tanstack" className="bg-[#090B11]">
+                          TanStack Start
+                        </option>
+                        <option value="vite" className="bg-[#090B11]">
+                          Vite / React
+                        </option>
+                        <option value="node" className="bg-[#090B11]">
+                          Node.js / Express / Go
+                        </option>
+                        <option value="python" className="bg-[#090B11]">
+                          Python / FastAPI
+                        </option>
+                        <option value="static" className="bg-[#090B11]">
+                          Static HTML
+                        </option>
+                        <option value="docker" className="bg-[#090B11]">
+                          Dockerfile
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-300 block">Exposed Port</label>
+                    <input
+                      type="number"
+                      value={port}
+                      onChange={(e) => {
+                        setPort(Number(e.target.value) || 3000);
+                        setCustomOverridesEdited(true);
+                      }}
+                      className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-300 block">
+                      Build Command Override
+                    </label>
+                    <input
+                      type="text"
+                      value={buildCommand}
+                      onChange={(e) => {
+                        setBuildCommand(e.target.value);
+                        setCustomOverridesEdited(true);
+                      }}
+                      placeholder={
+                        detectedPreset?.buildCommand
+                          ? `Auto-detected (${detectedPreset.buildCommand})`
+                          : "Auto-detected on build"
+                      }
+                      className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-300 block">
+                      Start Command Override
+                    </label>
+                    <input
+                      type="text"
+                      value={startCommand}
+                      onChange={(e) => {
+                        setStartCommand(e.target.value);
+                        setCustomOverridesEdited(true);
+                      }}
+                      placeholder={
+                        detectedPreset?.startCommand
+                          ? `Auto-detected (${detectedPreset.startCommand})`
+                          : "Auto-detected on build"
+                      }
+                      className="w-full h-10 rounded-lg spx-obsidian-input px-3 text-xs spx-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Flat INR Compute & Network Tiers */}
             <div className="space-y-2.5">

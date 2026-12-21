@@ -484,7 +484,7 @@ export async function listFreeHostingNodes(): Promise<FreeHostingNode[]> {
         {
           pteroNodeId: envNode,
           pteroLocationId: envLoc,
-          name: "India — Free Sandbox",
+          name: "India — Free Game Node",
           fqdn: "",
           publicAlias: "",
           enabled: true,
@@ -674,18 +674,20 @@ export async function getClientFreeTierProfile(clientId: string): Promise<{
   discordOauthUsername: string | null;
   isBanned: boolean;
   banReason: string | null;
+  bannedAt: string | null;
 }> {
   const pool = await ensureFreeHostingSchema();
   if (!pool) {
-    return { discordOauthId: null, discordOauthUsername: null, isBanned: false, banReason: null };
+    return { discordOauthId: null, discordOauthUsername: null, isBanned: false, banReason: null, bannedAt: null };
   }
   const res = await pool.query<{
     discord_oauth_id: string | null;
     discord_oauth_username: string | null;
     is_banned: boolean;
     ban_reason: string | null;
+    banned_at: string | null;
   }>(
-    `SELECT discord_oauth_id, discord_oauth_username, is_banned, ban_reason
+    `SELECT discord_oauth_id, discord_oauth_username, is_banned, ban_reason, banned_at
        FROM public.clients WHERE id = $1 LIMIT 1`,
     [clientId],
   );
@@ -695,6 +697,7 @@ export async function getClientFreeTierProfile(clientId: string): Promise<{
     discordOauthUsername: r?.discord_oauth_username ?? null,
     isBanned: Boolean(r?.is_banned),
     banReason: r?.ban_reason ?? null,
+    bannedAt: r?.banned_at ? new Date(String(r.banned_at)).toISOString() : null,
   };
 }
 
@@ -771,6 +774,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
   let inDiscordGuild = false;
   let isBanned = false;
   let banReason: string | null = null;
+  let bannedAt: string | null = null;
 
   if (pool) {
     const countsRes = await pool.query<{ free_plan_id: string | null; cnt: string }>(
@@ -794,6 +798,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
         discordUsername = profile.discordOauthUsername;
         isBanned = profile.isBanned;
         banReason = profile.banReason;
+        bannedAt = profile.bannedAt;
         if (profile.discordOauthId) {
           if (config.discordGuildId) {
             const check = await checkDiscordGuildMembership(profile.discordOauthId, config.discordGuildId);
@@ -869,6 +874,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
           inDiscordGuild,
           isBanned,
           banReason,
+          bannedAt,
           requireVerifiedEmail: config.requireVerifiedEmail,
           requireDiscordOauth: config.requireDiscordOauth,
           requireDiscordGuild: config.requireDiscordGuild,
@@ -884,6 +890,9 @@ export async function provisionFreeServerForUser(params: {
   eggId: number;
   serverName: string;
   clientIp: string;
+  deviceFpHash?: string | null | undefined;
+  deviceCookieId?: string | null | undefined;
+  headers?: Headers | undefined;
 }): Promise<
   | { ok: true; server: FreeServerRecord; identifier: string }
   | { ok: false; code: string; status: number; error: string; discordInviteUrl?: string }
@@ -938,7 +947,7 @@ export async function provisionFreeServerForUser(params: {
       ok: false,
       code: "NO_FREE_NODES",
       status: 503,
-      error: "No free sandbox nodes are currently enabled in Master Admin. Please check back shortly.",
+      error: "No free game server nodes are currently enabled in Master Admin. Please check back shortly.",
     };
   }
 
@@ -996,6 +1005,28 @@ export async function provisionFreeServerForUser(params: {
         discordInviteUrl: config.discordInviteUrl,
       };
     }
+  }
+
+  // Advanced Multi-Layer IP, Subnet, Device Fingerprint, Cookie, Email Alias & Discord Age Anti-Alt Shield
+  const { runAntiAltCheckAndRecord } = await import("./anti-alt.server");
+  const antiAlt = await runAntiAltCheckAndRecord({
+    clientId: client.id,
+    email: params.claims.email,
+    discordOauthId: profile.discordOauthId,
+    clientIp: params.clientIp,
+    deviceFpHash: params.deviceFpHash ?? null,
+    deviceCookieId: params.deviceCookieId ?? null,
+    headers: params.headers ?? new Headers(),
+  });
+  if (!antiAlt.allowed) {
+    return {
+      ok: false,
+      code: antiAlt.code,
+      status: antiAlt.code === "IP_LIMIT_REACHED" || antiAlt.code === "SUBNET_FLOOD_BLOCKED" ? 429 : 403,
+      error: antiAlt.shouldAutoBan
+        ? `${antiAlt.reason} This account has been flagged and restricted.`
+        : antiAlt.reason,
+    };
   }
 
   // Atomic transaction with advisory lock so concurrent requests cannot race past 1-per-user or slot caps
@@ -1103,7 +1134,7 @@ export async function provisionFreeServerForUser(params: {
         ok: false,
         code: "SLOTS_FULL",
         status: 409,
-        error: "All free sandbox nodes are at full capacity. Join our Discord waitlist!",
+        error: "All free game server nodes are at full capacity. Join our Discord waitlist!",
         discordInviteUrl: config.discordInviteUrl,
       };
     }

@@ -108,7 +108,7 @@ export function AdminFreeHostingManager() {
 
   const [manualNodeId, setManualNodeId] = useState("");
   const [manualLocId, setManualLocId] = useState("1");
-  const [manualNodeName, setManualNodeName] = useState("India — Free Sandbox");
+  const [manualNodeName, setManualNodeName] = useState("India — Free Game Node");
   const [manualMaxSlots, setManualMaxSlots] = useState("60");
   const [manualAlias, setManualAlias] = useState("");
 
@@ -245,7 +245,7 @@ export function AdminFreeHostingManager() {
               Free Hosting &amp; Node Pool Manager
             </h2>
             <p className="text-xs text-zinc-400">
-              Add Pterodactyl sandbox nodes, edit Batch #1 caps, allowlist game eggs, and configure Discord gates live — zero `.env` edits needed.
+              Add Pterodactyl free game nodes, edit Batch #1 caps, allowlist game eggs, and configure Discord gates live — zero `.env` edits needed.
             </p>
           </div>
         </div>
@@ -456,7 +456,7 @@ export function AdminFreeHostingManager() {
               className="border-white/10 bg-[#090B11] text-xs"
             />
             <Input
-              placeholder="Label (India — Free Sandbox)"
+              placeholder="Label (India — Free Game Node)"
               value={manualNodeName}
               onChange={(e) => setManualNodeName(e.target.value)}
               className="border-white/10 bg-[#090B11] text-xs sm:col-span-2"

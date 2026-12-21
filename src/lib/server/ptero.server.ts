@@ -209,6 +209,25 @@ export async function deleteServer(serverId: number): Promise<void> {
   await app(`/servers/${serverId}`, { method: "DELETE" });
 }
 
+/**
+ * Kills any active container process (best-effort) and force-deletes the server,
+ * container, and volumes from Pterodactyl even if Wings is wedged or unresponsive.
+ */
+export async function forceDeleteServer(serverId: number, identifier?: string | null): Promise<void> {
+  if (identifier && env("PTERO_CLIENT_API_KEY")) {
+    await sendServerPowerSignal(identifier, "kill").catch(() => {});
+  }
+  try {
+    await app(`/servers/${serverId}/force`, { method: "DELETE" });
+  } catch (err) {
+    if (err instanceof PteroError && (err.status === 404 || err.status === 405)) {
+      await deleteServer(serverId);
+      return;
+    }
+    throw err;
+  }
+}
+
 export async function suspendServer(serverId: number): Promise<void> {
   await app(`/servers/${serverId}/suspend`, { method: "POST" });
 }

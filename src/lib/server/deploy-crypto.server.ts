@@ -6,19 +6,34 @@ const AUTH_TAG_LENGTH = 16;
 
 let ephemeralKey: Buffer | null = null;
 
+function resolveCandidateEncryptionKeys(): Buffer[] {
+  const rawCandidates = [
+    process.env.SPARROWX_ENCRYPTION_KEY?.trim(),
+    process.env.ENCRYPTION_KEY?.trim(),
+    process.env.SPARROWX_JWT_SECRET?.trim(),
+    process.env.SPARROWX_DEPLOY_ENCRYPTION_KEY?.trim(),
+    process.env.SESSION_SECRET?.trim(),
+  ].filter((v): v is string => Boolean(v));
+
+  if (rawCandidates.length === 0) {
+    if (!ephemeralKey) {
+      ephemeralKey = crypto.randomBytes(32);
+    }
+    return [ephemeralKey];
+  }
+
+  const seen = new Set<string>();
+  const keys: Buffer[] = [];
+  for (const raw of rawCandidates) {
+    if (seen.has(raw)) continue;
+    seen.add(raw);
+    keys.push(crypto.createHash("sha256").update(raw, "utf8").digest());
+  }
+  return keys;
+}
+
 function resolveEncryptionKey(): Buffer {
-  const raw =
-    process.env.SPARROWX_ENCRYPTION_KEY?.trim() ||
-    process.env.ENCRYPTION_KEY?.trim() ||
-    process.env.SPARROWX_JWT_SECRET?.trim() ||
-    process.env.SESSION_SECRET?.trim();
-  if (raw) {
-    return crypto.createHash("sha256").update(raw, "utf8").digest();
-  }
-  if (!ephemeralKey) {
-    ephemeralKey = crypto.randomBytes(32);
-  }
-  return ephemeralKey;
+  return resolveCandidateEncryptionKeys()[0]!;
 }
 
 /**
@@ -51,12 +66,20 @@ export function decryptSecret(encoded: string): string {
   if (iv.length !== IV_LENGTH || tag.length !== AUTH_TAG_LENGTH) {
     throw new Error("Corrupted secret envelope.");
   }
-  const key = resolveEncryptionKey();
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, {
-    authTagLength: AUTH_TAG_LENGTH,
-  });
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  const candidateKeys = resolveCandidateEncryptionKeys();
+  let lastError: unknown;
+  for (const key of candidateKeys) {
+    try {
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, {
+        authTagLength: AUTH_TAG_LENGTH,
+      });
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Failed to decrypt secret.");
 }
 
 /**

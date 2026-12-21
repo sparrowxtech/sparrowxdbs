@@ -169,6 +169,28 @@ html:not(.darkmode) .xterm {
   }
 }
 
+/* Official SparrowX brand logo mark inside Pterodactyl navbar (pure CSS, zero JS) */
+#logo a {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+#logo a > svg,
+#logo a > img {
+  display: none !important;
+}
+
+#logo a::before {
+  content: "";
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: url("/sparrowx/sparrowx-logo.png") center / contain no-repeat;
+  filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.22));
+}
+
 /* Accessibility: Increased Contrast & Windows Forced Colors */
 @media (prefers-contrast: more) {
   :root:not(.darkmode) {

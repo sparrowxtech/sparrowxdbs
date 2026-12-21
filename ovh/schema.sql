@@ -453,17 +453,52 @@ CREATE TABLE IF NOT EXISTS public.ptero_security_policy (
   enabled                   BOOLEAN NOT NULL DEFAULT TRUE,
   scan_interval_minutes     INTEGER NOT NULL DEFAULT 5,
   enforcement_mode          TEXT NOT NULL DEFAULT 'auto_suspend'
-    CHECK (enforcement_mode IN ('audit_only', 'auto_suspend', 'auto_ban')),
+    CHECK (enforcement_mode IN ('audit_only', 'auto_suspend', 'auto_ban', 'auto_purge')),
   cpu_abuse_threshold_pct   INTEGER NOT NULL DEFAULT 95,
   cpu_abuse_strikes         INTEGER NOT NULL DEFAULT 3,
   disk_abuse_threshold_pct  INTEGER NOT NULL DEFAULT 98,
   block_disallowed_eggs     BOOLEAN NOT NULL DEFAULT TRUE,
   detect_miner_signatures   BOOLEAN NOT NULL DEFAULT TRUE,
+  detect_ghost_runners      BOOLEAN NOT NULL DEFAULT TRUE,
+  auto_purge_ghost_runners  BOOLEAN NOT NULL DEFAULT TRUE,
   block_multi_account_ip    BOOLEAN NOT NULL DEFAULT TRUE,
   max_free_per_ip           INTEGER NOT NULL DEFAULT 1,
   whitelisted_server_ids    JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.ptero_security_policy DROP CONSTRAINT IF EXISTS ptero_security_policy_enforcement_mode_check;
+ALTER TABLE public.ptero_security_policy ADD CONSTRAINT ptero_security_policy_enforcement_mode_check
+  CHECK (enforcement_mode IN ('audit_only', 'auto_suspend', 'auto_ban', 'auto_purge'));
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS detect_ghost_runners BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS auto_purge_ghost_runners BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS anti_alt_auto_ban BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_disposable_emails BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_device_fingerprint_alts BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS min_discord_account_age_days INTEGER NOT NULL DEFAULT 14;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS max_free_per_subnet INTEGER NOT NULL DEFAULT 3;
+ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_vpn_proxy BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE TABLE IF NOT EXISTS public.client_security_fingerprints (
+  id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id                 UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  ip_address                TEXT,
+  ip_subnet                 TEXT,
+  device_fp_hash            TEXT,
+  device_cookie_id          TEXT,
+  canonical_email           TEXT,
+  discord_oauth_id          TEXT,
+  discord_account_age_days  INTEGER,
+  user_agent_hash           TEXT,
+  risk_score                INTEGER NOT NULL DEFAULT 0,
+  flags                     JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_client_fp_client ON public.client_security_fingerprints (client_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_client_fp_ip ON public.client_security_fingerprints (ip_address) WHERE ip_address IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_client_fp_subnet ON public.client_security_fingerprints (ip_subnet) WHERE ip_subnet IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_client_fp_device ON public.client_security_fingerprints (device_fp_hash) WHERE device_fp_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_client_fp_cookie ON public.client_security_fingerprints (device_cookie_id) WHERE device_cookie_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_client_fp_email ON public.client_security_fingerprints (canonical_email) WHERE canonical_email IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.ptero_security_audit_logs (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -531,10 +566,10 @@ DO $$ BEGIN
   END IF;
 END $$;
 GRANT USAGE ON SCHEMA public TO sparrowx_service;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs TO sparrowx_service;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs, public.client_security_fingerprints TO sparrowx_service;
 GRANT EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) TO sparrowx_service;
 GRANT EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) TO sparrowx_service;
-REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs FROM web_anon;
+REVOKE ALL ON public.clients, public.subscriptions, public.coin_transactions, public.promo_codes, public.promo_redemptions, public.free_hosting_config, public.free_hosting_nodes, public.free_hosting_plans, public.ptero_security_policy, public.ptero_security_audit_logs, public.client_security_fingerprints FROM web_anon;
 REVOKE EXECUTE ON FUNCTION public.spend_coins(UUID, INTEGER, TEXT) FROM web_anon;
 REVOKE EXECUTE ON FUNCTION public.credit_coins(UUID, INTEGER, TEXT, TEXT, TEXT) FROM web_anon;
 

@@ -3498,6 +3498,9 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   BUILD_ARGS=("build")
   [ "${FORCE_REBUILD}" = "true" ] && BUILD_ARGS+=("--no-cache")
   BUILD_ARGS+=("${APP_SERVICE}")
+  if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
+    BUILD_ARGS+=("deploy-worker")
+  fi
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
     log_info "PostgreSQL & PostgREST running cleanly — rebuilding ${APP_SERVICE} container..."
@@ -3664,10 +3667,10 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
   else
     compose_cmd -f "${COMPOSE_FILE}" up -d redis >/dev/null 2>&1 && log_ok "Started sparrowx-redis" || log_warn "Could not start sparrowx-redis"
   fi
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "deploy-worker"; then
-    log_ok "BullMQ worker + Free-Hosting lifecycle & Ptero Security Auditor active"
+  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-build deploy-worker >/dev/null 2>&1; then
+    log_ok "BullMQ deploy-worker recreated/active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
   else
-    compose_cmd -f "${COMPOSE_FILE}" up -d deploy-worker >/dev/null 2>&1 && log_ok "Started deploy-worker" || log_warn "deploy-worker not started (check compose profile/logs)"
+    log_warn "deploy-worker not started (check compose profile/logs)"
   fi
   if [ -x "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ] || [ -f "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ]; then
     mkdir -p "${INSTALL_DIR}/backups" 2>/dev/null || true
@@ -3740,6 +3743,13 @@ fi
 
 PTERO_STATUS="NOT INSTALLED"
 if is_pterodactyl_installed; then
+  # Always sync the fixed Pterodactyl SSO bridge (bypasses routes-v7.php / React SPA 404)
+  if [ -f "${INSTALL_DIR}/ovh/sparrowx-sso.php" ] && [ -d /var/www/pterodactyl/public ]; then
+    cp -f "${INSTALL_DIR}/ovh/sparrowx-sso.php" /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
+    chmod 644 /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
+    id -u www-data >/dev/null 2>&1 && chown www-data:www-data /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
+    log_ok "Synced Pterodactyl SSO bridge (/var/www/pterodactyl/public/sparrowx-sso.php)"
+  fi
   if [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
     log_info "Syncing Lightweight Stellar Midnight Black & Red Palette + Curated Game/Bot Eggs into Pterodactyl..."
     bash "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" || log_warn "Pterodactyl eggs/theme sync had non-fatal warnings."

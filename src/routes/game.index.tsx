@@ -72,7 +72,7 @@ function GameIndex() {
                 Batch #1 Live · 60 Free Game Slots
               </p>
               <p className="text-sm font-semibold text-white">
-                Try open.mp / SA-MP, Terraria, CS 1.6, Minecraft Bedrock or PaperMC free on our India Sandbox node.
+                Deploy a free open.mp / SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC game server in India.
               </p>
             </div>
             <a

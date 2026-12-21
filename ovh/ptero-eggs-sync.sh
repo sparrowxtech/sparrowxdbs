@@ -12,8 +12,9 @@ set -euo pipefail
 
 PTERO_DIR="${PTERO_DIR:-/var/www/pterodactyl}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 EGG_CACHE_DIR="/tmp/sparrowx-ptero-eggs"
-THEME_VERSION="2026-midnight-v4-red"
+THEME_VERSION="2026-midnight-v5-logo"
 
 echo "[SparrowX Ptero] Syncing curated eggs & lightweight Stellar Midnight Black palette..."
 
@@ -22,14 +23,28 @@ if [ ! -d "${PTERO_DIR}" ]; then
   exit 0
 fi
 
-# 1. Clean legacy heavy theme files & copy single lightweight pure-CSS Midnight Black palette
-mkdir -p "${PTERO_DIR}/public/sparrowx"
+# 1. Clean legacy heavy theme files, copy single lightweight pure-CSS Midnight Black palette & official SparrowX logo assets
+mkdir -p "${PTERO_DIR}/public/sparrowx" "${PTERO_DIR}/public/favicons"
 rm -f \
   "${PTERO_DIR}/public/sparrowx/sparrowx-theme.css" \
   "${PTERO_DIR}/public/sparrowx/sparrowx-brand.js" \
   "${PTERO_DIR}/public/sparrowx/ptero-sparrowx-bridge.js"
 cp -f "${SCRIPT_DIR}/ptero-midnight-theme.css" "${PTERO_DIR}/public/sparrowx/ptero-midnight-theme.css"
-chown -R www-data:www-data "${PTERO_DIR}/public/sparrowx" 2>/dev/null || true
+if [ -f "${REPO_ROOT}/public/sparrowx-logo.png" ]; then
+  cp -f "${REPO_ROOT}/public/sparrowx-logo.png" "${PTERO_DIR}/public/sparrowx/sparrowx-logo.png"
+  chmod 644 "${PTERO_DIR}/public/sparrowx/sparrowx-logo.png" 2>/dev/null || true
+fi
+if [ -f "${REPO_ROOT}/public/logos/sparrowx-silver.png" ]; then
+  cp -f "${REPO_ROOT}/public/logos/sparrowx-silver.png" "${PTERO_DIR}/public/sparrowx/sparrowx-silver.png"
+  chmod 644 "${PTERO_DIR}/public/sparrowx/sparrowx-silver.png" 2>/dev/null || true
+fi
+for _fav in favicon-32x32.png favicon-16x16.png apple-touch-icon.png; do
+  if [ -f "${REPO_ROOT}/public/${_fav}" ]; then
+    cp -f "${REPO_ROOT}/public/${_fav}" "${PTERO_DIR}/public/favicons/${_fav}"
+    chmod 644 "${PTERO_DIR}/public/favicons/${_fav}" 2>/dev/null || true
+  fi
+done
+chown -R www-data:www-data "${PTERO_DIR}/public/sparrowx" "${PTERO_DIR}/public/favicons" 2>/dev/null || true
 
 # 2. Strip ALL overlapping legacy injections & inject single pure-CSS Midnight Black link
 inject_clean_midnight_css() {
@@ -49,6 +64,7 @@ txt = re.sub(r'^[ \t]*<script[^>]+/sparrowx/(?:sparrowx-brand|ptero-sparrowx-bri
 
 snippet = (
     "<!-- SPARROWX-STELLAR-MIDNIGHT:START -->\n"
+    f'    <link rel="icon" type="image/png" href="/sparrowx/sparrowx-logo.png?v={ver}" />\n'
     f'    <link rel="stylesheet" href="/sparrowx/ptero-midnight-theme.css?v={ver}" />\n'
     "<!-- SPARROWX-STELLAR-MIDNIGHT:END -->\n"
 )

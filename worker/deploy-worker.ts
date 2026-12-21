@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { getDeployDb } from "../src/db/deploy-db.server";
@@ -41,6 +41,12 @@ import {
   type DeployJobPayload,
   type StreamedDeployLog,
 } from "../src/lib/server/deploy-queue.server";
+import { refreshGithubOAuthTokenForUser } from "../src/lib/server/deploy-store.server";
+import {
+  buildGithubAuthCloneUrl,
+  isGitAuthFailure,
+  isGitBranchNotFound,
+} from "./git-auth-helpers";
 import { removeProjectProxyRoute, upsertProjectProxyRoute } from "./proxy-manager";
 import {
   detectSmartAppPlan,
@@ -147,7 +153,7 @@ async function waitForContainerHealth(
   onProgress?: (attempt: number, elapsedSec: number, statusDetail: string) => Promise<void> | void,
 ): Promise<{ healthy: boolean; detectedPort: number; containerStopped?: boolean }> {
   const safePath = healthcheckPath.startsWith("/") ? healthcheckPath : `/${healthcheckPath}`;
-  const candidatePorts = Array.from(new Set([port, 80, 4173, 5173, 8080, 8000]));
+  const candidatePorts = Array.from(new Set([port, 3000, 80, 4173, 5173, 8080, 8000, 4000, 5000]));
   const startMs = Date.now();
   const deadline = startMs + maxWaitSec * 1000;
   let attempt = 0;
@@ -535,29 +541,72 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
 
     // Optional encrypted GitHub token for private repositories
     let cloneUrl = project.repoUrl;
-    const [ownerRow] = await db
-      .select()
-      .from(deployUsers)
-      .where(eq(deployUsers.email, project.ownerEmail))
-      .limit(1);
-    if (ownerRow && cloneUrl.startsWith("https://github.com/")) {
-      const [ghOauth] = await db
-        .select()
-        .from(deployOauthAccounts)
-        .where(eq(deployOauthAccounts.userId, ownerRow.id))
-        .limit(1);
-      if (ghOauth && ghOauth.provider === "github") {
+    let usedGithubToken = false;
+    let authDiagLevel: "info" | "warn" = "info";
+    let authDiagMessage = "";
+    const isGithubHttpsRepo = project.repoUrl.startsWith("https://github.com/");
+    const candidateEmails = Array.from(
+      new Set(
+        [project.ownerEmail, payload.actorEmail]
+          .map((e) => (e || "").trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    );
+    let ownerRow: typeof deployUsers.$inferSelect | undefined;
+    if (isGithubHttpsRepo) {
+      let decryptFailed = false;
+      for (const email of candidateEmails) {
+        const [userRow] = await db
+          .select()
+          .from(deployUsers)
+          .where(eq(deployUsers.email, email))
+          .limit(1);
+        if (!userRow) continue;
+        if (!ownerRow) ownerRow = userRow;
+
+        const [ghOauth] = await db
+          .select()
+          .from(deployOauthAccounts)
+          .where(
+            and(
+              eq(deployOauthAccounts.userId, userRow.id),
+              eq(deployOauthAccounts.provider, "github"),
+            ),
+          )
+          .limit(1);
+        if (!ghOauth) continue;
+
+        ownerRow = userRow;
         try {
           const ghToken = decryptSecret(ghOauth.accessTokenEnc);
           if (ghToken) {
             secrets.push(ghToken);
-            cloneUrl = cloneUrl.replace(
-              "https://github.com/",
-              `https://x-access-token:${encodeURIComponent(ghToken)}@github.com/`,
-            );
+            cloneUrl = buildGithubAuthCloneUrl(project.repoUrl, ghToken);
+            usedGithubToken = true;
+            authDiagMessage = `Auth: using linked GitHub OAuth (@${ghOauth.username || "github"})`;
+            break;
           }
         } catch {
-          // continue anonymously
+          decryptFailed = true;
+          authDiagLevel = "warn";
+          authDiagMessage =
+            "Auth: stored GitHub token could not be decrypted — trying fallback / reconnect GitHub.";
+        }
+      }
+
+      // Fallback to a project-level GITHUB_TOKEN environment variable (e.g. private org repos)
+      if (!usedGithubToken) {
+        const projectGhToken = envEntries
+          .find((e) => e.key === "GITHUB_TOKEN")
+          ?.value?.trim();
+        if (projectGhToken) {
+          secrets.push(projectGhToken);
+          cloneUrl = buildGithubAuthCloneUrl(project.repoUrl, projectGhToken);
+          usedGithubToken = true;
+          authDiagLevel = "info";
+          authDiagMessage = "Auth: using project GITHUB_TOKEN environment variable";
+        } else if (!decryptFailed) {
+          authDiagMessage = `Auth: no GitHub OAuth token linked for ${project.ownerEmail} — cloning anonymously`;
         }
       }
     }
@@ -602,6 +651,17 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         }
       }
 
+      if (authDiagMessage) {
+        await appendLog(
+          project.id,
+          payload.deploymentId,
+          "clone",
+          authDiagLevel,
+          authDiagMessage,
+          secrets,
+        );
+      }
+
       await appendLog(
         project.id,
         payload.deploymentId,
@@ -612,36 +672,142 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
       );
 
       // Security (C-2): Disable git symlinks and HTTP redirects during untrusted clone
-      await runStreamingCommand(
-        "git",
-        [
+      const runGitClone = async (
+        targetUrl: string,
+        branchOverride: string | null = project.branch,
+      ): Promise<{ ok: boolean; output: string; error?: Error }> => {
+        const lines: string[] = [];
+        const branchArgs = branchOverride ? ["--branch", branchOverride] : [];
+        try {
+          await runStreamingCommand(
+            "git",
+            [
+              "clone",
+              "--progress",
+              "-c",
+              "core.symlinks=false",
+              "-c",
+              "http.followRedirects=false",
+              "--depth",
+              "1",
+              "--single-branch",
+              ...branchArgs,
+              "--",
+              targetUrl,
+              workDir,
+            ],
+            {
+              env: {
+                PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                GIT_TERMINAL_PROMPT: "0",
+                GIT_ALLOW_PROTOCOL: "https",
+              },
+              timeoutMs: 90_000,
+              onLine: (line) => {
+                lines.push(line);
+                void appendLog(project.id, payload.deploymentId, "clone", "info", line, secrets);
+              },
+            },
+          );
+          return { ok: true, output: lines.join("\n") };
+        } catch (err) {
+          return {
+            ok: false,
+            output: lines.join("\n"),
+            error: err instanceof Error ? err : new Error(String(err)),
+          };
+        }
+      };
+
+      let activeCloneUrl = cloneUrl;
+      let resolvedBranch = project.branch;
+      let cloneResult = await runGitClone(activeCloneUrl, project.branch);
+      if (!cloneResult.ok) {
+        if (usedGithubToken && isGitAuthFailure(cloneResult.output)) {
+          let retriedWithRefresh = false;
+          if (ownerRow) {
+            const refreshed = await refreshGithubOAuthTokenForUser(ownerRow.id);
+            if (refreshed?.accessToken) {
+              secrets.push(refreshed.accessToken);
+              activeCloneUrl = buildGithubAuthCloneUrl(project.repoUrl, refreshed.accessToken);
+              fs.rmSync(workDir, { recursive: true, force: true });
+              fs.mkdirSync(workDir, { recursive: true });
+              await appendLog(
+                project.id,
+                payload.deploymentId,
+                "clone",
+                "warn",
+                "GitHub OAuth token expired — refreshed token, retrying clone...",
+                secrets,
+              );
+              cloneResult = await runGitClone(activeCloneUrl, project.branch);
+              retriedWithRefresh = true;
+            }
+          }
+
+          if (!cloneResult.ok && (!retriedWithRefresh || isGitAuthFailure(cloneResult.output))) {
+            activeCloneUrl = project.repoUrl;
+            fs.rmSync(workDir, { recursive: true, force: true });
+            fs.mkdirSync(workDir, { recursive: true });
+            await appendLog(
+              project.id,
+              payload.deploymentId,
+              "clone",
+              "warn",
+              "GitHub OAuth token rejected — retrying unauthenticated clone (public repository fallback)...",
+              secrets,
+            );
+            cloneResult = await runGitClone(activeCloneUrl, project.branch);
+            if (!cloneResult.ok && !isGitBranchNotFound(cloneResult.output)) {
+              throw new Error(
+                'GitHub authentication failed: your GitHub token expired or was revoked. Open SparrowX Deploy, click "Reconnect GitHub", and redeploy.',
+              );
+            }
+          } else if (!cloneResult.ok && !isGitBranchNotFound(cloneResult.output)) {
+            throw cloneResult.error ?? new Error("git clone failed");
+          }
+        } else if (!usedGithubToken && isGithubHttpsRepo && isGitAuthFailure(cloneResult.output)) {
+          throw new Error(
+            "Repository requires GitHub authentication. Connect GitHub in SparrowX Deploy to deploy private repositories.",
+          );
+        } else if (!isGitBranchNotFound(cloneResult.output)) {
+          throw cloneResult.error ?? new Error("git clone failed");
+        }
+      }
+
+      if (!cloneResult.ok && isGitBranchNotFound(cloneResult.output)) {
+        fs.rmSync(workDir, { recursive: true, force: true });
+        fs.mkdirSync(workDir, { recursive: true });
+        await appendLog(
+          project.id,
+          payload.deploymentId,
           "clone",
-          "--progress",
-          "-c",
-          "core.symlinks=false",
-          "-c",
-          "http.followRedirects=false",
-          "--depth",
-          "1",
-          "--single-branch",
-          "--branch",
-          project.branch,
-          "--",
-          cloneUrl,
-          workDir,
-        ],
-        {
-          env: {
-            PATH: process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            GIT_TERMINAL_PROMPT: "0",
-            GIT_ALLOW_PROTOCOL: "https",
-          },
-          timeoutMs: 90_000,
-          onLine: (line) => {
-            void appendLog(project.id, payload.deploymentId, "clone", "info", line, secrets);
-          },
-        },
-      );
+          "warn",
+          `Branch '${project.branch}' not found — automatically cloning repository default branch...`,
+          secrets,
+        );
+        cloneResult = await runGitClone(activeCloneUrl, null);
+        if (!cloneResult.ok) {
+          throw cloneResult.error ?? new Error("git clone failed on default branch");
+        }
+        const { stdout: branchOut } = await execFileAsync(
+          "git",
+          ["rev-parse", "--abbrev-ref", "HEAD"],
+          { cwd: workDir, timeout: 5000 },
+        ).catch(() => ({ stdout: "" }));
+        const detectedBranch = branchOut.trim();
+        if (detectedBranch && detectedBranch !== "HEAD") {
+          resolvedBranch = detectedBranch;
+          await appendLog(
+            project.id,
+            payload.deploymentId,
+            "clone",
+            "info",
+            `Auto-selected default branch '${resolvedBranch}'.`,
+            secrets,
+          );
+        }
+      }
 
       const { stdout: metaOut } = await execFileAsync(
         "git",
@@ -769,34 +935,50 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
           ]);
         }
       } catch (firstBuildErr) {
-        const autoFix = diagnoseAndPlanBuildAutoFix(capturedBuildLines, plan, {
-          usedUserDockerfile,
-        });
-        if (!autoFix) {
-          throw firstBuildErr;
+        let lastBuildErr: unknown = firstBuildErr;
+        let appliedFixes: Record<string, boolean | undefined> = {};
+        let succeeded = false;
+
+        for (let pass = 1; pass <= 2; pass++) {
+          const autoFix = diagnoseAndPlanBuildAutoFix(capturedBuildLines, plan, {
+            usedUserDockerfile: usedUserDockerfile && pass === 1,
+            alreadyApplied: appliedFixes,
+          });
+          if (!autoFix) break;
+          appliedFixes = { ...autoFix.fixes };
+          await appendLog(
+            project.id,
+            payload.deploymentId,
+            "build",
+            "warn",
+            `Auto-Fix pass ${pass}: ${autoFix.reason} — applying fix & rebuilding automatically...`,
+            secrets,
+          );
+          removeAutoDockerfileSymlink();
+          fs.writeFileSync(autoDockerfile, synthesizeSmartDockerfile(plan, autoFix.fixes), "utf8");
+          capturedBuildLines.length = 0;
+          try {
+            await runBuildCommand([
+              "build",
+              "--progress=plain",
+              "--build-arg",
+              "BUILDKIT_INLINE_CACHE=1",
+              "-f",
+              autoDockerfile,
+              "-t",
+              imageTag,
+              appBuildDir,
+            ]);
+            succeeded = true;
+            break;
+          } catch (retryErr) {
+            lastBuildErr = retryErr;
+          }
         }
-        await appendLog(
-          project.id,
-          payload.deploymentId,
-          "build",
-          "warn",
-          `Auto-Fix triggered: ${autoFix.reason} — applying fix & rebuilding automatically...`,
-          secrets,
-        );
-        removeAutoDockerfileSymlink();
-        fs.writeFileSync(autoDockerfile, synthesizeSmartDockerfile(plan, autoFix.fixes), "utf8");
-        capturedBuildLines.length = 0;
-        await runBuildCommand([
-          "build",
-          "--progress=plain",
-          "--build-arg",
-          "BUILDKIT_INLINE_CACHE=1",
-          "-f",
-          autoDockerfile,
-          "-t",
-          imageTag,
-          appBuildDir,
-        ]);
+
+        if (!succeeded) {
+          throw lastBuildErr;
+        }
       }
 
       const projectForRun =
@@ -815,8 +997,9 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         .update(deployDeployments)
         .set({
           status: "Live",
+          branch: resolvedBranch,
           commitSha: commitSha || null,
-          commitMessage: commitMessage || `Deployed ${project.branch}`,
+          commitMessage: commitMessage || `Deployed ${resolvedBranch}`,
           commitAuthor: commitAuthor || null,
           imageTag,
           containerName,
@@ -829,10 +1012,11 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         .update(deployProjects)
         .set({
           status: "Ready",
+          branch: resolvedBranch,
           framework: plan.framework,
           port: plan.port,
           commitSha: commitSha || null,
-          commitMessage: commitMessage || `Deployed ${project.branch}`,
+          commitMessage: commitMessage || `Deployed ${resolvedBranch}`,
           activeDeploymentId: payload.deploymentId,
           activeContainerName: containerName,
           activeImageTag: imageTag,
@@ -900,4 +1084,44 @@ if (isDirectRun) {
   worker.on("failed", (job, err) => {
     console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);
   });
+
+  // Scheduled maintenance loops (Redis NX lock prevents duplicate runs across replicas)
+  const startMaintenanceLoops = async () => {
+    const { acquireRedisLock } = await import("../src/lib/server/redis-rate-limit.server");
+    const { runFreeHostingLifecycleSweep } = await import("../src/lib/server/free-hosting.server");
+    const { runPteroSecurityAuditScan } = await import("../src/lib/server/ptero-security-auditor.server");
+
+    // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep
+    setInterval(async () => {
+      try {
+        const locked = await acquireRedisLock("spx:lock:free-lifecycle", 55 * 60);
+        if (!locked) return;
+        const res = await runFreeHostingLifecycleSweep();
+        if (res.suspendedExpired || res.suspendedDiscord || res.deletedPastGrace || res.discordFlagged) {
+          console.log("[sparrowx-maintenance] Free hosting lifecycle sweep:", res);
+        }
+      } catch (err) {
+        console.error("[sparrowx-maintenance] Free hosting sweep error:", err instanceof Error ? err.message : err);
+      }
+    }, 60 * 60 * 1000).unref();
+
+    // 5-minute Pterodactyl real-time security audit scan
+    setInterval(async () => {
+      try {
+        const locked = await acquireRedisLock("spx:lock:ptero-sec-scan", 4 * 60);
+        if (!locked) return;
+        const res = await runPteroSecurityAuditScan({ dryRun: false });
+        if (res.findingsCount > 0) {
+          console.log(
+            `[sparrowx-security-auditor] Scanned ${res.scannedServers} servers, ${res.findingsCount} findings, ${res.actionsTaken} actions`,
+          );
+        }
+      } catch (err) {
+        console.error("[sparrowx-security-auditor] Scan error:", err instanceof Error ? err.message : err);
+      }
+    }, 5 * 60 * 1000).unref();
+
+    console.log("[sparrowx-maintenance] Scheduled Free Hosting lifecycle (1h) & Ptero Security Audit (5m)");
+  };
+  void startMaintenanceLoops();
 }

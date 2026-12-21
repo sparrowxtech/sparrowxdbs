@@ -3,9 +3,10 @@
  * Inspects live Panel servers against configurable abuse rules:
  * - BLOCKED_EGG: disallowed egg or dangerous startup script on Free Pool nodes
  * - MINER_SIGNATURE: known crypto-miner, tunnel, or DDoS binary names in root files
+ * - GHOST_RUNNER: orphan/rogue free-node servers, CI/CD runners, stealth tunnels, or detached persistence
  * - CPU_PEG / DISK_ABUSE: sustained CPU saturation (with strike counter) or disk ceiling abuse
  * - ALT_FARM_IP: multi-account free-tier farming from the same IP
- * Executes Master Admin policy: `audit_only` | `auto_suspend` | `auto_ban`.
+ * Executes Master Admin policy: `audit_only` | `auto_suspend` | `auto_ban` | `auto_purge`.
  */
 import * as ptero from "./ptero.server";
 import { integrations } from "./config.server";
@@ -17,7 +18,7 @@ import {
 } from "./free-hosting.server";
 import { delRedisKey, incrRedisCounter } from "./redis-rate-limit.server";
 
-export type EnforcementMode = "audit_only" | "auto_suspend" | "auto_ban";
+export type EnforcementMode = "audit_only" | "auto_suspend" | "auto_ban" | "auto_purge";
 
 export interface PteroSecurityPolicy {
   enabled: boolean;
@@ -28,6 +29,14 @@ export interface PteroSecurityPolicy {
   diskAbuseThresholdPct: number;
   blockDisallowedEggs: boolean;
   detectMinerSignatures: boolean;
+  detectGhostRunners: boolean;
+  autoPurgeGhostRunners: boolean;
+  antiAltAutoBan: boolean;
+  blockDisposableEmails: boolean;
+  blockDeviceFingerprintAlts: boolean;
+  minDiscordAccountAgeDays: number;
+  maxFreePerSubnet: number;
+  blockVpnProxy: boolean;
   blockMultiAccountIp: boolean;
   maxFreePerIp: number;
   whitelistedServerIds: number[];
@@ -88,6 +97,45 @@ export const SUSPICIOUS_STARTUP_PATTERNS = [
   /\bchisel\b/i,
 ];
 
+export const GHOST_RUNNER_FILE_PATTERNS = [
+  /actions-runner/i,
+  /runner\.listener/i,
+  /runner\.worker/i,
+  /gitlab-runner/i,
+  /act_runner/i,
+  /^\.runner$/i,
+  /woodpecker/i,
+  /drone-runner/i,
+  /\bcloudflared\b/i,
+  /\btmate\b/i,
+  /\bttyd\b/i,
+  /\bgotty\b/i,
+  /\brathole\b/i,
+  /\bbore\b/i,
+  /\btailscaled\b/i,
+  /\bnohup\.out\b/i,
+  /\bkdevtmpfsi\b/i,
+  /\bkinsing\b/i,
+  /\bwatchbog\b/i,
+  /\b3proxy\b/i,
+  /\bsockd\b/i,
+];
+
+export const GHOST_RUNNER_STARTUP_PATTERNS = [
+  /\bnohup\s+/i,
+  /\bsetsid\s+/i,
+  /\bdisown\b/i,
+  /\bscreen\s+-dm/i,
+  /\btmux\s+new/i,
+  /actions-runner|runner\.listener|gitlab-runner|act_runner/i,
+  /\bcloudflared\b/i,
+  /\btmate\b/i,
+  /\/dev\/tcp\//i,
+  /\bnc\s+-[a-z]*e\b/i,
+  /\bbash\s+-i\b/i,
+  /base64\s+-d\s*\|/i,
+];
+
 export const DEFAULT_SECURITY_POLICY: PteroSecurityPolicy = {
   enabled: true,
   scanIntervalMinutes: 5,
@@ -97,6 +145,14 @@ export const DEFAULT_SECURITY_POLICY: PteroSecurityPolicy = {
   diskAbuseThresholdPct: 98,
   blockDisallowedEggs: true,
   detectMinerSignatures: true,
+  detectGhostRunners: true,
+  autoPurgeGhostRunners: true,
+  antiAltAutoBan: true,
+  blockDisposableEmails: true,
+  blockDeviceFingerprintAlts: true,
+  minDiscordAccountAgeDays: 14,
+  maxFreePerSubnet: 3,
+  blockVpnProxy: true,
   blockMultiAccountIp: true,
   maxFreePerIp: 1,
   whitelistedServerIds: [],
@@ -122,11 +178,24 @@ async function ensureSecurityPool() {
           disk_abuse_threshold_pct  INTEGER NOT NULL DEFAULT 98,
           block_disallowed_eggs     BOOLEAN NOT NULL DEFAULT TRUE,
           detect_miner_signatures   BOOLEAN NOT NULL DEFAULT TRUE,
+          detect_ghost_runners      BOOLEAN NOT NULL DEFAULT TRUE,
+          auto_purge_ghost_runners  BOOLEAN NOT NULL DEFAULT TRUE,
           block_multi_account_ip    BOOLEAN NOT NULL DEFAULT TRUE,
           max_free_per_ip           INTEGER NOT NULL DEFAULT 1,
           whitelisted_server_ids    JSONB NOT NULL DEFAULT '[]'::jsonb,
           updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE public.ptero_security_policy DROP CONSTRAINT IF EXISTS ptero_security_policy_enforcement_mode_check;
+        ALTER TABLE public.ptero_security_policy ADD CONSTRAINT ptero_security_policy_enforcement_mode_check
+          CHECK (enforcement_mode IN ('audit_only', 'auto_suspend', 'auto_ban', 'auto_purge'));
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS detect_ghost_runners BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS auto_purge_ghost_runners BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS anti_alt_auto_ban BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_disposable_emails BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_device_fingerprint_alts BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS min_discord_account_age_days INTEGER NOT NULL DEFAULT 14;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS max_free_per_subnet INTEGER NOT NULL DEFAULT 3;
+        ALTER TABLE public.ptero_security_policy ADD COLUMN IF NOT EXISTS block_vpn_proxy BOOLEAN NOT NULL DEFAULT TRUE;
         CREATE TABLE IF NOT EXISTS public.ptero_security_audit_logs (
           id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           ptero_server_id  INTEGER,
@@ -165,6 +234,15 @@ export async function getPteroSecurityPolicy(): Promise<PteroSecurityPolicy> {
       diskAbuseThresholdPct: Number(r.disk_abuse_threshold_pct ?? 98),
       blockDisallowedEggs: Boolean(r.block_disallowed_eggs),
       detectMinerSignatures: Boolean(r.detect_miner_signatures),
+      detectGhostRunners: r.detect_ghost_runners === undefined ? true : Boolean(r.detect_ghost_runners),
+      autoPurgeGhostRunners: r.auto_purge_ghost_runners === undefined ? true : Boolean(r.auto_purge_ghost_runners),
+      antiAltAutoBan: r.anti_alt_auto_ban === undefined ? true : Boolean(r.anti_alt_auto_ban),
+      blockDisposableEmails: r.block_disposable_emails === undefined ? true : Boolean(r.block_disposable_emails),
+      blockDeviceFingerprintAlts:
+        r.block_device_fingerprint_alts === undefined ? true : Boolean(r.block_device_fingerprint_alts),
+      minDiscordAccountAgeDays: Number(r.min_discord_account_age_days ?? 14),
+      maxFreePerSubnet: Number(r.max_free_per_subnet ?? 3),
+      blockVpnProxy: r.block_vpn_proxy === undefined ? true : Boolean(r.block_vpn_proxy),
       blockMultiAccountIp: Boolean(r.block_multi_account_ip),
       maxFreePerIp: Number(r.max_free_per_ip ?? 1),
       whitelistedServerIds: Array.isArray(r.whitelisted_server_ids)
@@ -187,7 +265,7 @@ export async function updatePteroSecurityPolicy(
     enabled: patch.enabled ?? cur.enabled,
     scanIntervalMinutes: Math.max(1, Math.min(60, Math.floor(patch.scanIntervalMinutes ?? cur.scanIntervalMinutes))),
     enforcementMode:
-      patch.enforcementMode && ["audit_only", "auto_suspend", "auto_ban"].includes(patch.enforcementMode)
+      patch.enforcementMode && ["audit_only", "auto_suspend", "auto_ban", "auto_purge"].includes(patch.enforcementMode)
         ? patch.enforcementMode
         : cur.enforcementMode,
     cpuAbuseThresholdPct: Math.max(
@@ -201,6 +279,20 @@ export async function updatePteroSecurityPolicy(
     ),
     blockDisallowedEggs: patch.blockDisallowedEggs ?? cur.blockDisallowedEggs,
     detectMinerSignatures: patch.detectMinerSignatures ?? cur.detectMinerSignatures,
+    detectGhostRunners: patch.detectGhostRunners ?? cur.detectGhostRunners,
+    autoPurgeGhostRunners: patch.autoPurgeGhostRunners ?? cur.autoPurgeGhostRunners,
+    antiAltAutoBan: patch.antiAltAutoBan ?? cur.antiAltAutoBan,
+    blockDisposableEmails: patch.blockDisposableEmails ?? cur.blockDisposableEmails,
+    blockDeviceFingerprintAlts: patch.blockDeviceFingerprintAlts ?? cur.blockDeviceFingerprintAlts,
+    minDiscordAccountAgeDays: Math.max(
+      0,
+      Math.min(365, Math.floor(patch.minDiscordAccountAgeDays ?? cur.minDiscordAccountAgeDays)),
+    ),
+    maxFreePerSubnet: Math.max(
+      1,
+      Math.min(50, Math.floor(patch.maxFreePerSubnet ?? cur.maxFreePerSubnet)),
+    ),
+    blockVpnProxy: patch.blockVpnProxy ?? cur.blockVpnProxy,
     blockMultiAccountIp: patch.blockMultiAccountIp ?? cur.blockMultiAccountIp,
     maxFreePerIp: Math.max(1, Math.min(10, Math.floor(patch.maxFreePerIp ?? cur.maxFreePerIp))),
     whitelistedServerIds: (patch.whitelistedServerIds ?? cur.whitelistedServerIds)
@@ -213,8 +305,11 @@ export async function updatePteroSecurityPolicy(
     `INSERT INTO public.ptero_security_policy (
        id, enabled, scan_interval_minutes, enforcement_mode, cpu_abuse_threshold_pct,
        cpu_abuse_strikes, disk_abuse_threshold_pct, block_disallowed_eggs, detect_miner_signatures,
+       detect_ghost_runners, auto_purge_ghost_runners,
+       anti_alt_auto_ban, block_disposable_emails, block_device_fingerprint_alts,
+       min_discord_account_age_days, max_free_per_subnet, block_vpn_proxy,
        block_multi_account_ip, max_free_per_ip, whitelisted_server_ids, updated_at
-     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,NOW())
+     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,NOW())
      ON CONFLICT (id) DO UPDATE SET
        enabled = EXCLUDED.enabled,
        scan_interval_minutes = EXCLUDED.scan_interval_minutes,
@@ -224,6 +319,14 @@ export async function updatePteroSecurityPolicy(
        disk_abuse_threshold_pct = EXCLUDED.disk_abuse_threshold_pct,
        block_disallowed_eggs = EXCLUDED.block_disallowed_eggs,
        detect_miner_signatures = EXCLUDED.detect_miner_signatures,
+       detect_ghost_runners = EXCLUDED.detect_ghost_runners,
+       auto_purge_ghost_runners = EXCLUDED.auto_purge_ghost_runners,
+       anti_alt_auto_ban = EXCLUDED.anti_alt_auto_ban,
+       block_disposable_emails = EXCLUDED.block_disposable_emails,
+       block_device_fingerprint_alts = EXCLUDED.block_device_fingerprint_alts,
+       min_discord_account_age_days = EXCLUDED.min_discord_account_age_days,
+       max_free_per_subnet = EXCLUDED.max_free_per_subnet,
+       block_vpn_proxy = EXCLUDED.block_vpn_proxy,
        block_multi_account_ip = EXCLUDED.block_multi_account_ip,
        max_free_per_ip = EXCLUDED.max_free_per_ip,
        whitelisted_server_ids = EXCLUDED.whitelisted_server_ids,
@@ -237,6 +340,14 @@ export async function updatePteroSecurityPolicy(
       next.diskAbuseThresholdPct,
       next.blockDisallowedEggs,
       next.detectMinerSignatures,
+      next.detectGhostRunners,
+      next.autoPurgeGhostRunners,
+      next.antiAltAutoBan,
+      next.blockDisposableEmails,
+      next.blockDeviceFingerprintAlts,
+      next.minDiscordAccountAgeDays,
+      next.maxFreePerSubnet,
+      next.blockVpnProxy,
       next.blockMultiAccountIp,
       next.maxFreePerIp,
       JSON.stringify(next.whitelistedServerIds),
@@ -394,6 +505,39 @@ export async function banClientAccount(params: {
   return { ok: true, clientId: client.id, suspendedCount };
 }
 
+export interface UnbannedClientRecord {
+  id: string;
+  clientId: string | null;
+  email: string | null;
+  actor: string;
+  restoredCount: number;
+  unbannedAt: string;
+}
+
+export async function listUnbannedHistory(limit = 50): Promise<UnbannedClientRecord[]> {
+  const pool = await ensureSecurityPool();
+  if (!pool) return [];
+  const res = await pool.query<Record<string, unknown>>(
+    `SELECT id, client_id, client_email, evidence, created_at
+       FROM public.ptero_security_audit_logs
+      WHERE rule_code = 'MANUAL_UNBAN'
+      ORDER BY created_at DESC
+      LIMIT $1`,
+    [Math.max(1, Math.min(200, limit))],
+  );
+  return res.rows.map((r) => {
+    const ev = (r.evidence && typeof r.evidence === "object" ? r.evidence : {}) as Record<string, unknown>;
+    return {
+      id: String(r.id),
+      clientId: r.client_id ? String(r.client_id) : null,
+      email: r.client_email ? String(r.client_email) : null,
+      actor: String(ev.actor || "admin"),
+      restoredCount: Number(ev.restoredCount ?? 0),
+      unbannedAt: new Date(String(r.created_at)).toISOString(),
+    };
+  });
+}
+
 export async function unbanClientAccount(params: {
   clientId: string;
   unsuspendServers?: boolean;
@@ -401,6 +545,11 @@ export async function unbanClientAccount(params: {
 }): Promise<{ ok: true; restoredCount: number }> {
   const pool = await ensureSecurityPool();
   if (!pool) throw new Error("PostgreSQL is unavailable.");
+  const lookup = await pool.query<{ email: string | null }>(
+    `SELECT email FROM public.clients WHERE id = $1 LIMIT 1`,
+    [params.clientId],
+  );
+  const clientEmail = lookup.rows[0]?.email ?? null;
   await pool.query(
     `UPDATE public.clients SET is_banned = FALSE, ban_reason = NULL, banned_at = NULL WHERE id = $1`,
     [params.clientId],
@@ -423,20 +572,111 @@ export async function unbanClientAccount(params: {
       restoredCount++;
     }
   }
+  await logAuditFinding({
+    pteroServerId: null,
+    serverIdent: null,
+    clientId: params.clientId,
+    clientEmail,
+    ruleCode: "MANUAL_UNBAN",
+    severity: "low",
+    actionTaken: "unbanned",
+    evidence: { actor: params.actor, restoredCount },
+  });
   return { ok: true, restoredCount };
+}
+
+/**
+ * Terminates any running process, force-deletes the server container & volumes from
+ * Pterodactyl, cancels its subscription record, optionally bans the owner, and logs the purge.
+ */
+export async function purgeSuspiciousServer(params: {
+  pteroServerId: number;
+  serverIdent?: string | null | undefined;
+  subscriptionId?: string | null | undefined;
+  clientId?: string | null | undefined;
+  clientEmail?: string | null | undefined;
+  ruleCode: string;
+  reason: string;
+  actor: string;
+  banOwner?: boolean | undefined;
+}): Promise<{ ok: true; actionTaken: "purged" | "purged_and_banned" }> {
+  const pool = await ensureSecurityPool();
+
+  if (integrations().pterodactyl) {
+    await ptero.forceDeleteServer(params.pteroServerId, params.serverIdent ?? null).catch(() => {});
+  }
+
+  if (pool) {
+    if (params.subscriptionId) {
+      await pool
+        .query(
+          `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = $2 WHERE id = $1`,
+          [params.subscriptionId, `Purged: ${params.reason.slice(0, 140)}`],
+        )
+        .catch(() => {});
+    } else {
+      await pool
+        .query(
+          `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = $2 WHERE ptero_server_id = $1 AND status IN ('active', 'expired')`,
+          [params.pteroServerId, `Purged: ${params.reason.slice(0, 140)}`],
+        )
+        .catch(() => {});
+    }
+  }
+
+  let actionTaken: "purged" | "purged_and_banned" = "purged";
+  if (params.banOwner && params.clientId) {
+    await banClientAccount({
+      clientId: params.clientId,
+      reason: `Auto-purged & banned (${params.ruleCode}): ${params.reason.slice(0, 140)}`,
+      suspendAllServers: true,
+      actor: params.actor,
+    }).catch(() => {});
+    actionTaken = "purged_and_banned";
+  }
+
+  await logAuditFinding({
+    pteroServerId: params.pteroServerId,
+    serverIdent: params.serverIdent ?? null,
+    clientId: params.clientId ?? null,
+    clientEmail: params.clientEmail ?? null,
+    ruleCode: params.ruleCode,
+    severity: "critical",
+    actionTaken,
+    evidence: { reason: params.reason, actor: params.actor },
+  });
+
+  return { ok: true, actionTaken };
 }
 
 /** Pure rule detector for a single server (used by live scanner + unit tests). */
 export function evaluateServerStaticAbuse(params: {
   isFreePoolServer: boolean;
+  isOrphanFreeServer?: boolean | undefined;
+  ownerIsBanned?: boolean | undefined;
   allowedEggIds: Set<number>;
   eggId: number | null;
   eggName: string | null;
   startup: string | null;
   rootFileNames: string[];
-  policy: Pick<PteroSecurityPolicy, "blockDisallowedEggs" | "detectMinerSignatures">;
+  policy: Pick<PteroSecurityPolicy, "blockDisallowedEggs" | "detectMinerSignatures"> & {
+    detectGhostRunners?: boolean | undefined;
+  };
 }): Array<{ ruleCode: string; severity: "medium" | "high" | "critical"; evidence: Record<string, unknown> }> {
   const hits: Array<{ ruleCode: string; severity: "medium" | "high" | "critical"; evidence: Record<string, unknown> }> = [];
+  const checkGhost = params.policy.detectGhostRunners !== false;
+
+  if (checkGhost && params.isFreePoolServer && (params.isOrphanFreeServer || params.ownerIsBanned)) {
+    hits.push({
+      ruleCode: "GHOST_RUNNER",
+      severity: "critical",
+      evidence: {
+        reason: "Orphan/rogue ghost server on free node without active subscription or owned by banned user",
+        isOrphanFreeServer: Boolean(params.isOrphanFreeServer),
+        ownerIsBanned: Boolean(params.ownerIsBanned),
+      },
+    });
+  }
 
   if (params.policy.blockDisallowedEggs && params.isFreePoolServer) {
     if (params.eggName && isHardBlockedFreeEggName(params.eggName)) {
@@ -465,6 +705,36 @@ export function evaluateServerStaticAbuse(params: {
     }
   }
 
+  if (checkGhost && params.startup) {
+    const matchedGhostStartup = GHOST_RUNNER_STARTUP_PATTERNS.find((rx) => rx.test(params.startup!));
+    if (matchedGhostStartup) {
+      hits.push({
+        ruleCode: "GHOST_RUNNER",
+        severity: "critical",
+        evidence: {
+          reason: "Ghost runner / detached persistence startup detected",
+          pattern: matchedGhostStartup.source,
+        },
+      });
+    }
+  }
+
+  if (checkGhost && params.rootFileNames.length > 0) {
+    const matchedGhostFiles = params.rootFileNames.filter((fname) =>
+      GHOST_RUNNER_FILE_PATTERNS.some((rx) => rx.test(fname)),
+    );
+    if (matchedGhostFiles.length > 0) {
+      hits.push({
+        ruleCode: "GHOST_RUNNER",
+        severity: "critical",
+        evidence: {
+          reason: "Ghost runner / stealth persistence files detected",
+          matchedFiles: matchedGhostFiles.slice(0, 10),
+        },
+      });
+    }
+  }
+
   if (params.policy.detectMinerSignatures && params.rootFileNames.length > 0) {
     const matchedFiles = params.rootFileNames.filter((fname) =>
       SUSPICIOUS_FILE_PATTERNS.some((rx) => rx.test(fname)),
@@ -487,6 +757,7 @@ export interface AuditScanSummary {
   scannedServers: number;
   findingsCount: number;
   actionsTaken: number;
+  purgedCount: number;
   findings: Array<{
     pteroServerId: number | null;
     serverIdent: string | null;
@@ -505,10 +776,10 @@ export async function runPteroSecurityAuditScan(options: {
   const dryRun = Boolean(options.dryRun);
   const policy = await getPteroSecurityPolicy();
   if (!policy.enabled && !options.ignoreDisabled) {
-    return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, findings: [], skippedReason: "Policy disabled" };
+    return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, purgedCount: 0, findings: [], skippedReason: "Policy disabled" };
   }
   if (!integrations().pterodactyl) {
-    return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, findings: [], skippedReason: "Pterodactyl API not configured" };
+    return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, purgedCount: 0, findings: [], skippedReason: "Pterodactyl API not configured" };
   }
 
   const [servers, freeNodes, freePlans] = await Promise.all([
@@ -524,7 +795,10 @@ export async function runPteroSecurityAuditScan(options: {
   const whitelist = new Set(policy.whitelistedServerIds);
 
   const pool = await ensureSecurityPool();
-  const subByServerId = new Map<number, { subId: string; clientId: string; email: string | null; isFree: boolean; claimedIp: string | null }>();
+  const subByServerId = new Map<
+    number,
+    { subId: string; clientId: string; email: string | null; isFree: boolean; claimedIp: string | null; isBanned: boolean }
+  >();
   if (pool) {
     const subRes = await pool.query<{
       id: string;
@@ -533,8 +807,12 @@ export async function runPteroSecurityAuditScan(options: {
       email: string | null;
       is_free_tier: boolean;
       claimed_ip: string | null;
+      is_banned: boolean;
     }>(
-      `SELECT s.id, s.ptero_server_id, s.client_id, c.email, COALESCE(s.is_free_tier, FALSE) AS is_free_tier, s.claimed_ip
+      `SELECT s.id, s.ptero_server_id, s.client_id, c.email,
+              COALESCE(s.is_free_tier, FALSE) AS is_free_tier,
+              s.claimed_ip,
+              COALESCE(c.is_banned, FALSE) AS is_banned
          FROM public.subscriptions s
          JOIN public.clients c ON c.id = s.client_id
         WHERE s.status IN ('active', 'expired') AND s.ptero_server_id IS NOT NULL`,
@@ -547,6 +825,7 @@ export async function runPteroSecurityAuditScan(options: {
           email: r.email,
           isFree: r.is_free_tier,
           claimedIp: r.claimed_ip,
+          isBanned: Boolean(r.is_banned),
         });
       }
     }
@@ -554,6 +833,7 @@ export async function runPteroSecurityAuditScan(options: {
 
   const findings: AuditScanSummary["findings"] = [];
   let actionsTaken = 0;
+  let purgedCount = 0;
 
   // Check multi-account IP abuse across active free servers
   if (policy.blockMultiAccountIp && pool) {
@@ -580,20 +860,86 @@ export async function runPteroSecurityAuditScan(options: {
     }
   }
 
+  // Cross-check active free servers sharing device fingerprint, signed cookie, or canonical email alias
+  if (policy.blockDeviceFingerprintAlts && pool) {
+    const devAltRes = await pool
+      .query<{ kind: string; sig: string; cnt: string; emails: string[] }>(
+        `SELECT 'device_fp' AS kind, f.device_fp_hash AS sig, COUNT(DISTINCT s.client_id)::text AS cnt,
+                ARRAY_AGG(DISTINCT COALESCE(c.email, s.client_id::text)) AS emails
+           FROM public.client_security_fingerprints f
+           JOIN public.subscriptions s ON s.client_id = f.client_id
+           JOIN public.clients c ON c.id = f.client_id
+          WHERE s.is_free_tier = TRUE AND s.status = 'active' AND f.device_fp_hash IS NOT NULL
+          GROUP BY f.device_fp_hash
+         HAVING COUNT(DISTINCT s.client_id) > 1
+         UNION ALL
+         SELECT 'device_cookie' AS kind, f.device_cookie_id AS sig, COUNT(DISTINCT s.client_id)::text AS cnt,
+                ARRAY_AGG(DISTINCT COALESCE(c.email, s.client_id::text)) AS emails
+           FROM public.client_security_fingerprints f
+           JOIN public.subscriptions s ON s.client_id = f.client_id
+           JOIN public.clients c ON c.id = f.client_id
+          WHERE s.is_free_tier = TRUE AND s.status = 'active' AND f.device_cookie_id IS NOT NULL
+          GROUP BY f.device_cookie_id
+         HAVING COUNT(DISTINCT s.client_id) > 1
+         UNION ALL
+         SELECT 'canonical_email' AS kind, f.canonical_email AS sig, COUNT(DISTINCT s.client_id)::text AS cnt,
+                ARRAY_AGG(DISTINCT COALESCE(c.email, s.client_id::text)) AS emails
+           FROM public.client_security_fingerprints f
+           JOIN public.subscriptions s ON s.client_id = f.client_id
+           JOIN public.clients c ON c.id = f.client_id
+          WHERE s.is_free_tier = TRUE AND s.status = 'active' AND f.canonical_email IS NOT NULL
+          GROUP BY f.canonical_email
+         HAVING COUNT(DISTINCT s.client_id) > 1`,
+      )
+      .catch(() => ({ rows: [] as Array<{ kind: string; sig: string; cnt: string; emails: string[] }> }));
+    for (const row of devAltRes.rows) {
+      const f = {
+        pteroServerId: null,
+        serverIdent: null,
+        ruleCode: "ALT_DEVICE_MATCH",
+        severity: "critical" as const,
+        actionTaken: "logged",
+        evidence: {
+          signal: row.kind,
+          signature: row.sig.slice(0, 12),
+          distinctAccounts: Number(row.cnt),
+          accounts: row.emails.slice(0, 10),
+        },
+      };
+      findings.push(f);
+      if (!dryRun) await logAuditFinding({ ...f, clientId: null, clientEmail: row.emails[0] ?? null });
+    }
+  }
+
   for (const srv of servers) {
-    if (srv.suspended || whitelist.has(srv.id)) continue;
+    if (whitelist.has(srv.id)) continue;
 
     const sub = subByServerId.get(srv.id);
     const isFreePoolServer = Boolean(sub?.isFree || (srv.nodeId && freeNodeIds.has(srv.nodeId)));
+    const isOrphanFreeServer = Boolean(isFreePoolServer && pool && !sub);
+    const ownerIsBanned = Boolean(sub?.isBanned);
+
+    // Skip already-suspended servers unless they are orphan/banned ghost runners
+    if (srv.suspended && !isOrphanFreeServer && !ownerIsBanned) continue;
 
     let rootFileNames: string[] = [];
-    if (policy.detectMinerSignatures && integrations().pteroLiveUsage) {
-      const files = await ptero.listServerFiles(srv.identifier, "/").catch(() => null);
-      if (files) rootFileNames = files.map((f) => f.name);
+    if ((policy.detectMinerSignatures || policy.detectGhostRunners) && integrations().pteroLiveUsage) {
+      const scanDirs = policy.detectGhostRunners ? ["/", "/.config", "/.local"] : ["/"];
+      const fileSets = await Promise.all(
+        scanDirs.map((dir) => ptero.listServerFiles(srv.identifier, dir).catch(() => null)),
+      );
+      const seen = new Set<string>();
+      for (const list of fileSets) {
+        if (!list) continue;
+        for (const f of list) seen.add(f.name);
+      }
+      rootFileNames = Array.from(seen);
     }
 
     const staticHits = evaluateServerStaticAbuse({
       isFreePoolServer,
+      isOrphanFreeServer,
+      ownerIsBanned,
       allowedEggIds,
       eggId: srv.eggId,
       eggName: srv.eggName,
@@ -648,10 +994,34 @@ export async function runPteroSecurityAuditScan(options: {
 
     // Take the highest-severity hit for enforcement
     const worst = staticHits[0]!;
+    const hasGhostRunnerHit = staticHits.some((h) => h.ruleCode === "GHOST_RUNNER");
+    const shouldPurge =
+      policy.enforcementMode === "auto_purge" ||
+      (hasGhostRunnerHit && policy.autoPurgeGhostRunners);
     let actionTaken = "logged";
+    let alreadyLoggedByPurge = false;
 
     if (!dryRun) {
-      if (policy.enforcementMode === "auto_suspend") {
+      if (shouldPurge) {
+        const purgeRes = await purgeSuspiciousServer({
+          pteroServerId: srv.id,
+          serverIdent: srv.identifier,
+          subscriptionId: sub?.subId ?? null,
+          clientId: sub?.clientId ?? null,
+          clientEmail: sub?.email ?? srv.ownerEmail ?? null,
+          ruleCode: hasGhostRunnerHit ? "GHOST_RUNNER" : worst.ruleCode,
+          reason: String(
+            (hasGhostRunnerHit ? staticHits.find((h) => h.ruleCode === "GHOST_RUNNER")?.evidence.reason : worst.evidence.reason) ||
+              `Auto-purged by Security Auditor (${worst.ruleCode})`,
+          ),
+          actor: "ptero-security-auditor",
+          banOwner: Boolean(sub?.clientId),
+        });
+        actionTaken = purgeRes.actionTaken;
+        actionsTaken++;
+        purgedCount++;
+        alreadyLoggedByPurge = true;
+      } else if (policy.enforcementMode === "auto_suspend") {
         await ptero.suspendServer(srv.id).catch(() => {});
         actionTaken = "suspended";
         actionsTaken++;
@@ -682,11 +1052,11 @@ export async function runPteroSecurityAuditScan(options: {
         serverIdent: srv.identifier,
         ruleCode: hit.ruleCode,
         severity: hit.severity,
-        actionTaken: dryRun ? `dry_run:${policy.enforcementMode}` : actionTaken,
+        actionTaken: dryRun ? `dry_run:${shouldPurge ? "auto_purge" : policy.enforcementMode}` : actionTaken,
         evidence: { ...hit.evidence, serverName: srv.name, nodeId: srv.nodeId },
       };
       findings.push(rec);
-      if (!dryRun) {
+      if (!dryRun && !(alreadyLoggedByPurge && hit.ruleCode === (hasGhostRunnerHit ? "GHOST_RUNNER" : worst.ruleCode))) {
         await logAuditFinding({
           ...rec,
           clientId: sub?.clientId ?? null,
@@ -702,6 +1072,7 @@ export async function runPteroSecurityAuditScan(options: {
     scannedServers: servers.length,
     findingsCount: findings.length,
     actionsTaken,
+    purgedCount,
     findings,
   };
 }

@@ -92,18 +92,33 @@ export interface ShieldSocDashboardViewProps {
   onSignOut: () => void;
 }
 
-const RAIL_ITEMS: Array<{
-  id: ShieldSectionId;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
+const RAIL_GROUPS: Array<{
+  heading: string;
+  items: Array<{
+    id: ShieldSectionId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
 }> = [
-  { id: "soc-overview", label: "Command Overview", icon: LayoutDashboard },
-  { id: "shield-soc-workbench", label: "SOC Triage", icon: ShieldAlert },
-  { id: "shield-threat-map", label: "Perimeter & DNS", icon: Globe },
-  { id: "shield-ai-firewall", label: "AI Prompt Firewall", icon: Sparkles },
-  { id: "single-server-armor", label: "Reverse Proxy Armor", icon: Server },
-  { id: "shield-defense-tools", label: "Blocklist & Webhooks", icon: FileCode2 },
+  {
+    heading: "Operations",
+    items: [
+      { id: "soc-overview", label: "Command Overview", icon: LayoutDashboard },
+      { id: "shield-soc-workbench", label: "SOC Triage", icon: ShieldAlert },
+      { id: "shield-threat-map", label: "Perimeter & DNS", icon: Globe },
+    ],
+  },
+  {
+    heading: "Defense",
+    items: [
+      { id: "shield-ai-firewall", label: "AI Prompt Firewall", icon: Sparkles },
+      { id: "single-server-armor", label: "Reverse Proxy Armor", icon: Server },
+      { id: "shield-defense-tools", label: "Blocklist & Webhooks", icon: FileCode2 },
+    ],
+  },
 ];
+
+const RAIL_ITEMS = RAIL_GROUPS.flatMap((g) => g.items);
 
 const PROMPT_PRESETS = [
   {
@@ -487,6 +502,7 @@ export function ShieldSocDashboardView({
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
 
   // Manual Incident Ingest form
+  const [eventFormOpen, setEventFormOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
   const [eventSource, setEventSource] = useState("");
 
@@ -734,94 +750,150 @@ server {
     scopedIncidents.filter((inc) => inc.status !== "Contained").length + (drillActive ? 1 : 0);
   const protectedAssetsCount = scopedAssets.filter((a) => a.status !== "Isolated").length;
 
-  const domainSpark = useMemo(() => buildSparkSeries(2, 6, 14), []);
+  const domainSpark = useMemo(
+    () => (tenants.length > 0 ? buildSparkSeries(2, 1.5, tenants.length * 4) : Array.from({ length: 12 }, (_, t) => ({ t, v: 0 }))),
+    [tenants.length],
+  );
   const incidentSpark = useMemo(
-    () => buildSparkSeries(5, openIncidentsCount > 0 ? 5 : 1, openIncidentsCount > 0 ? 7 : 2),
+    () =>
+      openIncidentsCount > 0
+        ? buildSparkSeries(5, 3, Math.max(4, openIncidentsCount * 2))
+        : Array.from({ length: 12 }, (_, t) => ({ t, v: 0 })),
     [openIncidentsCount],
   );
   const assetSpark = useMemo(
-    () => buildSparkSeries(9, 2, Math.max(4, protectedAssetsCount * 3)),
+    () =>
+      protectedAssetsCount > 0
+        ? buildSparkSeries(9, 2, Math.max(4, protectedAssetsCount * 3))
+        : Array.from({ length: 12 }, (_, t) => ({ t, v: 0 })),
     [protectedAssetsCount],
   );
-  const defenseSpark = useMemo(() => buildSparkSeries(13, 8, 92), []);
+  const defenseSpark = useMemo(
+    () => buildSparkSeries(13, 3, 94),
+    [],
+  );
 
   const selectedFwMeta = FW_FORMATS.find((f) => f.id === fwFormat) ?? FW_FORMATS[0]!;
+  const dnsVerified = dnsStatus.cnameVerified || dnsStatus.txtVerified;
 
   return (
-    <div className="font-soc min-h-screen spx-tactical-grid-bg text-[#F4F6FA] flex selection:bg-[#E2E8F0] selection:text-[#05060A]">
+    <div className="spx-shield-shell font-soc min-h-screen flex selection:bg-[#E6EDF7] selection:text-[#04060A]">
       <Toaster theme="dark" position="bottom-right" />
 
       {/* =====================================================================
-          UNIFIED COLLAPSIBLE LEFT TACTICAL RAIL (64px collapsed / 220px expanded)
+          UNIFIED COLLAPSIBLE LEFT TACTICAL RAIL (64px collapsed / 228px expanded)
          ===================================================================== */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-white/[0.08] bg-[#07090F]/95 sticky top-0 h-screen transition-[width] duration-200 ${
-          railCollapsed ? "w-16" : "w-[224px]"
+        className={`hidden lg:flex flex-col shrink-0 border-r border-white/[0.08] bg-[#060910]/95 sticky top-0 h-screen transition-[width] duration-200 ${
+          railCollapsed ? "w-16" : "w-[228px]"
         }`}
       >
         {/* Rail Brand Lockup */}
-        <div className="h-[52px] px-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+        <div className="h-14 px-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/logos/sparrowx-shield.png"
-              alt="SparrowX Shield"
-              width={26}
-              height={26}
-              fetchPriority="high"
-              className="size-6.5 object-contain shrink-0"
-            />
+            <div className="size-8 rounded-lg border border-white/[0.1] bg-[#090D15] grid place-items-center shrink-0">
+              <img
+                src="/logos/sparrowx-shield.png"
+                alt="SparrowX Shield"
+                width={22}
+                height={22}
+                fetchPriority="high"
+                className="size-5.5 object-contain"
+              />
+            </div>
             {!railCollapsed ? (
               <div className="min-w-0">
-                <div className="text-xs font-semibold tracking-tight text-[#F4F6FA] truncate">
+                <div className="text-xs font-semibold tracking-tight text-[#F3F6FB] truncate">
                   SparrowX Shield
                 </div>
-                <div className="text-[10px] font-mono text-[#8A94A6] truncate">
-                  Midnight Silver SOC
+                <div className="text-[10px] font-mono text-[#6E7B91] truncate">
+                  SOC Console
                 </div>
               </div>
             ) : null}
           </div>
         </div>
 
-        {/* Primary Tactical Module Navigation */}
+        {/* Grouped Tactical Module Navigation */}
         <nav
           aria-label="SOC Dashboard Sections"
-          className="flex-1 overflow-y-auto p-2.5 space-y-1"
+          className="spx-shield-scroll flex-1 overflow-y-auto p-2.5 space-y-4"
         >
-          {RAIL_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeNavSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToSection(item.id)}
-                title={railCollapsed ? item.label : undefined}
-                aria-current={active ? "location" : undefined}
-                className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "bg-white/[0.09] text-[#F4F6FA] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#8A94A6] hover:text-[#F4F6FA] hover:bg-white/[0.04] border border-transparent"
-                } ${railCollapsed ? "justify-center px-0" : ""}`}
-              >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                {!railCollapsed ? <span className="truncate">{item.label}</span> : null}
-              </button>
-            );
-          })}
+          {RAIL_GROUPS.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              {!railCollapsed ? (
+                <div className="px-2.5 pb-1 text-[10px] font-mono font-medium uppercase tracking-wider text-[#6E7B91]">
+                  {group.heading}
+                </div>
+              ) : null}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = activeNavSection === item.id;
+                const showIncidentBadge = item.id === "shield-soc-workbench" && openIncidentsCount > 0;
+                const showDnsDot = item.id === "shield-threat-map";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => scrollToSection(item.id)}
+                    title={railCollapsed ? item.label : undefined}
+                    aria-current={active ? "location" : undefined}
+                    className={`relative w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? "bg-white/[0.08] text-[#F3F6FB] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[2px] before:rounded-full before:bg-[#E6EDF7]"
+                        : "text-[#9AA5B8] hover:text-[#F3F6FB] hover:bg-white/[0.04]"
+                    } ${railCollapsed ? "justify-center px-0" : ""}`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`size-4 shrink-0 ${active ? "text-[#F3F6FB]" : "text-[#6E7B91]"}`}
+                        aria-hidden="true"
+                      />
+                      {!railCollapsed ? <span className="truncate">{item.label}</span> : null}
+                    </span>
 
-          <div className="pt-2 mt-2 border-t border-white/[0.07]">
+                    {!railCollapsed && showIncidentBadge ? (
+                      <span className="rounded-full border border-[#F43F5E]/40 bg-[#F43F5E]/15 px-1.5 py-px font-mono text-[10px] font-semibold text-[#FDA4AF] tabular-nums shrink-0">
+                        {openIncidentsCount}
+                      </span>
+                    ) : null}
+
+                    {!railCollapsed && showDnsDot ? (
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 rounded-full shrink-0 ${
+                          dnsVerified ? "bg-[#10B981]" : "bg-[#6E7B91]/60"
+                        }`}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+          <div className="pt-2 border-t border-white/[0.07] space-y-1">
+            {!railCollapsed ? (
+              <div className="px-2.5 pb-1 text-[10px] font-mono font-medium uppercase tracking-wider text-[#6E7B91]">
+                Portal
+              </div>
+            ) : null}
             <a
               href={NETSEC_URL}
               target="_blank"
               rel="noopener noreferrer"
               title={railCollapsed ? "NetSec (netsec.sparrowx.net)" : undefined}
-              className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/[0.04] transition-colors ${
+              className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#E6EDF7] hover:text-white hover:bg-white/[0.05] transition-colors ${
                 railCollapsed ? "justify-center px-0" : ""
               }`}
             >
-              <Shield className="size-4 text-[#10B981] shrink-0" aria-hidden="true" />
-              {!railCollapsed ? <span className="truncate">NetSec</span> : null}
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Shield className="size-4 text-[#10B981] shrink-0" aria-hidden="true" />
+                {!railCollapsed ? <span className="truncate">NetSec</span> : null}
+              </span>
+              {!railCollapsed ? (
+                <span className="text-[10px] font-mono text-[#6E7B91]">↗</span>
+              ) : null}
             </a>
           </div>
         </nav>
@@ -832,7 +904,7 @@ server {
             type="button"
             onClick={onBackToClientArea}
             title={railCollapsed ? "Client Area" : undefined}
-            className={`w-full flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#0B0E17] hover:bg-white/[0.08] px-2.5 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#090D15] hover:bg-white/[0.07] px-2.5 py-2 text-xs font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer ${
               railCollapsed ? "justify-center px-0" : ""
             }`}
           >
@@ -844,7 +916,7 @@ server {
             type="button"
             onClick={() => setRailCollapsed((c) => !c)}
             aria-label={railCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
-            className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-[#64748B] hover:text-[#CBD5E1] transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-[#6E7B91] hover:text-[#E6EDF7] transition-colors cursor-pointer ${
               railCollapsed ? "justify-center px-0" : ""
             }`}
           >
@@ -926,11 +998,11 @@ server {
       ) : null}
 
       {/* =====================================================================
-          RIGHT MAIN COMMAND SHELL (52px Sticky Telemetry Bar + Unified Workspace)
+          RIGHT MAIN COMMAND SHELL (56px Sticky Telemetry Bar + Unified Workspace)
          ===================================================================== */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* SINGLE COMPACT 52px STICKY TOP TELEMETRY BAR */}
-        <header className="sticky top-0 z-40 h-[52px] border-b border-white/[0.08] bg-[#05060A]/90 backdrop-blur-xl px-3 sm:px-5 flex items-center justify-between gap-2.5">
+        {/* SINGLE COMPACT 56px STICKY TOP TELEMETRY BAR */}
+        <header className="sticky top-0 z-40 h-14 border-b border-white/[0.08] bg-[#04060A]/88 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-3">
           {/* Left: Mobile Drawer Button + Domain Switcher */}
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -1126,13 +1198,13 @@ server {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="hidden sm:flex items-center justify-between gap-3 h-8 w-full max-w-[320px] rounded-lg border border-white/[0.09] bg-[#0A0D14] hover:border-white/[0.2] px-3 text-xs text-[#8A94A6] hover:text-[#F4F6FA] transition-colors cursor-pointer"
+            className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-[360px] rounded-lg border border-white/[0.09] bg-[#090D15] hover:border-white/[0.22] px-3 text-xs text-[#9AA5B8] hover:text-[#F3F6FB] transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Command className="size-3.5 text-[#CBD5E1] shrink-0" aria-hidden="true" />
+              <Command className="size-3.5 text-[#E6EDF7] shrink-0" aria-hidden="true" />
               <span className="truncate">Quick SOC command, audit, drill…</span>
             </span>
-            <kbd className="rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#CBD5E1] shrink-0">
+            <kbd className="rounded border border-white/[0.12] bg-[#060910] px-1.5 py-0.5 font-mono text-[10px] text-[#E6EDF7] shrink-0">
               ⌘&nbsp;K
             </kbd>
           </button>
@@ -1184,32 +1256,82 @@ server {
         {/* ===================================================================
             MAIN TACTICAL COMMAND WORKSPACE
            =================================================================== */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-6">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pt-5 pb-20 space-y-8">
           {/* 1. COMMAND OVERVIEW + 4 SPARKLINE KPI CARDS */}
           <section id="soc-overview" className="scroll-mt-20 space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F4F6FA]">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-[#090D15] px-2.5 py-0.5 font-mono text-[10px] text-[#9AA5B8]">
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full ${drillActive ? "bg-[#F43F5E] spx-soc-pulse" : "bg-[#10B981]"}`}
+                  />
+                  <span>Edge Autopilot · 142 WAF Rules</span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F3F6FB]">
                   Autonomous SOC Command Center
                 </h1>
-                <p className="text-xs text-[#8A94A6] mt-0.5">
+                <p className="text-xs sm:text-[13px] text-[#9AA5B8]">
                   Live WAF telemetry, origin inspection, and AI guardrails across{" "}
-                  <span className="font-mono text-[#CBD5E1]">
+                  <span className="font-mono text-[#E6EDF7]">
                     {activeHost || `${tenants.length} domains`}
                   </span>
                   .
                 </p>
               </div>
 
-              {/* Clean Manual Event Ingest Form (Metallic Silver CTA — zero bright red) */}
-              <form onSubmit={handleLogSecurityIncident} className="flex flex-wrap items-center gap-2">
+              {/* Clean Header Controls: Posture Chip + Expandable Event Log Trigger */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-mono text-[11px] font-medium tabular-nums ${
+                    openIncidentsCount > 0
+                      ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
+                      : "border-[#10B981]/25 bg-[#10B981]/[0.08] text-[#6EE7B7]"
+                  }`}
+                >
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  <span>
+                    {openIncidentsCount > 0
+                      ? `${openIncidentsCount} Active Alert${openIncidentsCount === 1 ? "" : "s"}`
+                      : "All Clear"}
+                  </span>
+                </span>
+
+                <button
+                  type="button"
+                  aria-expanded={eventFormOpen}
+                  onClick={() => setEventFormOpen((v) => !v)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-[#090D15] hover:bg-[#0E1420] hover:border-white/[0.24] px-3 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer"
+                >
+                  {eventFormOpen ? (
+                    <X className="size-3.5 text-[#9AA5B8]" aria-hidden="true" />
+                  ) : (
+                    <Plus className="size-3.5 text-[#E6EDF7]" aria-hidden="true" />
+                  )}
+                  <span>{eventFormOpen ? "Close" : "Log Event"}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Collapsible Manual Event Ingest Bar */}
+            {eventFormOpen ? (
+              <form
+                onSubmit={(e) => {
+                  void handleLogSecurityIncident(e);
+                  if (eventTitle.trim()) setEventFormOpen(false);
+                }}
+                className="spx-shield-card rounded-xl p-3.5 flex flex-wrap items-center gap-2.5"
+              >
+                <span className="text-[11px] font-mono text-[#9AA5B8] px-1 shrink-0">
+                  Manual Alert
+                </span>
                 <input
                   type="text"
                   aria-label="Security alert title"
                   value={eventTitle}
                   onChange={(e) => setEventTitle(e.target.value)}
                   placeholder="Log alert title…"
-                  className="h-8 w-44 sm:w-48 rounded-lg border border-white/[0.1] bg-[#0A0D14] px-2.5 text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/30"
+                  className="h-9 flex-1 min-w-[200px] rounded-lg border border-white/[0.1] bg-[#060910] px-3 text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
                 />
                 <input
                   type="text"
@@ -1217,19 +1339,48 @@ server {
                   value={eventSource}
                   onChange={(e) => setEventSource(e.target.value)}
                   placeholder="IP or domain…"
-                  className="h-8 w-36 rounded-lg border border-white/[0.1] bg-[#0A0D14] px-2.5 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/30"
+                  className="h-9 w-full sm:w-48 rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
                 />
                 <button
                   type="submit"
                   disabled={!eventTitle.trim()}
-                  className="h-8 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] disabled:opacity-45 px-3 text-xs font-semibold text-[#05060A] transition-colors cursor-pointer"
+                  className="h-9 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] disabled:opacity-45 px-4 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer shrink-0"
                 >
                   Ingest Event
                 </button>
               </form>
-            </div>
+            ) : null}
 
-            {/* 4 Compact Telemetry KPI Cards with 24-Point Recharts Sparklines */}
+            {/* Compact Quick-Start Onboarding Strip (only when no domains connected) */}
+            {tenants.length === 0 ? (
+              <div className="spx-shield-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-white/[0.1]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="size-8 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 grid place-items-center text-[#10B981] shrink-0">
+                    <Globe className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#F3F6FB]">
+                      Ready to protect your first domain
+                    </p>
+                    <p className="text-[11px] text-[#9AA5B8] truncate">
+                      Connect a domain to activate live Edge WAF protection, or test triage below with a safe sandbox drill.
+                    </p>
+                  </div>
+                </div>
+                {onConnectDomain ? (
+                  <button
+                    type="button"
+                    onClick={onConnectDomain}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>Add First Domain</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* 4 Executive Posture KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
               <KpiSparklineCard
                 label={selectedTenant ? "Monitored Domain" : "Protected Domains"}
@@ -1242,8 +1393,8 @@ server {
                       ? tenants.map((t) => normalizeShieldDomain(t.primaryDomain)).join(", ")
                       : "Connect a domain to arm Edge WAF"
                 }
-                tone="emerald"
-                pulseDot
+                tone={tenants.length > 0 ? "emerald" : "silver"}
+                pulseDot={tenants.length > 0}
                 icon={Globe}
                 series={domainSpark}
               />
@@ -1282,7 +1433,7 @@ server {
               <KpiSparklineCard
                 label="Autonomous Defense"
                 value={drillActive ? "MITIGATING" : tenants.length > 0 ? "ARMED" : "READY"}
-                badgeText={dnsStatus.cnameVerified || dnsStatus.txtVerified ? "DNS VERIFIED" : "EDGE READY"}
+                badgeText={dnsVerified ? "DNS VERIFIED" : "EDGE READY"}
                 sublabel="L7 Edge WAF · AI Prompt Guardrails · Origin Audit"
                 tone={drillActive ? "amber" : "emerald"}
                 pulseDot
@@ -1292,8 +1443,22 @@ server {
             </div>
           </section>
 
-          {/* 2. EMBEDDED LIVING SOC WORKBENCH (Zero Double-Shell) */}
-          <div id="shield-soc-workbench" className="scroll-mt-20">
+          {/* 2. EMBEDDED LIVING SOC WORKBENCH (01 · Live Operations) */}
+          <section id="shield-soc-workbench" className="scroll-mt-20 space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
+                  01 · Live Operations
+                </span>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
+                  Autonomous Perimeter &amp; Triage
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[#9AA5B8]">
+                Real-time radar sweep · safe attack drill simulation
+              </span>
+            </div>
+
             <SparrowxSentraSocWorkbench
               embedded
               currentUser={activeUser}
@@ -1312,183 +1477,228 @@ server {
               onSignOut={onSignOut}
               showExtendedRailItems={false}
             />
-          </div>
+          </section>
 
-          {/* 3. PERIMETER & DNS PROPAGATION + LIVE DOMAIN ORIGIN AUDIT */}
-          <section id="shield-threat-map" className="scroll-mt-20 space-y-4">
-            <EdgeTrafficFlowDiagram
-              domain={activeHost || targetDomain || "yourdomain.com"}
-              cnameVerified={dnsStatus.cnameVerified}
-              txtVerified={dnsStatus.txtVerified}
-              checking={dnsChecking}
-              onCheckDnsLive={() => void handleCheckDnsLive()}
-              sensorKey={activeSensorKey}
-            />
+          {/* 3. PERIMETER & DNS PROPAGATION + LIVE DOMAIN ORIGIN AUDIT (02 · Perimeter & Origin) */}
+          <section id="shield-threat-map" className="scroll-mt-20 space-y-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
+                  02 · Perimeter &amp; Origin
+                </span>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
+                  Edge Routing, DNS &amp; Origin Audit
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[#9AA5B8]">
+                DoH verification · TLS &amp; security header inspection
+              </span>
+            </div>
 
-            <SpotlightCard className="p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-[#F4F6FA]">
-                    Live Domain Origin Audit
-                  </h2>
-                  <p className="text-xs text-[#8A94A6] mt-0.5">
-                    Inspect live TLS certificates, HSTS/CSP security headers, WAF provider fingerprints, and AI threat advisories.
-                  </p>
-                </div>
-                {activeHost ? (
-                  <button
-                    type="button"
-                    onClick={() => setPreviewCheckingDomain(activeHost)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#06080E] hover:border-white/[0.25] px-3 text-xs font-mono text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
-                  >
-                    <ShieldCheck className="size-3.5 text-[#10B981]" aria-hidden="true" />
-                    <span>Preview Edge Checking Page</span>
-                  </button>
-                ) : null}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              <div className="xl:col-span-7 space-y-4 min-w-0">
+                <EdgeTrafficFlowDiagram
+                  domain={activeHost || targetDomain || "yourdomain.com"}
+                  cnameVerified={dnsStatus.cnameVerified}
+                  txtVerified={dnsStatus.txtVerified}
+                  checking={dnsChecking}
+                  onCheckDnsLive={() => void handleCheckDnsLive()}
+                  sensorKey={activeSensorKey}
+                />
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <div className="relative flex-1">
-                  <Globe
-                    aria-hidden="true"
-                    className="size-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
-                  />
-                  <input
-                    type="text"
-                    aria-label="Target domain to audit"
-                    spellCheck={false}
-                    value={targetDomain}
-                    onChange={(e) => setTargetDomain(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && void runDomainAudit()}
-                    placeholder="Enter public domain (e.g. yourdomain.com)…"
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#06080E] pl-10 pr-4 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void runDomainAudit()}
-                  disabled={auditing}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] px-5 h-10 text-xs font-semibold text-[#05060A] disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
-                >
-                  <RefreshCw className={`size-3.5 ${auditing ? "animate-spin" : ""}`} aria-hidden="true" />
-                  <span>{auditing ? "Auditing…" : "Run Origin Audit"}</span>
-                </button>
-                {liveAudit ? (
-                  <button
-                    type="button"
-                    onClick={() => downloadBrandedHtmlSecurityReport(liveAudit)}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 px-4 h-10 text-xs font-medium text-[#6EE7B7] hover:bg-[#10B981]/20 cursor-pointer shrink-0 transition-colors"
-                  >
-                    <Download className="size-3.5" aria-hidden="true" />
-                    <span>Export Report</span>
-                  </button>
-                ) : null}
-              </div>
-
-              {auditError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/10 px-3.5 py-2.5 text-xs text-[#FDA4AF] flex items-center gap-2"
-                >
-                  <AlertTriangle className="size-4 text-[#F43F5E] shrink-0" aria-hidden="true" />
-                  <span>{auditError}</span>
-                </div>
-              ) : null}
-
-              {liveAudit ? (
-                <div className="space-y-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
-                    <span className="rounded border border-white/[0.14] bg-[#06080E] px-2 py-0.5 text-[#F4F6FA] font-semibold">
-                      Grade {liveAudit.scoreGrade} · {liveAudit.score}/100 ({liveAudit.riskLevel})
-                    </span>
-                    <span className="rounded border border-white/[0.1] bg-[#06080E] px-2 py-0.5 text-[#CBD5E1]">
-                      TLS: {liveAudit.deepTelemetry?.tlsProtocol ?? (liveAudit.httpsReachable ? "TLSv1.3" : "Failed")}
-                    </span>
-                    {liveAudit.deepTelemetry?.certIssuer ? (
-                      <span className="rounded border border-white/[0.1] bg-[#06080E] px-2 py-0.5 text-[#CBD5E1]">
-                        CA: {liveAudit.deepTelemetry.certIssuer}
-                      </span>
-                    ) : null}
-                    <span className="rounded border border-white/[0.1] bg-[#06080E] px-2 py-0.5 text-[#CBD5E1]">
-                      WAF: {liveAudit.deepTelemetry?.wafProvider ?? "Direct Origin"}
-                    </span>
-                    <span className="rounded border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 text-[#6EE7B7]">
-                      {liveAudit.deepTelemetry?.toolsExecuted.length ?? 8} Checks Executed
-                    </span>
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {liveAudit.findings.map((finding, i) => (
-                      <div
-                        key={`${finding.title}-${i}`}
-                        className="rounded-lg border border-white/[0.08] bg-[#06080E] p-3.5 space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[#F4F6FA]">{finding.title}</span>
-                          <span
-                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
-                              finding.status === "passed"
-                                ? "border-[#10B981]/30 bg-[#10B981]/12 text-[#6EE7B7]"
-                                : finding.status === "warning"
-                                  ? "border-[#F59E0B]/30 bg-[#F59E0B]/12 text-[#FCD34D]"
-                                  : "border-[#F43F5E]/35 bg-[#F43F5E]/12 text-[#FDA4AF]"
-                            }`}
-                          >
-                            {finding.status}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#8A94A6] leading-relaxed">{finding.detail}</p>
-                        <p className="text-[10px] font-mono text-[#CBD5E1] truncate">{finding.evidence}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {liveAudit.advisory ? (
-                    <div className="rounded-lg border border-white/[0.12] bg-[#0B0E17] p-4 space-y-2 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-[#F4F6FA]">
-                          SparrowX AI Threat Advisory ({liveAudit.advisory.modelUsed})
-                        </span>
-                        <span className="font-mono text-[10px] text-[#8A94A6]">
-                          Profile: {liveAudit.advisory.targetCategory}
-                        </span>
-                      </div>
-                      <p className="text-[#CBD5E1] leading-relaxed">{liveAudit.advisory.executiveSummary}</p>
-                      <p className="text-[#FCD34D] text-[11px]">
-                        <strong>Exploit Vector:</strong> {liveAudit.advisory.exploitScenario}
+              <div className="xl:col-span-5 min-w-0">
+                <SpotlightCard className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#F3F6FB]">
+                        Live Domain Origin Audit
+                      </h3>
+                      <p className="text-[11px] text-[#9AA5B8] mt-0.5">
+                        Inspect TLS, HSTS/CSP headers, WAF fingerprints, and AI advisories.
                       </p>
-                      <p className="text-[#6EE7B7] text-[11px] font-medium">
-                        <strong>Recommended Action:</strong> {liveAudit.advisory.recommendedAction}
+                    </div>
+                    {activeHost ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewCheckingDomain(activeHost)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#060910] hover:border-white/[0.25] px-2.5 text-[11px] font-mono text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <ShieldCheck className="size-3.5 text-[#10B981]" aria-hidden="true" />
+                        <span>Preview Edge Checking Page</span>
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Globe
+                        aria-hidden="true"
+                        className="size-4 text-[#6E7B91] absolute left-3 top-1/2 -translate-y-1/2"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Target domain to audit"
+                        spellCheck={false}
+                        value={targetDomain}
+                        onChange={(e) => setTargetDomain(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && void runDomainAudit()}
+                        placeholder="yourdomain.com"
+                        className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] pl-9 pr-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void runDomainAudit()}
+                      disabled={auditing}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-4 h-9 text-xs font-semibold text-[#04060A] disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <RefreshCw className={`size-3.5 ${auditing ? "animate-spin" : ""}`} aria-hidden="true" />
+                      <span>{auditing ? "Auditing…" : "Run Origin Audit"}</span>
+                    </button>
+                  </div>
+
+                  {liveAudit ? (
+                    <button
+                      type="button"
+                      onClick={() => downloadBrandedHtmlSecurityReport(liveAudit)}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 px-4 h-8 text-xs font-medium text-[#6EE7B7] hover:bg-[#10B981]/20 cursor-pointer transition-colors"
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                      <span>Export Branded Report</span>
+                    </button>
+                  ) : null}
+
+                  {auditError ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#FDA4AF] flex items-center gap-2"
+                    >
+                      <AlertTriangle className="size-4 text-[#F43F5E] shrink-0" aria-hidden="true" />
+                      <span>{auditError}</span>
+                    </div>
+                  ) : null}
+
+                  {!liveAudit && !auditError ? (
+                    <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#060910] px-4 py-5 text-center space-y-1">
+                      <p className="text-xs font-medium text-[#E6EDF7]">Ready to inspect origin</p>
+                      <p className="text-[11px] text-[#6E7B91]">
+                        Enter any public hostname and click Run Origin Audit for live header and TLS checks.
                       </p>
                     </div>
                   ) : null}
+                </SpotlightCard>
+              </div>
+            </div>
+
+            {liveAudit ? (
+              <SpotlightCard className="p-5 space-y-3.5">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
+                  <span className="rounded-md border border-white/[0.16] bg-[#060910] px-2.5 py-1 text-[#F3F6FB] font-semibold">
+                    Grade {liveAudit.scoreGrade} · {liveAudit.score}/100 ({liveAudit.riskLevel})
+                  </span>
+                  <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                    TLS: {liveAudit.deepTelemetry?.tlsProtocol ?? (liveAudit.httpsReachable ? "TLSv1.3" : "Failed")}
+                  </span>
+                  {liveAudit.deepTelemetry?.certIssuer ? (
+                    <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                      CA: {liveAudit.deepTelemetry.certIssuer}
+                    </span>
+                  ) : null}
+                  <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                    WAF: {liveAudit.deepTelemetry?.wafProvider ?? "Direct Origin"}
+                  </span>
+                  <span className="rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[#6EE7B7]">
+                    {liveAudit.deepTelemetry?.toolsExecuted.length ?? 8} Checks Executed
+                  </span>
                 </div>
-              ) : null}
-            </SpotlightCard>
+
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {liveAudit.findings.map((finding, i) => (
+                    <div
+                      key={`${finding.title}-${i}`}
+                      className={`rounded-lg border border-white/[0.08] bg-[#060910] p-3.5 space-y-1.5 border-l-2 ${
+                        finding.status === "passed"
+                          ? "border-l-[#10B981]"
+                          : finding.status === "warning"
+                            ? "border-l-[#F59E0B]"
+                            : "border-l-[#F43F5E]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[#F3F6FB]">{finding.title}</span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase shrink-0 ${
+                            finding.status === "passed"
+                              ? "border-[#10B981]/30 bg-[#10B981]/12 text-[#6EE7B7]"
+                              : finding.status === "warning"
+                                ? "border-[#F59E0B]/30 bg-[#F59E0B]/12 text-[#FCD34D]"
+                                : "border-[#F43F5E]/35 bg-[#F43F5E]/12 text-[#FDA4AF]"
+                          }`}
+                        >
+                          {finding.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#9AA5B8] leading-relaxed">{finding.detail}</p>
+                      <p className="text-[10px] font-mono text-[#E6EDF7] truncate">{finding.evidence}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {liveAudit.advisory ? (
+                  <div className="rounded-lg border border-white/[0.12] bg-[#0D121D] p-4 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-[#F3F6FB]">
+                        SparrowX AI Threat Advisory ({liveAudit.advisory.modelUsed})
+                      </span>
+                      <span className="font-mono text-[10px] text-[#9AA5B8]">
+                        Profile: {liveAudit.advisory.targetCategory}
+                      </span>
+                    </div>
+                    <p className="text-[#E6EDF7] leading-relaxed">{liveAudit.advisory.executiveSummary}</p>
+                    <p className="text-[#FCD34D] text-[11px]">
+                      <strong>Exploit Vector:</strong> {liveAudit.advisory.exploitScenario}
+                    </p>
+                    <p className="text-[#6EE7B7] text-[11px] font-medium">
+                      <strong>Recommended Action:</strong> {liveAudit.advisory.recommendedAction}
+                    </p>
+                  </div>
+                ) : null}
+              </SpotlightCard>
+            ) : null}
           </section>
 
-          {/* 4. AI PROMPT FIREWALL & SPARROWX SECURITY COPILOT (2-Pane Interactive Workbench) */}
-          <section id="shield-ai-firewall" className="scroll-mt-20">
-            <SpotlightCard className="p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
-                <div>
-                  <h2 className="text-base font-semibold text-[#F4F6FA] flex items-center gap-2">
-                    <Sparkles className="size-4 text-[#CBD5E1]" aria-hidden="true" />
-                    <span>AI Prompt Firewall &amp; SparrowX Security Copilot</span>
-                  </h2>
-                  <p className="text-xs text-[#8A94A6] mt-0.5">
-                    Inspect LLM prompts for jailbreaks, redact leaked API keys or PII, and synthesize copy-ready WAF rules.
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
-                  <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
-                  <span>Security Engine Active</span>
+          {/* 4. AI PROMPT FIREWALL & SPARROWX SECURITY COPILOT (03 · AI Guardrails) */}
+          <section id="shield-ai-firewall" className="scroll-mt-20 space-y-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
+                  03 · AI Guardrails
                 </span>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
+                  AI Prompt Firewall &amp; Security Copilot
+                </h2>
               </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
+                <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
+                <span>Security Engine Active</span>
+              </span>
+            </div>
 
+            <SpotlightCard className="p-5 sm:p-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 {/* Left Pane: Payload Input & Attack Preset Chips */}
-                <div className="lg:col-span-6 space-y-3.5">
+                <div className="lg:col-span-7 space-y-3.5">
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-[#F3F6FB] flex items-center gap-2">
+                      <Sparkles className="size-3.5 text-[#E6EDF7]" aria-hidden="true" />
+                      <span>Test Payloads &amp; Synthesize Rules</span>
+                    </div>
+                    <p className="text-[11px] text-[#9AA5B8]">
+                      Inspect LLM prompts for jailbreaks, redact leaked API keys or PII, and generate copy-ready WAF rules.
+                    </p>
+                  </div>
+
                   <div className="flex flex-wrap gap-1.5">
                     {PROMPT_PRESETS.map((sample) => (
                       <button
@@ -1498,7 +1708,7 @@ server {
                           setPromptInput(sample.text);
                           runPromptInspection(sample.text);
                         }}
-                        className="rounded-md border border-white/[0.1] bg-[#06080E] hover:border-white/[0.24] hover:bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
+                        className="rounded-md border border-white/[0.1] bg-[#060910] hover:border-white/[0.24] hover:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
                       >
                         {sample.label}
                       </button>
@@ -1511,7 +1721,7 @@ server {
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
                     placeholder="Paste an LLM prompt, SQLi payload, or ask SparrowX AI to synthesize Nginx / Cloudflare WAF rules…"
-                    className="w-full rounded-lg border border-white/[0.1] bg-[#06080E] p-3.5 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35 resize-y"
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#060910] p-3.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35 resize-y"
                   />
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1519,7 +1729,7 @@ server {
                       type="button"
                       onClick={() => runPromptInspection(promptInput)}
                       disabled={!promptInput.trim() || promptScanning}
-                      className="h-9 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] disabled:opacity-45 text-xs font-semibold text-[#05060A] transition-colors cursor-pointer"
+                      className="h-9 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] disabled:opacity-45 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer"
                     >
                       {promptScanning ? "Scanning Payload…" : "Inspect Payload"}
                     </button>
@@ -1527,10 +1737,10 @@ server {
                       type="button"
                       disabled={!promptInput.trim() || aiCopilotLoading}
                       onClick={() => void handleAskSparrowxAi()}
-                      className="h-9 rounded-lg border border-white/[0.14] bg-[#0E121B] hover:bg-[#151B29] disabled:opacity-45 text-xs font-medium text-[#F4F6FA] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      className="h-9 rounded-lg border border-white/[0.14] bg-[#0E1420] hover:bg-[#151D2E] disabled:opacity-45 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
                       <Sparkles
-                        className={`size-3.5 text-[#CBD5E1] ${aiCopilotLoading ? "animate-spin" : ""}`}
+                        className={`size-3.5 text-[#E6EDF7] ${aiCopilotLoading ? "animate-spin" : ""}`}
                         aria-hidden="true"
                       />
                       <span>{aiCopilotLoading ? "Synthesizing…" : "Analyze with SparrowX AI"}</span>
@@ -1539,8 +1749,7 @@ server {
                 </div>
 
                 {/* Right Pane: Animated Laser Inspection Scanner + Structured Verdict */}
-                <div className="lg:col-span-6 relative rounded-xl border border-white/[0.08] bg-[#06080E] p-4 flex flex-col justify-between gap-4 overflow-hidden min-h-[240px]">
-                  {/* Scanning Laser Sweep during inspection or AI synthesis */}
+                <div className="lg:col-span-5 relative rounded-xl border border-white/[0.08] bg-[#060910] p-4 flex flex-col justify-between gap-4 overflow-clip min-h-[250px]">
                   {(promptScanning || aiCopilotLoading) ? (
                     <div
                       aria-hidden="true"
@@ -1562,16 +1771,29 @@ server {
                         >
                           {promptVerdict.blocked ? "BLOCKED" : promptVerdict.threatCategory}
                         </span>
-                        <span className="font-mono text-[11px] text-[#CBD5E1] tabular-nums">
+                        <span className="font-mono text-[11px] text-[#E6EDF7] tabular-nums">
                           Score {promptVerdict.score}/100 · {promptVerdict.latencyMs}ms
                         </span>
                       </div>
 
-                      <p className="text-[#CBD5E1] leading-relaxed">{promptVerdict.remediationAction}</p>
+                      <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-clip">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-300 ${
+                            promptVerdict.blocked
+                              ? "bg-[#F43F5E]"
+                              : promptVerdict.detectedPii.length > 0
+                                ? "bg-[#F59E0B]"
+                                : "bg-[#10B981]"
+                          }`}
+                          style={{ width: `${Math.max(4, Math.min(100, promptVerdict.score))}%` }}
+                        />
+                      </div>
+
+                      <p className="text-[#E6EDF7] leading-relaxed">{promptVerdict.remediationAction}</p>
 
                       {promptVerdict.detectedPii.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[10px] uppercase text-[#8A94A6]">
+                          <span className="font-mono text-[10px] uppercase text-[#9AA5B8]">
                             Redacted PII:
                           </span>
                           {promptVerdict.detectedPii.map((pii) => (
@@ -1585,7 +1807,7 @@ server {
                         </div>
                       ) : null}
 
-                      <div className="rounded-lg border border-white/[0.08] bg-[#0B0E17] p-3 font-mono text-[11px] text-[#E2E8F0] break-all">
+                      <div className="rounded-lg border border-white/[0.08] bg-[#090D15] p-3 font-mono text-[11px] text-[#E6EDF7] break-all">
                         {promptVerdict.redactedText}
                       </div>
 
@@ -1593,7 +1815,7 @@ server {
                         <button
                           type="button"
                           onClick={() => void handleCopyGeneratedWafRule()}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-3 py-1.5 text-[11px] font-medium text-[#F4F6FA] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-3 py-1.5 text-[11px] font-medium text-[#F3F6FB] transition-colors cursor-pointer"
                         >
                           <Copy className="size-3" aria-hidden="true" />
                           <span>Generate &amp; Copy WAF Rule</span>
@@ -1602,25 +1824,27 @@ server {
                     </div>
                   ) : (
                     <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center py-8 space-y-2">
-                      <ShieldCheck className="size-6 text-[#10B981]/80" aria-hidden="true" />
-                      <div className="text-xs font-semibold text-[#F4F6FA]">
+                      <span className="size-10 rounded-full border border-[#10B981]/25 bg-[#10B981]/10 grid place-items-center">
+                        <ShieldCheck className="size-5 text-[#10B981]" aria-hidden="true" />
+                      </span>
+                      <div className="text-xs font-semibold text-[#F3F6FB]">
                         Guardrail Scanner Ready
                       </div>
-                      <p className="text-[11px] text-[#8A94A6] max-w-xs">
-                        Select an attack preset on the left or paste any payload to inspect prompt injections, tool abuse, and leaked secrets.
+                      <p className="text-[11px] text-[#9AA5B8] max-w-xs">
+                        Select an attack preset or paste any payload to inspect prompt injections, tool abuse, and leaked secrets.
                       </p>
                     </div>
                   )}
 
                   {aiCopilotResult ? (
-                    <div className="relative z-10 rounded-lg border border-white/[0.1] bg-[#0B0E17] p-3.5 space-y-2 text-xs">
-                      <div className="flex items-center justify-between font-mono text-[10px] text-[#CBD5E1]">
+                    <div className="relative z-10 rounded-lg border border-white/[0.1] bg-[#090D15] p-3.5 space-y-2 text-xs">
+                      <div className="flex items-center justify-between font-mono text-[10px] text-[#E6EDF7]">
                         <span className="font-semibold uppercase">{aiCopilotResult.modelUsed}</span>
                         <span className="text-[#10B981]">
                           {aiCopilotResult.liveAiGenerated ? "Live Synthesis" : "Autonomous Core"}
                         </span>
                       </div>
-                      <div className="whitespace-pre-wrap text-[#CBD5E1] leading-relaxed">
+                      <div className="whitespace-pre-wrap text-[#E6EDF7] leading-relaxed">
                         {aiCopilotResult.text}
                       </div>
                     </div>
@@ -1630,26 +1854,30 @@ server {
             </SpotlightCard>
           </section>
 
-          {/* 5. SINGLE-SERVER PRODUCTION ARMOR & REVERSE PROXY (Syntax-Highlighted Frame) */}
-          <section id="single-server-armor" className="scroll-mt-20">
-            <SpotlightCard className="p-5 sm:p-6 space-y-5">
+          {/* 5. SINGLE-SERVER PRODUCTION ARMOR & REVERSE PROXY (04 · Origin Hardening) */}
+          <section id="single-server-armor" className="scroll-mt-20 space-y-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
+                  04 · Origin Hardening
+                </span>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
+                  Reverse Proxy Armor
+                </h2>
+              </div>
+              <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
+                Self-Hosted / VPS
+              </span>
+            </div>
+
+            <SpotlightCard className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-semibold text-[#F4F6FA]">
-                      Single-Server Production Armor &amp; Reverse Proxy
-                    </h2>
-                    <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
-                      Self-Hosted / VPS
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-[#8A94A6]">
-                    Export a hardened reverse-proxy config with automatic rate limiting, security headers, and Edge Checking Page injection.
-                  </p>
-                </div>
+                <p className="text-xs text-[#9AA5B8]">
+                  Export a hardened reverse-proxy config with rate limiting, security headers, and Edge Checking Page injection.
+                </p>
 
                 {/* Stack Selector Pills */}
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.09] bg-[#06080E] p-1 text-xs font-mono">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.09] bg-[#060910] p-1 text-xs font-mono">
                   {(
                     [
                       { id: "nginx", label: "Nginx" },
@@ -1664,8 +1892,8 @@ server {
                       onClick={() => setServerStack(st.id)}
                       className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                         serverStack === st.id
-                          ? "bg-white/[0.12] text-white font-semibold"
-                          : "text-[#8A94A6] hover:text-white"
+                          ? "bg-white/[0.12] text-[#F3F6FB] font-semibold"
+                          : "text-[#9AA5B8] hover:text-[#F3F6FB]"
                       }`}
                     >
                       {st.label}
@@ -1674,9 +1902,9 @@ server {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="spx-armor-host" className="text-[11px] font-medium text-[#CBD5E1] block mb-1">
+                  <label htmlFor="spx-armor-host" className="text-[11px] font-medium text-[#E6EDF7] block mb-1">
                     Target Host / Domain
                   </label>
                   <input
@@ -1686,11 +1914,11 @@ server {
                     value={serverHost}
                     onChange={(e) => setServerHost(e.target.value)}
                     placeholder="yourdomain.com…"
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#06080E] px-3 font-mono text-xs text-[#F4F6FA] focus:outline-none focus-visible:border-white/35"
+                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] focus:outline-none focus-visible:border-white/35"
                   />
                 </div>
                 <div>
-                  <label htmlFor="spx-armor-port" className="text-[11px] font-medium text-[#CBD5E1] block mb-1">
+                  <label htmlFor="spx-armor-port" className="text-[11px] font-medium text-[#E6EDF7] block mb-1">
                     App Internal Port
                   </label>
                   <input
@@ -1700,11 +1928,11 @@ server {
                     value={serverPort}
                     onChange={(e) => setServerPort(e.target.value)}
                     placeholder="3000"
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#06080E] px-3 font-mono text-xs text-[#F4F6FA] tabular-nums focus:outline-none focus-visible:border-white/35"
+                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] tabular-nums focus:outline-none focus-visible:border-white/35"
                   />
                 </div>
                 <div>
-                  <label htmlFor="spx-armor-key" className="text-[11px] font-medium text-[#CBD5E1] block mb-1">
+                  <label htmlFor="spx-armor-key" className="text-[11px] font-medium text-[#E6EDF7] block mb-1">
                     Tenant Secret Key
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -1713,13 +1941,13 @@ server {
                       type={revealSecret ? "text" : "password"}
                       readOnly
                       value={activeSensorKey}
-                      className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#06080E] px-3 font-mono text-xs text-[#CBD5E1] focus:outline-none"
+                      className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#E6EDF7] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setRevealSecret((v) => !v)}
                       aria-label={revealSecret ? "Hide tenant secret key" : "Reveal tenant secret key"}
-                      className="size-9 rounded-lg border border-white/[0.1] bg-[#0E121B] grid place-items-center text-[#CBD5E1] hover:text-white cursor-pointer"
+                      className="size-9 rounded-lg border border-white/[0.1] bg-[#0E1420] grid place-items-center text-[#E6EDF7] hover:text-white cursor-pointer"
                     >
                       {revealSecret ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
                     </button>
@@ -1739,8 +1967,23 @@ server {
             </SpotlightCard>
           </section>
 
-          {/* 6. EDGE FIREWALL BLOCKLIST EXPORTER + INCIDENT WEBHOOKS */}
-          <section id="shield-defense-tools" className="scroll-mt-20 grid gap-6 lg:grid-cols-2">
+          {/* 6. EDGE FIREWALL BLOCKLIST EXPORTER + INCIDENT WEBHOOKS (05 · Enforcement & Alerting) */}
+          <section id="shield-defense-tools" className="scroll-mt-20 space-y-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
+                  05 · Enforcement &amp; Alerting
+                </span>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
+                  Firewall Blocklist &amp; Incident Webhooks
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[#9AA5B8]">
+                Instant rule compilation · Discord, Slack &amp; SIEM hooks
+              </span>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
             {/* Firewall Blocklist Exporter */}
             <SpotlightCard className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1856,8 +2099,8 @@ server {
                     Route high-severity WAF escalations directly to Discord, Slack, PagerDuty, or SIEM.
                   </p>
                 </div>
-                <span className="font-mono text-[10px] rounded border border-white/[0.1] bg-[#06080E] px-2 py-0.5 text-[#CBD5E1]">
-                  {webhooks.length > 0 ? `${webhooks.length} armed` : "Not Configured"}
+                <span className="font-mono text-[10px] rounded-full border border-white/[0.1] bg-[#060910] px-2.5 py-0.5 text-[#E6EDF7]">
+                  {webhooks.length > 0 ? `${webhooks.length} armed` : "Standby"}
                 </span>
               </div>
 
@@ -1943,28 +2186,29 @@ server {
                   ))}
                 </ul>
               ) : (
-                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#06080E]/60 p-4 text-center text-xs text-[#8A94A6]">
+                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#060910] p-4 text-center text-xs text-[#9AA5B8]">
                   No webhooks configured yet — add a Discord, Slack, or PagerDuty destination above.
                 </div>
               )}
             </SpotlightCard>
+            </div>
           </section>
 
           {/* 7. LIVE EDGE TELEMETRY TICKER STREAM (Collapsible) */}
           <LiveEdgeTelemetryTicker events={telemetryFeed} />
 
           {/* 8. DEDICATED NETSEC L3/L4 DDOS BANNER */}
-          <SpotlightCard tone="emerald" className="p-4 sm:p-5">
+          <SpotlightCard tone="emerald" className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="size-10 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 grid place-items-center text-[#10B981] shrink-0">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="size-10 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 grid place-items-center text-[#10B981] shrink-0">
                   <ShieldCheck className="size-5" aria-hidden="true" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#F4F6FA]">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-semibold text-[#F3F6FB]">
                     Need Network &amp; L3/L4 DDoS Protection?
                   </p>
-                  <p className="text-xs text-[#8A94A6]">
+                  <p className="text-xs text-[#9AA5B8]">
                     Launch our dedicated NetSec Anycast, XDP/eBPF, and TCP/UDP scrubbing portal at netsec.sparrowx.net.
                   </p>
                 </div>
@@ -1973,7 +2217,7 @@ server {
                 href={NETSEC_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#05060A] transition-colors shrink-0"
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-4 py-2 text-xs font-semibold text-[#04060A] transition-colors shrink-0"
               >
                 <Zap className="size-3.5" aria-hidden="true" />
                 <span>Open netsec.sparrowx.net</span>

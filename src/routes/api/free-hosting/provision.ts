@@ -5,6 +5,7 @@ const ProvisionSchema = z.object({
   planId: z.string().trim().min(2).max(40),
   eggId: z.coerce.number().int().positive(),
   serverName: z.string().trim().min(2).max(48).default("SparrowX Free Server"),
+  deviceFp: z.string().trim().regex(/^[a-z0-9_-]{16,128}$/i).optional(),
 });
 
 export const Route = createFileRoute("/api/free-hosting/provision")({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/api/free-hosting/provision")({
         const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
         const { provisionFreeServerForUser } = await import("@/lib/server/free-hosting.server");
+        const { parseSignedDeviceCookie } = await import("@/lib/server/anti-alt.server");
 
         const ip = extractClientIp(request);
         const ipRate = await checkRedisRateLimit(`free-provision:ip:${ip}`, 8, 60_000);
@@ -50,12 +52,18 @@ export const Route = createFileRoute("/api/free-hosting/provision")({
           );
         }
 
+        const headerFp = request.headers.get("x-sparrowx-device-fp")?.trim() || null;
+        const deviceCookieId = await parseSignedDeviceCookie(request.headers.get("cookie"));
+
         const result = await provisionFreeServerForUser({
           claims,
           planId: parsed.data.planId,
           eggId: parsed.data.eggId,
           serverName: parsed.data.serverName,
           clientIp: ip,
+          deviceFpHash: parsed.data.deviceFp ?? headerFp,
+          deviceCookieId,
+          headers: request.headers,
         });
 
         if (!result.ok) {

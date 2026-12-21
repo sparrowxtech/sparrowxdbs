@@ -30,6 +30,7 @@ import {
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
+import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
   formatRelativeTime,
   FrameworkIcon,
@@ -191,6 +192,21 @@ function ProjectControlPlanePage() {
 
   const [data, setData] = useState<ProjectControlPayload | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("github_connected") === "1") {
+      toast.success("GitHub reconnected — click Redeploy to retry.");
+      sp.delete("github_connected");
+      const nextSearch = sp.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`,
+      );
+    }
+  }, []);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -1408,6 +1424,44 @@ function ProjectControlPlanePage() {
               </div>
 
               {/* Ready Hand-Off Banner when Live */}
+              {project && buildProgress.isFailed && (() => {
+                const authPattern =
+                  /invalid username or token|authentication failed|could not read username|reconnect github|requires github authentication|git exited with code 128/i;
+                const isGitAuthError =
+                  authPattern.test(activeDeployment?.errorMessage || "") ||
+                  streamLogs.some(
+                    (l) =>
+                      (l.stage === "clone" || l.stage === "build") && authPattern.test(l.message),
+                  );
+                if (!isGitAuthError) return null;
+                return (
+                  <div className="px-4 py-3 border-b border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-semibold text-amber-200">
+                        Private GitHub repo or expired OAuth token detected
+                      </div>
+                      <p className="text-[11px] text-amber-100/80 leading-relaxed">
+                        Reconnect your GitHub account to refresh repository access. For private
+                        organization repos, ensure the SparrowX GitHub App has{" "}
+                        <span className="font-semibold text-amber-100">Contents: Read-only</span>{" "}
+                        access — or add a{" "}
+                        <code className="spx-mono text-amber-200">GITHUB_TOKEN</code> variable in
+                        Environment Variables.
+                      </p>
+                    </div>
+                    <a
+                      href={buildGithubLoginHref(`/projects/${project.id}?tab=logs`, {
+                        scope: "repo",
+                      })}
+                      className="h-8 rounded-md bg-amber-400 hover:bg-amber-300 text-[#05060A] font-semibold inline-flex items-center gap-1.5 px-3 text-xs shrink-0 transition-colors"
+                    >
+                      <GitBranch className="size-3.5" />
+                      <span>Reconnect GitHub</span>
+                    </a>
+                  </div>
+                );
+              })()}
+
               {project && buildProgress.isReady && (
                 <div className="px-4 py-3 border-b border-emerald-500/25 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">

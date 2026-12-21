@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Loader2, RefreshCw, Save, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Ban, Loader2, RefreshCw, Save, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,12 +7,20 @@ import { Input } from "@/components/ui/input";
 interface SecurityPolicy {
   enabled: boolean;
   scanIntervalMinutes: number;
-  enforcementMode: "audit_only" | "auto_suspend" | "auto_ban";
+  enforcementMode: "audit_only" | "auto_suspend" | "auto_ban" | "auto_purge";
   cpuAbuseThresholdPct: number;
   cpuAbuseStrikes: number;
   diskAbuseThresholdPct: number;
   blockDisallowedEggs: boolean;
   detectMinerSignatures: boolean;
+  detectGhostRunners: boolean;
+  autoPurgeGhostRunners: boolean;
+  antiAltAutoBan: boolean;
+  blockDisposableEmails: boolean;
+  blockDeviceFingerprintAlts: boolean;
+  minDiscordAccountAgeDays: number;
+  maxFreePerSubnet: number;
+  blockVpnProxy: boolean;
   blockMultiAccountIp: boolean;
   maxFreePerIp: number;
   whitelistedServerIds: number[];
@@ -38,11 +46,21 @@ interface BannedClient {
   bannedAt: string | null;
 }
 
+interface UnbannedClient {
+  id: string;
+  clientId: string | null;
+  email: string | null;
+  actor: string;
+  restoredCount: number;
+  unbannedAt: string;
+}
+
 export function AdminPteroSecurityAuditor() {
   const [policy, setPolicy] = useState<SecurityPolicy | null>(null);
   const [whitelistText, setWhitelistText] = useState("");
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [banned, setBanned] = useState<BannedClient[]>([]);
+  const [unbannedHistory, setUnbannedHistory] = useState<UnbannedClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -61,6 +79,7 @@ export function AdminPteroSecurityAuditor() {
         policy?: SecurityPolicy;
         logs?: AuditLog[];
         bannedClients?: BannedClient[];
+        unbannedHistory?: UnbannedClient[];
         error?: string;
       };
       if (!res.ok || !json.ok) throw new Error(json.error || "Failed to load security auditor.");
@@ -70,6 +89,7 @@ export function AdminPteroSecurityAuditor() {
       }
       setLogs(json.logs ?? []);
       setBanned(json.bannedClients ?? []);
+      setUnbannedHistory(json.unbannedHistory ?? []);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load Ptero Security Audit.");
     } finally {
@@ -95,9 +115,11 @@ export function AdminPteroSecurityAuditor() {
         policy?: SecurityPolicy;
         logs?: AuditLog[];
         bannedClients?: BannedClient[];
+        unbannedHistory?: UnbannedClient[];
         scannedServers?: number;
         findingsCount?: number;
         actionsTaken?: number;
+        purgedCount?: number;
         error?: string;
       };
       if (!res.ok || !json.ok) {
@@ -110,10 +132,13 @@ export function AdminPteroSecurityAuditor() {
       }
       if (json.logs) setLogs(json.logs);
       if (json.bannedClients) setBanned(json.bannedClients);
+      if (json.unbannedHistory) setUnbannedHistory(json.unbannedHistory);
       if (typeof json.scannedServers === "number") {
         toast.success(
-          `Scanned ${json.scannedServers} servers · ${json.findingsCount ?? 0} findings · ${json.actionsTaken ?? 0} enforced.`,
+          `Scanned ${json.scannedServers} servers · ${json.findingsCount ?? 0} findings · ${json.actionsTaken ?? 0} enforced (${json.purgedCount ?? 0} purged).`,
         );
+      } else if (payload.operation === "purge") {
+        toast.success(`Server #${String(payload.pteroServerId)} terminated & permanently purged.`);
       } else {
         toast.success("Security policy updated.");
       }
@@ -192,6 +217,7 @@ export function AdminPteroSecurityAuditor() {
                 <option value="audit_only">Audit Only (Log &amp; Alert)</option>
                 <option value="auto_suspend">Auto-Suspend Abusers</option>
                 <option value="auto_ban">Auto-Ban &amp; Suspend All</option>
+                <option value="auto_purge">Auto-Purge (Kill + Permanently Delete + Ban)</option>
               </select>
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -221,6 +247,26 @@ export function AdminPteroSecurityAuditor() {
                 className="border-white/10 bg-[#090B11] text-xs"
               />
             </label>
+            <label className="text-[11px] text-zinc-400 space-y-1">
+              Max Free Servers / Subnet (/24)
+              <Input
+                type="number"
+                value={policy.maxFreePerSubnet}
+                onChange={(e) => setPolicy({ ...policy, maxFreePerSubnet: Number(e.target.value) })}
+                className="border-white/10 bg-[#090B11] text-xs"
+              />
+            </label>
+            <label className="text-[11px] text-zinc-400 space-y-1">
+              Min Discord Account Age (Days)
+              <Input
+                type="number"
+                value={policy.minDiscordAccountAgeDays}
+                onChange={(e) =>
+                  setPolicy({ ...policy, minDiscordAccountAgeDays: Number(e.target.value) })
+                }
+                className="border-white/10 bg-[#090B11] text-xs"
+              />
+            </label>
           </div>
 
           <label className="block text-[11px] text-zinc-400 space-y-1">
@@ -239,7 +285,13 @@ export function AdminPteroSecurityAuditor() {
                 ["enabled", "Auto-Scan Active"],
                 ["blockDisallowedEggs", "Block Disallowed Eggs"],
                 ["detectMinerSignatures", "Detect Miner / DDoS Signatures"],
+                ["detectGhostRunners", "Detect Ghost Runners (Orphans, CI Runners, Hidden Daemons)"],
+                ["autoPurgeGhostRunners", "Auto-Terminate & Purge Ghost Runners"],
                 ["blockMultiAccountIp", "Block Multi-Account IP Farming"],
+                ["antiAltAutoBan", "Auto-Ban Confirmed Alt Accounts"],
+                ["blockDeviceFingerprintAlts", "Block Same-Device / Cookie Alts"],
+                ["blockDisposableEmails", "Block Disposable / Temp Emails"],
+                ["blockVpnProxy", "Block Tor / Proxy Headers"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="inline-flex items-center gap-2 cursor-pointer">
@@ -297,40 +349,78 @@ export function AdminPteroSecurityAuditor() {
         </Button>
       </form>
 
-      {/* Banned Accounts */}
-      {banned.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-300">
-            Banned Accounts ({banned.length})
+      {/* Active Ban List & Unban History */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2 rounded-xl border border-rose-500/25 bg-[#05060A] p-4">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
+            <Ban className="size-3.5" /> Active Ban List ({banned.length})
           </h3>
-          <div className="space-y-2">
-            {banned.map((b) => (
-              <div
-                key={b.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-[#05060A] px-4 py-2.5 text-xs"
-              >
-                <div>
-                  <span className="font-semibold text-white">{b.email || b.discordUsername}</span>
-                  <span className="ml-2 text-rose-300">{b.banReason || "Restricted"}</span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void postAction(
-                      { action: "unban_client", clientId: b.id, unsuspendServers: true },
-                      `unban-${b.id}`,
-                    )
-                  }
+          {banned.length === 0 ? (
+            <p className="py-4 text-center text-xs text-zinc-500">No accounts are currently banned.</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {banned.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-xs"
                 >
-                  <ShieldCheck className="size-3.5 text-emerald-400" /> Unban &amp; Restore
-                </Button>
-              </div>
-            ))}
-          </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white truncate">
+                      {b.email || b.discordUsername}
+                    </p>
+                    <p className="text-[11px] text-rose-300">
+                      {b.banReason || "Restricted"}
+                      {b.bannedAt ? ` · ${new Date(b.bannedAt).toLocaleDateString("en-IN")}` : ""}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy === `unban-${b.id}`}
+                    onClick={() =>
+                      void postAction(
+                        { action: "unban_client", clientId: b.id, unsuspendServers: true },
+                        `unban-${b.id}`,
+                      )
+                    }
+                  >
+                    <ShieldCheck className="size-3.5 text-emerald-400" /> Unban &amp; Restore
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+
+        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-[#05060A] p-4">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+            <ShieldCheck className="size-3.5" /> Unban List / History ({unbannedHistory.length})
+          </h3>
+          {unbannedHistory.length === 0 ? (
+            <p className="py-4 text-center text-xs text-zinc-500">No accounts have been unbanned yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {unbannedHistory.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white truncate">{u.email || u.clientId || "Account"}</p>
+                    <p className="text-[11px] text-emerald-300">
+                      Unbanned by {u.actor} · {u.restoredCount} server(s) restored
+                    </p>
+                  </div>
+                  <span className="font-mono text-[10px] text-zinc-400">
+                    {new Date(u.unbannedAt).toLocaleDateString("en-IN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Audit Log Feed */}
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#05060A]">
@@ -342,12 +432,13 @@ export function AdminPteroSecurityAuditor() {
               <th className="px-4 py-3">Server / Owner</th>
               <th className="px-4 py-3">Action</th>
               <th className="px-4 py-3">Evidence</th>
+              <th className="px-4 py-3 text-right">Moderation</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06]">
             {logs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">
                   No abuse incidents logged. Run a scan above to verify live Panel servers.
                 </td>
               </tr>
@@ -374,6 +465,40 @@ export function AdminPteroSecurityAuditor() {
                   <td className="px-4 py-2.5 font-mono text-emerald-300">{l.actionTaken}</td>
                   <td className="px-4 py-2.5 font-mono text-[10px] text-zinc-400 max-w-xs truncate">
                     {JSON.stringify(l.evidence)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    {l.pteroServerId && !l.actionTaken.includes("purged") ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        disabled={busy === `purge-${l.pteroServerId}`}
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `Kill and PERMANENTLY PURGE Pterodactyl Server #${l.pteroServerId} and its volumes? This cannot be undone.`,
+                            )
+                          ) {
+                            return;
+                          }
+                          void postAction(
+                            {
+                              action: "moderate_server",
+                              pteroServerId: l.pteroServerId,
+                              serverIdent: l.serverIdent || undefined,
+                              operation: "purge",
+                              reason: `Manual purge from audit finding (${l.ruleCode})`,
+                              banOwner: true,
+                            },
+                            `purge-${l.pteroServerId}`,
+                          );
+                        }}
+                      >
+                        <Trash2 className="size-3.5" /> Purge
+                      </Button>
+                    ) : (
+                      <span className="text-[10px] text-zinc-500">—</span>
+                    )}
                   </td>
                 </tr>
               ))

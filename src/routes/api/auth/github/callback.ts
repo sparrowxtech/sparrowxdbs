@@ -133,6 +133,8 @@ export const Route = createFileRoute("/api/auth/github/callback")({
 
           const tokenData = (await tokenRes.json()) as {
             access_token?: string;
+            refresh_token?: string;
+            expires_in?: number;
             scope?: string;
             error?: string;
             error_description?: string;
@@ -213,6 +215,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
                 providerAccountId: String(profile.id || existingClaims.email),
                 ...(profile.login ? { username: profile.login } : {}),
                 accessToken: tokenData.access_token!,
+                ...(tokenData.refresh_token ? { refreshToken: tokenData.refresh_token } : {}),
                 scope: resolvedScope,
               });
             } catch (err) {
@@ -288,6 +291,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
                 providerAccountId: String(profile.id || verifiedEmail),
                 ...(profile.login ? { username: profile.login } : {}),
                 accessToken: tokenData.access_token!,
+                ...(tokenData.refresh_token ? { refreshToken: tokenData.refresh_token } : {}),
                 scope: resolvedScope,
               }),
             )

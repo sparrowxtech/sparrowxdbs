@@ -176,6 +176,7 @@ export async function saveGithubOAuthToken(params: {
   providerAccountId: string;
   username?: string;
   accessToken: string;
+  refreshToken?: string;
   scope?: string;
 }): Promise<void> {
   const ctx = await ensureUserAndWorkspace({
@@ -187,6 +188,7 @@ export async function saveGithubOAuthToken(params: {
   if (!ctx) return;
   const { db, userId } = ctx;
   const encToken = encryptSecret(params.accessToken);
+  const encRefreshToken = params.refreshToken ? encryptSecret(params.refreshToken) : undefined;
   const existing = await db
     .select()
     .from(deployOauthAccounts)
@@ -200,6 +202,7 @@ export async function saveGithubOAuthToken(params: {
         providerAccountId: params.providerAccountId,
         username: params.username ?? existing[0].username,
         accessTokenEnc: encToken,
+        refreshTokenEnc: encRefreshToken ?? existing[0].refreshTokenEnc,
         scope: params.scope ?? existing[0].scope,
         updatedAt: new Date(),
       })
@@ -212,6 +215,7 @@ export async function saveGithubOAuthToken(params: {
       providerAccountId: params.providerAccountId,
       username: params.username ?? null,
       accessTokenEnc: encToken,
+      refreshTokenEnc: encRefreshToken ?? null,
       scope: params.scope ?? null,
     });
   }
@@ -242,9 +246,10 @@ export async function getGithubConnectionForActor(actor: DeployActor): Promise<{
   connected: boolean;
   username: string | null;
   accessToken: string | null;
+  userId: string | null;
 }> {
   const ctx = await ensureUserAndWorkspace(actor);
-  if (!ctx) return { connected: false, username: null, accessToken: null };
+  if (!ctx) return { connected: false, username: null, accessToken: null, userId: null };
   const [acct] = await ctx.db
     .select()
     .from(deployOauthAccounts)
@@ -252,15 +257,81 @@ export async function getGithubConnectionForActor(actor: DeployActor): Promise<{
       and(eq(deployOauthAccounts.userId, ctx.userId), eq(deployOauthAccounts.provider, "github")),
     )
     .limit(1);
-  if (!acct) return { connected: false, username: null, accessToken: null };
+  if (!acct) return { connected: false, username: null, accessToken: null, userId: ctx.userId };
   try {
     return {
       connected: true,
       username: acct.username,
       accessToken: decryptSecret(acct.accessTokenEnc),
+      userId: ctx.userId,
     };
   } catch {
-    return { connected: false, username: acct.username, accessToken: null };
+    return { connected: false, username: acct.username, accessToken: null, userId: ctx.userId };
+  }
+}
+
+export async function refreshGithubOAuthTokenForUser(
+  userId: string,
+): Promise<{ accessToken: string; refreshToken: string | null } | null> {
+  try {
+    const conn = await getDeployDb();
+    if (!conn) return null;
+    const [acct] = await conn.db
+      .select()
+      .from(deployOauthAccounts)
+      .where(and(eq(deployOauthAccounts.userId, userId), eq(deployOauthAccounts.provider, "github")))
+      .limit(1);
+    if (!acct?.refreshTokenEnc) return null;
+
+    const refreshToken = decryptSecret(acct.refreshTokenEnc);
+    if (!refreshToken) return null;
+
+    const { githubOAuthCredentials } = await import("@/lib/server/config.server");
+    const { clientId, clientSecret } = githubOAuthCredentials();
+    if (!clientId || !clientSecret) return null;
+
+    const res = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+    };
+    if (!data.access_token) return null;
+
+    const nextAccessTokenEnc = encryptSecret(data.access_token);
+    const nextRefreshTokenEnc = data.refresh_token
+      ? encryptSecret(data.refresh_token)
+      : acct.refreshTokenEnc;
+
+    await conn.db
+      .update(deployOauthAccounts)
+      .set({
+        accessTokenEnc: nextAccessTokenEnc,
+        refreshTokenEnc: nextRefreshTokenEnc,
+        updatedAt: new Date(),
+      })
+      .where(eq(deployOauthAccounts.id, acct.id));
+
+    return {
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token ?? null,
+    };
+  } catch {
+    return null;
   }
 }
 

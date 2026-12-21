@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
+import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
 
 export const Route = createFileRoute("/free-hosting")({
   ssr: false,
@@ -28,9 +29,11 @@ export const Route = createFileRoute("/free-hosting")({
       {
         name: "description",
         content:
-          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) on SparrowX's isolated India Free Sandbox node.",
+          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) on SparrowX's India game servers.",
       },
+      ...ADSENSE_HEAD_META,
     ],
+    scripts: [...ADSENSE_HEAD_SCRIPTS],
   }),
   component: FreeHostingPage,
 });
@@ -90,6 +93,7 @@ interface FreeStatusPayload {
     inDiscordGuild: boolean;
     isBanned: boolean;
     banReason: string | null;
+    bannedAt: string | null;
     requireVerifiedEmail: boolean;
     requireDiscordOauth: boolean;
     requireDiscordGuild: boolean;
@@ -109,6 +113,55 @@ function formatCountdown(iso: string): string {
 function formatDiskGb(mb: number): string {
   const gb = mb / 1024;
   return Number.isInteger(gb) ? `${gb} GB` : `${gb.toFixed(1)} GB`;
+}
+
+function fnv1aHex(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0").repeat(4);
+}
+
+async function computeDeviceFingerprint(): Promise<string | undefined> {
+  if (typeof window === "undefined") return undefined;
+  try {
+    let webglRenderer = "";
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (gl && "getExtension" in gl) {
+        const dbg = (gl as WebGLRenderingContext).getExtension("WEBGL_debug_renderer_info");
+        if (dbg) {
+          webglRenderer = String(
+            (gl as WebGLRenderingContext).getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "",
+          );
+        }
+      }
+    } catch {
+      // ignore WebGL unavailable
+    }
+
+    const parts = [
+      window.screen?.width ?? 0,
+      window.screen?.height ?? 0,
+      window.screen?.colorDepth ?? 0,
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+      navigator.hardwareConcurrency ?? 0,
+      navigator.language || "",
+      navigator.platform || "",
+      webglRenderer,
+    ].join("|");
+
+    if (window.crypto?.subtle?.digest) {
+      const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return fnv1aHex(parts);
+  } catch {
+    return undefined;
+  }
 }
 
 function FreeHostingPage() {
@@ -167,11 +220,12 @@ function FreeHostingPage() {
     const serverName = (serverNames[plan.id] || `${plan.name} Server`).trim();
     setDeployingPlan(plan.id);
     try {
+      const deviceFp = await computeDeviceFingerprint();
       const res = await fetch("/api/free-hosting/provision", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: plan.id, eggId, serverName }),
+        body: JSON.stringify({ planId: plan.id, eggId, serverName, ...(deviceFp ? { deviceFp } : {}) }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
@@ -225,6 +279,7 @@ function FreeHostingPage() {
 
   return (
     <div className="min-h-screen bg-[#05060A] text-zinc-100">
+      <FreeServiceAdSense />
       <Toaster theme="dark" position="bottom-right" />
 
       {/* Header */}
@@ -240,7 +295,7 @@ function FreeHostingPage() {
               SPARROWX
             </span>
             <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-              Free Sandbox
+              Free Hosting
             </span>
           </Link>
           <div className="flex items-center gap-2">
@@ -251,31 +306,76 @@ function FreeHostingPage() {
             >
               Paid Plans
             </Link>
-            <Link
-              to="/game/dashboard"
-              search={{}}
-              className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
-            >
-              Client Area
-            </Link>
+            {u ? (
+              <>
+                <span className="hidden rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 sm:inline-block max-w-[180px] truncate">
+                  {u.email}
+                </span>
+                <Link
+                  to="/game/dashboard"
+                  search={{}}
+                  className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                >
+                  Client Area
+                </Link>
+              </>
+            ) : (
+              <a
+                href={`/login?next=${encodeURIComponent("/free-hosting")}`}
+                className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+              >
+                Sign In
+              </a>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-8 px-5 py-10">
+        {/* Prominent Ban Notice + Discord Appeal CTA */}
+        {u?.isBanned && (
+          <section className="rounded-3xl border border-rose-500/50 bg-rose-950/35 p-6 space-y-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-200">
+                  <ShieldAlert className="size-3.5" /> Account Banned / Restricted
+                </div>
+                <h2 className="font-display text-xl font-bold text-white">
+                  Your Account Has Been Banned / Restricted
+                </h2>
+                <p className="text-sm text-rose-100/90">
+                  Reason: <strong>{u.banReason || "Policy or anti-abuse violation"}</strong>
+                </p>
+                <p className="font-mono text-[11px] text-rose-200/80">
+                  Account: {u.email}
+                  {u.bannedAt ? ` · Banned on ${new Date(u.bannedAt).toLocaleString("en-IN")}` : ""}
+                </p>
+              </div>
+              <a
+                href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white hover:bg-rose-400"
+              >
+                <Users className="size-4" /> Appeal Ban on Discord <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+          </section>
+        )}
+
         {/* Hero + Live Batch Counter */}
         <section className="rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-3 max-w-2xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                 <Gamepad2 className="size-3.5" />
-                <span>{status?.batchLabel ?? "Batch #1"} · India — Free Sandbox</span>
+                <span>{status?.batchLabel ?? "Batch #1"} · India Game Servers</span>
               </div>
               <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                 Free Game Server Hosting
               </h1>
               <p className="text-sm leading-relaxed text-zinc-400">
-                Game eggs only, ring-fenced inside an isolated sandbox node with DDoS-shielded routing.
+                Deploy a real game server in seconds on DDoS-shielded India hardware.
                 One free server per player with {status?.renewalDays ?? 5}-day free renewal and{" "}
                 {status?.idleSleepMinutes ?? 20}-minute idle auto-sleep.
               </p>
@@ -322,7 +422,7 @@ function FreeHostingPage() {
                 </a>
               ) : (
                 <p className="font-mono text-[10px] text-zinc-400">
-                  {status?.nodeCount ?? 0} active sandbox node{(status?.nodeCount ?? 0) === 1 ? "" : "s"} · MOTD:{" "}
+                  {status?.nodeCount ?? 0} active game server node{(status?.nodeCount ?? 0) === 1 ? "" : "s"} · MOTD:{" "}
                   {status?.motdBranding ?? "Powered by SparrowX.net"}
                 </p>
               )}
@@ -380,6 +480,13 @@ function FreeHostingPage() {
                 >
                   Open Game Panel <ExternalLink className="size-3.5" />
                 </a>
+                <Link
+                  to="/game/dashboard"
+                  search={{}}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                >
+                  Panel Credentials
+                </Link>
               </div>
             </div>
 
@@ -636,6 +743,13 @@ function FreeHostingPage() {
                         >
                           <Lock className="size-3.5" /> Slots Full — Join Waitlist
                         </a>
+                      ) : !u ? (
+                        <a
+                          href={`/login?next=${encodeURIComponent("/free-hosting")}`}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                        >
+                          <Rocket className="size-4" /> Sign In to Deploy
+                        </a>
                       ) : (
                         <Button
                           type="button"
@@ -648,13 +762,11 @@ function FreeHostingPage() {
                           ) : (
                             <Rocket className="size-4" />
                           )}
-                          {u?.existingFreeServer
+                          {u.existingFreeServer
                             ? "Already Claimed (1/User)"
-                            : !u
-                              ? "Sign In to Deploy"
-                              : !isEligible
-                                ? "Complete Checklist Above"
-                                : `Deploy ${plan.name}`}
+                            : !isEligible
+                              ? "Complete Checklist Above"
+                              : `Deploy ${plan.name}`}
                         </Button>
                       )}
 

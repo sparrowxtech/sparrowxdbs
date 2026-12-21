@@ -10,7 +10,9 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
         }
 
-        const { getGithubConnectionForActor } = await import("@/lib/server/deploy-store.server");
+        const { getGithubConnectionForActor, refreshGithubOAuthTokenForUser } = await import(
+          "@/lib/server/deploy-store.server"
+        );
         const gh = await getGithubConnectionForActor(auth.actor);
         const url = new URL(request.url);
         const detectRepo = url.searchParams.get("detect");
@@ -29,94 +31,281 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
           /^[a-zA-Z0-9_.-]+$/.test(safeRepo);
         if (isSafeRepoSlug) {
           const safeRepoPath = `${encodeURIComponent(safeOwner)}/${encodeURIComponent(safeRepo)}`;
-          const headers: Record<string, string> = {
+          const ghHeaders: Record<string, string> = {
             Accept: "application/vnd.github+json",
             "User-Agent": "SparrowX-Deploy/2.0",
           };
-          if (gh.accessToken) headers.Authorization = `Bearer ${gh.accessToken}`;
+          if (gh.accessToken) ghHeaders.Authorization = `Bearer ${gh.accessToken}`;
 
-          try {
-            const contentsRes = await fetch(`https://api.github.com/repos/${safeRepoPath}/contents`, {
-              headers,
+          let triedRefresh = false;
+          let triedAnon = false;
+          const fetchGithub = async (endpoint: string): Promise<Response> => {
+            let res = await fetch(endpoint, {
+              headers: { ...ghHeaders },
               signal: AbortSignal.timeout(6000),
             });
-            const items = contentsRes.ok
-              ? ((await contentsRes.json()) as Array<{ name?: string }>)
+            if (res.status === 401 && ghHeaders.Authorization) {
+              if (!triedRefresh && gh.userId) {
+                triedRefresh = true;
+                const refreshed = await refreshGithubOAuthTokenForUser(gh.userId);
+                if (refreshed?.accessToken) {
+                  ghHeaders.Authorization = `Bearer ${refreshed.accessToken}`;
+                  res = await fetch(endpoint, {
+                    headers: { ...ghHeaders },
+                    signal: AbortSignal.timeout(6000),
+                  });
+                }
+              }
+              if (res.status === 401 && !triedAnon) {
+                triedAnon = true;
+                delete ghHeaders.Authorization;
+                res = await fetch(endpoint, {
+                  headers: { ...ghHeaders },
+                  signal: AbortSignal.timeout(6000),
+                });
+              }
+            }
+            return res;
+          };
+
+          type GhContentItem = { name?: string; type?: string };
+
+          try {
+            const [metaRes, rootContentsRes] = await Promise.all([
+              fetchGithub(`https://api.github.com/repos/${safeRepoPath}`),
+              fetchGithub(`https://api.github.com/repos/${safeRepoPath}/contents`),
+            ]);
+
+            if (
+              (metaRes.status === 404 || metaRes.status === 401 || metaRes.status === 403) &&
+              (rootContentsRes.status === 404 ||
+                rootContentsRes.status === 401 ||
+                rootContentsRes.status === 403)
+            ) {
+              return Response.json(
+                {
+                  ok: true,
+                  detected: null,
+                  requiresAuth: true,
+                  error:
+                    "Could not inspect repository. If it is private, connect or reconnect GitHub with repo access.",
+                },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            }
+
+            const repoMeta = metaRes.ok
+              ? ((await metaRes.json()) as { default_branch?: string })
+              : {};
+            const defaultBranch = repoMeta.default_branch?.trim() || "main";
+
+            const rootItems = rootContentsRes.ok
+              ? ((await rootContentsRes.json()) as GhContentItem[])
               : [];
-            const names = new Set(items.map((i) => String(i.name || "").toLowerCase()));
+            let activeItems = Array.isArray(rootItems) ? rootItems : [];
+            let rootDir = "./";
+            let contentsPrefix = "";
+
+            const appMarkers = new Set([
+              "package.json",
+              "dockerfile",
+              "requirements.txt",
+              "pyproject.toml",
+              "go.mod",
+              "index.html",
+            ]);
+            const hasRootMarker = activeItems.some((i) =>
+              appMarkers.has(String(i.name || "").toLowerCase()),
+            );
+
+            if (!hasRootMarker) {
+              const monorepoCandidates = ["frontend", "web", "app", "client", "site"];
+              const dirMap = new Map(
+                activeItems
+                  .filter((i) => i.type === "dir" && i.name)
+                  .map((i) => [String(i.name).toLowerCase(), String(i.name)]),
+              );
+              for (const cand of monorepoCandidates) {
+                const realDirName = dirMap.get(cand);
+                if (!realDirName) continue;
+                const subRes = await fetchGithub(
+                  `https://api.github.com/repos/${safeRepoPath}/contents/${encodeURIComponent(realDirName)}`,
+                ).catch(() => null);
+                if (!subRes || !subRes.ok) continue;
+                const subItems = (await subRes.json().catch(() => [])) as GhContentItem[];
+                if (
+                  Array.isArray(subItems) &&
+                  subItems.some((i) => appMarkers.has(String(i.name || "").toLowerCase()))
+                ) {
+                  activeItems = subItems;
+                  rootDir = `./${realDirName}`;
+                  contentsPrefix = `${encodeURIComponent(realDirName)}/`;
+                  break;
+                }
+              }
+            }
+
+            const names = new Set(activeItems.map((i) => String(i.name || "").toLowerCase()));
+            const hasDockerfile = names.has("dockerfile");
 
             let framework = "static";
-            let buildMethod: "railpack" | "dockerfile" = "railpack";
-            let buildCommand = "";
-            let startCommand = "";
+            let label = "Static HTML";
+            let packageManager: "bun" | "pnpm" | "yarn" | "npm" | "pip" | "go" | "static" = "static";
+            const buildMethod: "railpack" | "dockerfile" = "railpack";
+            let recommendedBuildCommand = "";
+            let recommendedStartCommand = "";
             let outputDir = ".";
             let port = 3000;
 
-            if (names.has("dockerfile")) {
-              framework = "docker";
-              buildMethod = "dockerfile";
-              buildCommand = "docker build .";
-              outputDir = ".";
-              port = 3000;
-            } else if (names.has("requirements.txt") || names.has("pyproject.toml")) {
-              framework = "python";
-              buildCommand = "pip install -r requirements.txt";
-              startCommand = "uvicorn main:app --host 0.0.0.0 --port 8000";
-              port = 8000;
-            } else if (names.has("package.json")) {
-              const pkgRes = await fetch(
-                `https://api.github.com/repos/${safeRepoPath}/contents/package.json`,
-                { headers, signal: AbortSignal.timeout(5000) },
+            if (names.has("package.json")) {
+              if (names.has("bun.lock") || names.has("bun.lockb")) packageManager = "bun";
+              else if (names.has("pnpm-lock.yaml")) packageManager = "pnpm";
+              else if (names.has("yarn.lock")) packageManager = "yarn";
+              else packageManager = "npm";
+
+              const pkgRes = await fetchGithub(
+                `https://api.github.com/repos/${safeRepoPath}/contents/${contentsPrefix}package.json`,
               ).catch(() => null);
-              let depsText = "";
+
+              let pkg: {
+                scripts?: Record<string, string>;
+                dependencies?: Record<string, string>;
+                devDependencies?: Record<string, string>;
+              } = {};
               if (pkgRes && pkgRes.ok) {
                 const pkgJson = (await pkgRes.json()) as { content?: string };
                 if (pkgJson.content) {
-                  depsText = Buffer.from(pkgJson.content, "base64").toString("utf8");
+                  try {
+                    pkg = JSON.parse(Buffer.from(pkgJson.content, "base64").toString("utf8"));
+                  } catch {
+                    pkg = {};
+                  }
                 }
               }
-              if (depsText.includes("@tanstack/react-start")) {
+
+              const allDeps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+              const hasBuildScript = Boolean(pkg.scripts?.build);
+              const hasStartScript = Boolean(pkg.scripts?.start);
+              const pmBuild =
+                packageManager === "bun"
+                  ? "bun run build"
+                  : packageManager === "pnpm"
+                    ? "pnpm run build"
+                    : packageManager === "yarn"
+                      ? "yarn build"
+                      : "npm run build";
+
+              if (allDeps["@tanstack/react-start"] || allDeps.nuxt || allDeps.nitropack) {
                 framework = "tanstack";
-                buildCommand = "npm run build";
-                startCommand = "node .output/server/index.mjs";
+                label = allDeps["@tanstack/react-start"]
+                  ? "TanStack Start"
+                  : allDeps.nuxt
+                    ? "Nuxt"
+                    : "Nitro Server";
+                recommendedBuildCommand = hasBuildScript ? pmBuild : "";
+                recommendedStartCommand = "node .output/server/index.mjs";
                 outputDir = ".output";
-              } else if (depsText.includes('"next"')) {
+                port = 3000;
+              } else if (allDeps.next) {
                 framework = "nextjs";
-                buildCommand = "npm run build";
-                startCommand = "npm run start";
+                label = "Next.js";
+                recommendedBuildCommand = hasBuildScript ? pmBuild : "npx next build";
+                recommendedStartCommand = hasStartScript
+                  ? "npm run start"
+                  : "npx next start -H 0.0.0.0 -p 3000";
                 outputDir = ".next";
-              } else if (depsText.includes('"vite"')) {
+                port = 3000;
+              } else if (allDeps.vite || allDeps.astro || allDeps["react-scripts"]) {
                 framework = "vite";
-                buildCommand = "npm run build";
-                startCommand = "npx serve -s dist";
-                outputDir = "dist";
+                label = allDeps.astro
+                  ? "Astro Static"
+                  : allDeps["react-scripts"]
+                    ? "Create React App"
+                    : "Vite / React";
+                recommendedBuildCommand = hasBuildScript ? pmBuild : "";
+                recommendedStartCommand = "npx --yes serve -s dist";
+                outputDir = allDeps["react-scripts"] ? "build" : "dist";
+                port = 3000;
               } else {
                 framework = "node";
-                buildCommand = "npm install";
-                startCommand = "npm start";
+                label = allDeps.express
+                  ? "Express API"
+                  : allDeps.fastify
+                    ? "Fastify API"
+                    : allDeps["@nestjs/core"]
+                      ? "NestJS API"
+                      : "Node.js App";
+                recommendedBuildCommand = hasBuildScript ? pmBuild : "";
+                recommendedStartCommand = hasStartScript ? "npm run start" : "";
                 outputDir = ".";
+                port = 3000;
               }
+            } else if (names.has("go.mod")) {
+              framework = "node";
+              label = "Go Service";
+              packageManager = "go";
+              recommendedBuildCommand = "CGO_ENABLED=0 go build -o /app/server .";
+              recommendedStartCommand = "/app/server";
+              outputDir = ".";
+              port = 8080;
+            } else if (names.has("requirements.txt") || names.has("pyproject.toml")) {
+              framework = "python";
+              label = "Python App";
+              packageManager = "pip";
+              recommendedBuildCommand = "";
+              recommendedStartCommand = "uvicorn main:app --host 0.0.0.0 --port 8000";
+              outputDir = ".";
+              port = 8000;
+            } else if (names.has("index.html")) {
+              framework = "static";
+              label = "Static HTML/CSS/JS";
+              packageManager = "static";
+              recommendedBuildCommand = "";
+              recommendedStartCommand = "";
+              outputDir = ".";
+              port = 80;
+            } else if (hasDockerfile) {
+              framework = "docker";
+              label = "Dockerfile";
+              packageManager = "static";
+              recommendedBuildCommand = "";
+              recommendedStartCommand = "";
+              outputDir = ".";
+              port = 3000;
             }
 
             return Response.json(
               {
                 ok: true,
-                detected: { framework, buildMethod, buildCommand, startCommand, outputDir, port },
+                requiresAuth: false,
+                detected: {
+                  framework,
+                  label,
+                  packageManager,
+                  buildMethod: !names.has("package.json") && !names.has("go.mod") && !names.has("requirements.txt") && !names.has("pyproject.toml") && hasDockerfile ? "dockerfile" : buildMethod,
+                  buildCommand: recommendedBuildCommand,
+                  startCommand: recommendedStartCommand,
+                  recommendedBuildCommand,
+                  recommendedStartCommand,
+                  outputDir,
+                  port,
+                  defaultBranch,
+                  rootDir,
+                  hasDockerfile,
+                },
               },
               { headers: { "Cache-Control": "no-store" } },
             );
           } catch {
-            return Response.json({
-              ok: true,
-              detected: {
-                framework: "nextjs",
-                buildMethod: "railpack",
-                buildCommand: "npm run build",
-                startCommand: "npm run start",
-                outputDir: ".next",
-                port: 3000,
+            return Response.json(
+              {
+                ok: true,
+                detected: null,
+                requiresAuth: false,
+                error: "Repository auto-inspection timed out — SparrowX will auto-detect directly during build.",
               },
-            });
+              { headers: { "Cache-Control": "no-store" } },
+            );
           }
         }
 
@@ -128,7 +317,7 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
         }
 
         try {
-          const res = await fetch(
+          let res = await fetch(
             "https://api.github.com/user/repos?sort=updated&per_page=40&affiliation=owner,collaborator",
             {
               headers: {
@@ -139,6 +328,22 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
               signal: AbortSignal.timeout(8000),
             },
           );
+          if (res.status === 401 && gh.userId) {
+            const refreshed = await refreshGithubOAuthTokenForUser(gh.userId);
+            if (refreshed?.accessToken) {
+              res = await fetch(
+                "https://api.github.com/user/repos?sort=updated&per_page=40&affiliation=owner,collaborator",
+                {
+                  headers: {
+                    Authorization: `Bearer ${refreshed.accessToken}`,
+                    Accept: "application/vnd.github+json",
+                    "User-Agent": "SparrowX-Deploy/2.0",
+                  },
+                  signal: AbortSignal.timeout(8000),
+                },
+              );
+            }
+          }
           if (!res.ok) {
             return Response.json(
               {

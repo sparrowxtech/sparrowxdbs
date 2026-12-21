@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
+import { FreeServiceAdSense } from "@/lib/adsense";
 import {
   UploadCloud,
   Shield,
@@ -847,6 +848,7 @@ export function SparrowxDropEngine() {
 
   return (
     <div className="min-h-screen bg-[#05060A] text-white flex flex-col font-sans selection:bg-[#A855F7] selection:text-white">
+      <FreeServiceAdSense />
       {/* ELEGANT NAVBAR (MIDNIGHT BLACK & ELECTRIC PURPLE) */}
       <header className="border-b border-purple-500/20 bg-[#05060A]/90 sticky top-0 z-40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">

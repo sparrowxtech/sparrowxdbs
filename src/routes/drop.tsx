@@ -3,9 +3,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
+import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
 
 export const Route = createFileRoute("/drop")({
-  head: () => buildRouteHeadFromProfile(SEO_PROFILES.drop),
+  head: () => {
+    const base = buildRouteHeadFromProfile(SEO_PROFILES.drop);
+    return {
+      ...base,
+      meta: [...(base.meta ?? []), ...ADSENSE_HEAD_META],
+      scripts: [...((base as { scripts?: Array<Record<string, unknown>> }).scripts ?? []), ...ADSENSE_HEAD_SCRIPTS],
+    };
+  },
   component: SparrowxDropRoute,
 });
 
@@ -19,6 +27,7 @@ function SparrowxDropRoute() {
 
   return (
     <>
+      <FreeServiceAdSense />
       <SparrowxDropEngine />
       <BackgroundEngineToaster />
     </>

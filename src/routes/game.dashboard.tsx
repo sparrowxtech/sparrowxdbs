@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Database, ExternalLink, Gift, Loader2, LogOut, Plus, ShieldCheck, Wrench } from "lucide-react";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
@@ -114,6 +114,19 @@ function GameDashboard() {
   const { deploy, egg: initialEggQuery, section: initialSection } = Route.useSearch();
   const { data, isLoading, error } = useDashboard();
   const { data: servers } = useServers();
+  const { data: banStatus } = useQuery<{
+    ok?: boolean;
+    discordInviteUrl?: string;
+    user?: { email?: string; isBanned?: boolean; banReason?: string | null; bannedAt?: string | null } | null;
+  }>({
+    queryKey: ["free-hosting-ban-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/free-hosting/status", { credentials: "include", cache: "no-store" });
+      if (!res.ok) return { ok: false };
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
   const [topUp, setTopUp] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [promoCode, setPromoCode] = useState("");
@@ -273,6 +286,33 @@ function GameDashboard() {
               </Button>
             </div>
           )
+        )}
+
+        {banStatus?.user?.isBanned && (
+          <section className="rounded-3xl border border-rose-500/50 bg-rose-950/35 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                Account Banned / Restricted
+              </p>
+              <h2 className="font-display text-lg font-bold text-white">
+                Your Account Has Been Banned / Restricted
+              </h2>
+              <p className="text-xs text-rose-100/90">
+                Reason: <strong>{banStatus.user.banReason || "Policy or anti-abuse violation"}</strong>
+                {banStatus.user.bannedAt
+                  ? ` · ${new Date(banStatus.user.bannedAt).toLocaleString("en-IN")}`
+                  : ""}
+              </p>
+            </div>
+            <a
+              href={banStatus.discordInviteUrl || "https://discord.gg/sparrowx"}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+            >
+              Appeal Ban on Discord <ExternalLink className="size-3.5" />
+            </a>
+          </section>
         )}
 
         {data?.isAdmin && showAdminPanel && <AdminControlPanel />}

@@ -92,13 +92,13 @@ export function ShieldCommandPalette({
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <DialogTitle className="sr-only">SparrowX Shield Command Palette</DialogTitle>
-      <div className="bg-[#080B12] text-[#F4F6FA] border border-white/[0.12] rounded-xl overflow-hidden">
+      <div className="bg-[#090D15] text-[#F3F6FB] border border-white/[0.1] rounded-xl overflow-clip shadow-[0_24px_64px_-20px_rgba(0,0,0,0.85)]">
         <CommandInput
           placeholder="Search SOC modules, domains, run audit, toggle attack drill…"
-          className="text-xs font-mono text-[#F4F6FA] placeholder:text-[#64748B]"
+          className="text-xs font-mono text-[#F3F6FB] placeholder:text-[#6E7B91]"
         />
-        <CommandList className="max-h-[360px] bg-[#080B12]">
-          <CommandEmpty className="py-8 text-center text-xs font-mono text-[#8A94A6]">
+        <CommandList className="spx-shield-scroll max-h-[360px] bg-[#090D15]">
+          <CommandEmpty className="py-8 text-center text-xs font-mono text-[#9AA5B8]">
             No matching SOC command or domain found.
           </CommandEmpty>
 

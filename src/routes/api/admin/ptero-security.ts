@@ -33,12 +33,20 @@ const PolicyUpdateSchema = z.object({
   action: z.literal("update_policy"),
   enabled: z.boolean().optional(),
   scanIntervalMinutes: z.coerce.number().int().min(1).max(60).optional(),
-  enforcementMode: z.enum(["audit_only", "auto_suspend", "auto_ban"]).optional(),
+  enforcementMode: z.enum(["audit_only", "auto_suspend", "auto_ban", "auto_purge"]).optional(),
   cpuAbuseThresholdPct: z.coerce.number().int().min(50).max(100).optional(),
   cpuAbuseStrikes: z.coerce.number().int().min(1).max(20).optional(),
   diskAbuseThresholdPct: z.coerce.number().int().min(70).max(100).optional(),
   blockDisallowedEggs: z.boolean().optional(),
   detectMinerSignatures: z.boolean().optional(),
+  detectGhostRunners: z.boolean().optional(),
+  autoPurgeGhostRunners: z.boolean().optional(),
+  antiAltAutoBan: z.boolean().optional(),
+  blockDisposableEmails: z.boolean().optional(),
+  blockDeviceFingerprintAlts: z.boolean().optional(),
+  minDiscordAccountAgeDays: z.coerce.number().int().min(0).max(365).optional(),
+  maxFreePerSubnet: z.coerce.number().int().min(1).max(50).optional(),
+  blockVpnProxy: z.boolean().optional(),
   blockMultiAccountIp: z.boolean().optional(),
   maxFreePerIp: z.coerce.number().int().min(1).max(10).optional(),
   whitelistedServerIds: z.array(z.coerce.number().int().positive()).optional(),
@@ -66,7 +74,10 @@ const UnbanSchema = z.object({
 const ServerModerationSchema = z.object({
   action: z.literal("moderate_server"),
   pteroServerId: z.coerce.number().int().positive(),
-  operation: z.enum(["suspend", "unsuspend"]),
+  operation: z.enum(["suspend", "unsuspend", "purge"]),
+  serverIdent: z.string().trim().max(32).optional(),
+  reason: z.string().trim().max(240).optional(),
+  banOwner: z.boolean().default(false),
 });
 
 const SecurityActionSchema = z.discriminatedUnion("action", [
@@ -86,10 +97,11 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
 
         const sec = await import("@/lib/server/ptero-security-auditor.server");
         const { integrations } = await import("@/lib/server/config.server");
-        const [policy, logs, bannedClients] = await Promise.all([
+        const [policy, logs, bannedClients, unbannedHistory] = await Promise.all([
           sec.getPteroSecurityPolicy(),
           sec.listPteroSecurityAuditLogs(120),
           sec.listBannedClients(),
+          sec.listUnbannedHistory(60),
         ]);
         return Response.json(
           {
@@ -97,6 +109,7 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
             policy,
             logs,
             bannedClients,
+            unbannedHistory,
             panelConfigured: integrations().pterodactyl,
             clientApiConfigured: integrations().pteroLiveUsage,
           },
@@ -163,10 +176,35 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
               unsuspendServers: d.unsuspendServers,
               actor: auth.actor,
             });
-            const bannedClients = await sec.listBannedClients();
-            return Response.json({ ...res, bannedClients }, { headers: { "Cache-Control": "no-store" } });
+            const [bannedClients, unbannedHistory, logs] = await Promise.all([
+              sec.listBannedClients(),
+              sec.listUnbannedHistory(60),
+              sec.listPteroSecurityAuditLogs(120),
+            ]);
+            return Response.json(
+              { ...res, bannedClients, unbannedHistory, logs },
+              { headers: { "Cache-Control": "no-store" } },
+            );
           }
           if (d.action === "moderate_server") {
+            if (d.operation === "purge") {
+              const res = await sec.purgeSuspiciousServer({
+                pteroServerId: d.pteroServerId,
+                serverIdent: d.serverIdent ?? null,
+                ruleCode: "MANUAL_PURGE",
+                reason: d.reason || "Purged by Master Admin",
+                actor: auth.actor,
+                banOwner: d.banOwner,
+              });
+              const [logs, bannedClients] = await Promise.all([
+                sec.listPteroSecurityAuditLogs(120),
+                sec.listBannedClients(),
+              ]);
+              return Response.json(
+                { ...res, pteroServerId: d.pteroServerId, operation: d.operation, logs, bannedClients },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            }
             if (d.operation === "suspend") await ptero.suspendServer(d.pteroServerId);
             else await ptero.unsuspendServer(d.pteroServerId);
             return Response.json(

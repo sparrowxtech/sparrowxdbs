@@ -120,11 +120,28 @@ require __DIR__ . '/../vendor/autoload.php';
 $app = require_once __DIR__ . '/../bootstrap/app.php';
 
 $ssoPayload = $payload;
-$app->booting(function () use ($app, $ssoPayload) {
-    $app['router']->middleware('web')->get('/sparrowx-sso.php', function (\Illuminate\Http\Request $request) use ($ssoPayload) {
+$kernel = $app->make(\Illuminate\Contracts\Http\Kernel::class);
+$request = \Illuminate\Http\Request::capture();
+$app->instance('request', $request);
+$kernel->bootstrap();
+
+$encryptCookiesClass = class_exists(\Pterodactyl\Http\Middleware\EncryptCookies::class)
+    ? \Pterodactyl\Http\Middleware\EncryptCookies::class
+    : \Illuminate\Cookie\Middleware\EncryptCookies::class;
+
+// Run Laravel cookie + session middleware directly around our SSO handler,
+// bypassing cached routes (routes-v7.php) and Pterodactyl's React SPA catch-all.
+$response = (new \Illuminate\Pipeline\Pipeline($app))
+    ->send($request)
+    ->through([
+        $encryptCookiesClass,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+    ])
+    ->then(function (\Illuminate\Http\Request $request) use ($ssoPayload) {
         $nonce = preg_replace('/[^a-fA-F0-9]/', '', (string) ($ssoPayload['nonce'] ?? ''));
         if ($nonce === '' || !\Illuminate\Support\Facades\Cache::add('spx_sso_nonce_' . $nonce, 1, 180)) {
-            return redirect('/auth/login?sso_error=replayed');
+            return redirect('/auth/login?sso_error=replayed')->header('Cache-Control', 'no-store');
         }
 
         $user = \Pterodactyl\Models\User::find((int) $ssoPayload['uid']);
@@ -132,12 +149,13 @@ $app->booting(function () use ($app, $ssoPayload) {
             $user = \Pterodactyl\Models\User::where('email', $ssoPayload['email'])->first();
         }
         if (!$user) {
-            return redirect('/auth/login?sso_error=user_missing');
+            return redirect('/auth/login?sso_error=user_missing')->header('Cache-Control', 'no-store');
         }
 
         \Illuminate\Support\Facades\Auth::login($user, true);
         if ($request->hasSession()) {
             $request->session()->regenerate();
+            $request->session()->save();
         }
 
         $next = (string) ($ssoPayload['next'] ?? '/');
@@ -145,11 +163,8 @@ $app->booting(function () use ($app, $ssoPayload) {
             $next = '/';
         }
 
-        return redirect()->to($next);
+        return redirect()->to($next)->header('Cache-Control', 'no-store');
     });
-});
 
-$kernel = $app->make(\Illuminate\Contracts\Http\Kernel::class);
-$response = $kernel->handle($request = \Illuminate\Http\Request::capture());
 $response->send();
 $kernel->terminate($request, $response);

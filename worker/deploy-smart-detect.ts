@@ -35,6 +35,8 @@ export interface BuildAutoFixFlags {
   extraMemory?: boolean;
   nativeBuildTools?: boolean;
   fallbackFromUserDockerfile?: boolean;
+  forceNpmFallback?: boolean;
+  skipBuildCommand?: boolean;
 }
 
 export interface AutoFixAction {
@@ -93,6 +95,18 @@ function readNextConfigText(appDir: string): string {
     }
   }
   return "";
+}
+
+function isNodeFamilyCmd(cmd: string): boolean {
+  return /^(npm|npx|yarn|pnpm|bun|bunx|node)\b/i.test(cmd.trim());
+}
+
+function isGenericNodeBuildCmd(cmd: string): boolean {
+  return /^(npm|yarn|pnpm|bun)\s+(run\s+)?build$/i.test(cmd.trim());
+}
+
+function isGenericNodeStartCmd(cmd: string): boolean {
+  return /^(npm|yarn|pnpm|bun)\s+(run\s+)?start$/i.test(cmd.trim());
 }
 
 function detectNodePackageManager(appDir: string): "bun" | "pnpm" | "yarn" | "npm" {
@@ -195,6 +209,8 @@ export function detectSmartAppPlan(
 
   // 2. Go application (multi-stage alpine binary)
   if (hasGoMod && !hasPkgJson) {
+    const goBuild = rawBuild && !isNodeFamilyCmd(rawBuild) ? rawBuild : "CGO_ENABLED=0 go build -o /app/server .";
+    const goStart = rawStart && !isNodeFamilyCmd(rawStart) ? rawStart : "";
     return {
       appDir,
       subDirLabel,
@@ -203,8 +219,8 @@ export function detectSmartAppPlan(
       packageManager: "go",
       strategySummary: "multi-stage golang:1.23-alpine -> alpine:3.20",
       port: requestedPort,
-      buildCommand: rawBuild || "CGO_ENABLED=0 go build -o /app/server .",
-      startCommandArr: rawStart ? ["sh", "-c", rawStart] : ["/app/server"],
+      buildCommand: goBuild,
+      startCommandArr: goStart ? ["sh", "-c", goStart] : ["/app/server"],
       outputDir: ".",
       hasDockerfile,
       isStaticOutput: false,
@@ -221,6 +237,8 @@ export function detectSmartAppPlan(
 
   // 3. Python application (FastAPI, Flask, Django, Streamlit)
   if ((hasReqs || hasPyProject || overrides.framework === "python") && !hasPkgJson) {
+    const pyBuild = rawBuild && !isNodeFamilyCmd(rawBuild) ? rawBuild : "";
+    const pyStart = rawStart && !isNodeFamilyCmd(rawStart) ? rawStart : "";
     let reqText = "";
     if (hasReqs) {
       try {
@@ -238,12 +256,12 @@ export function detectSmartAppPlan(
     }
 
     let label = "Python App";
-    let startCommandArr: string[] = rawStart
-      ? ["sh", "-c", rawStart]
+    let startCommandArr: string[] = pyStart
+      ? ["sh", "-c", pyStart]
       : ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", String(requestedPort)];
     let strategySummary = "python:3.12-slim + uvicorn";
 
-    if (!rawStart) {
+    if (!pyStart) {
       if (reqText.includes("streamlit")) {
         label = "Python / Streamlit";
         strategySummary = "streamlit server";
@@ -304,7 +322,7 @@ export function detectSmartAppPlan(
       packageManager: "pip",
       strategySummary,
       port: requestedPort,
-      buildCommand: rawBuild,
+      buildCommand: pyBuild,
       startCommandArr,
       outputDir: ".",
       hasDockerfile,
@@ -351,7 +369,14 @@ export function detectSmartAppPlan(
   let outputDir = ".";
   let isStaticOutput = false;
   let needsServeGlobal = false;
-  let buildCommand = rawBuild;
+  const effectiveRawBuild =
+    isGenericNodeBuildCmd(rawBuild) && !hasBuildScript ? "" : rawBuild;
+  const effectiveRawStart =
+    isGenericNodeStartCmd(rawStart) &&
+    (!hasStartScript || isViteSpa || isAstro || isTanstack || isNext)
+      ? ""
+      : rawStart;
+  let buildCommand = effectiveRawBuild;
   let startCommandArr: string[] = [];
 
   if (isNext) {
@@ -359,13 +384,13 @@ export function detectSmartAppPlan(
     const nextCfg = readNextConfigText(appDir);
     const isStaticExport = /output\s*:\s*['"]export['"]/.test(nextCfg);
     const isStandalone = /output\s*:\s*['"]standalone['"]/.test(nextCfg);
-    buildCommand = rawBuild || (hasBuildScript ? "npm run build" : "npx next build");
+    buildCommand = effectiveRawBuild || (hasBuildScript ? "npm run build" : "npx next build");
 
-    if (rawStart && !(rawStart === "npm run start" && !hasStartScript)) {
+    if (effectiveRawStart) {
       label = "Next.js";
       strategySummary = "custom start command";
-      startCommandArr = ["sh", "-c", rawStart];
-      if (rawStart.includes("serve")) needsServeGlobal = true;
+      startCommandArr = ["sh", "-c", effectiveRawStart];
+      if (effectiveRawStart.includes("serve")) needsServeGlobal = true;
     } else if (isStaticExport) {
       label = "Next.js (Static Export)";
       strategySummary = "static out/ served via serve";
@@ -392,21 +417,20 @@ export function detectSmartAppPlan(
         ? "Nuxt"
         : "Nitro Server";
     outputDir = ".output";
-    buildCommand = rawBuild || (hasBuildScript ? "npm run build" : "");
+    buildCommand = effectiveRawBuild || (hasBuildScript ? "npm run build" : "");
     strategySummary = "node .output/server/index.mjs";
-    startCommandArr =
-      rawStart && !(rawStart === "npm run start" && !hasStartScript)
-        ? ["sh", "-c", rawStart]
-        : ["node", ".output/server/index.mjs"];
+    startCommandArr = effectiveRawStart
+      ? ["sh", "-c", effectiveRawStart]
+      : ["node", ".output/server/index.mjs"];
   } else if (isViteSpa || isAstro || isCra) {
     framework = isAstro ? "astro" : isCra ? "react" : "vite";
     label = isAstro ? "Astro Static" : isCra ? "Create React App" : "Vite SPA";
-    buildCommand = rawBuild || (hasBuildScript ? "npm run build" : "");
+    buildCommand = effectiveRawBuild || (hasBuildScript ? "npm run build" : "");
     outputDir = isCra ? "build" : "dist";
-    if (rawStart && !(rawStart === "npm run start" && !hasStartScript)) {
+    if (effectiveRawStart) {
       strategySummary = "custom start command";
-      startCommandArr = ["sh", "-c", rawStart];
-      if (rawStart.includes("serve")) needsServeGlobal = true;
+      startCommandArr = ["sh", "-c", effectiveRawStart];
+      if (effectiveRawStart.includes("serve")) needsServeGlobal = true;
     } else if (!hasStartScript || isViteSpa || isAstro) {
       isStaticOutput = true;
       needsServeGlobal = true;
@@ -414,7 +438,7 @@ export function detectSmartAppPlan(
       startCommandArr = [
         "sh",
         "-c",
-        `if [ -d dist ]; then serve -s dist -l tcp://0.0.0.0:${requestedPort}; elif [ -d build ]; then serve -s build -l tcp://0.0.0.0:${requestedPort}; else serve -s out -l tcp://0.0.0.0:${requestedPort}; fi`,
+        `if [ -d dist ]; then serve -s dist -l tcp://0.0.0.0:${requestedPort}; elif [ -d build ]; then serve -s build -l tcp://0.0.0.0:${requestedPort}; elif [ -d out ]; then serve -s out -l tcp://0.0.0.0:${requestedPort}; elif [ -d .output/public ]; then serve -s .output/public -l tcp://0.0.0.0:${requestedPort}; else serve -s . -l tcp://0.0.0.0:${requestedPort}; fi`,
       ];
     } else {
       strategySummary = "npm run start";
@@ -437,11 +461,11 @@ export function detectSmartAppPlan(
           : framework === "nestjs"
             ? "NestJS API"
             : "Node.js Service";
-    buildCommand = rawBuild || (hasBuildScript ? "npm run build" : "");
-    if (rawStart && !(rawStart === "npm run start" && !hasStartScript)) {
+    buildCommand = effectiveRawBuild || (hasBuildScript ? "npm run build" : "");
+    if (effectiveRawStart) {
       strategySummary = "custom start command";
-      startCommandArr = ["sh", "-c", rawStart];
-      if (rawStart.includes("serve")) needsServeGlobal = true;
+      startCommandArr = ["sh", "-c", effectiveRawStart];
+      if (effectiveRawStart.includes("serve")) needsServeGlobal = true;
     } else if (hasStartScript) {
       strategySummary = "npm run start";
       startCommandArr = ["npm", "run", "start"];
@@ -459,11 +483,12 @@ export function detectSmartAppPlan(
     }
   }
 
-  // Remap generic `npm run build` for non-npm package managers if user didn't override
-  if (!rawBuild && buildCommand === "npm run build") {
+  // Always normalize generic `<pm> run build` to the repo's detected package manager
+  if (isGenericNodeBuildCmd(buildCommand) && hasBuildScript) {
     if (packageManager === "bun") buildCommand = "bun run build";
     else if (packageManager === "pnpm") buildCommand = "pnpm run build";
     else if (packageManager === "yarn") buildCommand = "yarn build";
+    else buildCommand = "npm run build";
   }
 
   return {
@@ -536,9 +561,9 @@ export function synthesizeSmartDockerfile(
       .join("\n");
   }
 
-  // Node / Bun / pnpm / yarn
-  const baseImage = plan.packageManager === "bun" ? "oven/bun:1-alpine" : "node:22-slim";
-  const lines: string[] = [`FROM ${baseImage}`, "WORKDIR /app"];
+  // Node / Bun / pnpm / yarn — always use node:22-slim so node, npm, npx & glibc native modules are guaranteed present
+  const effectivePm: PackageManager = fixes.forceNpmFallback ? "npm" : plan.packageManager;
+  const lines: string[] = ["FROM node:22-slim", "WORKDIR /app"];
 
   const envVars: string[] = ["NEXT_TELEMETRY_DISABLED=1"];
   if (fixes.extraMemory) envVars.push('NODE_OPTIONS="--max-old-space-size=1536"');
@@ -552,23 +577,23 @@ export function synthesizeSmartDockerfile(
   }
 
   if (fixes.nativeBuildTools) {
-    if (plan.packageManager === "bun") {
-      lines.push("RUN apk add --no-cache python3 make g++");
-    } else {
-      lines.push(
-        "RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*",
-      );
-    }
+    lines.push(
+      "RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*",
+    );
   }
 
-  if (plan.packageManager === "bun") {
+  if (effectivePm === "bun") {
+    lines.push("COPY --from=oven/bun:1-slim /usr/local/bin/bun /usr/local/bin/bun");
+    lines.push("RUN ln -sf /usr/local/bin/bun /usr/local/bin/bunx");
     lines.push("COPY package*.json bun.lock* ./");
-    lines.push("RUN bun install --frozen-lockfile || bun install");
-  } else if (plan.packageManager === "pnpm") {
+    lines.push(
+      "RUN bun install --frozen-lockfile || bun install || npm install --prefer-offline --no-audit --no-fund --legacy-peer-deps",
+    );
+  } else if (effectivePm === "pnpm") {
     lines.push("RUN corepack enable");
     lines.push("COPY package*.json pnpm-lock.yaml* ./");
     lines.push("RUN pnpm install --no-frozen-lockfile");
-  } else if (plan.packageManager === "yarn") {
+  } else if (effectivePm === "yarn") {
     lines.push("RUN corepack enable");
     lines.push("COPY package*.json yarn.lock* ./");
     lines.push("RUN yarn install --non-interactive || yarn install");
@@ -580,20 +605,27 @@ export function synthesizeSmartDockerfile(
   }
 
   if (plan.needsServeGlobal) {
-    lines.push(
-      plan.packageManager === "bun"
-        ? "RUN bun add -g serve"
-        : "RUN npm install -g serve --no-audit --no-fund",
-    );
+    lines.push("RUN npm install -g serve --no-audit --no-fund");
   }
 
   lines.push("COPY . .");
 
   let buildCmd = plan.buildCommand;
+  if (fixes.forceNpmFallback && buildCmd) {
+    if (/^bun\s+run\s+/i.test(buildCmd)) {
+      buildCmd = buildCmd.replace(/^bun\s+run\s+/i, "npm run ");
+    } else if (/^pnpm\s+run\s+/i.test(buildCmd)) {
+      buildCmd = buildCmd.replace(/^pnpm\s+run\s+/i, "npm run ");
+    } else if (/^yarn\s+run\s+/i.test(buildCmd)) {
+      buildCmd = buildCmd.replace(/^yarn\s+run\s+/i, "npm run ");
+    } else if (/^yarn\s+/i.test(buildCmd)) {
+      buildCmd = buildCmd.replace(/^yarn\s+/i, "npm run ");
+    }
+  }
   if (fixes.relaxLintTs && plan.isViteSpa) {
     buildCmd = "npx vite build";
   }
-  if (buildCmd) {
+  if (buildCmd && !fixes.skipBuildCommand) {
     lines.push(`RUN ${buildCmd}`);
   }
 
@@ -641,6 +673,24 @@ export function diagnoseAndPlanBuildAutoFix(
         ? "bypassed strict tsc gate via direct vite build"
         : "disabled strict CI/ESLint build blockers",
     );
+  }
+
+  if (
+    !prev.skipBuildCommand &&
+    /Missing script:\s*["']?build["']?|Script not found\s*["']?build["']?/i.test(text)
+  ) {
+    fixes.skipBuildCommand = true;
+    reasons.push("skipped missing build script");
+  }
+
+  if (
+    !prev.forceNpmFallback &&
+    /(npm|npx|node|bun|pnpm|yarn): not found|exit code: 127|bun install.*failed|error: lockfile|ERESOLVE|peer dep|Could not resolve dependency/i.test(
+      text,
+    )
+  ) {
+    fixes.forceNpmFallback = true;
+    reasons.push("switched to node:22-slim with npm install --legacy-peer-deps fallback");
   }
 
   if (options.usedUserDockerfile && !prev.fallbackFromUserDockerfile) {

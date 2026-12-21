@@ -370,7 +370,7 @@ export function AdminControlPanel() {
             { id: "ledger" as const, label: `Coin Audit Log (${data.recentTransactions.length})`, icon: History },
             { id: "free-hosting" as const, label: "Free Hosting & Nodes", icon: Server },
             { id: "promos" as const, label: "Promo Codes", icon: CreditCard },
-            { id: "ptero-security" as const, label: "Ptero Security", icon: ShieldCheck },
+            { id: "ptero-security" as const, label: "Security & Bans", icon: ShieldCheck },
             { id: "config" as const, label: "System Config Status", icon: Server },
           ] as const
         ).map((item) => {

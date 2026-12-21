@@ -30,10 +30,10 @@ export interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement>
 }
 
 const SPOTLIGHT_GLOW: Record<NonNullable<SpotlightCardProps["tone"]>, string> = {
-  silver: "rgba(226, 232, 240, 0.13)",
-  emerald: "rgba(16, 185, 129, 0.16)",
-  amber: "rgba(245, 158, 11, 0.16)",
-  crimson: "rgba(244, 63, 94, 0.18)",
+  silver: "rgba(226, 232, 240, 0.08)",
+  emerald: "rgba(16, 185, 129, 0.13)",
+  amber: "rgba(245, 158, 11, 0.13)",
+  crimson: "rgba(244, 63, 94, 0.16)",
 };
 
 export function SpotlightCard({
@@ -75,7 +75,7 @@ export function SpotlightCard({
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
       className={cn(
-        "relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0A0D14] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.45)] transition-[border-color,background-color] duration-200 hover:border-white/[0.15]",
+        "spx-shield-card relative overflow-clip rounded-xl bg-[#090D15] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_36px_-18px_rgba(0,0,0,0.72)] transition-[border-color,background-color] duration-200 hover:border-white/[0.16]",
         className,
       )}
       {...rest}
@@ -126,85 +126,141 @@ export function KpiSparklineCard({
 }: KpiSparklineCardProps) {
   const gradId = useId().replace(/:/g, "");
   const stroke = SPARKLINE_STROKE[tone];
+  const isZeroStandby =
+    value === 0 ||
+    value === "0" ||
+    (typeof badgeText === "string" && /standby/i.test(badgeText));
+  const numericValues = series.map((pt) => pt.v);
+  const minVal = numericValues.length > 0 ? Math.min(...numericValues) : 0;
+  const maxVal = numericValues.length > 0 ? Math.max(...numericValues) : 0;
+  const isFlatSeries = maxVal - minVal < 0.001 || isZeroStandby;
+  const chartData = isFlatSeries
+    ? Array.from({ length: 12 }, (_, idx) => ({ t: idx, v: 1 }))
+    : series;
 
   return (
-    <SpotlightCard tone={tone} className="p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-medium text-[#8A94A6] truncate">{label}</span>
-        <span className="inline-flex items-center gap-1.5 shrink-0">
-          {pulseDot && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 rounded-full spx-soc-pulse",
-                tone === "crimson"
-                  ? "bg-[#F43F5E]"
-                  : tone === "amber"
-                    ? "bg-[#F59E0B]"
-                    : "bg-[#10B981]",
-              )}
-            />
-          )}
-          <Icon className="size-3.5 text-[#CBD5E1]" aria-hidden="true" />
+    <SpotlightCard tone={tone} className="p-4 flex flex-col justify-between">
+      {/* Tier 1: Label + Concise Status Pill */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 min-w-0 text-xs font-medium text-[#9AA5B8]">
+          <Icon className="size-3.5 text-[#6E7B91] shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
         </span>
-      </div>
-
-      <div className="mt-2.5 flex items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div
+        {badgeText ? (
+          <span
             className={cn(
-              "font-mono text-xl sm:text-2xl font-semibold tracking-tight tabular-nums truncate",
+              "inline-flex items-center gap-1.5 shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums",
               tone === "crimson"
-                ? "text-[#F43F5E]"
-                : tone === "emerald"
-                  ? "text-[#10B981]"
-                  : tone === "amber"
-                    ? "text-[#F59E0B]"
-                    : "text-[#F4F6FA]",
+                ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
+                : tone === "amber"
+                  ? "border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#FCD34D]"
+                  : tone === "emerald"
+                    ? "border-[#10B981]/30 bg-[#10B981]/10 text-[#6EE7B7]"
+                    : "border-white/[0.1] bg-white/[0.04] text-[#CBD5E1]",
             )}
           >
-            {value}
-          </div>
-          {badgeText ? (
-            <span
-              className={cn(
-                "mt-1 inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums",
-                tone === "crimson"
-                  ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
-                  : tone === "amber"
-                    ? "border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#FCD34D]"
-                    : tone === "emerald"
-                      ? "border-[#10B981]/35 bg-[#10B981]/10 text-[#6EE7B7]"
-                      : "border-white/[0.1] bg-white/[0.04] text-[#CBD5E1]",
-              )}
-            >
-              {badgeText}
-            </span>
-          ) : null}
+            {pulseDot ? (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full spx-soc-pulse",
+                  tone === "crimson"
+                    ? "bg-[#F43F5E]"
+                    : tone === "amber"
+                      ? "bg-[#F59E0B]"
+                      : "bg-[#10B981]",
+                )}
+              />
+            ) : null}
+            <span>{badgeText}</span>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Tier 2: Large Tabular Value + Calm Baseline / Micro-Sparkline */}
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div
+          className={cn(
+            "font-mono text-3xl leading-none font-semibold tracking-tight tabular-nums truncate",
+            tone === "crimson"
+              ? "text-[#F43F5E]"
+              : tone === "emerald"
+                ? "text-[#10B981]"
+                : tone === "amber"
+                  ? "text-[#F59E0B]"
+                  : "text-[#F3F6FB]",
+          )}
+        >
+          {value}
         </div>
 
-        {/* 24-Point Micro Sparkline */}
-        <div className="w-24 h-11 shrink-0 overflow-hidden" aria-hidden="true">
-          <AreaChart width={96} height={44} data={series} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
-            <defs>
-              <linearGradient id={`kpi-grad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={stroke} stopOpacity={0.35} />
-                <stop offset="100%" stopColor={stroke} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <Area
-              type="monotone"
-              dataKey="v"
-              stroke={stroke}
-              strokeWidth={1.5}
-              fill={`url(#kpi-grad-${gradId})`}
-              isAnimationActive={false}
-            />
-          </AreaChart>
+        <div className="w-[88px] h-9 shrink-0 overflow-clip" aria-hidden="true">
+          {isFlatSeries ? (
+            <svg viewBox="0 0 88 36" className="w-full h-full block">
+              {[18, 44, 70].map((x) => (
+                <line
+                  key={x}
+                  x1={x}
+                  y1={20}
+                  x2={x}
+                  y2={28}
+                  stroke="rgba(148,163,184,0.16)"
+                  strokeWidth="1"
+                />
+              ))}
+              <line
+                x1="2"
+                y1="24"
+                x2="80"
+                y2="24"
+                stroke={stroke}
+                strokeOpacity="0.45"
+                strokeWidth="1.5"
+                strokeDasharray={isZeroStandby ? "3 3" : undefined}
+              />
+              <circle cx="82" cy="24" r="2.75" fill={stroke} fillOpacity="0.85" />
+            </svg>
+          ) : (
+            <AreaChart width={88} height={36} data={chartData} margin={{ top: 4, right: 3, left: 0, bottom: 2 }}>
+              <defs>
+                <linearGradient id={`kpi-grad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={stroke} stopOpacity={0.32} />
+                  <stop offset="100%" stopColor={stroke} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <Area
+                type="monotone"
+                dataKey="v"
+                stroke={stroke}
+                strokeWidth={1.6}
+                fill={`url(#kpi-grad-${gradId})`}
+                isAnimationActive={false}
+                dot={(props: { cx?: number; cy?: number; index?: number }) => {
+                  if (props.index !== chartData.length - 1 || typeof props.cx !== "number" || typeof props.cy !== "number") {
+                    return <g key={`empty-${props.index}`} />;
+                  }
+                  return (
+                    <circle
+                      key={`end-${props.index}`}
+                      cx={props.cx}
+                      cy={props.cy}
+                      r={2.5}
+                      fill={stroke}
+                      stroke="#090D15"
+                      strokeWidth={1}
+                    />
+                  );
+                }}
+              />
+            </AreaChart>
+          )}
         </div>
       </div>
 
-      <p className="mt-2 text-[11px] text-[#8A94A6] truncate">{sublabel}</p>
+      {/* Tier 3: Hairline Footer Hint */}
+      <p className="mt-3 pt-2.5 border-t border-white/[0.06] text-[11px] text-[#9AA5B8] truncate">
+        {sublabel}
+      </p>
     </SpotlightCard>
   );
 }
@@ -238,82 +294,114 @@ export function LivingPerimeterRadar({
   const animateRadar = !prefersReducedMotion;
 
   const blips = [
-    { id: "bom", cx: 148, cy: 76, label: "BOM-EDGE", alert: isCritical },
-    { id: "maa", cx: 74, cy: 132, label: "MAA-POP", alert: false },
-    { id: "sin", cx: 162, cy: 146, label: "SIN-WAF", alert: isElevated },
-    { id: "org", cx: 92, cy: 72, label: domainLabel ? domainLabel.slice(0, 10) : "ORIGIN", alert: isCritical },
+    { id: "bom", cx: 152, cy: 76, label: "BOM-EDGE", alert: isCritical },
+    { id: "maa", cx: 68, cy: 138, label: "MAA-POP", alert: false },
+    { id: "sin", cx: 158, cy: 150, label: "SIN-EDGE", alert: isElevated },
+    { id: "org", cx: 88, cy: 70, label: domainLabel ? domainLabel.slice(0, 12) : "ORIGIN", alert: isCritical },
   ];
 
+  const visibleBlips = domainLabel
+    ? blips
+    : blips.slice(0, Math.max(3, Math.min(4, assetCount + 3)));
+
   return (
-    <div className="relative w-full rounded-xl border border-white/[0.08] bg-[#06080E] p-4 sm:p-5 overflow-hidden spx-dot-canvas">
-      {/* Subtle Tactical Corner Readouts */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#8A94A6] pb-3 border-b border-white/[0.06]">
-        <div className="flex items-center gap-2">
+    <div className="spx-radar-grid relative w-full min-h-[300px] flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#060910] p-3.5 sm:p-4 overflow-clip">
+      {/* Translucent Top Telemetry HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07] font-mono text-[10px]">
+        <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className="size-1.5 rounded-full"
-            style={{ backgroundColor: accentHex, boxShadow: `0 0 8px ${accentHex}` }}
+            className="size-1.5 rounded-full shrink-0"
+            style={{ backgroundColor: accentHex, boxShadow: `0 0 10px ${accentHex}` }}
           />
-          <span className="text-[#E2E8F0] font-semibold">
+          <span className="text-[#F3F6FB] font-semibold tracking-wide truncate">
             {simulationActive ? "SIMULATION DRILL · LIVE RADAR" : "AUTONOMOUS PERIMETER RADAR"}
           </span>
         </div>
-        <div className="flex items-center gap-3 tabular-nums">
-          <span>
-            LATENCY <strong className="text-[#F4F6FA]">{latencyMs}ms</strong>
+        <div className="flex items-center gap-1.5 tabular-nums shrink-0">
+          <span className="rounded-md border border-white/[0.09] bg-[#090D15]/90 px-2 py-0.5 text-[#9AA5B8]">
+            LATENCY <strong className="text-[#F3F6FB]">{latencyMs}ms</strong>
           </span>
-          <span className="hidden sm:inline">
+          <span className="hidden sm:inline-block rounded-md border border-white/[0.09] bg-[#090D15]/90 px-2 py-0.5 text-[#9AA5B8]">
             TLS <strong className="text-[#10B981]">1.3</strong>
           </span>
-          <span className="hidden sm:inline">
-            WAF <strong className="text-[#F4F6FA]">{rulesArmed}</strong>
+          <span className="hidden sm:inline-block rounded-md border border-white/[0.09] bg-[#090D15]/90 px-2 py-0.5 text-[#9AA5B8]">
+            WAF <strong className="text-[#F3F6FB]">{rulesArmed}</strong>
           </span>
         </div>
       </div>
 
       {/* Main Centered Animated Radar Canvas */}
-      <div className="relative mx-auto my-4 flex items-center justify-center max-w-[230px] aspect-square">
+      <div className="relative mx-auto my-2 flex items-center justify-center w-full max-w-[232px] h-[232px]">
         <svg
-          viewBox="0 0 220 220"
+          viewBox="0 0 240 240"
           role="img"
           aria-label={`Perimeter radar status: ${threatState}, monitoring ${assetCount} assets`}
-          className="w-full h-full select-none"
+          className="block w-full h-full select-none"
         >
           <defs>
             <radialGradient id={`radar-bg-${uid}`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={accentHex} stopOpacity="0.16" />
-              <stop offset="68%" stopColor={accentHex} stopOpacity="0.04" />
-              <stop offset="100%" stopColor="#06080E" stopOpacity="0" />
+              <stop offset="0%" stopColor={accentHex} stopOpacity="0.18" />
+              <stop offset="62%" stopColor={accentHex} stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#05080F" stopOpacity="0" />
             </radialGradient>
             <linearGradient id={`radar-beam-${uid}`} x1="50%" y1="50%" x2="100%" y2="20%">
-              <stop offset="0%" stopColor={accentHex} stopOpacity="0.48" />
+              <stop offset="0%" stopColor={accentHex} stopOpacity="0.52" />
               <stop offset="100%" stopColor={accentHex} stopOpacity="0" />
             </linearGradient>
           </defs>
 
-          <circle cx="110" cy="110" r="102" fill={`url(#radar-bg-${uid})`} />
+          <circle cx="120" cy="120" r="102" fill={`url(#radar-bg-${uid})`} />
 
-          {/* Concentric Range Rings */}
+          {/* Outer Degree Ring Ticks */}
+          {Array.from({ length: 24 }, (_, idx) => {
+            const angle = (idx * 15 * Math.PI) / 180;
+            const rOuter = 104;
+            const rInner = idx % 3 === 0 ? 96 : 100;
+            const x1 = 120 + Math.cos(angle) * rInner;
+            const y1 = 120 + Math.sin(angle) * rInner;
+            const x2 = 120 + Math.cos(angle) * rOuter;
+            const y2 = 120 + Math.sin(angle) * rOuter;
+            return (
+              <line
+                key={idx}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={idx % 6 === 0 ? "rgba(226,232,240,0.34)" : "rgba(226,232,240,0.12)"}
+                strokeWidth={idx % 6 === 0 ? "1.2" : "0.8"}
+              />
+            );
+          })}
+
+          {/* Degree Labels */}
+          <text x="120" y="11" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">000°</text>
+          <text x="228" y="123" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">090°</text>
+          <text x="120" y="235" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">180°</text>
+          <text x="12" y="123" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">270°</text>
+
+          {/* Concentric Distance Rings */}
           {[100, 74, 48, 24].map((r) => (
             <circle
               key={r}
-              cx="110"
-              cy="110"
+              cx="120"
+              cy="120"
               r={r}
               fill="none"
-              stroke="rgba(244,246,250,0.09)"
+              stroke={r === 100 ? "rgba(226,232,240,0.16)" : "rgba(226,232,240,0.09)"}
               strokeWidth="1"
               strokeDasharray={r === 74 ? "2 4" : undefined}
             />
           ))}
 
           {/* Tactical Crosshairs */}
-          <line x1="110" y1="8" x2="110" y2="212" stroke="rgba(244,246,250,0.07)" strokeWidth="1" />
-          <line x1="8" y1="110" x2="212" y2="110" stroke="rgba(244,246,250,0.07)" strokeWidth="1" />
+          <line x1="18" y1="120" x2="222" y2="120" stroke="rgba(226,232,240,0.08)" strokeWidth="1" />
+          <line x1="120" y1="18" x2="120" y2="222" stroke="rgba(226,232,240,0.08)" strokeWidth="1" />
 
           {/* Rotating 60fps Sweep Beam */}
           <motion.g
-            style={{ transformOrigin: "110px 110px" }}
+            style={{ transformOrigin: "120px 120px" }}
             animate={animateRadar ? { rotate: 360 } : { rotate: 35 }}
             transition={
               animateRadar
@@ -322,25 +410,25 @@ export function LivingPerimeterRadar({
             }
           >
             <path
-              d="M110,110 L110,10 A100,100 0 0,1 188,48 Z"
+              d="M120,120 L120,20 A100,100 0 0,1 198,58 Z"
               fill={`url(#radar-beam-${uid})`}
             />
             <line
-              x1="110"
-              y1="110"
-              x2="110"
-              y2="10"
+              x1="120"
+              y1="120"
+              x2="120"
+              y2="20"
               stroke={accentHex}
-              strokeWidth="1.4"
-              strokeOpacity="0.9"
+              strokeWidth="1.5"
+              strokeOpacity="0.95"
             />
           </motion.g>
 
-          {/* Connected Asset Ping Blips */}
-          {blips.slice(0, Math.max(2, Math.min(4, assetCount + 2))).map((b, idx) => {
+          {/* Edge PoP & Active Domain Ping Blips */}
+          {visibleBlips.map((b, idx) => {
             const blipColor = b.alert ? "#F43F5E" : "#10B981";
             return (
-              <g key={b.id}>
+              <g key={b.id} transform="translate(10, 10)">
                 {animateRadar && (
                   <motion.circle
                     cx={b.cx}
@@ -359,12 +447,13 @@ export function LivingPerimeterRadar({
                     }}
                   />
                 )}
-                <circle cx={b.cx} cy={b.cy} r="3" fill={blipColor} />
+                <circle cx={b.cx} cy={b.cy} r="3.2" fill={blipColor} />
                 <text
-                  x={b.cx + 6}
-                  y={b.cy + 3}
-                  fill="rgba(226,232,240,0.72)"
+                  x={b.cx + 7}
+                  y={b.cy + 2.5}
+                  fill="rgba(243,246,251,0.82)"
                   fontSize="7.5"
+                  fontWeight="600"
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {b.label}
@@ -374,25 +463,25 @@ export function LivingPerimeterRadar({
           })}
 
           {/* Radar Core Anchor */}
-          <circle cx="110" cy="110" r="4" fill={accentHex} />
-          <circle cx="110" cy="110" r="8" fill="none" stroke={accentHex} strokeOpacity="0.45" />
+          <circle cx="120" cy="120" r="4.2" fill={accentHex} />
+          <circle cx="120" cy="120" r="9" fill="none" stroke={accentHex} strokeOpacity="0.48" />
         </svg>
       </div>
 
       {/* Bottom Corner Telemetry Micro-Strip */}
-      <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.06] font-mono text-[10px] tabular-nums">
+      <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.07] font-mono text-[10px] tabular-nums">
         <div>
-          <span className="text-[#8A94A6] block">EDGE STATE</span>
+          <span className="text-[#6E7B91] block">EDGE STATE</span>
           <span className="font-semibold" style={{ color: accentHex }}>
             {isCritical ? "MITIGATING" : isElevated ? "ELEVATED" : "ARMED"}
           </span>
         </div>
         <div className="text-center">
-          <span className="text-[#8A94A6] block">ASSETS WATCHED</span>
-          <span className="text-[#F4F6FA] font-semibold">{Math.max(assetCount, 1)} ACTIVE</span>
+          <span className="text-[#6E7B91] block">ASSETS WATCHED</span>
+          <span className="text-[#F3F6FB] font-semibold">{Math.max(assetCount, 1)} ACTIVE</span>
         </div>
         <div className="text-right">
-          <span className="text-[#8A94A6] block">SSL / EDGE</span>
+          <span className="text-[#6E7B91] block">SSL / EDGE</span>
           <span className="text-[#10B981] font-semibold">TLSv1.3 OK</span>
         </div>
       </div>
@@ -423,22 +512,22 @@ export function SparrowxSenseCore({
   const isElevated = state === "elevated";
   const color = isCritical ? "#F43F5E" : isElevated ? "#F59E0B" : "#10B981";
   const clampedConfidence = Math.max(0, Math.min(100, confidencePct));
-  const gaugeRadius = 46;
+  const gaugeRadius = 40;
   const gaugeCirc = 2 * Math.PI * gaugeRadius;
   const gaugeOffset = gaugeCirc - (clampedConfidence / 100) * gaugeCirc;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#06080E] p-4 space-y-3">
+    <div className="relative overflow-clip rounded-xl border border-white/[0.08] bg-[#060910] p-3.5 space-y-2.5">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-500"
         style={{
-          background: `radial-gradient(circle at 50% 42%, ${color}24 0%, transparent 65%)`,
+          background: `radial-gradient(circle at 50% 42%, ${color}20 0%, transparent 64%)`,
         }}
       />
 
       <div className="relative flex items-center justify-between text-[11px] font-mono">
-        <span className="inline-flex items-center gap-1.5 text-[#F4F6FA] font-semibold">
+        <span className="inline-flex items-center gap-1.5 text-[#F3F6FB] font-semibold">
           <span
             aria-hidden="true"
             className="size-1.5 rounded-full"
@@ -446,25 +535,25 @@ export function SparrowxSenseCore({
           />
           <span>SparrowX Sense</span>
         </span>
-        <span className="text-[#8A94A6] tabular-nums">
+        <span className="text-[10px] text-[#6E7B91] tabular-nums">
           {simulationActive ? "DRILL MODE" : "THREAT ENGINE"}
         </span>
       </div>
 
       {/* Multi-layered Breathing Plasma Core + Circular AI Readiness Gauge */}
-      <div className="relative mx-auto flex size-28 items-center justify-center">
-        <svg viewBox="0 0 112 112" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+      <div className="relative mx-auto flex size-24 items-center justify-center">
+        <svg viewBox="0 0 96 96" className="absolute inset-0 block w-full h-full -rotate-90" aria-hidden="true">
           <circle
-            cx="56"
-            cy="56"
+            cx="48"
+            cy="48"
             r={gaugeRadius}
             fill="none"
-            stroke="rgba(255,255,255,0.08)"
+            stroke="rgba(226,232,240,0.09)"
             strokeWidth="2.5"
           />
           <motion.circle
-            cx="56"
-            cy="56"
+            cx="48"
+            cy="48"
             r={gaugeRadius}
             fill="none"
             stroke={color}
@@ -479,13 +568,13 @@ export function SparrowxSenseCore({
         {/* Outer Orbital Plasma Ring */}
         <motion.div
           aria-hidden="true"
-          className="absolute size-20 rounded-full border"
+          className="absolute size-[70px] rounded-full border"
           style={{ borderColor: `${color}55` }}
           animate={
             prefersReducedMotion
               ? { scale: 1, opacity: 0.5 }
               : {
-                  scale: isCritical ? [1, 1.12, 1] : [1, 1.05, 1],
+                  scale: isCritical ? [1, 1.1, 1] : [1, 1.05, 1],
                   opacity: isCritical ? [0.5, 0.95, 0.5] : [0.35, 0.65, 0.35],
                 }
           }
@@ -499,9 +588,9 @@ export function SparrowxSenseCore({
         {/* Specular Obsidian Core Sphere */}
         <motion.div
           aria-hidden="true"
-          className="relative size-14 rounded-full border border-white/[0.15] shadow-[inset_-8px_-10px_18px_rgba(0,0,0,0.92),inset_6px_6px_14px_rgba(244,246,250,0.16)]"
+          className="relative size-12 rounded-full border border-white/[0.16] shadow-[inset_-7px_-9px_16px_rgba(0,0,0,0.92),inset_5px_5px_12px_rgba(244,246,250,0.18)]"
           style={{
-            background: `radial-gradient(circle at 32% 28%, #475569 0%, #111622 48%, #05070B 82%, ${color} 100%)`,
+            background: `radial-gradient(circle at 32% 28%, #64748B 0%, #111622 48%, #05070B 82%, ${color} 100%)`,
           }}
           animate={
             prefersReducedMotion
@@ -515,25 +604,25 @@ export function SparrowxSenseCore({
           }}
         >
           <div
-            className="pointer-events-none absolute left-1/2 top-1/2 h-4 w-20 -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[100%] border"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-[70px] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[100%] border"
             style={{
               borderColor: `${color}CC`,
-              boxShadow: `0 0 14px ${color}88`,
+              boxShadow: `0 0 12px ${color}80`,
             }}
           />
         </motion.div>
       </div>
 
-      <div className="relative grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06] text-[11px] font-mono tabular-nums">
+      <div className="relative grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.07] text-[11px] font-mono tabular-nums">
         <div>
-          <span className="text-[10px] text-[#8A94A6] block">Threat posture</span>
+          <span className="text-[10px] text-[#6E7B91] block">Threat posture</span>
           <span className="font-semibold" style={{ color }}>
             {statusLabel}
           </span>
         </div>
         <div className="text-right">
-          <span className="text-[10px] text-[#8A94A6] block">AI readiness</span>
-          <span className="text-[#F4F6FA] font-semibold">
+          <span className="text-[10px] text-[#6E7B91] block">AI readiness</span>
+          <span className="text-[#F3F6FB] font-semibold">
             {clampedConfidence}% · {activeCount} active
           </span>
         </div>
@@ -577,16 +666,19 @@ export function TacticalCodeFrame({
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.09] bg-[#06080E] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+    <div className="spx-shield-card rounded-xl border border-white/[0.09] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
       {/* Terminal Frame Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/[0.08] bg-[#0B0E17]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-white/[0.08] bg-[#0D121D]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="size-2.5 rounded-full bg-white/[0.14]" />
-            <span className="size-2.5 rounded-full bg-white/[0.14]" />
-            <span className="size-2.5 rounded-full bg-white/[0.14]" />
+            <span className="size-2 rounded-full bg-white/[0.16]" />
+            <span className="size-2 rounded-full bg-white/[0.16]" />
+            <span className="size-2 rounded-full bg-white/[0.16]" />
           </div>
-          <span className="font-mono text-[11px] text-[#CBD5E1] truncate" translate="no">
+          <span
+            className="rounded-md border border-white/[0.08] bg-[#060910] px-2 py-0.5 font-mono text-[11px] text-[#E6EDF7] truncate"
+            translate="no"
+          >
             {filename}
           </span>
         </div>
@@ -598,10 +690,10 @@ export function TacticalCodeFrame({
             aria-pressed={wrapLines}
             aria-label={wrapLines ? "Disable line wrapping" : "Enable line wrapping"}
             className={cn(
-              "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer",
+              "inline-flex min-h-[28px] items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer",
               wrapLines
-                ? "border-white/[0.18] bg-white/[0.07] text-[#F4F6FA]"
-                : "border-white/[0.08] bg-transparent text-[#8A94A6] hover:text-[#F4F6FA]",
+                ? "border-white/[0.18] bg-white/[0.08] text-[#F3F6FB]"
+                : "border-white/[0.08] bg-transparent text-[#9AA5B8] hover:text-[#F3F6FB]",
             )}
           >
             <WrapText className="size-3" aria-hidden="true" />
@@ -611,7 +703,7 @@ export function TacticalCodeFrame({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1 text-[11px] font-medium text-[#F4F6FA] transition-colors cursor-pointer"
+            className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1 text-[11px] font-medium text-[#F3F6FB] transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="size-3 text-[#10B981]" aria-hidden="true" />
@@ -625,7 +717,7 @@ export function TacticalCodeFrame({
             <button
               type="button"
               onClick={onDownload}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#10B981]/35 bg-[#10B981]/12 hover:bg-[#10B981]/20 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] transition-colors cursor-pointer"
+              className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-[#10B981]/35 bg-[#10B981]/12 hover:bg-[#10B981]/20 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] transition-colors cursor-pointer"
             >
               <Download className="size-3" aria-hidden="true" />
               <span>{downloadLabel}</span>
@@ -635,7 +727,7 @@ export function TacticalCodeFrame({
       </div>
 
       {/* Syntax-Highlighted Code Body */}
-      <div className={cn("overflow-y-auto overflow-x-auto p-3.5 font-mono text-[11px] leading-relaxed", maxHeightClass)}>
+      <div className={cn("spx-shield-scroll overflow-y-auto overflow-x-auto p-3.5 font-mono text-[11px] leading-relaxed", maxHeightClass)}>
         <Highlight theme={themes.nightOwl} code={code.trimEnd()} language={language}>
           {({ tokens, getLineProps, getTokenProps }) => (
             <pre className="m-0 bg-transparent p-0 font-mono text-[11px]">
@@ -710,14 +802,14 @@ export function EdgeTrafficFlowDiagram({
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#06080E] p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-0.5">
-          <div className="text-xs font-semibold text-[#F4F6FA] flex items-center gap-2">
+    <div className="spx-shield-card rounded-xl border border-white/[0.08] bg-[#060910] p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="space-y-0.5 min-w-0">
+          <div className="text-xs font-semibold text-[#F3F6FB] flex flex-wrap items-center gap-2">
             <span>Live Edge Routing &amp; DNS Propagation</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
+                "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
                 edgeVerified
                   ? "border-[#10B981]/35 bg-[#10B981]/12 text-[#6EE7B7]"
                   : "border-[#F59E0B]/35 bg-[#F59E0B]/12 text-[#FCD34D] spx-soc-pulse",
@@ -733,8 +825,8 @@ export function EdgeTrafficFlowDiagram({
               <span>{edgeVerified ? "EDGE VERIFIED" : "PENDING SYNC"}</span>
             </span>
           </div>
-          <p className="text-[11px] text-[#8A94A6]">
-            Visualizes real-time DoH propagation from public visitors through SparrowX Edge WAF to your origin.
+          <p className="text-[11px] text-[#9AA5B8]">
+            Real-time DoH propagation path from public visitors through SparrowX Edge WAF to your origin.
           </p>
         </div>
 
@@ -743,7 +835,7 @@ export function EdgeTrafficFlowDiagram({
             type="button"
             disabled={checking}
             onClick={onCheckDnsLive}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-55 px-3 py-1.5 text-xs font-medium text-[#F4F6FA] transition-colors cursor-pointer"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-55 px-3 py-1.5 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer"
           >
             <RefreshCw className={cn("size-3.5 text-[#10B981]", checking && "animate-spin")} aria-hidden="true" />
             <span>{checking ? "Checking Live DNS…" : "Check DNS Live"}</span>
@@ -751,39 +843,49 @@ export function EdgeTrafficFlowDiagram({
         ) : null}
       </div>
 
-      {/* 3-Node Visual Flow: Traffic -> SparrowX Edge WAF -> Origin */}
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-3">
-        {/* Node 1: Public Traffic */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#0B0E17] p-3 flex items-center gap-3 min-w-0">
-          <div className="size-9 rounded-lg border border-white/[0.1] bg-white/[0.04] grid place-items-center text-[#CBD5E1] shrink-0">
+      {/* 3-Stage Architectural Flow: Visitor Traffic -> SparrowX Edge WAF -> Origin Server */}
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2.5">
+        {/* Node 1: Visitor Traffic */}
+        <div className="rounded-xl border border-white/[0.08] bg-[#0B101B] p-3.5 flex items-center gap-3 min-w-0">
+          <div className="size-9 rounded-lg border border-white/[0.1] bg-white/[0.04] grid place-items-center text-[#E6EDF7] shrink-0">
             <Globe className="size-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F4F6FA] truncate">Public Traffic</div>
-            <div className="text-[10px] font-mono text-[#8A94A6] truncate">HTTPS · Anycast Edge</div>
+            <div className="text-xs font-semibold text-[#F3F6FB] truncate">Visitor Traffic</div>
+            <div className="text-[10px] font-mono text-[#6E7B91] truncate">HTTPS · Anycast Edge</div>
           </div>
         </div>
 
-        {/* Animated Dashed Link 1 */}
-        <div className="hidden md:flex items-center justify-center w-12" aria-hidden="true">
-          <svg viewBox="0 0 48 12" className="w-12 h-3 overflow-visible">
+        {/* Glowing Connector Track 1 */}
+        <div className="hidden md:flex items-center justify-center w-11" aria-hidden="true">
+          <svg viewBox="0 0 44 16" className="w-11 h-4 overflow-visible block">
             <line
               x1="0"
-              y1="6"
-              x2="48"
-              y2="6"
+              y1="8"
+              x2="44"
+              y2="8"
+              stroke={edgeVerified ? "rgba(16,185,129,0.22)" : "rgba(245,158,11,0.2)"}
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <line
+              x1="0"
+              y1="8"
+              x2="44"
+              y2="8"
               stroke={edgeVerified ? "#10B981" : "#F59E0B"}
               strokeWidth="1.5"
               strokeDasharray="4 4"
               className="spx-dash-flow"
             />
+            <circle cx="22" cy="8" r="2.5" fill={edgeVerified ? "#10B981" : "#F59E0B"} className="spx-soc-pulse" />
           </svg>
         </div>
 
         {/* Node 2: SparrowX Edge WAF */}
         <div
           className={cn(
-            "rounded-lg border p-3 flex items-center gap-3 min-w-0",
+            "rounded-xl border p-3.5 flex items-center gap-3 min-w-0",
             edgeVerified
               ? "border-[#10B981]/35 bg-[#10B981]/[0.07]"
               : "border-[#F59E0B]/30 bg-[#F59E0B]/[0.05]",
@@ -804,35 +906,45 @@ export function EdgeTrafficFlowDiagram({
             )}
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F4F6FA] truncate">SparrowX Edge WAF</div>
-            <div className="text-[10px] font-mono text-[#8A94A6] truncate">edge.sparrowx.net</div>
+            <div className="text-xs font-semibold text-[#F3F6FB] truncate">SparrowX Edge WAF</div>
+            <div className="text-[10px] font-mono text-[#9AA5B8] truncate">edge.sparrowx.net</div>
           </div>
         </div>
 
-        {/* Animated Dashed Link 2 */}
-        <div className="hidden md:flex items-center justify-center w-12" aria-hidden="true">
-          <svg viewBox="0 0 48 12" className="w-12 h-3 overflow-visible">
+        {/* Glowing Connector Track 2 */}
+        <div className="hidden md:flex items-center justify-center w-11" aria-hidden="true">
+          <svg viewBox="0 0 44 16" className="w-11 h-4 overflow-visible block">
             <line
               x1="0"
-              y1="6"
-              x2="48"
-              y2="6"
-              stroke={cnameVerified ? "#10B981" : "#64748B"}
+              y1="8"
+              x2="44"
+              y2="8"
+              stroke={cnameVerified ? "rgba(16,185,129,0.22)" : "rgba(110,123,145,0.2)"}
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <line
+              x1="0"
+              y1="8"
+              x2="44"
+              y2="8"
+              stroke={cnameVerified ? "#10B981" : "#6E7B91"}
               strokeWidth="1.5"
               strokeDasharray="4 4"
               className="spx-dash-flow"
             />
+            <circle cx="22" cy="8" r="2.5" fill={cnameVerified ? "#10B981" : "#6E7B91"} className="spx-soc-pulse" />
           </svg>
         </div>
 
         {/* Node 3: Origin Server */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#0B0E17] p-3 flex items-center gap-3 min-w-0">
-          <div className="size-9 rounded-lg border border-white/[0.1] bg-white/[0.04] grid place-items-center text-[#CBD5E1] shrink-0">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0B101B] p-3.5 flex items-center gap-3 min-w-0">
+          <div className="size-9 rounded-lg border border-white/[0.1] bg-white/[0.04] grid place-items-center text-[#E6EDF7] shrink-0">
             <Server className="size-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F4F6FA] truncate">Origin Server</div>
-            <div className="text-[10px] font-mono text-[#8A94A6] truncate" translate="no">
+            <div className="text-xs font-semibold text-[#F3F6FB] truncate">Origin Server</div>
+            <div className="text-[10px] font-mono text-[#6E7B91] truncate" translate="no">
               {domain || "yourdomain.com"}
             </div>
           </div>
@@ -840,7 +952,7 @@ export function EdgeTrafficFlowDiagram({
       </div>
 
       {/* Record Status Pills */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-mono">
         <div
           className={cn(
             "rounded-lg border px-3 py-2 flex items-center justify-between gap-2",
@@ -871,12 +983,12 @@ export function EdgeTrafficFlowDiagram({
 
       {/* Masked Edge WAF Sensor Key Strip */}
       {sensorKey ? (
-        <div className="rounded-lg border border-white/[0.08] bg-[#0B0E17] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg border border-white/[0.08] bg-[#0B101B] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A94A6] block">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#6E7B91] block">
               Edge WAF Sensor Key
             </span>
-            <code className="font-mono text-xs text-[#F4F6FA] break-all" translate="no">
+            <code className="font-mono text-xs text-[#F3F6FB] break-all" translate="no">
               {revealKey ? sensorKey : maskedKey}
             </code>
           </div>
@@ -894,7 +1006,7 @@ export function EdgeTrafficFlowDiagram({
               type="button"
               onClick={() => void copySensorKey()}
               aria-label="Copy Edge WAF sensor key"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 text-xs font-medium text-[#F4F6FA] cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 text-xs font-medium text-[#F3F6FB] cursor-pointer"
             >
               {copiedKey ? (
                 <Check className="size-3.5 text-[#10B981]" aria-hidden="true" />
@@ -930,6 +1042,7 @@ export function LiveEdgeTelemetryTicker({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [filter, setFilter] = useState<"ALL" | "BLOCKED" | "VERIFIED" | "DRILL">("ALL");
 
   const badgeStyles: Record<TelemetryEventEntry["badge"], string> = {
     "200 OK": "border-white/[0.14] bg-white/[0.05] text-[#CBD5E1]",
@@ -940,29 +1053,62 @@ export function LiveEdgeTelemetryTicker({
     DRILL: "border-[#F43F5E]/45 bg-[#F43F5E]/15 text-[#FDA4AF]",
   };
 
+  const filteredEvents =
+    filter === "ALL"
+      ? events
+      : filter === "VERIFIED"
+        ? events.filter((ev) => ev.badge === "VERIFIED" || ev.badge === "ARMED" || ev.badge === "200 OK")
+        : events.filter((ev) => ev.badge === filter);
+
   return (
     <section
       aria-label="Live Edge Telemetry Ticker"
-      className="rounded-xl border border-white/[0.08] bg-[#070910] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+      className="spx-shield-card rounded-xl border border-white/[0.08] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-[#0A0D14]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-white/[0.07] bg-[#0B101B]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Terminal className="size-3.5 text-[#CBD5E1] shrink-0" aria-hidden="true" />
-          <span className="font-mono text-xs font-semibold text-[#F4F6FA] truncate">
+          <Terminal className="size-3.5 text-[#E6EDF7] shrink-0" aria-hidden="true" />
+          <span className="font-mono text-xs font-semibold text-[#F3F6FB] truncate">
             Live Edge Telemetry Stream
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded border border-[#10B981]/30 bg-[#10B981]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
             <Activity className="size-2.5" aria-hidden="true" />
             <span>STREAMING</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="inline-flex items-center rounded-md border border-white/[0.09] bg-[#060910] p-0.5 font-mono text-[10px]">
+            {(
+              [
+                { id: "ALL", label: "All" },
+                { id: "BLOCKED", label: "Blocked" },
+                { id: "VERIFIED", label: "Verified" },
+                { id: "DRILL", label: "Drill" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={filter === item.id}
+                onClick={() => setFilter(item.id)}
+                className={cn(
+                  "rounded px-2 py-0.5 transition-colors cursor-pointer",
+                  filter === item.id
+                    ? "bg-white/[0.12] text-[#F3F6FB] font-semibold"
+                    : "text-[#9AA5B8] hover:text-[#F3F6FB]",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
             aria-expanded={expanded}
-            className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-[#CBD5E1] cursor-pointer"
+            className="inline-flex min-h-[26px] items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-[#CBD5E1] cursor-pointer"
           >
             {expanded ? <ChevronDown className="size-3" aria-hidden="true" /> : <ChevronUp className="size-3" aria-hidden="true" />}
             <span>{expanded ? "Collapse" : "Expand"}</span>
@@ -971,30 +1117,47 @@ export function LiveEdgeTelemetryTicker({
       </div>
 
       {expanded ? (
-        <div className="max-h-44 overflow-y-auto divide-y divide-white/[0.04] font-mono text-[11px] tabular-nums">
-          {events.map((ev) => (
-            <div
-              key={ev.id}
-              className="px-4 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2.5 hover:bg-white/[0.02]"
-            >
-              <span className="text-[#64748B] shrink-0">{ev.timestamp}</span>
-              <span
-                className={cn(
-                  "rounded border px-1.5 py-0.5 text-[10px] font-semibold shrink-0",
-                  badgeStyles[ev.badge],
-                )}
-              >
-                {ev.badge}
-              </span>
-              <span className="text-[#CBD5E1] shrink-0 max-w-[140px] truncate" translate="no">
-                {ev.source}
-              </span>
-              <span className="text-[#94A3B8] flex-1 min-w-0 truncate">{ev.message}</span>
-              {typeof ev.latencyMs === "number" ? (
-                <span className="text-[#64748B] shrink-0">{ev.latencyMs}ms</span>
-              ) : null}
-            </div>
-          ))}
+        <div className="spx-shield-scroll max-h-52 overflow-y-auto overflow-x-auto font-mono text-[11px] tabular-nums">
+          <div className="hidden sm:grid grid-cols-[78px_86px_148px_minmax(0,1fr)_64px] gap-3 px-4 py-1.5 border-b border-white/[0.05] bg-[#090D15] text-[10px] text-[#6E7B91]">
+            <span>UTC</span>
+            <span>STATUS</span>
+            <span>SOURCE</span>
+            <span>MESSAGE</span>
+            <span className="text-right">LATENCY</span>
+          </div>
+          <div className="divide-y divide-white/[0.04]">
+            {filteredEvents.length > 0 ? (
+              filteredEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="px-4 py-2 grid grid-cols-1 sm:grid-cols-[78px_86px_148px_minmax(0,1fr)_64px] items-center gap-2 sm:gap-3 hover:bg-white/[0.025]"
+                >
+                  <span className="text-[#6E7B91] truncate">{ev.timestamp}</span>
+                  <span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold",
+                        badgeStyles[ev.badge],
+                      )}
+                    >
+                      {ev.badge}
+                    </span>
+                  </span>
+                  <span className="text-[#E6EDF7] truncate" translate="no">
+                    {ev.source}
+                  </span>
+                  <span className="text-[#9AA5B8] min-w-0 truncate">{ev.message}</span>
+                  <span className="text-[#6E7B91] sm:text-right">
+                    {typeof ev.latencyMs === "number" ? `${ev.latencyMs}ms` : "—"}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-[11px] text-[#6E7B91]">
+                No telemetry entries match the {filter.toLowerCase()} filter yet.
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
     </section>
