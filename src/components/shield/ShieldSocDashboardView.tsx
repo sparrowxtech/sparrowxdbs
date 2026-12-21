@@ -66,14 +66,22 @@ import { NETSEC_URL } from "./ShieldLandingView";
 import { ShieldEdgeCheckingPage } from "./ShieldEdgeCheckingPage";
 import { querySparrowxCrossSystemAi, type CrossSystemAiResponse } from "@/lib/sparrowx-ai-brain";
 import {
+  CockpitReadinessHud,
+  CockpitStationHeader,
   EdgeTrafficFlowDiagram,
   KpiSparklineCard,
   LiveEdgeTelemetryTicker,
   SpotlightCard,
   TacticalCodeFrame,
+  type CockpitSubsystemPod,
   type TelemetryEventEntry,
 } from "./TacticalPrimitives";
 import { ShieldCommandPalette, type ShieldSectionId } from "./ShieldCommandPalette";
+import {
+  COCKPIT_TOUR_STEPS,
+  ShieldCockpitTour,
+  type CockpitTourAction,
+} from "./ShieldCockpitTour";
 
 export interface ShieldSocDashboardViewProps {
   activeUser: AppUser;
@@ -187,6 +195,10 @@ export function ShieldSocDashboardView({
   const [activeNavSection, setActiveNavSection] = useState<ShieldSectionId>("soc-overview");
   const [commandOpen, setCommandOpen] = useState(false);
   const [drillActive, setDrillActive] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
+  const [stationExplainOpen, setStationExplainOpen] = useState<Record<string, boolean>>({});
+  const auditInputRef = useRef<HTMLInputElement | null>(null);
   const [clockUtc, setClockUtc] = useState<string>("00:00:00");
 
   const [previewCheckingDomain, setPreviewCheckingDomain] = useState<string | null>(null);
@@ -776,8 +788,107 @@ server {
   const selectedFwMeta = FW_FORMATS.find((f) => f.id === fwFormat) ?? FW_FORMATS[0]!;
   const dnsVerified = dnsStatus.cnameVerified || dnsStatus.txtVerified;
 
+  // Dynamic real-time Defense Readiness Score (0–100)
+  const readinessScore =
+    35 + // Edge WAF armed baseline
+    (tenants.length > 0 ? 20 : 0) +
+    (dnsVerified ? 15 : 0) +
+    (openIncidentsCount === 0 ? 15 : 0) +
+    (webhooks.length > 0 ? 15 : 0);
+
+  const postureTone: "emerald" | "amber" | "crimson" =
+    drillActive || openIncidentsCount > 0
+      ? "crimson"
+      : tenants.length === 0 || !dnsVerified
+        ? "amber"
+        : "emerald";
+  const postureLabel =
+    drillActive
+      ? "Mitigating"
+      : openIncidentsCount > 0
+        ? "Active Alert"
+        : tenants.length === 0 || !dnsVerified
+          ? "Setup Needed"
+          : "Protected";
+
+  const activeTourStep = tourOpen ? COCKPIT_TOUR_STEPS[tourStepIndex] : undefined;
+  const activeTourSectionId = activeTourStep?.sectionId;
+  const isExplainOpen = (stationId: string) => Boolean(stationExplainOpen[stationId]);
+  const toggleExplain = (stationId: string) => {
+    setStationExplainOpen((prev) => ({
+      ...prev,
+      [stationId]: !prev[stationId],
+    }));
+  };
+  const startCockpitTour = (startAt = 0) => {
+    setTourStepIndex(startAt);
+    setTourOpen(true);
+  };
+  const handleTourAction = (action: CockpitTourAction) => {
+    if (action === "drill") {
+      setDrillActive(true);
+      scrollToSection("shield-soc-workbench");
+    } else if (action === "audit") {
+      scrollToSection("shield-threat-map");
+      requestAnimationFrame(() => auditInputRef.current?.focus());
+    } else if (action === "prompt") {
+      const preset = PROMPT_PRESETS.find((p) => p.label === "Prompt Injection");
+      if (preset) {
+        setPromptInput(preset.text);
+        runPromptInspection(preset.text);
+      }
+      scrollToSection("shield-ai-firewall");
+    } else if (action === "command") {
+      setCommandOpen(true);
+    }
+  };
+
+  const cockpitSubsystems: CockpitSubsystemPod[] = [
+    {
+      id: "waf",
+      label: "Edge WAF",
+      metric: drillActive ? "Mitigating" : "142 Rules",
+      status: drillActive ? "alert" : "online",
+      targetSectionId: "shield-soc-workbench",
+    },
+    {
+      id: "dns",
+      label: "DNS & SSL",
+      metric: dnsVerified ? "Verified" : "Setup Needed",
+      status: dnsVerified ? "online" : "standby",
+      targetSectionId: "shield-threat-map",
+    },
+    {
+      id: "ai",
+      label: "AI & API Shield",
+      metric: "Active",
+      status: "online",
+      targetSectionId: "shield-ai-firewall",
+    },
+    {
+      id: "proxy",
+      label: "Proxy & Alerts",
+      metric: webhooks.length > 0 ? `VPS · ${webhooks.length} Hooks` : "VPS + Hooks",
+      status: webhooks.length > 0 ? "online" : "standby",
+      targetSectionId: "single-server-armor",
+    },
+  ];
+
+  const jumpToElement = (elId: string) => {
+    if (elId === "shield-live-telemetry") {
+      setMobileRailOpen(false);
+      document.getElementById(elId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    scrollToSection(elId as ShieldSectionId);
+  };
+
   return (
-    <div className="spx-shield-shell font-soc min-h-screen flex selection:bg-[#E6EDF7] selection:text-[#04060A]">
+    <div
+      className={`spx-shield-shell font-soc min-h-screen flex selection:bg-[#E6EDF7] selection:text-[#04060A] ${
+        drillActive || openIncidentsCount > 0 ? "spx-cockpit-alert" : ""
+      }`}
+    >
       <Toaster theme="dark" position="bottom-right" />
 
       {/* =====================================================================
@@ -807,7 +918,7 @@ server {
                   SparrowX Shield
                 </div>
                 <div className="text-[10px] font-mono text-[#6E7B91] truncate">
-                  SOC Console
+                  Web Security
                 </div>
               </div>
             ) : null}
@@ -1209,7 +1320,7 @@ server {
             </kbd>
           </button>
 
-          {/* Right: Live EDGE ARMED Pill + UTC Clock + Profile + Single Sign Out */}
+          {/* Right: EDGE ARMED + UTC Clock + Profile + Single Sign Out */}
           <div className="flex items-center gap-2 shrink-0">
             <div
               className={`hidden md:inline-flex items-center gap-2 rounded-full border px-2.5 py-1 font-mono text-[11px] tabular-nums ${
@@ -1256,62 +1367,28 @@ server {
         {/* ===================================================================
             MAIN TACTICAL COMMAND WORKSPACE
            =================================================================== */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pt-5 pb-20 space-y-8">
-          {/* 1. COMMAND OVERVIEW + 4 SPARKLINE KPI CARDS */}
-          <section id="soc-overview" className="scroll-mt-20 space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-[#090D15] px-2.5 py-0.5 font-mono text-[10px] text-[#9AA5B8]">
-                  <span
-                    aria-hidden="true"
-                    className={`size-1.5 rounded-full ${drillActive ? "bg-[#F43F5E] spx-soc-pulse" : "bg-[#10B981]"}`}
-                  />
-                  <span>Edge Autopilot · 142 WAF Rules</span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F3F6FB]">
-                  Autonomous SOC Command Center
-                </h1>
-                <p className="text-xs sm:text-[13px] text-[#9AA5B8]">
-                  Live WAF telemetry, origin inspection, and AI guardrails across{" "}
-                  <span className="font-mono text-[#E6EDF7]">
-                    {activeHost || `${tenants.length} domains`}
-                  </span>
-                  .
-                </p>
-              </div>
-
-              {/* Clean Header Controls: Posture Chip + Expandable Event Log Trigger */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <span
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-mono text-[11px] font-medium tabular-nums ${
-                    openIncidentsCount > 0
-                      ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
-                      : "border-[#10B981]/25 bg-[#10B981]/[0.08] text-[#6EE7B7]"
-                  }`}
-                >
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {openIncidentsCount > 0
-                      ? `${openIncidentsCount} Active Alert${openIncidentsCount === 1 ? "" : "s"}`
-                      : "All Clear"}
-                  </span>
-                </span>
-
-                <button
-                  type="button"
-                  aria-expanded={eventFormOpen}
-                  onClick={() => setEventFormOpen((v) => !v)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-[#090D15] hover:bg-[#0E1420] hover:border-white/[0.24] px-3 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer"
-                >
-                  {eventFormOpen ? (
-                    <X className="size-3.5 text-[#9AA5B8]" aria-hidden="true" />
-                  ) : (
-                    <Plus className="size-3.5 text-[#E6EDF7]" aria-hidden="true" />
-                  )}
-                  <span>{eventFormOpen ? "Close" : "Log Event"}</span>
-                </button>
-              </div>
-            </div>
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-8">
+          {/* 1. FLIGHT DECK READINESS HUD + 4 SPARKLINE KPI CARDS */}
+          <section
+            id="soc-overview"
+            className={`scroll-mt-20 space-y-4 ${
+              activeTourSectionId === "soc-overview" ? "spx-tour-spotlight p-2 -m-2" : ""
+            }`}
+          >
+            <CockpitReadinessHud
+              title="Autonomous SOC Command Center"
+              subtitle="Live WAF protection, origin audits, and AI guardrails across"
+              activeHostLabel={activeHost || `${tenants.length} domains`}
+              readinessScore={readinessScore}
+              postureLabel={postureLabel}
+              postureTone={postureTone}
+              drillActive={drillActive}
+              subsystems={cockpitSubsystems}
+              onStartTour={() => startCockpitTour(0)}
+              eventFormOpen={eventFormOpen}
+              onToggleEventForm={() => setEventFormOpen((v) => !v)}
+              onJumpToSection={jumpToElement}
+            />
 
             {/* Collapsible Manual Event Ingest Bar */}
             {eventFormOpen ? (
@@ -1351,32 +1428,45 @@ server {
               </form>
             ) : null}
 
-            {/* Compact Quick-Start Onboarding Strip (only when no domains connected) */}
-            {tenants.length === 0 ? (
+            {/* Actionable 2-Step Setup Banner (shown until domain + DNS are verified) */}
+            {(tenants.length === 0 || !dnsVerified) ? (
               <div className="spx-shield-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-white/[0.1]">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="size-8 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 grid place-items-center text-[#10B981] shrink-0">
+                  <span className="size-8 rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 grid place-items-center text-[#FCD34D] shrink-0">
                     <Globe className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#F3F6FB]">
-                      Ready to protect your first domain
+                      Protect your website in 2 quick steps
                     </p>
                     <p className="text-[11px] text-[#9AA5B8] truncate">
-                      Connect a domain to activate live Edge WAF protection, or test triage below with a safe sandbox drill.
+                      {tenants.length === 0
+                        ? "1. Connect your domain  →  2. Verify DNS & run an Origin Audit"
+                        : "1. Domain connected  →  2. Verify DNS & run an Origin Audit to hit full protection"}
                     </p>
                   </div>
                 </div>
-                {onConnectDomain ? (
-                  <button
-                    type="button"
-                    onClick={onConnectDomain}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer"
-                  >
-                    <Plus className="size-3.5" aria-hidden="true" />
-                    <span>Add First Domain</span>
-                  </button>
-                ) : null}
+                <div className="flex items-center gap-2 shrink-0">
+                  {tenants.length === 0 && onConnectDomain ? (
+                    <button
+                      type="button"
+                      onClick={onConnectDomain}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer"
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Add First Domain</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleTourAction("audit")}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] transition-colors cursor-pointer"
+                    >
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                      <span>Verify &amp; Audit</span>
+                    </button>
+                  )}
+                </div>
               </div>
             ) : null}
 
@@ -1444,20 +1534,28 @@ server {
           </section>
 
           {/* 2. EMBEDDED LIVING SOC WORKBENCH (01 · Live Operations) */}
-          <section id="shield-soc-workbench" className="scroll-mt-20 space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
-                  01 · Live Operations
-                </span>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
-                  Autonomous Perimeter &amp; Triage
-                </h2>
-              </div>
-              <span className="font-mono text-[11px] text-[#9AA5B8]">
-                Real-time radar sweep · safe attack drill simulation
-              </span>
-            </div>
+          <section
+            id="shield-soc-workbench"
+            className={`scroll-mt-20 space-y-3.5 ${
+              activeTourSectionId === "shield-soc-workbench" ? "spx-tour-spotlight p-2 -m-2" : ""
+            }`}
+          >
+            <CockpitStationHeader
+              stationCode="01"
+              category="Live WAF"
+              title="Live Perimeter Radar & Triage"
+              summary="Watch edge PoP latency, inspect alerts, and run safe attack drills."
+              guideOpen={isExplainOpen("shield-soc-workbench")}
+              onToggleGuide={() => toggleExplain("shield-soc-workbench")}
+              isTourSpotlight={activeTourSectionId === "shield-soc-workbench"}
+              tourStepLabel={
+                activeTourSectionId === "shield-soc-workbench"
+                  ? `TOUR FOCUS · STEP ${tourStepIndex + 1}/${COCKPIT_TOUR_STEPS.length}`
+                  : undefined
+              }
+              protects="Your website and APIs from automated bots, DDoS bursts, and suspicious requests before they hit your server."
+              nextStep="Click any PoP node on the radar to check its latency, or run a Sandbox Attack Drill to see containment in action."
+            />
 
             <SparrowxSentraSocWorkbench
               embedded
@@ -1480,20 +1578,28 @@ server {
           </section>
 
           {/* 3. PERIMETER & DNS PROPAGATION + LIVE DOMAIN ORIGIN AUDIT (02 · Perimeter & Origin) */}
-          <section id="shield-threat-map" className="scroll-mt-20 space-y-3.5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
-                  02 · Perimeter &amp; Origin
-                </span>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
-                  Edge Routing, DNS &amp; Origin Audit
-                </h2>
-              </div>
-              <span className="font-mono text-[11px] text-[#9AA5B8]">
-                DoH verification · TLS &amp; security header inspection
-              </span>
-            </div>
+          <section
+            id="shield-threat-map"
+            className={`scroll-mt-20 space-y-3.5 ${
+              activeTourSectionId === "shield-threat-map" ? "spx-tour-spotlight p-2 -m-2" : ""
+            }`}
+          >
+            <CockpitStationHeader
+              stationCode="02"
+              category="DNS & Origin"
+              title="Edge Routing, DNS & Origin Audit"
+              summary="Verify DNS routes through Edge WAF and audit live TLS & security headers."
+              guideOpen={isExplainOpen("shield-threat-map")}
+              onToggleGuide={() => toggleExplain("shield-threat-map")}
+              isTourSpotlight={activeTourSectionId === "shield-threat-map"}
+              tourStepLabel={
+                activeTourSectionId === "shield-threat-map"
+                  ? `TOUR FOCUS · STEP ${tourStepIndex + 1}/${COCKPIT_TOUR_STEPS.length}`
+                  : undefined
+              }
+              protects="Prevents attackers from bypassing your WAF to hit your origin IP directly and flags missing TLS, HSTS, or CSP headers."
+              nextStep="Check both DNS records are verified, then run an Origin Audit on your public domain."
+            />
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               <div className="xl:col-span-7 space-y-4 min-w-0">
@@ -1537,6 +1643,7 @@ server {
                         className="size-4 text-[#6E7B91] absolute left-3 top-1/2 -translate-y-1/2"
                       />
                       <input
+                        ref={auditInputRef}
                         type="text"
                         aria-label="Target domain to audit"
                         spellCheck={false}
@@ -1669,21 +1776,34 @@ server {
           </section>
 
           {/* 4. AI PROMPT FIREWALL & SPARROWX SECURITY COPILOT (03 · AI Guardrails) */}
-          <section id="shield-ai-firewall" className="scroll-mt-20 space-y-3.5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
-                  03 · AI Guardrails
+          <section
+            id="shield-ai-firewall"
+            className={`scroll-mt-20 space-y-3.5 ${
+              activeTourSectionId === "shield-ai-firewall" ? "spx-tour-spotlight p-2 -m-2" : ""
+            }`}
+          >
+            <CockpitStationHeader
+              stationCode="03"
+              category="AI & API Shield"
+              title="AI Prompt Firewall & Security Copilot"
+              summary="Detect prompt injections, redact leaked secrets, and copy WAF drop rules."
+              statusBadge={
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
+                  <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
+                  <span>Security Engine Active</span>
                 </span>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
-                  AI Prompt Firewall &amp; Security Copilot
-                </h2>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
-                <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
-                <span>Security Engine Active</span>
-              </span>
-            </div>
+              }
+              guideOpen={isExplainOpen("shield-ai-firewall")}
+              onToggleGuide={() => toggleExplain("shield-ai-firewall")}
+              isTourSpotlight={activeTourSectionId === "shield-ai-firewall"}
+              tourStepLabel={
+                activeTourSectionId === "shield-ai-firewall"
+                  ? `TOUR FOCUS · STEP ${tourStepIndex + 1}/${COCKPIT_TOUR_STEPS.length}`
+                  : undefined
+              }
+              protects="Your AI endpoints, agents, and internal APIs from jailbreaks, rogue tool calls, SQL/command injection, and leaked API keys."
+              nextStep="Test a preset like Prompt Injection, review the redacted payload, and copy the ready-to-use WAF rule."
+            />
 
             <SpotlightCard className="p-5 sm:p-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -1854,21 +1974,23 @@ server {
             </SpotlightCard>
           </section>
 
-          {/* 5. SINGLE-SERVER PRODUCTION ARMOR & REVERSE PROXY (04 · Origin Hardening) */}
+          {/* 5. SINGLE-SERVER PRODUCTION ARMOR & REVERSE PROXY (04 · Server Hardening) */}
           <section id="single-server-armor" className="scroll-mt-20 space-y-3.5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
-                  04 · Origin Hardening
+            <CockpitStationHeader
+              stationCode="04"
+              category="Server Hardening"
+              title="Reverse Proxy Armor"
+              summary="Export hardened Nginx, Caddy, Cloudflare Tunnel, or Express configs."
+              statusBadge={
+                <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
+                  Self-Hosted / VPS
                 </span>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
-                  Reverse Proxy Armor
-                </h2>
-              </div>
-              <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#6EE7B7]">
-                Self-Hosted / VPS
-              </span>
-            </div>
+              }
+              guideOpen={isExplainOpen("single-server-armor")}
+              onToggleGuide={() => toggleExplain("single-server-armor")}
+              protects="Your VPS or self-hosted web app with built-in rate limits, anti-sniff headers, tenant WAF key verification, and challenge hooks."
+              nextStep="Choose your stack, enter your internal app port, and click Copy Config or Download."
+            />
 
             <SpotlightCard className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1968,20 +2090,28 @@ server {
           </section>
 
           {/* 6. EDGE FIREWALL BLOCKLIST EXPORTER + INCIDENT WEBHOOKS (05 · Enforcement & Alerting) */}
-          <section id="shield-defense-tools" className="scroll-mt-20 space-y-3.5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E7B91] block">
-                  05 · Enforcement &amp; Alerting
-                </span>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F3F6FB]">
-                  Firewall Blocklist &amp; Incident Webhooks
-                </h2>
-              </div>
-              <span className="font-mono text-[11px] text-[#9AA5B8]">
-                Instant rule compilation · Discord, Slack &amp; SIEM hooks
-              </span>
-            </div>
+          <section
+            id="shield-defense-tools"
+            className={`scroll-mt-20 space-y-3.5 ${
+              activeTourSectionId === "shield-defense-tools" ? "spx-tour-spotlight p-2 -m-2" : ""
+            }`}
+          >
+            <CockpitStationHeader
+              stationCode="05"
+              category="Blocks & Alerts"
+              title="Firewall Blocklist & Incident Webhooks"
+              summary="Compile IP/domain bans and send real-time alerts to Discord, Slack, or SIEM."
+              guideOpen={isExplainOpen("shield-defense-tools")}
+              onToggleGuide={() => toggleExplain("shield-defense-tools")}
+              isTourSpotlight={activeTourSectionId === "shield-defense-tools"}
+              tourStepLabel={
+                activeTourSectionId === "shield-defense-tools"
+                  ? `TOUR FOCUS · STEP ${tourStepIndex + 1}/${COCKPIT_TOUR_STEPS.length}`
+                  : undefined
+              }
+              protects="Cuts off abusive IPs and malicious domains across your firewall stack and alerts your team immediately when incidents escalate."
+              nextStep="Add a hostile IPv4/domain to export drop rules, then wire up a Discord or Slack webhook."
+            />
 
             <div className="grid gap-5 lg:grid-cols-2">
             {/* Firewall Blocklist Exporter */}
@@ -2194,8 +2324,10 @@ server {
             </div>
           </section>
 
-          {/* 7. LIVE EDGE TELEMETRY TICKER STREAM (Collapsible) */}
-          <LiveEdgeTelemetryTicker events={telemetryFeed} />
+          {/* 7. LIVE EDGE TELEMETRY TICKER STREAM */}
+          <section id="shield-live-telemetry" className="scroll-mt-20 space-y-3.5">
+            <LiveEdgeTelemetryTicker events={telemetryFeed} />
+          </section>
 
           {/* 8. DEDICATED NETSEC L3/L4 DDOS BANNER */}
           <SpotlightCard tone="emerald" className="p-5">
@@ -2258,7 +2390,17 @@ server {
         }}
         onConnectDomain={onConnectDomain}
         onBackToClientArea={onBackToClientArea}
+        onStartTour={() => startCockpitTour(0)}
         netSecUrl={NETSEC_URL}
+      />
+
+      {/* INTERACTIVE 5-STEP QUICK TOUR */}
+      <ShieldCockpitTour
+        open={tourOpen}
+        stepIndex={tourStepIndex}
+        onStepChange={setTourStepIndex}
+        onClose={() => setTourOpen(false)}
+        onRunAction={handleTourAction}
       />
 
       {previewCheckingDomain ? (

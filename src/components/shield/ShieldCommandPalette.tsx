@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import {
   Activity,
   ArrowLeft,
+  Compass,
   Copy,
   FileCode2,
   Globe,
@@ -52,6 +53,7 @@ export interface ShieldCommandPaletteProps {
   onPreviewCheckingPage: () => void;
   onConnectDomain?: (() => void) | undefined;
   onBackToClientArea: () => void;
+  onStartTour?: (() => void) | undefined;
   netSecUrl: string;
 }
 
@@ -70,6 +72,7 @@ export function ShieldCommandPalette({
   onPreviewCheckingPage,
   onConnectDomain,
   onBackToClientArea,
+  onStartTour,
   netSecUrl,
 }: ShieldCommandPaletteProps) {
   // Global Cmd+K / Ctrl+K shortcut listener
@@ -103,6 +106,13 @@ export function ShieldCommandPalette({
           </CommandEmpty>
 
           <CommandGroup heading="Tactical Actions">
+            {onStartTour ? (
+              <CommandItem onSelect={() => runAndClose(onStartTour)} className="text-xs">
+                <Compass className="size-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span>Start Interactive Cockpit Tour</span>
+                <CommandShortcut>TOUR</CommandShortcut>
+              </CommandItem>
+            ) : null}
             <CommandItem onSelect={() => runAndClose(onToggleDrill)} className="text-xs">
               <Zap className="size-3.5 text-[#F43F5E]" aria-hidden="true" />
               <span>{drillActive ? "Stop Sandbox Attack Drill" : "Run Sandbox Attack Drill"}</span>

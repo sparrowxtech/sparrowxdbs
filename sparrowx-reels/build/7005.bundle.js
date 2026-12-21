@@ -1,0 +1,111 @@
+"use strict";
+(self["rspackChunksparrowx_reels"] = self["rspackChunksparrowx_reels"] || []).push([[7005], {
+6972(__webpack_module__, __webpack_exports__, __webpack_require__) {
+// src/components/effect-preview-loaders.ts
+var effectPreviewLoaders = {
+  "@remotion/effects/brightness": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(477)]).then(__webpack_require__.bind(__webpack_require__, 6300)),
+  "@remotion/effects/contrast": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(2104)]).then(__webpack_require__.bind(__webpack_require__, 2315)),
+  "@remotion/effects/color-correction": () => Promise.all(/* import() */ [__webpack_require__.e(664), __webpack_require__.e(8796)]).then(__webpack_require__.bind(__webpack_require__, 8503)),
+  "@remotion/effects/color-key": () => __webpack_require__.e(/* import() */ 6553).then(__webpack_require__.bind(__webpack_require__, 8336)),
+  "@remotion/effects/curves": () => __webpack_require__.e(/* import() */ 7950).then(__webpack_require__.bind(__webpack_require__, 7546)),
+  "@remotion/effects/duotone": () => __webpack_require__.e(/* import() */ 5832).then(__webpack_require__.bind(__webpack_require__, 651)),
+  "@remotion/effects/exposure": () => Promise.all(/* import() */ [__webpack_require__.e(664), __webpack_require__.e(5871)]).then(__webpack_require__.bind(__webpack_require__, 338)),
+  "@remotion/effects/grayscale": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(7455)]).then(__webpack_require__.bind(__webpack_require__, 8802)),
+  "@remotion/effects/hue": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(7618)]).then(__webpack_require__.bind(__webpack_require__, 8697)),
+  "@remotion/effects/invert": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(6194)]).then(__webpack_require__.bind(__webpack_require__, 4489)),
+  "@remotion/effects/levels": () => __webpack_require__.e(/* import() */ 2661).then(__webpack_require__.bind(__webpack_require__, 2564)),
+  "@remotion/effects/lut": () => __webpack_require__.e(/* import() */ 9357).then(__webpack_require__.bind(__webpack_require__, 1868)),
+  "@remotion/effects/saturation": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(5250)]).then(__webpack_require__.bind(__webpack_require__, 7305)),
+  "@remotion/effects/shadows-highlights": () => Promise.all(/* import() */ [__webpack_require__.e(664), __webpack_require__.e(6871)]).then(__webpack_require__.bind(__webpack_require__, 8938)),
+  "@remotion/effects/tint": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(2979)]).then(__webpack_require__.bind(__webpack_require__, 2510)),
+  "@remotion/effects/white-balance": () => Promise.all(/* import() */ [__webpack_require__.e(664), __webpack_require__.e(3996)]).then(__webpack_require__.bind(__webpack_require__, 7463)),
+  "@remotion/effects/vibrance": () => Promise.all(/* import() */ [__webpack_require__.e(664), __webpack_require__.e(532)]).then(__webpack_require__.bind(__webpack_require__, 1023)),
+  "@remotion/effects/linear-gradient": () => __webpack_require__.e(/* import() */ 7899).then(__webpack_require__.bind(__webpack_require__, 1590)),
+  "@remotion/effects/linear-gradient-tint": () => __webpack_require__.e(/* import() */ 6924).then(__webpack_require__.bind(__webpack_require__, 8599)),
+  "@remotion/effects/thermal-vision": () => __webpack_require__.e(/* import() */ 88).then(__webpack_require__.bind(__webpack_require__, 8139)),
+  "@remotion/effects/blur": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(3191)]).then(__webpack_require__.bind(__webpack_require__, 490)),
+  "@remotion/effects/lens-blur": () => __webpack_require__.e(/* import() */ 914).then(__webpack_require__.bind(__webpack_require__, 1078)),
+  "@remotion/effects/linear-progressive-blur": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(1283)]).then(__webpack_require__.bind(__webpack_require__, 2334)),
+  "@remotion/effects/radial-progressive-blur": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(9701)]).then(__webpack_require__.bind(__webpack_require__, 8564)),
+  "@remotion/effects/region-blur": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(5034)]).then(__webpack_require__.bind(__webpack_require__, 3313)),
+  "@remotion/effects/zoom-blur": () => __webpack_require__.e(/* import() */ 6519).then(__webpack_require__.bind(__webpack_require__, 6586)),
+  "@remotion/effects/drop-shadow": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(4464)]).then(__webpack_require__.bind(__webpack_require__, 4851)),
+  "@remotion/effects/long-shadows": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(8008)]).then(__webpack_require__.bind(__webpack_require__, 9307)),
+  "@remotion/effects/glow": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(9499)]).then(__webpack_require__.bind(__webpack_require__, 9750)),
+  "@remotion/effects/outline": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(7510)]).then(__webpack_require__.bind(__webpack_require__, 8261)),
+  "@remotion/effects/light-trail": () => __webpack_require__.e(/* import() */ 4461).then(__webpack_require__.bind(__webpack_require__, 7084)),
+  "@remotion/effects/evolve": () => __webpack_require__.e(/* import() */ 7775).then(__webpack_require__.bind(__webpack_require__, 6418)),
+  "@remotion/effects/tear": () => Promise.all(/* import() */ [__webpack_require__.e(5359), __webpack_require__.e(7746)]).then(__webpack_require__.bind(__webpack_require__, 5641)),
+  "@remotion/effects/film-burn": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(6856)]).then(__webpack_require__.bind(__webpack_require__, 123)),
+  "@remotion/effects/radial-wipe": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(1261)]).then(__webpack_require__.bind(__webpack_require__, 1788)),
+  "@remotion/effects/iris-wipe": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(8581)]).then(__webpack_require__.bind(__webpack_require__, 6647)),
+  "@remotion/effects/venetian-blinds": () => __webpack_require__.e(/* import() */ 7043).then(__webpack_require__.bind(__webpack_require__, 6270)),
+  "@remotion/effects/mirror": () => __webpack_require__.e(/* import() */ 6645).then(__webpack_require__.bind(__webpack_require__, 9988)),
+  "@remotion/effects/scale": () => __webpack_require__.e(/* import() */ 1898).then(__webpack_require__.bind(__webpack_require__, 9521)),
+  "@remotion/effects/tile": () => __webpack_require__.e(/* import() */ 230).then(__webpack_require__.bind(__webpack_require__, 9221)),
+  "@remotion/effects/translate": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(5702)]).then(__webpack_require__.bind(__webpack_require__, 1685)),
+  "@remotion/effects/barrel-distortion": () => __webpack_require__.e(/* import() */ 3704).then(__webpack_require__.bind(__webpack_require__, 6251)),
+  "@remotion/effects/chromatic-aberration": () => __webpack_require__.e(/* import() */ 5424).then(__webpack_require__.bind(__webpack_require__, 2531)),
+  "@remotion/effects/magnify": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(8695)]).then(__webpack_require__.bind(__webpack_require__, 6330)),
+  "@remotion/effects/fisheye": () => __webpack_require__.e(/* import() */ 379).then(__webpack_require__.bind(__webpack_require__, 3065)),
+  "@remotion/effects/corner-pin": () => __webpack_require__.e(/* import() */ 2744).then(__webpack_require__.bind(__webpack_require__, 347)),
+  "@remotion/effects/page-turn": () => __webpack_require__.e(/* import() */ 4665).then(__webpack_require__.bind(__webpack_require__, 336)),
+  "@remotion/effects/sphere": () => __webpack_require__.e(/* import() */ 2439).then(__webpack_require__.bind(__webpack_require__, 4970)),
+  "@remotion/effects/cylinder": () => __webpack_require__.e(/* import() */ 8724).then(__webpack_require__.bind(__webpack_require__, 5551)),
+  "@remotion/effects/wave": () => __webpack_require__.e(/* import() */ 8043).then(__webpack_require__.bind(__webpack_require__, 7462)),
+  "@remotion/effects/skew": () => __webpack_require__.e(/* import() */ 5772).then(__webpack_require__.bind(__webpack_require__, 8439)),
+  "@remotion/effects/turbulent-displace": () => Promise.all(/* import() */ [__webpack_require__.e(3583), __webpack_require__.e(131)]).then(__webpack_require__.bind(__webpack_require__, 2158)),
+  "@remotion/effects/burlap": () => __webpack_require__.e(/* import() */ 1932).then(__webpack_require__.bind(__webpack_require__, 5223)),
+  "@remotion/effects/bevel-alpha": () => Promise.all(/* import() */ [__webpack_require__.e(5283), __webpack_require__.e(9141)]).then(__webpack_require__.bind(__webpack_require__, 5300)),
+  "@remotion/effects/emboss": () => __webpack_require__.e(/* import() */ 6889).then(__webpack_require__.bind(__webpack_require__, 9792)),
+  "@remotion/effects/dot-grid": () => __webpack_require__.e(/* import() */ 1872).then(__webpack_require__.bind(__webpack_require__, 2339)),
+  "@remotion/effects/halftone": () => __webpack_require__.e(/* import() */ 6563).then(__webpack_require__.bind(__webpack_require__, 3710)),
+  "@remotion/effects/noise": () => __webpack_require__.e(/* import() */ 2546).then(__webpack_require__.bind(__webpack_require__, 8233)),
+  "@remotion/effects/noise-displacement": () => __webpack_require__.e(/* import() */ 9596).then(__webpack_require__.bind(__webpack_require__, 503)),
+  "@remotion/effects/paper": () => __webpack_require__.e(/* import() */ 362).then(__webpack_require__.bind(__webpack_require__, 5889)),
+  "@remotion/effects/roughen-edges": () => __webpack_require__.e(/* import() */ 6861).then(__webpack_require__.bind(__webpack_require__, 1660)),
+  "@remotion/effects/pattern": () => __webpack_require__.e(/* import() */ 9092).then(__webpack_require__.bind(__webpack_require__, 6991)),
+  "@remotion/effects/pixel-dissolve": () => __webpack_require__.e(/* import() */ 5694).then(__webpack_require__.bind(__webpack_require__, 1037)),
+  "@remotion/effects/pixelate": () => __webpack_require__.e(/* import() */ 7270).then(__webpack_require__.bind(__webpack_require__, 3573)),
+  "@remotion/effects/linear-progressive-pixelate": () => Promise.all(/* import() */ [__webpack_require__.e(7347), __webpack_require__.e(7938)]).then(__webpack_require__.bind(__webpack_require__, 3481)),
+  "@remotion/effects/radial-progressive-pixelate": () => Promise.all(/* import() */ [__webpack_require__.e(7347), __webpack_require__.e(6628)]).then(__webpack_require__.bind(__webpack_require__, 4207)),
+  "@remotion/effects/scanlines": () => __webpack_require__.e(/* import() */ 3776).then(__webpack_require__.bind(__webpack_require__, 2947)),
+  "@remotion/effects/speckle": () => __webpack_require__.e(/* import() */ 2771).then(__webpack_require__.bind(__webpack_require__, 1262)),
+  "@remotion/effects/shatter": () => Promise.all(/* import() */ [__webpack_require__.e(5359), __webpack_require__.e(5377)]).then(__webpack_require__.bind(__webpack_require__, 7304)),
+  "@remotion/effects/shine": () => __webpack_require__.e(/* import() */ 6003).then(__webpack_require__.bind(__webpack_require__, 2014)),
+  "@remotion/effects/shrinkwrap": () => __webpack_require__.e(/* import() */ 9728).then(__webpack_require__.bind(__webpack_require__, 8174)),
+  "@remotion/effects/vignette": () => __webpack_require__.e(/* import() */ 128).then(__webpack_require__.bind(__webpack_require__, 5235)),
+  "@remotion/effects/lightning": () => Promise.all(/* import() */ [__webpack_require__.e(3631), __webpack_require__.e(8750)]).then(__webpack_require__.bind(__webpack_require__, 7917)),
+  "@remotion/effects/rain-fall": () => Promise.all(/* import() */ [__webpack_require__.e(3176), __webpack_require__.e(4612)]).then(__webpack_require__.bind(__webpack_require__, 5263)),
+  "@remotion/effects/snow-fall": () => Promise.all(/* import() */ [__webpack_require__.e(3176), __webpack_require__.e(4583)]).then(__webpack_require__.bind(__webpack_require__, 5146)),
+  "@remotion/effects/fractal-noise": () => Promise.all(/* import() */ [__webpack_require__.e(3583), __webpack_require__.e(6290)]).then(__webpack_require__.bind(__webpack_require__, 5065)),
+  "@remotion/effects/contour-lines": () => __webpack_require__.e(/* import() */ 2388).then(__webpack_require__.bind(__webpack_require__, 2287)),
+  "@remotion/effects/liquid-contours": () => __webpack_require__.e(/* import() */ 4140).then(__webpack_require__.bind(__webpack_require__, 4407)),
+  "@remotion/effects/checkerboard": () => __webpack_require__.e(/* import() */ 2693).then(__webpack_require__.bind(__webpack_require__, 7876)),
+  "@remotion/effects/flannel": () => __webpack_require__.e(/* import() */ 7532).then(__webpack_require__.bind(__webpack_require__, 1927)),
+  "@remotion/effects/halftone-linear-gradient": () => __webpack_require__.e(/* import() */ 122).then(__webpack_require__.bind(__webpack_require__, 305)),
+  "@remotion/effects/gridlines": () => __webpack_require__.e(/* import() */ 2525).then(__webpack_require__.bind(__webpack_require__, 4172)),
+  "@remotion/effects/white-noise": () => __webpack_require__.e(/* import() */ 3313).then(__webpack_require__.bind(__webpack_require__, 5245)),
+  "@remotion/effects/tv-signal-off": () => __webpack_require__.e(/* import() */ 4553).then(__webpack_require__.bind(__webpack_require__, 8768)),
+  "@remotion/effects/lines": () => __webpack_require__.e(/* import() */ 5643).then(__webpack_require__.bind(__webpack_require__, 7750)),
+  "@remotion/effects/rings": () => __webpack_require__.e(/* import() */ 5312).then(__webpack_require__.bind(__webpack_require__, 819)),
+  "@remotion/effects/waves": () => __webpack_require__.e(/* import() */ 726).then(__webpack_require__.bind(__webpack_require__, 8485)),
+  "@remotion/effects/zigzag": () => __webpack_require__.e(/* import() */ 9733).then(__webpack_require__.bind(__webpack_require__, 7092)),
+  "@remotion/effects/light-leak": () => __webpack_require__.e(/* import() */ 5637).then(__webpack_require__.bind(__webpack_require__, 100)),
+  "@remotion/effects/starburst": () => __webpack_require__.e(/* import() */ 4309).then(__webpack_require__.bind(__webpack_require__, 8484))
+};
+if ( true && typeof __webpack_module__.hot?.accept === "function") {
+  __webpack_module__.hot.accept();
+}
+
+
+__webpack_require__.d(__webpack_exports__, {
+}, {
+  effectPreviewLoaders: effectPreviewLoaders
+});
+
+
+},
+
+}]);
+//# sourceMappingURL=7005.bundle.js.map

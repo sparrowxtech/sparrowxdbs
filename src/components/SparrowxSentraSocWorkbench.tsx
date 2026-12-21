@@ -990,7 +990,11 @@ export function SparrowxSentraSocWorkbench({
   return (
     <section
       aria-label="SparrowX Security Operations Workbench"
-      className="spx-shield-card font-soc relative overflow-clip rounded-xl border border-white/[0.08] bg-[#090D15] text-[#F3F6FB] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_20px_60px_rgba(0,0,0,0.62)]"
+      className={`spx-shield-card spx-cockpit-frame font-soc relative overflow-clip rounded-xl border border-t-2 bg-[#090D15] text-[#F3F6FB] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_20px_60px_rgba(0,0,0,0.62)] transition-colors ${
+        isDrillRunning || activeCriticalCount > 0
+          ? "border-white/[0.09] border-t-[#F43F5E]/80 shadow-[0_-4px_32px_-12px_rgba(244,63,94,0.45),0_20px_60px_rgba(0,0,0,0.62)]"
+          : "border-white/[0.08] border-t-[#10B981]/55"
+      }`}
     >
       {/* COMPACT WORKBENCH HEADER (Embedded eliminates duplicate clock/profile/sign-out/rail) */}
       {embedded ? (
