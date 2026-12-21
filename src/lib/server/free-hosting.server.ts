@@ -11,7 +11,6 @@ import { env, integrations, panelUrl } from "./config.server";
 import { isEmailVerifiedInDb } from "./email-verification.server";
 import * as ptero from "./ptero.server";
 import * as db from "./db.server";
-import { resolveLiveClient } from "./portal.server";
 import type { MasterSsoClaims } from "./master-sso.server";
 
 const { Pool } = pg;
@@ -709,6 +708,7 @@ export async function linkDiscordOAuthToClient(params: {
   const pool = await ensureFreeHostingSchema();
   if (!pool) return { ok: false, error: "Database unavailable to link Discord account." };
 
+  const { resolveLiveClient } = await import("./portal.server");
   const client = await resolveLiveClient(params.claims);
   if (!client) return { ok: false, error: "Could not resolve your SparrowX account." };
 
@@ -951,6 +951,7 @@ export async function provisionFreeServerForUser(params: {
     };
   }
 
+  const { resolveLiveClient } = await import("./portal.server");
   const client = await resolveLiveClient(params.claims);
   if (!client || !client.ptero_user_id) {
     return {

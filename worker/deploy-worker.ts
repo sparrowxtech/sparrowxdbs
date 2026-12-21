@@ -1087,41 +1087,50 @@ if (isDirectRun) {
 
   // Scheduled maintenance loops (Redis NX lock prevents duplicate runs across replicas)
   const startMaintenanceLoops = async () => {
-    const { acquireRedisLock } = await import("../src/lib/server/redis-rate-limit.server");
-    const { runFreeHostingLifecycleSweep } = await import("../src/lib/server/free-hosting.server");
-    const { runPteroSecurityAuditScan } = await import("../src/lib/server/ptero-security-auditor.server");
+    try {
+      const { acquireRedisLock } = await import("../src/lib/server/redis-rate-limit.server");
+      const { runFreeHostingLifecycleSweep } = await import("../src/lib/server/free-hosting.server");
+      const { runPteroSecurityAuditScan } = await import("../src/lib/server/ptero-security-auditor.server");
 
-    // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep
-    setInterval(async () => {
-      try {
-        const locked = await acquireRedisLock("spx:lock:free-lifecycle", 55 * 60);
-        if (!locked) return;
-        const res = await runFreeHostingLifecycleSweep();
-        if (res.suspendedExpired || res.suspendedDiscord || res.deletedPastGrace || res.discordFlagged) {
-          console.log("[sparrowx-maintenance] Free hosting lifecycle sweep:", res);
+      // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep
+      setInterval(async () => {
+        try {
+          const locked = await acquireRedisLock("spx:lock:free-lifecycle", 55 * 60);
+          if (!locked) return;
+          const res = await runFreeHostingLifecycleSweep();
+          if (res.suspendedExpired || res.suspendedDiscord || res.deletedPastGrace || res.discordFlagged) {
+            console.log("[sparrowx-maintenance] Free hosting lifecycle sweep:", res);
+          }
+        } catch (err) {
+          console.error("[sparrowx-maintenance] Free hosting sweep error:", err instanceof Error ? err.message : err);
         }
-      } catch (err) {
-        console.error("[sparrowx-maintenance] Free hosting sweep error:", err instanceof Error ? err.message : err);
-      }
-    }, 60 * 60 * 1000).unref();
+      }, 60 * 60 * 1000).unref();
 
-    // 5-minute Pterodactyl real-time security audit scan
-    setInterval(async () => {
-      try {
-        const locked = await acquireRedisLock("spx:lock:ptero-sec-scan", 4 * 60);
-        if (!locked) return;
-        const res = await runPteroSecurityAuditScan({ dryRun: false });
-        if (res.findingsCount > 0) {
-          console.log(
-            `[sparrowx-security-auditor] Scanned ${res.scannedServers} servers, ${res.findingsCount} findings, ${res.actionsTaken} actions`,
-          );
+      // 5-minute Pterodactyl real-time security audit scan
+      setInterval(async () => {
+        try {
+          const locked = await acquireRedisLock("spx:lock:ptero-sec-scan", 4 * 60);
+          if (!locked) return;
+          const res = await runPteroSecurityAuditScan({ dryRun: false });
+          if (res.findingsCount > 0) {
+            console.log(
+              `[sparrowx-security-auditor] Scanned ${res.scannedServers} servers, ${res.findingsCount} findings, ${res.actionsTaken} actions`,
+            );
+          }
+        } catch (err) {
+          console.error("[sparrowx-security-auditor] Scan error:", err instanceof Error ? err.message : err);
         }
-      } catch (err) {
-        console.error("[sparrowx-security-auditor] Scan error:", err instanceof Error ? err.message : err);
-      }
-    }, 5 * 60 * 1000).unref();
+      }, 5 * 60 * 1000).unref();
 
-    console.log("[sparrowx-maintenance] Scheduled Free Hosting lifecycle (1h) & Ptero Security Audit (5m)");
+      console.log("[sparrowx-maintenance] Scheduled Free Hosting lifecycle (1h) & Ptero Security Audit (5m)");
+    } catch (err) {
+      console.error(
+        "[sparrowx-maintenance] Failed to start maintenance loops:",
+        err instanceof Error ? err.message : err,
+      );
+    }
   };
-  void startMaintenanceLoops();
+  void startMaintenanceLoops().catch((err) => {
+    console.error("[sparrowx-maintenance] Unhandled startup error:", err instanceof Error ? err.message : err);
+  });
 }
