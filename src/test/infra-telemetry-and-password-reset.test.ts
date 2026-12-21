@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import https from "node:https";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  applyFleetLowLatencyMaintenance,
+  applyVpsLowLatencyMaintenance,
   clearInfraServerStoreForTests,
   createServerConsoleSession,
   executeServerAction,
@@ -10,6 +12,7 @@ import {
   runServerGuestCommand,
   clearSavedProxmoxCredentialsForTests,
 } from "@/lib/server/proxmox.server";
+import { analyzeInfraDiagnosticSnapshot } from "@/lib/server/infra-autofix.server";
 
 interface RecordedCall {
   method: string;
@@ -502,6 +505,209 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
       expect(failCmdRes.cwd).toBe("/var/log");
       expect(failCmdRes.stderr).toContain("No such file or directory");
       expect(calls.every((c) => c.url.includes("/nodes/spa/qemu/"))).toBe(true);
+    });
+  });
+
+  describe("Low-Latency System Maintenance (VPS + Fleet)", () => {
+    it("applies TCP BBR/FQ/6h timer on real node 'spa' and enforces RBAC", async () => {
+      const server = provisionServerFromPaidOrder({
+        orderId: "ord-ll-vps-1",
+        ownerEmail: "owner@example.com",
+        planId: "xeon-vps-1",
+        planName: "Xeon VPS-1",
+        category: "vps",
+        hostname: "ll-box.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        cpuCores: 2,
+        ramTotalGb: 4,
+        diskTotalGb: 50,
+        bandwidthQuotaTb: 1,
+        monthlyPriceInr: 799,
+      });
+
+      const calls = mockProxmoxHttps((call) => {
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 200, data: { result: {} } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+          return { status: 200, data: { pid: 210 } };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=210")) {
+          return {
+            status: 200,
+            data: {
+              exited: 1,
+              exitcode: 0,
+              "out-data": "BBR=bbr QDISC=fq IDLE=0 TIMER=active\n",
+              "err-data": "",
+            },
+          };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const forbidden = await applyVpsLowLatencyMaintenance(server.id, {
+        email: "other@example.com",
+        isAdmin: false,
+      });
+      expect(forbidden.ok).toBe(false);
+      expect(forbidden.statusCode).toBe(403);
+
+      const res = await applyVpsLowLatencyMaintenance(server.id, {
+        email: "owner@example.com",
+        isAdmin: false,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.congestionControl).toBe("bbr");
+      expect(res.qdisc).toBe("fq");
+      expect(res.slowStartAfterIdle).toBe(false);
+      expect(res.maintenanceTimerActive).toBe(true);
+      expect(calls.every((c) => c.url.includes("/nodes/spa/qemu/"))).toBe(true);
+    });
+
+    it("enforces admin-only access on fleet tuning and tunes running Linux VPS instances", async () => {
+      const srv = provisionServerFromPaidOrder({
+        orderId: "ord-ll-fleet-1",
+        ownerEmail: "client@example.com",
+        planId: "xeon-vps-2",
+        planName: "Xeon VPS-2",
+        category: "vps",
+        hostname: "fleet-node.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        cpuCores: 4,
+        ramTotalGb: 8,
+        diskTotalGb: 80,
+        bandwidthQuotaTb: 2,
+        monthlyPriceInr: 1499,
+      });
+      srv.status = "running";
+      srv.provisioningState = "ready";
+
+      const denied = await applyFleetLowLatencyMaintenance({
+        email: "client@example.com",
+        isAdmin: false,
+      });
+      expect(denied.ok).toBe(false);
+      expect(denied.statusCode).toBe(403);
+
+      mockProxmoxHttps((call) => {
+        if (call.method === "GET" && call.url.endsWith("/nodes/spa/qemu")) {
+          return {
+            status: 200,
+            data: [{ vmid: srv.vmid, name: srv.hostname, status: "running", cpu: 0.1, mem: 1024 ** 3, maxmem: 8 * 1024 ** 3 }],
+          };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 200, data: { result: {} } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+          return { status: 200, data: { pid: 311 } };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=311")) {
+          return {
+            status: 200,
+            data: { exited: 1, exitcode: 0, "out-data": "BBR=bbr QDISC=fq IDLE=0 TIMER=active\n" },
+          };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const fleet = await applyFleetLowLatencyMaintenance({
+        email: "admin@sparrowx.net",
+        isAdmin: true,
+      });
+      expect(fleet.ok).toBe(true);
+      expect(fleet.tuned).toBe(1);
+      expect(fleet.failed).toBe(0);
+    });
+
+    it("detects untuned low-latency profile and passes clean when BBR/FQ/timer are active", () => {
+      const server = provisionServerFromPaidOrder({
+        orderId: "ord-ll-diag-1",
+        ownerEmail: "owner@example.com",
+        planId: "xeon-vps-1",
+        planName: "Xeon VPS-1",
+        category: "vps",
+        hostname: "diag-ll.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        cpuCores: 2,
+        ramTotalGb: 4,
+        diskTotalGb: 50,
+        bandwidthQuotaTb: 1,
+        monthlyPriceInr: 799,
+      });
+      server.status = "running";
+
+      const untuned = analyzeInfraDiagnosticSnapshot({
+        server,
+        configured: true,
+        liveStatus: {
+          status: "running",
+          cpuPct: 12,
+          ramUsedGb: 1,
+          ramTotalGb: 4,
+          ramPct: 25,
+          diskUsedGb: 10,
+          diskTotalGb: 50,
+          diskPct: 20,
+          uptimeSeconds: 3600,
+          agentConfigured: true,
+        },
+        vmConfig: null,
+        guestAgentOnline: true,
+        sshReachable: true,
+        rdpChecked: false,
+        rdpReachable: null,
+        guestDiskPct: 20,
+        guestDnsHealthy: true,
+        guestSshActive: true,
+        guestRdpActive: null,
+        guestLowLatency: {
+          congestionControl: "cubic",
+          qdisc: "pfifo_fast",
+          slowStartAfterIdle: true,
+          maintenanceTimerActive: false,
+        },
+      });
+      expect(untuned.issues.some((i) => i.code === "SPX_INFRA_LOW_LATENCY_NOT_TUNED")).toBe(true);
+      expect(untuned.probes.lowLatency?.optimized).toBe(false);
+
+      const tuned = analyzeInfraDiagnosticSnapshot({
+        server,
+        configured: true,
+        liveStatus: {
+          status: "running",
+          cpuPct: 12,
+          ramUsedGb: 1,
+          ramTotalGb: 4,
+          ramPct: 25,
+          diskUsedGb: 10,
+          diskTotalGb: 50,
+          diskPct: 20,
+          uptimeSeconds: 3600,
+          agentConfigured: true,
+        },
+        vmConfig: null,
+        guestAgentOnline: true,
+        sshReachable: true,
+        rdpChecked: false,
+        rdpReachable: null,
+        guestDiskPct: 20,
+        guestDnsHealthy: true,
+        guestSshActive: true,
+        guestRdpActive: null,
+        guestLowLatency: {
+          congestionControl: "bbr",
+          qdisc: "fq",
+          slowStartAfterIdle: false,
+          maintenanceTimerActive: true,
+        },
+      });
+      expect(tuned.issues).toHaveLength(0);
+      expect(tuned.probes.lowLatency?.optimized).toBe(true);
     });
   });
 });

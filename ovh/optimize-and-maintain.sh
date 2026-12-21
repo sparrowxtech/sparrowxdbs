@@ -3,6 +3,7 @@
 # SPARROWX OVH PERFORMANCE OPTIMIZER & 24/7 AUTONOMOUS MAINTAINER
 # ============================================================================
 # Usage:
+#   sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --low-latency
 #   sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --optimize
 #   sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --maintain
 #   sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --install-daemon
@@ -96,34 +97,126 @@ JSON
 }
 
 # ============================================================================
+# 1A. ADVANCED LOW-LATENCY KERNEL, NIC & STORAGE TUNING (--low-latency)
+# ============================================================================
+apply_low_latency_qdisc() {
+  if ! command -v tc >/dev/null 2>&1; then
+    return 0
+  fi
+  local wan_if=""
+  wan_if="$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}' || true)"
+  if [ -n "${wan_if}" ] && ip link show "${wan_if}" >/dev/null 2>&1; then
+    tc qdisc replace dev "${wan_if}" root fq >/dev/null 2>&1 || true
+  fi
+  if ip link show wg0 >/dev/null 2>&1; then
+    tc qdisc replace dev wg0 root fq >/dev/null 2>&1 || true
+  fi
+}
+
+run_low_latency() {
+  log_msg "OPT" "Applying advanced low-latency SG edge kernel, NIC & I/O tuning..."
+
+  modprobe tcp_bbr >/dev/null 2>&1 || true
+  modprobe sch_fq >/dev/null 2>&1 || true
+
+  cat > /etc/sysctl.d/99-sparrowx-perf.conf <<'EOF'
+# SparrowX Advanced Low-Latency BBR & High-Concurrency SG Edge Tuning
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.ipv4.tcp_fastopen = 3
+net.ipv4.tcp_slow_start_after_idle = 0
+net.ipv4.tcp_notsent_lowat = 16384
+net.ipv4.tcp_mtu_probing = 1
+net.ipv4.tcp_sack = 1
+net.ipv4.tcp_timestamps = 1
+net.ipv4.tcp_window_scaling = 1
+net.ipv4.tcp_ecn = 1
+net.core.busy_read = 50
+net.core.busy_poll = 50
+net.core.netdev_budget = 600
+net.core.netdev_budget_usecs = 8000
+net.core.somaxconn = 16384
+net.core.netdev_max_backlog = 32768
+net.ipv4.tcp_max_syn_backlog = 16384
+net.ipv4.tcp_tw_reuse = 1
+net.ipv4.tcp_fin_timeout = 12
+net.ipv4.tcp_keepalive_time = 60
+net.ipv4.tcp_keepalive_intvl = 10
+net.ipv4.tcp_keepalive_probes = 6
+net.core.rmem_default = 262144
+net.core.wmem_default = 262144
+net.core.rmem_max = 16777216
+net.core.wmem_max = 16777216
+net.ipv4.tcp_rmem = 4096 131072 16777216
+net.ipv4.tcp_wmem = 4096 65536 16777216
+net.ipv4.udp_rmem_min = 16384
+net.ipv4.udp_wmem_min = 16384
+net.ipv4.ip_forward = 1
+fs.file-max = 1048576
+vm.swappiness = 1
+vm.dirty_ratio = 10
+vm.dirty_background_ratio = 3
+vm.vfs_cache_pressure = 50
+kernel.sched_autogroup_enabled = 0
+EOF
+  sysctl -p /etc/sysctl.d/99-sparrowx-perf.conf >/dev/null 2>&1 || true
+
+  if [ -e /proc/sys/net/netfilter/nf_conntrack_max ]; then
+    sysctl -w net.netfilter.nf_conntrack_max=262144 >/dev/null 2>&1 || true
+  fi
+
+  apply_low_latency_qdisc
+
+  # Clamp TCP MSS to PMTU over wg0 so tunneled packets never fragment
+  if ip link show wg0 >/dev/null 2>&1 && command -v iptables >/dev/null 2>&1; then
+    iptables -t mangle -C FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+      iptables -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+    iptables -t mangle -C FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+      iptables -t mangle -A FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+  fi
+
+  # CPU scaling governor -> performance (when exposed)
+  for gov in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ -w "${gov}" ] && echo performance > "${gov}" 2>/dev/null || true
+  done
+
+  # NVMe / virtio block I/O scheduler -> none + 256 KB read-ahead
+  for dev_dir in /sys/block/nvme* /sys/block/vd*; do
+    [ -d "${dev_dir}/queue" ] || continue
+    [ -w "${dev_dir}/queue/scheduler" ] && echo none > "${dev_dir}/queue/scheduler" 2>/dev/null || true
+    [ -w "${dev_dir}/queue/read_ahead_kb" ] && echo 256 > "${dev_dir}/queue/read_ahead_kb" 2>/dev/null || true
+  done
+
+  # Enable clock sync & periodic SSD TRIM
+  systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || systemctl enable --now chrony >/dev/null 2>&1 || true
+  systemctl enable --now fstrim.timer >/dev/null 2>&1 || true
+
+  # Cap journald disk/I/O overhead
+  mkdir -p /etc/systemd/journald.conf.d 2>/dev/null || true
+  cat > /etc/systemd/journald.conf.d/99-sparrowx-lowlat.conf <<'EOF'
+[Journal]
+SystemMaxUse=200M
+RuntimeMaxUse=64M
+RateLimitIntervalSec=30s
+RateLimitBurst=1000
+EOF
+  systemctl restart systemd-journald >/dev/null 2>&1 || true
+
+  local cc_now qdisc_now idle_now
+  cc_now="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+  qdisc_now="$(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown)"
+  idle_now="$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo unknown)"
+  log_msg "OK" "Low-latency profile active (cc=${cc_now}, qdisc=${qdisc_now}, slow_start_after_idle=${idle_now}, ip_forward=1)."
+}
+
+# ============================================================================
 # 1. DEEP SYSTEM & STACK OPTIMIZATION (--optimize)
 # ============================================================================
 run_optimize() {
   log_msg "OPT" "Starting SparrowX full-stack performance optimization..."
 
-  # 1A. Linux Kernel TCP BBR + High-Throughput Socket Tuning
-  cat > /etc/sysctl.d/99-sparrowx-perf.conf <<'EOF'
-# SparrowX Low-Latency BBR & High-Concurrency Network Tuning
-net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
-net.ipv4.tcp_fastopen = 3
-net.core.somaxconn = 8192
-net.core.netdev_max_backlog = 16384
-net.ipv4.tcp_max_syn_backlog = 8192
-net.ipv4.tcp_tw_reuse = 1
-net.ipv4.tcp_fin_timeout = 15
-net.ipv4.tcp_keepalive_time = 120
-net.ipv4.tcp_keepalive_intvl = 15
-net.ipv4.tcp_keepalive_probes = 5
-net.core.rmem_max = 16777216
-net.core.wmem_max = 16777216
-net.ipv4.tcp_rmem = 4096 87380 16777216
-net.ipv4.tcp_wmem = 4096 65536 16777216
-fs.file-max = 524288
-vm.swappiness = 10
-EOF
-  sysctl --system >/dev/null 2>&1 || true
-  log_msg "OK" "Kernel TCP BBR & socket buffers applied."
+  # 1A. Advanced Low-Latency Linux Kernel TCP BBR, FQ & I/O Tuning
+  run_low_latency
 
   # 1B. PHP-FPM High-Concurrency Pool & OPcache Tuning (Eliminates Pterodactyl Network Errors)
   local php_ver=""
@@ -250,6 +343,63 @@ run_maintain() {
       bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
     elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
       bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+    fi
+  fi
+
+  # 2-LL1. Low-Latency Sysctl & Qdisc Drift Auto-Heal
+  local _cur_cc _cur_qd _cur_idle
+  _cur_cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo '')"
+  _cur_qd="$(sysctl -n net.core.default_qdisc 2>/dev/null || echo '')"
+  _cur_idle="$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo '')"
+  if [ "${_cur_cc}" != "bbr" ] || [ "${_cur_qd}" != "fq" ] || [ "${_cur_idle}" != "0" ]; then
+    log_msg "HEAL" "Low-latency sysctl drift detected (cc=${_cur_cc}, qdisc=${_cur_qd}, idle=${_cur_idle}) — re-applying..."
+    modprobe tcp_bbr >/dev/null 2>&1 || true
+    modprobe sch_fq >/dev/null 2>&1 || true
+    if [ -f /etc/sysctl.d/99-sparrowx-perf.conf ]; then
+      sysctl -p /etc/sysctl.d/99-sparrowx-perf.conf >/dev/null 2>&1 || true
+    else
+      run_low_latency >/dev/null 2>&1 || true
+    fi
+    apply_low_latency_qdisc
+    healed+=("low-latency-sysctl")
+  fi
+
+  # 2-LL2. Memory & Conntrack Pressure Guard
+  local _mem_total _mem_avail _mem_cached _avail_pct
+  _mem_total="$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  _mem_avail="$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  _mem_cached="$(awk '/^Cached:/{print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  if [ "${_mem_total:-0}" -gt 0 ]; then
+    _avail_pct=$(( _mem_avail * 100 / _mem_total ))
+    if [ "${_avail_pct}" -lt 10 ] && [ "${_mem_cached:-0}" -gt 524288 ]; then
+      log_msg "CLEAN" "Available RAM low (${_avail_pct}%, cached=${_mem_cached}kB) — releasing clean page cache..."
+      sync >/dev/null 2>&1 || true
+      echo 1 > /proc/sys/vm/drop_caches 2>/dev/null || true
+      healed+=("mem-cache-trim:${_avail_pct}%")
+    fi
+  fi
+  if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+    local _ct_cnt _ct_max _ct_pct
+    _ct_cnt="$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo 0)"
+    _ct_max="$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || echo 0)"
+    if [ "${_ct_max:-0}" -gt 0 ]; then
+      _ct_pct=$(( _ct_cnt * 100 / _ct_max ))
+      if [ "${_ct_pct}" -ge 80 ]; then
+        log_msg "WARN" "Conntrack table at ${_ct_pct}% (${_ct_cnt}/${_ct_max}) — consider raising nf_conntrack_max."
+      fi
+    fi
+  fi
+
+  # 2-LL3. WireGuard Tunnel RTT Health Guard
+  if ip link show wg0 >/dev/null 2>&1; then
+    if ! ping -c 2 -W 2 10.99.0.2 >/dev/null 2>&1; then
+      log_msg "HEAL" "WireGuard peer 10.99.0.2 unreachable over wg0 — invoking tunnel self-heal..."
+      if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
+        bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
+      elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+        bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+      fi
+      healed+=("wg-rtt-heal")
     fi
   fi
 
@@ -457,12 +607,13 @@ EOF
 }
 
 case "${1:---all}" in
+  --low-latency)    run_low_latency ;;
   --optimize)       run_optimize ;;
   --maintain)       run_maintain ;;
   --install-daemon) install_daemon ;;
   --all)            run_optimize; install_daemon; run_maintain ;;
   *)
-    echo "Usage: $0 [--optimize | --maintain | --install-daemon | --all]"
+    echo "Usage: $0 [--low-latency | --optimize | --maintain | --install-daemon | --all]"
     exit 1
     ;;
 esac

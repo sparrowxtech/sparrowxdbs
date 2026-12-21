@@ -1,5 +1,6 @@
 import net from "node:net";
 import {
+  applyProxmoxVmLowLatencyProfile,
   execProxmoxGuestAgent,
   getProxmoxConfigStatus,
   getProxmoxVmLiveConfig,
@@ -24,6 +25,7 @@ export type InfraFixAction =
   | "repair_ssh"
   | "repair_rdp"
   | "repair_network_dns"
+  | "optimize_low_latency"
   | "graceful_reboot"
   | "cloudinit_reboot"
   | "fix_all";
@@ -61,6 +63,13 @@ export interface InfraDiagnosticReport {
     rdpChecked: boolean;
     rdpReachable: boolean | null;
     dnsHealthy: boolean | null;
+    lowLatency?: {
+      congestionControl: string | null;
+      qdisc: string | null;
+      slowStartAfterIdle: boolean | null;
+      maintenanceTimerActive: boolean | null;
+      optimized: boolean;
+    };
   };
   telemetry: {
     cpuPct: number;
@@ -151,6 +160,12 @@ export interface InfraDiagnosticSnapshotInput {
   guestDnsHealthy: boolean | null;
   guestSshActive: boolean | null;
   guestRdpActive: boolean | null;
+  guestLowLatency?: {
+    congestionControl: string | null;
+    qdisc: string | null;
+    slowStartAfterIdle: boolean | null;
+    maintenanceTimerActive: boolean | null;
+  } | null;
 }
 
 /**
@@ -364,6 +379,34 @@ export function analyzeInfraDiagnosticSnapshot(
     });
   }
 
+  // 10. Low-Latency TCP BBR / FQ / 6h Auto-Maintenance Profile
+  const rawLl = input.guestLowLatency;
+  const lowLatencyOptimized = rawLl
+    ? rawLl.congestionControl === "bbr" &&
+      rawLl.qdisc === "fq" &&
+      rawLl.slowStartAfterIdle === false &&
+      rawLl.maintenanceTimerActive === true
+    : false;
+  if (rawLl && workloadMode !== "windows_rdp" && !isStopped && !lowLatencyOptimized) {
+    const missing: string[] = [];
+    if (rawLl.congestionControl !== "bbr") missing.push(`cc=${rawLl.congestionControl || "unknown"}`);
+    if (rawLl.qdisc !== "fq") missing.push(`qdisc=${rawLl.qdisc || "unknown"}`);
+    if (rawLl.slowStartAfterIdle !== false) missing.push("slow_start_after_idle!=0");
+    if (!rawLl.maintenanceTimerActive) missing.push("6h-timer=inactive");
+    issues.push({
+      id: "low_latency_not_tuned",
+      code: "SPX_INFRA_LOW_LATENCY_NOT_TUNED",
+      severity: "info",
+      title: "Low-Latency Kernel & Auto-Maintenance Not Enabled",
+      detail:
+        "Enable TCP BBR congestion control, FQ packet pacing, idle-cwnd preservation, journald caps, and a lightweight 6-hour auto-maintenance timer for lower RTT and steadier uptime.",
+      evidence: missing.join(", "),
+      autoFixable: configured && guestAgentOnline,
+      fixAction: "optimize_low_latency",
+      fixLabel: "Enable Low-Latency & Auto-Maintain",
+    });
+  }
+
   let healthScore = 100;
   for (const iss of issues) {
     if (iss.severity === "critical") healthScore -= 30;
@@ -393,6 +436,17 @@ export function analyzeInfraDiagnosticSnapshot(
       rdpChecked: input.rdpChecked || workloadMode === "windows_rdp",
       rdpReachable: input.rdpReachable,
       dnsHealthy: input.guestDnsHealthy,
+      ...(rawLl
+        ? {
+            lowLatency: {
+              congestionControl: rawLl.congestionControl,
+              qdisc: rawLl.qdisc,
+              slowStartAfterIdle: rawLl.slowStartAfterIdle,
+              maintenanceTimerActive: rawLl.maintenanceTimerActive,
+              optimized: lowLatencyOptimized,
+            },
+          }
+        : {}),
     },
     telemetry: {
       cpuPct,
@@ -457,6 +511,7 @@ export async function diagnoseInfraServer(
   let guestDnsHealthy: boolean | null = null;
   let guestSshActive: boolean | null = null;
   let guestRdpActive: boolean | null = null;
+  let guestLowLatency: InfraDiagnosticSnapshotInput["guestLowLatency"] = null;
 
   if (agentOnline) {
     if (workloadMode === "windows_rdp") {
@@ -475,17 +530,29 @@ export async function diagnoseInfraServer(
       const shProbe = await execProxmoxGuestAgent(
         server.node,
         server.vmid,
-        `sh -c "DISK=$(df -P / | awk 'NR==2{gsub(/%/,\"\",$5);print $5}'); SSH=$(systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || echo unknown); XRDP=$(systemctl is-active xrdp 2>/dev/null || echo inactive); DNS=$(grep -q nameserver /etc/resolv.conf && echo ok || echo bad); echo DISK=$DISK SSH=$SSH XRDP=$XRDP DNS=$DNS"`,
+        `sh -c "DISK=$(df -P / | awk 'NR==2{gsub(/%/,\\\"\\\",$5);print $5}'); SSH=$(systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || echo unknown); XRDP=$(systemctl is-active xrdp 2>/dev/null || echo inactive); DNS=$(grep -q nameserver /etc/resolv.conf && echo ok || echo bad); CC=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown); QDISC=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown); IDLE=$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo unknown); MAINT=$(systemctl is-active sparrowx-vps-maintain.timer 2>/dev/null || echo inactive); echo DISK=$DISK SSH=$SSH XRDP=$XRDP DNS=$DNS CC=$CC QDISC=$QDISC IDLE=$IDLE MAINT=$MAINT"`,
       );
       if (shProbe.ok && shProbe.stdout) {
         const dMatch = shProbe.stdout.match(/DISK=(\d+)/);
         const sMatch = shProbe.stdout.match(/SSH=(\w+)/);
         const xMatch = shProbe.stdout.match(/XRDP=(\w+)/);
         const nMatch = shProbe.stdout.match(/DNS=(\w+)/);
+        const ccMatch = shProbe.stdout.match(/CC=([^\s]+)/);
+        const qdMatch = shProbe.stdout.match(/QDISC=([^\s]+)/);
+        const idMatch = shProbe.stdout.match(/IDLE=([^\s]+)/);
+        const mtMatch = shProbe.stdout.match(/MAINT=([^\s]+)/);
         if (dMatch?.[1]) guestDiskPct = Number(dMatch[1]);
         if (sMatch?.[1] && sMatch[1] !== "unknown") guestSshActive = sMatch[1] === "active";
         if (checkRdp && xMatch?.[1]) guestRdpActive = xMatch[1] === "active";
         if (nMatch?.[1]) guestDnsHealthy = nMatch[1] === "ok";
+        if (ccMatch?.[1] || qdMatch?.[1]) {
+          guestLowLatency = {
+            congestionControl: ccMatch?.[1] || null,
+            qdisc: qdMatch?.[1] || null,
+            slowStartAfterIdle: idMatch?.[1] === "0" ? false : idMatch?.[1] === "1" ? true : null,
+            maintenanceTimerActive: mtMatch?.[1] === "active",
+          };
+        }
       }
     }
   }
@@ -503,6 +570,7 @@ export async function diagnoseInfraServer(
     guestDnsHealthy,
     guestSshActive,
     guestRdpActive,
+    ...(guestLowLatency ? { guestLowLatency } : {}),
   });
 }
 
@@ -656,6 +724,31 @@ async function runSingleInfraFix(
           : { action, status: "failed", detail: r.error || r.stderr || "DNS/Network repair failed." };
       }
 
+      case "optimize_low_latency": {
+        if (!report.probes.guestAgentOnline) {
+          return {
+            action,
+            status: "skipped",
+            detail: "Guest Agent offline — start qemu-guest-agent to apply live low-latency tuning.",
+          };
+        }
+        if (isWindows) {
+          const cmd = `powershell -NoProfile -Command "netsh int tcp set global autotuninglevel=normal ecncapability=enabled timestamps=disabled rss=enabled; ipconfig /flushdns; Write-Output 'WIN_LL_OK'"`;
+          const r = await execProxmoxGuestAgent(node, vmid, cmd);
+          return r.ok
+            ? {
+                action,
+                status: "fixed",
+                detail: "Applied Windows TCP low-latency tuning (RSS, ECN, normal autotuning) and flushed DNS cache.",
+              }
+            : { action, status: "failed", detail: r.error || r.stderr || "Windows low-latency tuning failed." };
+        }
+        const r = await applyProxmoxVmLowLatencyProfile(node, vmid);
+        return r.ok
+          ? { action, status: "fixed", detail: r.detail }
+          : { action, status: "failed", detail: r.error || r.detail };
+      }
+
       case "graceful_reboot": {
         const r = await rebootProxmoxVm(node, vmid);
         return r.ok
@@ -701,6 +794,7 @@ export async function executeInfraAutoFix(
       "repair_network_dns",
       "repair_ssh",
       "repair_rdp",
+      "optimize_low_latency",
       "graceful_reboot",
       "cloudinit_reboot",
     ];

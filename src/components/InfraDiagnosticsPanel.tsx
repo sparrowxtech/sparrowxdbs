@@ -168,6 +168,23 @@ export function InfraDiagnosticsPanel({
           <button
             type="button"
             disabled={scanning || Boolean(fixingAction)}
+            onClick={() => void runAutoFix("optimize_low_latency")}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/22 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer transition-colors"
+          >
+            {fixingAction === "optimize_low_latency" ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Wrench className="size-3.5" />
+            )}
+            <span>
+              {fixingAction === "optimize_low_latency"
+                ? "Tuning…"
+                : "Optimize Low-Latency"}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={scanning || Boolean(fixingAction)}
             onClick={() => void runScan()}
             className="inline-flex items-center gap-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-black cursor-pointer transition-colors"
           >
@@ -324,6 +341,59 @@ export function InfraDiagnosticsPanel({
               <span className="text-white font-semibold">{report.telemetry.diskPct}% used</span>
             </div>
           </div>
+
+          {report.probes.lowLatency && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/10 rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-white/10 bg-[#070A10] text-xs font-mono tabular-nums">
+              <div className="px-3.5 py-2.5">
+                <div className="text-[10px] text-zinc-400 uppercase">TCP Congestion</div>
+                <div
+                  className={`mt-0.5 font-semibold ${
+                    report.probes.lowLatency.congestionControl === "bbr"
+                      ? "text-emerald-400"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {report.probes.lowLatency.congestionControl || "unknown"}
+                </div>
+              </div>
+              <div className="px-3.5 py-2.5">
+                <div className="text-[10px] text-zinc-400 uppercase">Queue Disc</div>
+                <div
+                  className={`mt-0.5 font-semibold ${
+                    report.probes.lowLatency.qdisc === "fq"
+                      ? "text-emerald-400"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {report.probes.lowLatency.qdisc || "unknown"}
+                </div>
+              </div>
+              <div className="px-3.5 py-2.5">
+                <div className="text-[10px] text-zinc-400 uppercase">Idle Cwnd Keep</div>
+                <div
+                  className={`mt-0.5 font-semibold ${
+                    report.probes.lowLatency.slowStartAfterIdle === false
+                      ? "text-emerald-400"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {report.probes.lowLatency.slowStartAfterIdle === false ? "on" : "off"}
+                </div>
+              </div>
+              <div className="px-3.5 py-2.5">
+                <div className="text-[10px] text-zinc-400 uppercase">6h Auto-Maintain</div>
+                <div
+                  className={`mt-0.5 font-semibold ${
+                    report.probes.lowLatency.maintenanceTimerActive
+                      ? "text-emerald-400"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {report.probes.lowLatency.maintenanceTimerActive ? "active" : "inactive"}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Healthy vs Auto-Fix Prompt */}
           {report.issues.length === 0 ? (

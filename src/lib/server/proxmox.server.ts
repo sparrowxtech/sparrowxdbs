@@ -1863,6 +1863,17 @@ async function runAutomatedProxmoxDeployment(
       30_000,
     );
 
+    if (sshReady && !/windows|win\d+|rdp/i.test(server.os || "")) {
+      const llRes = await applyProxmoxVmLowLatencyProfile(node, vmid).catch(() => null);
+      if (llRes?.ok) {
+        appendProvisioningLog(
+          server,
+          "ready",
+          "Applied low-latency TCP BBR, FQ pacing & 6h auto-maintenance timer.",
+        );
+      }
+    }
+
     delete server.provisioningUpid;
     server.status = "running";
     server.provisioningState = sshReady ? "ready" : "failed";
@@ -3421,5 +3432,281 @@ export async function runServerGuestCommand(
     stderr: capTerminalOutput(execRes.stderr ?? ""),
     cwd: nextCwd,
     durationMs,
+  };
+}
+
+export interface VpsLowLatencyResult {
+  ok: boolean;
+  statusCode?: number;
+  serverId?: string;
+  congestionControl?: string;
+  qdisc?: string;
+  slowStartAfterIdle?: boolean;
+  maintenanceTimerActive?: boolean;
+  detail: string;
+  error?: string;
+}
+
+const VPS_LOW_LATENCY_GUEST_SCRIPT = [
+  "modprobe tcp_bbr 2>/dev/null || true",
+  "modprobe sch_fq 2>/dev/null || true",
+  "cat > /etc/sysctl.d/99-sparrowx-lowlatency.conf <<'SPX_LL_EOF'",
+  "net.core.default_qdisc = fq",
+  "net.ipv4.tcp_congestion_control = bbr",
+  "net.ipv4.tcp_fastopen = 3",
+  "net.ipv4.tcp_slow_start_after_idle = 0",
+  "net.ipv4.tcp_notsent_lowat = 16384",
+  "net.ipv4.tcp_mtu_probing = 1",
+  "net.ipv4.tcp_sack = 1",
+  "net.ipv4.tcp_timestamps = 1",
+  "net.ipv4.tcp_window_scaling = 1",
+  "net.core.somaxconn = 8192",
+  "net.core.netdev_max_backlog = 16384",
+  "net.ipv4.tcp_max_syn_backlog = 8192",
+  "net.ipv4.tcp_tw_reuse = 1",
+  "net.ipv4.tcp_fin_timeout = 15",
+  "net.ipv4.tcp_keepalive_time = 60",
+  "net.ipv4.tcp_keepalive_intvl = 10",
+  "net.ipv4.tcp_keepalive_probes = 6",
+  "net.core.rmem_max = 16777216",
+  "net.core.wmem_max = 16777216",
+  "net.ipv4.tcp_rmem = 4096 87380 16777216",
+  "net.ipv4.tcp_wmem = 4096 65536 16777216",
+  "net.ipv4.udp_rmem_min = 16384",
+  "net.ipv4.udp_wmem_min = 16384",
+  "fs.file-max = 524288",
+  "vm.swappiness = 10",
+  "vm.dirty_ratio = 10",
+  "vm.dirty_background_ratio = 3",
+  "SPX_LL_EOF",
+  "sysctl -p /etc/sysctl.d/99-sparrowx-lowlatency.conf >/dev/null 2>&1 || true",
+  'if command -v tc >/dev/null 2>&1; then WAN_IF=$(ip -4 route show default 2>/dev/null | awk \'{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}\'); [ -n "$WAN_IF" ] && tc qdisc replace dev "$WAN_IF" root fq >/dev/null 2>&1 || true; fi',
+  "mkdir -p /etc/systemd/journald.conf.d 2>/dev/null || true",
+  "cat > /etc/systemd/journald.conf.d/99-sparrowx-vps.conf <<'SPX_J_EOF'",
+  "[Journal]",
+  "SystemMaxUse=150M",
+  "RuntimeMaxUse=48M",
+  "RateLimitIntervalSec=30s",
+  "RateLimitBurst=1000",
+  "SPX_J_EOF",
+  "systemctl restart systemd-journald >/dev/null 2>&1 || true",
+  "systemctl enable --now fstrim.timer >/dev/null 2>&1 || true",
+  "systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || systemctl enable --now chrony >/dev/null 2>&1 || true",
+  "mkdir -p /usr/local/sbin",
+  "cat > /usr/local/sbin/sparrowx-vps-maintain.sh <<'SPX_M_EOF'",
+  "#!/usr/bin/env bash",
+  "set -u",
+  'CC=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo "")',
+  'QD=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo "")',
+  'ID=$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo "")',
+  'if [ "$CC" != "bbr" ] || [ "$QD" != "fq" ] || [ "$ID" != "0" ]; then modprobe tcp_bbr 2>/dev/null || true; modprobe sch_fq 2>/dev/null || true; [ -f /etc/sysctl.d/99-sparrowx-lowlatency.conf ] && sysctl -p /etc/sysctl.d/99-sparrowx-lowlatency.conf >/dev/null 2>&1 || true; if command -v tc >/dev/null 2>&1; then WAN_IF=$(ip -4 route show default 2>/dev/null | awk \'{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}\'); [ -n "$WAN_IF" ] && tc qdisc replace dev "$WAN_IF" root fq >/dev/null 2>&1 || true; fi; fi',
+  'for s in qemu-guest-agent ssh sshd; do if systemctl is-enabled --quiet "$s.service" 2>/dev/null && ! systemctl is-active --quiet "$s"; then systemctl restart "$s" >/dev/null 2>&1 || true; fi; done',
+  'DP=$(df / --output=pcent 2>/dev/null | tail -n 1 | tr -dc "0-9" || echo 0)',
+  'if [ "${DP:-0}" -ge 85 ]; then journalctl --vacuum-time=3d >/dev/null 2>&1 || true; (apt-get clean 2>/dev/null || dnf clean all 2>/dev/null || true); find /tmp -xdev -type f -mtime +2 -delete >/dev/null 2>&1 || true; fi',
+  "SPX_M_EOF",
+  "chmod 755 /usr/local/sbin/sparrowx-vps-maintain.sh",
+  "cat > /etc/systemd/system/sparrowx-vps-maintain.service <<'SPX_SVC_EOF'",
+  "[Unit]",
+  "Description=SparrowX Low-Latency VPS Auto-Maintenance",
+  "After=network-online.target",
+  "[Service]",
+  "Type=oneshot",
+  "ExecStart=/usr/local/sbin/sparrowx-vps-maintain.sh",
+  "Nice=15",
+  "IOSchedulingClass=idle",
+  "SPX_SVC_EOF",
+  "cat > /etc/systemd/system/sparrowx-vps-maintain.timer <<'SPX_TMR_EOF'",
+  "[Unit]",
+  "Description=Run SparrowX Low-Latency VPS Auto-Maintenance every 6 hours",
+  "[Timer]",
+  "OnBootSec=5min",
+  "OnUnitActiveSec=6h",
+  "Persistent=true",
+  "Unit=sparrowx-vps-maintain.service",
+  "[Install]",
+  "WantedBy=timers.target",
+  "SPX_TMR_EOF",
+  "systemctl daemon-reload >/dev/null 2>&1 || true",
+  "systemctl enable --now sparrowx-vps-maintain.timer >/dev/null 2>&1 || true",
+  'echo "BBR=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown) QDISC=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown) IDLE=$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo unknown) TIMER=$(systemctl is-active sparrowx-vps-maintain.timer 2>/dev/null || echo inactive)"',
+].join("\n");
+
+export async function applyProxmoxVmLowLatencyProfile(
+  node: string,
+  vmid: number,
+): Promise<VpsLowLatencyResult> {
+  const realNode = resolveRealProxmoxNode(node);
+  const execRes = await execProxmoxGuestAgent(
+    realNode,
+    vmid,
+    ["/bin/sh", "-c", VPS_LOW_LATENCY_GUEST_SCRIPT],
+    undefined,
+    25_000,
+  );
+  if (!execRes.ok) {
+    return {
+      ok: false,
+      detail: execRes.error || execRes.stderr || "Low-latency profile execution failed.",
+      error: execRes.error || execRes.stderr || "Low-latency profile execution failed.",
+    };
+  }
+  const out = execRes.stdout || "";
+  const ccMatch = out.match(/BBR=([^\s]+)/);
+  const qdMatch = out.match(/QDISC=([^\s]+)/);
+  const idleMatch = out.match(/IDLE=([^\s]+)/);
+  const timerMatch = out.match(/TIMER=([^\s]+)/);
+  const congestionControl = ccMatch?.[1] || "unknown";
+  const qdisc = qdMatch?.[1] || "unknown";
+  const slowStartAfterIdle = idleMatch?.[1] === "0" ? false : idleMatch?.[1] === "1" ? true : undefined;
+  const maintenanceTimerActive = timerMatch?.[1] === "active";
+
+  return {
+    ok: true,
+    congestionControl,
+    qdisc,
+    ...(slowStartAfterIdle !== undefined ? { slowStartAfterIdle } : {}),
+    maintenanceTimerActive,
+    detail: `Applied low-latency profile (TCP=${congestionControl}, qdisc=${qdisc}, slow_start_after_idle=${idleMatch?.[1] ?? "unknown"}, timer=${maintenanceTimerActive ? "active" : "inactive"}).`,
+  };
+}
+
+export async function applyVpsLowLatencyMaintenance(
+  serverId: string,
+  actor?: { email?: string | undefined; isAdmin?: boolean },
+): Promise<VpsLowLatencyResult> {
+  hydrateServerStoreFromDisk();
+  const server = serverStore.get(serverId);
+  if (!server) {
+    return { ok: false, statusCode: 404, serverId, detail: "Server instance not found.", error: "Server instance not found." };
+  }
+  if (actor && !actor.isAdmin) {
+    const actorEmail = (actor.email || "").trim().toLowerCase();
+    const ownerEmail = (server.ownerEmail || "").trim().toLowerCase();
+    if (!actorEmail || !ownerEmail || ownerEmail !== actorEmail) {
+      return {
+        ok: false,
+        statusCode: 403,
+        serverId,
+        detail: "Forbidden: server belongs to another account.",
+        error: "Forbidden: server belongs to another account.",
+      };
+    }
+  }
+  const realNode = resolveRealProxmoxNode(server.node);
+  const agentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+  if (!agentOnline) {
+    return {
+      ok: false,
+      statusCode: 503,
+      serverId,
+      detail: "Guest agent is offline on this VPS. Start qemu-guest-agent to apply live low-latency tuning.",
+      error: "Guest agent is offline on this VPS.",
+    };
+  }
+  const result = await applyProxmoxVmLowLatencyProfile(realNode, server.vmid);
+  return { ...result, serverId };
+}
+
+export interface FleetLowLatencyResult {
+  ok: boolean;
+  statusCode?: number;
+  total: number;
+  tuned: number;
+  skipped: number;
+  failed: number;
+  results: Array<{
+    serverId: string;
+    name: string;
+    hostname: string;
+    status: "tuned" | "skipped" | "failed";
+    detail: string;
+  }>;
+  error?: string;
+}
+
+export async function applyFleetLowLatencyMaintenance(
+  actor?: { email?: string | undefined; isAdmin?: boolean },
+): Promise<FleetLowLatencyResult> {
+  if (!actor?.isAdmin) {
+    return {
+      ok: false,
+      statusCode: 403,
+      total: 0,
+      tuned: 0,
+      skipped: 0,
+      failed: 0,
+      results: [],
+      error: "Admin privileges required for fleet-wide low-latency maintenance.",
+    };
+  }
+  const { servers } = await listManagedInfraServers();
+  const results: FleetLowLatencyResult["results"] = [];
+  let tuned = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  const concurrency = 3;
+  for (let i = 0; i < servers.length; i += concurrency) {
+    const batch = servers.slice(i, i + concurrency);
+    const settled = await Promise.all(
+      batch.map(async (srv) => {
+        if (srv.status !== "running") {
+          return {
+            serverId: srv.id,
+            name: srv.name,
+            hostname: srv.hostname,
+            status: "skipped" as const,
+            detail: `Skipped (status: ${srv.status}).`,
+          };
+        }
+        if (/windows|win\d+/i.test(srv.os || "")) {
+          return {
+            serverId: srv.id,
+            name: srv.name,
+            hostname: srv.hostname,
+            status: "skipped" as const,
+            detail: "Skipped Windows OS (use per-server diagnostics for Windows TCP tuning).",
+          };
+        }
+        const realNode = resolveRealProxmoxNode(srv.node);
+        const agentOnline = await pingProxmoxGuestAgent(realNode, srv.vmid).catch(() => false);
+        if (!agentOnline) {
+          return {
+            serverId: srv.id,
+            name: srv.name,
+            hostname: srv.hostname,
+            status: "skipped" as const,
+            detail: "Guest agent offline.",
+          };
+        }
+        const r = await applyProxmoxVmLowLatencyProfile(realNode, srv.vmid).catch((err) => ({
+          ok: false,
+          detail: err instanceof Error ? err.message : "Failed to apply low-latency profile.",
+        }));
+        return {
+          serverId: srv.id,
+          name: srv.name,
+          hostname: srv.hostname,
+          status: r.ok ? ("tuned" as const) : ("failed" as const),
+          detail: r.detail,
+        };
+      }),
+    );
+
+    for (const item of settled) {
+      results.push(item);
+      if (item.status === "tuned") tuned += 1;
+      else if (item.status === "skipped") skipped += 1;
+      else failed += 1;
+    }
+  }
+
+  return {
+    ok: failed === 0,
+    total: servers.length,
+    tuned,
+    skipped,
+    failed,
+    results,
   };
 }

@@ -9,6 +9,7 @@ const ALLOWED_INFRA_ACTIONS = new Set<InfraFixAction>([
   "repair_ssh",
   "repair_rdp",
   "repair_network_dns",
+  "optimize_low_latency",
   "graceful_reboot",
   "cloudinit_reboot",
   "fix_all",
@@ -36,13 +37,33 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
           }
 
           const body = (await request.json().catch(() => null)) as {
-            action?: "diagnose" | "autofix";
+            action?: "diagnose" | "autofix" | "optimize_fleet";
             serverId?: string;
             fixAction?: InfraFixAction;
             includeRdpCheck?: boolean;
           } | null;
 
           const action = body?.action;
+          const isAdmin = isAdminKey || claims?.role === "admin";
+
+          if (action === "optimize_fleet") {
+            if (!isAdmin) {
+              return Response.json(
+                { ok: false, error: "Admin privileges required for fleet-wide maintenance." },
+                { status: 403, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { applyFleetLowLatencyMaintenance } = await import("@/lib/server/proxmox.server");
+            const fleetRes = await applyFleetLowLatencyMaintenance({
+              email: claims?.email,
+              isAdmin: true,
+            });
+            return Response.json(fleetRes, {
+              status: fleetRes.ok ? 200 : fleetRes.statusCode || 200,
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
+
           const serverId = String(body?.serverId || "").trim();
           if ((action !== "diagnose" && action !== "autofix") || !serverId) {
             return Response.json(
@@ -59,7 +80,6 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
             );
           }
 
-          const isAdmin = isAdminKey || claims?.role === "admin";
           const callerEmail = claims?.email?.trim().toLowerCase() || "";
           if (!isAdmin && (!callerEmail || (server.ownerEmail || "").toLowerCase() !== callerEmail)) {
             return Response.json(

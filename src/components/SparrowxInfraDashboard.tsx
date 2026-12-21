@@ -117,6 +117,22 @@ export function SparrowxInfraDashboard() {
   const [actionBusy, setActionBusy] = useState<string>("");
   const [pveVerifyBusy, setPveVerifyBusy] = useState(false);
   const [pveVerifyResult, setPveVerifyResult] = useState<{ ok: boolean; error?: string } | null>(null);
+  const [fleetTuneBusy, setFleetTuneBusy] = useState(false);
+  const [fleetTuneResult, setFleetTuneResult] = useState<{
+    ok: boolean;
+    total: number;
+    tuned: number;
+    skipped: number;
+    failed: number;
+    results: Array<{
+      serverId: string;
+      name: string;
+      hostname: string;
+      status: "tuned" | "skipped" | "failed";
+      detail: string;
+    }>;
+    error?: string;
+  } | null>(null);
   const [pveVerifyFields, setPveVerifyFields] = useState({
     apiUrl: "",
     node: "spa",
@@ -207,6 +223,61 @@ export function SparrowxInfraDashboard() {
       setPveVerifyResult({ ok: false, error: "Could not reach the verification endpoint." });
     } finally {
       setPveVerifyBusy(false);
+    }
+  };
+
+  const runFleetLowLatency = async () => {
+    setFleetTuneBusy(true);
+    setFleetTuneResult(null);
+    try {
+      const res = await fetch("/api/infra/diagnostics", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "optimize_fleet" }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        total?: number;
+        tuned?: number;
+        skipped?: number;
+        failed?: number;
+        results?: Array<{
+          serverId: string;
+          name: string;
+          hostname: string;
+          status: "tuned" | "skipped" | "failed";
+          detail: string;
+        }>;
+        error?: string;
+      };
+      setFleetTuneResult({
+        ok: Boolean(json.ok),
+        total: json.total ?? 0,
+        tuned: json.tuned ?? 0,
+        skipped: json.skipped ?? 0,
+        failed: json.failed ?? 0,
+        results: Array.isArray(json.results) ? json.results : [],
+        ...(json.error ? { error: json.error } : {}),
+      });
+      if (res.ok && json.ok) {
+        notify("ok", `Low-latency tuning applied to ${json.tuned ?? 0} running VPS instance(s).`);
+      } else {
+        notify("err", json.error || `Fleet tuning completed with ${json.failed ?? 0} failure(s).`);
+      }
+    } catch {
+      setFleetTuneResult({
+        ok: false,
+        total: 0,
+        tuned: 0,
+        skipped: 0,
+        failed: 0,
+        results: [],
+        error: "Could not reach /api/infra/diagnostics.",
+      });
+      notify("err", "Network error running fleet low-latency maintenance.");
+    } finally {
+      setFleetTuneBusy(false);
     }
   };
 
@@ -2399,6 +2470,85 @@ export function SparrowxInfraDashboard() {
 
                   {/* Live SparrowX Cloud IP Pool & Auto-Deploy Templates Manager */}
                   <OvhIpPoolManager initialTemplates={proxmox?.templates} />
+
+                  {/* Fleet Low-Latency System Maintenance */}
+                  <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-semibold text-white">
+                          Fleet Low-Latency System Maintenance
+                        </h3>
+                        <p className="text-xs text-zinc-400">
+                          Push TCP BBR, FQ pacing, idle-cwnd preservation, journald caps, and a 6-hour auto-maintenance timer to all running Linux VPS instances.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={fleetTuneBusy}
+                        onClick={() => void runFleetLowLatency()}
+                        className="rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-black cursor-pointer shrink-0"
+                      >
+                        {fleetTuneBusy ? "Optimizing Fleet…" : "Optimize All Running VPS"}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#04060A] px-3 py-2 text-[11px] font-mono">
+                      <code className="text-sky-300 break-all">
+                        sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --all
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            "sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --all",
+                            "sg-ovh-ll-cmd",
+                          )
+                        }
+                        className="rounded border border-white/15 bg-white/5 hover:bg-white/10 px-2 py-1 text-zinc-200 cursor-pointer shrink-0"
+                      >
+                        {copiedKey === "sg-ovh-ll-cmd" ? "Copied" : "Copy SG Host Cmd"}
+                      </button>
+                    </div>
+
+                    {fleetTuneResult && (
+                      <div className="space-y-2 text-xs font-mono">
+                        <div className="text-zinc-300 tabular-nums">
+                          Total: {fleetTuneResult.total} · Tuned:{" "}
+                          <span className="text-emerald-400">{fleetTuneResult.tuned}</span> · Skipped:{" "}
+                          <span className="text-amber-300">{fleetTuneResult.skipped}</span> · Failed:{" "}
+                          <span className="text-rose-400">{fleetTuneResult.failed}</span>
+                        </div>
+                        {fleetTuneResult.error && (
+                          <div className="text-rose-300">{fleetTuneResult.error}</div>
+                        )}
+                        {fleetTuneResult.results.length > 0 && (
+                          <div className="divide-y divide-white/[0.06] rounded-lg border border-white/10 bg-[#04060A] max-h-48 overflow-y-auto">
+                            {fleetTuneResult.results.map((item) => (
+                              <div
+                                key={item.serverId}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                              >
+                                <span className="text-zinc-200 font-semibold">
+                                  {item.name} ({item.hostname})
+                                </span>
+                                <span
+                                  className={
+                                    item.status === "tuned"
+                                      ? "text-emerald-400"
+                                      : item.status === "skipped"
+                                        ? "text-amber-300"
+                                        : "text-rose-400"
+                                  }
+                                >
+                                  [{item.status}] {item.detail}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <div>
                     <p className="text-xs text-zinc-400">
