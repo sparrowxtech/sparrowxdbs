@@ -2045,10 +2045,10 @@ dialog.spx-ai-dialog::backdrop {
     radial-gradient(ellipse 42% 30% at 22% 0%, rgba(16, 185, 129, 0.04), transparent 65%);
 }
 
+/* Decorative dot-matrix overlays must stay transparent so they blend into
+   the surrounding section instead of rendering as a separate dark panel. */
 .spx-dot-canvas {
-  background-color: #05080f;
-  background-image: radial-gradient(rgba(226, 232, 240, 0.04) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background: transparent;
 }
 
 @media (forced-colors: active) {

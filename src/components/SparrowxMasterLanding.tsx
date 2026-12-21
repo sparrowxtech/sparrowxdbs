@@ -1255,7 +1255,7 @@ export function SparrowxMasterLanding({
             />
 
             {/* Subtle Dot-Matrix Sparrow Silhouette Backdrop (Scroll Parallax Layer 1) */}
-            <DotMatrixSparrowBackdrop className="spx-hero-parallax-sparrow absolute inset-x-0 top-12 sm:top-16 mx-auto w-full max-w-[700px] h-[380px] opacity-95" />
+            <DotMatrixSparrowBackdrop className="spx-hero-parallax-sparrow absolute inset-x-0 top-10 sm:top-14 mx-auto w-full max-w-[min(700px,100%)] h-[260px] sm:h-[340px] md:h-[380px] opacity-95 [mask-image:radial-gradient(ellipse_60%_62%_at_50%_50%,#000_45%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_60%_62%_at_50%_50%,#000_45%,transparent_100%)]" />
 
             {/* Top Spacer for Vertical Balance */}
             <div className="hidden sm:block h-4" aria-hidden="true" />
