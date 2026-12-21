@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/support/rowie")({
               "- Services: Cloud Infra (/infra: Intel Xeon Gold & AMD Ryzen 9 9950X NVMe KVM VPS/VDS/RDP in Singapore & Sydney APAC), Game Hosting (/game: 321+ game/bot/runtime eggs with 5-tier sizing), Cloud DB (/db: isolated PostgreSQL 16 + pgvector + native Realtime SSE), Deploy PaaS (/deploy: GitHub auto-builds & SSL), Shield WAF (/shield: L7 DDoS & SOC), NetSec Guard (netsec.sparrowx.net: Linux firewall & WireGuard), AI (ai.sparrowx.net: SparrowX AI Carbon), Agents (agents.sparrowx.net), DPDP (dpdp.sparrowx.net), Drop (/drop: client-side AES-256-GCM vault), Keys (/keys).",
               "- Both Game Hosting (/game/dashboard) and Cloud Infra (/infra/dashboard) include built-in Diagnostics & Master Auto-Fix tabs that scan and repair server crashes, missing files, SSH/RDP, and network issues in one click.",
               "- Billing: INR (₹) primary pricing, 0% fee Direct UPI QR + USDT (TRC20/BEP20), and unified SparrowX Coins (1 Coin = ₹1 INR) supported across EVERY service including Cloud Infra VPS/VDS, Game Hosting, DB, Deploy, Shield, AI, Agents, DPDP, Drop, and NetSec.",
-              "- Human support: WhatsApp +91 90250 56678 and Discord discord.gg/NhQT4gfhAP.",
+              "- Human support: WhatsApp +91 90250 56678 and Discord discord.gg/JutnArETVD.",
               `Current page service context: ${service}.`,
             ].join("\n");
 

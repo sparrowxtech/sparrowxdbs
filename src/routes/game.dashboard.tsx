@@ -305,7 +305,7 @@ function GameDashboard() {
               </p>
             </div>
             <a
-              href={banStatus.discordInviteUrl || "https://discord.gg/sparrowx"}
+              href={banStatus.discordInviteUrl || "https://discord.gg/JutnArETVD"}
               target="_blank"
               rel="noreferrer"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"

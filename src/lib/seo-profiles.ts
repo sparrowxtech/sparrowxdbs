@@ -34,7 +34,7 @@ export interface SeoProfile {
 const LASTMOD = "2026-12-07";
 
 export const SPARROWX_INSTAGRAM_URL = "https://www.instagram.com/sparrowxsec/";
-export const SPARROWX_DISCORD_URL = "https://discord.gg/NhQT4gfhAP";
+export const SPARROWX_DISCORD_URL = "https://discord.gg/JutnArETVD";
 export const SPARROWX_WHATSAPP_URL = "https://wa.me/919025056678";
 
 export const SPARROWX_OFFICIAL_SOCIALS = [
@@ -62,7 +62,7 @@ export const MASTER_FAQ_ITEMS = [
   {
     question: "How can I contact SparrowX engineering support?",
     answer:
-      "Reach our engineering team directly on Discord (discord.gg/NhQT4gfhAP), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+      "Reach our engineering team directly on Discord (discord.gg/JutnArETVD), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
   },
   {
     question: "How does SparrowX protect user privacy and data security?",

@@ -1425,7 +1425,7 @@ export default {
           "- https://sparrowx.net/.well-known/security.txt — Vulnerability Disclosure",
           "",
           "## Official Channels",
-          "- Discord: https://discord.gg/NhQT4gfhAP",
+          "- Discord: https://discord.gg/JutnArETVD",
           "- WhatsApp Support (India): https://wa.me/919025056678",
           "- Instagram: https://www.instagram.com/sparrowxsec/",
           "- Security Email: security@sparrowx.net",

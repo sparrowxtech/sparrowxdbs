@@ -352,7 +352,7 @@ function FreeHostingPage() {
                 </p>
               </div>
               <a
-                href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                href={status?.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white hover:bg-rose-400"
@@ -413,7 +413,7 @@ function FreeHostingPage() {
               </div>
               {status?.slotsFull ? (
                 <a
-                  href={status.discordInviteUrl || "https://discord.gg/sparrowx"}
+                  href={status.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                   target="_blank"
                   rel="noreferrer"
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
@@ -595,7 +595,7 @@ function FreeHostingPage() {
                     <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
                   ) : (
                     <a
-                      href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                      href={status?.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                       target="_blank"
                       rel="noreferrer"
                       className="rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/20"
@@ -736,7 +736,7 @@ function FreeHostingPage() {
                     <div className="space-y-3 pt-2">
                       {plan.slotsFull ? (
                         <a
-                          href={status?.discordInviteUrl || "https://discord.gg/sparrowx"}
+                          href={status?.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                           target="_blank"
                           rel="noreferrer"
                           className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"

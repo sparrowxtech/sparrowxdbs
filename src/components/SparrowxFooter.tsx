@@ -512,7 +512,7 @@ export function SparrowxFooter({
                   >
                     <span>Discord Support Desk</span>
                     <span className="text-xs text-[#94A3B8] font-mono">
-                      discord.gg/NhQT4gfhAP
+                      discord.gg/JutnArETVD
                     </span>
                   </a>
                 </li>

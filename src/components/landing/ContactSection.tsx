@@ -189,7 +189,7 @@ export function ContactSection() {
                       rel="noopener noreferrer"
                       className="text-white hover:text-indigo-200 font-semibold truncate block"
                     >
-                      discord.gg/NhQT4gfhAP
+                      discord.gg/JutnArETVD
                     </a>
                   </div>
                   <a

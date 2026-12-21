@@ -107,14 +107,14 @@ describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", (
     expect(sub.verifiedPayment).toBe(false);
   });
 
-  it("renders Discord (https://discord.gg/NhQT4gfhAP) and WhatsApp links in SupportChannelButtons", () => {
-    expect(DISCORD_SUPPORT_URL).toBe("https://discord.gg/NhQT4gfhAP");
-    expect(buildDiscordSupportUrl()).toBe("https://discord.gg/NhQT4gfhAP");
+  it("renders Discord (https://discord.gg/JutnArETVD) and WhatsApp links in SupportChannelButtons", () => {
+    expect(DISCORD_SUPPORT_URL).toBe("https://discord.gg/JutnArETVD");
+    expect(buildDiscordSupportUrl()).toBe("https://discord.gg/JutnArETVD");
     expect(buildWhatsAppSupportUrl("Hello")).toContain("https://wa.me/919025056678");
 
     render(<SupportChannelButtons whatsappMessage="Demo request" />);
     const links = screen.getAllByRole("link");
-    expect(links.some((a) => a.getAttribute("href") === "https://discord.gg/NhQT4gfhAP")).toBe(true);
+    expect(links.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(true);
     expect(links.some((a) => (a.getAttribute("href") || "").startsWith("https://wa.me/919025056678"))).toBe(
       true,
     );
@@ -160,7 +160,7 @@ describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", (
     expect(screen.getByText(/Contact us for a SparrowX Shield demo/i)).toBeDefined();
     expect(screen.queryByText("SECRET_DASHBOARD")).toBeNull();
     const gateLinks = screen.getAllByRole("link");
-    expect(gateLinks.some((a) => a.getAttribute("href") === "https://discord.gg/NhQT4gfhAP")).toBe(true);
+    expect(gateLinks.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(true);
     expect(gateLinks.some((a) => (a.getAttribute("href") || "").startsWith("https://wa.me/919025056678"))).toBe(
       true,
     );

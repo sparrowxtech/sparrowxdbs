@@ -104,7 +104,7 @@ export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
   requireDiscordGuild: true,
   discordLeaveGraceHours: 24,
   discordGuildId: "",
-  discordInviteUrl: "https://discord.gg/sparrowx",
+  discordInviteUrl: "https://discord.gg/JutnArETVD",
   motdBranding: "Powered by SparrowX.net",
   upgradeBannerText:
     "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.",

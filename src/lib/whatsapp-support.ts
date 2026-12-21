@@ -4,7 +4,7 @@ export const WHATSAPP_SUPPORT_DIGITS = "919025056678";
 export const WHATSAPP_SUPPORT_DISPLAY = "+91 90250 56678";
 
 /** Official SparrowX Discord Support Desk invite. */
-export const DISCORD_SUPPORT_URL = "https://discord.gg/NhQT4gfhAP";
+export const DISCORD_SUPPORT_URL = "https://discord.gg/JutnArETVD";
 export const DISCORD_SUPPORT_LABEL = "Discord Support Desk";
 
 /**

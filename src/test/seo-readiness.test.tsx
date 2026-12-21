@@ -84,7 +84,7 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
 
   it("includes valid public/llms.txt, public/.well-known/security.txt, and X-XSS-Protection header", () => {
     const llms = fs.readFileSync(path.resolve(process.cwd(), "public/llms.txt"), "utf-8");
-    expect(llms).toContain("https://discord.gg/NhQT4gfhAP");
+    expect(llms).toContain("https://discord.gg/JutnArETVD");
     expect(llms).toContain("https://wa.me/919025056678");
     expect(llms).toContain("https://www.instagram.com/sparrowxsec/");
     expect(llms).not.toMatch(/gamesec/i);
