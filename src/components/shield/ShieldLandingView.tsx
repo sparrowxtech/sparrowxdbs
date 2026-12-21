@@ -555,10 +555,9 @@ export function ShieldLandingView({
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#F9103A]/15 blur-3xl" />
             <div className="relative grid gap-6 lg:grid-cols-[1.4fr_auto] items-center">
               <div className="space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#F96246]/40 bg-[#F96246]/12 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#FFEBB9]">
-                  <Flame className="size-3.5 text-[#F96246]" />
-                  <span>SparrowX NetSec · Network &amp; L3/L4 DDoS Protection</span>
-                </div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#F96246]">
+                  SparrowX NetSec · Network DDoS Protection
+                </p>
                 <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4F6FA]">
                   Need network-level DDoS mitigation for your servers &amp; infrastructure?
                 </h2>

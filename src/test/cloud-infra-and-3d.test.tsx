@@ -203,7 +203,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     expect(screen.getAllByText("₹699").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹949").length).toBeGreaterThan(0);
     // Intel Xeon Gold must also be marketed as budget-friendly game hosting
-    expect(screen.getAllByText(/Budget Game Hosting/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Enterprise ECC Compute|Intel Xeon Gold/i).length).toBeGreaterThan(0);
 
     // Switch to Dedicated VDS tab and verify 1:1 pinned VDS plans appear
     fireEvent.click(screen.getByRole("tab", { name: /Dedicated VDS \(8 Plans\)/i }));

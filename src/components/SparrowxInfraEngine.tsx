@@ -28,6 +28,8 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
+import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
+export { InfraPriceCard, type InfraPriceCardProps };
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxPoweredByTech } from "@/components/SparrowxPoweredByTech";
@@ -131,286 +133,6 @@ const TRANSPARENCY_FAQS = [
     a: "First-time VPS orders are backed by a 7-day no-questions refund window (excluding abuse or DDoS policy violations). We also assist with free initial data migration from your previous provider so you can switch without downtime risk.",
   },
 ] as const;
-
-export interface InfraPriceCardProps {
-  plan: InfraServerPlan;
-  currency: "INR" | "USD";
-  billingCycle: BillingCycle;
-  selectedRegion: InfraRegionId;
-  onConfigure: (plan: InfraServerPlan) => void;
-}
-
-export function InfraPriceCard({
-  plan,
-  currency,
-  billingCycle,
-  selectedRegion,
-  onConfigure,
-}: InfraPriceCardProps) {
-  const usdPrice = computePlanPrice(plan, "USD", billingCycle);
-  const inrPrice = computePlanPrice(plan, "INR", billingCycle);
-  const primaryPrice = currency === "USD" ? usdPrice : inrPrice;
-  const secondaryPrice = currency === "USD" ? inrPrice : usdPrice;
-  const isXeon = plan.processorTier === "xeon-gold";
-  const isHighlighted = Boolean(plan.featured || plan.badge);
-  const regionMeta =
-    INFRA_REGIONS.find((r) => r.id === selectedRegion) ?? INFRA_REGIONS[0]!;
-
-  const whatsappHref = buildWhatsAppSupportUrl(
-    `Hi SparrowX, I want to deploy ${plan.name} (${plan.cpuModel} · ${plan.coresThreads} · ${plan.ram} · ${plan.storage} · ${plan.transferLabel} · ${regionMeta.name} · ${usdPrice.formattedMonthly} / ${inrPrice.formattedMonthly}/mo · ${billingCycle}).`,
-  );
-
-  return (
-    <article
-      className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 transition-all duration-200 ${
-        isXeon
-          ? isHighlighted
-            ? "border-sky-400/60 bg-gradient-to-b from-[#0A111D]/95 via-[#060A12]/95 to-[#030509] shadow-[0_14px_45px_-12px_rgba(2,132,199,0.38)]"
-            : "border-white/[0.09] bg-gradient-to-b from-[#0A111D]/95 via-[#060A12]/95 to-[#030509] hover:border-sky-400/45"
-          : isHighlighted
-            ? "border-red-500/60 bg-gradient-to-b from-[#160A0E]/95 via-[#0A070B]/95 to-[#030408] shadow-[0_14px_45px_-12px_rgba(237,28,36,0.38)]"
-            : "border-white/[0.09] bg-gradient-to-b from-[#130A0D]/95 via-[#09070B]/95 to-[#030408] hover:border-red-500/50 hover:shadow-[0_14px_45px_-12px_rgba(237,28,36,0.3)]"
-      }`}
-    >
-      <HardwarePinGridWatermark accent={isXeon ? "blue" : "red"} />
-
-      <div className="relative z-10 flex flex-col">
-        {/* Status & Architecture Strip */}
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-                isXeon
-                  ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
-                  : "border-red-500/30 bg-red-500/10 text-red-400"
-              }`}
-            >
-              {isXeon ? "Xeon Gold" : "Ryzen 9"}
-            </span>
-            {!isXeon && (
-              <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300/80">
-                5.7 GHz
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {plan.badge && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white ${
-                  isXeon ? "bg-[#0071C5]" : "bg-[#ED1C24]"
-                }`}
-              >
-                <Sparkles className="size-2.5" aria-hidden="true" />
-                <span>{plan.badge}</span>
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>In Stock</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Real Processor Hardware Photo & Plan Identity */}
-        <div className="flex items-center gap-3.5">
-          {isXeon ? (
-            <IntelXeonChipPinIcon className="size-14" />
-          ) : (
-            <RyzenChipPinIcon className="size-14" />
-          )}
-          <div className="min-w-0">
-            <h3
-              className={`text-xl font-extrabold text-white tracking-tight transition-colors ${
-                isXeon ? "group-hover:text-sky-300" : "group-hover:text-red-400"
-              }`}
-            >
-              {plan.name}
-            </h3>
-            <p
-              className={`font-mono text-[11px] mt-0.5 truncate ${
-                isXeon ? "text-sky-300/85" : "text-red-300/85"
-              }`}
-            >
-              {plan.cpuAllocation}
-            </p>
-            <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
-              {plan.dedicatedIpv4Included ? "1 Dedicated IPv4 Incl." : "IPv6 + NAT IPv4"}
-            </span>
-          </div>
-        </div>
-
-        {/* Dual Currency Pricing Band */}
-        <div className="mt-5 pb-4 border-b border-white/[0.08] tabular-nums">
-          <div className="flex items-baseline justify-between gap-2">
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-extrabold text-white tracking-tight">
-                {primaryPrice.formattedMonthly}
-              </span>
-              <span className="text-xs text-zinc-400 font-medium">/mo</span>
-            </div>
-            <span
-              className={`font-mono text-xs font-semibold ${
-                isXeon ? "text-sky-300/90" : "text-red-300/90"
-              }`}
-            >
-              {secondaryPrice.formattedMonthly}/mo
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-            <span className="inline-flex items-center gap-1 text-[#C7D2FE]">
-              <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />
-              <span>{inrPrice.unitMonthly.toLocaleString("en-IN")} Coins/mo · 1 Coin = ₹1</span>
-            </span>
-            {primaryPrice.discountPct > 0 ? (
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                Save {primaryPrice.discountPct}%
-              </span>
-            ) : (
-              <span className="text-zinc-500">SG &amp; SYD same price</span>
-            )}
-          </div>
-        </div>
-
-        {/* Best For Workload Tag */}
-        <div
-          className={`mt-3.5 rounded-xl border px-3 py-2 ${
-            isXeon
-              ? "border-sky-400/15 bg-sky-500/[0.06]"
-              : "border-red-500/20 bg-red-500/[0.06]"
-          }`}
-        >
-          <span
-            className={`block font-mono text-[9px] uppercase tracking-widest ${
-              isXeon ? "text-sky-300/80" : "text-red-300/80"
-            }`}
-          >
-            Best For
-          </span>
-          <p className="mt-0.5 text-xs font-medium text-zinc-200 leading-snug">
-            {plan.bestFor}
-          </p>
-        </div>
-
-        {/* Precision 2x2 Hardware Spec Matrix */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
-          <div className="rounded-xl border border-white/[0.06] bg-[#04050A]/90 px-3 py-2.5">
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              <Cpu
-                className={`size-3 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-                aria-hidden="true"
-              />
-              <span>{plan.isVds ? "Dedicated" : "vCPU"}</span>
-            </span>
-            <span className="mt-1 block font-mono text-xs font-semibold text-white">
-              {plan.coresThreads}
-            </span>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#04050A]/90 px-3 py-2.5">
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              <Server
-                className={`size-3 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-                aria-hidden="true"
-              />
-              <span>Memory</span>
-            </span>
-            <span className="mt-1 block font-mono text-xs font-semibold text-white">
-              {plan.ram.replace(" (Unshared)", "")}
-            </span>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#04050A]/90 px-3 py-2.5">
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              <HardDrive
-                className={`size-3 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-                aria-hidden="true"
-              />
-              <span>Storage</span>
-            </span>
-            <span className="mt-1 block font-mono text-xs font-semibold text-white">
-              {plan.storage}
-            </span>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#04050A]/90 px-3 py-2.5">
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              <Network
-                className={`size-3 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-                aria-hidden="true"
-              />
-              <span>Transfer</span>
-            </span>
-            <span className="mt-1 block font-mono text-xs font-semibold text-white">
-              {plan.transferTb} TB / mo
-            </span>
-          </div>
-        </div>
-
-        {/* Honest Resource Checklist */}
-        <ul className="mt-3.5 space-y-1.5 text-[11px] text-zinc-300 mb-5">
-          <li className="flex items-center gap-2">
-            <Check
-              className={`size-3.5 shrink-0 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-              aria-hidden="true"
-            />
-            <span>{plan.portSpeed} · Soft 10 Mbps cap</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check
-              className={`size-3.5 shrink-0 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-              aria-hidden="true"
-            />
-            <span>
-              {plan.dedicatedIpv4Included
-                ? "1 Dedicated IPv4 + /64 IPv6 included"
-                : "Dedicated IPv4 add-on ₹299 / $3.50"}
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check
-              className={`size-3.5 shrink-0 ${isXeon ? "text-sky-400" : "text-red-400"}`}
-              aria-hidden="true"
-            />
-            <span>KVM Root SSH, Custom ISO &amp; L3/L4 DDoS</span>
-          </li>
-        </ul>
-      </div>
-
-      {/* Actions */}
-      <div className="relative z-10 space-y-2">
-        <button
-          type="button"
-          onClick={() => onConfigure(plan)}
-          className={`w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl font-bold py-2.5 px-4 text-sm transition-all duration-150 cursor-pointer ${
-            isXeon
-              ? "bg-gradient-to-r from-[#0071C5] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0EA5E9] text-white shadow-[0_6px_22px_rgba(0,113,197,0.35)]"
-              : "bg-gradient-to-r from-[#ED1C24] to-[#B91C1C] hover:from-red-500 hover:to-red-700 text-white shadow-[0_6px_22px_rgba(237,28,36,0.3)] hover:shadow-[0_8px_28px_rgba(237,28,36,0.5)]"
-          }`}
-        >
-          <span>Deploy {plan.name}</span>
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </button>
-        <div className="grid grid-cols-2 gap-2">
-          <a
-            href={DISCORD_SUPPORT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/10 px-2.5 py-2 text-xs font-medium text-indigo-200 transition-colors hover:border-[#5865F2]/65 hover:bg-[#5865F2]/25 hover:text-white"
-          >
-            <DiscordLogo className="size-3.5 text-[#8B95FF]" />
-            <span>Discord</span>
-          </a>
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-2.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
-          >
-            <MessageCircle className="size-3.5" aria-hidden="true" />
-            <span>WhatsApp</span>
-          </a>
-        </div>
-      </div>
-    </article>
-  );
-}
 
 export function SparrowxInfraEngine() {
   const [isolation, setIsolation] = useState<IsolationView>("vps");
@@ -737,9 +459,9 @@ export function SparrowxInfraEngine() {
                   <div className="flex items-center gap-3.5">
                     <IntelXeonChipPinIcon className="size-16" />
                     <div>
-                      <span className="inline-flex items-center rounded-md border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                        Budget Game Hosting &amp; Enterprise Core
-                      </span>
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-400">
+                        Enterprise ECC Compute
+                      </p>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
                         Intel Xeon Gold Series
                       </h3>
@@ -748,7 +470,7 @@ export function SparrowxInfraEngine() {
                 </div>
 
                 <p className="text-sm text-zinc-300 leading-relaxed">
-                  Best value per GB of RAM for <strong className="text-white">budget-friendly game server hosting</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, multi-server hubs) plus <strong className="text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong>.
+                  Best value per GB of RAM for <strong className="text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, multi-server hubs) plus <strong className="text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong>.
                 </p>
 
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
@@ -1189,15 +911,6 @@ export function SparrowxInfraEngine() {
 
             <div className="relative mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8 space-y-4">
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-1 text-xs font-semibold text-red-300">
-                  <Zap className="size-3.5 text-red-400" aria-hidden="true" />
-                  <span>AMD Ryzen™ 9 9950X · Extreme Clock (Up to 5.7 GHz)</span>
-                  <span className="text-white/30">·</span>
-                  <span className="text-amber-300">
-                    {activeTierForCards === "vds" ? "1:1 Pinned Physical Cores" : "Fair-Share Burst vCPUs"}
-                  </span>
-                </div>
-
                 <h2
                   id="ryzen-plans-heading"
                   className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white"
@@ -1234,14 +947,11 @@ export function SparrowxInfraEngine() {
                     size="md"
                   />
                 </div>
-                <span className="mt-1 font-mono text-[10px] uppercase tracking-widest text-red-300/70">
-                  Drag to inspect 3D Ryzen 9 9950X silicon
-                </span>
               </div>
             </div>
 
             {/* 4-Column Ryzen 9 9950X Card Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 gap-y-8 pt-4 items-stretch">
               {(activeTierForCards === "vds" ? ryzenVdsPlans : ryzenVpsPlans).map((plan) => (
                 <InfraPriceCard
                   key={plan.id}

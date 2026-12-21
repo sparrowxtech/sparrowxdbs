@@ -1194,11 +1194,6 @@ export function SparrowxDropEngine() {
             {/* 4. Ephemeral Drop Welcoming Receiver Card */}
             {incomingDrop && (
               <div className="rounded-3xl border-2 border-purple-500/40 bg-[#090B12] p-6 sm:p-10 shadow-2xl space-y-8 text-center relative overflow-hidden">
-                <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-3.5 py-1 text-xs font-mono text-purple-400 font-semibold">
-                  <ShieldCheck className="size-4" />
-                  <span>Incoming Zero-Disk Encrypted Drop</span>
-                </div>
-
                 <div className="space-y-2">
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Encrypted File Ready for Decryption
@@ -1450,10 +1445,6 @@ export function SparrowxDropEngine() {
             {/* Header intro */}
             <div className="flex flex-col md:flex-row items-center justify-center gap-6 max-w-4xl mx-auto">
               <div className="text-center md:text-left space-y-3 max-w-xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-mono text-purple-400">
-                <HardDrive className="size-3.5" />
-                <span>Sovereign NVMe Disk Storage • Permanent Unique URLs</span>
-              </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
                 Store Files Forever. Share with One Unique Link.
               </h1>
@@ -1699,10 +1690,6 @@ export function SparrowxDropEngine() {
           <div className="space-y-8">
             <div className="flex flex-col md:flex-row items-center justify-center gap-6 max-w-4xl mx-auto">
               <div className="text-center md:text-left space-y-3.5 max-w-xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-mono text-purple-300">
-                <Flame className="size-3.5 text-purple-400" />
-                <span>Zero-Disk RAM • We Don't Save Anything</span>
-              </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
                 Ephemeral Drop: We Don&apos;t Save Anything.
               </h1>

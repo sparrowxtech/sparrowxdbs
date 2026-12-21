@@ -494,10 +494,6 @@ print(response.json())`;
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-emerald-300">
-                <Lock className="size-3" aria-hidden="true" />
-                <span>Private Database API</span>
-              </div>
               <img
                 src="/logos/sparrowx-network.png"
                 alt="SparrowX API Gateway Logo"

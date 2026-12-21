@@ -520,10 +520,6 @@ Remediation Contact  : Submit Data Principal queries to ${dpoEmail}
           <div className="space-y-6">
             <section className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">
-                  <Scale className="size-3.5" aria-hidden="true" />
-                  <span>dpdp.sparrowx.net • India DPDP Act 2023 Readiness Suite</span>
-                </div>
                 <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
                   Automate India DPDP Compliance Without Legal Friction.{" "}
                   <RowieEmoji
