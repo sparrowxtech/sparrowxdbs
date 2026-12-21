@@ -104,6 +104,7 @@ import { Route as ApiInfraServersIndexRouteImport } from './routes/api/infra/ser
 import { Route as ApiInfraServersActionRouteImport } from './routes/api/infra/servers/action'
 import { Route as ApiInfraServersBackupRouteImport } from './routes/api/infra/servers/backup'
 import { Route as ApiInfraServersConsoleRouteImport } from './routes/api/infra/servers/console'
+import { Route as ApiInfraServersMetricsRouteImport } from './routes/api/infra/servers/metrics'
 import { Route as ApiInfraServersProvisionRouteImport } from './routes/api/infra/servers/provision'
 import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay/webhook'
 import { Route as ApiDeployDeploymentsIdStreamRouteImport } from './routes/api/deploy/deployments.$id.stream'
@@ -587,6 +588,11 @@ const ApiInfraServersConsoleRoute = ApiInfraServersConsoleRouteImport.update({
   path: '/api/infra/servers/console',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInfraServersMetricsRoute = ApiInfraServersMetricsRouteImport.update({
+  id: '/api/infra/servers/metrics',
+  path: '/api/infra/servers/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInfraServersProvisionRoute =
   ApiInfraServersProvisionRouteImport.update({
     id: '/api/infra/servers/provision',
@@ -701,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
+  '/api/infra/servers/metrics': typeof ApiInfraServersMetricsRoute
   '/api/infra/servers/provision': typeof ApiInfraServersProvisionRoute
   '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/infra/servers/': typeof ApiInfraServersIndexRoute
@@ -801,6 +808,7 @@ export interface FileRoutesByTo {
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
+  '/api/infra/servers/metrics': typeof ApiInfraServersMetricsRoute
   '/api/infra/servers/provision': typeof ApiInfraServersProvisionRoute
   '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/infra/servers': typeof ApiInfraServersIndexRoute
@@ -902,6 +910,7 @@ export interface FileRoutesById {
   '/api/infra/servers/action': typeof ApiInfraServersActionRoute
   '/api/infra/servers/backup': typeof ApiInfraServersBackupRoute
   '/api/infra/servers/console': typeof ApiInfraServersConsoleRoute
+  '/api/infra/servers/metrics': typeof ApiInfraServersMetricsRoute
   '/api/infra/servers/provision': typeof ApiInfraServersProvisionRoute
   '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/infra/servers/': typeof ApiInfraServersIndexRoute
@@ -1004,6 +1013,7 @@ export interface FileRouteTypes {
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
+    | '/api/infra/servers/metrics'
     | '/api/infra/servers/provision'
     | '/api/public/razorpay/webhook'
     | '/api/infra/servers/'
@@ -1104,6 +1114,7 @@ export interface FileRouteTypes {
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
+    | '/api/infra/servers/metrics'
     | '/api/infra/servers/provision'
     | '/api/public/razorpay/webhook'
     | '/api/infra/servers'
@@ -1204,6 +1215,7 @@ export interface FileRouteTypes {
     | '/api/infra/servers/action'
     | '/api/infra/servers/backup'
     | '/api/infra/servers/console'
+    | '/api/infra/servers/metrics'
     | '/api/infra/servers/provision'
     | '/api/public/razorpay/webhook'
     | '/api/infra/servers/'
@@ -1303,6 +1315,7 @@ export interface RootRouteChildren {
   ApiInfraServersActionRoute: typeof ApiInfraServersActionRoute
   ApiInfraServersBackupRoute: typeof ApiInfraServersBackupRoute
   ApiInfraServersConsoleRoute: typeof ApiInfraServersConsoleRoute
+  ApiInfraServersMetricsRoute: typeof ApiInfraServersMetricsRoute
   ApiInfraServersProvisionRoute: typeof ApiInfraServersProvisionRoute
   ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   ApiInfraServersIndexRoute: typeof ApiInfraServersIndexRoute
@@ -1975,6 +1988,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInfraServersConsoleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/infra/servers/metrics': {
+      id: '/api/infra/servers/metrics'
+      path: '/api/infra/servers/metrics'
+      fullPath: '/api/infra/servers/metrics'
+      preLoaderRoute: typeof ApiInfraServersMetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/infra/servers/provision': {
       id: '/api/infra/servers/provision'
       path: '/api/infra/servers/provision'
@@ -2125,6 +2145,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInfraServersActionRoute: ApiInfraServersActionRoute,
   ApiInfraServersBackupRoute: ApiInfraServersBackupRoute,
   ApiInfraServersConsoleRoute: ApiInfraServersConsoleRoute,
+  ApiInfraServersMetricsRoute: ApiInfraServersMetricsRoute,
   ApiInfraServersProvisionRoute: ApiInfraServersProvisionRoute,
   ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   ApiInfraServersIndexRoute: ApiInfraServersIndexRoute,

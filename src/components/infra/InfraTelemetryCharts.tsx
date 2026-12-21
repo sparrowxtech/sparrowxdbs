@@ -1,0 +1,417 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Activity, HardDrive, Network, RefreshCw } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type {
+  InfraTelemetryPoint,
+  InfraTelemetrySnapshot,
+} from "@/lib/server/proxmox.server";
+
+export type TelemetryTimeframe = "hour" | "day" | "week";
+
+interface InfraTelemetryChartsProps {
+  serverId: string;
+  serverStatus: string;
+  ramTotalGb: number;
+  onSnapshot?: (snapshot: InfraTelemetrySnapshot) => void;
+}
+
+const TIMEFRAME_OPTIONS: Array<{ id: TelemetryTimeframe; label: string }> = [
+  { id: "hour", label: "1H" },
+  { id: "day", label: "24H" },
+  { id: "week", label: "7D" },
+];
+
+interface TooltipEntry {
+  name?: string;
+  value?: number;
+  color?: string;
+  dataKey?: string;
+}
+
+function TelemetryTooltip({
+  active,
+  payload,
+  label,
+  unit,
+  ramTotalGb,
+}: {
+  active?: boolean;
+  payload?: TooltipEntry[];
+  label?: string;
+  unit: string;
+  ramTotalGb?: number;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-white/15 bg-[#0A0E17] px-3 py-2 text-xs shadow-xl tabular-nums">
+      <div className="mb-1.5 font-mono text-[10px] text-zinc-400">{label}</div>
+      <div className="space-y-1">
+        {payload.map((entry, idx) => {
+          const val = Number(entry.value ?? 0);
+          const extraRam =
+            entry.dataKey === "ramPct" && ramTotalGb
+              ? ` (${((val / 100) * ramTotalGb).toFixed(1)} GB)`
+              : "";
+          return (
+            <div key={idx} className="flex items-center justify-between gap-4">
+              <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                <span
+                  className="size-2 rounded-sm"
+                  style={{ backgroundColor: entry.color || "#38BDF8" }}
+                  aria-hidden="true"
+                />
+                <span>{entry.name}</span>
+              </span>
+              <span className="font-mono font-semibold text-white">
+                {val.toFixed(unit === "%" ? 1 : 2)} {unit}
+                {extraRam}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function InfraTelemetryCharts({
+  serverId,
+  serverStatus,
+  ramTotalGb,
+  onSnapshot,
+}: InfraTelemetryChartsProps) {
+  const [timeframe, setTimeframe] = useState<TelemetryTimeframe>("hour");
+  const [points, setPoints] = useState<InfraTelemetryPoint[]>([]);
+  const [current, setCurrent] = useState<InfraTelemetrySnapshot | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const loadMetrics = useCallback(
+    async (tf: TelemetryTimeframe, silent = false) => {
+      if (!serverId) return;
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/infra/servers/metrics?serverId=${encodeURIComponent(serverId)}&timeframe=${encodeURIComponent(tf)}`,
+          { credentials: "include", cache: "no-store" },
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          current?: InfraTelemetrySnapshot | null;
+          points?: InfraTelemetryPoint[];
+        };
+        if (json?.ok && Array.isArray(json.points)) {
+          setPoints(json.points);
+          if (json.current) {
+            setCurrent(json.current);
+            onSnapshot?.(json.current);
+          }
+        }
+      } catch {
+        // Non-fatal: keep last rendered state cleanly
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [serverId, onSnapshot],
+  );
+
+  useEffect(() => {
+    void loadMetrics(timeframe, false);
+  }, [timeframe, loadMetrics]);
+
+  useEffect(() => {
+    if (!serverId) return;
+    const timer = window.setInterval(() => {
+      void loadMetrics(timeframe, true);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [serverId, timeframe, loadMetrics]);
+
+  const isLive = current?.telemetryLive ?? serverStatus === "running";
+  const agentOnline = current?.agentOnline ?? false;
+  const lastUpdated = current?.sampledAt
+    ? new Date(current.sampledAt).toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : null;
+
+  return (
+    <section
+      aria-label="Live Hardware Telemetry"
+      className="rounded-xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden"
+    >
+      {/* Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-2 text-sm font-semibold text-white">
+            <Activity className="size-4 text-sky-400" aria-hidden="true" />
+            <span>Live Hardware Telemetry</span>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${
+              isLive
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                : "border-white/10 bg-white/[0.04] text-zinc-400"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${isLive ? "bg-emerald-400" : "bg-zinc-500"}`}
+              aria-hidden="true"
+            />
+            {isLive ? "Live" : "Offline"}
+          </span>
+          <span
+            className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${
+              agentOnline
+                ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                : "border-amber-500/25 bg-amber-500/10 text-amber-300"
+            }`}
+          >
+            {agentOnline ? "Guest Agent Online" : "Guest Agent Offline"}
+          </span>
+          {lastUpdated ? (
+            <span className="hidden sm:inline font-mono text-[10px] text-zinc-500 tabular-nums">
+              Updated {lastUpdated}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Telemetry timeframe"
+            className="inline-flex rounded-lg border border-white/10 bg-[#070A10] p-0.5"
+          >
+            {TIMEFRAME_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={timeframe === opt.id}
+                onClick={() => setTimeframe(opt.id)}
+                className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  timeframe === opt.id
+                    ? "bg-white/12 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadMetrics(timeframe, true)}
+            aria-label="Refresh telemetry graphs"
+            className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-[#070A10] text-zinc-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
+          >
+            <RefreshCw
+              className={`size-3.5 ${refreshing ? "animate-spin text-sky-400" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Charts Body */}
+      {loading && points.length === 0 ? (
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="lg:col-span-2 h-56 rounded-lg bg-white/[0.03] animate-pulse" />
+          <div className="h-44 rounded-lg bg-white/[0.03] animate-pulse" />
+          <div className="h-44 rounded-lg bg-white/[0.03] animate-pulse" />
+        </div>
+      ) : points.length === 0 ? (
+        <div className="px-6 py-12 text-center space-y-2">
+          <div className="text-sm font-medium text-zinc-300">
+            No telemetry samples yet for this timeframe
+          </div>
+          <p className="text-xs text-zinc-500 max-w-md mx-auto">
+            Live CPU, memory, network throughput, and NVMe disk I/O graphs appear automatically
+            once your server has been running and reporting metrics.
+          </p>
+        </div>
+      ) : (
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Primary Chart: CPU & Memory Utilization */}
+          <div className="lg:col-span-2 rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-zinc-200">
+                CPU &amp; Memory Utilization (%)
+              </div>
+              <div className="flex items-center gap-4 font-mono text-[11px] tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-sky-300">
+                  <span className="size-2 rounded-sm bg-sky-400" aria-hidden="true" />
+                  CPU {current ? `${current.cpuPct.toFixed(1)}%` : "—"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                  <span className="size-2 rounded-sm bg-emerald-400" aria-hidden="true" />
+                  RAM {current ? `${current.ramUsedGb} / ${current.ramTotalGb} GB (${current.ramPct}%)` : "—"}
+                </span>
+              </div>
+            </div>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="spxCpuGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#38BDF8" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="spxRamGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.24} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={28} />
+                  <YAxis domain={[0, 100]} stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                  <Tooltip content={<TelemetryTooltip unit="%" ramTotalGb={ramTotalGb} />} />
+                  <Area
+                    type="monotone"
+                    dataKey="cpuPct"
+                    name="CPU"
+                    stroke="#38BDF8"
+                    strokeWidth={2}
+                    fill="url(#spxCpuGrad)"
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="ramPct"
+                    name="Memory"
+                    stroke="#10B981"
+                    strokeWidth={2}
+                    fill="url(#spxRamGrad)"
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Network Throughput */}
+          <div className="rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+                <Network className="size-3.5 text-cyan-400" aria-hidden="true" />
+                <span>Network Throughput (Mbps)</span>
+              </div>
+              <div className="flex items-center gap-3 font-mono text-[10px] tabular-nums">
+                <span className="text-cyan-300">
+                  Rx {current ? `${current.netInTotalGb} GB` : "—"}
+                </span>
+                <span className="text-indigo-300">
+                  Tx {current ? `${current.netOutTotalGb} GB` : "—"}
+                </span>
+              </div>
+            </div>
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="spxNetInGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.26} />
+                      <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="spxNetOutGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#818CF8" stopOpacity={0.24} />
+                      <stop offset="95%" stopColor="#818CF8" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
+                  <YAxis stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip content={<TelemetryTooltip unit="Mbps" />} />
+                  <Area
+                    type="monotone"
+                    dataKey="netInMbps"
+                    name="Inbound"
+                    stroke="#22D3EE"
+                    strokeWidth={1.8}
+                    fill="url(#spxNetInGrad)"
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="netOutMbps"
+                    name="Outbound"
+                    stroke="#818CF8"
+                    strokeWidth={1.8}
+                    fill="url(#spxNetOutGrad)"
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Disk I/O */}
+          <div className="rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+                <HardDrive className="size-3.5 text-violet-400" aria-hidden="true" />
+                <span>NVMe Disk I/O (MB/s)</span>
+              </div>
+              <div className="flex items-center gap-3 font-mono text-[10px] tabular-nums">
+                <span className="text-violet-300">Read</span>
+                <span className="text-amber-300">Write</span>
+              </div>
+            </div>
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="spxDiskReadGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#A78BFA" stopOpacity={0.26} />
+                      <stop offset="95%" stopColor="#A78BFA" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="spxDiskWriteGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.24} />
+                      <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
+                  <YAxis stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip content={<TelemetryTooltip unit="MB/s" />} />
+                  <Area
+                    type="monotone"
+                    dataKey="diskReadMBps"
+                    name="Read"
+                    stroke="#A78BFA"
+                    strokeWidth={1.8}
+                    fill="url(#spxDiskReadGrad)"
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="diskWriteMBps"
+                    name="Write"
+                    stroke="#F59E0B"
+                    strokeWidth={1.8}
+                    fill="url(#spxDiskWriteGrad)"
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

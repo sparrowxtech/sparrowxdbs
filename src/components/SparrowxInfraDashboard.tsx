@@ -50,6 +50,7 @@ import {
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
+import { InfraTelemetryCharts } from "@/components/infra/InfraTelemetryCharts";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
@@ -129,9 +130,17 @@ export function SparrowxInfraDashboard() {
   const [sshKeyLabel, setSshKeyLabel] = useState("");
   const [sshKeyPub, setSshKeyPub] = useState("");
   const [rotatedPass, setRotatedPass] = useState("");
+  const [resetResult, setResetResult] = useState<{
+    appliedLive?: boolean | undefined;
+    rebootRequired?: boolean | undefined;
+    message: string;
+  } | null>(null);
+  const [customResetPass, setCustomResetPass] = useState("");
+  const [showCustomResetPass, setShowCustomResetPass] = useState(false);
   const [showInitialPassword, setShowInitialPassword] = useState(false);
+  const [terminalBusy, setTerminalBusy] = useState(false);
   const [consoleLines, setConsoleLines] = useState<string[]>([
-    "SparrowX Infra Console: Terminal commands execute directly on your live server over SSH.",
+    "SparrowX Infra Console: Commands execute live on your VPS via the Guest Agent (or connect over SSH).",
   ]);
   const [terminalCmd, setTerminalCmd] = useState("");
   const [consoleConnected, setConsoleConnected] = useState(false);
@@ -306,6 +315,8 @@ export function SparrowxInfraDashboard() {
       setSelectedOs(activeServer.os);
       setConsoleConnected(false);
       setRotatedPass("");
+      setResetResult(null);
+      setCustomResetPass("");
       setShowInitialPassword(false);
     }
   }, [activeServer?.id]);
@@ -352,6 +363,8 @@ export function SparrowxInfraDashboard() {
         message?: string;
         server?: ManagedInfraServer;
         generatedPassword?: string;
+        appliedLive?: boolean;
+        rebootRequired?: boolean;
       };
       if (json.ok && action === "terminate") {
         const removedId = activeServer.id;
@@ -369,9 +382,24 @@ export function SparrowxInfraDashboard() {
         );
         if (json.generatedPassword) {
           setRotatedPass(json.generatedPassword);
+          setCustomResetPass("");
+        }
+        if (action === "reset-password") {
+          setResetResult({
+            appliedLive: json.appliedLive,
+            rebootRequired: json.rebootRequired,
+            message: json.message || "Root password updated.",
+          });
         }
         notify("ok", json.message || "Action executed.");
       } else {
+        if (action === "reset-password") {
+          setResetResult({
+            appliedLive: false,
+            rebootRequired: false,
+            message: json.message || "Password reset failed.",
+          });
+        }
         notify("err", json.message || "Server action failed.");
       }
     } catch {
@@ -460,23 +488,53 @@ export function SparrowxInfraDashboard() {
     }
   };
 
-  const handleRunTerminalCmd = (e: React.FormEvent) => {
+  const handleRunTerminalCmd = async (e: React.FormEvent, quickCmd?: string) => {
     e.preventDefault();
-    if (!activeServer || !terminalCmd.trim()) return;
-    const cmd = terminalCmd.trim();
+    const cmd = (quickCmd ?? terminalCmd).trim();
+    if (!activeServer || !cmd || terminalBusy) return;
     const hostShort = activeServer.hostname.split(".")[0] || "node";
     if (cmd === "clear") {
       setConsoleLines([`root@${hostShort}:~# `]);
       setTerminalCmd("");
       return;
     }
-    setConsoleLines((prev) => [
-      ...prev.slice(0, -1),
-      `root@${hostShort}:~# ${cmd}`,
-      `[Hardware Notice] Simulated mock commands removed. Commands must execute directly on your physical server via SSH: ssh ${activeServer.sshUser}@${activeServer.ipv4}`,
-      `root@${hostShort}:~# `,
-    ]);
     setTerminalCmd("");
+    setTerminalBusy(true);
+    setConsoleLines((prev) => [
+      ...prev.filter((l, idx) => !(idx === prev.length - 1 && l.endsWith(":~# "))),
+      `root@${hostShort}:~# ${cmd}`,
+    ]);
+    try {
+      const res = await fetch("/api/infra/servers/console", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serverId: activeServer.id, command: cmd }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        agentOnline?: boolean;
+        stdout?: string;
+        stderr?: string;
+        exitcode?: number;
+        error?: string;
+      };
+      const outLines: string[] = [];
+      if (json.stdout?.trim()) outLines.push(json.stdout.trimEnd());
+      if (json.stderr?.trim()) outLines.push(`[stderr] ${json.stderr.trimEnd()}`);
+      if (!json.ok && json.error) outLines.push(`[error] ${json.error}`);
+      if (outLines.length === 0) outLines.push(json.ok ? "(no output, exit 0)" : "(command failed)");
+      setConsoleLines((prev) => [...prev, ...outLines, `root@${hostShort}:~# `]);
+      if (json.agentOnline) setConsoleConnected(true);
+    } catch {
+      setConsoleLines((prev) => [
+        ...prev,
+        "[error] Network error reaching SparrowX Infra console API.",
+        `root@${hostShort}:~# `,
+      ]);
+    } finally {
+      setTerminalBusy(false);
+    }
   };
 
   const ramPct = activeServer
@@ -1594,6 +1652,13 @@ export function SparrowxInfraDashboard() {
                     </div>
                   </div>
 
+                  {/* Live Hardware Telemetry Graphs (CPU, RAM, Network, Disk I/O) */}
+                  <InfraTelemetryCharts
+                    serverId={activeServer.id}
+                    serverStatus={activeServer.status}
+                    ramTotalGb={activeServer.ramTotalGb}
+                  />
+
                   {/* Connection & Protection Grid */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-5 space-y-4">
@@ -1737,30 +1802,109 @@ export function SparrowxInfraDashboard() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => runAction("reset-password")}
+                          onClick={() =>
+                            runAction(
+                              "reset-password",
+                              customResetPass.trim()
+                                ? { customPassword: customResetPass.trim() }
+                                : undefined,
+                            )
+                          }
                           disabled={Boolean(actionBusy)}
-                          className="rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                          className="rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
-                          Rotate Root Password
+                          {actionBusy === "reset-password"
+                            ? "Resetting Password…"
+                            : customResetPass.trim()
+                              ? "Set Custom Password"
+                              : "Reset Root Password"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Optional Custom Root Password Input */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.07] bg-[#070A10] p-3">
+                      <label htmlFor="spx-custom-root-pw" className="text-[11px] font-medium text-zinc-400 shrink-0">
+                        Custom password (optional, 10–72 chars):
+                      </label>
+                      <div className="relative flex-1 flex items-center">
+                        <input
+                          id="spx-custom-root-pw"
+                          type={showCustomResetPass ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={customResetPass}
+                          onChange={(e) => setCustomResetPass(e.target.value)}
+                          placeholder="Leave blank to auto-generate a strong password"
+                          className="w-full rounded-md border border-white/10 bg-[#0B0F17] px-3 py-1.5 pr-9 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                        />
+                        <button
+                          type="button"
+                          aria-label={showCustomResetPass ? "Hide custom password" : "Show custom password"}
+                          onClick={() => setShowCustomResetPass((v) => !v)}
+                          className="absolute right-2 text-zinc-400 hover:text-white cursor-pointer"
+                        >
+                          {showCustomResetPass ? (
+                            <EyeOff className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-3.5" aria-hidden="true" />
+                          )}
                         </button>
                       </div>
                     </div>
 
                     {rotatedPass && (
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs">
-                        <span>
-                          New root password applied:{" "}
-                          <code className="font-mono font-bold text-white">{rotatedPass}</code>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyText(rotatedPass, "root-pw")}
-                          className="text-emerald-300 hover:text-white font-semibold cursor-pointer"
-                        >
-                          {copiedKey === "root-pw" ? "Copied" : "Copy"}
-                        </button>
+                      <div
+                        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
+                          resetResult?.rebootRequired
+                            ? "border-amber-500/35 bg-amber-500/10 text-amber-100"
+                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-100"
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="font-semibold">
+                            {resetResult?.message || "New root password applied"}
+                          </div>
+                          <div>
+                            Password:{" "}
+                            <code className="font-mono font-bold text-white">{rotatedPass}</code>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => copyText(rotatedPass, "root-pw")}
+                            className="rounded-md border border-white/15 bg-black/30 px-2.5 py-1.5 text-white hover:bg-black/50 font-semibold cursor-pointer"
+                          >
+                            {copiedKey === "root-pw" ? "Copied" : "Copy Password"}
+                          </button>
+                          {resetResult?.rebootRequired && (
+                            <button
+                              type="button"
+                              onClick={() => runAction("reboot")}
+                              disabled={Boolean(actionBusy)}
+                              className="rounded-md bg-amber-400 hover:bg-amber-300 px-2.5 py-1.5 text-black font-semibold cursor-pointer"
+                            >
+                              Reboot VPS Now
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
+
+                    {/* Quick Live Diagnostic Commands */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {["uptime", "free -h", "df -h", "ip a", "ss -tulpn", "systemctl status ssh --no-pager"].map((quick) => (
+                        <button
+                          key={quick}
+                          type="button"
+                          disabled={terminalBusy}
+                          onClick={(e) => void handleRunTerminalCmd(e, quick)}
+                          className="rounded-md border border-white/10 bg-[#070A10] hover:border-sky-400/40 hover:text-white px-2.5 py-1 font-mono text-[11px] text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {quick}
+                        </button>
+                      ))}
+                    </div>
 
                     {/* Interactive Terminal Viewport */}
                     <div className="rounded-xl border border-white/12 bg-[#04060A] p-4 font-mono text-xs text-emerald-300 space-y-1.5 min-h-[220px] max-h-[340px] overflow-y-auto">
@@ -1771,12 +1915,12 @@ export function SparrowxInfraDashboard() {
                       ))}
                     </div>
 
-                    <form onSubmit={handleRunTerminalCmd} className="flex gap-2">
+                    <form onSubmit={(e) => void handleRunTerminalCmd(e)} className="flex gap-2">
                       <input
                         type="text"
                         value={terminalCmd}
                         onChange={(e) => setTerminalCmd(e.target.value)}
-                        placeholder="Type a command (e.g. uname -a, df -h, uptime, top, clear)"
+                        placeholder="Type a live command (e.g. uname -a, df -h, uptime, clear)"
                         className="flex-1 rounded-lg border border-white/15 bg-[#06080D] px-3.5 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                       />
                       <button

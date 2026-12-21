@@ -655,7 +655,7 @@ function requestViaNodeTls(
 async function callProxmoxApi(
   method: "GET" | "POST" | "PUT" | "DELETE",
   apiPath: string,
-  body?: Record<string, string | number>,
+  body?: Record<string, string | number | string[]>,
 ): Promise<{ ok: boolean; data?: unknown; error?: string }> {
   const active = resolveActiveProxmoxCredentials();
   if (!active.url || !active.tokenId || !active.tokenSecret) {
@@ -675,9 +675,18 @@ async function callProxmoxApi(
     Accept: "application/json",
     ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
   };
-  const formBody = body
-    ? new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)])).toString()
-    : undefined;
+  let formBody: string | undefined;
+  if (body) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(body)) {
+      if (Array.isArray(v)) {
+        for (const item of v) params.append(k, String(item));
+      } else {
+        params.append(k, String(v));
+      }
+    }
+    formBody = params.toString();
+  }
 
   try {
     if (typeof https?.request === "function") {
@@ -2233,6 +2242,7 @@ export async function executeServerAction(
     sshKeyLabel?: string;
     sshPublicKey?: string;
     rdns?: string;
+    customPassword?: string;
   },
   actor?: { email?: string | undefined; isAdmin?: boolean },
 ): Promise<{
@@ -2241,6 +2251,8 @@ export async function executeServerAction(
   statusCode?: number;
   server?: ManagedInfraServer;
   generatedPassword?: string;
+  appliedLive?: boolean;
+  rebootRequired?: boolean;
   proxmoxTask?: string;
 }> {
   hydrateServerStoreFromDisk();
@@ -2467,8 +2479,8 @@ export async function executeServerAction(
     server.uptimeSeconds = 1;
     server.diskUsedGb = 6.8;
     if (getProxmoxConfigStatus().configured) {
-      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
-      await rebootProxmoxVm(server.node, server.vmid).catch(() => {});
+      await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
+      await rebootProxmoxVm(realNode, server.vmid).catch(() => {});
     }
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -2556,7 +2568,21 @@ export async function executeServerAction(
       await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
         sshkeys: encodeURIComponent(mergedKeys),
       });
-      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
+      await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
+      // Also inject the SSH key live into authorized_keys when the guest agent is reachable
+      const agentAlive = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+      if (agentAlive) {
+        await execProxmoxGuestAgent(
+          realNode,
+          server.vmid,
+          [
+            "/bin/sh",
+            "-c",
+            "umask 077; mkdir -p /root/.ssh; KEY=$(cat); [ -n \"$KEY\" ] && (grep -qxF \"$KEY\" /root/.ssh/authorized_keys 2>/dev/null || printf '%s\\n' \"$KEY\" >> /root/.ssh/authorized_keys); chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys",
+          ],
+          `${rawKey}\n`,
+        ).catch(() => {});
+      }
     }
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
@@ -2588,22 +2614,124 @@ export async function executeServerAction(
   }
 
   if (input.action === "reset-password") {
-    const generatedPassword = `Spx_${crypto.randomBytes(9).toString("base64url")}`;
-    server.initialRootPassword = generatedPassword;
+    const requestedCustom = typeof input.customPassword === "string" ? input.customPassword : "";
+    let newPassword: string;
+    if (requestedCustom.length > 0) {
+      if (
+        requestedCustom.length < 10 ||
+        requestedCustom.length > 72 ||
+        /[\r\n\0]/.test(requestedCustom)
+      ) {
+        return {
+          ok: false,
+          statusCode: 400,
+          message: "Custom password must be 10–72 characters with no line breaks.",
+        };
+      }
+      newPassword = requestedCustom;
+    } else {
+      newPassword = `Spx_${crypto.randomBytes(9).toString("base64url")}9`;
+    }
+
+    const sshUser = (server.sshUser || "root").trim() || "root";
+    let appliedLive = false;
+    let rebootRequired = false;
+
+    if (getProxmoxConfigStatus().configured) {
+      // 1. Update Cloud-Init config (persists across reboots & rebuilds)
+      const configRes = await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
+        cipassword: newPassword,
+        ciuser: sshUser,
+      });
+      if (!configRes.ok) {
+        return {
+          ok: false,
+          statusCode: 502,
+          message:
+            configRes.error ||
+            "Compute node rejected the password update. Please verify the VPS state and try again.",
+        };
+      }
+      await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
+
+      // 2. Check live VM status & Guest Agent so we apply the password IMMEDIATELY without reboot
+      const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`).catch(
+        () => ({ ok: false, data: undefined }),
+      );
+      const vmRunning =
+        statusRes.ok &&
+        statusRes.data &&
+        typeof statusRes.data === "object" &&
+        String((statusRes.data as { status?: unknown }).status || "").toLowerCase() === "running";
+
+      if (vmRunning) {
+        const agentAlive = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+        if (agentAlive) {
+          const targetUsers = Array.from(new Set(["root", sshUser]));
+          let nativeOk = false;
+          for (const u of targetUsers) {
+            const setRes = await setProxmoxGuestUserPassword(realNode, server.vmid, u, newPassword);
+            if (setRes.ok) nativeOk = true;
+          }
+
+          // Pass credentials strictly via stdin (input-data) — never interpolated into shell args
+          const chpasswdPayload = targetUsers.map((u) => `${u}:${newPassword}`).join("\n") + "\n";
+          const sshFixScript = nativeOk
+            ? [
+                "set -e",
+                "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
+                "mkdir -p /etc/ssh/sshd_config.d",
+                "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
+                "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
+                "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
+              ].join("; ")
+            : [
+                "set -e",
+                "chpasswd",
+                "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
+                "mkdir -p /etc/ssh/sshd_config.d",
+                "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
+                "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
+                "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
+              ].join("; ");
+
+          const execRes = await execProxmoxGuestAgent(
+            realNode,
+            server.vmid,
+            ["/bin/sh", "-c", sshFixScript],
+            nativeOk ? undefined : chpasswdPayload,
+          ).catch(() => ({ ok: false }));
+
+          appliedLive = nativeOk || execRes.ok;
+          rebootRequired = !appliedLive;
+        } else {
+          appliedLive = false;
+          rebootRequired = true;
+        }
+      } else {
+        appliedLive = false;
+        rebootRequired = true;
+      }
+    }
+
+    server.initialRootPassword = newPassword;
     server.initialPasswordGeneratedAt = new Date().toISOString();
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
-    if (getProxmoxConfigStatus().configured) {
-      await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
-        cipassword: generatedPassword,
-      });
-      await regenerateProxmoxCloudInit(server.node, server.vmid).catch(() => {});
-    }
+
+    const message = appliedLive
+      ? "Root password reset live on your VPS — ready for SSH immediately."
+      : server.status === "running"
+        ? "Password updated in Cloud-Init, but the VM guest agent did not respond. Reboot your VPS once to apply it."
+        : "Password updated in Cloud-Init while server is stopped. Start your VPS to apply it.";
+
     return {
       ok: true,
-      message: "Root SSH password rotated via Cloud-Init.",
+      message,
       server,
-      generatedPassword,
+      generatedPassword: newPassword,
+      appliedLive,
+      rebootRequired,
     };
   }
 
@@ -2751,9 +2879,10 @@ export async function getProxmoxVmLiveConfig(
   node: string,
   vmid: number,
 ): Promise<{ ok: boolean; config?: Record<string, unknown>; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "GET",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/config`,
   );
   if (!res.ok || !res.data || typeof res.data !== "object") {
     return { ok: false, error: res.error || "Unable to read VM configuration." };
@@ -2762,22 +2891,46 @@ export async function getProxmoxVmLiveConfig(
 }
 
 export async function pingProxmoxGuestAgent(node: string, vmid: number): Promise<boolean> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/ping`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/agent/ping`,
   );
   return res.ok;
+}
+
+export async function setProxmoxGuestUserPassword(
+  node: string,
+  vmid: number,
+  username: string,
+  password: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
+  const res = await callProxmoxApi(
+    "POST",
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/agent/set-user-password`,
+    { username, password, crypted: 0 },
+  );
+  return res.ok
+    ? { ok: true }
+    : { ok: false, error: res.error || "Guest agent set-user-password failed." };
 }
 
 export async function execProxmoxGuestAgent(
   node: string,
   vmid: number,
-  command: string,
+  command: string | string[],
+  inputData?: string,
 ): Promise<{ ok: boolean; exitcode?: number; stdout?: string; stderr?: string; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
+  const body: Record<string, string | number | string[]> = { command };
+  if (inputData !== undefined) {
+    body["input-data"] = inputData;
+  }
   const execRes = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec`,
-    { command },
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec`,
+    body,
   );
   if (!execRes.ok || !execRes.data || typeof execRes.data !== "object") {
     return { ok: false, error: execRes.error || "Guest agent exec failed." };
@@ -2791,7 +2944,7 @@ export async function execProxmoxGuestAgent(
     await new Promise((r) => setTimeout(r, 500));
     const st = await callProxmoxApi(
       "GET",
-      `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec-status?pid=${pid}`,
+      `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/agent/exec-status?pid=${pid}`,
     );
     if (!st.ok || !st.data || typeof st.data !== "object") continue;
     const data = st.data as {
@@ -2814,34 +2967,38 @@ export async function execProxmoxGuestAgent(
 }
 
 export async function unlockProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "PUT",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/config`,
     { delete: "lock" },
   );
   return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to clear VM lock." };
 }
 
 export async function resumeProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/resume`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/status/resume`,
   );
   return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to resume VM." };
 }
 
 export async function startProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/start`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/status/start`,
   );
   return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to start VM." };
 }
 
 export async function rebootProxmoxVm(node: string, vmid: number): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "POST",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/reboot`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/status/reboot`,
   );
   return res.ok ? { ok: true } : { ok: false, error: res.error || "Failed to reboot VM." };
 }
@@ -2850,11 +3007,250 @@ export async function regenerateProxmoxCloudInit(
   node: string,
   vmid: number,
 ): Promise<{ ok: boolean; error?: string }> {
+  const realNode = resolveRealProxmoxNode(node);
   const res = await callProxmoxApi(
     "PUT",
-    `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/cloudinit`,
+    `/nodes/${encodeURIComponent(realNode)}/qemu/${encodeURIComponent(String(vmid))}/cloudinit`,
   );
   return res.ok
     ? { ok: true }
     : { ok: false, error: res.error || "Failed to regenerate Cloud-Init image." };
+}
+
+export interface InfraTelemetryPoint {
+  ts: number;
+  label: string;
+  cpuPct: number;
+  ramUsedGb: number;
+  ramPct: number;
+  netInMbps: number;
+  netOutMbps: number;
+  diskReadMBps: number;
+  diskWriteMBps: number;
+}
+
+export interface InfraTelemetrySnapshot {
+  status: string;
+  cpuPct: number;
+  ramUsedGb: number;
+  ramTotalGb: number;
+  ramPct: number;
+  diskUsedGb: number;
+  diskTotalGb: number;
+  diskPct: number;
+  netInTotalGb: number;
+  netOutTotalGb: number;
+  uptimeSeconds: number;
+  agentOnline: boolean;
+  telemetryLive: boolean;
+  sampledAt: string;
+}
+
+function formatTelemetryLabel(tsMs: number, timeframe: "hour" | "day" | "week"): string {
+  const d = new Date(tsMs);
+  if (timeframe === "week") {
+    return d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export async function getProxmoxVmRrdMetrics(
+  serverId: string,
+  timeframe: "hour" | "day" | "week" = "hour",
+  actor?: { email?: string | undefined; isAdmin?: boolean },
+): Promise<{
+  ok: boolean;
+  statusCode?: number;
+  error?: string;
+  timeframe: "hour" | "day" | "week";
+  current: InfraTelemetrySnapshot | null;
+  points: InfraTelemetryPoint[];
+}> {
+  hydrateServerStoreFromDisk();
+  const server = serverStore.get(serverId);
+  if (!server) {
+    return { ok: false, statusCode: 404, error: "Server instance not found.", timeframe, current: null, points: [] };
+  }
+  if (actor && !actor.isAdmin) {
+    const actorEmail = (actor.email || "").trim().toLowerCase();
+    const ownerEmail = (server.ownerEmail || "").trim().toLowerCase();
+    if (!actorEmail || !ownerEmail || ownerEmail !== actorEmail) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: "Forbidden: server belongs to another account.",
+        timeframe,
+        current: null,
+        points: [],
+      };
+    }
+  }
+
+  const realNode = resolveRealProxmoxNode(server.node);
+  const encNode = encodeURIComponent(realNode);
+  const encVmid = encodeURIComponent(String(server.vmid));
+  const safeTf = timeframe === "day" || timeframe === "week" ? timeframe : "hour";
+
+  const [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
+    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/rrddata?timeframe=${safeTf}&cf=AVERAGE`).catch(
+      () => ({ ok: false, data: undefined }),
+    ),
+    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/status/current`).catch(() => ({
+      ok: false,
+      data: undefined,
+    })),
+    pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false),
+    fetchGuestAgentRootDiskUsedGb(realNode, server.vmid).catch(() => null),
+  ]);
+
+  const points: InfraTelemetryPoint[] = [];
+  if (rrdRes.ok && Array.isArray(rrdRes.data)) {
+    for (const raw of rrdRes.data as Array<Record<string, unknown>>) {
+      const timeSec = Number(raw?.time || 0);
+      if (!Number.isFinite(timeSec) || timeSec <= 0) continue;
+      // Skip empty placeholder buckets returned by Proxmox when the VM had no samples
+      if (raw.cpu == null && raw.mem == null && raw.netin == null && raw.netout == null) continue;
+      const cpuRaw = Number(raw.cpu ?? 0);
+      const memBytes = Number(raw.mem ?? 0);
+      const maxMemBytes = Number(raw.maxmem ?? server.ramTotalGb * 1024 ** 3);
+      const netInBps = Math.max(0, Number(raw.netin ?? 0));
+      const netOutBps = Math.max(0, Number(raw.netout ?? 0));
+      const diskReadBps = Math.max(0, Number(raw.diskread ?? 0));
+      const diskWriteBps = Math.max(0, Number(raw.diskwrite ?? 0));
+      const ts = timeSec * 1000;
+      const ramUsedGb = Number((memBytes / 1024 ** 3).toFixed(2));
+      const ramPct = maxMemBytes > 0 ? Math.min(100, Number(((memBytes / maxMemBytes) * 100).toFixed(1))) : 0;
+      points.push({
+        ts,
+        label: formatTelemetryLabel(ts, safeTf),
+        cpuPct: Math.min(100, Math.max(0, Number((cpuRaw * 100).toFixed(1)))),
+        ramUsedGb,
+        ramPct,
+        netInMbps: Number(((netInBps * 8) / 1_000_000).toFixed(2)),
+        netOutMbps: Number(((netOutBps * 8) / 1_000_000).toFixed(2)),
+        diskReadMBps: Number((diskReadBps / 1_048_576).toFixed(2)),
+        diskWriteMBps: Number((diskWriteBps / 1_048_576).toFixed(2)),
+      });
+    }
+  }
+
+  let current: InfraTelemetrySnapshot;
+  if (statusRes.ok && statusRes.data && typeof statusRes.data === "object") {
+    const d = statusRes.data as Record<string, unknown>;
+    const mem = Number(d.mem || 0);
+    const maxmem = Number(d.maxmem || server.ramTotalGb * 1024 ** 3);
+    const diskBytes = Number(d.disk || 0);
+    const maxdisk = Number(d.maxdisk || server.diskTotalGb * 1024 ** 3);
+    const ramUsedGb = Number((mem / 1024 ** 3).toFixed(2));
+    const ramTotalGb = Number((maxmem / 1024 ** 3).toFixed(2)) || server.ramTotalGb;
+    const diskTotalGb = Number((maxdisk / 1024 ** 3).toFixed(2)) || server.diskTotalGb;
+    const diskUsedGb =
+      diskUsedFromAgent !== null
+        ? diskUsedFromAgent
+        : diskBytes > 0
+          ? Number((diskBytes / 1024 ** 3).toFixed(2))
+          : server.diskUsedGb;
+    current = {
+      status: String(d.status || server.status || "unknown"),
+      cpuPct: Math.min(100, Math.max(0, Number((Number(d.cpu || 0) * 100).toFixed(1)))),
+      ramUsedGb,
+      ramTotalGb,
+      ramPct: ramTotalGb > 0 ? Math.min(100, Math.round((ramUsedGb / ramTotalGb) * 100)) : 0,
+      diskUsedGb,
+      diskTotalGb,
+      diskPct: diskTotalGb > 0 ? Math.min(100, Math.round((diskUsedGb / diskTotalGb) * 100)) : 0,
+      netInTotalGb: Number((Number(d.netin || 0) / 1024 ** 3).toFixed(2)),
+      netOutTotalGb: Number((Number(d.netout || 0) / 1024 ** 3).toFixed(2)),
+      uptimeSeconds: Number(d.uptime || 0),
+      agentOnline: Boolean(agentOnline),
+      telemetryLive: true,
+      sampledAt: new Date().toISOString(),
+    };
+  } else {
+    current = {
+      status: server.status,
+      cpuPct: 0,
+      ramUsedGb: 0,
+      ramTotalGb: server.ramTotalGb,
+      ramPct: 0,
+      diskUsedGb: server.diskUsedGb,
+      diskTotalGb: server.diskTotalGb,
+      diskPct: server.diskTotalGb > 0 ? Math.min(100, Math.round((server.diskUsedGb / server.diskTotalGb) * 100)) : 0,
+      netInTotalGb: 0,
+      netOutTotalGb: 0,
+      uptimeSeconds: 0,
+      agentOnline: false,
+      telemetryLive: false,
+      sampledAt: new Date().toISOString(),
+    };
+  }
+
+  return {
+    ok: true,
+    timeframe: safeTf,
+    current,
+    points,
+  };
+}
+
+export async function runServerGuestCommand(
+  serverId: string,
+  command: string,
+  actor?: { email?: string | undefined; isAdmin?: boolean },
+): Promise<{
+  ok: boolean;
+  statusCode?: number;
+  agentOnline: boolean;
+  exitcode?: number;
+  stdout?: string;
+  stderr?: string;
+  error?: string;
+}> {
+  hydrateServerStoreFromDisk();
+  const server = serverStore.get(serverId);
+  if (!server) {
+    return { ok: false, statusCode: 404, agentOnline: false, error: "Server instance not found." };
+  }
+  if (actor && !actor.isAdmin) {
+    const actorEmail = (actor.email || "").trim().toLowerCase();
+    const ownerEmail = (server.ownerEmail || "").trim().toLowerCase();
+    if (!actorEmail || !ownerEmail || ownerEmail !== actorEmail) {
+      return {
+        ok: false,
+        statusCode: 403,
+        agentOnline: false,
+        error: "Forbidden: server belongs to another account.",
+      };
+    }
+  }
+  const cleanCmd = command.trim();
+  if (!cleanCmd || cleanCmd.length > 400) {
+    return {
+      ok: false,
+      statusCode: 400,
+      agentOnline: false,
+      error: "Command must be between 1 and 400 characters.",
+    };
+  }
+
+  const realNode = resolveRealProxmoxNode(server.node);
+  const agentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+  if (!agentOnline) {
+    return {
+      ok: false,
+      statusCode: 503,
+      agentOnline: false,
+      error: "Guest agent is not responding on this server. Connect via direct SSH instead.",
+    };
+  }
+
+  const execRes = await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", cleanCmd]);
+  return {
+    ok: execRes.ok,
+    agentOnline: true,
+    ...(execRes.exitcode !== undefined ? { exitcode: execRes.exitcode } : {}),
+    ...(execRes.stdout !== undefined ? { stdout: execRes.stdout } : {}),
+    ...(execRes.stderr !== undefined ? { stderr: execRes.stderr } : {}),
+    ...(execRes.error ? { error: execRes.error } : {}),
+  };
 }

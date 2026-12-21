@@ -28,11 +28,23 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           }
 
           const isAdmin = isAdminKey || claims?.role === "admin";
-          const body = (await request.json()) as { serverId?: string };
+          const body = (await request.json()) as { serverId?: string; command?: string };
+          const serverId = String(body.serverId || "").trim();
+          if (typeof body.command === "string" && body.command.trim().length > 0) {
+            const { runServerGuestCommand } = await import("@/lib/server/proxmox.server");
+            const execResult = await runServerGuestCommand(serverId, body.command, {
+              email: claims?.email,
+              isAdmin,
+            });
+            return Response.json(execResult, {
+              status: execResult.ok ? 200 : execResult.statusCode || 400,
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
           const { createServerConsoleSession } = await import(
             "@/lib/server/proxmox.server"
           );
-          const result = await createServerConsoleSession(String(body.serverId || ""), {
+          const result = await createServerConsoleSession(serverId, {
             email: claims?.email,
             isAdmin,
           });
