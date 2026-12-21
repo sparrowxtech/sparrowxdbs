@@ -4087,6 +4087,7 @@ if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
 fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+  _autoupdate_interval="${SPARROWX_AUTOUPDATE_INTERVAL:-15min}"
   cat > /etc/systemd/system/sparrowx-autoupdate.service <<EOF
 [Unit]
 Description=SparrowX Automatic GitHub Sync & Self-Healing Rebuild
@@ -4095,22 +4096,26 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=${INSTALL_DIR}
-ExecStart=/bin/bash -c 'git fetch origin main --depth=1 && if [ "\$(git rev-parse HEAD)" != "\$(git rev-parse origin/main)" ]; then ${INSTALL_DIR}/update.sh --auto; fi'
+Nice=15
+IOSchedulingClass=idle
+OOMScoreAdjust=500
+TimeoutStartSec=20min
+ExecStart=/usr/bin/flock -n /run/sparrowx-autoupdate.lock /bin/bash -c 'LOCAL=\$(git rev-parse HEAD 2>/dev/null) || exit 0; REMOTE=\$(git ls-remote --heads origin main 2>/dev/null | cut -f1) || exit 0; [ -n "\$REMOTE" ] && [ "\$LOCAL" != "\$REMOTE" ] && exec ${INSTALL_DIR}/update.sh --auto || exit 0'
 EOF
-  if [ ! -f /etc/systemd/system/sparrowx-autoupdate.timer ]; then
-    cat > /etc/systemd/system/sparrowx-autoupdate.timer <<'EOF'
+  cat > /etc/systemd/system/sparrowx-autoupdate.timer <<EOF
 [Unit]
-Description=Check GitHub every 5 minutes for SparrowX updates
+Description=Check GitHub every ${_autoupdate_interval} for SparrowX updates (low-overhead ls-remote)
 
 [Timer]
-OnBootSec=2min
-OnUnitActiveSec=5min
-Persistent=true
+OnBootSec=3min
+OnUnitActiveSec=${_autoupdate_interval}
+RandomizedDelaySec=60s
+AccuracySec=1min
+Persistent=false
 
 [Install]
 WantedBy=timers.target
 EOF
-  fi
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl enable --now sparrowx-autoupdate.timer >/dev/null 2>&1 || true
   log_ok "Systemd auto-update timer verified for ${INSTALL_DIR}"
