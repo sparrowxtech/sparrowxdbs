@@ -651,3 +651,136 @@ export async function runAntiAltCheckAndRecord(params: {
 
   return decision;
 }
+
+export async function runDeploySecurityGate(params: {
+  request: Request;
+  actorEmail: string;
+  actorRole: "admin" | "client";
+  clientIp: string;
+}): Promise<{ allowed: boolean; code?: string; error?: string; setCookieHeader?: string }> {
+  if (params.actorRole === "admin") {
+    return { allowed: true };
+  }
+
+  const { deviceCookieId, setCookieHeader } = await buildSignedDeviceCookieHeader(params.request);
+  const attachCookie = (res: { allowed: boolean; code?: string; error?: string }) =>
+    setCookieHeader ? { ...res, setCookieHeader } : res;
+
+  const cleanIp = (params.clientIp || "").trim().replace(/^::ffff:/i, "");
+  const isLocalIp = cleanIp === "127.0.0.1" || cleanIp === "::1" || !cleanIp;
+  const canonicalEmail = normalizeCanonicalEmail(params.actorEmail);
+
+  const recordBlock = async (code: string, reason: string, flags: string[]) => {
+    const pool = await ensureFingerprintPool();
+    if (pool) {
+      await pool
+        .query(
+          `INSERT INTO public.ptero_security_audit_logs
+             (ptero_server_id, server_ident, client_id, client_email, rule_code, severity, action_taken, evidence)
+           VALUES (NULL, NULL, NULL, $1, $2, 'high', 'deploy_blocked', $3::jsonb)`,
+          [
+            params.actorEmail,
+            code,
+            JSON.stringify({
+              service: "sparrowx-deploy",
+              ip: isLocalIp ? "local" : cleanIp,
+              deviceCookieId,
+              flags,
+              reason,
+            }),
+          ],
+        )
+        .catch(() => {});
+    }
+    void import("./discord-webhook.server")
+      .then(({ emitServerTelemetry }) =>
+        emitServerTelemetry({
+          category: "security",
+          severity: "high",
+          service: "SparrowX Deploy Anti-Alt Shield",
+          title: `[${code}] DEPLOY BLOCKED`,
+          fields: {
+            Email: params.actorEmail,
+            IP: isLocalIp ? "local" : cleanIp,
+            Flags: flags.join(", ") || code,
+            Reason: reason,
+          },
+        }),
+      )
+      .catch(() => {});
+  };
+
+  if (isDisposableEmailDomain(params.actorEmail)) {
+    const error = "Disposable or temporary email addresses are not allowed on SparrowX Deploy.";
+    await recordBlock("DISPOSABLE_EMAIL_BLOCKED", error, ["DISPOSABLE_EMAIL"]);
+    return attachCookie({ allowed: false, code: "DISPOSABLE_EMAIL_BLOCKED", error });
+  }
+
+  const proxyFlags = detectProxyOrTorSignals(params.request.headers);
+  if (proxyFlags.length > 0) {
+    const error =
+      "VPN, Proxy, or Tor connections are not allowed on SparrowX Deploy. Please disable your VPN/proxy and try again.";
+    await recordBlock("VPN_PROXY_BLOCKED", error, proxyFlags);
+    return attachCookie({ allowed: false, code: "VPN_PROXY_BLOCKED", error });
+  }
+
+  const pool = await ensureFingerprintPool();
+  if (pool) {
+    const bannedSelf = await pool
+      .query<{ id: string }>(
+        `SELECT id FROM public.clients WHERE LOWER(email) = LOWER($1) AND is_banned = TRUE LIMIT 1`,
+        [params.actorEmail],
+      )
+      .catch(() => ({ rows: [] as Array<{ id: string }> }));
+    if (bannedSelf.rows.length > 0) {
+      const error = "This account is suspended from SparrowX Deploy.";
+      await recordBlock("ACCOUNT_BANNED", error, ["SELF_BANNED"]);
+      return attachCookie({ allowed: false, code: "ACCOUNT_BANNED", error });
+    }
+
+    const bannedLink = await pool
+      .query<{ client_id: string }>(
+        `SELECT DISTINCT f.client_id
+           FROM public.client_security_fingerprints f
+           JOIN public.clients c ON c.id = f.client_id
+          WHERE c.is_banned = TRUE
+            AND (
+              ($1::text IS NOT NULL AND f.canonical_email = $1)
+              OR ($2::text IS NOT NULL AND f.device_cookie_id = $2)
+              OR ($3::text IS NOT NULL AND f.ip_address = $3)
+            )
+          LIMIT 5`,
+        [canonicalEmail || null, deviceCookieId || null, isLocalIp ? null : cleanIp],
+      )
+      .catch(() => ({ rows: [] as Array<{ client_id: string }> }));
+    if (bannedLink.rows.length > 0) {
+      const error = "Deployment blocked: device, IP, or email is linked to a banned account.";
+      await recordBlock("BAN_EVASION_DETECTED", error, ["BANNED_ALT_LINK"]);
+      return attachCookie({ allowed: false, code: "BAN_EVASION_DETECTED", error });
+    }
+
+    // Alt-account farming check (>2 distinct non-admin emails deploying from same IP or device cookie)
+    if (!isLocalIp || deviceCookieId) {
+      const altCheck = await pool
+        .query<{ cnt: string }>(
+          `SELECT COUNT(DISTINCT LOWER(f.canonical_email))::text AS cnt
+             FROM public.client_security_fingerprints f
+            WHERE LOWER(f.canonical_email) <> LOWER($1)
+              AND (
+                ($2::text IS NOT NULL AND f.ip_address = $2)
+                OR ($3::text IS NOT NULL AND f.device_cookie_id = $3)
+              )`,
+          [canonicalEmail, isLocalIp ? null : cleanIp, deviceCookieId || null],
+        )
+        .catch(() => ({ rows: [] as Array<{ cnt: string }> }));
+      if (Number(altCheck.rows[0]?.cnt ?? 0) >= 2) {
+        const error =
+          "Deployment blocked: too many distinct accounts detected on this IP or device.";
+        await recordBlock("ALT_ACCOUNT_BLOCKED", error, ["MULTI_ACCOUNT_IP_OR_DEVICE"]);
+        return attachCookie({ allowed: false, code: "ALT_ACCOUNT_BLOCKED", error });
+      }
+    }
+  }
+
+  return attachCookie({ allowed: true });
+}

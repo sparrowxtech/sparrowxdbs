@@ -46,6 +46,8 @@ import {
   buildGithubAuthCloneUrl,
   isGitAuthFailure,
   isGitBranchNotFound,
+  parseProcNetListeningPorts,
+  scanDeployAbuseSignatures,
 } from "./git-auth-helpers";
 import { removeProjectProxyRoute, upsertProjectProxyRoute } from "./proxy-manager";
 import {
@@ -153,7 +155,9 @@ async function waitForContainerHealth(
   onProgress?: (attempt: number, elapsedSec: number, statusDetail: string) => Promise<void> | void,
 ): Promise<{ healthy: boolean; detectedPort: number; containerStopped?: boolean }> {
   const safePath = healthcheckPath.startsWith("/") ? healthcheckPath : `/${healthcheckPath}`;
-  const candidatePorts = Array.from(new Set([port, 3000, 80, 4173, 5173, 8080, 8000, 4000, 5000]));
+  const baseCandidatePorts = [port, 3000, 80, 4173, 5173, 8080, 8000, 4000, 5000];
+  let candidatePorts = Array.from(new Set(baseCandidatePorts));
+  let loopbackOnlyPorts: number[] = [];
   const startMs = Date.now();
   const deadline = startMs + maxWaitSec * 1000;
   let attempt = 0;
@@ -176,39 +180,78 @@ async function waitForContainerHealth(
         [
           "inspect",
           "-f",
-          `{{with index .NetworkSettings.Networks "${APPS_NETWORK}"}}{{.IPAddress}}{{end}}`,
+          `{{with index .NetworkSettings.Networks "${APPS_NETWORK}"}}{{.IPAddress}}|{{.GlobalIPv6Address}}{{end}}`,
           containerName,
         ],
         { timeout: 4000 },
       );
-      const ip = ipOut.trim();
-      if (ip) {
+      const [ipv4Raw = "", ipv6Raw = ""] = ipOut.trim().split("|");
+      const ipv4 = ipv4Raw.trim();
+      const ipv6 = ipv6Raw.trim();
+
+      if (attempt === 1 || attempt === 3 || attempt === 6 || attempt === 10 || attempt === 15 || attempt === 20) {
+        try {
+          const { stdout: procOut } = await execFileAsync(
+            "docker",
+            [
+              "exec",
+              containerName,
+              "sh",
+              "-c",
+              "cat /proc/net/tcp 2>/dev/null; echo ---V6---; cat /proc/net/tcp6 2>/dev/null",
+            ],
+            { timeout: 3000 },
+          );
+          const [tcp4 = "", tcp6 = ""] = procOut.split("---V6---");
+          const discovered = parseProcNetListeningPorts(tcp4, tcp6);
+          const externalPorts = discovered.filter((d) => !d.isLoopbackOnly).map((d) => d.port);
+          loopbackOnlyPorts =
+            externalPorts.length === 0 && discovered.length > 0
+              ? discovered.filter((d) => d.isLoopbackOnly).map((d) => d.port)
+              : [];
+          if (externalPorts.length > 0) {
+            candidatePorts = Array.from(new Set([port, ...externalPorts, ...baseCandidatePorts]));
+          }
+        } catch {
+          // container image may not include sh/cat (e.g. distroless/scratch)
+        }
+      }
+
+      const probeHosts: Array<{ host: string; urlHost: string }> = [];
+      if (ipv4) probeHosts.push({ host: ipv4, urlHost: ipv4 });
+      if (ipv6) probeHosts.push({ host: ipv6, urlHost: `[${ipv6}]` });
+
+      if (probeHosts.length > 0) {
         let lastStatus: number | null = null;
         for (const candidatePort of candidatePorts) {
-          const res = await fetch(`http://${ip}:${candidatePort}${safePath}`, {
-            method: "GET",
-            signal: AbortSignal.timeout(candidatePort === port ? 2500 : 800),
-          }).catch(() => null);
-          if (res && res.status < 500) {
-            await onProgress?.(
-              attempt,
-              elapsedSec,
-              candidatePort === port
-                ? `HTTP ${res.status} OK`
-                : `HTTP ${res.status} OK (auto-detected :${candidatePort})`,
-            );
-            return { healthy: true, detectedPort: candidatePort };
-          }
-          if (candidatePort === port && res) {
-            lastStatus = res.status;
+          for (const target of probeHosts) {
+            const res = await fetch(`http://${target.urlHost}:${candidatePort}${safePath}`, {
+              method: "GET",
+              signal: AbortSignal.timeout(candidatePort === port ? 2500 : 800),
+            }).catch(() => null);
+            if (res && res.status < 500) {
+              await onProgress?.(
+                attempt,
+                elapsedSec,
+                candidatePort === port
+                  ? `HTTP ${res.status} OK`
+                  : `HTTP ${res.status} OK (auto-detected :${candidatePort})`,
+              );
+              return { healthy: true, detectedPort: candidatePort };
+            }
+            if (candidatePort === port && res) {
+              lastStatus = res.status;
+            }
           }
         }
         if (attempt === 1 || attempt % 3 === 0) {
-          await onProgress?.(
-            attempt,
-            elapsedSec,
-            lastStatus !== null ? `HTTP ${lastStatus}, retrying` : "app still starting",
-          );
+          const detail =
+            loopbackOnlyPorts.length > 0
+              ? `listening on loopback only (127.0.0.1:${loopbackOnlyPorts[0]}) — bind to 0.0.0.0`
+              : lastStatus !== null
+                ? `HTTP ${lastStatus}, retrying`
+                : "app still starting";
+          await onProgress?.(attempt, elapsedSec, detail);
         }
       } else if (attempt === 1 || attempt % 3 === 0) {
         await onProgress?.(attempt, elapsedSec, "waiting for bridge IP");
@@ -247,6 +290,8 @@ async function startBlueGreenContainer(params: {
     `PORT=${project.port}`,
     `HOST=0.0.0.0`,
     `HOSTNAME=0.0.0.0`,
+    `NITRO_HOST=0.0.0.0`,
+    `NITRO_PORT=${project.port}`,
     `NODE_ENV=production`,
     ...envEntries.map((e) => `${e.key}=${e.value.replace(/\r?\n/g, "")}`),
   ];
@@ -281,6 +326,8 @@ async function startBlueGreenContainer(params: {
         "256",
         "--security-opt",
         "no-new-privileges:true",
+        "--cap-drop=ALL",
+        "--cap-add=NET_BIND_SERVICE",
         "--label",
         `sparrowx.project=${project.id}`,
         "--label",
@@ -849,6 +896,25 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         port: project.port,
       });
       const appBuildDir = plan.appDir;
+
+      // Pre-build security abuse scan (blocks miners, reverse shells, DDoS flooders)
+      const abuseSamples: string[] = [project.buildCommand || "", project.startCommand || ""];
+      for (const rel of ["package.json", "Dockerfile"]) {
+        const fp = path.join(appBuildDir, rel);
+        if (fs.existsSync(fp)) {
+          try {
+            abuseSamples.push(fs.readFileSync(fp, "utf8").slice(0, 65_536));
+          } catch {
+            // ignore unreadable file
+          }
+        }
+      }
+      const abuseCheck = scanDeployAbuseSignatures(abuseSamples.join("\n"));
+      if (abuseCheck.blocked) {
+        const msg = `SECURITY_ABUSE_BLOCKED: ${abuseCheck.reason || "Prohibited payload detected"}`;
+        await appendLog(project.id, payload.deploymentId, "build", "error", msg, secrets);
+        throw new Error(msg);
+      }
 
       await appendLog(
         project.id,

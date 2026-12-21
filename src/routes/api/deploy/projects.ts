@@ -57,19 +57,32 @@ export const Route = createFileRoute("/api/deploy/projects")({
             );
           }
 
+          const { runDeploySecurityGate } = await import("@/lib/server/anti-alt.server");
+          const secGate = await runDeploySecurityGate({
+            request,
+            actorEmail: auth.actor.email,
+            actorRole: auth.actor.role,
+            clientIp: ip,
+          });
+          const secHeaders: Record<string, string> = { "Cache-Control": "no-store" };
+          if (secGate.setCookieHeader) secHeaders["Set-Cookie"] = secGate.setCookieHeader;
+          if (!secGate.allowed) {
+            return Response.json(
+              { ok: false, code: secGate.code, error: secGate.error },
+              { status: 403, headers: secHeaders },
+            );
+          }
+
           const body = (await request.json()) as Record<string, unknown>;
           const store = await import("@/lib/server/deploy-store.server");
 
           if (body.action === "redeploy" && typeof body.id === "string") {
             const result = await store.runProjectLifecycleAction(body.id, "redeploy", auth.actor);
-            return Response.json({ ...result }, { headers: { "Cache-Control": "no-store" } });
+            return Response.json({ ...result }, { headers: secHeaders });
           }
 
           const created = await store.createProjectForActor(body, auth.actor);
-          return Response.json(
-            { ok: true, ...created },
-            { status: 201, headers: { "Cache-Control": "no-store" } },
-          );
+          return Response.json({ ok: true, ...created }, { status: 201, headers: secHeaders });
         } catch (err) {
           if (err instanceof ZodError) {
             return Response.json(
