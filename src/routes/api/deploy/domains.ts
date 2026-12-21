@@ -44,6 +44,21 @@ export const Route = createFileRoute("/api/deploy/domains")({
               { status: 400 },
             );
           }
+          if (
+            err &&
+            typeof err === "object" &&
+            "code" in err &&
+            (err as { code?: string }).code === "CUSTOM_DOMAIN_PAID_ONLY"
+          ) {
+            return Response.json(
+              {
+                ok: false,
+                code: "CUSTOM_DOMAIN_PAID_ONLY",
+                error: err instanceof Error ? err.message : "Custom domains require a Paid Plan.",
+              },
+              { status: 403 },
+            );
+          }
           return Response.json(
             { ok: false, error: err instanceof Error ? err.message : "Failed to add domain." },
             { status: 400 },

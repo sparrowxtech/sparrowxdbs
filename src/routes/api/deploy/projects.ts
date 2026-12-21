@@ -95,6 +95,24 @@ export const Route = createFileRoute("/api/deploy/projects")({
             err &&
             typeof err === "object" &&
             "code" in err &&
+            (err as { code?: string }).code === "FREE_DEPLOY_SLOTS_FULL"
+          ) {
+            const q = err as { used?: number; cap?: number };
+            return Response.json(
+              {
+                ok: false,
+                code: "FREE_DEPLOY_SLOTS_FULL",
+                used: q.used ?? 60,
+                cap: q.cap ?? 60,
+                error: message,
+              },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          if (
+            err &&
+            typeof err === "object" &&
+            "code" in err &&
             (err as { code?: string }).code === "FREE_PROJECT_LIMIT_REACHED"
           ) {
             const q = err as { used?: number; limit?: number };
@@ -168,6 +186,17 @@ export const Route = createFileRoute("/api/deploy/projects")({
           return Response.json({ ok: false, error: "Unsupported patch action" }, { status: 400 });
         } catch (err) {
           const message = err instanceof Error ? err.message : "Failed to update project";
+          if (
+            err &&
+            typeof err === "object" &&
+            "code" in err &&
+            (err as { code?: string }).code === "CUSTOM_DOMAIN_PAID_ONLY"
+          ) {
+            return Response.json(
+              { ok: false, code: "CUSTOM_DOMAIN_PAID_ONLY", error: message },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           return Response.json({ ok: false, error: message }, { status: 400 });
         }
       },

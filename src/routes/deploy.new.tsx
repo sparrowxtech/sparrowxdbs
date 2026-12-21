@@ -44,7 +44,7 @@ const TIER_OPTIONS = [
     name: "Starter",
     price: "₹0 / mo",
     specs: "1 vCPU · 1 GB RAM · 100 Mbps · 100 GB/mo",
-    note: "Up to 3 projects free",
+    note: "Assigned *.deploy.sparrowx.net domain only · Custom domains on Paid Plans",
   },
   {
     id: "growth" as const,
@@ -138,6 +138,7 @@ function NewDeployProjectPage() {
     "Mumbai IN-1",
   );
   const [tier, setTier] = useState<"starter" | "growth" | "scale">("starter");
+  const [freeSlots, setFreeSlots] = useState<{ total: number; used: number; remaining: number } | null>(null);
   const [attachManagedPostgres, setAttachManagedPostgres] = useState(false);
 
   // Step 3: Env Vars
@@ -211,6 +212,15 @@ function NewDeployProjectPage() {
           setGithubConnected(Boolean(d.connected));
           setGithubError(typeof d.error === "string" ? d.error : "");
           if (Array.isArray(d.repos)) setGithubRepos(d.repos);
+        }
+      })
+      .catch(() => {});
+
+    void fetch("/api/deploy/projects", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.freeDeploySlots) {
+          setFreeSlots(d.freeDeploySlots);
         }
       })
       .catch(() => {});
@@ -906,34 +916,56 @@ function NewDeployProjectPage() {
 
             {/* Flat INR Compute & Network Tiers */}
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-zinc-300">
-                <Server className="size-3.5 text-zinc-400" />
-                <span>Compute &amp; Network Tier (Flat INR)</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {TIER_OPTIONS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTier(t.id)}
-                    className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
-                      tier === t.id
-                        ? "border-white/30 bg-[#10131C] shadow-md"
-                        : "border-white/[0.07] bg-[#06080E] hover:border-white/15"
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-300">
+                <div className="flex items-center gap-2">
+                  <Server className="size-3.5 text-zinc-400" />
+                  <span>Compute &amp; Network Tier (Flat INR)</span>
+                </div>
+                {freeSlots && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] spx-mono tabular-nums ${
+                      freeSlots.remaining === 0
+                        ? "border-red-500/40 bg-red-500/10 text-red-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-white">{t.name}</span>
-                      <span className="text-xs spx-mono font-semibold text-emerald-400 tabular-nums">
-                        {t.price}
-                      </span>
-                    </div>
-                    <div className="text-[11px] spx-mono text-zinc-400 mt-1.5 tabular-nums">
-                      {t.specs}
-                    </div>
-                    <div className="text-[10px] text-zinc-500 mt-1">{t.note}</div>
-                  </button>
-                ))}
+                    {freeSlots.remaining} / {freeSlots.total} Free Starter Slots Available
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {TIER_OPTIONS.map((t) => {
+                  const isStarterFull = t.id === "starter" && freeSlots !== null && freeSlots.remaining === 0;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTier(t.id)}
+                      className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+                        tier === t.id
+                          ? "border-white/30 bg-[#10131C] shadow-md"
+                          : "border-white/[0.07] bg-[#06080E] hover:border-white/15"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-white">{t.name}</span>
+                        <span className="text-xs spx-mono font-semibold text-emerald-400 tabular-nums">
+                          {t.price}
+                        </span>
+                      </div>
+                      <div className="text-[11px] spx-mono text-zinc-400 mt-1.5 tabular-nums">
+                        {t.specs}
+                      </div>
+                      <div
+                        className={`text-[10px] mt-1 ${isStarterFull ? "text-amber-300" : "text-zinc-500"}`}
+                      >
+                        {isStarterFull
+                          ? `Free slots full (${freeSlots.total}/${freeSlots.total}) — choose Growth or Scale`
+                          : t.note}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -156,4 +156,24 @@ describe("SparrowX Deploy Production Platform Verification", () => {
     expect(pingRes.status).toBe(200);
     delete process.env.GITHUB_WEBHOOK_SECRET;
   });
+
+  it("enforces global 60 free deploy slots and paid-only custom domains errors", async () => {
+    const {
+      GLOBAL_FREE_DEPLOY_SLOT_CAP,
+      FreeDeploySlotsFullError,
+      CustomDomainRequiresPaidPlanError,
+    } = await import("@/lib/server/deploy-store.server");
+
+    expect(GLOBAL_FREE_DEPLOY_SLOT_CAP).toBe(60);
+
+    const fullErr = new FreeDeploySlotsFullError(60, 60);
+    expect(fullErr.code).toBe("FREE_DEPLOY_SLOTS_FULL");
+    expect(fullErr.used).toBe(60);
+    expect(fullErr.cap).toBe(60);
+    expect(fullErr.message).toContain("60");
+
+    const domErr = new CustomDomainRequiresPaidPlanError();
+    expect(domErr.code).toBe("CUSTOM_DOMAIN_PAID_ONLY");
+    expect(domErr.message).toContain("Paid Plan");
+  });
 });

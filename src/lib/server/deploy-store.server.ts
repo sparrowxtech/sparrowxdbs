@@ -45,6 +45,34 @@ import {
 
 const execFileAsync = promisify(execFile);
 
+export const GLOBAL_FREE_DEPLOY_SLOT_CAP = 60;
+
+export class FreeDeploySlotsFullError extends Error {
+  readonly code = "FREE_DEPLOY_SLOTS_FULL" as const;
+  readonly used: number;
+  readonly cap: number;
+
+  constructor(used: number, cap = GLOBAL_FREE_DEPLOY_SLOT_CAP) {
+    super(
+      `All ${cap} free deployment slots are currently occupied (${used}/${cap}). Choose a Paid Plan (Growth or Scale) to deploy immediately.`,
+    );
+    this.name = "FreeDeploySlotsFullError";
+    this.used = used;
+    this.cap = cap;
+  }
+}
+
+export class CustomDomainRequiresPaidPlanError extends Error {
+  readonly code = "CUSTOM_DOMAIN_PAID_ONLY" as const;
+
+  constructor() {
+    super(
+      "Custom domains require a Paid Plan (Growth or Scale). Free Starter deployments can only use your assigned *.deploy.sparrowx.net subdomain.",
+    );
+    this.name = "CustomDomainRequiresPaidPlanError";
+  }
+}
+
 export interface DeployActor {
   id: string;
   email: string;
@@ -406,6 +434,11 @@ export async function listProjectsForActor(actor: DeployActor) {
       projectLimit: fb.projectLimit,
       projectsUsed: fb.projectsUsed,
       remainingSlots: fb.remainingSlots,
+      freeDeploySlots: {
+        total: GLOBAL_FREE_DEPLOY_SLOT_CAP,
+        used: Math.min(GLOBAL_FREE_DEPLOY_SLOT_CAP, fb.projectsUsed),
+        remaining: Math.max(0, GLOBAL_FREE_DEPLOY_SLOT_CAP - fb.projectsUsed),
+      },
     };
   }
 
@@ -502,6 +535,12 @@ export async function listProjectsForActor(actor: DeployActor) {
     };
   });
 
+  const globalStarterRows = await db
+    .select({ id: deployProjects.id })
+    .from(deployProjects)
+    .where(eq(deployProjects.tier, "starter"));
+  const globalStarterUsed = globalStarterRows.length;
+
   return {
     workspace: {
       id: workspace.id,
@@ -520,6 +559,11 @@ export async function listProjectsForActor(actor: DeployActor) {
     projectLimit,
     projectsUsed: ownedCount,
     remainingSlots: Math.max(0, projectLimit - ownedCount),
+    freeDeploySlots: {
+      total: GLOBAL_FREE_DEPLOY_SLOT_CAP,
+      used: globalStarterUsed,
+      remaining: Math.max(0, GLOBAL_FREE_DEPLOY_SLOT_CAP - globalStarterUsed),
+    },
   };
 }
 
@@ -576,6 +620,17 @@ export async function createProjectForActor(rawInput: unknown, actor: DeployActo
     workspace.plan === "starter" && parsed.tier !== "starter" ? "starter" : parsed.tier;
   const effectiveAttachPostgres =
     workspace.plan === "starter" ? false : parsed.attachManagedPostgres;
+
+  // Enforce global 60 free deployment slots across all non-admin Starter deployments
+  if (effectiveTier === "starter" && actor.role !== "admin") {
+    const globalStarterRows = await db
+      .select({ id: deployProjects.id })
+      .from(deployProjects)
+      .where(eq(deployProjects.tier, "starter"));
+    if (globalStarterRows.length >= GLOBAL_FREE_DEPLOY_SLOT_CAP) {
+      throw new FreeDeploySlotsFullError(globalStarterRows.length, GLOBAL_FREE_DEPLOY_SLOT_CAP);
+    }
+  }
 
   const name = parsed.name || sanitizeSlug(parsed.repoUrl);
   let slug = sanitizeSlug(parsed.slug || name);
@@ -1203,6 +1258,9 @@ export async function attachDomainForActor(projectId: string, domain: string, ac
   const access = await assertProjectAccess(projectId, actor);
   if (!access) throw new Error("Project not found.");
   const { db, project } = access;
+  if (actor.role !== "admin" && project.tier === "starter") {
+    throw new CustomDomainRequiresPaidPlanError();
+  }
   const hostDomain = getDeployHostDomain().toLowerCase();
   const cleanDomain = domain.trim().toLowerCase().replace(/\.$/, "");
 

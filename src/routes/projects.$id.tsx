@@ -1736,27 +1736,53 @@ function ProjectControlPlanePage() {
           )}
 
           {/* TAB 5: DOMAINS & AUTOMATED LET'S ENCRYPT SSL */}
-          {tab === "domains" && (
-            <div className="space-y-5 max-w-4xl">
-              <form
-                onSubmit={handleAttachDomain}
-                className="rounded-2xl spx-obsidian-card p-5 flex flex-col sm:flex-row gap-3"
-              >
-                <input
-                  type="text"
-                  value={newDomain}
-                  onChange={(e) => setNewDomain(e.target.value)}
-                  placeholder="app.yourdomain.in"
-                  className="flex-1 h-10 rounded-lg spx-obsidian-input px-3.5 text-sm spx-mono"
-                />
-                <button
-                  type="submit"
-                  className="h-10 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 px-5 text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="size-3.5" />
-                  <span>Add Custom Domain</span>
-                </button>
-              </form>
+          {tab === "domains" && (() => {
+            const isCustomDomainLocked =
+              project.tier === "starter" && user?.role !== "admin";
+            return (
+              <div className="space-y-5 max-w-4xl">
+                {isCustomDomainLocked ? (
+                  <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-sm font-semibold text-amber-200">
+                        Custom Domains Require a Paid Plan
+                      </div>
+                      <p className="text-xs text-amber-100/80 leading-relaxed">
+                        Free Starter deployments use your SparrowX-assigned domain (
+                        <span className="spx-mono text-amber-100">{defaultProjectDomain}</span>).
+                        Upgrade to <span className="font-semibold">Growth</span> or{" "}
+                        <span className="font-semibold">Scale</span> to connect your own custom
+                        domain with automated Let&apos;s Encrypt SSL.
+                      </p>
+                    </div>
+                    <a
+                      href="/billing"
+                      className="h-9 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#05060A] font-semibold inline-flex items-center justify-center px-4 text-xs shrink-0 transition-colors"
+                    >
+                      Upgrade to Paid Plan
+                    </a>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleAttachDomain}
+                    className="rounded-2xl spx-obsidian-card p-5 flex flex-col sm:flex-row gap-3"
+                  >
+                    <input
+                      type="text"
+                      value={newDomain}
+                      onChange={(e) => setNewDomain(e.target.value)}
+                      placeholder="app.yourdomain.in"
+                      className="flex-1 h-10 rounded-lg spx-obsidian-input px-3.5 text-sm spx-mono"
+                    />
+                    <button
+                      type="submit"
+                      className="h-10 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 px-5 text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Add Custom Domain</span>
+                    </button>
+                  </form>
+                )}
 
               <div className="rounded-2xl spx-obsidian-card divide-y divide-white/[0.06]">
                 {data.domains.map((dom) => (
@@ -1819,7 +1845,8 @@ function ProjectControlPlanePage() {
                 ))}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* TAB 6: SETTINGS & DANGER ZONE */}
           {tab === "settings" && (
