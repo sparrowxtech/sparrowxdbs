@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
@@ -178,6 +178,80 @@ export function SparrowxDropEngine() {
     planName: string;
     amountInr: number;
   } | null>(null);
+  const [dropEntitlement, setDropEntitlement] = useState<{
+    active: boolean;
+    plan?: string;
+    expiresAt?: string;
+  } | null>(null);
+
+  const refreshDropEntitlement = useCallback(async () => {
+    try {
+      const res = await fetch("/api/client/entitlements", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setDropEntitlement(null);
+        return;
+      }
+      const json = (await res.json()) as {
+        authenticated?: boolean;
+        isAdmin?: boolean;
+        services?: {
+          drop?: { active?: boolean; plan?: string; expiresAt?: string };
+        };
+      };
+      const svc = json.services?.drop;
+      if (svc?.active) {
+        setDropEntitlement({
+          active: true,
+          ...(svc.plan ? { plan: svc.plan } : {}),
+          ...(svc.expiresAt ? { expiresAt: svc.expiresAt } : {}),
+        });
+      } else {
+        setDropEntitlement(null);
+      }
+    } catch {
+      // Keep current entitlement state on transient network error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isVaultAuthenticated) {
+      setDropEntitlement(null);
+      return;
+    }
+    void refreshDropEntitlement();
+  }, [isVaultAuthenticated, refreshDropEntitlement]);
+
+  const activeDropTier = useMemo(() => {
+    const planLabel = (dropEntitlement?.plan || "").toLowerCase();
+    if (dropEntitlement?.active && (planLabel.includes("1 tb") || planLabel.includes("pro max"))) {
+      return { id: "drop-pro-max" as const, label: "Pro Max (1 TB)", quotaLabel: "1.00 TB" };
+    }
+    if (
+      dropEntitlement?.active &&
+      (planLabel.includes("500 gb") || planLabel.includes("pro vault") || planLabel.includes("drop pro") || planLabel.includes("administrator"))
+    ) {
+      return { id: "drop-pro-vault" as const, label: "Pro Vault (500 GB)", quotaLabel: "500.00 GB" };
+    }
+    return { id: "starter" as const, label: "10 GB Free Vault", quotaLabel: "10.00 GB" };
+  }, [dropEntitlement]);
+
+  const handleStartDropUpgrade = (plan: {
+    planId: string;
+    planName: string;
+    amountInr: number;
+  }) => {
+    if (!isVaultAuthenticated || !vaultUser?.email) {
+      setActiveMode("storage");
+      setAuthError("Please sign in to your SparrowX account before upgrading your storage plan.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setAuthError("");
+    setDropCheckoutPlan(plan);
+  };
   const [authFullName, setAuthFullName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -1417,7 +1491,7 @@ export function SparrowxDropEngine() {
                 <div className="border border-white/[0.08] bg-[#090B12] px-4 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="size-2 rounded-full bg-purple-500 animate-pulse" />
-                    <span className="text-white font-medium">10 GB Vault Active</span>
+                    <span className="text-white font-medium">{activeDropTier.label} Active</span>
                     {vaultUser && (
                       <>
                         <span className="text-[#64748B]">•</span>
@@ -1427,7 +1501,7 @@ export function SparrowxDropEngine() {
                       </>
                     )}
                     <span className="text-[#64748B]">•</span>
-                    <span className="text-[#9CA3AF] tabular-nums">{formatSize(totalDiskUsedBytes)} / 10.00 GB Used</span>
+                    <span className="text-[#9CA3AF] tabular-nums">{formatSize(totalDiskUsedBytes)} / {activeDropTier.quotaLabel} Used</span>
                   </div>
                   <button
                     type="button"
@@ -1474,7 +1548,7 @@ export function SparrowxDropEngine() {
                   <HardDrive className="size-3 text-[#A855F7]" />
                 </div>
                 <div className="text-lg font-bold text-white font-mono">{formatSize(totalDiskUsedBytes)}</div>
-                <p className="text-[10px] text-zinc-500 font-mono">Quota: 500 GB Allocated</p>
+                <p className="text-[10px] text-zinc-500 font-mono">Quota: {activeDropTier.quotaLabel} Allocated</p>
               </div>
 
               <div className="rounded-xl border border-[#1E293B] bg-[#090B12] p-4 space-y-1">
@@ -2095,18 +2169,28 @@ export function SparrowxDropEngine() {
               </div>
               <button
                 type="button"
+                disabled={activeDropTier.id === "drop-pro-vault"}
                 onClick={() =>
-                  setDropCheckoutPlan({
+                  handleStartDropUpgrade({
                     planId: "drop-pro-vault",
                     planName: "SparrowX Drop Pro Vault (500 GB)",
                     amountInr: 199,
                   })
                 }
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-500 hover:bg-purple-400 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-500 hover:bg-purple-400 disabled:bg-emerald-500/20 disabled:text-emerald-300 disabled:border disabled:border-emerald-500/35 disabled:cursor-default py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
               >
-                <SparrowxCoinIcon className="size-3.5" />
-                <span>Upgrade (199 Coins / UPI)</span>
-                <ArrowRight className="size-3.5" />
+                {activeDropTier.id === "drop-pro-vault" ? (
+                  <>
+                    <CheckCircle2 className="size-3.5" />
+                    <span>Current Plan Active</span>
+                  </>
+                ) : (
+                  <>
+                    <SparrowxCoinIcon className="size-3.5" />
+                    <span>Upgrade (199 Coins / UPI)</span>
+                    <ArrowRight className="size-3.5" />
+                  </>
+                )}
               </button>
             </div>
 
@@ -2136,18 +2220,28 @@ export function SparrowxDropEngine() {
               </div>
               <button
                 type="button"
+                disabled={activeDropTier.id === "drop-pro-max"}
                 onClick={() =>
-                  setDropCheckoutPlan({
+                  handleStartDropUpgrade({
                     planId: "drop-pro-max",
                     planName: "SparrowX Drop Pro Max (1 TB)",
                     amountInr: 499,
                   })
                 }
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] disabled:bg-emerald-500/20 disabled:text-emerald-300 disabled:border-emerald-500/35 disabled:cursor-default py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                <SparrowxCoinIcon className="size-3.5" />
-                <span>Upgrade (499 Coins / UPI)</span>
-                <ArrowRight className="size-3.5" />
+                {activeDropTier.id === "drop-pro-max" ? (
+                  <>
+                    <CheckCircle2 className="size-3.5" />
+                    <span>Current Plan Active</span>
+                  </>
+                ) : (
+                  <>
+                    <SparrowxCoinIcon className="size-3.5" />
+                    <span>Upgrade (499 Coins / UPI)</span>
+                    <ArrowRight className="size-3.5" />
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -2171,7 +2265,7 @@ export function SparrowxDropEngine() {
           <div className="rounded-lg border border-white/[0.06] bg-[#090B12]/70 p-4 space-y-1.5">
             <h4 className="text-xs font-semibold text-white">How do I upgrade beyond 10 GB?</h4>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Start free with 10 GB in Vault Mode and contact <span className="font-mono text-zinc-300">files@sparrowx.net</span> whenever your team needs 500 GB or 1 TB.
+              Sign in to Vault Mode and upgrade directly above to Pro Vault (500 GB) or Pro Max (1 TB) using SparrowX Coins, UPI, or Binance USDT.
             </p>
           </div>
         </div>
@@ -2183,9 +2277,12 @@ export function SparrowxDropEngine() {
         onClose={() => setDropCheckoutPlan(null)}
         service="drop"
         planId={dropCheckoutPlan?.planId || "drop-pro-vault"}
-        planName={dropCheckoutPlan?.planName || "SparrowX Drop Pro Vault"}
+        planName={dropCheckoutPlan?.planName || "SparrowX Drop Pro Vault (500 GB)"}
         amountInr={dropCheckoutPlan?.amountInr || 199}
         customerEmail={vaultUser?.email || ""}
+        onPaymentConfirmed={() => {
+          void refreshDropEntitlement();
+        }}
       />
     </div>
   );

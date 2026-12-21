@@ -122,4 +122,75 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     expect(result.order?.status).toBe("PAID");
     expect(result.order?.verifiedRef).toBe("0XBINANCE_TX_HASH_987654321");
   });
+
+  it("accepts all SparrowX Drop plans with authoritative server-side pricing", async () => {
+    const { Route: orderRoute } = await import("@/routes/api/pay/order");
+    const postH = (orderRoute.options.server as any)?.handlers?.POST as (ctx: {
+      request: Request;
+    }) => Promise<Response>;
+
+    const makeReq = (body: Record<string, unknown>, ip: string) =>
+      postH({
+        request: new Request("https://file.sparrowx.net/api/pay/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-real-ip": ip },
+          body: JSON.stringify({
+            service: "drop",
+            method: "upi",
+            customerEmail: "dropbuyer@sparrowx.net",
+            ...body,
+          }),
+        }),
+      });
+
+    // Pro Vault (500 GB)
+    const vaultRes = await makeReq({ planId: "drop-pro-vault", amountInr: 1 }, "198.51.100.61");
+    expect(vaultRes.status).toBe(201);
+    const vaultJson = (await vaultRes.json()) as {
+      ok: boolean;
+      order: { planId: string; planName: string; amountInr: number; metadata?: { periodDays?: number } };
+    };
+    expect(vaultJson.ok).toBe(true);
+    expect(vaultJson.order.planId).toBe("drop-pro-vault");
+    expect(vaultJson.order.planName).toBe("SparrowX Drop Pro Vault (500 GB)");
+    expect(vaultJson.order.amountInr).toBe(199);
+    expect(vaultJson.order.metadata?.periodDays).toBe(30);
+
+    // Pro Max (1 TB) — client tries to tamper price to ₹1
+    const maxRes = await makeReq({ planId: "drop-pro-max", amountInr: 1 }, "198.51.100.62");
+    expect(maxRes.status).toBe(201);
+    const maxJson = (await maxRes.json()) as {
+      ok: boolean;
+      order: { planId: string; planName: string; amountInr: number; metadata?: { periodDays?: number } };
+    };
+    expect(maxJson.ok).toBe(true);
+    expect(maxJson.order.planId).toBe("drop-pro-max");
+    expect(maxJson.order.planName).toBe("SparrowX Drop Pro Max (1 TB)");
+    expect(maxJson.order.amountInr).toBe(499);
+    expect(maxJson.order.metadata?.periodDays).toBe(30);
+
+    // Annual variants
+    const vaultAnnRes = await makeReq({ planId: "drop-pro-annual" }, "198.51.100.63");
+    expect(vaultAnnRes.status).toBe(201);
+    const vaultAnnJson = (await vaultAnnRes.json()) as {
+      order: { amountInr: number; metadata?: { periodDays?: number } };
+    };
+    expect(vaultAnnJson.order.amountInr).toBe(1910);
+    expect(vaultAnnJson.order.metadata?.periodDays).toBe(365);
+
+    const maxAnnRes = await makeReq({ planId: "drop-pro-max-annual" }, "198.51.100.64");
+    expect(maxAnnRes.status).toBe(201);
+    const maxAnnJson = (await maxAnnRes.json()) as {
+      order: { amountInr: number; metadata?: { periodDays?: number } };
+    };
+    expect(maxAnnJson.order.amountInr).toBe(4790);
+    expect(maxAnnJson.order.metadata?.periodDays).toBe(365);
+
+    // Unknown plan rejected
+    const badRes = await makeReq({ planId: "drop-fake-tier" }, "198.51.100.65");
+    expect(badRes.status).toBe(400);
+    const badJson = (await badRes.json()) as { ok: boolean; error: string };
+    expect(badJson.ok).toBe(false);
+    expect(badJson.error).toContain("Invalid SparrowX Drop plan");
+  });
 });

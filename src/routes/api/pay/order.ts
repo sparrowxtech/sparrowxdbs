@@ -265,16 +265,49 @@ export const Route = createFileRoute("/api/pay/order")({
                   : matchedShield.monthlyPrice;
             amountInr = Math.max(429, Math.round(usdTotal * 86));
           } else if (service === "drop") {
-            if (planId !== "drop-pro" && planId !== "drop-pro-annual") {
+            const DROP_SKUS: Record<
+              string,
+              { planName: string; monthlyInr: number; forceAnnual?: boolean }
+            > = {
+              "drop-pro": {
+                planName: "SparrowX Drop Pro Vault (500 GB)",
+                monthlyInr: 199,
+              },
+              "drop-pro-vault": {
+                planName: "SparrowX Drop Pro Vault (500 GB)",
+                monthlyInr: 199,
+              },
+              "drop-pro-annual": {
+                planName: "SparrowX Drop Pro Vault (500 GB · Annual)",
+                monthlyInr: 199,
+                forceAnnual: true,
+              },
+              "drop-pro-max": {
+                planName: "SparrowX Drop Pro Max (1 TB)",
+                monthlyInr: 499,
+              },
+              "drop-pro-max-annual": {
+                planName: "SparrowX Drop Pro Max (1 TB · Annual)",
+                monthlyInr: 499,
+                forceAnnual: true,
+              },
+            };
+            const matchedDrop = DROP_SKUS[planId];
+            if (!matchedDrop) {
               return Response.json(
                 { ok: false, error: "Invalid SparrowX Drop plan selected." },
                 { status: 400, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const isAnnual = planId === "drop-pro-annual" || billingCycle === "annual";
-            verifiedPeriodDays = isAnnual ? 365 : 30;
-            planName = isAnnual ? "SparrowX Drop Pro (Annual)" : "SparrowX Drop Pro Vault";
-            amountInr = isAnnual ? 1910 : 199;
+            const isAnnual = Boolean(matchedDrop.forceAnnual) || billingCycle === "annual";
+            const isQuarterly = !isAnnual && billingCycle === "quarterly";
+            verifiedPeriodDays = isAnnual ? 365 : isQuarterly ? 90 : 30;
+            planName = matchedDrop.planName;
+            amountInr = isAnnual
+              ? Math.round(matchedDrop.monthlyInr * 12 * 0.8)
+              : isQuarterly
+                ? Math.round(matchedDrop.monthlyInr * 3 * 0.85)
+                : matchedDrop.monthlyInr;
           } else {
             // Authoritative minimum SKU pricing for Deploy, AI, Agents, DPDP, Gateway, Game plans
             const SERVICE_MIN_MONTHLY_INR: Record<string, number> = {

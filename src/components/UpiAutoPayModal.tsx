@@ -202,6 +202,7 @@ export function UpiAutoPayModal({
     void fetch("/api/pay/order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({
         method: payMethod,
         service,
@@ -242,7 +243,10 @@ export function UpiAutoPayModal({
   useEffect(() => {
     if (!open || !order || order.status !== "PENDING" || order.currency === "COINS") return;
     const timer = window.setInterval(() => {
-      void fetch(`/api/pay/order?orderId=${encodeURIComponent(order.orderId)}`)
+      void fetch(`/api/pay/order?orderId=${encodeURIComponent(order.orderId)}`, {
+        credentials: "include",
+        cache: "no-store",
+      })
         .then((r) => r.json())
         .then((json: { ok?: boolean; order?: UpiCheckoutOrder }) => {
           if (json.ok && json.order && json.order.status === "PAID") {
@@ -331,6 +335,7 @@ export function UpiAutoPayModal({
       const res = await fetch("/api/pay/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ orderId: order.orderId, utr: utrInput }),
       });
       const json = (await res.json()) as {
@@ -518,7 +523,9 @@ export function UpiAutoPayModal({
                             ? "/db"
                             : service === "shield"
                               ? "/shield"
-                              : "/"
+                              : service === "drop"
+                                ? "/drop"
+                                : "/"
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 py-2 text-sm font-semibold text-black"
               >
