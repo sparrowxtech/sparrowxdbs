@@ -21,10 +21,8 @@ import {
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { SubdomainAuthChip } from "@/components/SubdomainAuthChip";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { AiGuardrailSandbox } from "@/components/AiGuardrailSandbox";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
-import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { verifySessionToken } from "@/lib/advanced-features";
@@ -70,6 +68,7 @@ const SIDEBAR_ITEMS: Array<{
   label: string;
   icon: React.ReactNode;
   badge?: string;
+  adminOnly?: boolean;
 }> = [
   { id: "overview", label: "Overview", icon: <LayoutGrid className="size-4" aria-hidden="true" /> },
   { id: "deployments", label: "Deployments", icon: <Terminal className="size-4" aria-hidden="true" /> },
@@ -92,9 +91,9 @@ const SIDEBAR_ITEMS: Array<{
   { id: "audit", label: "Audit Logs", icon: <FileText className="size-4" aria-hidden="true" /> },
   {
     id: "admin",
-    label: "Founder Admin",
+    label: "Host Admin",
     icon: <Server className="size-4" aria-hidden="true" />,
-    badge: "PVE",
+    adminOnly: true,
   },
 ];
 
@@ -109,6 +108,7 @@ export function SparrowxAiPlatform() {
   const [auditLogs, setAuditLogs] = useState<AiAuditLogRecord[]>([]);
   const [invoices, setInvoices] = useState<AiInvoiceRecord[]>([]);
   const [walletBalanceInr, setWalletBalanceInr] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
 
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
@@ -123,8 +123,8 @@ export function SparrowxAiPlatform() {
   const [newKeyLabel, setNewKeyLabel] = useState("");
   const [userEmail, setUserEmail] = useState("");
 
-  const loadWorkspace = useCallback(async () => {
-    setLoadingWorkspace(true);
+  const loadWorkspace = useCallback(async (silent = false) => {
+    if (!silent) setLoadingWorkspace(true);
     try {
       const res = await fetch("/api/ai/instances");
       const json = (await res.json()) as {
@@ -133,6 +133,7 @@ export function SparrowxAiPlatform() {
         auditLogs?: AiAuditLogRecord[];
         invoices?: AiInvoiceRecord[];
         walletBalanceInr?: number;
+        isAdmin?: boolean;
       };
       if (json.ok && Array.isArray(json.instances)) {
         setInstances(json.instances);
@@ -141,13 +142,26 @@ export function SparrowxAiPlatform() {
         if (typeof json.walletBalanceInr === "number") {
           setWalletBalanceInr(json.walletBalanceInr);
         }
+        setIsAdmin(Boolean(json.isAdmin));
       }
     } catch {
       // Keep UI functional on transient fetch failure
     } finally {
-      setLoadingWorkspace(false);
+      if (!silent) setLoadingWorkspace(false);
     }
   }, []);
+
+  // Poll live status/logs/metrics while any instance is provisioning
+  useEffect(() => {
+    const hasPending = instances.some(
+      (i) => i.status === "queued" || i.status === "allocating" || i.status === "configuring_ssl",
+    );
+    if (!hasPending) return;
+    const timer = setInterval(() => {
+      void loadWorkspace(true);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [instances, loadWorkspace]);
 
   useEffect(() => {
     const sess = verifySessionToken();
@@ -283,20 +297,22 @@ export function SparrowxAiPlatform() {
               >
                 Console
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSurface("console");
-                  setSection("admin");
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  surface === "console" && section === "admin"
-                    ? "bg-[#10131C] text-white border border-white/12"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Host Admin
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSurface("console");
+                    setSection("admin");
+                  }}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    surface === "console" && section === "admin"
+                      ? "bg-[#10131C] text-white border border-white/12"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Host Admin
+                </button>
+              ) : null}
             </nav>
           </div>
 
@@ -361,7 +377,7 @@ export function SparrowxAiPlatform() {
             <div className="px-2.5 py-2 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
               Developer Console
             </div>
-            {SIDEBAR_ITEMS.map((item) => {
+            {SIDEBAR_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
               const active =
                 section === item.id || (section === "instance" && item.id === "deployments");
               return (
@@ -394,7 +410,7 @@ export function SparrowxAiPlatform() {
             <div className="pt-4 mt-4 border-t border-white/[0.08] px-2 space-y-2">
               <div className="rounded-lg border border-white/[0.08] bg-[#090B11] p-3 space-y-1.5 font-mono text-[11px]">
                 <div className="flex items-center justify-between text-zinc-400">
-                  <span>BOM1 Transfer</span>
+                  <span>Monthly Transfer</span>
                   <span className="text-zinc-200">{bwPct}%</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -412,24 +428,22 @@ export function SparrowxAiPlatform() {
 
           {/* Console Viewport */}
           <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
-            <ServiceDemoGate
-              service="ai"
-              serviceName="SparrowX AI Hosting"
-              embedded
-              description="Deploy private Langflow, MCP servers, and AI agent runtimes on sovereign infrastructure. Contact our team on Discord or WhatsApp for a live demo."
-            >
             {section === "new" ? (
               <AiDeployWizard
                 {...(wizardTemplateId !== undefined ? { initialTemplateId: wizardTemplateId } : {})}
                 {...(wizardPlanId !== undefined ? { initialPlanId: wizardPlanId } : {})}
                 userEmail={userEmail}
+                walletBalanceCoins={walletBalanceInr}
+                isAdmin={isAdmin}
+                onRequireTopUp={(plan) => setUpiModalPlan(plan)}
                 onCancel={() => setSection("overview")}
-                onDeployed={(created) => {
+                onDeployed={(created, nextBalance) => {
                   setInstances((prev) => [created, ...prev]);
+                  if (typeof nextBalance === "number") setWalletBalanceInr(nextBalance);
                   setSelectedInstanceId(created.id);
                   setSection("instance");
-                  emitEngineToast(`Deployed ${created.publicUrl} on Mumbai BOM1`, "success");
-                  void loadWorkspace();
+                  emitEngineToast(`Queued ${created.publicUrl} for provisioning`, "success");
+                  void loadWorkspace(true);
                 }}
               />
             ) : null}
@@ -444,19 +458,24 @@ export function SparrowxAiPlatform() {
                     prev.map((i) => (i.id === updated.id ? updated : i)),
                   );
                 }}
+                onDeleted={(deletedId) => {
+                  setInstances((prev) => prev.filter((i) => i.id !== deletedId));
+                  setSelectedInstanceId(null);
+                  setSection("deployments");
+                  emitEngineToast("AI workload deleted and container removed", "success");
+                }}
               />
             ) : null}
 
             {(section === "overview" || section === "deployments") ? (
               <div className="space-y-6">
-                <ServiceConfigGuard required={["proxmox", "geminiAi", "upiBridge"]} compact />
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h1 className="text-2xl font-semibold tracking-tight text-white">
                       {section === "overview" ? "Workspace Overview" : "AI Agent Deployments"}
                     </h1>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Dedicated Indian bare-metal containers with AES-256-GCM env vaults and Mumbai SSL.
+                      Isolated AI containers with AES-256-GCM env vaults, L7 WAF, and automatic SSL.
                     </p>
                   </div>
                   <button
@@ -474,8 +493,8 @@ export function SparrowxAiPlatform() {
                   {[
                     { label: "Active Instances", value: `${instances.filter((i) => i.status === "live").length} / ${instances.length}` },
                     { label: "Allocated vCPU", value: `${totalVcpu} vCPU` },
-                    { label: "ECC RAM Pool", value: `${totalRamGb} GB` },
-                    { label: "INR Wallet", value: `₹${walletBalanceInr.toLocaleString("en-IN")}` },
+                    { label: "Memory Pool", value: `${totalRamGb} GB` },
+                    { label: "SparrowX Coins", value: `${walletBalanceInr.toLocaleString("en-IN")} Coins` },
                   ].map((s) => (
                     <div
                       key={s.label}
@@ -853,10 +872,9 @@ export function SparrowxAiPlatform() {
               </div>
             ) : null}
 
-            {section === "admin" ? (
+            {section === "admin" && isAdmin ? (
               <AiFounderAdminView onInstancesMutated={() => void loadWorkspace()} />
             ) : null}
-            </ServiceDemoGate>
           </main>
         </div>
       )}
@@ -882,12 +900,12 @@ export function SparrowxAiPlatform() {
           amountInr={upiModalPlan.monthlyInr}
           customerEmail={userEmail}
           onPaymentConfirmed={() => {
-            setWalletBalanceInr((prev) => prev + upiModalPlan.monthlyInr);
             emitEngineToast(
-              `UPI payment confirmed for ${upiModalPlan.name} — ready to deploy`,
+              `UPI payment confirmed for ${upiModalPlan.name} — refreshing coin balance`,
               "success",
             );
             setUpiModalPlan(null);
+            void loadWorkspace(true);
           }}
         />
       ) : null}

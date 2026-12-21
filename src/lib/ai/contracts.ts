@@ -43,7 +43,7 @@ export interface AiComputePlan {
   monthlyInr: number;
   usdPaaSCompareInr: number;
   pidsLimit: number;
-  isolation: "Docker + Proxmox Tenant VM" | "Dedicated KVM Micro-VM";
+  isolation: "Isolated Container Runtime" | "Dedicated Compute Runtime";
   sla: "99.5% Uptime SLA";
   recommended?: boolean;
 }
@@ -61,7 +61,7 @@ export const AI_COMPUTE_PLANS: readonly AiComputePlan[] = [
     monthlyInr: 799,
     usdPaaSCompareInr: 2450,
     pidsLimit: 256,
-    isolation: "Docker + Proxmox Tenant VM",
+    isolation: "Isolated Container Runtime",
     sla: "99.5% Uptime SLA",
   },
   {
@@ -76,7 +76,7 @@ export const AI_COMPUTE_PLANS: readonly AiComputePlan[] = [
     monthlyInr: 1499,
     usdPaaSCompareInr: 4900,
     pidsLimit: 512,
-    isolation: "Docker + Proxmox Tenant VM",
+    isolation: "Isolated Container Runtime",
     sla: "99.5% Uptime SLA",
     recommended: true,
   },
@@ -92,7 +92,7 @@ export const AI_COMPUTE_PLANS: readonly AiComputePlan[] = [
     monthlyInr: 2899,
     usdPaaSCompareInr: 9600,
     pidsLimit: 1024,
-    isolation: "Dedicated KVM Micro-VM",
+    isolation: "Dedicated Compute Runtime",
     sla: "99.5% Uptime SLA",
   },
   {
@@ -107,7 +107,7 @@ export const AI_COMPUTE_PLANS: readonly AiComputePlan[] = [
     monthlyInr: 5499,
     usdPaaSCompareInr: 18500,
     pidsLimit: 2048,
-    isolation: "Dedicated KVM Micro-VM",
+    isolation: "Dedicated Compute Runtime",
     sla: "99.5% Uptime SLA",
   },
 ] as const;
@@ -119,7 +119,7 @@ export const AI_TEMPLATES: readonly AiTemplateSpec[] = [
     name: "Langflow (MIT)",
     tagline: "Visual AI agent & RAG pipeline builder",
     description:
-      "Drag-and-drop multi-agent orchestration canvas with native SparrowX AI Carbon and pgvector connectors, automatic execution pruning, and HTTPS webhooks.",
+      "Drag-and-drop multi-agent orchestration canvas with vector store connectors, automatic execution pruning, and HTTPS webhooks behind SparrowX WAF.",
     category: "visual-builder",
     runtime: "docker",
     image: "langflowai/langflow:latest",
@@ -131,27 +131,27 @@ export const AI_TEMPLATES: readonly AiTemplateSpec[] = [
     websocketReady: true,
     defaultEnvKeys: ["SPARROWX_AI_KEY", "LANGFLOW_DATABASE_URL"],
     badge: "MIT Open Source",
-    highlights: ["Auto-linked pgvector", "WebSocket streaming", "Log pruning enabled"],
+    highlights: ["Official Docker image", "WebSocket streaming", "Auto-SSL & WAF"],
   },
   {
     id: "tpl-mcp-runtime",
-    slug: "mcp-server-runtime",
-    name: "MCP Server Runtime",
-    tagline: "Node.js / Python Model Context Protocol server",
+    slug: "flowise-ai-studio",
+    name: "Flowise AI & MCP Studio",
+    tagline: "Visual LLM agent, tool & MCP flow server",
     description:
-      "Production Streamable HTTP & SSE runtime for Claude, Cursor, and Antigravity MCP tool servers with bearer auth, zero-downtime reloads, and Mumbai edge TLS.",
+      "Production Flowise container for building LangChain, MCP tool servers, and streaming chatflows with API key auth and zero cold starts.",
     category: "mcp-server",
     runtime: "node",
-    image: "ghcr.io/sparrowxtech/mcp-runtime:node22-py312",
-    defaultPort: 8080,
+    image: "flowiseai/flowise:latest",
+    defaultPort: 3000,
     minRamGb: 4,
     minVcpu: 2,
     startingInr: 799,
     supportsPgVector: true,
     websocketReady: true,
-    defaultEnvKeys: ["MCP_AUTH_TOKEN", "SPARROWX_AI_KEY", "MCP_TRANSPORT"],
-    badge: "SSE + Streamable HTTP",
-    highlights: ["<40ms Mumbai RTT", "OAuth / Bearer middleware", "Zero cold starts"],
+    defaultEnvKeys: ["APIKEY_PATH", "FLOWISE_USERNAME", "FLOWISE_PASSWORD"],
+    badge: "Official Image",
+    highlights: ["Visual tool flows", "SSE / WebSocket ready", "Zero cold starts"],
   },
   {
     id: "tpl-custom-agent",
@@ -161,8 +161,8 @@ export const AI_TEMPLATES: readonly AiTemplateSpec[] = [
     description:
       "Connect any GitHub repo with auto-detected Dockerfile, Python pyproject, or Node.js package.json. Built for 24/7 stateful agents without serverless timeouts.",
     category: "custom-agent",
-    runtime: "python",
-    image: "ghcr.io/sparrowxtech/agent-runner:3.12",
+    runtime: "node",
+    image: "node:22-alpine",
     defaultPort: 8000,
     minRamGb: 4,
     minVcpu: 2,
@@ -171,38 +171,38 @@ export const AI_TEMPLATES: readonly AiTemplateSpec[] = [
     websocketReady: true,
     defaultEnvKeys: ["SPARROWX_AI_KEY", "WHATSAPP_TOKEN", "DISCORD_BOT_TOKEN"],
     badge: "Git Auto-Detect",
-    highlights: ["No 60s serverless cutoff", "Outbound SMTP blocked", "Persistent SSD volume"],
+    highlights: ["No 60s serverless cutoff", "Outbound SMTP blocked", "Smart Dockerfile builder"],
   },
   {
     id: "tpl-private-rag",
-    slug: "private-rag-stack",
-    name: "Private RAG Stack",
-    tagline: "Document ingestion + auto-linked db.sparrowx.net pgvector",
+    slug: "open-webui-private-ai",
+    name: "Open WebUI Private AI",
+    tagline: "Self-hosted ChatGPT & RAG workspace with vector search",
     description:
-      "Hybrid dense + BM25 retrieval API with PDF/DOCX chunking workers and an isolated PostgreSQL 16 + pgvector database provisioned on db.sparrowx.net.",
+      "Private team AI chat, document RAG ingestion, and multi-model gateway running in an isolated single-tenant container with encrypted env secrets.",
     category: "rag-stack",
-    runtime: "multi-container",
-    image: "ghcr.io/sparrowxtech/private-rag:1.4",
-    defaultPort: 8090,
+    runtime: "docker",
+    image: "ghcr.io/open-webui/open-webui:main",
+    defaultPort: 8080,
     minRamGb: 8,
     minVcpu: 4,
     startingInr: 1499,
     supportsPgVector: true,
     websocketReady: true,
-    defaultEnvKeys: ["SPARROWX_AI_KEY", "DATABASE_URL", "EMBEDDING_MODEL"],
-    badge: "1-Click pgvector",
-    highlights: ["DPDP India data residency", "Hybrid vector search", "AES-256-GCM vault"],
+    defaultEnvKeys: ["OPENAI_API_BASE_URL", "OPENAI_API_KEY", "WEBUI_SECRET_KEY"],
+    badge: "Official Image",
+    highlights: ["DPDP India data residency", "Built-in document RAG", "AES-256-GCM vault"],
   },
   {
     id: "tpl-workflow-vps",
-    slug: "self-hosted-workflow-vps",
-    name: "Self-Hosted Workflow VPS",
-    tagline: "Isolated single-tenant automation container",
+    slug: "n8n-workflow-engine",
+    name: "n8n AI Workflow Engine",
+    tagline: "Isolated single-tenant AI workflow & webhook automation",
     description:
-      "Customer-owned single-tenant workflow container with queue mode, automatic execution log pruning (EXECUTIONS_DATA_PRUNE=true), and sec.sparrowx.net webhook WAF.",
+      "Customer-owned n8n workflow container with automatic execution log pruning (EXECUTIONS_DATA_PRUNE=true), HTTPS webhook TLS, and SparrowX L7 WAF.",
     category: "workflow-vps",
     runtime: "docker",
-    image: "ghcr.io/sparrowxtech/workflow-runner:latest",
+    image: "docker.n8n.io/n8nio/n8n:latest",
     defaultPort: 5678,
     minRamGb: 4,
     minVcpu: 2,
@@ -215,8 +215,8 @@ export const AI_TEMPLATES: readonly AiTemplateSpec[] = [
       "EXECUTIONS_DATA_MAX_AGE",
       "GENERIC_TIMEZONE",
     ],
-    badge: "Single-Tenant VPS",
-    highlights: ["Auto execution pruning", "sec.sparrowx.net WAF", "Daily NVMe snapshots"],
+    badge: "Single-Tenant",
+    highlights: ["Auto execution pruning", "sec.sparrowx.net WAF", "Official n8n image"],
   },
 ] as const;
 
@@ -233,11 +233,11 @@ export const MUMBAI_LOOKING_GLASS_IP = "103.174.10.24";
 export const MUMBAI_LOOKING_GLASS_HOST = "lg-bom1.ai.sparrowx.net";
 
 export const INDIA_LATENCY_TABLE: readonly RegionalLatencyPoint[] = [
-  { city: "Mumbai", region: "Maharashtra (Gateway)", ispRoute: "OVH BOM1 / Direct IX", avgMs: 12, jitterMs: 1.4, status: "optimal" },
-  { city: "Bengaluru", region: "Karnataka", ispRoute: "Airtel / Jio Fiber", avgMs: 36, jitterMs: 2.1, status: "optimal" },
-  { city: "Chennai", region: "Tamil Nadu", ispRoute: "Tata Comm / Jio", avgMs: 44, jitterMs: 2.6, status: "optimal" },
-  { city: "Delhi NCR", region: "Haryana / Delhi", ispRoute: "NIXI / Airtel Backbone", avgMs: 52, jitterMs: 3.1, status: "healthy" },
-  { city: "Kolkata", region: "West Bengal", ispRoute: "BSNL / Jio East", avgMs: 68, jitterMs: 3.8, status: "healthy" },
+  { city: "Mumbai", region: "Maharashtra (Gateway)", ispRoute: "SparrowX Edge / Direct IX", avgMs: 12, jitterMs: 1.4, status: "optimal" },
+  { city: "Bengaluru", region: "Karnataka", ispRoute: "SparrowX Edge / Direct IX", avgMs: 36, jitterMs: 2.1, status: "optimal" },
+  { city: "Chennai", region: "Tamil Nadu", ispRoute: "SparrowX Edge / Direct IX", avgMs: 44, jitterMs: 2.6, status: "optimal" },
+  { city: "Delhi NCR", region: "Haryana / Delhi", ispRoute: "SparrowX Edge / Direct IX", avgMs: 52, jitterMs: 3.1, status: "healthy" },
+  { city: "Kolkata", region: "West Bengal", ispRoute: "SparrowX Edge / Direct IX", avgMs: 68, jitterMs: 3.8, status: "healthy" },
 ] as const;
 
 export const DeployStageSchema = z.enum([
@@ -428,6 +428,8 @@ export interface AiInstanceRecord {
   logs: InstanceLogLine[];
   nginxConfig: string;
   caddyConfig: string;
+  billingSource?: "coins" | "admin";
+  containerStatus?: string;
 }
 
 export interface AiAuditLogRecord {
@@ -447,7 +449,7 @@ export interface AiInvoiceRecord {
   subtotalInr: number;
   gstInr: number;
   totalInr: number;
-  method: "UPI AutoPay" | "UPI QR" | "Razorpay";
+  method: "SparrowX Coins" | "UPI AutoPay" | "UPI QR" | "Razorpay";
   status: "PAID" | "OPEN";
   issuedAt: string;
   gstin: string;

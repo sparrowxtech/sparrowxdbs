@@ -1151,6 +1151,47 @@ if (isDirectRun) {
     console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);
   });
 
+  // Register dedicated SparrowX AI Runtime BullMQ worker (real Docker containers + Auto-SSL)
+  const startAiRuntimeWorker = async () => {
+    try {
+      const { AI_RUNTIME_QUEUE_NAME } = await import("../src/lib/server/ai-queue.server");
+      const { processAiRuntimeJob, syncAllRunningAiContainerStats } = await import(
+        "./ai-runtime-worker"
+      );
+      const aiConn = new IORedis(redisUrl, {
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+      });
+      const aiWorker = new Worker(
+        AI_RUNTIME_QUEUE_NAME,
+        async (job) => {
+          await processAiRuntimeJob(job.data);
+        },
+        {
+          connection: aiConn,
+          concurrency: 2,
+        },
+      );
+      aiWorker.on("ready", () => {
+        console.log(`[sparrowx-ai-worker] Listening on BullMQ queue "${AI_RUNTIME_QUEUE_NAME}"`);
+      });
+      aiWorker.on("failed", (job, err) => {
+        console.error(`[sparrowx-ai-worker] Job ${job?.id} failed:`, err.message);
+      });
+
+      // Sample real `docker stats` every 60 seconds for live AI containers
+      setInterval(() => {
+        void syncAllRunningAiContainerStats().catch(() => {});
+      }, 60_000).unref();
+    } catch (err) {
+      console.error(
+        "[sparrowx-ai-worker] Failed to initialize AI runtime worker:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  };
+  void startAiRuntimeWorker();
+
   // Scheduled maintenance loops (Redis NX lock prevents duplicate runs across replicas)
   const startMaintenanceLoops = async () => {
     try {

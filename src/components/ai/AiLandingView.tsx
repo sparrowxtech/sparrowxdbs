@@ -39,7 +39,7 @@ const PREVIEW_STAGES = [
     key: "queued",
     label: "Queued",
     cmd: "spx deploy --template langflow-mit --region in-bom1 --pgvector",
-    detail: "BullMQ job #88412 assigned to pve-in-01 (Xeon Gold • 256 GB ECC)",
+    detail: "BullMQ job assigned to spx-in-01 (Isolated Container Runtime)",
   },
   {
     key: "allocating",
@@ -51,7 +51,7 @@ const PREVIEW_STAGES = [
     key: "configuring_ssl",
     label: "Configuring SSL",
     cmd: "acme-issue --host support-rag.ai.sparrowx.net --http2 --websocket",
-    detail: "OVH Mumbai DDoS Edge (sec.sparrowx.net) TLS 1.3 + WebSocket Upgrade active",
+    detail: "SparrowX Cloud DDoS Edge (sec.sparrowx.net) TLS 1.3 + WebSocket Upgrade active",
   },
   {
     key: "live",
@@ -156,7 +156,7 @@ export function AiLandingView({
 
             <p className="max-w-2xl text-sm sm:text-base text-zinc-400 leading-relaxed">
               Dedicated high-RAM Indian bare-metal compute (Xeon Gold • 256 GB ECC • NVMe) fronted by
-              OVH Mumbai DDoS protection. Pay flat INR with UPI AutoPay/QR—zero USD credit-card forex
+              SparrowX Cloud DDoS protection. Pay flat INR with UPI AutoPay/QR—zero USD credit-card forex
               surprises—and auto-link <span className="font-mono text-zinc-200">db.sparrowx.net</span>{" "}
               pgvector &amp; <span className="font-mono text-zinc-200">sec.sparrowx.net</span> webhook WAF.
             </p>
@@ -192,7 +192,7 @@ export function AiLandingView({
               {[
                 { label: "Billing", value: "UPI QR / AutoPay" },
                 { label: "RAM / Rupee", value: "4 GB from ₹799" },
-                { label: "Edge Tunnel", value: "OVH BOM1 DDoS" },
+                { label: "Edge Tunnel", value: "SparrowX Shield" },
                 { label: "Uptime SLA", value: "99.5% Disclosed" },
               ].map((stat) => (
                 <div
@@ -420,7 +420,7 @@ export function AiLandingView({
             },
             {
               step: "02",
-              title: "OVH Mumbai DDoS Edge",
+              title: "SparrowX Cloud DDoS Edge",
               host: "sec.sparrowx.net",
               detail: "L4/L7 DDoS scrubbing, webhook WAF & Let's Encrypt TLS 1.3",
               icon: <Shield className="size-4 text-[#10B981]" />,
@@ -429,7 +429,7 @@ export function AiLandingView({
               step: "03",
               title: "Dedicated Indian Compute",
               host: "ai.sparrowx.net",
-              detail: "Proxmox VE Xeon Gold • 256 GB ECC • cgroup + tc port caps",
+              detail: "Isolated container runtime • cgroup CPU/RAM/PID limits",
               icon: <Cpu className="size-4 text-[#38BDF8]" />,
             },
             {
@@ -648,7 +648,7 @@ export function AiLandingView({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-mono uppercase tracking-wider text-zinc-500">
-              Live Looking Glass • OVH Mumbai (BOM1)
+              Live Looking Glass • SparrowX Cloud (IN-1)
             </div>
             <h2 className="mt-1 text-xl font-semibold text-white">
               Verify Indian fiber latency before you deploy

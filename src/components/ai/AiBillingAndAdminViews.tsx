@@ -59,7 +59,7 @@ export function AiBillingCenter({
       `IGST (18%)                           : INR ${inv.gstInr.toFixed(2)}`,
       `TOTAL PAID                           : INR ${inv.totalInr.toFixed(2)}`,
       "====================================================",
-      "Hosted in India (OVH BOM1 + Sovereign Bare-Metal)",
+      "Hosted in India on SparrowX Cloud Infrastructure",
     ].join("\n");
     const blob = new Blob([receipt], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -201,30 +201,38 @@ export function AiBillingCenter({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-[#10131C]/50">
-                  <td className="py-3 px-5 text-white">{inv.invoiceNumber}</td>
-                  <td className="py-3 px-4 text-zinc-400">{inv.period}</td>
-                  <td className="py-3 px-4 text-zinc-300">{inv.method}</td>
-                  <td className="py-3 px-4 text-white">₹{inv.totalInr.toLocaleString("en-IN")}</td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 rounded bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 text-[10px] text-[#10B981]">
-                      <CheckCircle2 className="size-3" aria-hidden="true" />
-                      {inv.status}
-                    </span>
-                  </td>
-                  <td className="py-3 px-5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => downloadGstInvoice(inv)}
-                      className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#05060A] hover:bg-[#10131C] px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
-                    >
-                      <Download className="size-3" aria-hidden="true" />
-                      <span>GST Invoice</span>
-                    </button>
+              {invoices.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-zinc-500">
+                    No AI hosting invoices yet. Invoices are generated automatically when you deploy a workload.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                invoices.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-[#10131C]/50">
+                    <td className="py-3 px-5 text-white">{inv.invoiceNumber}</td>
+                    <td className="py-3 px-4 text-zinc-400">{inv.period}</td>
+                    <td className="py-3 px-4 text-zinc-300">{inv.method}</td>
+                    <td className="py-3 px-4 text-white">₹{inv.totalInr.toLocaleString("en-IN")}</td>
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center gap-1 rounded bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 text-[10px] text-[#10B981]">
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
+                        {inv.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => downloadGstInvoice(inv)}
+                        className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#05060A] hover:bg-[#10131C] px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                      >
+                        <Download className="size-3" aria-hidden="true" />
+                        <span>GST Invoice</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -400,29 +408,35 @@ export function AiFounderAdminView({ onInstancesMutated }: AiFounderAdminViewPro
           <span>Real-Time Abuse &amp; Egress Policy Monitor</span>
         </div>
         <div className="space-y-2.5">
-          {telemetry.abuseAlerts.map((alert) => (
-            <div
-              key={alert.id}
-              className="rounded-lg border border-white/[0.08] bg-[#05060A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 text-xs font-mono">
-                  <AlertTriangle
-                    className={`size-3.5 ${
-                      alert.severity === "high" ? "text-[#EF4444]" : "text-[#F59E0B]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="font-semibold text-white">{alert.type}</span>
-                  <span className="text-zinc-500">• {alert.instanceName}</span>
-                </div>
-                <p className="text-xs text-zinc-400">{alert.detail}</p>
-              </div>
-              <span className="shrink-0 rounded border border-white/10 bg-[#090B11] px-2.5 py-1 text-[11px] font-mono text-[#10B981]">
-                {alert.actionTaken}
-              </span>
+          {telemetry.abuseAlerts.length === 0 ? (
+            <div className="rounded-lg border border-white/[0.08] bg-[#05060A] p-6 text-center text-xs font-mono text-zinc-500">
+              No active abuse alerts.
             </div>
-          ))}
+          ) : (
+            telemetry.abuseAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                className="rounded-lg border border-white/[0.08] bg-[#05060A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <AlertTriangle
+                      className={`size-3.5 ${
+                        alert.severity === "high" ? "text-[#EF4444]" : "text-[#F59E0B]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="font-semibold text-white">{alert.type}</span>
+                    <span className="text-zinc-500">• {alert.instanceName}</span>
+                  </div>
+                  <p className="text-xs text-zinc-400">{alert.detail}</p>
+                </div>
+                <span className="shrink-0 rounded border border-white/10 bg-[#090B11] px-2.5 py-1 text-[11px] font-mono text-[#10B981]">
+                  {alert.actionTaken}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

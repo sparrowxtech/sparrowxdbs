@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/ai/admin")({
           {
             ok: true,
             telemetry: getFounderAdminTelemetry(),
-            instances: listAiWorkspaceState(undefined, { isAdmin: true }).instances,
+            instances: (await listAiWorkspaceState(undefined, { isAdmin: true })).instances,
           },
           { headers: { "Cache-Control": "no-store" } },
         );
@@ -103,7 +103,7 @@ export const Route = createFileRoute("/api/ai/admin")({
         }
         const actorEmail = claims?.email || "sparrowx-admin@sparrowx.net";
         try {
-          const result = performAiInstanceAction(
+          const result = await performAiInstanceAction(
             { action: parsed.data.action, instanceId: parsed.data.instanceId },
             actorEmail,
             ip,

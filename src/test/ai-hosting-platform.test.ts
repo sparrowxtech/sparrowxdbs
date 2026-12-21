@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   CreateInstanceInputSchema,
   detectRuntimeFromRepo,
@@ -8,25 +8,51 @@ import {
   buildProvisioningEnforcementSpec,
   createAiInstance,
   decryptEnvSecret,
+  deleteAiInstance,
   encryptEnvSecret,
   generateCaddyInstanceConfig,
   generateNginxInstanceConfig,
   getFounderAdminTelemetry,
+  InsufficientCoinsError,
+  listAiWorkspaceState,
   performAiInstanceAction,
   processAiBillingWebhookEvent,
+  resetAiStoreForTests,
 } from "@/lib/server/ai-hosting.server";
+import {
+  creditUnifiedWalletCoins,
+  getUnifiedWalletForEmail,
+  resetDiskWalletForTests,
+} from "@/lib/server/sparrowx-wallet.server";
 
 describe("SparrowX AI Hosting Control Plane (ai.sparrowx.net)", () => {
+  beforeEach(() => {
+    resetAiStoreForTests();
+    resetDiskWalletForTests();
+  });
+
+  it("starts completely empty with zero fake seeded instances, invoices, or wallet balances", async () => {
+    const userState = await listAiWorkspaceState("newuser@startup.in", { isAdmin: false });
+    expect(userState.instances).toEqual([]);
+    expect(userState.invoices).toEqual([]);
+    expect(userState.auditLogs).toEqual([]);
+    expect(userState.walletBalanceInr).toBe(0);
+
+    const adminState = await listAiWorkspaceState(undefined, { isAdmin: true });
+    expect(adminState.instances).toEqual([]);
+    expect(adminState.invoices).toEqual([]);
+    expect(adminState.walletBalanceInr).toBe(0);
+  });
+
   it("encrypts and decrypts tenant env secrets with AES-256-GCM and rejects tampering", () => {
     const plain = "AIzaSy-Production-Mumbai-Secret-9921";
     const blob = encryptEnvSecret(plain);
 
     expect(blob.ciphertextHex).not.toContain("Mumbai");
-    expect(blob.ivHex).toHaveLength(24); // 12 bytes
-    expect(blob.authTagHex).toHaveLength(32); // 16 bytes
+    expect(blob.ivHex).toHaveLength(24);
+    expect(blob.authTagHex).toHaveLength(32);
     expect(decryptEnvSecret(blob)).toBe(plain);
 
-    // Tampering with auth tag must throw
     expect(() =>
       decryptEnvSecret({
         ...blob,
@@ -55,7 +81,7 @@ describe("SparrowX AI Hosting Control Plane (ai.sparrowx.net)", () => {
   it("generates Nginx & Caddy configs with WebSocket Upgrade headers and WAF controls", () => {
     const nginx = generateNginxInstanceConfig({
       hostname: "rag-bot.ai.sparrowx.net",
-      internalIp: "10.77.12.115",
+      internalIp: "spx-ai-rag-bot",
       internalPort: 7860,
       portMbps: 200,
       webhookWafEnabled: true,
@@ -68,62 +94,93 @@ describe("SparrowX AI Hosting Control Plane (ai.sparrowx.net)", () => {
 
     const caddy = generateCaddyInstanceConfig({
       hostname: "rag-bot.ai.sparrowx.net",
-      internalIp: "10.77.12.115",
+      internalIp: "spx-ai-rag-bot",
       internalPort: 7860,
       webhookWafEnabled: true,
     });
-    expect(caddy).toContain("reverse_proxy 10.77.12.115:7860");
+    expect(caddy).toContain("reverse_proxy spx-ai-rag-bot:7860");
     expect(caddy).toContain("flush_interval -1");
   });
 
-  it("provisions an isolated instance, reveals AES-encrypted env, attaches custom domain, and enforces SMTP block", () => {
+  it("enforces real SparrowX Coins billing, creates real GST invoice, persists secrets, and deletes cleanly", async () => {
+    const owner = "founder@startup.in";
     const parsed = CreateInstanceInputSchema.parse({
-      name: "kerala-mcp-agent",
-      subdomain: `kerala-mcp-${Date.now().toString(36).slice(-4)}`,
+      name: "kerala-flowise-agent",
+      subdomain: `kerala-flow-${Date.now().toString(36).slice(-4)}`,
       sourceType: "template",
       templateId: "tpl-mcp-runtime",
       planId: "growth",
       autoProvisionPgVector: true,
       webhookWafEnabled: true,
-      kycPhoneVerified: true,
+      kycPhoneVerified: false,
       envVars: [{ key: "MCP_AUTH_TOKEN", value: "spx_live_secret_4412", isSecret: true }],
     });
 
-    const created = createAiInstance(parsed, "founder@startup.in");
-    expect(created.status).toBe("live");
-    expect(created.pgVectorProvisioned).toBe(true);
-    expect(created.smtpOutboundBlocked).toBe(true);
-    expect(created.envSecrets.some((e) => e.key === "DATABASE_URL")).toBe(true);
+    // Must fail with InsufficientCoinsError when user has 0 Coins
+    await expect(createAiInstance(parsed, owner)).rejects.toBeInstanceOf(InsufficientCoinsError);
 
-    const revealed = performAiInstanceAction(
+    // Credit 2,000 Coins and deploy Growth plan (1,499 Coins)
+    await creditUnifiedWalletCoins({
+      email: owner,
+      coins: 2000,
+      type: "topup",
+      description: "Test UPI topup",
+      reference: "upi_ref_ai_test_1",
+    });
+
+    const { instance: created, walletBalanceInr } = await createAiInstance(parsed, owner);
+    expect(created.status).toBe("queued");
+    expect(created.billingSource).toBe("coins");
+    expect(created.metrics).toEqual([]);
+    expect(created.snapshots).toEqual([]);
+    expect(walletBalanceInr).toBe(501);
+
+    const walletAfter = await getUnifiedWalletForEmail(owner);
+    expect(walletAfter.coins).toBe(501);
+
+    const wsState = await listAiWorkspaceState(owner, { isAdmin: false });
+    expect(wsState.instances).toHaveLength(1);
+    expect(wsState.invoices).toHaveLength(1);
+    expect(wsState.invoices[0]?.method).toBe("SparrowX Coins");
+    expect(wsState.invoices[0]?.subtotalInr).toBe(1499);
+
+    // Reveals real AES-256-GCM secret from persistent store
+    const revealed = await performAiInstanceAction(
       {
         action: "reveal_env",
         instanceId: created.id,
         key: "MCP_AUTH_TOKEN",
       },
-      "founder@startup.in",
+      owner,
     );
     expect(revealed.revealedSecret?.value).toBe("spx_live_secret_4412");
 
-    const term = performAiInstanceAction(
-      {
-        action: "terminal_exec",
-        instanceId: created.id,
-        command: "nc smtp.gmail.com 25",
-      },
-      "founder@startup.in",
-    );
-    expect(term.terminalOutput).toContain("TCP port 25 (SMTP) is blocked");
+    // Attaches custom domain cleanly while blocking reserved sparrowx.net domains
+    await expect(
+      performAiInstanceAction(
+        { action: "add_domain", instanceId: created.id, hostname: "admin.sparrowx.net" },
+        owner,
+      ),
+    ).rejects.toThrow("Forbidden:");
 
-    const snap = performAiInstanceAction(
-      {
-        action: "snapshot",
-        instanceId: created.id,
-        label: "pre-release-v2",
-      },
-      "founder@startup.in",
+    const withDomain = await performAiInstanceAction(
+      { action: "add_domain", instanceId: created.id, hostname: "agent.startup.in" },
+      owner,
     );
-    expect(snap.instance.snapshots[0]?.label).toBe("pre-release-v2");
+    expect(withDomain.instance.domains.some((d) => d.hostname === "agent.startup.in")).toBe(true);
+
+    // Terminal action must be honest about disabled shell execution (no fake stdout)
+    const term = await performAiInstanceAction(
+      { action: "terminal_exec", instanceId: created.id, command: "uname -a" },
+      owner,
+    );
+    expect(term.terminalOutput).toContain("disabled in the web console");
+
+    // Delete cleanly
+    const deleted = await deleteAiInstance(created.id, owner);
+    expect(deleted).toBe(true);
+    const afterDelete = await listAiWorkspaceState(owner, { isAdmin: false });
+    expect(afterDelete.instances).toEqual([]);
 
     const enforcement = buildProvisioningEnforcementSpec({
       containerName: "spx-test",
@@ -136,39 +193,52 @@ describe("SparrowX AI Hosting Control Plane (ai.sparrowx.net)", () => {
     });
     expect(enforcement.dockerArgs).toContain("--security-opt=no-new-privileges:true");
     expect(enforcement.dockerArgs).toContain("EXECUTIONS_DATA_PRUNE=true");
-    expect(enforcement.tcShapeCmd).toContain("200mbit");
-    expect(enforcement.smtpBlockRule).toContain("tcp dport 25");
   });
 
-  it("handles Razorpay/UPI billing webhooks idempotently and exposes Proxmox/vnstat founder telemetry", () => {
+  it("handles billing webhooks idempotently and returns honest founder telemetry with zero fake alerts", async () => {
+    const owner = "paid@startup.in";
+    await creditUnifiedWalletCoins({
+      email: owner,
+      coins: 1000,
+      type: "topup",
+      description: "Test topup",
+      reference: "upi_ref_webhook_1",
+    });
+    const parsed = CreateInstanceInputSchema.parse({
+      name: "webhook-agent",
+      subdomain: "webhook-agent",
+      templateId: "tpl-langflow",
+      planId: "starter",
+    });
+    const { instance } = await createAiInstance(parsed, owner);
+
     const halt = processAiBillingWebhookEvent({
       eventId: "evt_halted_unique_1",
       eventType: "subscription.halted",
-      workspaceId: "ws-sparrowx-in",
+      workspaceId: instance.workspaceId,
     });
     expect(halt.applied).toBe(true);
     expect(halt.action).toBe("paused_after_grace");
 
-    // Duplicate event must be ignored idempotently
     const dup = processAiBillingWebhookEvent({
       eventId: "evt_halted_unique_1",
       eventType: "subscription.halted",
-      workspaceId: "ws-sparrowx-in",
+      workspaceId: instance.workspaceId,
     });
     expect(dup.applied).toBe(false);
 
     const reactivate = processAiBillingWebhookEvent({
       eventId: "evt_charged_unique_2",
       eventType: "subscription.charged",
-      workspaceId: "ws-sparrowx-in",
-      amountInr: 1499,
+      workspaceId: instance.workspaceId,
+      amountInr: 799,
     });
     expect(reactivate.applied).toBe(true);
     expect(reactivate.action).toBe("activated");
 
     const admin = getFounderAdminTelemetry();
-    expect(admin.proxmox.totalCores).toBe(40);
-    expect(admin.proxmox.totalRamGb).toBe(256);
-    expect(admin.ovhGateway.gatewayIp).toBe("103.174.10.24");
+    expect(admin.abuseAlerts).toEqual([]);
+    expect(admin.ovhGateway.monthlyUsedTb).toBe(0);
+    expect(admin.ipAllocations.some((row) => row.ip === instance.internalIp)).toBe(true);
   });
 });

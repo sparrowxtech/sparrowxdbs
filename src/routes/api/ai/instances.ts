@@ -59,7 +59,7 @@ export const Route = createFileRoute("/api/ai/instances")({
         const url = new URL(request.url);
         const requestedEmail = url.searchParams.get("email")?.trim().toLowerCase() || undefined;
         const effectiveOwner = auth.isAdmin ? requestedEmail : auth.email;
-        const state = listAiWorkspaceState(effectiveOwner, { isAdmin: auth.isAdmin });
+        const state = await listAiWorkspaceState(effectiveOwner, { isAdmin: auth.isAdmin });
         return Response.json(
           { ok: true, ...state },
           { headers: { "Cache-Control": "no-store" } },
@@ -70,22 +70,9 @@ export const Route = createFileRoute("/api/ai/instances")({
         const auth = await authenticateAiCaller(request);
         if (!auth.ok) return auth.response;
 
-        if (!auth.isAdmin) {
-          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
-          const ent = await hasServiceEntitlement(request, "ai");
-          if (!ent.allowed) {
-            return Response.json(
-              {
-                ok: false,
-                error:
-                  "Active SparrowX AI subscription required to deploy instances. Contact us on Discord or WhatsApp for a live demo.",
-              },
-              { status: 402, headers: { "Cache-Control": "no-store" } },
-            );
-          }
-        }
-
-        const { createAiInstance } = await import("@/lib/server/ai-hosting.server");
+        const { createAiInstance, InsufficientCoinsError } = await import(
+          "@/lib/server/ai-hosting.server"
+        );
         let raw: unknown;
         try {
           raw = await request.json();
@@ -107,26 +94,44 @@ export const Route = createFileRoute("/api/ai/instances")({
           );
         }
         try {
-          const instance = createAiInstance(parsed.data, auth.email, auth.ip);
+          const created = await createAiInstance(parsed.data, auth.email, auth.ip, {
+            isAdmin: auth.isAdmin,
+            chargeCoins: !auth.isAdmin,
+          });
+          const { instance } = created;
           const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
           emitServerTelemetry({
             category: "deploy",
             severity: "info",
             service: "SparrowX AI Hosting",
-            title: `AI Instance Deployed · ${instance.name}`,
+            title: `AI Instance Queued · ${instance.name}`,
             ip: auth.ip,
             fields: {
               Instance: instance.id,
               Plan: instance.planId,
               Template: instance.templateId,
+              Billing: instance.billingSource || "coins",
               Owner: auth.email,
             },
           });
           return Response.json(
-            { ok: true, instance },
+            { ok: true, instance, walletBalanceInr: created.walletBalanceInr },
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          if (err instanceof InsufficientCoinsError) {
+            return Response.json(
+              {
+                ok: false,
+                code: err.code,
+                requiredCoins: err.requiredCoins,
+                balanceCoins: err.balanceCoins,
+                shortfall: err.shortfall,
+                error: err.message,
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           return Response.json(
             { ok: false, error: err instanceof Error ? err.message : "Failed to deploy instance" },
             { status: 409, headers: { "Cache-Control": "no-store" } },
@@ -159,7 +164,7 @@ export const Route = createFileRoute("/api/ai/instances")({
           );
         }
         try {
-          const result = performAiInstanceAction(parsed.data, auth.email, auth.ip, {
+          const result = await performAiInstanceAction(parsed.data, auth.email, auth.ip, {
             isAdmin: auth.isAdmin,
           });
           return Response.json(
@@ -194,7 +199,7 @@ export const Route = createFileRoute("/api/ai/instances")({
           );
         }
         try {
-          const deleted = deleteAiInstance(id, auth.email, { isAdmin: auth.isAdmin });
+          const deleted = await deleteAiInstance(id, auth.email, { isAdmin: auth.isAdmin });
           if (!deleted) {
             return Response.json(
               { ok: false, error: "Instance not found" },

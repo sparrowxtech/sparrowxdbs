@@ -223,7 +223,9 @@ services:
       SPARROWX_DEPLOY_ENCRYPTION_KEY: ${SPARROWX_DEPLOY_ENCRYPTION_KEY:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
       SPARROWX_APPS_NETWORK: sparrowx_apps
       SPARROWX_NGINX_APPS_DIR: /etc/nginx/conf.d/apps
+      SPARROWX_DATA_DIR: /app/data
     volumes:
+      - sparrowx_appdata:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
       - ./ovh/deploy-apps:/etc/nginx/conf.d/apps
       - ./ovh/ssl:/etc/nginx/ssl

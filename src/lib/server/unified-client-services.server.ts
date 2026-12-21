@@ -172,7 +172,7 @@ export async function getUnifiedClientOverview(
     // 5. SparrowX AI Hosting (Real user-created AI instances only; excludes demo seed entries)
     (async () => {
       const { listAiWorkspaceState } = await import("./ai-hosting.server");
-      const state = listAiWorkspaceState(email, { isAdmin: false });
+      const state = await listAiWorkspaceState(email, { isAdmin: false });
       return state.instances.filter(
         (inst) =>
           !DEMO_AI_SEED_IDS.has(inst.id) &&

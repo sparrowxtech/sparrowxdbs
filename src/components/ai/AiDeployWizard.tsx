@@ -29,23 +29,29 @@ interface AiDeployWizardProps {
   initialTemplateId?: string;
   initialPlanId?: AiComputePlan["id"];
   userEmail: string;
+  walletBalanceCoins: number;
+  isAdmin?: boolean;
+  onRequireTopUp: (plan: AiComputePlan) => void;
   onCancel: () => void;
-  onDeployed: (instance: AiInstanceRecord) => void;
+  onDeployed: (instance: AiInstanceRecord, nextBalance?: number) => void;
 }
 
 type PipelineStage = "queued" | "allocating" | "configuring_ssl" | "live";
 
 const PIPELINE_STEPS: Array<{ key: PipelineStage; label: string; detail: string }> = [
-  { key: "queued", label: "Queued", detail: "Enqueuing idempotent BullMQ job to Mumbai control plane" },
-  { key: "allocating", label: "Allocating", detail: "Applying Proxmox/Docker cgroups, tc port cap & TCP/25 SMTP block" },
-  { key: "configuring_ssl", label: "Configuring SSL", detail: "Writing Nginx/Caddy wildcard route & Let's Encrypt TLS + WebSockets" },
-  { key: "live", label: "Live", detail: "Container healthy & serving HTTPS traffic behind sec.sparrowx.net" },
+  { key: "queued", label: "Queued", detail: "Reserving compute plan and enqueueing Docker runtime job" },
+  { key: "allocating", label: "Allocating", detail: "Pulling container image and applying CPU/RAM/PIDs limits" },
+  { key: "configuring_ssl", label: "Configuring SSL", detail: "Writing Nginx L7 WAF route and issuing TLS certificate" },
+  { key: "live", label: "Live", detail: "Container healthy and serving HTTPS traffic behind sec.sparrowx.net" },
 ];
 
 export function AiDeployWizard({
   initialTemplateId,
   initialPlanId,
   userEmail,
+  walletBalanceCoins,
+  isAdmin = false,
+  onRequireTopUp,
   onCancel,
   onDeployed,
 }: AiDeployWizardProps) {
@@ -73,6 +79,7 @@ export function AiDeployWizard({
   const [deploying, setDeploying] = useState(false);
   const [pipelineIndex, setPipelineIndex] = useState(-1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsTopUp, setNeedsTopUp] = useState(false);
 
   const subdomainId = useId();
   const subdomainHintId = useId();
@@ -117,13 +124,14 @@ export function AiDeployWizard({
 
     setDeploying(true);
     setPipelineIndex(0);
+    setNeedsTopUp(false);
 
     try {
       const cleanEnv = envRows
         .filter((r) => r.key.trim() && r.value.trim())
         .map((r) => ({ key: r.key.trim(), value: r.value.trim(), isSecret: r.isSecret }));
 
-      const reqPromise = fetch("/api/ai/instances", {
+      const res = await fetch("/api/ai/instances", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -145,22 +153,21 @@ export function AiDeployWizard({
         }),
       });
 
-      // Animate 4-stage pipeline visibly while backend creates + encrypts secrets
-      await new Promise((r) => setTimeout(r, 420));
-      setPipelineIndex(1);
-      await new Promise((r) => setTimeout(r, 480));
-      setPipelineIndex(2);
-
-      const res = await reqPromise;
-      const json = (await res.json()) as { ok?: boolean; instance?: AiInstanceRecord; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        code?: string;
+        instance?: AiInstanceRecord;
+        walletBalanceInr?: number;
+        error?: string;
+      };
       if (!res.ok || !json.ok || !json.instance) {
+        if (res.status === 402 || json.code === "INSUFFICIENT_COINS") {
+          setNeedsTopUp(true);
+        }
         throw new Error(json.error || "Provisioning failed");
       }
 
-      await new Promise((r) => setTimeout(r, 380));
-      setPipelineIndex(3);
-      await new Promise((r) => setTimeout(r, 450));
-      onDeployed(json.instance);
+      onDeployed(json.instance, json.walletBalanceInr);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Deployment error");
       setDeploying(false);
@@ -182,7 +189,7 @@ export function AiDeployWizard({
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-3 py-1 text-xs font-mono text-[#38BDF8]">
             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            Mumbai BOM1
+            SparrowX Cloud
           </span>
         </div>
 
@@ -238,7 +245,7 @@ export function AiDeployWizard({
             Deploy New AI Workload
           </h1>
           <p className="text-xs text-zinc-400 mt-0.5">
-            3-step provisioning onto isolated Indian Proxmox bare-metal with automatic SSL &amp; WebSockets.
+            3-step provisioning onto isolated containers with automatic SSL, L7 WAF &amp; live logs.
           </p>
         </div>
 
@@ -668,7 +675,7 @@ export function AiDeployWizard({
                     Indian Phone / KYC Anti-Abuse Attestation (Required for Public Edge Ports)
                   </div>
                   <div className="text-[11px] text-zinc-500">
-                    Confirms no spam/phishing/SMTP abuse on OVH Mumbai IPv4 space.
+                    Confirms no spam, phishing, or outbound SMTP abuse on SparrowX Cloud.
                   </div>
                 </div>
               </div>
@@ -683,9 +690,18 @@ export function AiDeployWizard({
             {errorMessage ? (
               <div
                 role="alert"
-                className="rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-xs text-[#EF4444]"
+                className="rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#EF4444] flex flex-wrap items-center justify-between gap-3"
               >
-                {errorMessage}
+                <span>{errorMessage}</span>
+                {needsTopUp ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequireTopUp(selectedPlan)}
+                    className="spx-silver-btn rounded-md px-3 py-1.5 text-xs font-semibold text-[#05060A] cursor-pointer"
+                  >
+                    Top Up via UPI
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
@@ -699,17 +715,29 @@ export function AiDeployWizard({
                 <span>Back</span>
               </button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="text-xs font-mono text-zinc-400">
-                  {selectedPlan.name} • ₹{selectedPlan.monthlyInr.toLocaleString("en-IN")}/mo
+                  {isAdmin
+                    ? `${selectedPlan.name} • Admin bypass`
+                    : `${selectedPlan.monthlyInr.toLocaleString("en-IN")} Coins (You have ${walletBalanceCoins.toLocaleString("en-IN")})`}
                 </span>
-                <button
-                  type="submit"
-                  className="spx-silver-btn inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold text-[#05060A] shadow-lg cursor-pointer"
-                >
-                  <Rocket className="size-3.5" aria-hidden="true" />
-                  <span>Deploy to Mumbai Edge</span>
-                </button>
+                {!isAdmin && walletBalanceCoins < selectedPlan.monthlyInr ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequireTopUp(selectedPlan)}
+                    className="spx-silver-btn inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold text-[#05060A] shadow-lg cursor-pointer"
+                  >
+                    <span>Top Up Coins via UPI</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="spx-silver-btn inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold text-[#05060A] shadow-lg cursor-pointer"
+                  >
+                    <Rocket className="size-3.5" aria-hidden="true" />
+                    <span>Deploy Now</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
