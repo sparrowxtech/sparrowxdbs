@@ -96,14 +96,17 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
   });
 
   it("defines the exact 16-plan strategic APAC VPS & VDS catalog with exact USD and INR prices", () => {
-    expect(INFRA_PLANS).toHaveLength(16);
+    expect(INFRA_PLANS).toHaveLength(19);
 
     const expected: Array<[string, "vps" | "vds", number, number, number, boolean]> = [
       // 8 Strategic VPS Plans (Fair-Share vCPU, Dedicated IPv4 optional add-on)
-      ["xeon-vps-1", "vps", 8, 699, 1, false],
-      ["xeon-vps-2", "vps", 15, 1299, 2, false],
-      ["xeon-vps-3", "vps", 28, 2399, 3, false],
-      ["xeon-vps-4", "vps", 52, 4499, 5, false],
+      ["xeon-vps-1", "vps", 4.8, 420, 2, false],
+      ["xeon-vps-2", "vps", 9.6, 839, 2, false],
+      ["xeon-vps-3", "vps", 14.4, 1259, 2, false],
+      ["xeon-vps-4", "vps", 20.4, 1679, 2, false],
+      ["xeon-vps-5", "vps", 31.2, 2639, 2, false],
+      ["xeon-vps-6", "vps", 43.2, 3600, 2, false],
+      ["xeon-vps-7", "vps", 64.8, 5399, 2, false],
       ["ryzen-vps-1", "vps", 11, 949, 1, false],
       ["ryzen-vps-2", "vps", 21, 1799, 2, false],
       ["ryzen-vps-3", "vps", 39, 3299, 3, false],
@@ -161,10 +164,10 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       DEDICATED_IPV4_ADDON_USD,
       DEDICATED_IPV4_ADDON_INR,
     );
-    expect(withIpv4Usd.unitMonthly).toBe(11.5);
-    expect(withIpv4Usd.formattedMonthly).toBe("$11.50");
-    expect(withIpv4Inr.unitMonthly).toBe(998);
-    expect(withIpv4Inr.formattedMonthly).toBe("₹998");
+    expect(withIpv4Usd.unitMonthly).toBe(8.3);
+    expect(withIpv4Usd.formattedMonthly).toBe("$8.30");
+    expect(withIpv4Inr.unitMonthly).toBe(719);
+    expect(withIpv4Inr.formattedMonthly).toBe("₹719");
   });
 
   it("renders Floating3DVisual cleanly without caption or pause overlay clutter", () => {
@@ -197,7 +200,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     ).toBeGreaterThan(0);
 
     // Both Xeon Gold & Ryzen 9 9950X VPS plans visible by default with INR primary & USD secondary pricing
-    expect(screen.getByRole("heading", { name: "Xeon VPS-1" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Xeon Gold-1" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Ryzen VPS-1" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /INR/i }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getAllByText("₹699").length).toBeGreaterThan(0);
@@ -212,7 +215,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
 
     // Switch to Compare All 16 Plans table view
     fireEvent.click(screen.getByRole("tab", { name: /Compare All 16 Plans/i }));
-    expect(screen.getByText("Xeon VPS-4")).toBeTruthy();
+    expect(screen.getByText("Xeon Gold-4")).toBeTruthy();
     expect(screen.getByText("Ryzen VDS-2")).toBeTruthy();
 
     // SparrowX Sec & NetSec logos must appear in Powered By
@@ -258,7 +261,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     const order = createUpiOrder({
       service: "infra",
       planId: "xeon-vps-2",
-      planName: "Xeon VPS-2",
+      planName: "Xeon Gold-2",
       amountInr: 1299,
       customerEmail: "ops@sparrowx.net",
       metadata: {
@@ -331,7 +334,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         orderId: "ORD-INTEL-101",
         ownerEmail: "intel@sparrowx.net",
         planId: "xeon-vps-2",
-        planName: "Xeon VPS-2",
+        planName: "Xeon Gold-2",
         category: "vps",
         hostname: "intel-node.sparrowx.net",
         region: "sg-sin",

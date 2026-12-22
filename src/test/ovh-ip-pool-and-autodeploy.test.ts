@@ -156,7 +156,7 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
         orderId: "SPXTESTAUTO1",
         ownerEmail: "customer@sparrowx.net",
         planId: "xeon-vps-2",
-        planName: "Xeon VPS-2",
+        planName: "Xeon Gold-2",
         category: "vps",
         hostname: "app-sg-01.sparrowx.net",
         region: "sg-sin",
