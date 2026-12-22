@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { SparrowxDeployDashboard } from "@/components/SparrowxDeployDashboard";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/deploy")({
@@ -24,7 +25,9 @@ function SparrowxDeployRoute() {
 
   return (
     <>
-      {isChildRoute ? <Outlet /> : <SparrowxDeployDashboard />}
+      <ServiceDemoGate service="deploy" serviceName="SparrowX Deploy PaaS">
+        {isChildRoute ? <Outlet /> : <SparrowxDeployDashboard />}
+      </ServiceDemoGate>
       <BackgroundEngineToaster />
     </>
   );

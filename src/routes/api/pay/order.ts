@@ -108,6 +108,12 @@ export const Route = createFileRoute("/api/pay/order")({
           const mod = await import("@/lib/server/sparrowx-pay.server");
           const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
+          if (!claims?.email) {
+            return Response.json(
+              { ok: false, error: "Authentication required to create a payment order." },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
+            );
+          }
 
           const method =
             body.method === "binance_usdt_trc20" ||
@@ -263,7 +269,8 @@ export const Route = createFileRoute("/api/pay/order")({
                 : billingCycle === "quarterly"
                   ? matchedShield.monthlyPrice * 3
                   : matchedShield.monthlyPrice;
-            amountInr = Math.max(429, Math.round(usdTotal * 86));
+            const inrPerUsd = Math.max(50, Number(process.env.SPARROWX_INR_PER_USDT) || 86);
+            amountInr = Math.max(429, Math.round(usdTotal * inrPerUsd));
           } else if (service === "drop") {
             const DROP_SKUS: Record<
               string,
@@ -355,8 +362,7 @@ export const Route = createFileRoute("/api/pay/order")({
             planId,
             planName,
             amountInr,
-            customerEmail:
-              claims?.email || (typeof body.customerEmail === "string" ? body.customerEmail : ""),
+            customerEmail: claims.email.trim().toLowerCase(),
             metadata: {
               ...(verifiedCategory ? { category: verifiedCategory } : {}),
               ...(typeof rawMeta.hostname === "string" ? { hostname: rawMeta.hostname.slice(0, 120) } : {}),

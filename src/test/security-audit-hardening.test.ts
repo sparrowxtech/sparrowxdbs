@@ -109,6 +109,18 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
       grantedBy: "vitest-suite",
     });
 
+    const { creditUnifiedWalletCoins, resetDiskWalletForTests } = await import(
+      "@/lib/server/sparrowx-wallet.server"
+    );
+    resetDiskWalletForTests();
+    await creditUnifiedWalletCoins({
+      email: "alice@company.in",
+      coins: 5000,
+      type: "bonus",
+      description: "Test suite wallet credit",
+      reference: "vitest:alice-ai-credit",
+    });
+
     const createRes = await postH({
       request: new Request("https://ai.sparrowx.net/api/ai/instances", {
         method: "POST",
@@ -135,6 +147,14 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     expect(createRes.status).toBe(201);
     const createdJson = (await createRes.json()) as { instance: { id: string; ownerEmail: string } };
     expect(createdJson.instance.ownerEmail).toBe("alice@company.in");
+
+    upsertEntitlementGrant({
+      email: "bob@rival.in",
+      service: "ai",
+      active: true,
+      plan: "starter",
+      grantedBy: "vitest-suite",
+    });
 
     // Bob MUST NOT be able to reveal Alice's secret env var
     const bobReveal = await patchH({
@@ -195,6 +215,23 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     const { Route: listRoute } = await import("@/routes/api/infra/servers/index");
     const { Route: actionRoute } = await import("@/routes/api/infra/servers/action");
     const { Route: consoleRoute } = await import("@/routes/api/infra/servers/console");
+
+    // Unentitled caller MUST be blocked with 402 before entering the Infra dashboard
+    const unentitledListRes = await (listRoute.options.server as any).handlers.GET({
+      request: new Request("https://infra.sparrowx.net/api/infra/servers", {
+        headers: { Cookie: attackerCookie, "x-real-ip": "198.51.100.30" },
+      }),
+    });
+    expect(unentitledListRes.status).toBe(402);
+
+    const { upsertEntitlementGrant } = await import("@/lib/server/entitlements.server");
+    upsertEntitlementGrant({
+      email: "attacker@other.in",
+      service: "infra",
+      active: true,
+      plan: "infra-starter",
+      grantedBy: "vitest-suite",
+    });
 
     const listRes = await (listRoute.options.server as any).handlers.GET({
       request: new Request("https://infra.sparrowx.net/api/infra/servers", {

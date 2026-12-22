@@ -125,6 +125,17 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
 
   it("accepts all SparrowX Drop plans with authoritative server-side pricing", async () => {
     const { Route: orderRoute } = await import("@/routes/api/pay/order");
+    const { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } = await import(
+      "@/lib/server/master-sso.server"
+    );
+    const token = await createMasterSsoToken({
+      id: "usr_dropbuyer",
+      email: "dropbuyer@sparrowx.net",
+      fullName: "Drop Buyer",
+      role: "client",
+      tenantId: "tnt_dropbuyer",
+    });
+    const cookie = `${MASTER_SSO_COOKIE_NAME}=${encodeURIComponent(token)}`;
     const postH = (orderRoute.options.server as any)?.handlers?.POST as (ctx: {
       request: Request;
     }) => Promise<Response>;
@@ -133,7 +144,7 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
       postH({
         request: new Request("https://file.sparrowx.net/api/pay/order", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-real-ip": ip },
+          headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": ip },
           body: JSON.stringify({
             service: "drop",
             method: "upi",

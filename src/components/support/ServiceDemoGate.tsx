@@ -12,12 +12,19 @@ const LazyUpiAutoPayModal = React.lazy(() =>
 const DIRECT_SUBSCRIBE_PLANS: Partial<
   Record<
     EntitledServiceKey,
-    { planId: string; planName: string; amountInr: number; payService: "ai" | "shield" | "infra" | "dpdp" | "gateway" }
+    {
+      planId: string;
+      planName: string;
+      amountInr: number;
+      payService: "ai" | "shield" | "infra" | "dpdp" | "gateway" | "db" | "deploy";
+    }
   >
 > = {
   ai: { planId: "ai-starter", planName: "SparrowX AI Hosting — Starter", amountInr: 799, payService: "ai" },
   shield: { planId: "shield-starter", planName: "SparrowX Shield WAF — Starter", amountInr: 999, payService: "shield" },
   infra: { planId: "infra-starter", planName: "SparrowX Cloud VPS — Starter", amountInr: 499, payService: "infra" },
+  db: { planId: "db-pro", planName: "SparrowX Cloud DB — Pro", amountInr: 499, payService: "db" },
+  deploy: { planId: "deploy-pro", planName: "SparrowX Deploy PaaS — Pro", amountInr: 499, payService: "deploy" },
   dpdp: { planId: "dpdp-starter", planName: "SparrowX DPDP Suite — Starter", amountInr: 1499, payService: "dpdp" },
   gateway: { planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799, payService: "gateway" },
 };

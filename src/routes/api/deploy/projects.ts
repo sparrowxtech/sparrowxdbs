@@ -57,6 +57,22 @@ export const Route = createFileRoute("/api/deploy/projects")({
             );
           }
 
+          if (auth.actor.role !== "admin") {
+            const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+            const ent = await hasServiceEntitlement(request, "deploy");
+            if (!ent.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "SUBSCRIPTION_REQUIRED",
+                  error:
+                    "Active SparrowX Deploy PaaS plan required. Select a plan and complete payment to deploy projects.",
+                },
+                { status: 402, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+          }
+
           const { runDeploySecurityGate } = await import("@/lib/server/anti-alt.server");
           const secGate = await runDeploySecurityGate({
             request,
@@ -143,6 +159,22 @@ export const Route = createFileRoute("/api/deploy/projects")({
               { ok: false, error: "Authentication required." },
               { status: 401, headers: { "Cache-Control": "no-store" } },
             );
+          }
+
+          if (auth.actor.role !== "admin") {
+            const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+            const ent = await hasServiceEntitlement(request, "deploy");
+            if (!ent.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "SUBSCRIPTION_REQUIRED",
+                  error:
+                    "Active SparrowX Deploy PaaS plan required. Select a plan and complete payment to manage projects.",
+                },
+                { status: 402, headers: { "Cache-Control": "no-store" } },
+              );
+            }
           }
 
           const body = (await request.json()) as Record<string, unknown>;

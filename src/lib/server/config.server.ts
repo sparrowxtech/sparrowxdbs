@@ -109,6 +109,9 @@ export function panelUrl(): string {
 export function sessionSecret(): string {
   const s = env("SESSION_SECRET");
   if (s && s.length >= 32) return s;
+  if (process.env.NODE_ENV === "production" && !process.env.VITEST) {
+    throw new Error("SESSION_SECRET (>= 32 chars) must be set in production.");
+  }
   if (!ephemeralSessionSecret) {
     ephemeralSessionSecret = crypto.randomBytes(32).toString("hex");
   }

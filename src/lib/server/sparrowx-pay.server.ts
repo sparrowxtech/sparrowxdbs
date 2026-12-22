@@ -674,6 +674,13 @@ export async function pollBinanceDepositForOrder(
       const amtDiff = Math.abs(Number(d.amount) - expectedAmount);
       if (amtDiff > 0.0001) return false;
       if (d.network && d.network !== expectedNet && d.network !== order.network) return false;
+      if (
+        order.depositAddress &&
+        d.address &&
+        d.address.trim().toLowerCase() !== order.depositAddress.trim().toLowerCase()
+      ) {
+        return false;
+      }
       return true;
     });
 

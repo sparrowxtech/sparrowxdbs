@@ -8,7 +8,9 @@ async function authenticateAiCaller(request: Request): Promise<
   const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
     "@/lib/server/db-auth.server"
   );
-  const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+    "@/lib/server/master-sso.server"
+  );
 
   const ip = extractClientIp(request);
   const rate = checkDbRateLimit(`ai-instances:${request.method}:${ip}`, 40, 60_000);
@@ -43,7 +45,7 @@ async function authenticateAiCaller(request: Request): Promise<
   return {
     ok: true,
     email: claims.email.trim().toLowerCase(),
-    isAdmin: claims.role === "admin",
+    isAdmin: await isActiveAdminClaims(claims),
     ip,
   };
 }

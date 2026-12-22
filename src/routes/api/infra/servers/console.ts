@@ -5,7 +5,9 @@ export const Route = createFileRoute("/api/infra/servers/console")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
             "@/lib/server/db-auth.server"
           );
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             );
           }
 
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
           const body = (await request.json()) as {
             serverId?: string;
             command?: string;

@@ -1,10 +1,16 @@
-import { env, githubOAuthCredentials, googleOAuthCredentials } from "./config.server";
+import {
+  discordOAuthCredentials,
+  env,
+  githubOAuthCredentials,
+  googleOAuthCredentials,
+} from "./config.server";
 
 export type SystemIntegrationId =
   | "postgres"
   | "postgrest"
   | "googleOAuth"
   | "githubOAuth"
+  | "discordOAuth"
   | "smtp"
   | "pterodactyl"
   | "pteroLiveUsage"
@@ -46,6 +52,7 @@ export function getSystemConfigStatus(options?: {
   const isAdmin = options?.isAdmin ?? true;
   const google = googleOAuthCredentials();
   const github = githubOAuthCredentials();
+  const discord = discordOAuthCredentials();
   const smtpHost = (env("SMTP_HOST") || "").trim().toLowerCase();
   const isInternalSelfHostedSmtp = [
     "smtp",
@@ -99,6 +106,15 @@ export function getSystemConfigStatus(options?: {
       envVars: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
       configureHint:
         "Configure GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .env to enable GitHub Sign-In and one-click repository imports.",
+    },
+    {
+      id: "discordOAuth",
+      service: "SparrowX Auth",
+      label: "Discord Sign-In & Free Hosting Link",
+      configured: Boolean(discord.clientId && discord.clientSecret),
+      envVars: ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET"],
+      configureHint:
+        "Configure DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in .env to enable Discord OAuth account linking for Free Hosting.",
     },
     {
       id: "smtp",

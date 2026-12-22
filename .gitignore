@@ -44,5 +44,7 @@ vault.key
 *.vault.key
 .env
 .env.local
+.env.production
+/data-test-pay/
 __pycache__/
 *.pyc

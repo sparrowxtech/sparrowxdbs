@@ -75,26 +75,26 @@ export const Route = createFileRoute("/api/db/provision")({
             );
           }
 
-          // Security (H-04): Paid DB plans require a verified `db` entitlement (admin & free tier allowed)
-          const normalizedPlan = (planId || "db-free").toLowerCase();
-          const isFreeTier =
-            normalizedPlan === "db-free" || normalizedPlan === "free" || normalizedPlan === "sandbox";
-          if (!auth.isAdmin && !isFreeTier) {
+          // Strict launch policy: only file/passwd/game have free access.
+          // Cloud DB requires a verified active `db` entitlement for all non-admin callers.
+          const normalizedPlan = (planId || "db-pro").toLowerCase();
+          if (!auth.isAdmin) {
             const ent = await hasServiceEntitlement(request, "db");
             if (!ent.allowed) {
               emitServerTelemetry({
                 category: "security",
                 severity: "medium",
                 service: "PostgreSQL Provisioner",
-                title: `Blocked unentitled paid DB provision attempt (${normalizedPlan})`,
+                title: `Blocked unentitled DB provision attempt (${normalizedPlan})`,
                 ip,
                 fields: { Email: auth.actorEmail, Plan: normalizedPlan },
               });
               return Response.json(
                 {
                   ok: false,
+                  code: "SUBSCRIPTION_REQUIRED",
                   error:
-                    "Active Cloud DB subscription required for paid tiers. Contact SparrowX on Discord or WhatsApp for a demo and activation.",
+                    "Active Cloud DB plan required. Select a plan and complete payment to access Cloud DB.",
                 },
                 { status: 402, headers: { "Cache-Control": "no-store" } },
               );
@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/db/provision")({
             actorIp: ip,
           });
           emitServerTelemetry({
-            category: isFreeTier ? "deploy" : "billing",
+            category: "billing",
             severity: "info",
             service: "SparrowX Cloud DB",
             title: `PostgreSQL Database Provisioned · ${database.dbName}`,
@@ -126,7 +126,7 @@ export const Route = createFileRoute("/api/db/provision")({
               Database: database.dbName,
               Email: scopedEmail,
               Tenant: scopedTenantId,
-              Plan: planId || "db-free",
+              Plan: normalizedPlan,
             },
           });
           return Response.json({ ok: true, database });

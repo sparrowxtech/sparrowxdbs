@@ -1401,7 +1401,6 @@ export default {
           "- https://netsec.sparrowx.net/ — NetSec Linux Firewall & WireGuard Guard",
           "- https://sparrowx.net/game — Low-Latency APAC Game Hosting (321+ Eggs & Master Auto-Fix)",
           "- https://ai.sparrowx.net/ — Dedicated AI Agent & MCP Server Hosting",
-          "- https://agents.sparrowx.net/ — Autonomous Multi-Agent Orchestration",
           "- https://api.sparrowx.net/ — Sovereign PostgREST API Gateway",
           "- https://dpdp.sparrowx.net/ — India DPDP Compliance Toolkit",
           "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Vault",
@@ -1542,7 +1541,7 @@ export default {
       }
       // Baseline HTTP security headers across all served pages and APIs
       applyBackendSecurityHeaders(headers, request);
-      if (!headers.has("X-XSS-Protection")) headers.set("X-XSS-Protection", "1; mode=block");
+      headers.set("X-XSS-Protection", "0");
       return new Response(normalized.body, {
         status: normalized.status,
         statusText: normalized.statusText,

@@ -611,7 +611,7 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(worker).toContain("synthesizeSmartDockerfile");
     expect(worker).toContain("HOST=0.0.0.0");
     expect(worker).toContain("HOSTNAME=0.0.0.0");
-    expect(worker).toContain("const candidatePorts = Array.from(new Set([port, 80, 4173, 5173, 8080, 8000]))");
+    expect(worker).toContain("const baseCandidatePorts = [port, 3000, 80, 4173, 5173, 8080, 8000, 4000, 5000];");
     expect(worker).toContain('["logs", "--tail", "30", containerName]');
 
     const smartDetect = fs.readFileSync(
@@ -653,8 +653,9 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
       expect(vitePlan.needsServeGlobal).toBe(true);
       expect(vitePlan.buildCommand).toBe("bun run build");
       const viteDf = synthesizeSmartDockerfile(vitePlan);
-      expect(viteDf).toContain("FROM oven/bun:1-alpine");
-      expect(viteDf).toContain("bun add -g serve");
+      expect(viteDf).toContain("FROM node:22-slim");
+      expect(viteDf).toContain("COPY --from=oven/bun:1-slim /usr/local/bin/bun /usr/local/bin/bun");
+      expect(viteDf).toContain("npm install -g serve --no-audit --no-fund");
 
       // 2. Next.js SSR vs Static Export
       const nextSsrDir = mkTmp("next-ssr");

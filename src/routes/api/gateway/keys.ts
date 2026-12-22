@@ -48,6 +48,22 @@ export const Route = createFileRoute("/api/gateway/keys")({
           );
         }
 
+        if (!auth.isAdmin) {
+          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const ent = await hasServiceEntitlement(request, "gateway");
+          if (!ent.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "SUBSCRIPTION_REQUIRED",
+                error:
+                  "Active SparrowX API Gateway plan required. Select a plan and complete payment to generate API keys.",
+              },
+              { status: 402, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
+
         const body = (await request.json().catch(() => null)) as {
           dbName?: string;
           label?: string;

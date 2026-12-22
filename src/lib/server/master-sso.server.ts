@@ -68,6 +68,11 @@ function getMasterSsoSecret(): string {
     env("JWT_SECRET") ||
     env("SESSION_SECRET");
   if (configured) return configured;
+  if (process.env.NODE_ENV === "production" && !process.env.VITEST) {
+    throw new Error(
+      "Master SSO secret missing in production: set SPARROWX_MASTER_SSO_SECRET, SPARROWX_JWT_SECRET, JWT_SECRET, or SESSION_SECRET.",
+    );
+  }
   if (!ephemeralMasterSsoSecret) {
     const bytes = new Uint8Array(32);
     crypto.getRandomValues(bytes);
@@ -365,6 +370,9 @@ export function buildAllAuthClearCookieHeaders(request: Request): string[] {
   return headers;
 }
 
+let sharedMasterAuthPool: pg.Pool | null = null;
+let sharedMasterAuthPoolKey = "";
+
 async function openMasterAuthPool(): Promise<pg.Pool> {
   const host =
     env("POSTGRES_HOST") ||
@@ -374,10 +382,33 @@ async function openMasterAuthPool(): Promise<pg.Pool> {
   const user = env("POSTGRES_USER") || env("PGUSER") || "sparrowx";
   const password = env("POSTGRES_PASSWORD") || env("PGPASSWORD") || "";
   const database = env("POSTGRES_DB") || env("PGDATABASE") || "sparrowx_db";
+  const poolKey = `${host}:${port}:${user}:${database}`;
 
-  const primary = new Pool({ host, port, user, password, database, connectionTimeoutMillis: 2500, max: 3 });
+  if (sharedMasterAuthPool && sharedMasterAuthPoolKey === poolKey) {
+    try {
+      await sharedMasterAuthPool.query("SELECT 1");
+      return sharedMasterAuthPool;
+    } catch {
+      await sharedMasterAuthPool.end().catch(() => {});
+      sharedMasterAuthPool = null;
+      sharedMasterAuthPoolKey = "";
+    }
+  }
+
+  const primary = new Pool({
+    host,
+    port,
+    user,
+    password,
+    database,
+    connectionTimeoutMillis: 2500,
+    idleTimeoutMillis: 30_000,
+    max: 10,
+  });
   try {
     await primary.query("SELECT 1");
+    sharedMasterAuthPool = primary;
+    sharedMasterAuthPoolKey = poolKey;
     return primary;
   } catch (err) {
     await primary.end().catch(() => {});
@@ -389,9 +420,12 @@ async function openMasterAuthPool(): Promise<pg.Pool> {
         password,
         database,
         connectionTimeoutMillis: 2500,
-        max: 3,
+        idleTimeoutMillis: 30_000,
+        max: 10,
       });
       await fallback.query("SELECT 1");
+      sharedMasterAuthPool = fallback;
+      sharedMasterAuthPoolKey = poolKey;
       return fallback;
     }
     throw err;
@@ -660,7 +694,7 @@ export async function authenticateMasterCredentialsInDb(input: {
         pgFailureReason = "not_found";
       }
     } finally {
-      await pool.end().catch(() => {});
+      // Shared singleton pool stays open for reuse
     }
   } catch {
     // Fallback to PostgREST when direct Postgres socket is unreachable (e.g. REST-only edge worker)
@@ -927,7 +961,7 @@ export async function upsertGoogleSsoUserInDb(profile: {
         };
       }
     } finally {
-      await pool.end().catch(() => {});
+      // Shared singleton pool stays open for reuse
     }
   } catch {
     // Fallback to PostgREST / local seed store when PG isn't running locally
@@ -1026,7 +1060,7 @@ export async function listAppointedAdminEmailsInDb(): Promise<string[]> {
         }
       }
     } finally {
-      await pool.end().catch(() => {});
+      // Shared singleton pool stays open for reuse
     }
   } catch {
     // Fallback to JSON store if PG pool is unavailable locally
@@ -1089,7 +1123,7 @@ export async function isActiveAdminClaims(claims: MasterSsoClaims | null | undef
       }
       if (process.env.NODE_ENV === "production") return false;
     } finally {
-      await pool.end().catch(() => {});
+      // Shared singleton pool stays open for reuse
     }
   } catch {
     if (process.env.NODE_ENV === "production") {
@@ -1149,7 +1183,7 @@ export async function setUserAdminRoleInDb(input: {
         );
       }
     } finally {
-      await pool.end().catch(() => {});
+      // Shared singleton pool stays open for reuse
     }
   } catch {
     // Also mirror into local JSON fallback if present

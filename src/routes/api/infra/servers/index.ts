@@ -5,7 +5,9 @@ export const Route = createFileRoute("/api/infra/servers/")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
           const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
           const isAdminKey = hasValidAdminKey(request);
           const claims = await readMasterSsoFromRequest(request);
@@ -16,7 +18,22 @@ export const Route = createFileRoute("/api/infra/servers/")({
             );
           }
 
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
+          if (!isAdmin) {
+            const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+            const ent = await hasServiceEntitlement(request, "infra");
+            if (!ent.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "SUBSCRIPTION_REQUIRED",
+                  error:
+                    "Active SparrowX Cloud Infra plan required. Select a plan and complete payment to access the dashboard.",
+                },
+                { status: 402, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+          }
           const url = new URL(request.url);
           const requestedScope = url.searchParams.get("scope");
           const reconcileIpAssignments = url.searchParams.get("reconcile") === "ip";

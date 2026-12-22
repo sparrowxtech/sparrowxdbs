@@ -113,7 +113,10 @@ async function getStoredFiles() {
 }
 
 async function saveStoredFiles(files) {
-  await writeFile(STORAGE_INDEX_FILE, JSON.stringify(files, null, 2));
+  const tmp = `${STORAGE_INDEX_FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  await writeFile(tmp, JSON.stringify(files, null, 2), { encoding: "utf-8", mode: 0o600 });
+  const { rename } = await import("node:fs/promises");
+  await rename(tmp, STORAGE_INDEX_FILE);
 }
 
 // In-Memory Ephemeral Drop Store (15-min RAM Burn, Zero Disk)
@@ -178,12 +181,12 @@ const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-XSS-Protection": "0",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-site",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "Content-Security-Policy":
-    "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
+    "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://tpc.googlesyndication.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://pagead2.googlesyndication.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
 };
 
 const FIRST_PARTY_CORS_HOSTS = new Set([
@@ -526,7 +529,7 @@ const server = createServer(async (req, res) => {
     const dropUploadMatch = pathname.match(/^\/api\/drop\/payload(?:\/([a-zA-Z0-9_-]+))?$/);
     if (dropUploadMatch && req.method === "POST") {
       const clientIp = getEdgeClientIp(req);
-      const dropRate = checkEdgeRateLimit(`drop-upload:${clientIp}`, 12, 60_000);
+      const dropRate = checkEdgeRateLimit(`drop-upload:${clientIp}`, 6, 60_000);
       if (!dropRate.allowed) {
         res.writeHead(429, {
           "Content-Type": "application/json",
@@ -1057,7 +1060,7 @@ const server = createServer(async (req, res) => {
       else if (isInfraHost) redirectDest = `/infra${qs}`;
       else if (isDeployHost) redirectDest = `/deploy${qs}`;
       else if (isAiHost) redirectDest = `/ai${qs}`;
-      else if (isAgentsHost) redirectDest = `/agents${qs}`;
+      else if (isAgentsHost) redirectDest = `/ai${qs}`;
       else if (isDpdpHost) redirectDest = `/dpdp${qs}`;
       else if (isDbHost) redirectDest = `/db${qs}`;
       else if (isShieldHost) redirectDest = `/shield${qs}`;
@@ -1315,7 +1318,22 @@ const server = createServer(async (req, res) => {
 
       const resHeaders = { ...SECURITY_HEADERS };
       webResponse.headers.forEach((val, key) => {
-        if (key.toLowerCase() === "set-cookie") return;
+        const lower = key.toLowerCase();
+        if (lower === "set-cookie") return;
+        // Deduplicate canonical security headers already managed by SECURITY_HEADERS
+        if (
+          lower === "x-frame-options" ||
+          lower === "x-content-type-options" ||
+          lower === "x-xss-protection" ||
+          lower === "referrer-policy" ||
+          lower === "permissions-policy" ||
+          lower === "cross-origin-opener-policy" ||
+          lower === "cross-origin-resource-policy" ||
+          lower === "strict-transport-security" ||
+          lower === "content-security-policy"
+        ) {
+          return;
+        }
         resHeaders[key] = val;
       });
       const respContentType = String(

@@ -61,7 +61,7 @@ https://api.sparrowx.net {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
     }
-    reverse_proxy sparrowx-postgrest:3000
+    reverse_proxy sparrowx-postgrest:3001
 }
 
 # ------------------------------------------------------------------------------
@@ -73,7 +73,7 @@ http://db.sparrowx.net, http://sec.sparrowx.net, http://api.sparrowx.net, :80 {
     handle @not_acme {
         @api host api.sparrowx.net
         handle @api {
-            reverse_proxy sparrowx-postgrest:3000
+            reverse_proxy sparrowx-postgrest:3001
         }
         handle {
             reverse_proxy sparrowx-studio:3000
