@@ -52,6 +52,6 @@ npx tsc --noEmit  # type check
 
 ## Repository notes
 
-- This project is connected to Lovable. Do not rewrite published Git history.
+- SparrowX sovereign repository — do not rewrite published Git history on shared branches.
 - Treat `src/routeTree.gen.ts` and build output as generated files; edit source routes/configuration instead.
 - The checkout may contain local scratch material. This index does not enumerate `.agents/`, `.output/`, `.wrangler/`, `node_modules/`, `logs/`, or the root `data-test-pay/` folder.
