@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  ServiceDemoGate,
+  invalidateEntitlementsCache,
+  useServiceEntitlement,
+} from "@/components/support/ServiceDemoGate";
+import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
   persistAppUserToBackend,
@@ -860,6 +865,15 @@ interface SovereignDatabaseStudioProps {
   onOpenClientArea?: () => void;
 }
 
+/** Rendered by ServiceDemoGate once the plan becomes active; syncs the parent's access state. */
+function EntitlementGrantedSync({ onGranted }: { onGranted: () => unknown }) {
+  useEffect(() => {
+    void onGranted();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 export function SovereignDatabaseStudio({
   onClose,
   isStandaloneDomain = false,
@@ -878,15 +892,35 @@ export function SovereignDatabaseStudio({
   // Environment state: "production" | "staging" | "development"
   const [activeEnv, setActiveEnv] = useState<"production" | "staging" | "development">("production");
 
-  // Navigation mode: "landing" (public) or "studio" (authenticated workspace)
+  // Navigation mode: "landing" (public) or "studio" (authenticated workspace).
+  // Everyone lands on the product landing page first; signed-in users without an
+  // active Cloud DB plan are shown the plan picker when they open the console.
+  // Inside the signed-in client dashboard (non-standalone) the user explicitly opened DB, so go to the console.
   const [viewMode, setViewMode] = useState<"landing" | "studio">(() =>
-    currentUser ? "studio" : "landing",
+    !isStandaloneDomain && currentUser ? "studio" : "landing",
   );
+  const dbAccess = useServiceEntitlement("db");
+  const reloadDbAccess = dbAccess.reload;
+  const autoOpenedStudioRef = useRef(false);
+
+  // Re-check the plan whenever the signed-in identity changes.
+  useEffect(() => {
+    if (!sessionUser) return;
+    invalidateEntitlementsCache();
+    void reloadDbAccess();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionUser?.email]);
+
+  // Returning subscribers (active plan or admin) go straight into their console.
+  useEffect(() => {
+    if (autoOpenedStudioRef.current || !sessionUser || !dbAccess.allowed) return;
+    autoOpenedStudioRef.current = true;
+    setViewMode("studio");
+  }, [sessionUser, dbAccess.allowed]);
 
   useEffect(() => {
     if (currentUser) {
       setSessionUser(currentUser);
-      setViewMode("studio");
     } else {
       const verified = verifySessionToken();
       if (verified) {
@@ -898,7 +932,6 @@ export function SovereignDatabaseStudio({
           admin: verified.role === "admin" ? "yes" : "no",
           tenantId: verified.tenantId,
         });
-        setViewMode("studio");
       } else {
         let active = true;
         void fetchMasterSsoUser().then((ssoUser) => {
@@ -919,7 +952,6 @@ export function SovereignDatabaseStudio({
             tenantId: ssoUser.tenantId,
           };
           setSessionUser(hydrated);
-          setViewMode("studio");
           if (onUserAuthenticated) onUserAuthenticated(hydrated);
         });
         return () => {
@@ -3952,6 +3984,35 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
   }
 
   // Sidebar items — every single tab is backed by live PostgreSQL
+  // PLAN GATE: signed-in users need an active Cloud DB plan (or admin) to open the console.
+  if (!dbAccess.allowed) {
+    return (
+      <div className="min-h-screen bg-[#05060A] text-[#F3F4F6] flex flex-col font-sans relative overflow-hidden">
+        <AnimatedCloudBackground variant="emerald" intensity="subtle" />
+        <div className="relative z-10 px-4 pt-6 max-w-xl w-full mx-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode("landing")}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>Back to SparrowX Cloud DB</span>
+          </button>
+        </div>
+        <div className="relative z-10 flex-1">
+          <ServiceDemoGate
+            service="db"
+            serviceName="SparrowX Cloud DB"
+            embedded
+            description="Choose a SparrowX Cloud DB plan to create your PostgreSQL 16 project and unlock the full database console."
+          >
+            <EntitlementGrantedSync onGranted={reloadDbAccess} />
+          </ServiceDemoGate>
+        </div>
+      </div>
+    );
+  }
+
   const PRIMARY_NAV_GROUPS: Array<{
     group: string;
     items: Array<{ id: StudioSection; label: string; icon: React.ComponentType<{ className?: string }>; badge?: string }>;

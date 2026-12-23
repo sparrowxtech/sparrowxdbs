@@ -151,6 +151,18 @@ describe("SparrowX Cloud DB Studio — Real PostgreSQL Wiring & Zero AI Copilot 
         );
       }
 
+      if (url.includes("/api/client/entitlements")) {
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            isAdmin: false,
+            email: "sam@sparrowx.net",
+            services: { db: { active: true, plan: "db-pro" } },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
       if (url.includes("/api/db/lifecycle")) {
         return new Response(JSON.stringify({ ok: true, snapshots: [], logs: [] }), {
           status: 200,

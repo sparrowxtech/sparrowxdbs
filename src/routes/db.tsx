@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { SovereignDatabaseStudio } from "@/components/SovereignDatabaseStudio";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/db")({
@@ -20,14 +19,12 @@ function SparrowxDbRoute() {
 
   return (
     <>
-      <ServiceDemoGate service="db" serviceName="SparrowX Cloud DB">
-        <SovereignDatabaseStudio
-          isStandaloneDomain={true}
-          onOpenClientArea={() => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-      </ServiceDemoGate>
+      <SovereignDatabaseStudio
+        isStandaloneDomain={true}
+        onOpenClientArea={() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
       <BackgroundEngineToaster />
     </>
   );
