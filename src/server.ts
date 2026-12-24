@@ -1534,11 +1534,11 @@ export default {
         varyParts.add("Host");
         headers.set("Vary", Array.from(varyParts).join(", "));
       }
-      if (wafResult.edgeStatus !== "BYPASS") {
-        headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
-        headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
-        headers.set("X-SparrowX-Ray", wafResult.rayId);
-      }
+      //if (wafResult.edgeStatus !== "BYPASS") {
+      //headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
+      //headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
+      //headers.set("X-SparrowX-Ray", wafResult.rayId);
+      // }
       // Baseline HTTP security headers across all served pages and APIs
       applyBackendSecurityHeaders(headers, request);
       headers.set("X-XSS-Protection", "0");
