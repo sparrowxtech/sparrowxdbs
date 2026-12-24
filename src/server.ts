@@ -30,7 +30,7 @@ import {
   buildHostSitemapXml,
   resolveCanonicalSubdomainRedirect,
 } from "./lib/seo-profiles";
-import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
+//import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
 import {
   applyBackendSecurityHeaders,
   guardApiRequestHardening,
@@ -561,7 +561,7 @@ async function persistContactInquiry(record: ContactInquiryRecord): Promise<void
         },
       }),
     )
-    .catch(() => {});
+    .catch(() => { });
 
   const postgrestInternal = process.env.POSTGREST_INTERNAL_URL || "http://127.0.0.1:3001";
   try {
@@ -654,7 +654,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
     const ssoAuth = !matchedTenant ? await authorizeDbRequest(request, tenantId ? { targetTenantId: tenantId } : {}) : null;
     const isValidKey = Boolean(
       (matchedTenant && (!tenantId || String(matchedTenant.id ?? "") === tenantId)) ||
-        ssoAuth?.authorized,
+      ssoAuth?.authorized,
     );
 
     return new Response(
@@ -809,7 +809,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ api_key: newApiKey, api_client_id: newApiClientId }),
       },
-    ).catch(() => {});
+    ).catch(() => { });
 
     return new Response(
       JSON.stringify({
@@ -902,7 +902,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
             Prefer: "resolution=merge-duplicates,return=minimal",
           },
           body: JSON.stringify(incidentRecord),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       return new Response(
@@ -1120,7 +1120,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
             },
           }),
         )
-        .catch(() => {});
+        .catch(() => { });
       return new Response(JSON.stringify({ ok: true, mode: cfg.mode, order }), {
         status: 200,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
@@ -1159,9 +1159,9 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
     const safeOrder = isOwnerOrAdmin
       ? order
       : (() => {
-          const { provisionedServer: _ps, utr: _u, ...rest } = order;
-          return { ...rest, customerEmail: "***" };
-        })();
+        const { provisionedServer: _ps, utr: _u, ...rest } = order;
+        return { ...rest, customerEmail: "***" };
+      })();
     return new Response(JSON.stringify({ ok: true, order: safeOrder }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
@@ -1235,7 +1235,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
             },
           }),
         )
-        .catch(() => {});
+        .catch(() => { });
     }
     return new Response(JSON.stringify(result), {
       status: result.status,
@@ -1261,20 +1261,20 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
       });
       const isOwnerOrAdmin = Boolean(
         auth.authorized &&
-          result.order &&
-          (auth.isAdmin ||
-            (auth.actorEmail &&
-              auth.actorEmail.toLowerCase() === result.order.customerEmail.toLowerCase())),
+        result.order &&
+        (auth.isAdmin ||
+          (auth.actorEmail &&
+            auth.actorEmail.toLowerCase() === result.order.customerEmail.toLowerCase())),
       );
       const safeResult =
         result.order && !isOwnerOrAdmin
           ? {
-              ...result,
-              order: (() => {
-                const { provisionedServer: _ps, utr: _u, ...rest } = result.order!;
-                return { ...rest, customerEmail: "***" };
-              })(),
-            }
+            ...result,
+            order: (() => {
+              const { provisionedServer: _ps, utr: _u, ...rest } = result.order!;
+              return { ...rest, customerEmail: "***" };
+            })(),
+          }
           : result;
       if (result.ok && result.order) {
         const paidOrder = result.order;
@@ -1295,7 +1295,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
               },
             }),
           )
-          .catch(() => {});
+          .catch(() => { });
       }
       return new Response(JSON.stringify(safeResult), {
         status: result.ok ? 200 : 400,
@@ -1504,10 +1504,10 @@ export default {
       }
 
       // 1b. Live SparrowX Shield Edge WAF inspection, browser verification gate & SOC telemetry
-      const wafResult = await handleLiveEdgeWaf(request);
-      if (wafResult.response) {
-        return wafResult.response;
-      }
+      // const wafResult = await handleLiveEdgeWaf(request);
+      //if (wafResult.response) {
+      //return wafResult.response;
+      // }
 
       // 2. Otherwise delegate to TanStack Start SSR handler
       const handler = await getServerEntry();
