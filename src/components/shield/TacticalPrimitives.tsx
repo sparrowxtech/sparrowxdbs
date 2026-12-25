@@ -289,53 +289,51 @@ export function LivingPerimeterRadar({
   rulesArmed = 142,
   simulationActive = false,
 }: LivingPerimeterRadarProps) {
-  const prefersReducedMotion = useReducedMotion();
-  const uid = useId().replace(/:/g, "");
   const [selectedBlipId, setSelectedBlipId] = useState<string>("bom");
 
   const isCritical = threatState === "critical";
   const isElevated = threatState === "elevated";
   const accentHex = isCritical ? "#F43F5E" : isElevated ? "#F59E0B" : "#10B981";
-  const animateRadar = !prefersReducedMotion;
+
+  const bomLatency = latencyMs;
+  const maaLatency = Math.max(6, latencyMs - 2);
+  const sinLatency = latencyMs + 14;
+  const orgLatency = latencyMs + 6;
 
   const blips = [
     {
       id: "bom",
-      cx: 152,
-      cy: 76,
       label: "BOM-EDGE",
       region: "Mumbai Anycast",
-      latency: `${latencyMs}ms`,
+      latencyVal: bomLatency,
+      latency: `${bomLatency}ms`,
       tls: "TLS 1.3",
       alert: isCritical,
     },
     {
       id: "maa",
-      cx: 68,
-      cy: 138,
       label: "MAA-POP",
       region: "Chennai Edge",
-      latency: `${Math.max(6, latencyMs - 2)}ms`,
+      latencyVal: maaLatency,
+      latency: `${maaLatency}ms`,
       tls: "TLS 1.3",
       alert: false,
     },
     {
       id: "sin",
-      cx: 158,
-      cy: 150,
       label: "SIN-EDGE",
       region: "Singapore Core",
-      latency: `${latencyMs + 14}ms`,
+      latencyVal: sinLatency,
+      latency: `${sinLatency}ms`,
       tls: "TLS 1.3",
       alert: isElevated,
     },
     {
       id: "org",
-      cx: 88,
-      cy: 70,
       label: domainLabel ? domainLabel.slice(0, 12) : "ORIGIN",
       region: domainLabel ? "Protected Origin" : "Origin Standby",
-      latency: `${latencyMs + 6}ms`,
+      latencyVal: orgLatency,
+      latency: `${orgLatency}ms`,
       tls: "TLS 1.3",
       alert: isCritical,
     },
@@ -347,28 +345,25 @@ export function LivingPerimeterRadar({
 
   const activeBlip = visibleBlips.find((b) => b.id === selectedBlipId) ?? visibleBlips[0]!;
 
+  const pipelineStages = [
+    { label: "Anycast Edge", status: "active", dotColor: "#10B981" },
+    { label: "L3/L4 Filter", status: isCritical ? "alert" : "active", dotColor: isCritical ? "#F43F5E" : "#10B981" },
+    { label: `L7 WAF (${rulesArmed} rules)`, status: isElevated ? "elevated" : isCritical ? "alert" : "active", dotColor: accentHex },
+    { label: "Origin TLS 1.3", status: "active", dotColor: "#10B981" },
+  ];
+
   return (
-    <div className="spx-radar-grid spx-cockpit-frame relative w-full min-h-[300px] flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#060910] p-3.5 sm:p-4 overflow-clip">
-      {/* Translucent Top Telemetry HUD + Animated 4-Bar Heartbeat Equalizer */}
+    <div className="spx-cockpit-frame relative w-full min-h-[300px] flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#060910] p-3.5 sm:p-4 overflow-clip">
+      {/* Top Telemetry Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07] font-mono text-[10px]">
         <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className="inline-flex items-end gap-[2px] h-3 shrink-0"
-          >
-            {[0, 0.2, 0.4, 0.1].map((delay, i) => (
-              <span
-                key={i}
-                className="spx-eq-bar w-[2px] h-full rounded-full"
-                style={{
-                  backgroundColor: accentHex,
-                  animationDelay: `${delay}s`,
-                }}
-              />
-            ))}
-          </span>
+            className="size-2 rounded-full shrink-0"
+            style={{ backgroundColor: accentHex, boxShadow: `0 0 8px ${accentHex}88` }}
+          />
           <span className="text-[#F3F6FB] font-semibold tracking-wide truncate">
-            {simulationActive ? "SIMULATION DRILL · LIVE RADAR" : "AUTONOMOUS PERIMETER RADAR"}
+            {simulationActive ? "SIMULATION DRILL · ACTIVE CONTAINMENT" : "EDGE WAF · ANYCAST TELEMETRY"}
           </span>
         </div>
         <div className="flex items-center gap-1.5 tabular-nums shrink-0">
@@ -384,167 +379,91 @@ export function LivingPerimeterRadar({
         </div>
       </div>
 
-      {/* Main Centered Animated Radar Canvas */}
-      <div className="relative mx-auto my-1.5 flex items-center justify-center w-full max-w-[228px] h-[228px]">
-        <svg
-          viewBox="0 0 240 240"
-          role="img"
-          aria-label={`Perimeter radar status: ${threatState}, monitoring ${assetCount} assets`}
-          className="block w-full h-full select-none"
-        >
-          <defs>
-            <radialGradient id={`radar-bg-${uid}`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={accentHex} stopOpacity="0.18" />
-              <stop offset="62%" stopColor={accentHex} stopOpacity="0.05" />
-              <stop offset="100%" stopColor="#05080F" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id={`radar-beam-${uid}`} x1="50%" y1="50%" x2="100%" y2="20%">
-              <stop offset="0%" stopColor={accentHex} stopOpacity="0.52" />
-              <stop offset="100%" stopColor={accentHex} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          <circle cx="120" cy="120" r="102" fill={`url(#radar-bg-${uid})`} />
-
-          {/* Outer Degree Ring Ticks */}
-          {Array.from({ length: 24 }, (_, idx) => {
-            const angle = (idx * 15 * Math.PI) / 180;
-            const rOuter = 104;
-            const rInner = idx % 3 === 0 ? 96 : 100;
-            const x1 = 120 + Math.cos(angle) * rInner;
-            const y1 = 120 + Math.sin(angle) * rInner;
-            const x2 = 120 + Math.cos(angle) * rOuter;
-            const y2 = 120 + Math.sin(angle) * rOuter;
-            return (
-              <line
-                key={idx}
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={idx % 6 === 0 ? "rgba(226,232,240,0.34)" : "rgba(226,232,240,0.12)"}
-                strokeWidth={idx % 6 === 0 ? "1.2" : "0.8"}
-              />
-            );
-          })}
-
-          {/* Degree Labels */}
-          <text x="120" y="11" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">000°</text>
-          <text x="228" y="123" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">090°</text>
-          <text x="120" y="235" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">180°</text>
-          <text x="12" y="123" textAnchor="middle" fill="rgba(154,165,184,0.68)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">270°</text>
-
-          {/* Concentric Distance Rings */}
-          {[100, 74, 48, 24].map((r) => (
-            <circle
-              key={r}
-              cx="120"
-              cy="120"
-              r={r}
-              fill="none"
-              stroke={r === 100 ? "rgba(226,232,240,0.16)" : "rgba(226,232,240,0.09)"}
-              strokeWidth="1"
-              strokeDasharray={r === 74 ? "2 4" : undefined}
-            />
-          ))}
-
-          {/* Tactical Crosshairs */}
-          <line x1="18" y1="120" x2="222" y2="120" stroke="rgba(226,232,240,0.08)" strokeWidth="1" />
-          <line x1="120" y1="18" x2="120" y2="222" stroke="rgba(226,232,240,0.08)" strokeWidth="1" />
-
-          {/* Rotating 60fps Sweep Beam */}
-          <motion.g
-            style={{ transformOrigin: "120px 120px" }}
-            animate={animateRadar ? { rotate: 360 } : { rotate: 35 }}
-            transition={
-              animateRadar
-                ? { repeat: Infinity, duration: isCritical ? 2.6 : 5.5, ease: "linear" }
-                : { duration: 0.2 }
-            }
-          >
-            <path
-              d="M120,120 L120,20 A100,100 0 0,1 198,58 Z"
-              fill={`url(#radar-beam-${uid})`}
-            />
-            <line
-              x1="120"
-              y1="120"
-              x2="120"
-              y2="20"
-              stroke={accentHex}
-              strokeWidth="1.5"
-              strokeOpacity="0.95"
-            />
-          </motion.g>
-
-          {/* Interactive Edge PoP & Active Domain Ping Blips */}
-          {visibleBlips.map((b, idx) => {
-            const blipColor = b.alert ? "#F43F5E" : "#10B981";
-            const isSelected = activeBlip.id === b.id;
-            return (
-              <g
-                key={b.id}
-                transform="translate(10, 10)"
-                role="button"
-                tabIndex={0}
-                aria-label={`Inspect ${b.label} node (${b.region})`}
-                onClick={() => setSelectedBlipId(b.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedBlipId(b.id);
-                  }
-                }}
-                className="cursor-pointer focus:outline-none"
-              >
-                {animateRadar && (
-                  <motion.circle
-                    cx={b.cx}
-                    cy={b.cy}
-                    r={4}
-                    fill="none"
-                    stroke={blipColor}
-                    strokeWidth="1"
-                    initial={{ r: 3, opacity: 0.85 }}
-                    animate={{ r: 14, opacity: 0 }}
-                    transition={{
-                      repeat: Infinity,
-                      duration: b.alert ? 1.4 : 2.8,
-                      delay: idx * 0.55,
-                      ease: "easeOut",
-                    }}
-                  />
-                )}
-                {isSelected ? (
-                  <circle
-                    cx={b.cx}
-                    cy={b.cy}
-                    r="8.5"
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeWidth="1.25"
-                    strokeDasharray="2.5 2"
-                  />
-                ) : null}
-                <circle cx={b.cx} cy={b.cy} r={isSelected ? "4.2" : "3.2"} fill={isSelected ? "#38BDF8" : blipColor} />
-                <text
-                  x={b.cx + 8}
-                  y={b.cy + 2.5}
-                  fill={isSelected ? "#BAE6FD" : "rgba(243,246,251,0.82)"}
-                  fontSize="7.5"
-                  fontWeight="600"
-                  fontFamily="JetBrains Mono, monospace"
-                >
+      {/* Interactive Edge PoP Node Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-3">
+        {visibleBlips.map((b) => {
+          const isSelected = activeBlip.id === b.id;
+          const badgeColor = b.alert ? "#F43F5E" : "#10B981";
+          const latencyPct = Math.max(12, Math.min(100, Math.round((b.latencyVal / 48) * 100)));
+          return (
+            <button
+              key={b.id}
+              type="button"
+              aria-label={`Inspect ${b.label} (${b.region})`}
+              aria-pressed={isSelected}
+              onClick={() => setSelectedBlipId(b.id)}
+              className={cn(
+                "text-left rounded-lg border px-3 py-2.5 transition-colors cursor-pointer font-mono",
+                isSelected
+                  ? "border-[#38BDF8]/50 bg-[#0B1220]"
+                  : "border-white/[0.08] bg-[#090D15]/85 hover:border-white/[0.18] hover:bg-[#0B101A]",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[#F3F6FB] truncate">
                   {b.label}
-                </text>
-              </g>
-            );
-          })}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-wider border shrink-0",
+                    b.alert
+                      ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
+                      : "border-[#10B981]/30 bg-[#10B981]/10 text-[#6EE7B7]",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: badgeColor }}
+                  />
+                  {b.alert ? "ALERT" : "ONLINE"}
+                </span>
+              </div>
 
-          {/* Radar Core Anchor */}
-          <circle cx="120" cy="120" r="4.2" fill={accentHex} />
-          <circle cx="120" cy="120" r="9" fill="none" stroke={accentHex} strokeOpacity="0.48" />
-        </svg>
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-[10px] text-[#9AA5B8] truncate">{b.region}</span>
+                <span className="text-xs font-semibold text-[#F3F6FB] tabular-nums shrink-0">
+                  {b.latency}
+                </span>
+              </div>
+
+              <div className="mt-2 h-1 w-full rounded-full bg-white/[0.07] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${latencyPct}%`,
+                    backgroundColor: b.alert ? "#F43F5E" : isSelected ? "#38BDF8" : "#10B981",
+                  }}
+                />
+              </div>
+
+              <div className="mt-1.5 text-[9.5px] text-[#6E7B91] tracking-wide">
+                {b.tls} · HTTP/3 · L7 WAF
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Compact Inspection Pipeline Strip */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-white/[0.07] bg-[#090D15] px-2.5 py-1.5 font-mono text-[10px]">
+        {pipelineStages.map((stage, idx) => (
+          <React.Fragment key={stage.label}>
+            <span className="inline-flex items-center gap-1.5 text-[#CBD5E1] whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: stage.dotColor }}
+              />
+              {stage.label}
+            </span>
+            {idx < pipelineStages.length - 1 ? (
+              <span aria-hidden="true" className="text-[#475569] hidden sm:inline">
+                →
+              </span>
+            ) : null}
+          </React.Fragment>
+        ))}
       </div>
 
       {/* Selected Node Interactive Telemetry Bar */}
@@ -620,26 +539,17 @@ export function SparrowxSenseCore({
   const isElevated = state === "elevated";
   const color = isCritical ? "#F43F5E" : isElevated ? "#F59E0B" : "#10B981";
   const clampedConfidence = Math.max(0, Math.min(100, confidencePct));
-  const gaugeRadius = 40;
-  const gaugeCirc = 2 * Math.PI * gaugeRadius;
-  const gaugeOffset = gaugeCirc - (clampedConfidence / 100) * gaugeCirc;
+  const postureBadge = isCritical ? "MITIGATING" : isElevated ? "ELEVATED" : "NOMINAL";
 
   return (
-    <div className="relative overflow-clip rounded-xl border border-white/[0.08] bg-[#060910] p-3.5 space-y-2.5">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-        style={{
-          background: `radial-gradient(circle at 50% 42%, ${color}20 0%, transparent 64%)`,
-        }}
-      />
-
-      <div className="relative flex items-center justify-between text-[11px] font-mono">
+    <div className="relative overflow-clip rounded-xl border border-white/[0.08] bg-[#060910] p-3.5 space-y-3">
+      {/* Header */}
+      <div className="flex items-center justify-between text-[11px] font-mono">
         <span className="inline-flex items-center gap-1.5 text-[#F3F6FB] font-semibold">
           <span
             aria-hidden="true"
             className="size-1.5 rounded-full"
-            style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}` }}
+            style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}88` }}
           />
           <span>SparrowX Sense</span>
         </span>
@@ -648,91 +558,63 @@ export function SparrowxSenseCore({
         </span>
       </div>
 
-      {/* Multi-layered Breathing Plasma Core + Circular AI Readiness Gauge */}
-      <div className="relative mx-auto flex size-24 items-center justify-center">
-        <svg viewBox="0 0 96 96" className="absolute inset-0 block w-full h-full -rotate-90" aria-hidden="true">
-          <circle
-            cx="48"
-            cy="48"
-            r={gaugeRadius}
-            fill="none"
-            stroke="rgba(226,232,240,0.09)"
-            strokeWidth="2.5"
-          />
-          <motion.circle
-            cx="48"
-            cy="48"
-            r={gaugeRadius}
-            fill="none"
-            stroke={color}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeDasharray={gaugeCirc}
-            animate={{ strokeDashoffset: gaugeOffset }}
-            transition={{ duration: 0.65, ease: "easeOut" }}
-          />
-        </svg>
+      {/* Posture & Confidence Row */}
+      <div className="flex items-end justify-between gap-2">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-semibold leading-none tracking-tight" style={{ color }}>
+              {statusLabel}
+            </span>
+            <span
+              className={cn(
+                "rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider",
+                isCritical
+                  ? "border-[#F43F5E]/35 bg-[#F43F5E]/10 text-[#FDA4AF]"
+                  : isElevated
+                    ? "border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#FCD34D]"
+                    : "border-[#10B981]/30 bg-[#10B981]/10 text-[#6EE7B7]",
+              )}
+            >
+              {postureBadge}
+            </span>
+          </div>
+          <span className="block font-mono text-[10px] text-[#6E7B91]">Threat posture</span>
+        </div>
 
-        {/* Outer Orbital Plasma Ring */}
-        <motion.div
-          aria-hidden="true"
-          className="absolute size-[70px] rounded-full border"
-          style={{ borderColor: `${color}55` }}
-          animate={
-            prefersReducedMotion
-              ? { scale: 1, opacity: 0.5 }
-              : {
-                  scale: isCritical ? [1, 1.1, 1] : [1, 1.05, 1],
-                  opacity: isCritical ? [0.5, 0.95, 0.5] : [0.35, 0.65, 0.35],
-                }
-          }
-          transition={{
-            repeat: prefersReducedMotion ? 0 : Infinity,
-            duration: isCritical ? 1.3 : 3.2,
-            ease: "easeInOut",
-          }}
-        />
-
-        {/* Specular Obsidian Core Sphere */}
-        <motion.div
-          aria-hidden="true"
-          className="relative size-12 rounded-full border border-white/[0.16] shadow-[inset_-7px_-9px_16px_rgba(0,0,0,0.92),inset_5px_5px_12px_rgba(244,246,250,0.18)]"
-          style={{
-            background: `radial-gradient(circle at 32% 28%, #64748B 0%, #111622 48%, #05070B 82%, ${color} 100%)`,
-          }}
-          animate={
-            prefersReducedMotion
-              ? { scale: 1 }
-              : { scale: isCritical ? [0.97, 1.04, 0.97] : [0.99, 1.02, 0.99] }
-          }
-          transition={{
-            repeat: prefersReducedMotion ? 0 : Infinity,
-            duration: isCritical ? 1.1 : 3.6,
-            ease: "easeInOut",
-          }}
-        >
-          <div
-            className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-[70px] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[100%] border"
-            style={{
-              borderColor: `${color}CC`,
-              boxShadow: `0 0 12px ${color}80`,
-            }}
-          />
-        </motion.div>
+        <div className="text-right shrink-0 tabular-nums">
+          <span className="block font-mono text-lg font-semibold leading-none text-[#F3F6FB]">
+            {clampedConfidence}%
+          </span>
+          <span className="mt-1 block font-mono text-[10px] text-[#6E7B91]">AI readiness</span>
+        </div>
       </div>
 
-      <div className="relative grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.07] text-[11px] font-mono tabular-nums">
-        <div>
-          <span className="text-[10px] text-[#6E7B91] block">Threat posture</span>
-          <span className="font-semibold" style={{ color }}>
-            {statusLabel}
+      {/* Precision Readiness Bar */}
+      <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
+        <motion.div
+          className="h-full rounded-full"
+          style={{ backgroundColor: color }}
+          initial={false}
+          animate={{ width: `${clampedConfidence}%` }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: "easeOut" }}
+        />
+      </div>
+
+      {/* Engine Signal Rows */}
+      <div className="space-y-1.5 border-t border-white/[0.07] pt-2.5 font-mono text-[10.5px] tabular-nums">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#9AA5B8]">OWASP CRS &amp; L7 Rules</span>
+          <span className="text-[#10B981] font-medium">Armed</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#9AA5B8]">Anomaly Scoring</span>
+          <span className="font-medium" style={{ color }}>
+            {isCritical ? "Mitigating" : isElevated ? "Elevated" : "Active"}
           </span>
         </div>
-        <div className="text-right">
-          <span className="text-[10px] text-[#6E7B91] block">AI readiness</span>
-          <span className="text-[#F3F6FB] font-semibold">
-            {clampedConfidence}% · {activeCount} active
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#9AA5B8]">Threat Posture</span>
+          <span className="text-[#F3F6FB] font-medium">{activeCount} active</span>
         </div>
       </div>
     </div>
