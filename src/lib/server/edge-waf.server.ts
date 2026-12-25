@@ -135,7 +135,7 @@ const WAF_SIGNATURES: ReadonlyArray<{
 // Verified search, AI search, social preview, and SEO/performance audit crawlers —
 // never allow raw attack/CLI HTTP clients (curl, wget, sqlmap, nikto, etc.)
 const GOOD_BOT_UA_RE =
-  /(?:googlebot|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|slurp|qwantify|seznambot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|perplexitybot|perplexity-user|google-extended|amazonbot|meta-externalagent|ccbot|cohere-ai|youbot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|instagram|lighthouse|chrome-lighthouse|pagespeed|gtmetrix|ahrefsbot|semrushbot|screaming\s*frog|seokicks|siteaudit|seobility|uptimerobot|pingdom|statuscake|w3c_validator)/i;
+  /(?:googlebot|mediapartners-google|adsbot-google|google-display-ads-bot|google-adwords-instant|google-inspectiontool|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|slurp|qwantify|seznambot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|perplexitybot|perplexity-user|google-extended|amazonbot|meta-externalagent|ccbot|cohere-ai|youbot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|whatsapp|telegrambot|linkedinbot|instagram|lighthouse|chrome-lighthouse|pagespeed|gtmetrix|ahrefsbot|semrushbot|screaming\s*frog|seokicks|siteaudit|seobility|uptimerobot|pingdom|statuscake|w3c_validator)/i;
 
 const EXEMPT_HOST_PREFIXES = [
   "sec.",
@@ -1373,6 +1373,7 @@ export async function handleLiveEdgeWaf(request: Request): Promise<EdgeWafGateRe
     pathname.startsWith("/xdp/") ||
     pathname.startsWith("/.well-known/") ||
     pathname === "/health" ||
+    pathname === "/ads.txt" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
     pathname === "/llms.txt" ||

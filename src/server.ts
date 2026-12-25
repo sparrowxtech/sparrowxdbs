@@ -1361,7 +1361,17 @@ export default {
         request.headers.get("host") ||
         url.hostname;
 
-      // 0a. Host-isolated dynamic robots.txt & sitemap.xml (zero cross-subdomain SEO collision)
+      // 0a. Host-isolated dynamic robots.txt, ads.txt & sitemap.xml (zero cross-subdomain SEO collision)
+      if (url.pathname === "/ads.txt" && (request.method === "GET" || request.method === "HEAD")) {
+        return new Response("google.com, pub-5926090831336748, DIRECT, f08c47fec0942fa0\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=3600",
+          },
+        });
+      }
+
       if (url.pathname === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
         return new Response(buildHostRobotsTxt(reqHost), {
           status: 200,

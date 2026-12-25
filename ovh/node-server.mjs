@@ -443,6 +443,18 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // Serve /ads.txt directly as plain text before redirects, WAF, or SSR
+    if (pathname === "/ads.txt" && (req.method === "GET" || req.method === "HEAD")) {
+      const adsTxt = "google.com, pub-5926090831336748, DIRECT, f08c47fec0942fa0\n";
+      res.writeHead(200, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=3600",
+        ...SECURITY_HEADERS,
+      });
+      res.end(req.method === "HEAD" ? undefined : adsTxt);
+      return;
+    }
+
     // Block hidden dotfile probes (/.env, /api/.git, etc.) except .well-known
     if (/(?:^|\/)\.(?!well-known(?:\/|$))/i.test(pathname)) {
       res.writeHead(403, { "Content-Type": "application/json", ...SECURITY_HEADERS });

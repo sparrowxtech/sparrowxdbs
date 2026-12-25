@@ -49,6 +49,9 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
   it("welcomes Search and AI Search crawlers in robots.txt and bypasses WAF interstitial for them", async () => {
     const robots = buildHostRobotsTxt("sparrowx.net");
     expect(robots).toContain("User-agent: GPTBot");
+    expect(robots).toContain("User-agent: Mediapartners-Google");
+    expect(robots).toContain("User-agent: AdsBot-Google");
+    expect(robots).toContain("Allow: /ads.txt");
     expect(robots).toContain("User-agent: ClaudeBot");
     expect(robots).toContain("User-agent: PerplexityBot");
     expect(robots).toContain("User-agent: OAI-SearchBot");
@@ -64,6 +67,8 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
       "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
       "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+      "Mediapartners-Google",
+      "AdsBot-Google (+http://www.google.com/adsbot.html)",
       "Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36 Chrome-Lighthouse",
     ]) {
       const gate = await handleLiveEdgeWaf(
@@ -77,7 +82,7 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     }
 
     // Metadata files always bypass WAF
-    for (const p of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known/security.txt"]) {
+    for (const p of ["/ads.txt", "/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known/security.txt"]) {
       const gate = await handleLiveEdgeWaf(
         new Request(`https://sparrowx.net${p}`, {
           method: "GET",
