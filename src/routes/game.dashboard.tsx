@@ -15,6 +15,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
@@ -165,6 +167,7 @@ function GameDashboard() {
   const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
   const [serverSubTab, setServerSubTab] = useState<"servers" | "diagnostics">("servers");
   const [diagServerIdentifier, setDiagServerIdentifier] = useState<string | null>(null);
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   const qc = useQueryClient();
   const refresh = useRefreshAll();
   const navigate = useNavigate();
@@ -263,7 +266,10 @@ function GameDashboard() {
   ];
 
   return (
-    <div className="theme-dashboard min-h-screen bg-black text-[#F4F6FA]">
+    <div
+      className="theme-dashboard spx-dash-root min-h-screen bg-black text-[#F4F6FA]"
+      data-dash-theme={dashTheme}
+    >
       {/* Clean Jet-Black Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 py-3">
@@ -337,6 +343,8 @@ function GameDashboard() {
                 <span className="hidden sm:inline">Top Up</span>
               </button>
             </div>
+
+            <DashboardThemeToggle compact />
 
             <Button
               variant="ghost"
@@ -735,7 +743,7 @@ function GameDashboard() {
       </main>
 
       {data && <TopUpDialog open={topUp} onOpenChange={setTopUp} demo={false} razorpay={data.integrations.razorpay} />}
-      <Toaster theme="dark" position="bottom-right" />
+      <Toaster theme={dashTheme} position="bottom-right" />
     </div>
   );
 }

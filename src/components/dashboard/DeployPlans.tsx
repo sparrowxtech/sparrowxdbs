@@ -5,7 +5,6 @@ import {
   HardDrive,
   Layers,
   Rocket,
-  Sparkles,
   X,
 } from "lucide-react";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
@@ -64,12 +63,9 @@ export function DeployPlans({
     <section data-service={service} className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-              <Sparkles className="size-3" aria-hidden="true" />
-              {activeProfile.themeLabel ?? activeProfile.label} · {activeProfile.ramRangeLabel}
-            </span>
-          </div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 mb-1">
+            {activeProfile.themeLabel ?? activeProfile.label} · {activeProfile.ramRangeLabel}
+          </p>
           <h2 className="font-display text-lg font-semibold">
             {selectedEgg ? `Smart Plans for ${selectedEgg.name}` : "Deploy & Configure a New Server"}
           </h2>
@@ -95,17 +91,18 @@ export function DeployPlans({
               <Layers className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="font-semibold text-white">Selected Egg: {selectedEgg.name}</span>
-                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
+                <span className="font-mono text-[11px] text-emerald-300">
                   {activeProfile.themeLabel ?? activeProfile.label} ({activeProfile.ramRangeLabel})
                 </span>
+                <span className="text-zinc-600" aria-hidden="true">·</span>
                 {selectedEgg.installed ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                    <CheckCircle2 className="size-2.5" aria-hidden="true" /> Panel Live
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-400">
+                    <CheckCircle2 className="size-3" aria-hidden="true" /> Panel Live
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+                  <span className="font-mono text-[11px] text-amber-300">
                     Run sudo sparrowx-eggs sync on VPS
                   </span>
                 )}

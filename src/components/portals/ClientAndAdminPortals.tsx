@@ -2819,16 +2819,9 @@ function AdminMasterAiBrainConsole({
       {/* Header Bar */}
       <div className="flex flex-col justify-between gap-4 border-b border-border/80 pb-4 lg:flex-row lg:items-center">
         <div>
-          <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
-              <Sparkles className="size-3.5" />
-              Master Admin SparrowX AI Brain · Full User & Report Access
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              {tenants.length} User Dashboards · {reports.length} Reports Connected
-            </span>
-          </div>
+          <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+            Master Admin AI Brain · {tenants.length} User Dashboards · {reports.length} Reports Connected
+          </p>
           <h2 className="text-lg font-bold text-foreground sm:text-xl">
             Ask SparrowX AI Brain About Any User Dashboard, Tenant Posture, or Compliance Report
           </h2>

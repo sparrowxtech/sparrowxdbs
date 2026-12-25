@@ -24,7 +24,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sliders,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -599,15 +598,9 @@ export function ServerDeployWizard({
       <header className="shrink-0 border-b border-border bg-[#05060a] px-6 py-4 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-                <Sparkles className="size-3" aria-hidden="true" />
-                <span>Smart Server Creator · {eggTitle}</span>
-              </span>
-              <span className="rounded-full border border-border bg-[#0b0e17] px-2.5 py-0.5 font-mono text-[10px] text-sky-300">
-                {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
-              </span>
-            </div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+              Server Creator · {eggTitle} · {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
+            </p>
             <h1 id={titleId} className="font-display text-lg font-bold text-foreground truncate">
               Configure &amp; Create Your {eggTitle} Server
             </h1>

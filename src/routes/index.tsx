@@ -13,6 +13,8 @@ import {
   registerGlobalDocsNavigator,
 } from "@/lib/feedback";
 import { SparrowxMasterLanding } from "@/components/SparrowxMasterLanding";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { SERVICE_MODULES } from "@/lib/service-modules";
 
 // Lazy-load heavy SOC, Portal, and standalone product engines so sparrowx.net initial load stays lean & fast
@@ -1910,6 +1912,14 @@ function Dashboard() {
   const isFileDomainOrParam = seoKey === "drop" || clientIngressOverride.file;
   const isInfraDomain = seoKey === "infra";
   const isDeployDomain = seoKey === "deploy";
+  const isMasterDashboardActive =
+    authSession.role !== "unauthenticated" &&
+    !isStudioDomainOrParam &&
+    !isApiDomainOrParam &&
+    !isFileDomainOrParam &&
+    !isInfraDomain &&
+    !isDeployDomain;
+  const { resolvedTheme: dashTheme } = useDashboardTheme(isMasterDashboardActive);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2365,7 +2375,12 @@ function Dashboard() {
 
   return (
     <Suspense fallback={lazyEngineFallback}>
-    <SidebarProvider className="bg-background" onOpenChange={setSidebarOpen} open={sidebarOpen}>
+    <SidebarProvider
+      className="bg-background spx-dash-root"
+      data-dash-theme={dashTheme}
+      onOpenChange={setSidebarOpen}
+      open={sidebarOpen}
+    >
       <AppSidebar
         activeClientTenant={activeClientTenant}
         activeNav={activeNav}
@@ -2574,6 +2589,8 @@ function Dashboard() {
                 </div>
               )}
             </div>
+
+            <DashboardThemeToggle compact />
 
             {/* Notification Center Bell */}
             <button

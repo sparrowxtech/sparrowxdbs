@@ -439,14 +439,14 @@ export function ServerConfigModal({
       <header className="shrink-0 border-b border-border bg-[#05060a] px-6 py-4 space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-zinc-400">
+              <span className="inline-flex items-center gap-1 uppercase tracking-[0.12em] text-emerald-400">
                 <ShieldCheck className="size-3" aria-hidden="true" />
                 <span>Live Panel Sync</span>
               </span>
               {(liveConfig?.eggName || server.eggName) && (
-                <span className="rounded-full border border-border bg-secondary px-2.5 py-0.5 font-mono text-[10px] text-sky-300">
-                  {liveConfig?.nestName ? `${liveConfig.nestName} · ` : ""}
+                <span>
+                  · {liveConfig?.nestName ? `${liveConfig.nestName} / ` : ""}
                   {liveConfig?.eggName ?? server.eggName}
                 </span>
               )}
@@ -454,7 +454,7 @@ export function ServerConfigModal({
                 <button
                   type="button"
                   onClick={handleCopyAddress}
-                  className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2.5 py-0.5 font-mono text-[10px] text-foreground hover:border-sky-400/50 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] text-foreground hover:border-sky-400/50 transition-colors"
                 >
                   <span>{liveConfig?.address ?? server.address}</span>
                   {copiedAddr ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3 text-muted-foreground" />}

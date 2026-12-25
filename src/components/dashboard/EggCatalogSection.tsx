@@ -101,17 +101,9 @@ export function EggCatalogSection({
       {/* Header Row */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sheen">
-              <Package className="size-3" aria-hidden="true" />
-              <span>Egg Upgrade Packager · 3 Official Repos</span>
-            </span>
-            {data?.totalEggs ? (
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                {data.totalEggs} Packages Ready
-              </span>
-            ) : null}
-          </div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+            Egg Library · 3 Official Repos{data?.totalEggs ? ` · ${data.totalEggs} Packages Ready` : ""}
+          </p>
           <h2 className="font-display text-lg font-bold text-foreground">
             Supported Games, Applications &amp; Generic Runtimes
           </h2>
@@ -331,20 +323,20 @@ export function EggCatalogSection({
                       <h3 className="text-xs font-semibold text-foreground leading-snug">
                         {egg.name}
                       </h3>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         {isSelected && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-200">
-                            <CheckCircle2 className="size-2.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-300">
+                            <CheckCircle2 className="size-3" aria-hidden="true" />
                             <span>Selected</span>
                           </span>
                         )}
                         {egg.installed ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                            <CheckCircle2 className="size-2.5" aria-hidden="true" />
-                            <span>Panel Live</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400">
+                            <CheckCircle2 className="size-3" aria-hidden="true" />
+                            <span>Live</span>
                           </span>
                         ) : (
-                          <span className="rounded-full border border-border bg-background/70 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          <span className="rounded-md border border-border bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                             {egg.category}
                           </span>
                         )}

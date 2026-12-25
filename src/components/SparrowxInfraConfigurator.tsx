@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -346,10 +345,9 @@ export function SparrowxInfraConfigurator({
 
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <div className="mb-8 space-y-2">
-          <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            <span>SINGAPORE &amp; SYDNEY UNIFIED APAC PRICING · 0% SYDNEY SURCHARGE</span>
-          </div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+            Mumbai · Singapore · Sydney · Unified APAC Pricing · 0% Surcharge
+          </p>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
             Configure {selectedPlan.name} ({selectedPlan.cpuModel})
           </h1>
@@ -460,7 +458,7 @@ export function SparrowxInfraConfigurator({
                     Choose APAC Infrastructure Node
                   </h2>
                 </div>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                <span className="font-mono text-[11px] text-emerald-400">
                   Unified Pricing · 0% Sydney Surcharge
                 </span>
               </div>
@@ -767,7 +765,7 @@ export function SparrowxInfraConfigurator({
                     </h2>
                   </div>
                 </div>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-300">
+                <span className="font-mono text-xs text-emerald-400">
                   {WHATSAPP_SUPPORT_DISPLAY}
                 </span>
               </div>

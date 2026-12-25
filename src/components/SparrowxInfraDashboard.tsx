@@ -60,6 +60,8 @@ import { InfraLiveTerminal } from "@/components/infra/InfraLiveTerminal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 
 function sanitizeInfraBrandText(value: string): string {
   return value
@@ -147,6 +149,7 @@ export function SparrowxInfraDashboard() {
   });
   const [toastMsg, setToastMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string>("");
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
 
   // SSH / Console state
   const [sshKeyLabel, setSshKeyLabel] = useState("");
@@ -544,7 +547,10 @@ export function SparrowxInfraDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-[#05070C] text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div
+      className="spx-dash-root min-h-screen bg-[#05070C] text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black"
+      data-dash-theme={dashTheme}
+    >
       {/* Streamlined Obsidian Cloud Control Bar */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#070A10]/95 backdrop-blur-xl">
         <div className="max-w-[1440px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
@@ -618,6 +624,7 @@ export function SparrowxInfraDashboard() {
             )}
 
             <SparrowxWalletPill compact hideUid customerEmail={ssoUser?.email || ""} />
+            <DashboardThemeToggle compact />
 
             {ssoUser ? (
               <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2.5 py-1.5 text-xs">

@@ -418,13 +418,9 @@ export function SparrowxInfraEngine() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
               {/* Left Column */}
               <div className="lg:col-span-8 space-y-6 text-left max-w-3xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-black/50 backdrop-blur-md px-3 py-1 font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-200 uppercase">
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
-                  />
-                  <span>Singapore · Sydney · KVM NVMe Compute</span>
-                </div>
+                <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
+                  Mumbai · Singapore · Sydney · KVM NVMe Compute
+                </p>
 
                 <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance drop-shadow-[0_2px_24px_rgba(0,0,0,0.65)]">
                   Honest APAC Cloud Compute. Matched to Your Exact Workload.
@@ -932,7 +928,7 @@ export function SparrowxInfraEngine() {
                     </button>
                   );
                 })}
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                <span className="font-mono text-[11px] text-zinc-400">
                   Same price · 0% Sydney surcharge
                 </span>
               </div>

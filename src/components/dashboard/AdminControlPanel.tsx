@@ -315,10 +315,9 @@ export function AdminControlPanel() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-            <ShieldCheck className="size-3" aria-hidden="true" />
-            <span>Super Admin · {data.adminEmail}</span>
-          </div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+            Super Admin · {data.adminEmail}
+          </p>
           <h2 className="font-display text-xl font-bold text-foreground">
             Client Area Admin Control Plane
           </h2>

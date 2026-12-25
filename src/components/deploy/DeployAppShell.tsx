@@ -25,6 +25,8 @@ import {
   X,
 } from "lucide-react";
 import { Toaster } from "sonner";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { clearSessionToken } from "@/lib/advanced-features";
 import { clearMasterSsoSession } from "@/lib/developer-connection";
 import { buildMasterHref } from "@/lib/routing";
@@ -73,6 +75,7 @@ export function DeployAppShell({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -103,8 +106,11 @@ export function DeployAppShell({
     .join("");
 
   return (
-    <div className="min-h-screen bg-[#05060A] text-[#E2E8F0] font-sans antialiased flex flex-col">
-      <Toaster theme="dark" position="bottom-right" richColors />
+    <div
+      className="spx-dash-root min-h-screen bg-[#05060A] text-[#E2E8F0] font-sans antialiased flex flex-col"
+      data-dash-theme={dashTheme}
+    >
+      <Toaster theme={dashTheme} position="bottom-right" richColors />
 
       {/* 56px Glassmorphic Top Bar */}
       <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#05060A]/80 backdrop-blur-md">
@@ -168,9 +174,10 @@ export function DeployAppShell({
             </kbd>
           </button>
 
-          {/* Right: Wallet + Docs + User Avatar Menu */}
+          {/* Right: Wallet + Theme + Docs + User Avatar Menu */}
           <div className="flex items-center gap-2 shrink-0 relative">
             <SparrowxWalletPill compact customerEmail={user.email} />
+            <DashboardThemeToggle compact />
             <a
               href={buildMasterHref("/docs")}
               className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg spx-ghost-btn px-2.5 text-xs font-medium"

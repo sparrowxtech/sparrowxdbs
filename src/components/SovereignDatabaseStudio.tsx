@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import {
   ServiceDemoGate,
   invalidateEntitlementsCache,
@@ -900,6 +902,7 @@ export function SovereignDatabaseStudio({
   const [viewMode, setViewMode] = useState<"landing" | "studio">(() =>
     !isStandaloneDomain && currentUser ? "studio" : "landing",
   );
+  const { resolvedTheme: dashTheme } = useDashboardTheme(viewMode === "studio");
   const dbAccess = useServiceEntitlement("db");
   const reloadDbAccess = dbAccess.reload;
   const autoOpenedStudioRef = useRef(false);
@@ -4050,7 +4053,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
   const effectiveDatabaseTab = activeSection === "backups" ? "backups" : databaseSubTab;
 
   return (
-    <div className="flex h-screen w-full flex-col bg-[#05060A] text-white font-sans selection:bg-[#A3E635] selection:text-black overflow-hidden">
+    <div
+      className="spx-dash-root flex h-screen w-full flex-col bg-[#05060A] text-white font-sans selection:bg-[#A3E635] selection:text-black overflow-hidden"
+      data-dash-theme={dashTheme}
+    >
       {/* STUDIO TOP BREADCRUMB & COMMAND HEADER */}
       <header className="h-12 border-b border-white/10 bg-[#05060A] px-3 sm:px-4 flex items-center justify-between shrink-0 gap-2 z-30">
         {/* Left Breadcrumbs + Real Database Selector + Connect */}
@@ -4190,6 +4196,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               <span>Client Area</span>
             </button>
           )}
+
+          <DashboardThemeToggle compact />
 
           {/* Signed-in Avatar Pill */}
           <button

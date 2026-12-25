@@ -12,6 +12,8 @@ import {
   Webhook,
 } from "lucide-react";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
@@ -170,6 +172,7 @@ function categoryIcon(category: Exclude<ServiceCategory, "all">) {
 
 function BillingPage() {
   const [authenticated, setAuthenticated] = useState(false);
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   const [userEmail, setUserEmail] = useState("");
   const [credits, setCredits] = useState(0);
   const [loadingWallet, setLoadingWallet] = useState(true);
@@ -234,7 +237,10 @@ function BillingPage() {
   const safeTopup = Math.max(10, Math.min(500_000, Math.round(Number(topupAmount) || 0)));
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white flex flex-col font-sans">
+    <div
+      className="spx-dash-root min-h-screen bg-[#000000] text-white flex flex-col font-sans"
+      data-dash-theme={dashTheme}
+    >
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto h-15 px-4 sm:px-6 flex items-center justify-between gap-4">
           <a href="/" className="flex items-center gap-2.5 shrink-0">
@@ -260,6 +266,7 @@ function BillingPage() {
           </nav>
 
           <div className="flex items-center gap-2 text-xs">
+            <DashboardThemeToggle compact />
             {authenticated && userEmail ? (
               <span className="px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#080808] font-mono text-[11px] text-zinc-300 max-w-[180px] truncate">
                 {userEmail}

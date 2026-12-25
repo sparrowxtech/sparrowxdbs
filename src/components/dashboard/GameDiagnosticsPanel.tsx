@@ -10,7 +10,6 @@ import {
   Loader2,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Terminal,
   Wrench,
 } from "lucide-react";
@@ -188,10 +187,9 @@ export function GameDiagnosticsPanel({
             <RowieMascot3D pose={rowiePose} size="md" />
           </div>
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-              <Sparkles className="size-3" aria-hidden="true" />
-              <span>SparrowX Game Auto-Heal · All 321+ Eggs</span>
-            </div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+              Game Auto-Heal · All 321+ Eggs
+            </p>
             <h2 className="font-display text-xl font-bold text-foreground">
               Diagnostics &amp; Master Auto-Fix
             </h2>
