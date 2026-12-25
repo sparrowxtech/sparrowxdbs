@@ -17,7 +17,12 @@ export const Route = createFileRoute("/docs/")({
       {
         name: "description",
         content:
-          "SparrowX documentation is being rebuilt. Reach our support team directly via email, WhatsApp, or the contact form.",
+          "Official SparrowX documentation hub and engineering support channels. Reach our team via email, WhatsApp, Discord, or contact form, and access security and policy guides.",
+      },
+      {
+        name: "keywords",
+        content:
+          "sparrowx docs, sparrowx support, sparrowx engineering help, cloud vps support, managed postgres support, sparrowx contact",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX" },
@@ -25,17 +30,70 @@ export const Route = createFileRoute("/docs/")({
       {
         property: "og:description",
         content:
-          "SparrowX documentation is being rebuilt. Reach our support team directly via email, WhatsApp, or the contact form.",
+          "Official SparrowX documentation hub and direct engineering support channels via email, WhatsApp, Discord, and contact form.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/docs" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: "1024" },
+      { property: "og:image:height", content: "1024" },
+      { property: "og:image:alt", content: "SparrowX Support & Documentation Hub" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Support & Documentation — SparrowX" },
+      {
+        name: "twitter:description",
+        content:
+          "Reach SparrowX engineering directly via email, WhatsApp, Discord, or the contact form, and review security and policy docs.",
+      },
+      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image:alt", content: "SparrowX Support & Documentation Hub" },
     ],
     links: [
       { rel: "canonical", href: "https://sparrowx.net/docs" },
+      { rel: "alternate", hrefLang: "en", href: "https://sparrowx.net/docs" },
+      { rel: "alternate", hrefLang: "x-default", href: "https://sparrowx.net/docs" },
       { rel: "icon", href: "/sparrowx-logo.png", type: "image/png" },
       { rel: "shortcut icon", href: "/sparrowx-logo.png" },
+      { rel: "apple-touch-icon", href: "/sparrowx-logo.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebPage",
+              name: "Support & Documentation — SparrowX",
+              url: "https://sparrowx.net/docs",
+              inLanguage: "en",
+              description:
+                "Official SparrowX documentation hub and engineering support channels.",
+              publisher: {
+                "@type": "Organization",
+                name: "SparrowX Technologies",
+                url: "https://sparrowx.net/",
+                contactPoint: {
+                  "@type": "ContactPoint",
+                  email: "support@sparrowx.net",
+                  telephone: "+91-90250-56678",
+                  contactType: "customer service",
+                  availableLanguage: ["English"],
+                },
+              },
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                { "@type": "ListItem", position: 2, name: "Support & Documentation", item: "https://sparrowx.net/docs" },
+              ],
+            },
+          ],
+        }),
+      },
     ],
   }),
   component: DocsSupportPage,

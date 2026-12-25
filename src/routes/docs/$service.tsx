@@ -35,12 +35,12 @@ export const Route = createFileRoute("/docs/$service")({
             ? `${doc.name.toLowerCase()}, ${doc.domain}, ${doc.id} documentation, ${doc.id} quickstart, sparrowx docs`
             : "sparrowx documentation, sparrowx docs",
         },
-        { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+        { name: "robots", content: "noindex, follow" },
         { property: "og:site_name", content: "SparrowX Docs" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
-        { property: "og:url", content: canonical },
+        { property: "og:url", content: "https://sparrowx.net/docs" },
         { property: "og:image", content: ogImage },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/docs/$service")({
         { name: "twitter:image", content: ogImage },
       ],
       links: [
-        { rel: "canonical", href: canonical },
+        { rel: "canonical", href: "https://sparrowx.net/docs" },
         { rel: "icon", href: doc ? doc.logo : "/sparrowx-logo.png", type: "image/png" },
         { rel: "shortcut icon", href: doc ? doc.logo : "/sparrowx-logo.png" },
       ],
