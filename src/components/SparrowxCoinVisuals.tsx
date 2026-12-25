@@ -45,13 +45,23 @@ export function SparrowxCoinIcon({
   );
 }
 
-const ECOSYSTEM_DEPARTMENTS = [
-  "Cloud Infra (VPS / VDS)",
-  "Game Hosting",
-  "Cloud PostgreSQL",
-  "Shield WAF & DDoS",
-  "Deploy PaaS",
-] as const;
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+
+const ECOSYSTEM_DEPARTMENTS = IAAS_ONLY_REVIEW_MODE
+  ? ([
+      "Managed PostgreSQL",
+      "Deploy PaaS",
+      "Shield WAF & DDoS",
+      "API Gateway",
+      "Drop File Vault",
+    ] as const)
+  : ([
+      "Cloud Infra (VPS / VDS)",
+      "Game Hosting",
+      "Cloud PostgreSQL",
+      "Shield WAF & DDoS",
+      "Deploy PaaS",
+    ] as const);
 
 const BONUS_TIERS = [
   { pack: "1,500 Coins", bonus: "+100 Bonus" },
@@ -160,8 +170,11 @@ export function SparrowxCoinsMarketingBanner({
             </h2>
             <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-zinc-300">
               Fund your central SparrowX Wallet once via <strong>0%-fee UPI QR</strong> or{" "}
-              <strong>Binance USDT</strong> and seamlessly deploy across Game Hosting, Ryzen NVMe VPS,
-              Managed PostgreSQL, AI Agents, Shield WAF, and Deploy PaaS — with zero subscription lock-in.
+              <strong>Binance USDT</strong> and deploy across{" "}
+              {IAAS_ONLY_REVIEW_MODE
+                ? "Managed PostgreSQL, Deploy PaaS, Shield WAF, API Gateway, and encrypted tools"
+                : "Game Hosting, Ryzen NVMe VPS, Managed PostgreSQL, AI Agents, Shield WAF, and Deploy PaaS"}{" "}
+              — with zero subscription lock-in.
             </p>
           </div>
 

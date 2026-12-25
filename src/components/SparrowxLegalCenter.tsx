@@ -34,7 +34,7 @@ export function SparrowxLegalCenter({
   }, [initialTab]);
   const [activeService, setActiveService] = useState<
     "infra" | "db" | "shield" | "drop" | "keys" | "gateway" | "game"
-  >("infra");
+  >(IAAS_ONLY_REVIEW_MODE ? "db" : "infra");
 
   return (
     <div className="min-h-screen bg-[#07090F] text-[#F4F6FA] flex flex-col font-sans selection:bg-[#FFA14A] selection:text-black antialiased">
@@ -153,8 +153,13 @@ export function SparrowxLegalCenter({
               </div>
               <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                 Last updated: <strong>November 2026</strong>. By accessing, ordering, or deploying any infrastructure, database,
-                network proxy, or security service on <strong>SparrowX Technologies</strong> (including <code className="text-white font-mono">sparrowx.net</code>,
-                <code className="text-white font-mono">infra.sparrowx.net</code>, <code className="text-white font-mono">db.sparrowx.net</code>,
+                network proxy, or security service on <strong>SparrowX Technologies</strong> (including <code className="text-white font-mono">sparrowx.net</code>,{" "}
+                {!IAAS_ONLY_REVIEW_MODE && (
+                  <>
+                    <code className="text-white font-mono">infra.sparrowx.net</code>,{" "}
+                  </>
+                )}
+                <code className="text-white font-mono">db.sparrowx.net</code>,{" "}
                 <code className="text-white font-mono">sec.sparrowx.net</code>, and related endpoints), you enter into a legally binding contract with SparrowX Technologies.
               </p>
             </div>
@@ -467,7 +472,9 @@ export function SparrowxLegalCenter({
             {/* Service Selector Chips */}
             <div className="flex flex-wrap gap-2">
               {[
-                { id: "infra", label: "Cloud VPS & VDS", icon: Server },
+                ...(!IAAS_ONLY_REVIEW_MODE
+                  ? [{ id: "infra", label: "Cloud VPS & VDS", icon: Server }]
+                  : []),
                 { id: "db", label: "Sovereign Database", icon: Database },
                 { id: "shield", label: "Shield SOC & WAF", icon: Shield },
                 { id: "drop", label: "Drop Vault", icon: FolderLock },
@@ -499,7 +506,7 @@ export function SparrowxLegalCenter({
 
             {/* Service Appendix Content */}
             <div className="p-6 rounded-2xl bg-[#0D121D] border border-white/10 space-y-4">
-              {activeService === "infra" && (
+              {!IAAS_ONLY_REVIEW_MODE && activeService === "infra" && (
                 <div className="space-y-3">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <Server className="size-5 text-[#FFA14A]" />

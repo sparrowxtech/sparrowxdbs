@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 import type { BillingCycle, InfraRegionId } from "@/lib/infra-plans";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
 
 type ConfigureSearch = {
   plan?: string | undefined;
@@ -23,6 +24,13 @@ const VALID_REGIONS = new Set<InfraRegionId>([
 const VALID_CYCLES = new Set<BillingCycle>(["monthly", "quarterly", "annual"]);
 
 export const Route = createFileRoute("/infra/configure")({
+  beforeLoad: () => {
+    if (IAAS_ONLY_REVIEW_MODE) {
+      const target = resolveComplianceRedirectTarget();
+      if (target.href) throw redirect({ href: target.href });
+      throw redirect({ to: "/", replace: true });
+    }
+  },
   validateSearch: (s: Record<string, unknown>): ConfigureSearch => ({
     plan: typeof s.plan === "string" && /^[a-z0-9-]{1,60}$/i.test(s.plan) ? s.plan : undefined,
     region: typeof s.region === "string" && VALID_REGIONS.has(s.region as InfraRegionId)

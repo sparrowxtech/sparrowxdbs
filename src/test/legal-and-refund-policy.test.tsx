@@ -4,6 +4,7 @@ import React from "react";
 import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 describe("SparrowX Legal Center, Terms of Service & Refund Policy", () => {
   it("renders Master Terms of Service with SLA and acceptable use policy", () => {
@@ -74,9 +75,12 @@ describe("SparrowX Legal Center, Terms of Service & Refund Policy", () => {
 
     const srvBtn = screen.getByRole("button", { name: /Service-Specific Appendices/i });
     fireEvent.click(srvBtn);
-    expect(
-      screen.getByText(/Cloud VPS & Dedicated VDS Appendix/i)
-    ).toBeDefined();
+    if (IAAS_ONLY_REVIEW_MODE) {
+      expect(screen.queryByText(/Cloud VPS & Dedicated VDS Appendix/i)).toBeNull();
+      expect(screen.getByRole("button", { name: /Sovereign Database/i })).toBeDefined();
+    } else {
+      expect(screen.getByText(/Cloud VPS & Dedicated VDS Appendix/i)).toBeDefined();
+    }
   });
 
   it("renders valid Terms of Service, Refund Policy, and Data Security links in SparrowxFooter", () => {

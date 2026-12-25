@@ -193,6 +193,11 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en" className="dark" suppressHydrationWarning>
       <head suppressHydrationWarning>
         <HeadContent />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5926090831336748"
+          crossOrigin="anonymous"
+        />
       </head>
       <body suppressHydrationWarning>
         <a
@@ -233,75 +238,6 @@ function useSilentProductionConsole() {
         // ignore read-only console properties
       }
     }
-  }, []);
-}
-
-function useDeferredAdSense() {
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") return;
-    if (document.querySelector('script[data-spx-adsense="true"]')) return;
-
-    // Security & privacy (H-11): NEVER inject third-party ad scripts on authenticated workspaces,
-    // privacy utilities (/keys, /drop), security/DB consoles, login pages, or product subdomains.
-    const host = window.location.hostname.toLowerCase();
-    const path = window.location.pathname.toLowerCase();
-    const isPublicMarketingHost = host === "sparrowx.net" || host === "www.sparrowx.net";
-    const isPublicMarketingPath =
-      path === "/" ||
-      path === "/story" ||
-      path === "/docs" ||
-      path.startsWith("/docs/") ||
-      path === "/terms" ||
-      path === "/refund" ||
-      path === "/security";
-    const hasSessionCookie =
-      document.cookie.includes("spx_unified_session=") || document.cookie.includes("spx_master_sso=");
-    if (!isPublicMarketingHost || !isPublicMarketingPath || hasSessionCookie) return;
-
-    let cancelled = false;
-    let idleId: number | null = null;
-    let timerId: number | null = null;
-
-    const inject = () => {
-      if (cancelled || document.querySelector('script[data-spx-adsense="true"]')) return;
-      const script = document.createElement("script");
-      script.async = true;
-      script.src =
-        "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5926090831336748";
-      script.crossOrigin = "anonymous";
-      script.setAttribute("fetchpriority", "low");
-      script.setAttribute("data-spx-adsense", "true");
-      document.body.appendChild(script);
-    };
-
-    const scheduleInject = () => {
-      if (cancelled) return;
-      const win = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (typeof win.requestIdleCallback === "function") {
-        idleId = win.requestIdleCallback(inject, { timeout: 3500 });
-      } else {
-        timerId = window.setTimeout(inject, 2200);
-      }
-    };
-
-    if (document.readyState === "complete") {
-      scheduleInject();
-    } else {
-      window.addEventListener("load", scheduleInject, { once: true });
-    }
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener("load", scheduleInject);
-      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
-      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
-        win.cancelIdleCallback(idleId);
-      }
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
   }, []);
 }
 
@@ -438,7 +374,6 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useSilentProductionConsole();
   useServiceFavicon();
-  useDeferredAdSense();
   useGlobalScrollReveal();
   useGlobalErrorWebhookCapture();
 

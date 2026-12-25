@@ -231,10 +231,13 @@ describe("App routing", () => {
     expect(dbLink.getAttribute("href")).toBe("https://db.sparrowx.net");
 
     const gameLink = screen.queryByRole("link", { name: /Game Hosting/i });
+    const infraLink = screen.queryByRole("link", { name: /Cloud Infra/i });
     if (IAAS_ONLY_REVIEW_MODE) {
       expect(gameLink).toBeNull();
+      expect(infraLink).toBeNull();
     } else {
       expect(gameLink?.getAttribute("href")).toBe("https://game.sparrowx.net");
+      expect(infraLink?.getAttribute("href")).toBe("https://infra.sparrowx.net");
     }
 
     const deployLink = screen.getByRole("link", { name: /Deploy PaaS/i });

@@ -20,12 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
 import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
 
 export const Route = createFileRoute("/free-hosting")({
   beforeLoad: () => {
     if (IAAS_ONLY_REVIEW_MODE) {
-      throw redirect({ to: "/infra", replace: true });
+      const target = resolveComplianceRedirectTarget();
+      if (target.href) throw redirect({ href: target.href });
+      throw redirect({ to: "/", replace: true });
     }
   },
   ssr: false,

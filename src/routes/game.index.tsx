@@ -11,7 +11,7 @@ import { RowieSticker } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
 
 const Performance = lazy(() =>
   import("@/components/site/Performance").then((m) => ({ default: m.Performance })),
@@ -27,7 +27,9 @@ type Search = { service?: ServiceId | undefined; auth_error?: string | undefined
 export const Route = createFileRoute("/game/")({
   beforeLoad: () => {
     if (IAAS_ONLY_REVIEW_MODE) {
-      throw redirect({ to: "/infra", replace: true });
+      const target = resolveComplianceRedirectTarget();
+      if (target.href) throw redirect({ href: target.href });
+      throw redirect({ to: "/", replace: true });
     }
   },
   validateSearch: (s: Record<string, unknown>): Search => ({

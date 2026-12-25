@@ -391,7 +391,7 @@ PTERO_SSO_SECRET="your_shared_hmac_secret"`,
 
 export const SERVICE_DOC_LIST: ServiceDocSpec[] = [
   SERVICE_DOCS.db,
-  SERVICE_DOCS.infra,
+  ...(!IAAS_ONLY_REVIEW_MODE ? [SERVICE_DOCS.infra] : []),
   SERVICE_DOCS.shield,
   ...(!IAAS_ONLY_REVIEW_MODE ? [SERVICE_DOCS.game] : []),
   SERVICE_DOCS.drop,

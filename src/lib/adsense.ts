@@ -24,16 +24,20 @@ export const ADSENSE_HEAD_SCRIPTS = [
 export function FreeServiceAdSense() {
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const selector = `script[data-sparrowx-adsense="${ADSENSE_CLIENT}"]`;
-    let script = document.head.querySelector(selector) as HTMLScriptElement | null;
-    if (!script) {
-      script = document.createElement("script");
-      script.async = true;
-      script.src = ADSENSE_SCRIPT_SRC;
-      script.crossOrigin = "anonymous";
-      script.setAttribute("data-sparrowx-adsense", ADSENSE_CLIENT);
-      document.head.appendChild(script);
+    if (
+      document.querySelector(
+        'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+      )
+    ) {
+      return;
     }
+    const selector = `script[data-sparrowx-adsense="${ADSENSE_CLIENT}"]`;
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = ADSENSE_SCRIPT_SRC;
+    script.crossOrigin = "anonymous";
+    script.setAttribute("data-sparrowx-adsense", ADSENSE_CLIENT);
+    document.head.appendChild(script);
     return () => {
       const existing = document.head.querySelector(selector);
       if (existing) existing.remove();

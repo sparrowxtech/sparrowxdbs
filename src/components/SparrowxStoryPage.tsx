@@ -819,7 +819,7 @@ export function SparrowxStoryPage() {
                       <p>
                         {IAAS_ONLY_REVIEW_MODE ? (
                           <>
-                            Whether you are deploying your very first virtual machine, running production databases, or scaling a business across{" "}
+                            Whether you are deploying your very first web app, running production databases, or scaling a business across{" "}
                             <strong className="text-white font-semibold">
                               India, Singapore, and Sydney
                             </strong>

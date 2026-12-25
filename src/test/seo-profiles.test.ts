@@ -139,7 +139,7 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     const org = masterGraph.find((n) => n["@type"] === "Organization") as {
       hasOfferCatalog?: { itemListElement?: unknown[] };
     };
-    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(IAAS_ONLY_REVIEW_MODE ? 8 : 9);
+    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(IAAS_ONLY_REVIEW_MODE ? 7 : 9);
 
     for (const profile of profiles) {
       const serialized = JSON.stringify(profile).toLowerCase();
@@ -160,9 +160,8 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     const masterSitemap = buildHostSitemapXml("sparrowx.net");
     for (const docSlug of [
       "db",
-      "infra",
+      ...(!IAAS_ONLY_REVIEW_MODE ? ["infra", "game"] : []),
       "shield",
-      ...(!IAAS_ONLY_REVIEW_MODE ? ["game"] : []),
       "drop",
       "keys",
       "api",

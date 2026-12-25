@@ -10,7 +10,7 @@ export const Route = createFileRoute("/refund")({
       {
         name: "description",
         content: IAAS_ONLY_REVIEW_MODE
-          ? "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, and database infrastructure deployments."
+          ? "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Managed PostgreSQL, Deploy PaaS, API Gateway, and edge security services."
           : "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, Game Hosting, and database deployments.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },

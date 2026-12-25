@@ -785,7 +785,7 @@ export function SparrowxMasterLanding({
   const visiblePlatforms = useMemo(
     () =>
       IAAS_ONLY_REVIEW_MODE
-        ? SPARROWX_PLATFORMS.filter((item) => item.id !== "game")
+        ? SPARROWX_PLATFORMS.filter((item) => item.id !== "game" && item.id !== "infra")
         : SPARROWX_PLATFORMS,
     [],
   );
@@ -1281,7 +1281,7 @@ export function SparrowxMasterLanding({
                   className="px-6 py-3 rounded-xl border border-white/[0.16] bg-[#0B0E17]/85 hover:bg-[#131828] hover:border-amber-300/40 text-zinc-100 hover:text-white font-semibold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 inline-flex items-center gap-2 backdrop-blur-md"
                 >
                   <span>
-                    {IAAS_ONLY_REVIEW_MODE ? "Explore IaaS Infrastructure" : "Explore 12 Platforms"}
+                    {IAAS_ONLY_REVIEW_MODE ? "Explore Cloud Platforms" : "Explore 12 Platforms"}
                   </span>
                 </a>
               </div>
@@ -1396,7 +1396,7 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Every PostgreSQL cluster, KVM VPS, and dedicated compute node runs inside strict hardware and"
+                      ? "Every PostgreSQL cluster, deployed application, and edge proxy runs inside strict resource and"
                       : "Every PostgreSQL cluster, KVM VPS, and game node runs inside strict hardware and"}
                     cgroups v2 limits: dedicated AMD Ryzen &amp; EPYC cores, hard memory ceilings,
                     and isolated NVMe I/O queues.
@@ -1408,10 +1408,14 @@ export function SparrowxMasterLanding({
                   </p>
                   <div className="pt-2">
                     <a
-                      href={resolveServiceHref("infra", "https://infra.sparrowx.net")}
+                      href={
+                        IAAS_ONLY_REVIEW_MODE
+                          ? resolveServiceHref("db", "https://db.sparrowx.net")
+                          : resolveServiceHref("infra", "https://infra.sparrowx.net")
+                      }
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-white/[0.14] bg-[#0B0D14] hover:bg-[#131723] hover:border-white/[0.25] text-xs font-medium text-zinc-100 transition-colors"
                     >
-                      <span>Inspect Cloud Infra</span>
+                      <span>{IAAS_ONLY_REVIEW_MODE ? "Inspect Cloud DB" : "Inspect Cloud Infra"}</span>
                       <ArrowUpRight className="size-3.5 text-violet-400" aria-hidden="true" />
                     </a>
                   </div>
@@ -1891,7 +1895,7 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Whether you're provisioning isolated KVM virtual machines, deploying containerized workloads, scaling a pgvector PostgreSQL cluster, or securing edge traffic—everything runs on Infrastructure as a Service (IaaS) under one SSO and billing wallet."
+                      ? "Whether you're deploying containerized web apps, scaling a pgvector PostgreSQL cluster, or securing edge traffic—everything runs under one SSO and billing wallet."
                       : "Whether you're deploying a full-stack web app, scaling a pgvector AI agent, hosting a 128-slot Mumbai FiveM or Minecraft community, or dropping an encrypted file without creating an account—everything speaks the same SSO and coin wallet."}
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
@@ -1929,7 +1933,7 @@ export function SparrowxMasterLanding({
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Today SparrowX runs Infrastructure as a Service (IaaS) — dedicated compute, isolated storage, managed PostgreSQL, and edge network security on flat INR & USD pricing."
+                      ? "Today SparrowX runs developer platforms — managed PostgreSQL databases, Deploy PaaS, edge WAF security, API Gateway, and encrypted tools on flat INR & USD pricing."
                       : "Today SparrowX runs developer infrastructure and security services on flat INR & USD pricing."}
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
@@ -2170,7 +2174,7 @@ export function SparrowxMasterLanding({
                     aria-label={`Search ${visiblePlatforms.length} SparrowX platforms`}
                     placeholder={
                       IAAS_ONLY_REVIEW_MODE
-                        ? "Search IaaS modules — compute, postgres, waf, deploy..."
+                        ? "Search platforms — postgres, waf, deploy, api..."
                         : "Search platforms — postgres, waf, deploy, game..."
                     }
                     className="w-full rounded-lg border border-white/[0.12] bg-[#07090E]/90 pl-10 pr-4 py-2.5 text-xs sm:text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-emerald-400/60 focus-visible:ring-2 focus-visible:ring-emerald-400/20 transition-colors"
@@ -2188,7 +2192,7 @@ export function SparrowxMasterLanding({
                       },
                       {
                         key: "infrastructure",
-                        label: IAAS_ONLY_REVIEW_MODE ? "3 infrastructure" : "4 infrastructure",
+                        label: IAAS_ONLY_REVIEW_MODE ? "2 infrastructure" : "4 infrastructure",
                         tone: "emerald" as DotAccentTone,
                       },
                       { key: "security", label: "3 security", tone: "violet" as DotAccentTone },
@@ -2288,7 +2292,7 @@ export function SparrowxMasterLanding({
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Fund one balance via UPI QR or Binance USDT and spend across Cloud Compute IaaS, PostgreSQL, Deploy, and Shield WAF."
+                      ? "Fund one balance via UPI QR or Binance USDT and spend across Managed PostgreSQL, Deploy PaaS, API Gateway, and Shield WAF."
                       : "Fund one balance via UPI QR or Binance USDT and spend across Infra, Game Hosting, PostgreSQL, and Shield."}
                   </p>
 

@@ -263,7 +263,7 @@ export function SparrowxFooter({
   const activeServiceProfile =
     service && service !== "master" ? SERVICE_FOOTER_PROFILES[service] : null;
   const visibleProductLinks = IAAS_ONLY_REVIEW_MODE
-    ? PRODUCT_LINKS.filter((item) => item.serviceKey !== "game")
+    ? PRODUCT_LINKS.filter((item) => item.serviceKey !== "game" && item.serviceKey !== "infra")
     : PRODUCT_LINKS;
 
   const handleProductClick = (
@@ -333,7 +333,7 @@ export function SparrowxFooter({
               {activeServiceProfile
                 ? activeServiceProfile.description
                 : IAAS_ONLY_REVIEW_MODE
-                  ? "Infrastructure as a Service (IaaS) for developers and teams — bare-metal compute, KVM virtual machines, managed PostgreSQL, DDoS defense, encrypted storage, and cryptographic tools."
+                  ? "Developer cloud & security platforms — managed PostgreSQL, Deploy PaaS, edge WAF/DDoS defense, API Gateway, encrypted file drops, and cryptographic tools."
                   : "Cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
             </p>
             {activeServiceProfile && (
