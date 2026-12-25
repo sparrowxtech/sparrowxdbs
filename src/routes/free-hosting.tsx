@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
-import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
+import { FreeServiceAdSense } from "@/lib/adsense";
 import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
 
 export const Route = createFileRoute("/free-hosting")({
@@ -39,9 +39,7 @@ export const Route = createFileRoute("/free-hosting")({
         content:
           "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) on SparrowX's India game servers.",
       },
-      ...ADSENSE_HEAD_META,
     ],
-    scripts: [...ADSENSE_HEAD_SCRIPTS],
   }),
   component: FreeHostingPage,
 });

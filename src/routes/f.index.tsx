@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
+import { FreeServiceAdSense } from "@/lib/adsense";
 
 export const Route = createFileRoute("/f/")({
   head: () => ({
@@ -18,9 +18,7 @@ export const Route = createFileRoute("/f/")({
         content:
           "Free private file sharing without sign-up. 100% encrypted transfer.",
       },
-      ...ADSENSE_HEAD_META,
     ],
-    scripts: [...ADSENSE_HEAD_SCRIPTS],
     links: [
       { rel: "canonical", href: "https://file.sparrowx.net" },
       { rel: "icon", href: "/logos/sparrowx-drop.png", type: "image/png" },

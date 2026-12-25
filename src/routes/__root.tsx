@@ -12,6 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportSparrowxError } from "../lib/sparrowx-error-reporting";
+import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC } from "@/lib/adsense";
 import { useServiceFavicon } from "../lib/service-favicon";
 import { clearSessionToken } from "../lib/advanced-features";
 import {
@@ -157,7 +158,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "author", content: "SparrowX Technologies" },
       { name: "theme-color", content: "#090B0E" },
-      { name: "google-adsense-account", content: "ca-pub-5926090831336748" },
+      { name: "google-adsense-account", content: ADSENSE_CLIENT },
     ],
     links: [
       {
@@ -195,7 +196,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5926090831336748"
+          src={ADSENSE_SCRIPT_SRC}
           crossOrigin="anonymous"
         />
       </head>

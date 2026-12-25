@@ -3,17 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxKeysEngine } from "@/components/SparrowxKeysEngine";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
-import { ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS, FreeServiceAdSense } from "@/lib/adsense";
+import { FreeServiceAdSense } from "@/lib/adsense";
 
 export const Route = createFileRoute("/keys")({
-  head: () => {
-    const base = buildRouteHeadFromProfile(SEO_PROFILES.keys);
-    return {
-      ...base,
-      meta: [...(base.meta ?? []), ...ADSENSE_HEAD_META],
-      scripts: [...((base as { scripts?: Array<Record<string, unknown>> }).scripts ?? []), ...ADSENSE_HEAD_SCRIPTS],
-    };
-  },
+  head: () => buildRouteHeadFromProfile(SEO_PROFILES.keys),
   component: SparrowxKeysRoute,
 });
 
