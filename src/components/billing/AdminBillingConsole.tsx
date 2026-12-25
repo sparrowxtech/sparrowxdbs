@@ -261,7 +261,7 @@ export function AdminBillingConsole({
           { label: "Revenue (INR)", value: `₹${(data?.kpis.paidRevenueInr ?? 0).toLocaleString("en-IN")}`, tone: "text-sky-300" },
           { label: "Open Tickets", value: data?.kpis.openTickets ?? 0, tone: "text-indigo-300" },
         ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-white/10 bg-[#0A0D16] p-3.5">
+          <div key={kpi.label} className="rounded-xl border border-white/10 bg-[#0A0A0A] p-3.5">
             <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">{kpi.label}</p>
             <p className={`text-xl font-bold mt-1 tabular-nums ${kpi.tone}`}>{kpi.value}</p>
           </div>
@@ -270,7 +270,7 @@ export function AdminBillingConsole({
 
       {/* Section Tabs + Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#080808] p-1">
           {[
             { id: "members" as const, label: "Members", icon: Users },
             { id: "services" as const, label: "Services & Orders", icon: Server },
@@ -305,14 +305,14 @@ export function AdminBillingConsole({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search email, UID, ID…"
-              className="rounded-lg border border-white/15 bg-[#05070C] pl-8 pr-3 py-1.5 text-xs text-white w-48"
+              className="rounded-lg border border-white/15 bg-[#000000] pl-8 pr-3 py-1.5 text-xs text-white w-48"
             />
           </div>
           <select
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#05070C] px-2.5 py-1.5 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-xs text-white"
           >
             <option value="all">All Status</option>
             {section === "members" && (
@@ -353,7 +353,7 @@ export function AdminBillingConsole({
       </div>
 
       {loading && !data && (
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-8 text-center text-xs text-zinc-400">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-8 text-center text-xs text-zinc-400">
           <Loader2 className="size-4 animate-spin inline mr-2" aria-hidden="true" /> Loading Admin Console…
         </div>
       )}
@@ -361,10 +361,10 @@ export function AdminBillingConsole({
       {/* MEMBERS SECTION + INSPECTOR */}
       {data && section === "members" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden`}>
+          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="Members directory" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
-                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="px-4 py-3">Member</th>
                     <th className="px-4 py-3">Role / Status</th>
@@ -429,7 +429,7 @@ export function AdminBillingConsole({
           </div>
 
           {selectedMember && (
-            <aside className="xl:col-span-5 rounded-xl border border-[#5B87FF]/30 bg-[#090C15] p-4 space-y-4">
+            <aside className="xl:col-span-5 rounded-xl border border-[#5B87FF]/30 bg-[#080808] p-4 space-y-4">
               <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-white truncate">{selectedMember.fullName}</h3>
@@ -459,11 +459,11 @@ export function AdminBillingConsole({
                 <div className="space-y-3 text-xs">
                   <label className="block space-y-1">
                     <span className="text-zinc-400">Display Name</span>
-                    <input value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-1.5 text-white" />
+                    <input value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-1.5 text-white" />
                   </label>
                   <label className="block space-y-1">
                     <span className="text-zinc-400">Internal Admin Notes</span>
-                    <textarea rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-1.5 text-white resize-none" />
+                    <textarea rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-1.5 text-white resize-none" />
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -504,7 +504,7 @@ export function AdminBillingConsole({
                       value={suspendReason}
                       onChange={(e) => setSuspendReason(e.target.value)}
                       placeholder="Suspension / ban reason (shown to user)"
-                      className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-1.5 text-white"
+                      className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-1.5 text-white"
                     />
                     <div className="flex flex-wrap gap-2">
                       {(["active", "suspended", "banned"] as PaymenterMemberStatus[]).map((st) => (
@@ -535,12 +535,12 @@ export function AdminBillingConsole({
                     Current balance: <strong className="text-emerald-300 font-mono">{selectedMember.coins.toLocaleString("en-IN")} Coins</strong>
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    <select value={coinMode} onChange={(e) => setCoinMode(e.target.value as "add" | "subtract" | "set")} className="rounded-lg border border-white/15 bg-[#05070C] px-2.5 py-1.5 text-white">
+                    <select value={coinMode} onChange={(e) => setCoinMode(e.target.value as "add" | "subtract" | "set")} className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white">
                       <option value="add">Add Coins</option>
                       <option value="subtract">Subtract Coins</option>
                       <option value="set">Set Exact Balance</option>
                     </select>
-                    <input type="number" min={0} value={coinAmount} onChange={(e) => setCoinAmount(e.target.value)} className="rounded-lg border border-white/15 bg-[#05070C] px-2.5 py-1.5 text-white" />
+                    <input type="number" min={0} value={coinAmount} onChange={(e) => setCoinAmount(e.target.value)} className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white" />
                   </div>
                   <button
                     type="button"
@@ -564,7 +564,7 @@ export function AdminBillingConsole({
                   <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3 space-y-2">
                     <p className="font-semibold text-white">Grant New Service</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <select value={grantKey} onChange={(e) => setGrantKey(e.target.value)} className="rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white">
+                      <select value={grantKey} onChange={(e) => setGrantKey(e.target.value)} className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
                         <option value="infra">Cloud Infra</option>
                         <option value="game">Game Hosting</option>
                         <option value="db">Cloud DB</option>
@@ -574,12 +574,12 @@ export function AdminBillingConsole({
                         <option value="gateway">API Gateway</option>
                         <option value="dpdp">DPDP Suite</option>
                       </select>
-                      <input value={grantName} onChange={(e) => setGrantName(e.target.value)} placeholder="Plan name" className="rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white" />
-                      <input type="number" value={grantPrice} onChange={(e) => setGrantPrice(e.target.value)} placeholder="INR price" className="rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white" />
-                      <input type="number" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} placeholder="Days" className="rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white" />
+                      <input value={grantName} onChange={(e) => setGrantName(e.target.value)} placeholder="Plan name" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                      <input type="number" value={grantPrice} onChange={(e) => setGrantPrice(e.target.value)} placeholder="INR price" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                      <input type="number" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} placeholder="Days" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <select value={grantCycle} onChange={(e) => setGrantCycle(e.target.value as PaymenterBillingCycle)} className="rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white">
+                      <select value={grantCycle} onChange={(e) => setGrantCycle(e.target.value as PaymenterBillingCycle)} className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
                         <option value="monthly">Monthly</option>
                         <option value="quarterly">Quarterly</option>
                         <option value="annual">Annual</option>
@@ -628,8 +628,8 @@ export function AdminBillingConsole({
               {inspectorTab === "invoices" && (
                 <div className="space-y-3 text-xs">
                   <div className="flex gap-2">
-                    <input value={invDesc} onChange={(e) => setInvDesc(e.target.value)} placeholder="Line item description" className="flex-1 rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white" />
-                    <input type="number" value={invAmount} onChange={(e) => setInvAmount(e.target.value)} className="w-20 rounded border border-white/15 bg-[#05070C] px-2 py-1 text-white" />
+                    <input value={invDesc} onChange={(e) => setInvDesc(e.target.value)} placeholder="Line item description" className="flex-1 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                    <input type="number" value={invAmount} onChange={(e) => setInvAmount(e.target.value)} className="w-20 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
                     <button
                       type="button"
                       disabled={busy || !invDesc.trim()}
@@ -692,10 +692,10 @@ export function AdminBillingConsole({
 
       {/* SERVICES SECTION */}
       {data && section === "services" && (
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden">
           <div tabIndex={0} role="region" aria-label="All services table" className="spx-responsive-table-wrap">
             <table className="text-left text-xs">
-              <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+              <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                 <tr>
                   <th className="px-4 py-3">Service</th>
                   <th className="px-4 py-3">Member</th>
@@ -742,7 +742,7 @@ export function AdminBillingConsole({
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {data.gateways.map((gw) => (
-              <div key={gw.id} className="rounded-xl border border-white/10 bg-[#0A0D16] p-4 flex items-start justify-between gap-3">
+              <div key={gw.id} className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
                     <CreditCard className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
@@ -769,10 +769,10 @@ export function AdminBillingConsole({
             ))}
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+          <div className="rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden">
             <div tabIndex={0} role="region" aria-label="All invoices table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
-                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="px-4 py-3">Invoice</th>
                     <th className="px-4 py-3">Member</th>
@@ -813,7 +813,7 @@ export function AdminBillingConsole({
       {/* SUPPORT INBOX */}
       {data && section === "tickets" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0D16] p-3 space-y-2 max-h-[500px] overflow-y-auto">
+          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0A0A] p-3 space-y-2 max-h-[500px] overflow-y-auto">
             {data.tickets.length === 0 ? (
               <p className="text-xs text-zinc-400 p-6 text-center">Support inbox is empty.</p>
             ) : (
@@ -835,7 +835,7 @@ export function AdminBillingConsole({
               ))
             )}
           </div>
-          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0D16] p-4 flex flex-col min-h-[360px]">
+          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
             {!activeTicket ? (
               <p className="m-auto text-xs text-zinc-500">Select a ticket to reply.</p>
             ) : (
@@ -882,7 +882,7 @@ export function AdminBillingConsole({
                   }}
                   className="pt-3 border-t border-white/10 flex gap-2"
                 >
-                  <input value={staffReply} onChange={(e) => setStaffReply(e.target.value)} placeholder="Reply as SparrowX Staff…" className="flex-1 rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white" />
+                  <input value={staffReply} onChange={(e) => setStaffReply(e.target.value)} placeholder="Reply as SparrowX Staff…" className="flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white" />
                   <button type="submit" disabled={busy || !staffReply.trim()} className="inline-flex items-center gap-1 rounded-lg bg-[#5B87FF] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer">
                     <Send className="size-3.5" aria-hidden="true" /> Reply
                   </button>

@@ -20,7 +20,6 @@ import {
   resolveCanonicalSubdomainRedirect,
 } from "../lib/route-autocorrect";
 import { GlobalEmailVerificationHost } from "../components/EmailVerificationModal";
-import { SparrowxAmbientLogoBackdrop } from "../components/SparrowxAmbientLogoBackdrop";
 import { RowieMascot3D } from "../components/mascot/RowieMascot3D";
 import { RowieSupportAssistant } from "../components/mascot/RowieSupportAssistant";
 
@@ -157,7 +156,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "author", content: "SparrowX Technologies" },
-      { name: "theme-color", content: "#090B0E" },
+      { name: "theme-color", content: "#000000" },
       { name: "google-adsense-account", content: ADSENSE_CLIENT },
     ],
     links: [
@@ -179,7 +178,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap",
       },
     ],
   }),
@@ -380,7 +379,6 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SparrowxAmbientLogoBackdrop />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <GlobalEmailVerificationHost />

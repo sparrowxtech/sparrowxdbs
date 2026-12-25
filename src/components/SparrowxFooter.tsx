@@ -123,14 +123,14 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     brandTitle: "SPARROWX DROP",
     domain: "file.sparrowx.net",
     logoSrc: "/logos/sparrowx-drop.png",
-    logoAlt: "SparrowX Drop — Zero-Knowledge Encrypted File Vault",
+    logoAlt: "SparrowX Drop — Private File Vault",
     description:
-      "Client-side AES-256-GCM encrypted file transfer and expiring drop vault where encryption keys stay strictly in your browser.",
+      "Private expiring file drops and saved storage encrypted in your browser.",
     sectionTitle: "Drop File Vault",
     docsPath: "/docs/drop",
     links: [
       { label: "Encrypted File Drop", href: "/drop" },
-      { label: "Zero-Knowledge Security", href: "/security" },
+      { label: "Security", href: "/security" },
       { label: "Drop Documentation", href: "/docs/drop" },
     ],
   },
@@ -140,7 +140,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/logos/sparrowx-keys.png",
     logoAlt: "SparrowX Password & Cryptographic Keys Toolkit",
     description:
-      "Offline-first browser cryptographic toolkit for high-entropy password generation, SSH/Ed25519 keypairs, JWT secrets, and zero-telemetry secret hygiene.",
+      "Offline password and key generator that runs right in your browser.",
     sectionTitle: "Password & Keys",
     docsPath: "/docs/password",
     links: [

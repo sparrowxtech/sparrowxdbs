@@ -20,7 +20,6 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import {
   IntelXeonChipPinIcon,
@@ -68,8 +67,6 @@ const ISOLATION_CARDS: Array<{
   summary: string;
   startingUsd: number;
   startingInr: number;
-  image: string;
-  accent: "cyan" | "orange";
   specs: string[];
 }> = [
   {
@@ -81,8 +78,6 @@ const ISOLATION_CARDS: Array<{
       : "Honest fair-share KVM virtual servers built for websites, bots, Docker stacks, staging, and small game servers — with soft-cap bandwidth and zero surprise overage bills.",
     startingUsd: 8,
     startingInr: 699,
-    image: "/3d/vps-kvm-cubes.svg",
-    accent: "cyan",
     specs: [
       "Fair-share burst-friendly vCPUs (Xeon Gold or Ryzen 9 9950X)",
       "Up to 1 Gbps shared port · 1–5 TB quota (10 Mbps soft cap)",
@@ -98,8 +93,6 @@ const ISOLATION_CARDS: Array<{
       "Dedicated physical CPU cores and unshared memory engineered for sustained 100% load — production databases, high-tick multiplayer servers, and low-latency APIs.",
     startingUsd: 24,
     startingInr: 1999,
-    image: "/3d/game-server-node.svg",
-    accent: "orange",
     specs: [
       "1:1 pinned physical cores (zero CPU steal, unshared RAM)",
       "Priority 1 Gbps port · 3–12 TB quota (10 Mbps soft cap)",
@@ -390,7 +383,7 @@ export function SparrowxInfraEngine() {
           <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
               {/* Left Column */}
-              <div className="lg:col-span-7 space-y-6 text-left">
+              <div className="lg:col-span-12 space-y-6 text-left max-w-3xl">
                 <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
                   Honest APAC Cloud Compute. Matched to Your Exact Workload.
                 </h1>
@@ -421,22 +414,6 @@ export function SparrowxInfraEngine() {
                   >
                     <span>Compare Xeon vs Ryzen</span>
                   </a>
-                </div>
-              </div>
-
-              {/* Right Column: Preserved 3D Server Hardware Render */}
-              <div className="lg:col-span-5 relative flex flex-col items-center justify-center">
-                <div className="relative w-full max-w-lg lg:max-w-none">
-                  <Floating3DVisual
-                    src="/3d/cloud-infra-server.jpg"
-                    alt="3D floating SparrowX APAC compute cluster with high-density blades and fiber uplinks"
-                    accent="cyan"
-                    size="hero"
-                    priority="lcp"
-                    className="w-full relative z-10"
-                    width={640}
-                    height={640}
-                  />
                 </div>
               </div>
             </div>
@@ -672,25 +649,12 @@ export function SparrowxInfraEngine() {
                       : "border-white/12 bg-[#0B0E15] hover:border-white/30"
                   }`}
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                    <div className="sm:col-span-5">
-                      <Floating3DVisual
-                        src={card.image}
-                        alt={`${card.title} 3D hardware isolation visual`}
-                        accent={card.accent}
-                        size="sm"
-                        priority="lazy"
-                        width={280}
-                        height={280}
-                      />
-                    </div>
-                    <div className="sm:col-span-7 space-y-2">
-                      <h3 className="text-2xl font-extrabold text-white">{card.title}</h3>
-                      <p className="text-xs font-mono font-semibold text-sky-300">
-                        {card.subtitle}
-                      </p>
-                      <p className="text-sm text-zinc-400 leading-relaxed">{card.summary}</p>
-                    </div>
+                  <div className="space-y-2">
+                    <h3 className="text-2xl font-extrabold text-white">{card.title}</h3>
+                    <p className="text-xs font-mono font-semibold text-sky-300">
+                      {card.subtitle}
+                    </p>
+                    <p className="text-sm text-zinc-400 leading-relaxed">{card.summary}</p>
                   </div>
 
                   <ul className="space-y-2 text-xs sm:text-sm text-zinc-300 pt-4 border-t border-white/10">
@@ -1259,7 +1223,7 @@ export function SparrowxInfraEngine() {
           className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 max-w-7xl mx-auto"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 space-y-6">
+            <div className="lg:col-span-12 space-y-6">
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
                 KVM Hardware Virtualization &amp; Enterprise RAID/NVMe Storage
               </h2>
@@ -1307,20 +1271,6 @@ export function SparrowxInfraEngine() {
                     Up to 1 Gbps shared ports on VPS and priority 1 Gbps ports with 1 Dedicated IPv4 included on every VDS tier.
                   </p>
                 </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-white/12 bg-[#0B0E15] p-6">
-                <Floating3DVisual
-                  src="/3d/vps-kvm-cubes.svg"
-                  alt="3D floating KVM compute cluster interconnected via high-speed links"
-                  accent="cyan"
-                  size="lg"
-                  priority="lazy"
-                  width={512}
-                  height={512}
-                />
               </div>
             </div>
           </div>

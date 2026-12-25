@@ -156,8 +156,8 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Keys",
     domain: "password.sparrowx.net",
     prodUrl: "https://password.sparrowx.net",
-    desc: "100% offline CSPRNG cryptographic key & password generator with zero telemetry.",
-    badge: "FREE · OFFLINE",
+    desc: "Offline password and key generator.",
+    badge: "FREE",
     category: "security",
     logo: "/logos/sparrowx-keys.png",
   },
@@ -178,8 +178,8 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Drop Vault",
     domain: "file.sparrowx.net",
     prodUrl: "https://file.sparrowx.net",
-    desc: "Zero-login AES-256-GCM ephemeral RAM drops plus a persistent 10 GB vault.",
-    badge: "FREE · AES-256",
+    desc: "Private expiring file drops and a 10 GB saved vault.",
+    badge: "FREE",
     category: "ai-utilities",
     logo: "/logos/sparrowx-drop.png",
   },
@@ -2023,7 +2023,7 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-500 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Zero-login AES-256-GCM drops burned straight from RAM, plus 10 GB persistent vault.
+                          Private expiring file drops plus a 10 GB saved vault.
                         </p>
                         <div className="text-[10px] text-zinc-500 pt-1">
                           Free · No account required
@@ -2041,7 +2041,7 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-500 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          100% client-side CSPRNG key &amp; password engine. Zero network requests ever leave your tab.
+                          Offline password and key generator. Runs right in your browser.
                         </p>
                         <div className="text-[10px] text-zinc-500 pt-1">
                           Offline · WebCrypto API

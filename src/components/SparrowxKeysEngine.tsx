@@ -19,7 +19,6 @@ import {
   Zap,
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { RowieEmoji } from "@/components/SparrowxMascot";
 
@@ -497,27 +496,14 @@ export function SparrowxKeysEngine() {
 
       {/* SECTION 2: THE LIVE INSTRUMENT (PRECISION CONSOLE) */}
       <main className="relative flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* Compact Borderless Floating 3D Hardware Key Accent */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-1">
-          <div className="space-y-1 text-center sm:text-left">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-              Offline Cryptographic Key Generator
-            </h1>
-            <p className="text-xs sm:text-sm text-[#9CA3AF]">
-              100% browser-local Web Crypto CSPRNG entropy. Generated secrets are never transmitted.
-            </p>
-          </div>
-          <div className="w-36 sm:w-44 shrink-0">
-            <Floating3DVisual
-              src="/3d/keys-crypto-module.jpg"
-              alt="3D floating obsidian and brushed gold hardware security key"
-              accent="amber"
-              size="sm"
-              priority="lcp"
-              width={260}
-              height={260}
-            />
-          </div>
+        {/* Header */}
+        <div className="space-y-1 text-left px-1">
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            Offline Password &amp; Key Generator
+          </h1>
+          <p className="text-xs sm:text-sm text-[#9CA3AF]">
+            Generated right in your browser. Nothing is ever sent over the network.
+          </p>
         </div>
 
         {/* TOP SEGMENTED INDUSTRIAL SWITCH (MODE MATRIX) */}

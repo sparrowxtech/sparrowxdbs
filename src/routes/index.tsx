@@ -4634,11 +4634,7 @@ function Dashboard() {
                       Ingestion Endpoint:{" "}
                       <code className="text-foreground font-mono">
                         wss://vault.sparrowx.io/v2/telemetry
-                      </code>{" "}
-                      · Cipher:{" "}
-                      <span className="font-mono text-emerald-400">
-                        TLS 1.3 · AES-256-GCM · Zero-Knowledge Redaction Enforced
-                      </span>
+                      </code>
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Protected Telemetry Streams:{" "}

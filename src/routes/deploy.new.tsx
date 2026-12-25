@@ -980,9 +980,8 @@ function NewDeployProjectPage() {
                     Attach Managed PostgreSQL (db.sparrowx.net)
                   </div>
                   <div className="text-[11px] text-zinc-400">
-                    Automatically provisions isolated credentials and injects{" "}
-                    <span className="spx-mono text-zinc-200">DATABASE_URL</span> encrypted via
-                    AES-256-GCM.
+                    Automatically sets up your database and injects{" "}
+                    <span className="spx-mono text-zinc-200">DATABASE_URL</span> securely.
                   </div>
                 </div>
               </div>
@@ -1022,7 +1021,7 @@ function NewDeployProjectPage() {
                 3. Environment Variables &amp; Launch
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Secrets are encrypted with AES-256-GCM and redacted automatically from build logs.
+                Secrets are encrypted and automatically hidden from build logs.
               </p>
             </div>
 

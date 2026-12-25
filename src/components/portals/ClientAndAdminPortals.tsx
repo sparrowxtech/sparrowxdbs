@@ -228,7 +228,7 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
   {
     id: "drop",
     name: "SparrowX Drop (Encrypted Vault)",
-    tagline: "Zero-knowledge AES-256-GCM persistent 10 GB file vault & burn-after-reading transfers.",
+    tagline: "Private expiring file transfers and a 10 GB saved vault.",
     domain: "file.sparrowx.net",
     prodUrl: "https://file.sparrowx.net",
     url: "/drop",
@@ -237,7 +237,7 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
   {
     id: "keys",
     name: "SparrowX Keys (Crypto Suite)",
-    tagline: "100% offline CSPRNG password, Diceware passphrase & cryptographic key generator.",
+    tagline: "Offline password, passphrase, and key generator.",
     domain: "password.sparrowx.net",
     prodUrl: "https://password.sparrowx.net",
     url: "/keys",
@@ -1691,7 +1691,7 @@ export function ClientPortalView({
                   </div>
                   <div className="rounded-xl border border-border/60 bg-background/60 p-3">
                     <strong className="text-white block mb-0.5">3. Bank-Grade Security</strong>
-                    Encrypted at rest, zero-knowledge keys, and automated UPI AutoPay or Binance USDT instant verification.
+                    Encrypted storage with instant UPI AutoPay or Binance USDT verification.
                   </div>
                 </div>
               </div>

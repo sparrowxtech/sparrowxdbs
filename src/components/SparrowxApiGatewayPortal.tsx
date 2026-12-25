@@ -41,7 +41,6 @@ import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-conne
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
 import { LOGIN_SERVICE_PROFILES } from "@/lib/login-service-profiles";
 import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";

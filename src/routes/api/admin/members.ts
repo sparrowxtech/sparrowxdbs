@@ -227,6 +227,20 @@ export const Route = createFileRoute("/api/admin/members")({
             }
             case "set_member_status": {
               const profile = await eng.setMemberStatus(input.email, input.status, input.reason);
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: input.status === "active" ? "audit" : "security",
+                severity: input.status === "banned" ? "high" : input.status === "suspended" ? "medium" : "info",
+                service: "Admin Members",
+                title: `Member status set to ${input.status} · ${input.email}`,
+                ip,
+                fields: {
+                  Actor: auth.actorEmail,
+                  Target: input.email,
+                  Status: input.status,
+                  ...(input.reason ? { Reason: input.reason } : {}),
+                },
+              });
               return Response.json({ ok: true, profile }, { headers: NO_STORE });
             }
             case "adjust_member_coins": {
@@ -253,6 +267,21 @@ export const Route = createFileRoute("/api/admin/members")({
                 durationDays: input.durationDays,
                 autoRenew: input.autoRenew,
               });
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: "info",
+                service: "Admin Billing",
+                title: `Service granted · ${service.productName}`,
+                ip,
+                fields: {
+                  Actor: auth.actorEmail,
+                  Target: input.email,
+                  "Service ID": service.id,
+                  Price: `₹${input.priceInr}`,
+                  Days: input.durationDays,
+                },
+              });
               return Response.json({ ok: true, service }, { headers: NO_STORE });
             }
             case "update_service": {
@@ -269,6 +298,20 @@ export const Route = createFileRoute("/api/admin/members")({
                 serviceId: input.serviceId,
                 dueDate,
                 items: [{ description: input.description, quantity: 1, unitPriceInr: input.amountInr }],
+              });
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: "info",
+                service: "Admin Billing",
+                title: `Invoice created · ${invoice.invoiceNumber}`,
+                ip,
+                fields: {
+                  Actor: auth.actorEmail,
+                  Target: input.email,
+                  "Invoice ID": invoice.id,
+                  Amount: `₹${input.amountInr}`,
+                },
               });
               return Response.json({ ok: true, invoice }, { headers: NO_STORE });
             }
@@ -310,6 +353,15 @@ export const Route = createFileRoute("/api/admin/members")({
             }
             case "run_billing_cron": {
               const report = await eng.runBillingAutomationCycle();
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: "info",
+                service: "Paymenter Cron",
+                title: "Billing automation cycle executed",
+                ip,
+                fields: { Actor: auth.actorEmail },
+              });
               return Response.json({ ok: true, report }, { headers: NO_STORE });
             }
           }

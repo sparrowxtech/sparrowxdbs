@@ -53,6 +53,21 @@ export const Route = createFileRoute("/api/pay/verify")({
 
           if (existing.currency === "USDT") {
             const check = await mod.pollBinanceDepositForOrder(orderId);
+            if (check.verified) {
+              emitServerTelemetry({
+                category: "billing",
+                severity: "info",
+                service: "SparrowX Pay Verify",
+                title: `Payment verified · ${orderId}`,
+                ip,
+                fields: {
+                  "Order ID": orderId,
+                  Currency: "USDT",
+                  Email: existing.customerEmail,
+                  Amount: `${existing.exactAmount} USDT`,
+                },
+              });
+            }
             return Response.json(
               { ok: check.verified, ...check, ...(check.order ? { order: sanitize(check.order) } : {}) },
               { headers: { "Cache-Control": "no-store" } },
@@ -60,7 +75,21 @@ export const Route = createFileRoute("/api/pay/verify")({
           }
 
           const check = await mod.verifySubmittedUtr(orderId, utr);
-          if (!check.verified) {
+          if (check.verified) {
+            emitServerTelemetry({
+              category: "billing",
+              severity: "info",
+              service: "SparrowX Pay Verify",
+              title: `Payment verified · ${orderId}`,
+              ip,
+              fields: {
+                "Order ID": orderId,
+                Currency: "INR",
+                Email: existing.customerEmail,
+                Amount: `₹${existing.amountInr}`,
+              },
+            });
+          } else {
             emitServerTelemetry({
               category: "security",
               severity: "info",

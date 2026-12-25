@@ -90,9 +90,36 @@ export const Route = createFileRoute("/api/billing/services")({
               claims.email,
               input.reason || "Cancelled by client",
             );
+            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            emitServerTelemetry({
+              category: "billing",
+              severity: "medium",
+              service: "Paymenter Services",
+              title: `Service cancellation requested · ${service.productName}`,
+              ip,
+              fields: {
+                "Service ID": service.id,
+                Email: claims.email,
+                Reason: input.reason || "Cancelled by client",
+              },
+            });
             return Response.json({ ok: true, service }, { headers: NO_STORE });
           }
           const invoice = await eng.createRenewalInvoiceForService(input.serviceId, claims.email);
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          emitServerTelemetry({
+            category: "billing",
+            severity: "info",
+            service: "Paymenter Services",
+            title: `Renewal invoice created · ${invoice.invoiceNumber}`,
+            ip,
+            fields: {
+              "Service ID": input.serviceId,
+              "Invoice ID": invoice.id,
+              Email: claims.email,
+              Amount: `₹${invoice.totalInr}`,
+            },
+          });
           return Response.json({ ok: true, invoice }, { headers: NO_STORE });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Service update failed.";

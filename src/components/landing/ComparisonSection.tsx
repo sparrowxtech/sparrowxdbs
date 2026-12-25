@@ -75,7 +75,7 @@ export function ComparisonSection() {
                     <div className="flex items-start gap-2">
                       <Check className="size-4 text-white shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
-                        Native W3C WebCrypto, ephemeral RAM wipes, zero telemetry tracking
+                        Encrypted in your browser with no tracking
                       </span>
                     </div>
                   </td>

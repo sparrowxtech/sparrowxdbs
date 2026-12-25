@@ -114,6 +114,20 @@ export const Route = createFileRoute("/api/billing/tickets")({
               ...(input.serviceId ? { serviceId: input.serviceId } : {}),
               message: input.message,
             });
+            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            emitServerTelemetry({
+              category: input.department === "abuse" ? "security" : "account",
+              severity: input.priority === "urgent" || input.department === "abuse" ? "high" : "info",
+              service: "Paymenter Tickets",
+              title: `New ${input.department} ticket · ${ticket.subject}`,
+              ip,
+              fields: {
+                "Ticket ID": ticket.id,
+                Email: claims.email,
+                Department: input.department,
+                Priority: input.priority,
+              },
+            });
             return Response.json({ ok: true, ticket }, { status: 201, headers: NO_STORE });
           }
           if (input.action === "reply") {

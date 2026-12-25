@@ -51,7 +51,6 @@ import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { AnimatedCloudBackground } from "@/components/ui/AnimatedCloudBackground";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import {
   NotConfiguredNotice,
@@ -3142,19 +3141,6 @@ export function SovereignDatabaseStudio({
                 <span className="flex items-center gap-1.5">
                   <Check className="size-3.5 text-[#A3E635]" /> Direct TLS Port 5432 + Connection Caps
                 </span>
-              </div>
-
-              {/* Subtle floating 3D side accent */}
-              <div className="hidden sm:block pointer-events-none max-w-[220px] pt-2 opacity-90">
-                <Floating3DVisual
-                  src="/3d/cloud-db-cluster.svg"
-                  alt="3D floating PostgreSQL 16 sovereign database platters with orbiting pgvector glass cubes"
-                  accent="lime"
-                  size="sm"
-                  priority="lazy"
-                  width={240}
-                  height={240}
-                />
               </div>
             </div>
 

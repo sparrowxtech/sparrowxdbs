@@ -145,6 +145,21 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
             return redirectWith({ discord_error: linked.error });
           }
 
+          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { extractClientIp } = await import("@/lib/server/db-auth.server");
+          emitServerTelemetry({
+            category: "auth",
+            severity: "info",
+            service: "Discord OAuth",
+            title: "Discord account linked",
+            ip: extractClientIp(request),
+            fields: {
+              Email: claims.email,
+              "Discord User": displayName,
+              "Discord ID": me.id,
+            },
+          });
+
           // Optional immediate guild membership feedback using OAuth guilds scope
           const config = await getFreeHostingConfig();
           if (config.discordGuildId) {

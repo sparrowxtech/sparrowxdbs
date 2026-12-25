@@ -441,26 +441,26 @@ export function ClientBillingHub({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Active Services</p>
           <p className="text-2xl font-bold text-white mt-1 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
           {Boolean(data?.kpis.suspendedServices) && (
             <p className="text-[11px] text-rose-300 mt-0.5">{data?.kpis.suspendedServices} suspended</p>
           )}
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Unpaid Invoices</p>
           <p className="text-2xl font-bold text-amber-300 mt-1 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
           <p className="text-[11px] text-zinc-400 mt-0.5">
             ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Open Tickets</p>
           <p className="text-2xl font-bold text-sky-300 mt-1 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
           <p className="text-[11px] text-zinc-400 mt-0.5">Staff helpdesk</p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Account Credits</p>
           <p className="text-2xl font-bold text-emerald-300 mt-1 tabular-nums inline-flex items-center gap-1.5">
             <SparrowxCoinIcon className="size-5" size={20} lowPriority />
@@ -471,7 +471,7 @@ export function ClientBillingHub({
       </div>
 
       {/* Tab Navigation */}
-      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1">
+      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#080808] p-1">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -495,7 +495,7 @@ export function ClientBillingHub({
       </nav>
 
       {loading && !data ? (
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-10 text-center text-sm text-zinc-400 inline-flex w-full items-center justify-center gap-2">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-10 text-center text-sm text-zinc-400 inline-flex w-full items-center justify-center gap-2">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           <span>Loading your billing account…</span>
         </div>
@@ -514,7 +514,7 @@ export function ClientBillingHub({
       {/* OVERVIEW */}
       {data && tab === "overview" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+          <section className="rounded-xl border border-white/10 bg-[#0A0A0A] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Recent Services</h3>
               <button type="button" onClick={() => setTab("services")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
@@ -540,7 +540,7 @@ export function ClientBillingHub({
             )}
           </section>
 
-          <section className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+          <section className="rounded-xl border border-white/10 bg-[#0A0A0A] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Recent Invoices</h3>
               <button type="button" onClick={() => setTab("invoices")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
@@ -570,13 +570,13 @@ export function ClientBillingHub({
 
       {/* SERVICES */}
       {data && tab === "services" && (
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden">
           {services.length === 0 ? (
             <div className="p-8 text-center text-xs text-zinc-400">No services found for this view.</div>
           ) : (
             <div tabIndex={0} role="region" aria-label="Active services table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
-                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="px-4 py-3">Service</th>
                     <th className="px-4 py-3">Status</th>
@@ -653,13 +653,13 @@ export function ClientBillingHub({
 
       {/* INVOICES */}
       {data && tab === "invoices" && (
-        <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+        <div className="rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden">
           {invoices.length === 0 ? (
             <div className="p-8 text-center text-xs text-zinc-400">No invoices yet.</div>
           ) : (
             <div tabIndex={0} role="region" aria-label="Invoices table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
-                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="px-4 py-3">Invoice #</th>
                     <th className="px-4 py-3">Description</th>
@@ -706,7 +706,7 @@ export function ClientBillingHub({
                                   onChange={(e) =>
                                     setCouponInputs((prev) => ({ ...prev, [inv.id]: e.target.value }))
                                   }
-                                  className="w-20 rounded-md border border-white/15 bg-[#05070C] px-2 py-1 text-[11px] text-white"
+                                  className="w-20 rounded-md border border-white/15 bg-[#000000] px-2 py-1 text-[11px] text-white"
                                 />
                                 <button
                                   type="button"
@@ -766,7 +766,7 @@ export function ClientBillingHub({
       {/* TICKETS */}
       {data && tab === "tickets" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0D16] p-3 space-y-2 max-h-[520px] overflow-y-auto">
+          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0A0A] p-3 space-y-2 max-h-[520px] overflow-y-auto">
             {tickets.length === 0 ? (
               <div className="p-6 text-center space-y-2">
                 <MessageSquare className="size-6 text-zinc-500 mx-auto" aria-hidden="true" />
@@ -804,7 +804,7 @@ export function ClientBillingHub({
             )}
           </div>
 
-          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0D16] p-4 flex flex-col min-h-[360px]">
+          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
             {!activeTicket ? (
               <div className="flex-1 flex items-center justify-center text-xs text-zinc-500">
                 Select a ticket to view the conversation.
@@ -855,7 +855,7 @@ export function ClientBillingHub({
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Write a reply…"
-                    className="flex-1 rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5B87FF]"
+                    className="flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5B87FF]"
                   />
                   <button
                     type="submit"
@@ -875,7 +875,7 @@ export function ClientBillingHub({
       {/* CREDITS & WALLET */}
       {data && tab === "credits" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-4">
+          <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-5 space-y-4">
             <div className="flex items-center gap-2">
               <SparrowxCoinIcon className="size-6" size={24} lowPriority />
               <div>
@@ -921,7 +921,7 @@ export function ClientBillingHub({
             </button>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+          <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-5 space-y-3">
             <h3 className="text-sm font-semibold text-white">Enabled Payment Gateways</h3>
             <div className="space-y-2">
               {(data.gateways ?? []).map((gw) => (
@@ -942,7 +942,7 @@ export function ClientBillingHub({
 
       {/* Native <dialog> — New Support Ticket */}
       <dialog ref={newTicketDialogRef} className="spx-native-dialog" aria-labelledby="spx-new-ticket-title">
-        <form onSubmit={handleCreateTicket} className="rounded-2xl border border-white/15 bg-[#090C14] p-6 space-y-4 shadow-2xl">
+        <form onSubmit={handleCreateTicket} className="rounded-2xl border border-white/15 bg-[#080808] p-6 space-y-4 shadow-2xl">
           <div className="flex items-center justify-between">
             <h1 id="spx-new-ticket-title" className="text-base font-semibold text-white">Open Support Ticket</h1>
             <button
@@ -963,7 +963,7 @@ export function ClientBillingHub({
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder="e.g. Need help renewing VPS or checking invoice"
-              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-sm text-white"
+              className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-sm text-white"
             />
           </label>
           <div className="grid grid-cols-2 gap-3 text-xs">
@@ -972,7 +972,7 @@ export function ClientBillingHub({
               <select
                 value={ticketDept}
                 onChange={(e) => setTicketDept(e.target.value as PaymenterTicketDepartment)}
-                className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
               >
                 <option value="technical">Technical Support</option>
                 <option value="billing">Billing &amp; Invoices</option>
@@ -985,7 +985,7 @@ export function ClientBillingHub({
               <select
                 value={ticketPriority}
                 onChange={(e) => setTicketPriority(e.target.value as PaymenterTicketPriority)}
-                className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -1002,7 +1002,7 @@ export function ClientBillingHub({
               value={ticketMessage}
               onChange={(e) => setTicketMessage(e.target.value)}
               placeholder="Share order ID, server hostname, or issue details..."
-              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white resize-none"
+              className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white resize-none"
             />
           </label>
           <div className="flex justify-end gap-2 pt-2">
@@ -1026,7 +1026,7 @@ export function ClientBillingHub({
 
       {/* Native <dialog> — Cancel Service Confirmation */}
       <dialog ref={cancelDialogRef} className="spx-native-dialog" aria-labelledby="spx-cancel-svc-title">
-        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0D0A0E] p-6 space-y-4 shadow-2xl max-w-md mx-auto">
+        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0D0A0A] p-6 space-y-4 shadow-2xl max-w-md mx-auto">
           <h1 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
             Cancel {cancelTarget?.productName}?
           </h1>
@@ -1040,7 +1040,7 @@ export function ClientBillingHub({
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="No longer needed, switching plan..."
-              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+              className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
             />
           </label>
           <div className="flex justify-end gap-2">

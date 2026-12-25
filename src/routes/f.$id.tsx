@@ -8,7 +8,7 @@ export const Route = createFileRoute("/f/$id")({
   head: () =>
     buildNoIndexHead(
       "SparrowX Drop — Encrypted Private File Transfer",
-      "Download a zero-knowledge AES-256-GCM encrypted file shared privately via SparrowX Drop.",
+      "Download a private encrypted file shared via SparrowX Drop.",
       "/logos/sparrowx-drop.png",
     ),
   component: SparrowxFileDownloadRoute,

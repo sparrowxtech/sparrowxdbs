@@ -30,7 +30,7 @@ import {
   buildHostSitemapXml,
   resolveCanonicalSubdomainRedirect,
 } from "./lib/seo-profiles";
-//import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
+import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
 import {
   applyBackendSecurityHeaders,
   guardApiRequestHardening,
@@ -1510,10 +1510,10 @@ export default {
       }
 
       // 1b. Live SparrowX Shield Edge WAF inspection, browser verification gate & SOC telemetry
-      // const wafResult = await handleLiveEdgeWaf(request);
-      //if (wafResult.response) {
-      //return wafResult.response;
-      // }
+      const wafResult = await handleLiveEdgeWaf(request);
+      if (wafResult.response) {
+        return wafResult.response;
+      }
 
       // 2. Otherwise delegate to TanStack Start SSR handler
       const handler = await getServerEntry();
@@ -1540,11 +1540,11 @@ export default {
         varyParts.add("Host");
         headers.set("Vary", Array.from(varyParts).join(", "));
       }
-      //if (wafResult.edgeStatus !== "BYPASS") {
-      //headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
-      //headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
-      //headers.set("X-SparrowX-Ray", wafResult.rayId);
-      // }
+      if (wafResult.edgeStatus !== "BYPASS") {
+        headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
+        headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
+        headers.set("X-SparrowX-Ray", wafResult.rayId);
+      }
       // Baseline HTTP security headers across all served pages and APIs
       applyBackendSecurityHeaders(headers, request);
       headers.set("X-XSS-Protection", "0");

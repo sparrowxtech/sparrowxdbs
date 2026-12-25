@@ -53,6 +53,20 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               auth.actor,
               typeof body.targetDeploymentId === "string" ? body.targetDeploymentId : undefined,
             );
+            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            const { extractClientIp } = await import("@/lib/server/db-auth.server");
+            emitServerTelemetry({
+              category: "deploy",
+              severity: "info",
+              service: "SparrowX Deploy",
+              title: `Deployment action: ${action}`,
+              ip: extractClientIp(request),
+              fields: {
+                "Project ID": params.id,
+                Action: action,
+                Actor: auth.actor.email,
+              },
+            });
             return Response.json(res, { headers: { "Cache-Control": "no-store" } });
           }
 
@@ -137,6 +151,16 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
         }
         const { deleteProjectForActor } = await import("@/lib/server/deploy-store.server");
         const result = await deleteProjectForActor(params.id, auth.actor);
+        const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+        const { extractClientIp } = await import("@/lib/server/db-auth.server");
+        emitServerTelemetry({
+          category: "deploy",
+          severity: "medium",
+          service: "SparrowX Deploy",
+          title: `Project deleted · ${params.id}`,
+          ip: extractClientIp(request),
+          fields: { "Project ID": params.id, Actor: auth.actor.email },
+        });
         return Response.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
       },
     },

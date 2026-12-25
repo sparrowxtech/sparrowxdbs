@@ -143,8 +143,8 @@ export function ServiceBillingDrawer({
       aria-label={state.mode === "admin" ? "Admin Console" : "Billing & Support"}
       className="spx-native-dialog spx-drawer-dialog"
     >
-      <div className="h-full bg-[#06070B] border-l border-white/10 flex flex-col overflow-hidden shadow-2xl">
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 bg-[#090C14]">
+      <div className="h-full bg-[#000000] border-l border-white/10 flex flex-col overflow-hidden shadow-2xl">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 bg-[#080808]">
           <div className="flex items-center gap-2.5">
             <img src="/sparrowx-logo.png" alt="SparrowX Logo" width={20} height={20} className="size-5 object-contain" />
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200">

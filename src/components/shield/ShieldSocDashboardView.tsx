@@ -895,14 +895,14 @@ server {
           UNIFIED COLLAPSIBLE LEFT TACTICAL RAIL (64px collapsed / 228px expanded)
          ===================================================================== */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-white/[0.08] bg-[#060910]/95 sticky top-0 h-screen transition-[width] duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 border-r border-white/[0.08] bg-[#000000]/95 sticky top-0 h-screen transition-[width] duration-200 ${
           railCollapsed ? "w-16" : "w-[228px]"
         }`}
       >
         {/* Rail Brand Lockup */}
         <div className="h-14 px-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="size-8 rounded-lg border border-white/[0.1] bg-[#090D15] grid place-items-center shrink-0">
+            <div className="size-8 rounded-lg border border-white/[0.1] bg-[#080808] grid place-items-center shrink-0">
               <img
                 src="/logos/sparrowx-shield.png"
                 alt="SparrowX Shield"
@@ -1015,7 +1015,7 @@ server {
             type="button"
             onClick={onBackToClientArea}
             title={railCollapsed ? "Client Area" : undefined}
-            className={`w-full flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#090D15] hover:bg-white/[0.07] px-2.5 py-2 text-xs font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#080808] hover:bg-white/[0.07] px-2.5 py-2 text-xs font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer ${
               railCollapsed ? "justify-center px-0" : ""
             }`}
           >
@@ -1051,7 +1051,7 @@ server {
             onClick={() => setMobileRailOpen(false)}
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
           />
-          <div className="relative z-10 w-64 max-w-[82vw] bg-[#07090F] border-r border-white/[0.1] flex flex-col p-4 space-y-4">
+          <div className="relative z-10 w-64 max-w-[82vw] bg-[#000000] border-r border-white/[0.1] flex flex-col p-4 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <img src="/logos/sparrowx-shield.png" alt="SparrowX Shield" width={24} height={24} className="size-6 object-contain" />
@@ -1099,7 +1099,7 @@ server {
                 setMobileRailOpen(false);
                 onBackToClientArea();
               }}
-              className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-[#0B0E17] py-2 text-xs font-medium text-zinc-200 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-[#0A0A0A] py-2 text-xs font-medium text-zinc-200 cursor-pointer"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>Back to Client Area</span>
@@ -1113,14 +1113,14 @@ server {
          ===================================================================== */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* SINGLE COMPACT 56px STICKY TOP TELEMETRY BAR */}
-        <header className="sticky top-0 z-40 h-14 border-b border-white/[0.08] bg-[#04060A]/88 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-40 h-14 border-b border-white/[0.08] bg-[#000000]/88 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-3">
           {/* Left: Mobile Drawer Button + Domain Switcher */}
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileRailOpen(true)}
               aria-label="Open SOC navigation rail"
-              className="lg:hidden size-8 rounded-lg border border-white/[0.1] bg-[#0A0D14] grid place-items-center text-[#CBD5E1] cursor-pointer shrink-0"
+              className="lg:hidden size-8 rounded-lg border border-white/[0.1] bg-[#080808] grid place-items-center text-[#CBD5E1] cursor-pointer shrink-0"
             >
               <Menu className="size-4" aria-hidden="true" />
             </button>
@@ -1174,7 +1174,7 @@ server {
                       });
                     }
                   }}
-                  className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0A0D14] hover:border-white/[0.24] px-2.5 text-xs font-mono text-[#F4F6FA] transition-colors cursor-pointer"
+                  className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/[0.12] bg-[#080808] hover:border-white/[0.24] px-2.5 text-xs font-mono text-[#F4F6FA] transition-colors cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
@@ -1194,7 +1194,7 @@ server {
                   ref={switcherPopoverRef}
                   id={switcherMenuId}
                   popover="auto"
-                  className="spx-domain-menu-popover rounded-xl border border-white/[0.14] bg-[#090C12] p-1.5 text-zinc-100 shadow-2xl min-w-[270px]"
+                  className="spx-domain-menu-popover rounded-xl border border-white/[0.14] bg-[#080808] p-1.5 text-zinc-100 shadow-2xl min-w-[270px]"
                 >
                   <div
                     ref={switcherGroupRef}
@@ -1309,13 +1309,13 @@ server {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-[360px] rounded-lg border border-white/[0.09] bg-[#090D15] hover:border-white/[0.22] px-3 text-xs text-[#9AA5B8] hover:text-[#F3F6FB] transition-colors cursor-pointer"
+            className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-[360px] rounded-lg border border-white/[0.09] bg-[#080808] hover:border-white/[0.22] px-3 text-xs text-[#9AA5B8] hover:text-[#F3F6FB] transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 truncate">
               <Command className="size-3.5 text-[#E6EDF7] shrink-0" aria-hidden="true" />
               <span className="truncate">Quick SOC command, audit, drill…</span>
             </span>
-            <kbd className="rounded border border-white/[0.12] bg-[#060910] px-1.5 py-0.5 font-mono text-[10px] text-[#E6EDF7] shrink-0">
+            <kbd className="rounded border border-white/[0.12] bg-[#000000] px-1.5 py-0.5 font-mono text-[10px] text-[#E6EDF7] shrink-0">
               ⌘&nbsp;K
             </kbd>
           </button>
@@ -1344,12 +1344,12 @@ server {
               type="button"
               onClick={() => setCommandOpen(true)}
               aria-label="Open Command Palette"
-              className="sm:hidden size-8 rounded-lg border border-white/[0.1] bg-[#0A0D14] grid place-items-center text-[#CBD5E1] cursor-pointer"
+              className="sm:hidden size-8 rounded-lg border border-white/[0.1] bg-[#080808] grid place-items-center text-[#CBD5E1] cursor-pointer"
             >
               <Command className="size-3.5" aria-hidden="true" />
             </button>
 
-            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0D14] px-2.5 py-1 text-xs text-[#CBD5E1] max-w-[175px] truncate">
+            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#080808] px-2.5 py-1 text-xs text-[#CBD5E1] max-w-[175px] truncate">
               <User className="size-3 text-[#8A94A6] shrink-0" aria-hidden="true" />
               <span className="truncate">{activeUser.email}</span>
             </span>
@@ -1357,7 +1357,7 @@ server {
             <button
               type="button"
               onClick={onSignOut}
-              className="h-8 rounded-lg border border-white/[0.1] bg-[#0A0D14] hover:border-white/[0.24] px-3 text-xs font-medium text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
+              className="h-8 rounded-lg border border-white/[0.1] bg-[#080808] hover:border-white/[0.24] px-3 text-xs font-medium text-[#CBD5E1] hover:text-white transition-colors cursor-pointer"
             >
               Sign Out
             </button>
@@ -1408,7 +1408,7 @@ server {
                   value={eventTitle}
                   onChange={(e) => setEventTitle(e.target.value)}
                   placeholder="Log alert title…"
-                  className="h-9 flex-1 min-w-[200px] rounded-lg border border-white/[0.1] bg-[#060910] px-3 text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
+                  className="h-9 flex-1 min-w-[200px] rounded-lg border border-white/[0.1] bg-[#000000] px-3 text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
                 />
                 <input
                   type="text"
@@ -1416,7 +1416,7 @@ server {
                   value={eventSource}
                   onChange={(e) => setEventSource(e.target.value)}
                   placeholder="IP or domain…"
-                  className="h-9 w-full sm:w-48 rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
+                  className="h-9 w-full sm:w-48 rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30"
                 />
                 <button
                   type="submit"
@@ -1628,7 +1628,7 @@ server {
                       <button
                         type="button"
                         onClick={() => setPreviewCheckingDomain(activeHost)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#060910] hover:border-white/[0.25] px-2.5 text-[11px] font-mono text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#000000] hover:border-white/[0.25] px-2.5 text-[11px] font-mono text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
                       >
                         <ShieldCheck className="size-3.5 text-[#10B981]" aria-hidden="true" />
                         <span>Preview Edge Checking Page</span>
@@ -1651,7 +1651,7 @@ server {
                         onChange={(e) => setTargetDomain(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && void runDomainAudit()}
                         placeholder="yourdomain.com"
-                        className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] pl-9 pr-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35"
+                        className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#000000] pl-9 pr-3 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35"
                       />
                     </div>
                     <button
@@ -1687,7 +1687,7 @@ server {
                   ) : null}
 
                   {!liveAudit && !auditError ? (
-                    <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#060910] px-4 py-5 text-center space-y-1">
+                    <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#000000] px-4 py-5 text-center space-y-1">
                       <p className="text-xs font-medium text-[#E6EDF7]">Ready to inspect origin</p>
                       <p className="text-[11px] text-[#6E7B91]">
                         Enter any public hostname and click Run Origin Audit for live header and TLS checks.
@@ -1701,18 +1701,18 @@ server {
             {liveAudit ? (
               <SpotlightCard className="p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
-                  <span className="rounded-md border border-white/[0.16] bg-[#060910] px-2.5 py-1 text-[#F3F6FB] font-semibold">
+                  <span className="rounded-md border border-white/[0.16] bg-[#000000] px-2.5 py-1 text-[#F3F6FB] font-semibold">
                     Grade {liveAudit.scoreGrade} · {liveAudit.score}/100 ({liveAudit.riskLevel})
                   </span>
-                  <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                  <span className="rounded-md border border-white/[0.09] bg-[#000000] px-2.5 py-1 text-[#E6EDF7]">
                     TLS: {liveAudit.deepTelemetry?.tlsProtocol ?? (liveAudit.httpsReachable ? "TLSv1.3" : "Failed")}
                   </span>
                   {liveAudit.deepTelemetry?.certIssuer ? (
-                    <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                    <span className="rounded-md border border-white/[0.09] bg-[#000000] px-2.5 py-1 text-[#E6EDF7]">
                       CA: {liveAudit.deepTelemetry.certIssuer}
                     </span>
                   ) : null}
-                  <span className="rounded-md border border-white/[0.09] bg-[#060910] px-2.5 py-1 text-[#E6EDF7]">
+                  <span className="rounded-md border border-white/[0.09] bg-[#000000] px-2.5 py-1 text-[#E6EDF7]">
                     WAF: {liveAudit.deepTelemetry?.wafProvider ?? "Direct Origin"}
                   </span>
                   <span className="rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[#6EE7B7]">
@@ -1724,7 +1724,7 @@ server {
                   {liveAudit.findings.map((finding, i) => (
                     <div
                       key={`${finding.title}-${i}`}
-                      className={`rounded-lg border border-white/[0.08] bg-[#060910] p-3.5 space-y-1.5 border-l-2 ${
+                      className={`rounded-lg border border-white/[0.08] bg-[#000000] p-3.5 space-y-1.5 border-l-2 ${
                         finding.status === "passed"
                           ? "border-l-[#10B981]"
                           : finding.status === "warning"
@@ -1753,7 +1753,7 @@ server {
                 </div>
 
                 {liveAudit.advisory ? (
-                  <div className="rounded-lg border border-white/[0.12] bg-[#0D121D] p-4 space-y-2 text-xs">
+                  <div className="rounded-lg border border-white/[0.12] bg-[#0C0C0C] p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold text-[#F3F6FB]">
                         SparrowX AI Threat Advisory ({liveAudit.advisory.modelUsed})
@@ -1828,7 +1828,7 @@ server {
                           setPromptInput(sample.text);
                           runPromptInspection(sample.text);
                         }}
-                        className="rounded-md border border-white/[0.1] bg-[#060910] hover:border-white/[0.24] hover:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
+                        className="rounded-md border border-white/[0.1] bg-[#000000] hover:border-white/[0.24] hover:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#E6EDF7] hover:text-white transition-colors cursor-pointer"
                       >
                         {sample.label}
                       </button>
@@ -1841,7 +1841,7 @@ server {
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
                     placeholder="Paste an LLM prompt, SQLi payload, or ask SparrowX AI to synthesize Nginx / Cloudflare WAF rules…"
-                    className="w-full rounded-lg border border-white/[0.1] bg-[#060910] p-3.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35 resize-y"
+                    className="w-full rounded-lg border border-white/[0.12] bg-black p-3.5 font-sans text-sm leading-relaxed text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/35 resize-y"
                   />
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1857,7 +1857,7 @@ server {
                       type="button"
                       disabled={!promptInput.trim() || aiCopilotLoading}
                       onClick={() => void handleAskSparrowxAi()}
-                      className="h-9 rounded-lg border border-white/[0.14] bg-[#0E1420] hover:bg-[#151D2E] disabled:opacity-45 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      className="h-9 rounded-lg border border-white/[0.14] bg-[#0E0E0E] hover:bg-[#151D2E] disabled:opacity-45 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
                       <Sparkles
                         className={`size-3.5 text-[#E6EDF7] ${aiCopilotLoading ? "animate-spin" : ""}`}
@@ -1869,7 +1869,7 @@ server {
                 </div>
 
                 {/* Right Pane: Animated Laser Inspection Scanner + Structured Verdict */}
-                <div className="lg:col-span-5 relative rounded-xl border border-white/[0.08] bg-[#060910] p-4 flex flex-col justify-between gap-4 overflow-clip min-h-[250px]">
+                <div className="lg:col-span-5 relative rounded-xl border border-white/[0.08] bg-[#000000] p-4 flex flex-col justify-between gap-4 overflow-clip min-h-[250px]">
                   {(promptScanning || aiCopilotLoading) ? (
                     <div
                       aria-hidden="true"
@@ -1927,7 +1927,7 @@ server {
                         </div>
                       ) : null}
 
-                      <div className="rounded-lg border border-white/[0.08] bg-[#090D15] p-3 font-mono text-[11px] text-[#E6EDF7] break-all">
+                      <div className="rounded-lg border border-white/[0.08] bg-[#080808] p-3 font-mono text-[11px] text-[#E6EDF7] break-all">
                         {promptVerdict.redactedText}
                       </div>
 
@@ -1957,7 +1957,7 @@ server {
                   )}
 
                   {aiCopilotResult ? (
-                    <div className="relative z-10 rounded-lg border border-white/[0.1] bg-[#090D15] p-3.5 space-y-2 text-xs">
+                    <div className="relative z-10 rounded-lg border border-white/[0.1] bg-[#080808] p-3.5 space-y-2 text-xs">
                       <div className="flex items-center justify-between font-mono text-[10px] text-[#E6EDF7]">
                         <span className="font-semibold uppercase">{aiCopilotResult.modelUsed}</span>
                         <span className="text-[#10B981]">
@@ -1999,7 +1999,7 @@ server {
                 </p>
 
                 {/* Stack Selector Pills */}
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.09] bg-[#060910] p-1 text-xs font-mono">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.09] bg-[#000000] p-1 text-xs font-mono">
                   {(
                     [
                       { id: "nginx", label: "Nginx" },
@@ -2036,7 +2036,7 @@ server {
                     value={serverHost}
                     onChange={(e) => setServerHost(e.target.value)}
                     placeholder="yourdomain.com…"
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] focus:outline-none focus-visible:border-white/35"
+                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#F3F6FB] focus:outline-none focus-visible:border-white/35"
                   />
                 </div>
                 <div>
@@ -2050,7 +2050,7 @@ server {
                     value={serverPort}
                     onChange={(e) => setServerPort(e.target.value)}
                     placeholder="3000"
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#F3F6FB] tabular-nums focus:outline-none focus-visible:border-white/35"
+                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#F3F6FB] tabular-nums focus:outline-none focus-visible:border-white/35"
                   />
                 </div>
                 <div>
@@ -2063,13 +2063,13 @@ server {
                       type={revealSecret ? "text" : "password"}
                       readOnly
                       value={activeSensorKey}
-                      className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#060910] px-3 font-mono text-xs text-[#E6EDF7] focus:outline-none"
+                      className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#E6EDF7] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setRevealSecret((v) => !v)}
                       aria-label={revealSecret ? "Hide tenant secret key" : "Reveal tenant secret key"}
-                      className="size-9 rounded-lg border border-white/[0.1] bg-[#0E1420] grid place-items-center text-[#E6EDF7] hover:text-white cursor-pointer"
+                      className="size-9 rounded-lg border border-white/[0.1] bg-[#0E0E0E] grid place-items-center text-[#E6EDF7] hover:text-white cursor-pointer"
                     >
                       {revealSecret ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
                     </button>
@@ -2138,7 +2138,7 @@ server {
                     className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       fwFormat === fmt.id
                         ? "border-white/[0.22] bg-white/[0.1] text-white font-semibold"
-                        : "border-white/[0.08] bg-[#06080E] text-[#8A94A6] hover:text-white"
+                        : "border-white/[0.08] bg-[#000000] text-[#8A94A6] hover:text-white"
                     }`}
                   >
                     {fmt.label}
@@ -2158,7 +2158,7 @@ server {
                       if (iocError) setIocError(null);
                     }}
                     placeholder="IPv4 / CIDR or domain (e.g. 203.0.113.45)…"
-                    className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#06080E] px-3 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
+                    className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
                   />
                   <button
                     type="submit"
@@ -2211,7 +2211,7 @@ server {
                   />
                 </div>
               ) : (
-                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#06080E]/60 p-5 text-center text-xs text-[#8A94A6]">
+                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#000000]/60 p-5 text-center text-xs text-[#8A94A6]">
                   No blocklist indicators queued — add an IPv4 or domain above to compile syntax-highlighted drop rules.
                 </div>
               )}
@@ -2229,7 +2229,7 @@ server {
                     Route high-severity WAF escalations directly to Discord, Slack, PagerDuty, or SIEM.
                   </p>
                 </div>
-                <span className="font-mono text-[10px] rounded-full border border-white/[0.1] bg-[#060910] px-2.5 py-0.5 text-[#E6EDF7]">
+                <span className="font-mono text-[10px] rounded-full border border-white/[0.1] bg-[#000000] px-2.5 py-0.5 text-[#E6EDF7]">
                   {webhooks.length > 0 ? `${webhooks.length} armed` : "Standby"}
                 </span>
               </div>
@@ -2239,7 +2239,7 @@ server {
                   aria-label="Webhook provider"
                   value={whChannel}
                   onChange={(e) => setWhChannel(e.target.value as WebhookChannel)}
-                  className="h-9 rounded-lg border border-white/[0.1] bg-[#06080E] px-2.5 text-xs text-[#F4F6FA] focus:outline-none focus-visible:border-white/35"
+                  className="h-9 rounded-lg border border-white/[0.1] bg-[#000000] px-2.5 text-xs text-[#F4F6FA] focus:outline-none focus-visible:border-white/35"
                 >
                   <option value="discord">Discord</option>
                   <option value="slack">Slack</option>
@@ -2252,7 +2252,7 @@ server {
                   value={whName}
                   onChange={(e) => setWhName(e.target.value)}
                   placeholder="Alert channel name…"
-                  className="h-9 rounded-lg border border-white/[0.1] bg-[#06080E] px-3 text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
+                  className="h-9 rounded-lg border border-white/[0.1] bg-[#000000] px-3 text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
                 />
                 <div className="sm:col-span-2 flex gap-2">
                   <input
@@ -2262,7 +2262,7 @@ server {
                     value={whUrl}
                     onChange={(e) => setWhUrl(e.target.value)}
                     placeholder="https://discord.com/api/webhooks/…"
-                    className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#06080E] px-3 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
+                    className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#000000] px-3 font-mono text-xs text-[#F4F6FA] placeholder-[#64748B] focus:outline-none focus-visible:border-white/35"
                   />
                   <button
                     type="submit"
@@ -2278,7 +2278,7 @@ server {
                   {webhooks.map((w) => (
                     <li
                       key={w.id}
-                      className="rounded-lg border border-white/[0.08] bg-[#06080E] p-3 flex flex-wrap items-center justify-between gap-2.5"
+                      className="rounded-lg border border-white/[0.08] bg-[#000000] p-3 flex flex-wrap items-center justify-between gap-2.5"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2">
@@ -2316,7 +2316,7 @@ server {
                   ))}
                 </ul>
               ) : (
-                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#060910] p-4 text-center text-xs text-[#9AA5B8]">
+                <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#000000] p-4 text-center text-xs text-[#9AA5B8]">
                   No webhooks configured yet — add a Discord, Slack, or PagerDuty destination above.
                 </div>
               )}

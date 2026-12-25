@@ -27,7 +27,6 @@ import {
 } from "@/components/GrowthAndMonetizationHub";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { UnderAttackModal } from "@/components/shield/UnderAttackModal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { RowieEmoji } from "@/components/SparrowxMascot";
@@ -256,25 +255,8 @@ export function ShieldLandingView({
               </div>
             </div>
 
-            {/* Interactive Live Perimeter Audit Card + borderless floating 3D side shield */}
+            {/* Interactive Live Perimeter Audit Card */}
             <div className="relative space-y-4 min-w-0 w-full">
-              <div
-                aria-hidden="true"
-                className="flex justify-center lg:justify-end -mb-2 pointer-events-none"
-              >
-                <div className="w-36 sm:w-44">
-                  <Floating3DVisual
-                    src="/3d/shield-waf-fortress.svg"
-                    alt=""
-                    accent="crimson"
-                    size="sm"
-                    priority="lcp"
-                    width={240}
-                    height={240}
-                  />
-                </div>
-              </div>
-
             <div
               id="shield-scanner"
               className="min-w-0 w-full max-w-full overflow-hidden rounded-2xl border border-[#F4F6FA]/[0.09] bg-[#0D1017]/95 p-5 sm:p-6 shadow-[0_24px_70px_rgba(0,0,0,0.75)] space-y-4"
