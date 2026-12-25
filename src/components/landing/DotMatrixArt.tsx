@@ -419,127 +419,15 @@ export function DotMatrixSparrowBackdrop({ className = "" }: { className?: strin
  * Reusable architectural halftone dot-matrix wash for chapter panels and bento cells.
  */
 export function DotMatrixWash({
-  tone = "blue",
-  variant = "radial",
-  className = "",
+  tone: _tone = "blue",
+  variant: _variant = "radial",
+  className: _className = "",
 }: {
   tone?: DotAccentTone;
   variant?: "radial" | "streaks" | "orbit" | "diagonal";
   className?: string;
 }) {
-  const uid = useId().replace(/:/g, "");
-  const { primary, secondary } = TONE_RGB[tone];
-
-  return (
-    <div
-      aria-hidden="true"
-      className={`spx-dot-canvas pointer-events-none select-none overflow-hidden ${className}`}
-    >
-      <svg
-        viewBox="0 0 600 400"
-        preserveAspectRatio="xMidYMid slice"
-        className="block w-full h-full"
-      >
-        <defs>
-          <pattern
-            id={`wash-dots-${uid}`}
-            width="7"
-            height="7"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle cx="2" cy="2" r="1" fill={primary} />
-          </pattern>
-
-          <pattern
-            id={`wash-streaks-${uid}`}
-            width="14"
-            height="48"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle cx="3" cy="6" r="1.15" fill={secondary} fillOpacity="0.95" />
-            <circle cx="3" cy="13" r="1.05" fill={primary} fillOpacity="0.7" />
-            <circle cx="3" cy="20" r="0.95" fill={primary} fillOpacity="0.42" />
-            <circle cx="3" cy="27" r="0.85" fill={primary} fillOpacity="0.18" />
-            <circle cx="10" cy="22" r="1.1" fill={secondary} fillOpacity="0.8" />
-            <circle cx="10" cy="29" r="0.95" fill={primary} fillOpacity="0.45" />
-            <circle cx="10" cy="36" r="0.85" fill={primary} fillOpacity="0.2" />
-          </pattern>
-
-          <radialGradient id={`wash-rad-${uid}`} cx="72%" cy="32%" r="68%">
-            <stop offset="0%" stopColor="white" stopOpacity="0.95" />
-            <stop offset="55%" stopColor="white" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="black" stopOpacity="0" />
-          </radialGradient>
-
-          <linearGradient id={`wash-diag-${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="black" />
-            <stop offset="35%" stopColor="white" stopOpacity="0.72" />
-            <stop offset="68%" stopColor="white" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="black" />
-          </linearGradient>
-
-          <mask id={`wash-mask-${uid}`}>
-            <rect
-              width="600"
-              height="400"
-              fill={variant === "diagonal" ? `url(#wash-diag-${uid})` : `url(#wash-rad-${uid})`}
-            />
-          </mask>
-        </defs>
-
-        {variant === "orbit" ? (
-          <g opacity="0.72">
-            {[95, 145, 195, 245, 295].map((r, idx) => (
-              <circle
-                key={r}
-                cx="310"
-                cy="365"
-                r={r}
-                fill="none"
-                stroke={idx % 2 === 0 ? secondary : primary}
-                strokeWidth={idx === 1 ? "2.4" : "1.6"}
-                strokeDasharray={idx % 2 === 0 ? "2 6" : "2 9"}
-                strokeOpacity={0.55 - idx * 0.08}
-              />
-            ))}
-            <rect
-              width="600"
-              height="400"
-              fill={`url(#wash-dots-${uid})`}
-              mask={`url(#wash-mask-${uid})`}
-              opacity="0.25"
-            />
-          </g>
-        ) : variant === "streaks" ? (
-          <rect
-            width="600"
-            height="400"
-            fill={`url(#wash-streaks-${uid})`}
-            mask={`url(#wash-mask-${uid})`}
-            opacity="0.7"
-          />
-        ) : (
-          <>
-            <ellipse
-              cx={variant === "diagonal" ? "340" : "440"}
-              cy={variant === "diagonal" ? "200" : "130"}
-              rx="280"
-              ry="190"
-              fill={primary}
-              fillOpacity="0.09"
-            />
-            <rect
-              width="600"
-              height="400"
-              fill={`url(#wash-dots-${uid})`}
-              mask={`url(#wash-mask-${uid})`}
-              opacity="0.52"
-            />
-          </>
-        )}
-      </svg>
-    </div>
-  );
+  return null;
 }
 
 /**
@@ -648,9 +536,6 @@ export function IsolationSchematicArt() {
               <circle cx="332" cy="146" r="138" fill={`url(#iso-burst-glow-${uid})`} />
             </mask>
           </defs>
-
-          {/* Subtle dotted starfield backdrop */}
-          <rect width="640" height="360" fill={`url(#iso-bg-dots-${uid})`} />
 
           {/* Contained telemetry burst behind the center high-load node */}
           <rect width="640" height="360" fill={`url(#iso-burst-glow-${uid})`} />

@@ -1695,13 +1695,6 @@ export function SparrowxSentraSocWorkbench({
                     role="img"
                     aria-label={`Attack path topology for ${activeCase.title}`}
                   >
-                    <defs>
-                      <pattern id="soc-dot-grid" width="22" height="22" patternUnits="userSpaceOnUse">
-                        <circle cx="2" cy="2" r="0.8" fill="rgba(244,246,250,0.08)" />
-                      </pattern>
-                    </defs>
-                    <rect width="700" height="220" fill="url(#soc-dot-grid)" />
-
                     {/* Edges */}
                     {activeCase.edges.map((edge, idx) => {
                       const fromNode = activeCase.nodes.find((n) => n.id === edge.from);

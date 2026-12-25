@@ -174,7 +174,25 @@ load_all_envs() {
   PG_USER="${POSTGRES_USER:-${PG_USER:-sparrowx}}"
   PG_DB="${POSTGRES_DB:-${PG_DB:-sparrowx_db}}"
   DISCORD_WEBHOOK="${SPARROWX_KEEPER_DISCORD_WEBHOOK:-${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-${DISCORD_ALERT_WEBHOOK:-}}}}"
-  VM_PREFIX="$(printf '%s' "${PROXMOX_GATEWAY:-10.10.10.1}" | sed -E 's/\.[0-9]+$//')"
+  LOCAL_REGION="${SPARROWX_IP_AUTO_REGION:-sg-sin}"
+  case "$(printf '%s' "${LOCAL_REGION}" | tr '[:upper:]' '[:lower:]')" in
+    in-mum|in-mum1|in-bom|in-bom1|india|mumbai|in)
+      LOCAL_REGION="in-mum"
+      VM_PREFIX="${PROXMOX_INDIA_SUBNET_PREFIX:-$(printf '%s' "${PROXMOX_INDIA_GATEWAY:-10.10.20.1}" | sed -E 's/\.[0-9]+$//')}"
+      LOCAL_BRIDGE="${PROXMOX_INDIA_BRIDGE:-vmbr2}"
+      LOCAL_GATEWAY="${PROXMOX_INDIA_GATEWAY:-10.10.20.1}"
+      LOCAL_WG_IF="${PROXMOX_INDIA_WG_IF:-wg-in}"
+      REGION_SQL_FILTER="LOWER(region) IN ('in-mum','in-mum1','in-bom','in-bom1','india','mumbai','in')"
+      ;;
+    *)
+      LOCAL_REGION="sg-sin"
+      VM_PREFIX="$(printf '%s' "${PROXMOX_GATEWAY:-10.10.10.1}" | sed -E 's/\.[0-9]+$//')"
+      LOCAL_BRIDGE="${PROXMOX_BRIDGE:-vmbr1}"
+      LOCAL_GATEWAY="${PROXMOX_GATEWAY:-10.10.10.1}"
+      LOCAL_WG_IF="${PROXMOX_SG_WG_IF:-wg0}"
+      REGION_SQL_FILTER="LOWER(region) IN ('sg-sin','sg-sin1','singapore','sg')"
+      ;;
+  esac
   [ -z "${VM_PREFIX}" ] && VM_PREFIX="10.10.10"
 }
 
@@ -219,12 +237,16 @@ detect_wan_if() {
 }
 
 detect_wg_if() {
+  if [ -n "${LOCAL_WG_IF:-}" ] && command -v ip >/dev/null 2>&1 && ip link show "${LOCAL_WG_IF}" >/dev/null 2>&1; then
+    echo "${LOCAL_WG_IF}"
+    return 0
+  fi
   if command -v wg >/dev/null 2>&1; then
     local w
     w="$(wg show interfaces 2>/dev/null | awk '{print $1}' || true)"
     [ -n "${w}" ] && echo "${w}" && return 0
   fi
-  echo "wg0"
+  echo "${LOCAL_WG_IF:-wg0}"
 }
 
 detect_primary_ip() {
@@ -498,9 +520,9 @@ register_new_ip_to_pool() {
     }
   fi
 
-  local region="${SPARROWX_REGION:-sg-sin}"
-  local gw="${PROXMOX_GATEWAY:-${VM_PREFIX}.1}"
-  local bridge="${PROXMOX_BRIDGE:-vmbr1}"
+  local region="${LOCAL_REGION:-${SPARROWX_REGION:-sg-sin}}"
+  local gw="${LOCAL_GATEWAY:-${VM_PREFIX}.1}"
+  local bridge="${LOCAL_BRIDGE:-vmbr1}"
   local prefix="${PROXMOX_TUNNEL_CIDR_PREFIX:-24}"
   local esc_pub esc_priv esc_reg esc_gw esc_br esc_src
   esc_pub="$(sql_escape "${pub_ip}")"
@@ -537,7 +559,7 @@ drain_awaiting_vps_orders() {
     res="$(curl -sS -m 8 -w $'\n%{http_code}' -X POST "http://127.0.0.1:${app_port}/api/infra/ip-pool" \
       -H "Content-Type: application/json" \
       -H "x-sparrowx-admin-key: ${admin_key}" \
-      -d '{"action":"retry_queued"}' 2>/dev/null || true)"
+      -d "{\"action\":\"retry_queued\",\"region\":\"${LOCAL_REGION:-sg-sin}\"}" 2>/dev/null || true)"
     http_code="${res##*$'\n'}"
     res="${res%$'\n'*}"
     if [ "${http_code}" = "200" ]; then
@@ -603,7 +625,7 @@ run_sync_pass() {
     register_new_ip_to_pool "${api_ip}" "" "ovh-api" || true
   done < <(fetch_ovh_api_ips || true)
 
-  # 5. Sync ALL IPs currently in PostgreSQL infra_ip_pool -> live ens3 + 1:1 NAT (catches Dashboard UI & VPS deploys in <15s)
+  # 5. Sync IPs for this host's region in PostgreSQL infra_ip_pool -> live WAN NIC + 1:1 NAT
   if pg_ready; then
     local db_row db_pub db_priv
     while IFS='|' read -r db_pub db_priv; do
@@ -611,7 +633,7 @@ run_sync_pass() {
       [ "${db_pub}" = "${primary_ip}" ] && continue
       bind_1to1_nat "${db_pub}" "${db_priv}" "${wan_if}" "${wg_if}" || true
     done < <(docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -Atc \
-      "SELECT public_ipv4 || '|' || tunnel_private_ip FROM public.infra_ip_pool ORDER BY created_at ASC;" 2>/dev/null || true)
+      "SELECT public_ipv4 || '|' || tunnel_private_ip FROM public.infra_ip_pool WHERE ${REGION_SQL_FILTER} ORDER BY created_at ASC;" 2>/dev/null || true)
   fi
 
   # 6. Auto-drain any awaiting_ip VPS orders

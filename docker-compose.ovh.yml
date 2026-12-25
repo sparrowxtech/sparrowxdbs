@@ -127,6 +127,12 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       SPARROWX_DEPLOY_ENCRYPTION_KEY: ${SPARROWX_DEPLOY_ENCRYPTION_KEY:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
       SPARROWX_NGINX_APPS_LOG_DIR: /var/log/nginx/apps
+      # 10-Minute Live OVH Network, IP Pool & All-India Latency Discord Pulse
+      OVH_SG_GATEWAY_IP: ${OVH_SG_GATEWAY_IP:-}
+      OVH_INDIA_GATEWAY_IP: ${OVH_INDIA_GATEWAY_IP:-}
+      OVH_INDIA_PROBE_PORT: ${OVH_INDIA_PROBE_PORT:-}
+      SPARROWX_DISCORD_STATUS_WEBHOOK_URL: ${SPARROWX_DISCORD_STATUS_WEBHOOK_URL:-}
+      SPARROWX_NETWORK_PULSE_INTERVAL_MS: ${SPARROWX_NETWORK_PULSE_INTERVAL_MS:-}
     volumes:
       - sparrowx_appdata:/app/data
       - ./ovh/deploy-logs:/var/log/nginx/apps:ro

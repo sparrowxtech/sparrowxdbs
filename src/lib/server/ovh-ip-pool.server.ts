@@ -51,6 +51,96 @@ function getDefaultCidrPrefix(): number {
   return Number.isInteger(n) && n >= 8 && n <= 32 ? n : 24;
 }
 
+export interface RegionNetworkDefaults {
+  region: string;
+  label: string;
+  bridge: string;
+  gateway: string;
+  subnetPrefix: string;
+  cidrPrefix: number;
+  wgInterface: string;
+}
+
+export function normalizeInfraRegion(region?: string): string {
+  const raw = (region || "").trim().toLowerCase();
+  if (!raw) return "sg-sin";
+  if (
+    raw === "in-bom" ||
+    raw === "in-bom1" ||
+    raw === "in-mum" ||
+    raw === "in-mum1" ||
+    raw === "india" ||
+    raw === "mumbai" ||
+    raw === "in"
+  ) {
+    return "in-mum";
+  }
+  if (raw === "sg-sin" || raw === "sg-sin1" || raw === "singapore" || raw === "sg") {
+    return "sg-sin";
+  }
+  if (raw === "au-syd" || raw === "sydney" || raw === "au") {
+    return "au-syd";
+  }
+  return raw.slice(0, 32);
+}
+
+function getRegionAliases(canonicalRegion: string): string[] {
+  if (canonicalRegion === "in-mum") {
+    return ["in-mum", "in-mum1", "in-bom", "in-bom1", "india", "mumbai", "in"];
+  }
+  if (canonicalRegion === "sg-sin") {
+    return ["sg-sin", "sg-sin1", "singapore", "sg"];
+  }
+  if (canonicalRegion === "au-syd") {
+    return ["au-syd", "sydney", "au"];
+  }
+  return [canonicalRegion];
+}
+
+export function getRegionNetworkDefaults(region?: string): RegionNetworkDefaults {
+  const canonical = normalizeInfraRegion(region);
+  if (canonical === "in-mum") {
+    const gateway = (env("PROXMOX_INDIA_GATEWAY") || "10.10.20.1").trim();
+    const bridge = (env("PROXMOX_INDIA_BRIDGE") || "vmbr2").trim();
+    const subnetPrefix = gateway.replace(/\.\d+$/, "") || "10.10.20";
+    return {
+      region: "in-mum",
+      label: "Mumbai, India",
+      bridge,
+      gateway,
+      subnetPrefix,
+      cidrPrefix: 24,
+      wgInterface: (env("PROXMOX_INDIA_WG_IF") || "wg-in").trim(),
+    };
+  }
+  if (canonical === "sg-sin") {
+    const gateway = getDefaultGateway();
+    const bridge = getDefaultBridge();
+    const subnetPrefix = gateway.replace(/\.\d+$/, "") || "10.10.10";
+    return {
+      region: "sg-sin",
+      label: "Singapore",
+      bridge,
+      gateway,
+      subnetPrefix,
+      cidrPrefix: getDefaultCidrPrefix(),
+      wgInterface: (env("PROXMOX_SG_WG_IF") || "wg0").trim(),
+    };
+  }
+  const gateway = getDefaultGateway();
+  const bridge = getDefaultBridge();
+  const subnetPrefix = gateway.replace(/\.\d+$/, "") || "10.10.10";
+  return {
+    region: canonical,
+    label: canonical === "au-syd" ? "Sydney, Australia" : canonical,
+    bridge,
+    gateway,
+    subnetPrefix,
+    cidrPrefix: getDefaultCidrPrefix(),
+    wgInterface: "wg0",
+  };
+}
+
 function getDiskPath(): string {
   const dir = env("SPARROWX_DATA_DIR") || path.join(process.cwd(), "data");
   return path.join(dir, "ovh-ip-pool.json");
@@ -392,6 +482,14 @@ export async function listOvhTunnelIps(): Promise<OvhTunnelIpEntry[]> {
   return readDiskPool();
 }
 
+export interface RegionIpPoolCounts {
+  total: number;
+  free: number;
+  natReady: number;
+  assigned: number;
+  reserved: number;
+}
+
 export async function getOvhIpPoolSummary(): Promise<{
   total: number;
   free: number;
@@ -399,10 +497,26 @@ export async function getOvhIpPoolSummary(): Promise<{
   natReady: number;
   assigned: number;
   reserved: number;
+  byRegion: Record<string, RegionIpPoolCounts>;
   entries: OvhTunnelIpEntry[];
 }> {
   const entries = await listOvhTunnelIps();
   const freeEntries = entries.filter((e) => e.status === "free");
+  const byRegion: Record<string, RegionIpPoolCounts> = {};
+  for (const entry of entries) {
+    const key = normalizeInfraRegion(entry.region);
+    const bucket = byRegion[key] ?? { total: 0, free: 0, natReady: 0, assigned: 0, reserved: 0 };
+    bucket.total += 1;
+    if (entry.status === "free") {
+      bucket.free += 1;
+      if (entry.natBound) bucket.natReady += 1;
+    } else if (entry.status === "assigned") {
+      bucket.assigned += 1;
+    } else if (entry.status === "reserved") {
+      bucket.reserved += 1;
+    }
+    byRegion[key] = bucket;
+  }
   return {
     total: entries.length,
     free: freeEntries.length,
@@ -410,6 +524,7 @@ export async function getOvhIpPoolSummary(): Promise<{
     natReady: freeEntries.filter((e) => Boolean(e.natBound)).length,
     assigned: entries.filter((e) => e.status === "assigned").length,
     reserved: entries.filter((e) => e.status === "reserved").length,
+    byRegion,
     entries,
   };
 }
@@ -425,13 +540,14 @@ export async function addOvhTunnelIp(input: {
 }): Promise<{ ok: boolean; entry?: OvhTunnelIpEntry; error?: string }> {
   const publicIpv4 = input.publicIpv4.trim();
   const tunnelPrivateIp = input.tunnelPrivateIp.trim();
-  const gateway = (input.gateway || getDefaultGateway()).trim();
-  const bridge = (input.bridge || getDefaultBridge()).trim();
+  const region = normalizeInfraRegion(input.region);
+  const defaults = getRegionNetworkDefaults(region);
+  const gateway = (input.gateway?.trim() || defaults.gateway).trim();
+  const bridge = (input.bridge?.trim() || defaults.bridge).trim();
   const cidrPrefix =
     typeof input.cidrPrefix === "number" && input.cidrPrefix >= 8 && input.cidrPrefix <= 32
       ? Math.round(input.cidrPrefix)
-      : getDefaultCidrPrefix();
-  const region = (input.region || "sg-sin").trim().slice(0, 32);
+      : defaults.cidrPrefix;
 
   if (!isValidIpv4(publicIpv4)) {
     return { ok: false, error: `Invalid Public IPv4 address: ${publicIpv4}` };
@@ -488,12 +604,14 @@ export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {
   const skipped: string[] = [];
 
   for (const item of parsed) {
+    const region = normalizeInfraRegion(item.region || defaults?.region || "sg-sin");
+    const regionDefaults = getRegionNetworkDefaults(region);
     const res = await addOvhTunnelIp({
       publicIpv4: item.publicIpv4,
       tunnelPrivateIp: item.tunnelPrivateIp,
-      gateway: item.gateway || defaults?.gateway || getDefaultGateway(),
-      bridge: item.bridge || defaults?.bridge || getDefaultBridge(),
-      region: item.region || defaults?.region || "sg-sin",
+      gateway: item.gateway || defaults?.gateway || regionDefaults.gateway,
+      bridge: item.bridge || defaults?.bridge || regionDefaults.bridge,
+      region,
       ...(item.notes ? { notes: item.notes } : {}),
     });
     if (res.ok && res.entry) {
@@ -508,7 +626,8 @@ export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {
 
 /**
  * Atomically allocates the next free OVH Public IPv4 <-> Proxmox Tunnel IP pair.
- * Matches requested region first, then falls back to any free IP in the pool.
+ * Strictly matches the requested region (no cross-region fallback) so Singapore VMs
+ * always get Singapore IPs (vmbr1) and India VMs always get India IPs (vmbr2).
  */
 export async function allocateOvhTunnelIp(input: {
   serverId: string;
@@ -519,7 +638,9 @@ export async function allocateOvhTunnelIp(input: {
   await seedFromEnvIfNeeded();
   const now = new Date().toISOString();
   const cleanOwner = input.ownerEmail?.trim().toLowerCase() || undefined;
-  const targetRegion = input.region?.trim().toLowerCase() || "";
+  const rawRegion = input.region?.trim() || "";
+  const targetRegion = rawRegion ? normalizeInfraRegion(rawRegion) : "";
+  const regionAliases = targetRegion ? getRegionAliases(targetRegion) : [];
 
   // PostgreSQL is the authoritative, shared allocator whenever configured.
   // Never fall back to a potentially stale per-host JSON cache after a DB
@@ -531,27 +652,50 @@ export async function allocateOvhTunnelIp(input: {
       // If PostgreSQL was just enabled and is empty, migrate the local pool
       // cache first. listOvhTunnelIps uses conflict-safe inserts for this case.
       await listOvhTunnelIps();
-      const res = await pool.query(
-        `
-        WITH candidate AS (
-          SELECT id FROM public.infra_ip_pool
-          WHERE status = 'free'
-          ORDER BY (CASE WHEN nat_bound IS TRUE THEN 0 ELSE 1 END), (CASE WHEN LOWER(region) = $4 THEN 0 ELSE 1 END), created_at ASC
-          LIMIT 1
-          FOR UPDATE SKIP LOCKED
-        )
-        UPDATE public.infra_ip_pool p
-        SET status = 'assigned',
-            assigned_server_id = $1,
-            assigned_vmid = $2,
-            assigned_owner_email = $3,
-            updated_at = NOW()
-        FROM candidate
-        WHERE p.id = candidate.id
-        RETURNING p.*
-        `,
-        [input.serverId, input.vmid, cleanOwner ?? null, targetRegion],
-      );
+      const res = targetRegion
+        ? await pool.query(
+            `
+            WITH candidate AS (
+              SELECT id FROM public.infra_ip_pool
+              WHERE status = 'free'
+                AND LOWER(region) = ANY($4::text[])
+              ORDER BY (CASE WHEN nat_bound IS TRUE THEN 0 ELSE 1 END), created_at ASC
+              LIMIT 1
+              FOR UPDATE SKIP LOCKED
+            )
+            UPDATE public.infra_ip_pool p
+            SET status = 'assigned',
+                assigned_server_id = $1,
+                assigned_vmid = $2,
+                assigned_owner_email = $3,
+                updated_at = NOW()
+            FROM candidate
+            WHERE p.id = candidate.id
+            RETURNING p.*
+            `,
+            [input.serverId, input.vmid, cleanOwner ?? null, regionAliases],
+          )
+        : await pool.query(
+            `
+            WITH candidate AS (
+              SELECT id FROM public.infra_ip_pool
+              WHERE status = 'free'
+              ORDER BY (CASE WHEN nat_bound IS TRUE THEN 0 ELSE 1 END), created_at ASC
+              LIMIT 1
+              FOR UPDATE SKIP LOCKED
+            )
+            UPDATE public.infra_ip_pool p
+            SET status = 'assigned',
+                assigned_server_id = $1,
+                assigned_vmid = $2,
+                assigned_owner_email = $3,
+                updated_at = NOW()
+            FROM candidate
+            WHERE p.id = candidate.id
+            RETURNING p.*
+            `,
+            [input.serverId, input.vmid, cleanOwner ?? null],
+          );
       if (res.rows[0]) {
         const allocated = mapPgRow(res.rows[0] as Record<string, unknown>);
         const all = await listOvhTunnelIps();
@@ -566,19 +710,18 @@ export async function allocateOvhTunnelIp(input: {
   }
 
   const entries = readDiskPool();
-  const candidate =
-    entries.find(
+  const matchingFree = entries
+    .filter(
       (e) =>
         e.status === "free" &&
-        Boolean(e.natBound) &&
-        targetRegion &&
-        e.region.toLowerCase() === targetRegion,
-    ) ||
-    entries.find((e) => e.status === "free" && Boolean(e.natBound)) ||
-    entries.find(
-      (e) => e.status === "free" && targetRegion && e.region.toLowerCase() === targetRegion,
-    ) ||
-    entries.find((e) => e.status === "free");
+        (!targetRegion || normalizeInfraRegion(e.region) === targetRegion),
+    )
+    .sort((a, b) => {
+      const natDiff = (b.natBound ? 1 : 0) - (a.natBound ? 1 : 0);
+      if (natDiff !== 0) return natDiff;
+      return Date.parse(a.createdAt || "") - Date.parse(b.createdAt || "");
+    });
+  const candidate = matchingFree[0];
 
   if (!candidate) return null;
 

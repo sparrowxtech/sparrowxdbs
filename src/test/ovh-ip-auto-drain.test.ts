@@ -14,6 +14,7 @@ import {
   executeServerAction,
   getManagedInfraServerById,
   listManagedInfraServers,
+  listQueuedAwaitingIpServers,
   provisionServerFromPaidOrder,
 } from "@/lib/server/proxmox.server";
 
@@ -595,5 +596,302 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect(offlineSummary.proxmox.nodeOnline).toBe(false);
     const offlineSrv = offlineSummary.servers.find((s) => s.id === "srv-ord-telem-411");
     expect(offlineSrv?.telemetryLive).toBe(false);
+  });
+
+  it("routes Singapore (vmbr1 / 10.10.10.x) and Mumbai India (vmbr2 / 10.10.20.x) strictly to matching pools and Proxmox net0/ipconfig0", async () => {
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.221.10",
+      tunnelPrivateIp: "10.10.10.10",
+      region: "sg-sin",
+    });
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.20.10",
+      tunnelPrivateIp: "10.10.20.10",
+      region: "in-mum",
+    });
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-SG-501",
+      ownerEmail: "sg@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "sg-node.sparrowx.local",
+      region: "sg-sin",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-sg-501", "ready");
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-IN-502",
+      ownerEmail: "in@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "in-node.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-in-502", "ready");
+
+    const sgSrv = await getManagedInfraServerById("srv-ord-sg-501");
+    const inSrv = await getManagedInfraServerById("srv-ord-in-502");
+    expect(sgSrv?.ipv4).toBe("51.79.221.10");
+    expect(sgSrv?.tunnelBridge).toBe("vmbr1");
+    expect(sgSrv?.tunnelGateway).toBe("10.10.10.1");
+    expect(inSrv?.ipv4).toBe("148.113.20.10");
+    expect(inSrv?.tunnelBridge).toBe("vmbr2");
+    expect(inSrv?.tunnelGateway).toBe("10.10.20.1");
+
+    const decodedBodies = recordedConfigBodies.map((b) => decodeURIComponent(b));
+    expect(
+      decodedBodies.some(
+        (b) =>
+          b.includes("bridge=vmbr1") && b.includes("ip=10.10.10.10/24,gw=10.10.10.1"),
+      ),
+    ).toBe(true);
+    expect(
+      decodedBodies.some(
+        (b) =>
+          b.includes("bridge=vmbr2") && b.includes("ip=10.10.20.10/24,gw=10.10.20.1"),
+      ),
+    ).toBe(true);
+  });
+
+  it("enforces strict region isolation during drain (SG IP never drains IN server and vice versa)", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-ISO-IN-1",
+      ownerEmail: "in@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "iso-in.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-iso-in-1", "awaiting_ip");
+
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.222.50",
+      tunnelPrivateIp: "10.10.10.50",
+      region: "sg-sin",
+    });
+
+    const sgDrain = await drainAwaitingIpServers({ awaitCompletion: true });
+    expect(sgDrain.triggeredIds).toEqual([]);
+    expect((await getManagedInfraServerById("srv-ord-iso-in-1"))?.provisioningState).toBe(
+      "awaiting_ip",
+    );
+
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.222.50",
+      tunnelPrivateIp: "10.10.20.50",
+      region: "in-mum",
+    });
+    const inDrain = await drainAwaitingIpServers({ awaitCompletion: true, region: "in-mum" });
+    expect(inDrain.triggeredIds).toEqual(["srv-ord-iso-in-1"]);
+    expect(inDrain.completed[0]?.ipv4).toBe("148.113.222.50");
+  });
+
+  it("fires SPARROWX_IP_REQUEST_WEBHOOK_URL with region, bridge, gateway, priority, and queuePosition when queued", async () => {
+    const received: Array<Record<string, unknown>> = [];
+    const webhookServer = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+      req.on("end", () => {
+        received.push(JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>);
+        res.statusCode = 200;
+        res.end("ok");
+      });
+    });
+    await new Promise<void>((resolve) => webhookServer.listen(0, "127.0.0.1", () => resolve()));
+    const whAddr = webhookServer.address();
+    const whPort = typeof whAddr === "object" && whAddr ? whAddr.port : 0;
+    process.env.SPARROWX_IP_REQUEST_WEBHOOK_URL = `http://127.0.0.1:${whPort}/ip-needed`;
+
+    try {
+      provisionServerFromPaidOrder({
+        orderId: "ORD-WH-IN-1",
+        ownerEmail: "buyer@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Xeon Gold-1",
+        category: "vps",
+        hostname: "wh-in.sparrowx.local",
+        region: "in-mum",
+        os: "Ubuntu 24.04 LTS",
+        osId: "ubuntu-24",
+        monthlyPriceInr: 699,
+      });
+
+      const start = Date.now();
+      while (received.length === 0 && Date.now() - start < 4000) {
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({
+        event: "ip_pool_exhausted",
+        region: "in-mum",
+        regionLabel: "Mumbai, India",
+        bridge: "vmbr2",
+        gateway: "10.10.20.1",
+        serverId: "srv-ord-wh-in-1",
+        hostname: "wh-in.sparrowx.local",
+        queuePosition: 1,
+      });
+      expect(typeof received[0]?.priority).toBe("number");
+    } finally {
+      delete process.env.SPARROWX_IP_REQUEST_WEBHOOK_URL;
+      await new Promise<void>((resolve) => webhookServer.close(() => resolve()));
+    }
+  });
+
+  it("attaches newly added India IPs sequentially one by one in strict priority + FIFO order", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-PRIO-1",
+      ownerEmail: "first@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "prio-first.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-prio-1", "awaiting_ip");
+    await new Promise((r) => setTimeout(r, 25));
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-PRIO-2",
+      ownerEmail: "second@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "prio-second.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-prio-2", "awaiting_ip");
+    await new Promise((r) => setTimeout(r, 25));
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-PRIO-VIP",
+      ownerEmail: "vip@sparrowx.net",
+      planId: "xeon-vds-1",
+      planName: "Xeon VDS-1",
+      category: "vds",
+      hostname: "prio-vip.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 2999,
+    });
+    await waitForProvisioningState("srv-ord-prio-vip", "awaiting_ip");
+
+    const queue = listQueuedAwaitingIpServers("in-mum");
+    expect(queue.map((q) => q.id)).toEqual([
+      "srv-ord-prio-vip",
+      "srv-ord-prio-1",
+      "srv-ord-prio-2",
+    ]);
+
+    // Add 2 India IPs (oldest IP .10 should go to VIP, next .11 to FIFO #1, FIFO #2 stays queued)
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.50.10",
+      tunnelPrivateIp: "10.10.20.10",
+      region: "in-mum",
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.50.11",
+      tunnelPrivateIp: "10.10.20.11",
+      region: "in-mum",
+    });
+
+    const drain = await drainAwaitingIpServers({ awaitCompletion: true, region: "in-mum" });
+    expect(drain.triggeredIds).toEqual(["srv-ord-prio-vip", "srv-ord-prio-1"]);
+    expect(drain.completed.map((s) => [s.id, s.ipv4])).toEqual([
+      ["srv-ord-prio-vip", "148.113.50.10"],
+      ["srv-ord-prio-1", "148.113.50.11"],
+    ]);
+    expect((await getManagedInfraServerById("srv-ord-prio-2"))?.provisioningState).toBe(
+      "awaiting_ip",
+    );
+  });
+
+  it("POST /api/infra/ip-pool action='set_priority' reorders the awaiting_ip queue before drain", async () => {
+    provisionServerFromPaidOrder({
+      orderId: "ORD-BOOST-A",
+      ownerEmail: "a@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "boost-a.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-boost-a", "awaiting_ip");
+    await new Promise((r) => setTimeout(r, 20));
+
+    provisionServerFromPaidOrder({
+      orderId: "ORD-BOOST-B",
+      ownerEmail: "b@sparrowx.net",
+      planId: "xeon-vps-1",
+      planName: "Xeon Gold-1",
+      category: "vps",
+      hostname: "boost-b.sparrowx.local",
+      region: "in-mum",
+      os: "Ubuntu 24.04 LTS",
+      osId: "ubuntu-24",
+      monthlyPriceInr: 699,
+    });
+    await waitForProvisioningState("srv-ord-boost-b", "awaiting_ip");
+
+    const { Route } = await import("@/routes/api/infra/ip-pool");
+    const postHandler = (Route.options.server as any)?.handlers?.POST;
+    const boostRes = await postHandler({
+      request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sparrowx-admin-key": "spx_test_admin_key_123456",
+        },
+        body: JSON.stringify({
+          action: "set_priority",
+          serverId: "srv-ord-boost-b",
+          priority: 500,
+        }),
+      }),
+    });
+    expect(boostRes.status).toBe(200);
+    const boostJson = (await boostRes.json()) as {
+      ok: boolean;
+      queuedServers: Array<{ id: string; queuePosition: number }>;
+    };
+    expect(boostJson.ok).toBe(true);
+    expect(boostJson.queuedServers[0]?.id).toBe("srv-ord-boost-b");
+    expect(boostJson.queuedServers[0]?.queuePosition).toBe(1);
+
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.60.10",
+      tunnelPrivateIp: "10.10.20.10",
+      region: "in-mum",
+    });
+    const drain = await drainAwaitingIpServers({ awaitCompletion: true, region: "in-mum" });
+    expect(drain.triggeredIds).toEqual(["srv-ord-boost-b"]);
+    expect(drain.completed[0]?.ipv4).toBe("148.113.60.10");
+    expect((await getManagedInfraServerById("srv-ord-boost-a"))?.provisioningState).toBe(
+      "awaiting_ip",
+    );
   });
 });

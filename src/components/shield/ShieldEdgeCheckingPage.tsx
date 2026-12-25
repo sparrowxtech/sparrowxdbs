@@ -138,8 +138,8 @@ export function ShieldEdgeCheckingPage({
       } bg-[#05060A] text-[#F4F6FA] flex flex-col items-center justify-center gap-3.5 px-4 py-6 font-sans antialiased overflow-y-auto`}
       style={{
         backgroundImage:
-          "radial-gradient(ellipse 70% 42% at 50% -6%, rgba(249,16,58,0.15), transparent 62%), radial-gradient(ellipse 52% 38% at 85% 100%, rgba(16,185,129,0.11), transparent 65%), radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px)",
-        backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+          "radial-gradient(ellipse 70% 42% at 50% -6%, rgba(249,16,58,0.15), transparent 62%), radial-gradient(ellipse 52% 38% at 85% 100%, rgba(16,185,129,0.11), transparent 65%)",
+        backgroundSize: "100% 100%, 100% 100%",
       }}
     >
       <style>{`

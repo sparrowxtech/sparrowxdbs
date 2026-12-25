@@ -278,7 +278,7 @@ export function upsertDomainWafPolicy(input: {
     edgeCheckEnabled:
       input.edgeCheckEnabled !== undefined
         ? input.edgeCheckEnabled
-        : existing?.edgeCheckEnabled ?? true,
+        : existing?.edgeCheckEnabled ?? false,
     sensorKey: input.sensorKey ?? existing?.sensorKey,
     ownerEmail: existing?.ownerEmail ?? input.ownerEmail?.trim().toLowerCase(),
     ownerTenantId: existing?.ownerTenantId ?? input.ownerTenantId?.trim(),
@@ -355,7 +355,7 @@ async function syncConnectedTenantsFromDb(): Promise<void> {
         policiesMap.set(dom, {
           domain: dom,
           wafMode: "balanced",
-          edgeCheckEnabled: true,
+          edgeCheckEnabled: false,
           sensorKey: row.api_key,
           updatedAt: new Date().toISOString(),
         });
@@ -603,7 +603,7 @@ function renderBlockedHtml(params: {
 <title>Access Blocked | SparrowX Shield Edge WAF</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:#05060A;background-image:radial-gradient(ellipse 68% 45% at 50% 0%,rgba(249,16,58,.14),transparent 65%),radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:100% 100%,24px 24px;color:#F4F6FA;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+  body{margin:0;min-height:100vh;background:#05060A;background-image:radial-gradient(ellipse 68% 45% at 50% 0%,rgba(249,16,58,.14),transparent 65%);background-size:100% 100%;color:#F4F6FA;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
   .card{width:100%;max-width:560px;background:linear-gradient(180deg,#0C0F17 0%,#080A10 100%);border:1px solid rgba(249,16,58,.32);border-radius:18px;padding:30px;box-shadow:0 32px 96px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.08)}
   .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
   .brand{display:flex;align-items:center;gap:12px}
@@ -715,9 +715,8 @@ function renderEdgeCheckingHtml(params: {
     background:var(--bg);
     background-image:
       radial-gradient(ellipse 70% 42% at 50% -6%,rgba(249,16,58,.15),transparent 62%),
-      radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,.11),transparent 65%),
-      radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);
-    background-size:100% 100%,100% 100%,24px 24px;
+      radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,.11),transparent 65%);
+    background-size:100% 100%,100% 100%;
     color:var(--ink);
     font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
     display:flex;
@@ -1689,7 +1688,7 @@ export async function getLiveWafTelemetry(
     connected[0] || {
       domain: cleanDom || "sparrowx.net",
       wafMode: "balanced" as const,
-      edgeCheckEnabled: true,
+      edgeCheckEnabled: false,
       updatedAt: new Date().toISOString(),
     };
 

@@ -1,14 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
-import type { OvhTunnelIpEntry } from "@/lib/server/ovh-ip-pool.server";
-import type { ProxmoxTemplateSummary } from "@/lib/server/proxmox.server";
+import { ArrowUp, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
+import type { OvhTunnelIpEntry, RegionIpPoolCounts } from "@/lib/server/ovh-ip-pool.server";
+import type { ProxmoxTemplateSummary, QueuedAwaitingIpServer } from "@/lib/server/proxmox.server";
 
 interface OvhIpPoolManagerProps {
   initialTemplates?: ProxmoxTemplateSummary[] | undefined;
 }
 
+const REGION_PRESETS = [
+  { id: "sg-sin", label: "Singapore (sg-sin · vmbr1)", shortLabel: "SG", gateway: "10.10.10.1", bridge: "vmbr1" },
+  { id: "in-mum", label: "Mumbai, India (in-mum · vmbr2)", shortLabel: "IN", gateway: "10.10.20.1", bridge: "vmbr2" },
+  { id: "au-syd", label: "Sydney (au-syd)", shortLabel: "AU", gateway: "10.10.10.1", bridge: "vmbr1" },
+] as const;
+
 export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
   const [entries, setEntries] = useState<OvhTunnelIpEntry[]>([]);
+  const [queuedServers, setQueuedServers] = useState<QueuedAwaitingIpServer[]>([]);
+  const [byRegion, setByRegion] = useState<Record<string, RegionIpPoolCounts>>({});
   const [templates, setTemplates] = useState<ProxmoxTemplateSummary[]>(initialTemplates ?? []);
   const [counts, setCounts] = useState({ total: 0, free: 0, natReady: 0, assigned: 0 });
   const [poolFilter, setPoolFilter] = useState<"all" | "free" | "assigned">("all");
@@ -26,9 +34,42 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
   const [region, setRegion] = useState("sg-sin");
   const [notes, setNotes] = useState("");
 
+  const handleRegionChange = (nextRegion: string) => {
+    setRegion(nextRegion);
+    const preset = REGION_PRESETS.find((p) => p.id === nextRegion);
+    if (preset) {
+      setGateway(preset.gateway);
+      setBridge(preset.bridge);
+    }
+  };
+
   // Bulk import toggle
   const [showBulk, setShowBulk] = useState(false);
   const [bulkLines, setBulkLines] = useState("");
+
+  const applyPoolPayload = (data: {
+    total?: number;
+    free?: number;
+    natReady?: number;
+    assigned?: number;
+    byRegion?: Record<string, RegionIpPoolCounts>;
+    entries?: OvhTunnelIpEntry[];
+    queuedServers?: QueuedAwaitingIpServer[];
+    templates?: ProxmoxTemplateSummary[];
+  }) => {
+    setEntries(data.entries ?? []);
+    if (Array.isArray(data.queuedServers)) setQueuedServers(data.queuedServers);
+    if (data.byRegion && typeof data.byRegion === "object") setByRegion(data.byRegion);
+    setCounts({
+      total: data.total ?? 0,
+      free: data.free ?? 0,
+      natReady: data.natReady ?? 0,
+      assigned: data.assigned ?? 0,
+    });
+    if (Array.isArray(data.templates) && data.templates.length > 0) {
+      setTemplates(data.templates);
+    }
+  };
 
   const loadPool = useCallback(async () => {
     setLoading(true);
@@ -46,7 +87,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
         templates?: ProxmoxTemplateSummary[];
       };
       if (!res.ok || !data.ok) {
@@ -54,16 +97,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         return;
       }
       setForbidden(false);
-      setEntries(data.entries ?? []);
-      setCounts({
-        total: data.total ?? 0,
-        free: data.free ?? 0,
-        natReady: data.natReady ?? 0,
-        assigned: data.assigned ?? 0,
-      });
-      if (Array.isArray(data.templates) && data.templates.length > 0) {
-        setTemplates(data.templates);
-      }
+      applyPoolPayload(data);
     } catch {
       setError("Network error while loading SparrowX Cloud IP pool.");
     } finally {
@@ -97,19 +131,25 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
+        autoDeployTriggered?: number;
         total?: number;
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not add IP mapping.");
         return;
       }
-      setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
-      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${tunnelPrivateIp.trim()}.`);
+      applyPoolPayload(data);
+      const triggeredNote =
+        data.autoDeployTriggered && data.autoDeployTriggered > 0
+          ? ` Auto-deploying ${data.autoDeployTriggered} queued VM(s) by priority.`
+          : "";
+      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${tunnelPrivateIp.trim()} (${region}).${triggeredNote}`);
       setPublicIpv4("");
       setTunnelPrivateIp("");
       setNotes("");
@@ -140,21 +180,23 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         ok?: boolean;
         error?: string;
         addedCount?: number;
+        autoDeployTriggered?: number;
         skipped?: string[];
         total?: number;
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Bulk import failed.");
         return;
       }
-      setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
+      applyPoolPayload(data);
       setNotice(
-        `Imported ${data.addedCount ?? 0} IP pair(s)${data.skipped && data.skipped.length > 0 ? ` (${data.skipped.length} skipped)` : ""}.`,
+        `Imported ${data.addedCount ?? 0} IP pair(s)${data.skipped && data.skipped.length > 0 ? ` (${data.skipped.length} skipped)` : ""}${data.autoDeployTriggered && data.autoDeployTriggered > 0 ? ` · Auto-deploying ${data.autoDeployTriggered} queued VM(s).` : ""}.`,
       );
       setBulkLines("");
       setShowBulk(false);
@@ -181,14 +223,15 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Failed to release IP.");
         return;
       }
-      setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
+      applyPoolPayload(data);
       setNotice("IP pair released back to the free IP pool.");
     } finally {
       setBusy(false);
@@ -211,14 +254,15 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Failed to delete IP.");
         return;
       }
-      setEntries(data.entries ?? []);
-      setCounts({ total: data.total ?? 0, free: data.free ?? 0, natReady: data.natReady ?? 0, assigned: data.assigned ?? 0 });
+      applyPoolPayload(data);
       setNotice("Removed IP pair from pool.");
     } finally {
       setBusy(false);
@@ -245,19 +289,15 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         free?: number;
         natReady?: number;
         assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Failed to trigger queued VM deployment.");
         return;
       }
-      setEntries(data.entries ?? []);
-      setCounts({
-        total: data.total ?? 0,
-        free: data.free ?? 0,
-        natReady: data.natReady ?? 0,
-        assigned: data.assigned ?? 0,
-      });
+      applyPoolPayload(data);
       setNotice(
         data.autoDeployTriggered && data.autoDeployTriggered > 0
           ? `Triggered auto-deploy for ${data.autoDeployTriggered} queued VM(s).`
@@ -265,6 +305,46 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
       );
     } catch {
       setError("Network error while triggering queued VM deployment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBoostPriority = async (serverId: string, currentPriority: number) => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const nextPriority = currentPriority + 50;
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "set_priority",
+          serverId,
+          priority: nextPriority,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
+        entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Failed to update queue priority.");
+        return;
+      }
+      applyPoolPayload(data);
+      setNotice(`Updated priority for ${serverId} to ${nextPriority}.`);
+    } catch {
+      setError("Network error while updating queue priority.");
     } finally {
       setBusy(false);
     }
@@ -281,8 +361,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             <span>SparrowX Cloud IP Pool &amp; Auto-Deploy Templates</span>
           </h3>
           <p className="text-xs text-zinc-400 mt-1">
-            Paid <span className="text-sky-300 font-semibold">Intel Xeon</span> VPS orders automatically clone the chosen OS template on Proxmox, reserve the next free{" "}
-            <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x (vmbr1)</code> pair, bind Cloud 1:1 NAT via <code className="text-zinc-300">sparrowx-ip-auto</code>, and boot.{" "}
+            Paid <span className="text-sky-300 font-semibold">Intel Xeon</span> VPS orders route{" "}
+            <code className="text-sky-300">Singapore (sg-sin · vmbr1 · 10.10.10.x)</code> or{" "}
+            <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.{" "}
             <span className="text-amber-300">AMD Ryzen orders queue for 24h on-request delivery.</span>
           </p>
         </div>
@@ -324,7 +405,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             Live Instant-Clone OS Templates ({templates.length})
           </span>
           <span className="text-[11px] font-mono text-emerald-300">
-            Ready to Bind to VM: {counts.free} ({counts.natReady} NAT READY) · Assigned: {counts.assigned} · Total: {counts.total}
+            Free: {counts.free} ({REGION_PRESETS.map((p) => `${p.shortLabel}: ${byRegion[p.id]?.free ?? 0}`).join(" · ")}) · NAT Ready: {counts.natReady} · Assigned: {counts.assigned}
           </span>
         </div>
         {templates.length === 0 ? (
@@ -372,6 +453,18 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             className="w-full rounded-lg border border-white/15 bg-[#04060A] p-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-sky-400 focus:outline-none"
           />
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={region}
+              onChange={(e) => handleRegionChange(e.target.value)}
+              aria-label="Region"
+              className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
+            >
+              {REGION_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               value={gateway}
@@ -386,13 +479,6 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
               placeholder="Bridge (vmbr1)"
               className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white w-32"
             />
-            <input
-              type="text"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              placeholder="Region (sg-sin)"
-              className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white w-32"
-            />
             <button
               type="button"
               disabled={busy || !bulkLines.trim()}
@@ -405,7 +491,19 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+          <select
+            value={region}
+            onChange={(e) => handleRegionChange(e.target.value)}
+            aria-label="Region"
+            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-2.5 text-xs font-mono text-white"
+          >
+            {REGION_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
           <input
             type="text"
             required
@@ -419,21 +517,21 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             required
             value={tunnelPrivateIp}
             onChange={(e) => setTunnelPrivateIp(e.target.value)}
-            placeholder="Tunnel IP (10.10.10.10)"
+            placeholder={region === "in-mum" ? "Tunnel IP (10.10.20.10)" : "Tunnel IP (10.10.10.10)"}
             className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={gateway}
             onChange={(e) => setGateway(e.target.value)}
-            placeholder="GW 10.10.10.1"
+            placeholder={region === "in-mum" ? "GW 10.10.20.1" : "GW 10.10.10.1"}
             className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={bridge}
             onChange={(e) => setBridge(e.target.value)}
-            placeholder="vmbr1"
+            placeholder={region === "in-mum" ? "vmbr2" : "vmbr1"}
             className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <button
@@ -476,12 +574,77 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         </span>
       </div>
 
+      {/* Queued VPS Priority Queue */}
+      {queuedServers.length > 0 && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-200 font-mono">
+                Queued VPS Priority Queue ({queuedServers.length})
+              </h4>
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                Auto-attaches one by one by priority (highest first, then FIFO) when a matching regional IP is added.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy || counts.free <= 0}
+              onClick={() => void handleRetryQueued()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
+            >
+              <Rocket className="size-3" aria-hidden="true" />
+              <span>Deploy Queued VMs</span>
+            </button>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-white/10 bg-[#070A10]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-[10px] font-mono uppercase text-zinc-400 bg-white/[0.02]">
+                <tr>
+                  <th className="px-3 py-2">Pos</th>
+                  <th className="px-3 py-2">Region</th>
+                  <th className="px-3 py-2">Server / Plan</th>
+                  <th className="px-3 py-2">Owner</th>
+                  <th className="px-3 py-2">Priority</th>
+                  <th className="px-3 py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] font-mono">
+                {queuedServers.map((srv) => (
+                  <tr key={srv.id} className="hover:bg-white/[0.02]">
+                    <td className="px-3 py-2 text-amber-300 font-bold">#{srv.queuePosition}</td>
+                    <td className="px-3 py-2 text-sky-300">{srv.normalizedRegion}</td>
+                    <td className="px-3 py-2 text-zinc-200">
+                      <div className="font-semibold text-white">{srv.hostname}</div>
+                      <div className="text-[10px] text-zinc-400">{srv.planName}</div>
+                    </td>
+                    <td className="px-3 py-2 text-zinc-300">{srv.ownerEmail || "client"}</td>
+                    <td className="px-3 py-2 text-emerald-300 font-semibold">{srv.effectivePriority}</td>
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleBoostPriority(srv.id, srv.effectivePriority)}
+                        className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-1 text-[10px] font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
+                      >
+                        <ArrowUp className="size-3" aria-hidden="true" />
+                        <span>+50 Priority</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#070A10]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-white/10 text-[11px] font-mono uppercase text-zinc-400 bg-white/[0.02]">
             <tr>
               <th className="px-3.5 py-2.5">Public IPv4</th>
-              <th className="px-3.5 py-2.5">Tunnel IP (vmbr1)</th>
+              <th className="px-3.5 py-2.5">Region</th>
+              <th className="px-3.5 py-2.5">Tunnel IP / Bridge</th>
               <th className="px-3.5 py-2.5">Cloud NAT Binder</th>
               <th className="px-3.5 py-2.5">Status</th>
               <th className="px-3.5 py-2.5">Assigned VM / Owner</th>
@@ -491,9 +654,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           <tbody className="divide-y divide-white/[0.06] font-mono">
             {entries.filter((e) => poolFilter === "all" || e.status === poolFilter).length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500 font-sans">
+                <td colSpan={7} className="px-4 py-6 text-center text-zinc-500 font-sans">
                   No SparrowX Cloud IP pairs in this view. Add your{" "}
-                  <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x</code> pairs above (or run{" "}
+                  <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x / 10.10.20.x</code> pairs above (or run{" "}
                   <code className="text-zinc-300">sudo sparrowx-ip-auto add &lt;IP&gt;</code>) to enable automated post-payment Intel VPS deploys.
                 </td>
               </tr>
@@ -503,8 +666,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                 .map((entry) => (
                 <tr key={entry.id} className="hover:bg-white/[0.02]">
                   <td className="px-3.5 py-2.5 text-white font-semibold">{entry.publicIpv4}</td>
+                  <td className="px-3.5 py-2.5 text-zinc-200">{entry.region}</td>
                   <td className="px-3.5 py-2.5 text-sky-300">
-                    {entry.tunnelPrivateIp}/{entry.cidrPrefix}
+                    {entry.tunnelPrivateIp}/{entry.cidrPrefix} <span className="text-zinc-400">({entry.bridge})</span>
                   </td>
                   <td className="px-3.5 py-2.5">
                     {entry.natBound ? (

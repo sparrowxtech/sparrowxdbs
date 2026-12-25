@@ -26,12 +26,7 @@ export function Pricing({ service }: { service: Service }) {
   };
 
   return (
-    <section id="pricing" className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-16 -z-10 h-96 w-[70%] -translate-x-1/2 rounded-full"
-        style={{ background: "radial-gradient(ellipse at center, color-mix(in oklab, var(--svc) 16%, transparent), transparent 68%)" }}
-      />
+    <section id="pricing" className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24 bg-black">
       <div className="text-center">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-svc">{service.name} plans</p>
         <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Pick your node. Deploy in seconds.</h2>
@@ -57,7 +52,7 @@ export function Pricing({ service }: { service: Service }) {
                 "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
                 selectedRegion === r.id
                   ? "border-svc bg-svc/15 text-foreground"
-                  : "border-border bg-background/40 text-muted-foreground hover:text-foreground",
+                  : "border-white/10 bg-[#080808] text-muted-foreground hover:text-foreground",
               )}
             >
               {r.label}
@@ -79,8 +74,8 @@ export function Pricing({ service }: { service: Service }) {
             <div
               key={p.id}
               className={cn(
-                "glass relative flex flex-col rounded-3xl p-7 transition-transform hover:-translate-y-1",
-                p.popular && "glow-svc md:-mt-4 md:mb-4",
+                "relative flex flex-col rounded-2xl border bg-[#050505] p-6 transition-colors hover:border-white/25",
+                p.popular ? "border-svc/60" : "border-white/10",
               )}
             >
               {p.popular && (

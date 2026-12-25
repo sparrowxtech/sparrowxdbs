@@ -147,10 +147,7 @@ const ROW_TEXT_COLLATOR = new Intl.Collator(undefined, {
   sensitivity: "base",
 });
 
-const DOT_GRID_STYLE: React.CSSProperties = {
-  backgroundImage: "radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)",
-  backgroundSize: "18px 18px",
-};
+const DOT_GRID_STYLE: React.CSSProperties = {};
 
 export interface StudioTableMeta extends LiveStudioTable {}
 

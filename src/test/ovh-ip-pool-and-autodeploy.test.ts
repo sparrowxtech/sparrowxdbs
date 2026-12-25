@@ -90,12 +90,21 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
     const delBlocked = await deleteOvhTunnelIp(first!.id);
     expect(delBlocked.ok).toBe(false);
 
-    // Next allocation picks the remaining free pair
-    const second = await allocateOvhTunnelIp({
+    // Next allocation for au-syd must NOT fall back to sg-sin (strict regional isolation)
+    const crossRegionBlocked = await allocateOvhTunnelIp({
       serverId: "srv-order2",
       vmid: 202,
       ownerEmail: "buyer2@sparrowx.net",
       region: "au-syd",
+    });
+    expect(crossRegionBlocked).toBeNull();
+
+    // Matching sg-sin allocation claims the Singapore IP
+    const second = await allocateOvhTunnelIp({
+      serverId: "srv-order2",
+      vmid: 202,
+      ownerEmail: "buyer2@sparrowx.net",
+      region: "sg-sin",
     });
     expect(second?.publicIpv4).toBe("51.79.20.10");
 
@@ -116,9 +125,41 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
     expect(summary.total).toBe(2);
     expect(summary.free).toBe(1);
     expect(summary.assigned).toBe(1);
+    expect(summary.byRegion["au-syd"]?.free).toBe(1);
+    expect(summary.byRegion["sg-sin"]?.assigned).toBe(1);
 
     const delOk = await deleteOvhTunnelIp(first!.id);
     expect(delOk.ok).toBe(true);
+  });
+
+  it("applies Mumbai India (in-mum / in-bom) defaults (vmbr2 / 10.10.20.1) and isolates SG vs IN pools", async () => {
+    const addedIn = await addOvhTunnelIp({
+      publicIpv4: "148.113.10.10",
+      tunnelPrivateIp: "10.10.20.10",
+      region: "in-bom",
+    });
+    expect(addedIn.ok).toBe(true);
+    expect(addedIn.entry?.region).toBe("in-mum");
+    expect(addedIn.entry?.bridge).toBe("vmbr2");
+    expect(addedIn.entry?.gateway).toBe("10.10.20.1");
+
+    // Singapore request must NOT take the India IP
+    const sgAttempt = await allocateOvhTunnelIp({
+      serverId: "srv-sg-only",
+      vmid: 301,
+      region: "sg-sin",
+    });
+    expect(sgAttempt).toBeNull();
+
+    // India request (via either alias in-bom or in-mum) gets the India IP
+    const inAttempt = await allocateOvhTunnelIp({
+      serverId: "srv-in-only",
+      vmid: 302,
+      region: "in-mum",
+    });
+    expect(inAttempt?.publicIpv4).toBe("148.113.10.10");
+    expect(inAttempt?.bridge).toBe("vmbr2");
+    expect(inAttempt?.gateway).toBe("10.10.20.1");
   });
 
   it("identifies Proxmox templates and maps user-chosen OS images to exact spa template VMIDs (9001-9005)", () => {

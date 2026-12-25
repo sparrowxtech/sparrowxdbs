@@ -7,8 +7,8 @@ import {
 import { INFRA_REGIONS, INFRA_PLANS } from "@/lib/infra-plans";
 
 describe("SparrowX Unified APAC Nodes & Pre-Sale Latency Probe Engine", () => {
-  it("defines Singapore and Sydney, Australia APAC infrastructure nodes with zero upstream leaks", () => {
-    expect(INFRA_REGIONS).toHaveLength(2);
+  it("defines Singapore, Mumbai (India), and Sydney, Australia APAC infrastructure nodes with zero upstream leaks", () => {
+    expect(INFRA_REGIONS).toHaveLength(3);
 
     const sin = INFRA_REGIONS.find((r) => r.id === "sg-sin")!;
     expect(sin).toBeDefined();
@@ -16,6 +16,13 @@ describe("SparrowX Unified APAC Nodes & Pre-Sale Latency Probe Engine", () => {
     expect(sin.code).toBe("SIN");
     expect(sin.hub).toBe("Singapore");
     expect(sin.lookingGlassHost).toBe("lg-sg.sparrowx.net");
+
+    const mum = INFRA_REGIONS.find((r) => r.id === "in-mum")!;
+    expect(mum).toBeDefined();
+    expect(mum.country).toBe("India");
+    expect(mum.code).toBe("BOM");
+    expect(mum.hub).toBe("India");
+    expect(mum.lookingGlassHost).toBe("lg-in.sparrowx.net");
 
     const syd = INFRA_REGIONS.find((r) => r.id === "au-syd")!;
     expect(syd).toBeDefined();
@@ -31,10 +38,11 @@ describe("SparrowX Unified APAC Nodes & Pre-Sale Latency Probe Engine", () => {
     }
   });
 
-  it("verifies all 16 VPS and VDS plans are deployable in both Singapore and Sydney at unified parity pricing", () => {
+  it("verifies all 16 VPS and VDS plans are deployable in Singapore, Mumbai, and Sydney at unified parity pricing", () => {
     expect(INFRA_PLANS).toHaveLength(16);
     for (const plan of INFRA_PLANS) {
       expect(plan.regions).toContain("sg-sin");
+      expect(plan.regions).toContain("in-mum");
       expect(plan.regions).toContain("au-syd");
     }
   });

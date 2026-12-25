@@ -35,6 +35,10 @@ import {
   applyBackendSecurityHeaders,
   guardApiRequestHardening,
 } from "./lib/server/backend-hardening.server";
+import { startNetworkPulseScheduler } from "./lib/server/network-telemetry-reporter.server";
+
+// Launch the 10-minute OVH network, IP pool & All-India latency Discord pulse (no-op in tests)
+startNetworkPulseScheduler();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -1509,9 +1513,55 @@ export default {
         });
       }
 
-      // 1b. Live SparrowX Shield Edge WAF inspection, browser verification gate & SOC telemetry
+      // 1a-2. Keep headless ingest subdomains strictly JSON (never render full React SSR bundle to bots/crawlers)
+      const cleanReqHost = (reqHost || url.hostname).split(":")[0]?.trim().toLowerCase() ?? "";
+      if (
+        (cleanReqHost === "ingest.sec.sparrowx.net" ||
+          cleanReqHost === "ingest.dpdp.sparrowx.net") &&
+        !url.pathname.startsWith("/api/")
+      ) {
+        const headers = new Headers({
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        });
+        applyBackendSecurityHeaders(headers, request);
+        const isRootOrHealth =
+          (request.method === "GET" || request.method === "HEAD") &&
+          (url.pathname === "/" || url.pathname === "/health");
+        if (isRootOrHealth) {
+          return new Response(
+            request.method === "HEAD"
+              ? null
+              : JSON.stringify({
+                  ok: true,
+                  service: "sparrowx-ingest",
+                  host: cleanReqHost,
+                  headless: true,
+                  endpoints: [
+                    "/api/v1/health",
+                    "/api/v1/handshake",
+                    "/api/v1/telemetry/ingest",
+                    "/api/v1/diagnostics",
+                  ],
+                }),
+            { status: 200, headers },
+          );
+        }
+        return new Response(
+          request.method === "HEAD"
+            ? null
+            : JSON.stringify({
+                ok: false,
+                error: "Not found. Use /api/v1/* endpoints.",
+              }),
+          { status: 404, headers },
+        );
+      }
+
+      // 1b. Live SparrowX Shield Edge WAF inspection & SOC telemetry (blocks only — no default browser challenge interstitial)
       const wafResult = await handleLiveEdgeWaf(request);
-      if (wafResult.response) {
+      if (wafResult.edgeStatus === "BLOCKED" && wafResult.response) {
         return wafResult.response;
       }
 

@@ -145,9 +145,8 @@
     host.style.cssText =
       'position:fixed;inset:0;z-index:2147483647;background:#05060A;' +
       'background-image:radial-gradient(ellipse 70% 42% at 50% -6%,rgba(249,16,58,0.15),transparent 62%),' +
-      'radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,0.11),transparent 65%),' +
-      'radial-gradient(rgba(255,255,255,0.045) 1px,transparent 1px);' +
-      'background-size:100% 100%,100% 100%,24px 24px;color:#F4F6FA;' +
+      'radial-gradient(ellipse 52% 38% at 85% 100%,rgba(16,185,129,0.11),transparent 65%);' +
+      'background-size:100% 100%,100% 100%;color:#F4F6FA;' +
       'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
       'padding:24px 16px;overflow-y:auto;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;' +
       'transition:opacity 280ms ease;';

@@ -229,12 +229,12 @@ export function SparrowxInfraEngine() {
     (processorFilter === "all" || processorFilter === "xeon-gold");
 
   return (
-    <div className="min-h-screen bg-[#020307] text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
       {/* Compact Single-Line Sticky Header */}
       <header
         className={`fixed top-0 inset-x-0 z-50 transition-colors duration-200 ${
           scrolled
-            ? "bg-[#020307]/92 backdrop-blur-xl border-b border-white/12 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
+            ? "bg-black/92 backdrop-blur-xl border-b border-white/12 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
             : "bg-transparent border-b border-transparent"
         }`}
       >
@@ -291,7 +291,7 @@ export function SparrowxInfraEngine() {
             <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <a
               href="/infra/dashboard"
-              className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#0B0E15] hover:bg-white hover:text-black px-3 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150"
+              className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#080808] hover:bg-white hover:text-black px-3 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150"
             >
               <span>Dashboard</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -310,7 +310,7 @@ export function SparrowxInfraEngine() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden size-10 rounded-lg border border-white/15 bg-[#0B0E15] grid place-items-center text-white cursor-pointer"
+              className="md:hidden size-10 rounded-lg border border-white/15 bg-[#080808] grid place-items-center text-white cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="size-5" aria-hidden="true" />
@@ -322,7 +322,7 @@ export function SparrowxInfraEngine() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/10 bg-[#05060A]/98 backdrop-blur-xl px-4 py-4 space-y-2 text-sm">
+          <div className="md:hidden border-t border-white/10 bg-black backdrop-blur-xl px-4 py-4 space-y-2 text-sm">
             <a
               href="#processors"
               onClick={() => setMobileMenuOpen(false)}
@@ -376,7 +376,7 @@ export function SparrowxInfraEngine() {
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse 75% 55% at 70% 35%, rgba(237, 28, 36, 0.08), rgba(56, 189, 248, 0.07) 42%, transparent 72%)",
+                "none",
             }}
           />
 
@@ -645,8 +645,8 @@ export function SparrowxInfraEngine() {
                   }}
                   className={`group rounded-2xl border p-6 flex flex-col justify-between gap-6 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                     isSelected
-                      ? "border-sky-400 bg-[#0D1524] shadow-[0_0_32px_rgba(56,189,248,0.18)]"
-                      : "border-white/12 bg-[#0B0E15] hover:border-white/30"
+                      ? "border-sky-400 bg-[#0A0A0A] "
+                      : "border-white/12 bg-[#080808] hover:border-white/30"
                   }`}
                 >
                   <div className="space-y-2">
@@ -701,7 +701,7 @@ export function SparrowxInfraEngine() {
           {/* UNIFIED PRICING CONTROL BAR */}
           <div
             id="pricing-controls"
-            className="mt-10 scroll-mt-24 rounded-2xl border border-white/12 bg-[#080B13]/95 p-4 sm:p-5 backdrop-blur-xl space-y-4"
+            className="mt-10 scroll-mt-24 rounded-2xl border border-white/12 bg-[#050505] p-4 sm:p-5 backdrop-blur-xl space-y-4"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               {/* Primary Isolation Tablist */}
@@ -742,7 +742,7 @@ export function SparrowxInfraEngine() {
                 <div
                   role="radiogroup"
                   aria-label="Billing cycle"
-                  className="inline-flex rounded-xl border border-white/15 bg-[#04060B] p-1"
+                  className="inline-flex rounded-xl border border-white/15 bg-[#080808] p-1"
                 >
                   {BILLING_OPTIONS.map((opt) => (
                     <button
@@ -776,7 +776,7 @@ export function SparrowxInfraEngine() {
                 <div
                   role="radiogroup"
                   aria-label="Primary display currency"
-                  className="inline-flex rounded-xl border border-white/15 bg-[#04060B] p-1"
+                  className="inline-flex rounded-xl border border-white/15 bg-[#080808] p-1"
                 >
                   {(["INR", "USD"] as const).map((cur) => (
                     <button
@@ -800,7 +800,7 @@ export function SparrowxInfraEngine() {
                   <div
                     role="radiogroup"
                     aria-label="Catalog view style"
-                    className="inline-flex rounded-xl border border-white/15 bg-[#04060B] p-1"
+                    className="inline-flex rounded-xl border border-white/15 bg-[#080808] p-1"
                   >
                     <button
                       type="button"
@@ -900,10 +900,6 @@ export function SparrowxInfraEngine() {
             aria-labelledby="ryzen-plans-heading"
             className="relative scroll-mt-24 py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto border-t border-red-500/25"
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(237,28,36,0.14),transparent_70%)]"
-            />
 
             <div className="relative mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8 space-y-4">
@@ -944,7 +940,6 @@ export function SparrowxInfraEngine() {
               {/* Right Column: Interactive 3D Floating AMD Ryzen 9 9950X Processor (PRESERVED!) */}
               <div className="lg:col-span-4 flex flex-col items-center lg:items-end">
                 <div className="relative w-full max-w-[260px] sm:max-w-[300px]">
-                  <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-red-600/25 via-red-500/15 to-transparent blur-2xl rounded-3xl" />
                   <Real3DProcessorChip
                     variant="ryzen"
                     alt="Interactive 3D AMD Ryzen 9 9950X Processor"
@@ -986,7 +981,7 @@ export function SparrowxInfraEngine() {
           <section
             id="compare"
             aria-labelledby="compare-heading"
-            className="scroll-mt-24 border-t border-white/10 bg-[#060911] py-14 sm:py-16 px-4 sm:px-6"
+            className="scroll-mt-24 border-t border-white/10 bg-black py-14 sm:py-16 px-4 sm:px-6"
           >
             <div className="max-w-7xl mx-auto space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -1022,13 +1017,13 @@ export function SparrowxInfraEngine() {
                 tabIndex={0}
                 role="region"
                 aria-labelledby={tableCaptionId}
-                className="spx-infra-table-wrap rounded-2xl border border-white/12 bg-[#0B0E15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                className="spx-infra-table-wrap rounded-2xl border border-white/12 bg-[#080808] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
               >
                 <table className="spx-infra-table text-left text-sm">
                   <caption id={tableCaptionId} className="sr-only">
                     SparrowX Cloud Infra VPS and VDS price list in Singapore and Sydney, Australia
                   </caption>
-                  <thead className="bg-[#101520] text-zinc-300 border-b border-white/10">
+                  <thead className="bg-[#0A0A0A] text-zinc-300 border-b border-white/10">
                     <tr>
                       <th scope="col" className="px-4 py-3.5 font-semibold">Plan</th>
                       <th scope="col" className="px-4 py-3.5 font-semibold">Processor Tier</th>
@@ -1157,7 +1152,7 @@ export function SparrowxInfraEngine() {
 
           {/* 3 High-Trust Launch Tactics */}
           <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/25 to-[#070A10] p-6 space-y-3">
+            <div className="rounded-2xl border border-emerald-500/30 bg-[#050505] p-6 space-y-3">
               <div className="size-11 rounded-xl border border-emerald-500/35 bg-emerald-500/15 grid place-items-center text-emerald-300">
                 <RefreshCw className="size-5" aria-hidden="true" />
               </div>
@@ -1169,7 +1164,7 @@ export function SparrowxInfraEngine() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-sky-400/30 bg-gradient-to-b from-sky-950/25 to-[#070A10] p-6 space-y-3">
+            <div className="rounded-2xl border border-sky-400/30 bg-[#050505] p-6 space-y-3">
               <div className="size-11 rounded-xl border border-sky-400/35 bg-sky-400/15 grid place-items-center text-sky-300">
                 <Network className="size-5" aria-hidden="true" />
               </div>
@@ -1181,7 +1176,7 @@ export function SparrowxInfraEngine() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-amber-950/25 to-[#070A10] p-6 space-y-3">
+            <div className="rounded-2xl border border-amber-400/30 bg-[#050505] p-6 space-y-3">
               <div className="size-11 rounded-xl border border-amber-400/35 bg-amber-400/15 grid place-items-center text-amber-300">
                 <Sparkles className="size-5" aria-hidden="true" />
               </div>
@@ -1194,24 +1189,24 @@ export function SparrowxInfraEngine() {
             </div>
           </div>
 
-          {/* Native <details> Transparency Accordion (modern-web-guidance compliant) */}
+          {/* Flat, always-visible terms grid (no collapsed accordions) */}
           <div
             aria-labelledby={faqHeadingId}
-            className="spx-infra-faq mt-12 rounded-2xl border border-white/10 bg-[#080B13] p-6 sm:p-8"
+            className="mt-10 rounded-2xl border border-white/10 bg-[#050505] p-6 sm:p-8"
           >
             <h3 id={faqHeadingId} className="text-xl font-bold text-white mb-5">
-              Honest Resource &amp; Billing FAQ
+              Honest Resource &amp; Billing Terms
             </h3>
-            <div className="divide-y divide-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {TRANSPARENCY_FAQS.map((item) => (
-                <details key={item.q} className="py-3.5 group">
-                  <summary className="text-sm sm:text-base font-semibold text-zinc-100 hover:text-sky-300 transition-colors">
+                <div key={item.q} className="border-t border-white/10 pt-4">
+                  <h4 className="text-sm sm:text-base font-semibold text-white">
                     {item.q}
-                  </summary>
-                  <p className="mt-2.5 pl-5 text-sm text-zinc-400 leading-relaxed">
+                  </h4>
+                  <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">
                     {item.a}
                   </p>
-                </details>
+                </div>
               ))}
             </div>
           </div>

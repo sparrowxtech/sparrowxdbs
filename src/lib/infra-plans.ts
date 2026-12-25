@@ -18,7 +18,7 @@ export interface InfraRegion {
   city: string;
   code: string;
   flag: string;
-  hub: "Singapore" | "Australia";
+  hub: "Singapore" | "India" | "Australia";
   role: string;
   latencyHint: string;
   uplink: string;
@@ -43,6 +43,20 @@ export const INFRA_REGIONS: InfraRegion[] = [
     uplink: "1 Gbps Port · Always-On L3/L4 DDoS",
     lookingGlassHost: "lg-sg.sparrowx.net",
     coordinates: { lat: 1.3521, lon: 103.8198 },
+  },
+  {
+    id: "in-mum",
+    name: "Mumbai, India",
+    country: "India",
+    city: "Mumbai, MH",
+    code: "BOM",
+    flag: "🇮🇳",
+    hub: "India",
+    role: "India Direct Low-Latency Hub",
+    latencyHint: "India Direct Low-Latency Hub · 0% Surcharge",
+    uplink: "1 Gbps Port · Always-On L3/L4 DDoS",
+    lookingGlassHost: "lg-in.sparrowx.net",
+    coordinates: { lat: 19.076, lon: 72.8777 },
   },
   {
     id: "au-syd",
@@ -371,7 +385,7 @@ export interface InfraServerPlan {
   badge?: string;
 }
 
-const APAC_UNIFIED_REGIONS: InfraRegionId[] = ["sg-sin", "au-syd"];
+const APAC_UNIFIED_REGIONS: InfraRegionId[] = ["sg-sin", "in-mum", "au-syd"];
 
 export const INFRA_PLANS: InfraServerPlan[] = [
   // =========================================================================

@@ -11,7 +11,7 @@ export interface LatencyTargetRegion {
   flag: string;
   country: string;
   city: string;
-  hub: "Singapore" | "Australia";
+  hub: "Singapore" | "India" | "Australia";
   coordinates: { lat: number; lon: number };
   description: string;
   tier: string;
@@ -33,6 +33,20 @@ export const SPARROWX_PRIMARY_REGIONS: Record<string, LatencyTargetRegion> = {
     tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
     lookingGlassHost: "lg-sg.sparrowx.net",
     transitRoutes: ["APAC Regional Backbone", "SEA & India Low-Latency Path", "Direct Dual-Stack IPv4/IPv6"],
+  },
+  "in-mum": {
+    id: "in-mum",
+    name: "Mumbai, India",
+    code: "BOM",
+    flag: "🇮🇳",
+    country: "India",
+    city: "Mumbai, MH",
+    hub: "India",
+    coordinates: { lat: 19.076, lon: 72.8777 },
+    description: "India Direct Low-Latency APAC Infrastructure Node (0% Surcharge)",
+    tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
+    lookingGlassHost: "lg-in.sparrowx.net",
+    transitRoutes: ["India Direct Backbone", "West Coast Subsea Path", "Direct Dual-Stack IPv4/IPv6"],
   },
   "au-syd": {
     id: "au-syd",

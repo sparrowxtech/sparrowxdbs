@@ -105,4 +105,39 @@ describe("Backend Request & Security Header Hardening", () => {
     }
     expect(lastStatus).toBe(429);
   });
+
+  it("keeps headless ingest hosts strictly JSON and returns 404 JSON for non-API paths", async () => {
+    const serverMod = (await import("@/server")).default;
+    const rootRes = await serverMod.fetch(
+      new Request("https://ingest.sec.sparrowx.net/"),
+      {},
+      {},
+    );
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get("Content-Type")).toContain("application/json");
+    expect(rootRes.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    const rootJson = (await rootRes.json()) as {
+      ok: boolean;
+      service: string;
+      host: string;
+      headless: boolean;
+      endpoints: string[];
+    };
+    expect(rootJson.ok).toBe(true);
+    expect(rootJson.headless).toBe(true);
+    expect(rootJson.host).toBe("ingest.sec.sparrowx.net");
+    expect(rootJson.endpoints).toContain("/api/v1/telemetry/ingest");
+
+    const missRes = await serverMod.fetch(
+      new Request("https://ingest.sec.sparrowx.net/random-page"),
+      {},
+      {},
+    );
+    expect(missRes.status).toBe(404);
+    expect(missRes.headers.get("Content-Type")).toContain("application/json");
+    expect(missRes.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    const missJson = (await missRes.json()) as { ok: boolean; error: string };
+    expect(missJson.ok).toBe(false);
+    expect(missJson.error).toContain("/api/v1/*");
+  });
 });

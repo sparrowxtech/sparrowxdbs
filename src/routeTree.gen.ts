@@ -77,6 +77,7 @@ import { Route as ApiGatewayV1RouteImport } from './routes/api/gateway/v1'
 import { Route as ApiInfraDiagnosticsRouteImport } from './routes/api/infra/diagnostics'
 import { Route as ApiInfraIpPoolRouteImport } from './routes/api/infra/ip-pool'
 import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/latency-probe'
+import { Route as ApiInfraNetworkPulseRouteImport } from './routes/api/infra/network-pulse'
 import { Route as ApiInfraOsOptionsRouteImport } from './routes/api/infra/os-options'
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
@@ -453,6 +454,11 @@ const ApiInfraLatencyProbeRoute = ApiInfraLatencyProbeRouteImport.update({
   path: '/api/infra/latency-probe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInfraNetworkPulseRoute = ApiInfraNetworkPulseRouteImport.update({
+  id: '/api/infra/network-pulse',
+  path: '/api/infra/network-pulse',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInfraOsOptionsRoute = ApiInfraOsOptionsRouteImport.update({
   id: '/api/infra/os-options',
   path: '/api/infra/os-options',
@@ -693,6 +699,7 @@ export interface FileRoutesByFullPath {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/network-pulse': typeof ApiInfraNetworkPulseRoute
   '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -796,6 +803,7 @@ export interface FileRoutesByTo {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/network-pulse': typeof ApiInfraNetworkPulseRoute
   '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -900,6 +908,7 @@ export interface FileRoutesById {
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
+  '/api/infra/network-pulse': typeof ApiInfraNetworkPulseRoute
   '/api/infra/os-options': typeof ApiInfraOsOptionsRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
@@ -1005,6 +1014,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/network-pulse'
     | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -1108,6 +1118,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/network-pulse'
     | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -1211,6 +1222,7 @@ export interface FileRouteTypes {
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
+    | '/api/infra/network-pulse'
     | '/api/infra/os-options'
     | '/api/pay/order'
     | '/api/pay/upi-ingest'
@@ -1314,6 +1326,7 @@ export interface RootRouteChildren {
   ApiInfraDiagnosticsRoute: typeof ApiInfraDiagnosticsRoute
   ApiInfraIpPoolRoute: typeof ApiInfraIpPoolRoute
   ApiInfraLatencyProbeRoute: typeof ApiInfraLatencyProbeRoute
+  ApiInfraNetworkPulseRoute: typeof ApiInfraNetworkPulseRoute
   ApiInfraOsOptionsRoute: typeof ApiInfraOsOptionsRoute
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
@@ -1825,6 +1838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInfraLatencyProbeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/infra/network-pulse': {
+      id: '/api/infra/network-pulse'
+      path: '/api/infra/network-pulse'
+      fullPath: '/api/infra/network-pulse'
+      preLoaderRoute: typeof ApiInfraNetworkPulseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/infra/os-options': {
       id: '/api/infra/os-options'
       path: '/api/infra/os-options'
@@ -2160,6 +2180,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInfraDiagnosticsRoute: ApiInfraDiagnosticsRoute,
   ApiInfraIpPoolRoute: ApiInfraIpPoolRoute,
   ApiInfraLatencyProbeRoute: ApiInfraLatencyProbeRoute,
+  ApiInfraNetworkPulseRoute: ApiInfraNetworkPulseRoute,
   ApiInfraOsOptionsRoute: ApiInfraOsOptionsRoute,
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,

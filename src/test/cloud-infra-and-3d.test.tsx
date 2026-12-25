@@ -130,7 +130,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       expect(plan!.priceMonthlyInr).toBe(inr);
       expect(plan!.transferTb).toBe(transferTb);
       expect(plan!.dedicatedIpv4Included).toBe(ipv4Included);
-      expect(plan!.regions).toEqual(["sg-sin", "au-syd"]);
+      expect(plan!.regions).toEqual(["sg-sin", "in-mum", "au-syd"]);
     }
   });
 

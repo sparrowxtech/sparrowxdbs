@@ -16,7 +16,9 @@ import {
 import {
   allocateOvhTunnelIp,
   getOvhIpPoolSummary,
+  getRegionNetworkDefaults,
   listOvhTunnelIps,
+  normalizeInfraRegion,
   releaseOvhTunnelIp,
 } from "./ovh-ip-pool.server";
 
@@ -94,6 +96,8 @@ export interface ManagedInfraServer {
   provisioningProgressPct?: number | undefined;
   provisioningStartedAt?: string | undefined;
   provisioningLogs?: ProvisioningLogEntry[] | undefined;
+  ipQueuePriority?: number | undefined;
+  ipQueuedAt?: string | undefined;
   initialRootPassword?: string | undefined;
   initialPasswordGeneratedAt?: string | undefined;
   liveMirror?:
@@ -126,6 +130,7 @@ export interface ProxmoxConfigStatus {
 const serverStore = new Map<string, ManagedInfraServer>();
 const redeemedOrderIds = new Set<string>();
 const provisioningInFlight = new Set<string>();
+const drainPendingIds = new Set<string>();
 let serverStoreLoadedFromDisk = false;
 
 function getServerRegistryPath(): string {
@@ -393,6 +398,8 @@ const DISPLAY_REGION_LABELS = new Set([
   "sg-sin1",
   "in-bom",
   "in-bom1",
+  "in-mum",
+  "in-mum1",
   "in-maa",
   "de-fra",
   "eu-fra",
@@ -1412,12 +1419,21 @@ export async function listManagedInfraServers(options?: {
     if (
       !options?.suppressQueueDrain &&
       enrichedProxmox.nodeOnline &&
-      ipEntries.some((e) => e.status === "free") &&
       Array.from(serverStore.values()).some(
-        (s) =>
-          s.provisioningState === "awaiting_ip" &&
-          !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
-          !provisioningInFlight.has(s.id),
+        (s) => {
+          if (
+            s.provisioningState !== "awaiting_ip" ||
+            isRyzenManualDeliveryPlan(s.planId, s.planName) ||
+            provisioningInFlight.has(s.id) ||
+            drainPendingIds.has(s.id)
+          ) {
+            return false;
+          }
+          const targetRegion = normalizeInfraRegion(s.region);
+          return ipEntries.some(
+            (e) => e.status === "free" && normalizeInfraRegion(e.region) === targetRegion,
+          );
+        },
       )
     ) {
       void drainAwaitingIpServers().catch(() => {});
@@ -1688,33 +1704,41 @@ async function runAutomatedProxmoxDeployment(
 
   try {
     const vmid = await allocateNextProxmoxVmid();
+    const regionDefaults = getRegionNetworkDefaults(server.region);
     const allocated = await allocateOvhTunnelIp({
       serverId: server.id,
       vmid,
       ownerEmail: server.ownerEmail,
-      region: server.region,
+      region: regionDefaults.region,
     });
 
     if (!allocated) {
-      console.warn(
-        `[SparrowX Infra] No free IPv4 in pool for ${server.id} (${server.hostname}); remaining in awaiting_ip`,
-      );
+      server.ipQueuedAt = server.ipQueuedAt || new Date().toISOString();
+      server.ipQueuePriority = server.ipQueuePriority ?? computeDefaultIpQueuePriority(server);
       server.status = "provisioning";
       server.provisioningState = "awaiting_ip";
       server.provisioningProgressPct = 10;
-      server.provisioningMessage =
-        "No free IPv4 available in SparrowX Cloud IP Pool. Add an IP mapping in Infra Setup to deploy automatically.";
+      serverStore.set(server.id, server);
+      const regionQueue = listQueuedAwaitingIpServers(regionDefaults.region);
+      const queuePos =
+        regionQueue.find((q) => q.id === server.id)?.queuePosition ?? regionQueue.length;
+      console.warn(
+        `[SparrowX Infra] No free IPv4 in ${regionDefaults.region} pool for ${server.id} (${server.hostname}); queued #${queuePos} (priority ${server.ipQueuePriority})`,
+      );
+      server.provisioningMessage = `Waiting for a dedicated IPv4 address in ${regionDefaults.label}. Your server is queued (#${queuePos}) and will deploy automatically once assigned.`;
       appendProvisioningLog(
         server,
         "allocate",
-        "Waiting for a free SparrowX Cloud Public IPv4 pair in IP Pool",
+        `Queued in ${regionDefaults.label} (#${queuePos}, priority ${server.ipQueuePriority}) awaiting dedicated IPv4 assignment`,
       );
       serverStore.set(server.id, server);
       persistServerStoreToDisk();
+      void notifyIpPoolExhaustedWebhook(server);
       return server;
     }
 
     allocatedIpId = allocated.id;
+    delete server.ipQueuedAt;
     console.info(
       `[SparrowX Infra] Allocated ${allocated.publicIpv4} (${allocated.tunnelPrivateIp}) -> ${server.id} VMID ${vmid}`,
     );
@@ -1913,8 +1937,9 @@ async function runAutomatedProxmoxDeployment(
             Template: String(templateVmid),
             OS: server.os,
             Specs: `${server.cpuCores} vCPU · ${server.ramTotalGb} GB RAM · ${server.diskTotalGb} GB NVMe`,
+            Region: `${getRegionNetworkDefaults(allocated.region).label} (${normalizeInfraRegion(allocated.region)})`,
             "Public IPv4": allocated.publicIpv4,
-            "Tunnel IP (vmbr1)": `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} (gw ${allocated.gateway})`,
+            [`Tunnel IP (${allocated.bridge})`]: `${allocated.tunnelPrivateIp}/${allocated.cidrPrefix} (gw ${allocated.gateway})`,
           },
         }),
       )
@@ -1995,13 +2020,156 @@ export function buildUniqueAssignedIpMap(
   );
 }
 
+export function computeDefaultIpQueuePriority(
+  server: Pick<ManagedInfraServer, "category" | "monthlyPriceInr">,
+): number {
+  const base =
+    server.category === "bare-metal"
+      ? 400
+      : server.category === "dedicated"
+        ? 300
+        : server.category === "vds"
+          ? 200
+          : 100;
+  const tierWeight = Math.min(99, Math.floor(Math.max(0, server.monthlyPriceInr || 0) / 250));
+  return base + tierWeight;
+}
+
+function compareQueuedServers(a: ManagedInfraServer, b: ManagedInfraServer): number {
+  const prioA = a.ipQueuePriority ?? computeDefaultIpQueuePriority(a);
+  const prioB = b.ipQueuePriority ?? computeDefaultIpQueuePriority(b);
+  if (prioB !== prioA) return prioB - prioA;
+  const tsA = Date.parse(a.ipQueuedAt || a.provisioningStartedAt || "") || 0;
+  const tsB = Date.parse(b.ipQueuedAt || b.provisioningStartedAt || "") || 0;
+  if (tsA !== tsB) return tsA - tsB;
+  return a.id.localeCompare(b.id);
+}
+
+export interface QueuedAwaitingIpServer extends ManagedInfraServer {
+  queuePosition: number;
+  effectivePriority: number;
+  normalizedRegion: string;
+}
+
+export function listQueuedAwaitingIpServers(region?: string): QueuedAwaitingIpServer[] {
+  hydrateServerStoreFromDisk();
+  const filterRegion = region?.trim() ? normalizeInfraRegion(region) : "";
+  const matching = Array.from(serverStore.values())
+    .filter((s) => {
+      if (s.subscriptionStatus === "terminated") return false;
+      if (isRyzenManualDeliveryPlan(s.planId, s.planName)) return false;
+      if (s.provisioningState !== "awaiting_ip") return false;
+      if (filterRegion && normalizeInfraRegion(s.region) !== filterRegion) return false;
+      return true;
+    })
+    .sort(compareQueuedServers);
+
+  const regionCounters = new Map<string, number>();
+  return matching.map((srv) => {
+    const norm = normalizeInfraRegion(srv.region);
+    const pos = (regionCounters.get(norm) ?? 0) + 1;
+    regionCounters.set(norm, pos);
+    return {
+      ...srv,
+      queuePosition: pos,
+      effectivePriority: srv.ipQueuePriority ?? computeDefaultIpQueuePriority(srv),
+      normalizedRegion: norm,
+    };
+  });
+}
+
+export function setQueuedServerPriority(
+  serverId: string,
+  priority: number,
+): ManagedInfraServer | null {
+  hydrateServerStoreFromDisk();
+  const srv = serverStore.get(serverId.trim());
+  if (!srv) return null;
+  const clamped = Math.max(0, Math.min(10000, Math.round(Number(priority) || 0)));
+  srv.ipQueuePriority = clamped;
+  serverStore.set(srv.id, srv);
+  persistServerStoreToDisk();
+  return srv;
+}
+
+async function notifyIpPoolExhaustedWebhook(server: ManagedInfraServer): Promise<void> {
+  const defaults = getRegionNetworkDefaults(server.region);
+  const regionQueue = listQueuedAwaitingIpServers(defaults.region);
+  const queueEntry = regionQueue.find((q) => q.id === server.id);
+  const priority = server.ipQueuePriority ?? computeDefaultIpQueuePriority(server);
+  const queuePosition = queueEntry?.queuePosition ?? Math.max(1, regionQueue.length);
+  const queuedInRegionCount = Math.max(queuePosition, regionQueue.length);
+
+  void import("./discord-webhook.server")
+    .then(({ sendDiscordTelemetry }) =>
+      sendDiscordTelemetry({
+        category: "deploy",
+        severity: "high",
+        errorCode: "SPX_OVH_IP_POOL_EMPTY",
+        dedupeKey: `ip-request:${defaults.region}:${server.id}`,
+        service: "SparrowX Cloud IP Request Queue",
+        title: `IP Needed (${defaults.label}) — ${server.hostname} [#${queuePosition}]`,
+        description: `A paid ${defaults.label} deployment is queued because no free ${defaults.region} IPv4 pair is available.`,
+        howToFix: `Order/generate an OVH Additional IPv4 for ${defaults.label} and add it to the Infra IP Pool with region=${defaults.region}, bridge=${defaults.bridge}, gateway=${defaults.gateway}. Queued servers will auto-attach one by one by priority.`,
+        fields: {
+          Region: `${defaults.label} (${defaults.region})`,
+          "Required Bridge/Subnet": `${defaults.bridge} · ${defaults.subnetPrefix}.x / gw ${defaults.gateway}`,
+          "Server ID": server.id,
+          Hostname: server.hostname,
+          Owner: server.ownerEmail || "client",
+          Plan: `${server.planName} (₹${server.monthlyPriceInr})`,
+          Priority: String(priority),
+          "Queue Position": `#${queuePosition} of ${queuedInRegionCount}`,
+        },
+      }),
+    )
+    .catch(() => {});
+
+  const customWebhookUrl = (process.env.SPARROWX_IP_REQUEST_WEBHOOK_URL || "").trim();
+  if (customWebhookUrl && /^https?:\/\//i.test(customWebhookUrl)) {
+    try {
+      await fetch(customWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "ip_pool_exhausted",
+          region: defaults.region,
+          regionLabel: defaults.label,
+          bridge: defaults.bridge,
+          gateway: defaults.gateway,
+          subnet: `${defaults.subnetPrefix}.0/${defaults.cidrPrefix}`,
+          wgInterface: defaults.wgInterface,
+          serverId: server.id,
+          hostname: server.hostname,
+          ownerEmail: server.ownerEmail || null,
+          planId: server.planId,
+          planName: server.planName,
+          monthlyPriceInr: server.monthlyPriceInr,
+          priority,
+          queuePosition,
+          queuedInRegionCount,
+          timestamp: new Date().toISOString(),
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch (err) {
+      console.warn(
+        `[SparrowX Infra] Custom IP request webhook failed for ${server.id}:`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
+}
+
 /**
  * Automatically resumes any VPS orders waiting in `awaiting_ip` state
- * as soon as free SparrowX Cloud Public IPv4 <-> Tunnel IP pairs become available.
+ * strictly within their requested region, one by one in priority order
+ * (highest `ipQueuePriority` first, then FIFO by `ipQueuedAt`).
  */
 export async function drainAwaitingIpServers(options?: {
   awaitCompletion?: boolean;
   includeFailed?: boolean;
+  region?: string;
 }): Promise<{
   queuedCount: number;
   triggeredIds: string[];
@@ -2018,62 +2186,98 @@ export async function drainAwaitingIpServers(options?: {
     };
   }
 
+  const filterRegion = options?.region?.trim() ? normalizeInfraRegion(options.region) : "";
   const summary = await getOvhIpPoolSummary();
-  const queued = Array.from(serverStore.values()).filter(
-    (s) =>
-      !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
-      !provisioningInFlight.has(s.id) &&
-      (s.provisioningState === "awaiting_ip" ||
-        (Boolean(options?.includeFailed) &&
-          s.provisioningState === "failed" &&
-          !hasRealIpv4(s.ipv4))),
-  );
+  const queued = Array.from(serverStore.values())
+    .filter(
+      (s) =>
+        s.subscriptionStatus !== "terminated" &&
+        !isRyzenManualDeliveryPlan(s.planId, s.planName) &&
+        !provisioningInFlight.has(s.id) &&
+        !drainPendingIds.has(s.id) &&
+        (!filterRegion || normalizeInfraRegion(s.region) === filterRegion) &&
+        (s.provisioningState === "awaiting_ip" ||
+          (Boolean(options?.includeFailed) &&
+            s.provisioningState === "failed" &&
+            !hasRealIpv4(s.ipv4))),
+    )
+    .sort(compareQueuedServers);
+
   if (queued.length === 0) {
     return {
       queuedCount: 0,
       triggeredIds: [],
       completed: [],
-      reason: "No Intel Xeon servers currently waiting for IP allocation.",
+      reason: filterRegion
+        ? `No Intel Xeon servers currently waiting for IP allocation in ${filterRegion}.`
+        : "No Intel Xeon servers currently waiting for IP allocation.",
     };
   }
-  if (summary.free <= 0) {
+
+  const remainingFreeByRegion = new Map<string, number>();
+  for (const [reg, counts] of Object.entries(summary.byRegion)) {
+    remainingFreeByRegion.set(normalizeInfraRegion(reg), counts.free);
+  }
+
+  const toRun: ManagedInfraServer[] = [];
+  for (const srv of queued) {
+    const normReg = normalizeInfraRegion(srv.region);
+    const available = remainingFreeByRegion.get(normReg) ?? 0;
+    if (available > 0) {
+      remainingFreeByRegion.set(normReg, available - 1);
+      toRun.push(srv);
+      drainPendingIds.add(srv.id);
+    }
+  }
+
+  if (toRun.length === 0) {
     return {
       queuedCount: queued.length,
       triggeredIds: [],
       completed: [],
-      reason: "No free IPv4 pairs available in the SparrowX Cloud IP Pool.",
+      reason: filterRegion
+        ? `No free IPv4 pairs available in the ${filterRegion} IP Pool.`
+        : "No free IPv4 pairs available in matching regional SparrowX Cloud IP Pools.",
     };
   }
 
-  const toRun = queued.slice(0, summary.free);
   const triggeredIds = toRun.map((s) => s.id);
-  const jobs = toRun.map((srv) => {
-    const resumeInput: ProvisionServerInput = {
-      orderId: srv.id.replace(/^srv-/i, "").toUpperCase() || srv.id,
-      ...(srv.ownerEmail ? { ownerEmail: srv.ownerEmail } : {}),
-      planId: srv.planId,
-      planName: srv.planName,
-      category: srv.category,
-      hostname: srv.hostname,
-      region: srv.region,
-      os: srv.os,
-      ...(srv.osId ? { osId: srv.osId } : {}),
-      ...(srv.sshPublicKey ? { sshPublicKey: srv.sshPublicKey } : {}),
-      monthlyPriceInr: srv.monthlyPriceInr,
-      cpuCores: srv.cpuCores,
-      ramTotalGb: srv.ramTotalGb,
-      diskTotalGb: srv.diskTotalGb,
-      bandwidthQuotaTb: srv.bandwidthQuotaTb,
-    };
-    return runAutomatedProxmoxDeployment(srv, resumeInput);
-  });
+  const runSequential = async (): Promise<ManagedInfraServer[]> => {
+    const completedList: ManagedInfraServer[] = [];
+    for (const srv of toRun) {
+      const resumeInput: ProvisionServerInput = {
+        orderId: srv.id.replace(/^srv-/i, "").toUpperCase() || srv.id,
+        ...(srv.ownerEmail ? { ownerEmail: srv.ownerEmail } : {}),
+        planId: srv.planId,
+        planName: srv.planName,
+        category: srv.category,
+        hostname: srv.hostname,
+        region: normalizeInfraRegion(srv.region),
+        os: srv.os,
+        ...(srv.osId ? { osId: srv.osId } : {}),
+        ...(srv.sshPublicKey ? { sshPublicKey: srv.sshPublicKey } : {}),
+        monthlyPriceInr: srv.monthlyPriceInr,
+        cpuCores: srv.cpuCores,
+        ramTotalGb: srv.ramTotalGb,
+        diskTotalGb: srv.diskTotalGb,
+        bandwidthQuotaTb: srv.bandwidthQuotaTb,
+      };
+      try {
+        const res = await runAutomatedProxmoxDeployment(srv, resumeInput);
+        completedList.push(res);
+      } finally {
+        drainPendingIds.delete(srv.id);
+      }
+    }
+    return completedList;
+  };
 
   if (options?.awaitCompletion) {
-    const completed = await Promise.all(jobs);
+    const completed = await runSequential();
     return { queuedCount: queued.length, triggeredIds, completed };
   }
 
-  void Promise.allSettled(jobs);
+  void runSequential().catch(() => {});
   return { queuedCount: queued.length, triggeredIds, completed: [] };
 }
 
@@ -2147,8 +2351,8 @@ export function provisionServerFromPaidOrder(input: ProvisionServerInput): Manag
     wireguardIp: isRyzenManual
       ? "Pending manual provisioning"
       : proxmoxLive
-        ? "Allocating vmbr1..."
-        : `10.10.10.${10 + (serverStore.size % 200)}/24`,
+        ? `Allocating ${getRegionNetworkDefaults(input.region).bridge}...`
+        : `${getRegionNetworkDefaults(input.region).subnetPrefix}.${10 + (serverStore.size % 200)}/24`,
     ddosMode: input.category === "dedicated" || input.category === "vds" ? "NetSec L4 Strict" : "XDP/eBPF Always-On",
     cpuCores,
     cpuUsagePct: 0,

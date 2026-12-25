@@ -29,13 +29,16 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
         if (!auth.ok) return auth.response;
         try {
           const { getOvhIpPoolSummary } = await import("@/lib/server/ovh-ip-pool.server");
-          const { listProxmoxTemplates } = await import("@/lib/server/proxmox.server");
+          const { listProxmoxTemplates, listQueuedAwaitingIpServers } = await import(
+            "@/lib/server/proxmox.server"
+          );
           const [summary, templates] = await Promise.all([
             getOvhIpPoolSummary(),
             listProxmoxTemplates().catch(() => []),
           ]);
+          const queuedServers = listQueuedAwaitingIpServers();
           return Response.json(
-            { ok: true, ...summary, templates },
+            { ok: true, ...summary, queuedServers, templates },
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {
@@ -53,12 +56,52 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           const body = (await request.json()) as Record<string, unknown>;
           const mod = await import("@/lib/server/ovh-ip-pool.server");
 
-          if (body.action === "retry_queued") {
-            const { drainAwaitingIpServers, getProxmoxConfigStatus } = await import(
+          if (body.action === "set_priority") {
+            const serverId = String(body.serverId || "").trim();
+            const priority = Number(body.priority);
+            if (!serverId || !Number.isFinite(priority)) {
+              return Response.json(
+                { ok: false, error: "Valid serverId and numeric priority are required." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { setQueuedServerPriority, listQueuedAwaitingIpServers } = await import(
               "@/lib/server/proxmox.server"
             );
+            const updated = setQueuedServerPriority(serverId, priority);
+            if (!updated) {
+              return Response.json(
+                { ok: false, error: "Queued server not found." },
+                { status: 404, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ok: true,
+                server: updated,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "retry_queued") {
+            const {
+              drainAwaitingIpServers,
+              getProxmoxConfigStatus,
+              listQueuedAwaitingIpServers,
+            } = await import("@/lib/server/proxmox.server");
             const cfg = getProxmoxConfigStatus();
-            const drain = await drainAwaitingIpServers({ includeFailed: body.includeFailed === true });
+            const regionFilter =
+              typeof body.region === "string" && body.region.trim()
+                ? body.region.trim()
+                : undefined;
+            const drain = await drainAwaitingIpServers({
+              includeFailed: body.includeFailed === true,
+              ...(regionFilter ? { region: regionFilter } : {}),
+            });
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
@@ -69,6 +112,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 ...(drain.reason ? { reason: drain.reason } : {}),
                 proxmoxConfigured: cfg.configured,
                 proxmoxNode: cfg.node,
+                queuedServers: listQueuedAwaitingIpServers(),
                 ...summary,
               },
               { headers: { "Cache-Control": "no-store" } },
@@ -84,8 +128,10 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             if (!released) {
               return Response.json({ ok: false, error: "IP entry not found." }, { status: 404 });
             }
-            const { drainAwaitingIpServers } = await import("@/lib/server/proxmox.server");
-            const drain = await drainAwaitingIpServers();
+            const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            const drain = await drainAwaitingIpServers({ region: released.region });
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
@@ -93,6 +139,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 released,
                 autoDeployTriggered: drain.triggeredIds.length,
                 triggeredServerIds: drain.triggeredIds,
+                queuedServers: listQueuedAwaitingIpServers(),
                 ...summary,
               },
               { headers: { "Cache-Control": "no-store" } },
@@ -113,11 +160,18 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             });
             let autoDeployTriggered = 0;
             let triggeredServerIds: string[] = [];
+            const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
+              "@/lib/server/proxmox.server"
+            );
             if (result.added.length > 0) {
-              const { drainAwaitingIpServers } = await import("@/lib/server/proxmox.server");
-              const drain = await drainAwaitingIpServers();
-              autoDeployTriggered = drain.triggeredIds.length;
-              triggeredServerIds = drain.triggeredIds;
+              const affectedRegions = Array.from(
+                new Set(result.added.map((entry) => mod.normalizeInfraRegion(entry.region))),
+              );
+              for (const reg of affectedRegions) {
+                const drain = await drainAwaitingIpServers({ region: reg });
+                autoDeployTriggered += drain.triggeredIds.length;
+                triggeredServerIds.push(...drain.triggeredIds);
+              }
             }
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
@@ -127,6 +181,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 skipped: result.skipped,
                 autoDeployTriggered,
                 triggeredServerIds,
+                queuedServers: listQueuedAwaitingIpServers(),
                 ...summary,
               },
               { status: 201, headers: { "Cache-Control": "no-store" } },
@@ -158,8 +213,12 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             );
           }
 
-          const { drainAwaitingIpServers } = await import("@/lib/server/proxmox.server");
-          const drain = await drainAwaitingIpServers();
+          const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
+            "@/lib/server/proxmox.server"
+          );
+          const drain = await drainAwaitingIpServers(
+            added.entry?.region ? { region: added.entry.region } : undefined,
+          );
           const summary = await mod.getOvhIpPoolSummary();
           return Response.json(
             {
@@ -167,6 +226,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               entry: added.entry,
               autoDeployTriggered: drain.triggeredIds.length,
               triggeredServerIds: drain.triggeredIds,
+              queuedServers: listQueuedAwaitingIpServers(),
               ...summary,
             },
             { status: 201, headers: { "Cache-Control": "no-store" } },
@@ -196,9 +256,10 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }
+          const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
           const summary = await mod.getOvhIpPoolSummary();
           return Response.json(
-            { ok: true, ...summary },
+            { ok: true, queuedServers: listQueuedAwaitingIpServers(), ...summary },
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {

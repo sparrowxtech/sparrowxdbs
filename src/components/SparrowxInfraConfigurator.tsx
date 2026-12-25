@@ -274,9 +274,9 @@ export function SparrowxInfraConfigurator({
   };
 
   return (
-    <div className="min-h-screen bg-[#020307] text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
       {/* Top Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#020307]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/95 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <a
@@ -302,7 +302,7 @@ export function SparrowxInfraConfigurator({
 
           <div className="flex items-center gap-2">
             <SparrowxWalletPill compact />
-            <div className="inline-flex rounded-lg border border-white/15 bg-[#0B0E15] p-0.5 text-xs font-mono">
+            <div className="inline-flex rounded-lg border border-white/15 bg-[#080808] p-0.5 text-xs font-mono">
               {(["INR", "USD"] as const).map((cur) => (
                 <button
                   key={cur}
@@ -362,7 +362,7 @@ export function SparrowxInfraConfigurator({
           {/* LEFT 8 COLUMNS */}
           <div className="lg:col-span-8 space-y-8">
             {/* STEP 1: PLAN SELECTOR */}
-            <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4">
+            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
@@ -413,7 +413,7 @@ export function SparrowxInfraConfigurator({
                       className={`group rounded-xl border p-3.5 text-left transition-all cursor-pointer flex items-start gap-3 ${
                         active
                           ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#05070D] hover:border-white/25"
+                          : "border-white/10 bg-[#080808] hover:border-white/25"
                       }`}
                     >
                       {isXeon ? (
@@ -441,15 +441,6 @@ export function SparrowxInfraConfigurator({
                           <span>{plan.storage}</span>
                           <span>·</span>
                           <span>{plan.transferTb} TB</span>
-                          <span
-                            className={`ml-auto rounded px-1.5 py-0.5 text-[9px] font-semibold ${
-                              isXeon
-                                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                                : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                            }`}
-                          >
-                            {isXeon ? "Instant Auto-Deploy" : "On Request · 24h Delivery"}
-                          </span>
                         </div>
                       </div>
                     </button>
@@ -459,7 +450,7 @@ export function SparrowxInfraConfigurator({
             </section>
 
             {/* STEP 2: UNIFIED APAC NODE */}
-            <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4">
+            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
@@ -485,7 +476,7 @@ export function SparrowxInfraConfigurator({
                       className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
                         active
                           ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#05070D] hover:border-white/25"
+                          : "border-white/10 bg-[#080808] hover:border-white/25"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -508,7 +499,7 @@ export function SparrowxInfraConfigurator({
             {/* STEP 3: OPERATING SYSTEM */}
             <section
               id="os-selection"
-              className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-4"
+              className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -557,7 +548,7 @@ export function SparrowxInfraConfigurator({
                       className={`group relative rounded-xl border p-3.5 text-left transition-all ${available ? "cursor-pointer" : "cursor-not-allowed opacity-50"} ${
                         active
                           ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#05070D] hover:border-white/25 hover:bg-white/[0.03]"
+                          : "border-white/10 bg-[#080808] hover:border-white/25 hover:bg-white/[0.03]"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -609,7 +600,7 @@ export function SparrowxInfraConfigurator({
             </section>
 
             {/* STEP 4: HOSTNAME, BILLING (-15% / -20%) & IPv4 ADD-ONS */}
-            <section className="rounded-2xl border border-white/12 bg-[#080B12]/90 p-5 sm:p-6 space-y-5">
+            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
                   4
@@ -630,7 +621,7 @@ export function SparrowxInfraConfigurator({
                     value={hostnameInput}
                     onChange={(e) => setHostnameInput(e.target.value)}
                     placeholder="app-sg-01.yourdomain.com"
-                    className="w-full rounded-xl border border-white/15 bg-[#05070D] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
+                    className="w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
 
@@ -644,7 +635,7 @@ export function SparrowxInfraConfigurator({
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="you@company.com"
-                    className="w-full rounded-xl border border-white/15 bg-[#05070D] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
+                    className="w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
               </div>
@@ -660,7 +651,7 @@ export function SparrowxInfraConfigurator({
                   value={sshPublicKey}
                   onChange={(e) => setSshPublicKey(e.target.value)}
                   placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
-                  className="w-full rounded-xl border border-white/15 bg-[#05070D] px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
                 />
               </div>
 
@@ -680,7 +671,7 @@ export function SparrowxInfraConfigurator({
                     className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                       billingCycle === c.id
                         ? "border-sky-400 bg-sky-400/10"
-                        : "border-white/10 bg-[#05070D] hover:border-white/25"
+                        : "border-white/10 bg-[#080808] hover:border-white/25"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -695,7 +686,7 @@ export function SparrowxInfraConfigurator({
 
               {/* Dedicated IPv4 ($3.50 / ₹299/mo), WireGuard & Nightly Backups */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div className="rounded-xl border border-white/10 bg-[#05070D] p-3.5">
+                <div className="rounded-xl border border-white/10 bg-[#080808] p-3.5">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-semibold text-white">
                       {selectedPlan.dedicatedIpv4Included ? "Extra IPv4" : "Dedicated IPv4"}
@@ -727,7 +718,7 @@ export function SparrowxInfraConfigurator({
                   </div>
                 </div>
 
-                <label className="rounded-xl border border-white/10 bg-[#05070D] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
+                <label className="rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white">Private WireGuard</span>
                     <input
@@ -740,7 +731,7 @@ export function SparrowxInfraConfigurator({
                   <span className="mt-2 font-mono text-[11px] text-emerald-300">Included Free</span>
                 </label>
 
-                <label className="rounded-xl border border-white/10 bg-[#05070D] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
+                <label className="rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white">Nightly Backups</span>
                     <input
@@ -817,7 +808,7 @@ export function SparrowxInfraConfigurator({
 
           {/* RIGHT 4 COLUMNS: Sticky Order Summary */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-            <div className="rounded-2xl border border-white/15 bg-[#080B12]/95 p-5 sm:p-6 space-y-5 shadow-2xl">
+            <div className="rounded-2xl border border-white/15 bg-[#050505] p-5 sm:p-6 space-y-5 shadow-2xl">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
@@ -866,7 +857,7 @@ export function SparrowxInfraConfigurator({
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-white/10 bg-[#05070D] p-3 flex items-center gap-3 mt-2">
+                <div className="rounded-xl border border-white/10 bg-[#080808] p-3 flex items-center gap-3 mt-2">
                   <OsBrandIcon
                     iconKey={selectedOs.iconKey}
                     color={selectedOs.brandColor}
