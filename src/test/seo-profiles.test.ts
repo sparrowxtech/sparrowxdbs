@@ -235,4 +235,53 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     expect(robotsMeta && "content" in robotsMeta ? robotsMeta.content : "").toContain("noindex");
     expect(robotsMeta && "content" in robotsMeta ? robotsMeta.content : "").toContain("nofollow");
   });
+
+  it("escapes XML special characters in every subdomain sitemap and blocks private /billing & /errors routes", () => {
+    const hosts = [
+      "sparrowx.net",
+      "infra.sparrowx.net",
+      "db.sparrowx.net",
+      "file.sparrowx.net",
+      "api.sparrowx.net",
+      "netsec.sparrowx.net",
+      "deploy.sparrowx.net",
+    ];
+    for (const host of hosts) {
+      const xml = buildHostSitemapXml(host);
+      // Must never contain raw unescaped ampersands (breaks Google Search Console XML parsing)
+      expect(xml, `${host} sitemap contains unescaped '&'`).not.toMatch(/&(?!(?:amp|lt|gt|quot|apos);)/);
+      expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+      expect(xml).toContain("</urlset>");
+
+      const robots = buildHostRobotsTxt(host);
+      expect(robots).toContain("Disallow: /billing");
+      expect(robots).toContain("Disallow: /errors");
+    }
+  });
+
+  it("emits accurate real asset dimensions for og:image metadata instead of hardcoded 1200x630", () => {
+    const masterHead = buildRouteHeadFromProfile(SEO_PROFILES.master);
+    expect(
+      masterHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
+    ).toMatchObject({ content: "1024" });
+    expect(
+      masterHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
+    ).toMatchObject({ content: "1024" });
+
+    const infraHead = buildRouteHeadFromProfile(SEO_PROFILES.infra);
+    expect(
+      infraHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
+    ).toMatchObject({ content: "800" });
+    expect(
+      infraHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
+    ).toMatchObject({ content: "800" });
+
+    const netsecHead = buildRouteHeadFromProfile(SEO_PROFILES.netsec);
+    expect(
+      netsecHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
+    ).toMatchObject({ content: "256" });
+    expect(
+      netsecHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
+    ).toMatchObject({ content: "256" });
+  });
 });

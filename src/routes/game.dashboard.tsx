@@ -116,7 +116,7 @@ export const Route = createFileRoute("/game/dashboard")({
         content:
           "Manage your SparrowX game servers, Paymenter billing, invoices, support tickets, SparrowCoins wallet, and panel credentials.",
       },
-      { name: "robots", content: "noindex, nofollow" },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
     links: [
       { rel: "icon", href: "/logos/sparrowx-main.png", type: "image/png" },

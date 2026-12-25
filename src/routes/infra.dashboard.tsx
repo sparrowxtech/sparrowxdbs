@@ -7,14 +7,13 @@ export const Route = createFileRoute("/infra/dashboard")({
   head: () => ({
     meta: [
       {
-        title:
-          "SparrowX Cloud Panel (hPanel) — Proxmox VE Server, IP & SSH Management",
+        title: "SparrowX Cloud Panel — KVM VPS, VDS, IP & SSH Management",
       },
-      { name: "robots", content: "noindex, nofollow" },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
       {
         name: "description",
         content:
-          "Manage your SparrowX bare metal, dedicated servers, and KVM VPS with Proxmox VE power controls, browser SSH terminal, IPv4/IPv6 & WireGuard networking, snapshots, and unified UPI billing.",
+          "Manage your SparrowX dedicated VDS and KVM VPS with power controls, browser SSH terminal, IPv4/IPv6 & WireGuard networking, snapshots, and unified billing.",
       },
     ],
   }),

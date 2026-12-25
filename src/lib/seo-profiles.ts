@@ -391,7 +391,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
     ogDescription:
       "Intel Xeon Gold and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical unified pricing across Mumbai (India), Singapore, and Sydney, Australia.",
-    ogImage: "https://infra.sparrowx.net/logos/sparrowx-silver.png",
+    ogImage: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
     ogImageAlt: "SparrowX Cloud Infra — Mumbai, Singapore and Sydney VPS & VDS",
     twitterTitle: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney VPS & VDS",
     twitterDescription:

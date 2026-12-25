@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Service, ServiceId } from "@/lib/services";
@@ -70,8 +71,8 @@ function CompareBars({ m, i }: { m: Metric; i: number }) {
 }
 
 export function Performance({ service }: { service: Service }) {
-  const metrics = metricsFor(service.id);
-  const data = series(service.id);
+  const metrics = useMemo(() => metricsFor(service.id), [service.id]);
+  const data = useMemo(() => series(service.id), [service.id]);
   const t = TICK[service.id];
   return (
     <section id="performance" className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24">

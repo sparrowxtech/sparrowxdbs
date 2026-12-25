@@ -243,6 +243,13 @@ export function SparrowxStoryPage() {
       {/* Matching Master Landing Sovereign Ambient Canvas Backdrop */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
 
+      <a
+        href="#story-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-black focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* =====================================================================
           CLEAN ARCHITECTURAL TOP NAVBAR (Matches SparrowxMasterLanding)
          ===================================================================== */}
@@ -272,26 +279,26 @@ export function SparrowxStoryPage() {
 
             <nav
               aria-label="Main Navigation"
-              className="hidden md:flex items-center gap-6 text-[0.8125rem] text-zinc-400"
+              className="hidden md:flex items-center gap-6 text-[0.8125rem] text-zinc-300"
             >
-              <a href={masterHomeHref} className="hover:text-white transition-colors">
+              <a href={masterHomeHref} className="hover:text-white transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70">
                 Home
               </a>
-              <a href={platformsHref} className="hover:text-white transition-colors">
+              <a href={platformsHref} className="hover:text-white transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70">
                 Platforms
               </a>
-              <a href="/docs" className="hover:text-white transition-colors">
+              <a href="/docs" className="hover:text-white transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70">
                 Docs
               </a>
               <a
                 href="/story"
                 aria-current="page"
-                className="text-white font-medium inline-flex items-center gap-1.5"
+                className="text-white font-medium inline-flex items-center gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
               >
                 <span>Our Story</span>
                 <span className="size-1.5 rounded-full bg-rose-400" aria-hidden="true" />
               </a>
-              <a href={contactHref} className="hover:text-white transition-colors">
+              <a href={contactHref} className="hover:text-white transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70">
                 Contact
               </a>
             </nav>
@@ -320,7 +327,8 @@ export function SparrowxStoryPage() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden size-9 rounded-md bg-[#0B0D14] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer"
+              aria-controls="story-mobile-drawer"
+              className="md:hidden size-9 rounded-md bg-[#0B0D14] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
             >
               {mobileMenuOpen ? (
                 <X className="size-4" aria-hidden="true" />
@@ -333,22 +341,26 @@ export function SparrowxStoryPage() {
 
         {/* Clean Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/[0.08] bg-[#06070A]/98 backdrop-blur-xl px-4 py-4 space-y-2 text-xs font-mono">
+          <nav
+            id="story-mobile-drawer"
+            aria-label="Mobile Navigation"
+            className="md:hidden border-t border-white/[0.08] bg-[#06070A]/98 backdrop-blur-xl px-4 py-4 space-y-2 text-xs font-mono"
+          >
             <a
               href={masterHomeHref}
               onClick={() => setMobileMenuOpen(false)}
               className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Home</span>
-              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
             </a>
             <a
               href={platformsHref}
               onClick={() => setMobileMenuOpen(false)}
               className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
-              <span>12 Platforms</span>
-              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              <span>All Platforms</span>
+              <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
             </a>
             <a
               href="/docs"
@@ -356,7 +368,7 @@ export function SparrowxStoryPage() {
               className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Documentation</span>
-              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
             </a>
             <a
               href={contactHref}
@@ -364,13 +376,13 @@ export function SparrowxStoryPage() {
               className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Contact Engineering</span>
-              <ArrowRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
             </a>
-          </div>
+          </nav>
         )}
       </header>
 
-      <main className="flex-1 relative z-10">
+      <main id="story-main" className="flex-1 relative z-10">
         {/* =================================================================
             HERO: 3:14 AM — MASTER LOGO EMBLEM + WARM AMBER-SAPPHIRE PORTAL
            ================================================================= */}
@@ -468,7 +480,7 @@ export function SparrowxStoryPage() {
                 aria-label="Story Chapters"
                 className="sticky top-24 px-5 py-8 space-y-1.5"
               >
-                <div className="pb-2 mb-2 border-b border-white/[0.07] font-mono text-[0.6875rem] tracking-wider text-zinc-500 uppercase">
+                <div className="pb-2 mb-2 border-b border-white/[0.07] font-mono text-[0.6875rem] tracking-wider text-zinc-400 uppercase">
                   Chapters ❤️
                 </div>
                 {STORY_CHAPTERS.map((chapter) => {
@@ -482,8 +494,8 @@ export function SparrowxStoryPage() {
                         setAmbientChapter(chapter.ambient);
                       }}
                       aria-current={isActive ? "location" : undefined}
-                      className={`group flex items-center gap-3 py-2 text-[0.8125rem] transition-colors ${
-                        isActive ? "text-white font-medium" : "text-zinc-500 hover:text-zinc-300"
+                      className={`group flex items-center gap-3 py-2 text-[0.8125rem] transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70 ${
+                        isActive ? "text-white font-medium" : "text-zinc-400 hover:text-zinc-200"
                       }`}
                     >
                       <span
@@ -502,21 +514,25 @@ export function SparrowxStoryPage() {
             </aside>
 
             {/* Mobile Horizontal Chapter Jump Bar */}
-            <div className="lg:hidden border-b border-white/[0.08] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <nav
+              aria-label="Story chapter links"
+              className="lg:hidden border-b border-white/[0.08] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar"
+            >
               {STORY_CHAPTERS.map((chapter) => {
                 const isActive = activeChapter === chapter.id;
                 return (
                   <a
                     key={chapter.id}
                     href={`#${chapter.id}`}
+                    aria-current={isActive ? "location" : undefined}
                     onClick={() => {
                       setActiveChapter(chapter.id);
                       setAmbientChapter(chapter.ambient);
                     }}
-                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-mono transition-colors ${
+                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70 ${
                       isActive
                         ? "border-white/25 bg-white/[0.07] text-white"
-                        : "border-white/[0.08] bg-[#090B11] text-zinc-400"
+                        : "border-white/[0.08] bg-[#090B11] text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
                     <span
@@ -527,7 +543,7 @@ export function SparrowxStoryPage() {
                   </a>
                 );
               })}
-            </div>
+            </nav>
 
             {/* Right Story Content Column */}
             <div className="divide-y divide-white/[0.08]">

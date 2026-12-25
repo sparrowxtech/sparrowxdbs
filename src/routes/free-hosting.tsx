@@ -53,8 +53,13 @@ export const Route = createFileRoute("/free-hosting")({
           "Claim a free open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC server in India on SparrowX Game Hosting.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/free-hosting" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: "1024" },
+      { property: "og:image:height", content: "1024" },
+      { property: "og:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Free Game Hosting India (Batch #1) — SparrowX" },
       {
@@ -62,7 +67,8 @@ export const Route = createFileRoute("/free-hosting")({
         content:
           "Deploy a free low-ping game server in India with instant Pterodactyl panel access.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
     ],
     links: [
       { rel: "canonical", href: "https://sparrowx.net/free-hosting" },
@@ -70,6 +76,7 @@ export const Route = createFileRoute("/free-hosting")({
       { rel: "alternate", hrefLang: "x-default", href: "https://sparrowx.net/free-hosting" },
       { rel: "icon", href: "/logos/sparrowx-main.png", type: "image/png" },
       { rel: "shortcut icon", href: "/logos/sparrowx-main.png" },
+      { rel: "apple-touch-icon", href: "/logos/sparrowx-main.png" },
     ],
     scripts: [
       {
@@ -362,7 +369,9 @@ function FreeHostingPage() {
           <Link to="/" className="flex items-center gap-2.5">
             <img
               src="/logos/sparrowx-silver.png"
-              alt="SparrowX logo"
+              alt="SparrowX Technologies Logo"
+              width={28}
+              height={28}
               className="size-7 object-contain"
             />
             <span className="font-display text-sm font-bold tracking-[0.16em] text-white">

@@ -346,7 +346,7 @@ function OperatorLoginDialog({
               Sign In to SparrowX
             </DialogTitle>
             <DialogDescription className="text-[13px] text-zinc-400 leading-relaxed font-sans">
-              Continue with Google or GitHub for instant Single Sign-On across all 12 SparrowX platforms and your SparrowX Coins wallet.
+              Continue with Google or GitHub for instant Single Sign-On across all SparrowX platforms and your SparrowX Coins wallet.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -787,6 +787,16 @@ export function SparrowxMasterLanding({
     });
   }, [platformCategory, platformSearch, visiblePlatforms]);
 
+  const categoryCounts = useMemo(
+    () => ({
+      all: visiblePlatforms.length,
+      infrastructure: visiblePlatforms.filter((i) => i.category === "infrastructure").length,
+      security: visiblePlatforms.filter((i) => i.category === "security").length,
+      "ai-utilities": visiblePlatforms.filter((i) => i.category === "ai-utilities").length,
+    }),
+    [visiblePlatforms],
+  );
+
   // Selection-follows-focus keyboard handler for WAI-ARIA tablists
   const handleTabKeyDown = <T extends string>(
     e: React.KeyboardEvent,
@@ -826,6 +836,13 @@ export function SparrowxMasterLanding({
     >
       {/* Live Sovereign Edge Dot-Matrix, Fiber Data Packets & Outer-Gutter Hardware Telemetry */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
+
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-black focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
 
       {/* =====================================================================
           1. MINIMAL ARCHITECTURAL TOP NAVBAR
@@ -998,7 +1015,8 @@ export function SparrowxMasterLanding({
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden size-9 rounded-md bg-[#080808] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer"
+              aria-controls="master-mobile-drawer"
+              className="md:hidden size-9 rounded-md bg-[#080808] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
             >
               {mobileMenuOpen ? (
                 <X className="size-4" aria-hidden="true" />
@@ -1011,7 +1029,10 @@ export function SparrowxMasterLanding({
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/[0.08] bg-black px-4 pt-3 pb-6 space-y-4 max-h-[calc(100dvh-56px)] overflow-y-auto">
+          <div
+            id="master-mobile-drawer"
+            className="md:hidden border-t border-white/[0.08] bg-black px-4 pt-3 pb-6 space-y-4 max-h-[calc(100dvh-56px)] overflow-y-auto"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {visiblePlatforms.map((svc) => (
                 <a
@@ -1242,7 +1263,7 @@ export function SparrowxMasterLanding({
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
-                  className="group px-6 py-3 rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.45)] inline-flex items-center gap-2 cursor-pointer"
+                  className="group px-6 py-3 rounded-xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] font-bold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_-6px_rgba(251,191,36,0.45)] inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <span>{sessionUser ? "Open Console" : "Launch Console"}</span>
                   <ArrowRight
@@ -1252,10 +1273,12 @@ export function SparrowxMasterLanding({
                 </button>
                 <a
                   href="#products"
-                  className="px-6 py-3 rounded-xl border border-white/[0.16] bg-[#080808] hover:bg-[#131828] hover:border-amber-300/40 text-zinc-100 hover:text-white font-semibold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 inline-flex items-center gap-2 backdrop-blur-md"
+                  className="px-6 py-3 rounded-xl border border-white/[0.16] bg-[#080808] hover:bg-[#131828] hover:border-amber-300/40 text-zinc-100 hover:text-white font-semibold text-[13px] sm:text-sm transition-all duration-200 hover:-translate-y-0.5 inline-flex items-center gap-2 backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <span>
-                    {IAAS_ONLY_REVIEW_MODE ? "Explore Cloud Platforms" : "Explore 12 Platforms"}
+                    {IAAS_ONLY_REVIEW_MODE
+                      ? "Explore Cloud Platforms"
+                      : `Explore ${visiblePlatforms.length} Platforms`}
                   </span>
                 </a>
               </div>
@@ -1328,18 +1351,22 @@ export function SparrowxMasterLanding({
             </aside>
 
             {/* Mobile Horizontal Chapter Jump Bar */}
-            <div className="lg:hidden border-b border-white/[0.08] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <nav
+              aria-label="Architecture chapter links"
+              className="lg:hidden border-b border-white/[0.08] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar"
+            >
               {CHAPTERS.map((chapter) => {
                 const isActive = activeChapter === chapter.id;
                 return (
                   <a
                     key={chapter.id}
                     href={`#${chapter.id}`}
+                    aria-current={isActive ? "location" : undefined}
                     onClick={() => setActiveChapter(chapter.id)}
-                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-mono transition-colors ${
+                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70 ${
                       isActive
                         ? "border-white/25 bg-white/[0.07] text-white"
-                        : "border-white/[0.08] bg-[#080808] text-zinc-400"
+                        : "border-white/[0.08] bg-[#080808] text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
                     <span
@@ -1352,7 +1379,7 @@ export function SparrowxMasterLanding({
                   </a>
                 );
               })}
-            </div>
+            </nav>
 
             {/* 5 Stacked Architectural Split Chapters */}
             <div className="divide-y divide-white/[0.08] min-w-0">
@@ -1370,8 +1397,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Every PostgreSQL cluster, deployed application, and edge proxy runs inside strict resource and"
-                      : "Every PostgreSQL cluster, KVM VPS, and game node runs inside strict hardware and"}
+                      ? "Every PostgreSQL cluster, deployed application, and edge proxy runs inside strict resource and "
+                      : "Every PostgreSQL cluster, KVM VPS, and game node runs inside strict hardware and "}
                     cgroups v2 limits: dedicated AMD Ryzen &amp; EPYC cores, hard memory ceilings,
                     and isolated NVMe I/O queues.
                   </p>
@@ -1650,7 +1677,12 @@ export function SparrowxMasterLanding({
                           <button
                             type="button"
                             onClick={() => handleCopyCodeSnippet(activeCodeTab)}
-                            className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                            aria-label={
+                              copiedCodeId === activeCodeTab
+                                ? `Copied ${CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.filename ?? "snippet"}`
+                                : `Copy ${CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.filename ?? "snippet"}`
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-zinc-300 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
                           >
                             {copiedCodeId === activeCodeTab ? (
                               <>
@@ -1949,7 +1981,7 @@ export function SparrowxMasterLanding({
                         <span className="text-zinc-400 text-[11px] tabular-nums">
                           {hoveredZoneIdx !== null
                             ? `${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.latency} · ${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.status}`
-                            : "Hover cells to inspect nodes"}
+                            : "Select or hover a hub to inspect"}
                         </span>
                       </div>
 
@@ -1978,6 +2010,40 @@ export function SparrowxMasterLanding({
                         })}
                       </div>
 
+                      {/* Keyboard & touch-accessible regional hub selector */}
+                      <div
+                        role="group"
+                        aria-label="Inspect regional edge hub"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {ZONE_MATRIX_NODES.map((node, nodeIdx) => {
+                          const selected =
+                            hoveredZoneIdx !== null &&
+                            hoveredZoneIdx % ZONE_MATRIX_NODES.length === nodeIdx;
+                          return (
+                            <button
+                              key={node.name}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                setHoveredZoneIdx((prev) =>
+                                  prev !== null && prev % ZONE_MATRIX_NODES.length === nodeIdx
+                                    ? null
+                                    : nodeIdx,
+                                )
+                              }
+                              className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
+                                selected
+                                  ? "border-rose-400/50 bg-rose-500/15 text-white"
+                                  : "border-white/[0.08] bg-black/40 text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                              }`}
+                            >
+                              {node.name.split(" · ")[1]} &middot; {node.latency}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                         <span>Predictable INR &amp; USD pricing</span>
                         <span className="text-emerald-400">APAC &amp; EU network</span>
@@ -1990,20 +2056,36 @@ export function SparrowxMasterLanding({
                         href={resolveServiceHref("file", "https://file.sparrowx.net")}
                         onPointerMove={handleCardPointerMove}
                         style={{ "--spot-color": "rgba(244, 63, 94, 0.16)" } as React.CSSProperties}
-                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-rose-400/40 bg-[#080808]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5"
+                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-rose-400/40 bg-[#080808]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
                       >
                         <div className="flex items-center justify-between text-xs text-white font-semibold">
                           <span>file.sparrowx.net</span>
-                          <ArrowUpRight className="size-3.5 text-zinc-500 group-hover:text-white transition-colors" aria-hidden="true" />
+                          <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
                           Private expiring file drops plus a 10 GB saved vault.
                         </p>
-                        <div className="text-[10px] text-zinc-500 pt-1">
+                        <div className="text-[10px] text-zinc-400 pt-1">
                           Free · No account required
                         </div>
                       </a>
-
+                      <a
+                        href={resolveServiceHref("api", "https://api.sparrowx.net")}
+                        onPointerMove={handleCardPointerMove}
+                        style={{ "--spot-color": "rgba(91, 135, 255, 0.16)" } as React.CSSProperties}
+                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-[#5B87FF]/40 bg-[#080808]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
+                      >
+                        <div className="flex items-center justify-between text-xs text-white font-semibold">
+                          <span>api.sparrowx.net</span>
+                          <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
+                        </div>
+                        <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
+                          Scoped PostgREST API gateway over managed PostgreSQL schemas.
+                        </p>
+                        <div className="text-[10px] text-zinc-400 pt-1">
+                          TLS 1.3 · Default-deny auth
+                        </div>
+                      </a>
                     </div>
                   </div>
                 </div>
@@ -2121,7 +2203,7 @@ export function SparrowxMasterLanding({
                 {/* Live Interactive Search Input */}
                 <div className="relative z-10 max-w-lg">
                   <Search
-                    className="size-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="size-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -2134,26 +2216,48 @@ export function SparrowxMasterLanding({
                         ? "Search platforms — postgres, waf, deploy, api..."
                         : "Search platforms — postgres, waf, deploy, game..."
                     }
-                    className="w-full rounded-lg border border-white/[0.12] bg-[#050505] pl-10 pr-4 py-2.5 text-xs sm:text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-emerald-400/60 focus-visible:ring-2 focus-visible:ring-emerald-400/20 transition-colors"
+                    className="w-full rounded-lg border border-white/[0.12] bg-[#050505] pl-10 pr-9 py-2.5 text-xs sm:text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-emerald-400/60 focus-visible:ring-2 focus-visible:ring-emerald-400/20 transition-colors"
                   />
+                  {platformSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setPlatformSearch("")}
+                      aria-label="Clear platform search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 size-6 rounded grid place-items-center text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer transition-colors"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Category Filter Pills with Colored Dot-Grid Icons */}
-                <div className="relative z-10 flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <div
+                  role="group"
+                  aria-label="Filter platforms by category"
+                  className="relative z-10 flex flex-wrap items-center gap-2 text-[11px] font-mono"
+                >
                   {(
                     [
                       {
                         key: "all",
-                        label: `${visiblePlatforms.length} all ${IAAS_ONLY_REVIEW_MODE ? "modules" : "services"}`,
+                        label: `${categoryCounts.all} all ${IAAS_ONLY_REVIEW_MODE ? "modules" : "platforms"}`,
                         tone: "blue" as DotAccentTone,
                       },
                       {
                         key: "infrastructure",
-                        label: IAAS_ONLY_REVIEW_MODE ? "2 infrastructure" : "4 infrastructure",
+                        label: `${categoryCounts.infrastructure} infrastructure`,
                         tone: "emerald" as DotAccentTone,
                       },
-                      { key: "security", label: "3 security", tone: "violet" as DotAccentTone },
-                      { key: "ai-utilities", label: "2 utilities", tone: "amber" as DotAccentTone },
+                      {
+                        key: "security",
+                        label: `${categoryCounts.security} security`,
+                        tone: "violet" as DotAccentTone,
+                      },
+                      {
+                        key: "ai-utilities",
+                        label: `${categoryCounts["ai-utilities"]} utilities`,
+                        tone: "amber" as DotAccentTone,
+                      },
                     ] as const
                   ).map((cat) => {
                     const active = platformCategory === cat.key;
@@ -2161,8 +2265,9 @@ export function SparrowxMasterLanding({
                       <button
                         key={cat.key}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setPlatformCategory(cat.key)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
                           active
                             ? "border-white/25 bg-white/[0.08] text-white"
                             : "border-white/[0.07] bg-black/30 text-zinc-400 hover:text-zinc-200 hover:border-white/[0.16]"
@@ -2173,6 +2278,9 @@ export function SparrowxMasterLanding({
                       </button>
                     );
                   })}
+                  <span className="sr-only" aria-live="polite">
+                    Showing {filteredPlatforms.length} of {visiblePlatforms.length} platforms
+                  </span>
                 </div>
 
                 {/* Compact Clickable Pointer-Reactive Platform Grid */}
@@ -2184,7 +2292,7 @@ export function SparrowxMasterLanding({
                         href={getPlatformHref(svc)}
                         onPointerMove={handleCardPointerMove}
                         style={{ "--spot-color": "rgba(16, 185, 129, 0.16)" } as React.CSSProperties}
-                        className="spx-reactive-card group rounded-lg border border-white/[0.09] hover:border-emerald-400/45 bg-[#070A0F]/90 hover:bg-[#0C121B] p-3 flex items-start gap-2.5 transition-all duration-200 hover:-translate-y-0.5"
+                        className="spx-reactive-card group rounded-lg border border-white/[0.09] hover:border-emerald-400/45 bg-[#070A0F]/90 hover:bg-[#0C121B] p-3 flex items-start gap-2.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                       >
                         <img
                           src={svc.logo}
@@ -2202,19 +2310,29 @@ export function SparrowxMasterLanding({
                               {svc.shortName}
                             </span>
                             <ArrowUpRight
-                              className="size-3 text-zinc-600 group-hover:text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 transition-all"
+                              className="size-3 text-zinc-500 group-hover:text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 transition-all"
                               aria-hidden="true"
                             />
                           </div>
-                          <div className="text-[10px] font-mono text-zinc-500 truncate">
+                          <div className="text-[10px] font-mono text-zinc-400 truncate">
                             {svc.domain}
                           </div>
                         </div>
                       </a>
                     ))
                   ) : (
-                    <div className="col-span-full py-6 text-center text-xs font-mono text-zinc-500 border border-dashed border-white/[0.1] rounded-lg">
-                      No SparrowX platform matches &quot;{platformSearch}&quot;.
+                    <div className="col-span-full py-6 px-4 text-center space-y-2 text-xs font-mono text-zinc-400 border border-dashed border-white/[0.12] rounded-lg">
+                      <p>No SparrowX platform matches &quot;{platformSearch}&quot;.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlatformSearch("");
+                          setPlatformCategory("all");
+                        }}
+                        className="text-emerald-300 hover:text-white underline underline-offset-4 cursor-pointer"
+                      >
+                        Clear filters
+                      </button>
                     </div>
                   )}
                 </div>
@@ -2409,7 +2527,7 @@ export function SparrowxMasterLanding({
               {MASTER_FAQ_ITEMS.map((item) => (
                 <article
                   key={item.question}
-                  className="rounded-xl border border-white/[0.08] bg-[#080808]/90 p-5 sm:p-6 space-y-2.5"
+                  className="rounded-xl border border-white/[0.08] bg-[#080808]/90 p-5 sm:p-6 space-y-2.5 transition-colors hover:border-white/[0.18]"
                 >
                   <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
                     {item.question}
@@ -2455,14 +2573,14 @@ export function SparrowxMasterLanding({
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
-                  className="px-5 py-2.5 rounded-md bg-[#F4F4F5] hover:bg-white text-[#06070A] font-semibold text-[13px] transition-colors inline-flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-md bg-[#F4F4F5] hover:bg-white text-[#06070A] font-semibold text-[13px] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <Terminal className="size-3.5" aria-hidden="true" />
                   <span>{sessionUser ? "Open Console" : "Launch Free Workspace"}</span>
                 </button>
                 <a
                   href="/docs"
-                  className="px-5 py-2.5 rounded-md border border-white/[0.14] bg-[#080808]/90 hover:bg-[#131723] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] transition-colors"
+                  className="px-5 py-2.5 rounded-md border border-white/[0.14] bg-[#080808]/90 hover:bg-[#131723] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   Read the Docs
                 </a>

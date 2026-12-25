@@ -21,7 +21,7 @@ export const ROWIE_POSE_META: Record<
   }
 > = {
   hero: {
-    src: "/images/sparrowx-mascot.png",
+    src: "/mascot/rowie-hero.webp",
     label: "SparrowX Brand Mascot — Support & Cloud Engineer",
     glow: "rgba(245, 158, 11, 0.30)",
     dropGlow: "rgba(245, 158, 11, 0.28)",
@@ -51,7 +51,7 @@ export const ROWIE_POSE_META: Record<
     dropGlow: "rgba(56, 189, 248, 0.32)",
   },
   error: {
-    src: "/images/sparrowx-mascot.png",
+    src: "/mascot/rowie-hero.webp",
     label: "Rowie inspecting an issue",
     glow: "rgba(244, 63, 94, 0.32)",
     dropGlow: "rgba(244, 63, 94, 0.28)",
@@ -187,9 +187,9 @@ export function RowieMascot3D({
 
       {/* 3D Tilted & Levitating Transparent Character */}
       <div
-        className={`relative w-full h-full flex items-center justify-center transition-transform duration-200 ease-out will-change-transform ${
-          floating && !hovered ? "spx-rowie-3d-float" : ""
-        }`}
+        className={`relative w-full h-full flex items-center justify-center transition-transform duration-200 ease-out ${
+          hovered ? "will-change-transform" : ""
+        } ${floating && !hovered ? "spx-rowie-3d-float" : ""}`}
         style={{
           transformStyle: "preserve-3d",
           transform:

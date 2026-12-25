@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Cpu, Layers, Lock, ShieldCheck, Sliders, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EGG_RESOURCE_PROFILES } from "@/lib/egg-smart-plans";
@@ -78,14 +78,43 @@ export function PlatformFeatures() {
   const { data: me } = useSessionSummary();
   const [activeFeature, setActiveFeature] = useState<FeatureKey>("sizing");
   const [sizingSample, setSizingSample] = useState<number>(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleFeatureKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      nextIdx = (idx + 1) % FEATURE_ITEMS.length;
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      nextIdx = (idx - 1 + FEATURE_ITEMS.length) % FEATURE_ITEMS.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = FEATURE_ITEMS.length - 1;
+    }
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const target = FEATURE_ITEMS[nextIdx];
+      if (target) {
+        setActiveFeature(target.id);
+        tabRefs.current[nextIdx]?.focus();
+      }
+    }
+  };
 
   const ctaHref = me ? "/game/dashboard" : "/login?next=%2Fgame%2Fdashboard";
   const currentSizing = SIZING_PREVIEWS[sizingSample] ?? SIZING_PREVIEWS[0];
 
   return (
-    <section id="features" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-24 border-t border-white/[0.06]">
+    <section
+      id="features"
+      aria-labelledby="platform-features-heading"
+      className="mx-auto max-w-7xl scroll-mt-24 px-5 py-24 border-t border-white/[0.06]"
+    >
       <div className="max-w-2xl">
-        <h2 className="font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
+        <h2
+          id="platform-features-heading"
+          className="font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl text-balance"
+        >
           Built to Configure Every Server Properly
         </h2>
         <p className="mt-4 text-base leading-relaxed text-slate-300">
@@ -95,27 +124,41 @@ export function PlatformFeatures() {
 
       <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.15fr] items-start">
         {/* Left: Interactive Feature List */}
-        <div role="tablist" aria-label="Platform capabilities" className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
-          {FEATURE_ITEMS.map((item) => {
+        <div
+          role="tablist"
+          aria-label="Platform capabilities"
+          aria-orientation="vertical"
+          className="divide-y divide-white/[0.08] border-y border-white/[0.08]"
+        >
+          {FEATURE_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             const selected = activeFeature === item.id;
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`feature-tab-${item.id}`}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls={`feature-panel-${item.id}`}
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveFeature(item.id)}
-                className={`w-full py-5 px-4 text-left transition-colors duration-200 flex items-start gap-4 ${
-                  selected ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
+                onKeyDown={(e) => handleFeatureKeyDown(e, idx)}
+                className={`w-full cursor-pointer border-l-2 py-5 px-4 text-left transition-all duration-200 flex items-start gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/70 ${
+                  selected
+                    ? "border-l-emerald-400 bg-white/[0.04]"
+                    : "border-l-transparent hover:bg-white/[0.02]"
                 }`}
               >
                 <Icon
-                  className={`mt-0.5 size-5 shrink-0 ${selected ? "text-emerald-400" : "text-slate-400"}`}
+                  className={`mt-0.5 size-5 shrink-0 transition-colors ${selected ? "text-emerald-400" : "text-slate-400"}`}
                   aria-hidden="true"
                 />
                 <div>
-                  <h3 className={`text-base font-semibold ${selected ? "text-white" : "text-slate-300"}`}>
+                  <h3 className={`text-base font-semibold transition-colors ${selected ? "text-white" : "text-slate-300"}`}>
                     {item.title}
                   </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
@@ -128,7 +171,12 @@ export function PlatformFeatures() {
         </div>
 
         {/* Right: Live Interactive Preview Stage */}
-        <div className="rounded-3xl border border-white/10 bg-[#0b0e17] p-6 sm:p-8">
+        <div
+          id={`feature-panel-${activeFeature}`}
+          role="tabpanel"
+          aria-labelledby={`feature-tab-${activeFeature}`}
+          className="rounded-3xl border border-white/10 bg-[#0b0e17] p-6 sm:p-8 transition-colors"
+        >
           {activeFeature === "sizing" && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -149,7 +197,7 @@ export function PlatformFeatures() {
                 {SIZING_PREVIEWS.map((sample, idx) => (
                   <label
                     key={sample.key}
-                    className={`flex-1 min-w-[110px] cursor-pointer rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors ${
+                    className={`flex-1 min-w-[calc(50%-0.375rem)] sm:min-w-[110px] cursor-pointer rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-emerald-400/80 ${
                       sizingSample === idx
                         ? "bg-emerald-500 text-zinc-950 font-semibold"
                         : "text-slate-300 hover:text-white"

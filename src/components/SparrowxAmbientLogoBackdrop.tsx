@@ -15,6 +15,7 @@ export function SparrowxAmbientLogoBackdrop() {
       aria-hidden="true"
       data-spx-ambient-logos="true"
       className="pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
+      style={{ contain: "layout style paint" }}
     >
       {AMBIENT_LOGO_SLOTS.map((slot, idx) => (
         <img

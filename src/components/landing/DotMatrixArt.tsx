@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { memo, useId, useMemo, useState } from "react";
 
 // =============================================================================
 // SPARROWX DOT-MATRIX & HALFTONE VISUAL PRIMITIVES
@@ -983,6 +983,77 @@ function buildSteppedPath(
   return parts.join(" ");
 }
 
+const DotMatrixLedCounter = memo(function DotMatrixLedCounter({
+  displayValue,
+  datasetLabel,
+}: {
+  displayValue: string;
+  datasetLabel: string;
+}) {
+  const { boardW, boardH, gridRows, gridCols, litSet, pitch } = useMemo(() => {
+    const chars = displayValue.split("");
+    const padX = 3;
+    const padY = 2;
+    const colsPerChar = chars.map((ch) => LED_GLYPHS[ch]?.[0]?.length ?? 4);
+    const totalContentCols =
+      colsPerChar.reduce((acc, n) => acc + n, 0) + Math.max(0, chars.length - 1) * 1;
+    const cols = totalContentCols + padX * 2;
+    const rows = 7 + padY * 2;
+    const lit = new Set<string>();
+    let cursorCol = padX;
+    for (let i = 0; i < chars.length; i += 1) {
+      const glyph = LED_GLYPHS[chars[i]!] ?? LED_GLYPHS["0"]!;
+      for (let r = 0; r < glyph.length; r += 1) {
+        const rowStr = glyph[r] ?? "";
+        for (let c = 0; c < rowStr.length; c += 1) {
+          if (rowStr[c] === "1") {
+            lit.add(`${cursorCol + c}:${padY + r}`);
+          }
+        }
+      }
+      cursorCol += (glyph[0]?.length ?? 5) + 1;
+    }
+    const cellPitch = 10;
+    return {
+      boardW: cols * cellPitch + 8,
+      boardH: rows * cellPitch + 8,
+      gridRows: rows,
+      gridCols: cols,
+      litSet: lit,
+      pitch: cellPitch,
+    };
+  }, [displayValue]);
+
+  return (
+    <svg
+      viewBox={`0 0 ${boardW} ${boardH}`}
+      role="img"
+      aria-label={`${displayValue} total platform requests and mitigated edge events (${datasetLabel})`}
+      className="block h-[84px] sm:h-[118px] md:h-[136px] w-auto max-w-full"
+    >
+      {Array.from({ length: gridRows }).map((_, r) =>
+        Array.from({ length: gridCols }).map((__, c) => {
+          const isLit = litSet.has(`${c}:${r}`);
+          const cx = 4 + c * pitch + pitch / 2;
+          const cy = 4 + r * pitch + pitch / 2;
+          return (
+            <rect
+              key={`${c}-${r}`}
+              x={cx - (isLit ? 3.3 : 2.3)}
+              y={cy - (isLit ? 3.3 : 2.3)}
+              width={isLit ? 6.6 : 4.6}
+              height={isLit ? 6.6 : 4.6}
+              rx={isLit ? 1.5 : 1}
+              fill={isLit ? "#5B87FF" : "#18223C"}
+              fillOpacity={isLit ? 0.98 : 0.48}
+            />
+          );
+        }),
+      )}
+    </svg>
+  );
+});
+
 export function DotMatrixTelemetryBoard({
   value = "14,820,490",
   primaryLabel = "Edge & DB Requests",
@@ -1011,35 +1082,6 @@ export function DotMatrixTelemetryBoard({
       : buckets.length - 1;
   const inspected = buckets[inspectedIdx]!;
 
-  // Build crisp 2D dot matrix grid for the jumbo LED counter
-  const chars = displayValue.split("");
-  const padX = 3;
-  const padY = 2;
-  const colsPerChar = chars.map((ch) => (LED_GLYPHS[ch]?.[0]?.length ?? 4));
-  const totalContentCols =
-    colsPerChar.reduce((acc, n) => acc + n, 0) + Math.max(0, chars.length - 1) * 1;
-  const gridCols = totalContentCols + padX * 2;
-  const gridRows = 7 + padY * 2;
-
-  const litSet = new Set<string>();
-  let cursorCol = padX;
-  for (let i = 0; i < chars.length; i += 1) {
-    const glyph = LED_GLYPHS[chars[i]!] ?? LED_GLYPHS["0"]!;
-    for (let r = 0; r < glyph.length; r += 1) {
-      const rowStr = glyph[r] ?? "";
-      for (let c = 0; c < rowStr.length; c += 1) {
-        if (rowStr[c] === "1") {
-          litSet.add(`${cursorCol + c}:${padY + r}`);
-        }
-      }
-    }
-    cursorCol += (glyph[0]?.length ?? 5) + 1;
-  }
-
-  const pitch = 10;
-  const boardW = gridCols * pitch + 8;
-  const boardH = gridRows * pitch + 8;
-
   // Quantized Step-Matrix Oscilloscope geometry (28 columns x 16 vertical cells)
   const svgW = 960;
   const svgH = 228;
@@ -1061,23 +1103,16 @@ export function DotMatrixTelemetryBoard({
     return plotBottom - clamped * cellPitchY;
   };
 
-  const totalStepPath = buildSteppedPath(
-    buckets,
-    (b) => b.totalCells,
-    colLeft,
-    brickW,
-    cellTopY,
-  );
-  const scrubStepPath = buildSteppedPath(
-    buckets,
-    (b) => b.scrubCells,
-    colLeft,
-    brickW,
-    cellTopY,
-  );
-
-  // Highlighted burst bucket for inline callout marker
-  const burstIdx = buckets.findIndex((b) => Boolean(b.burstTag));
+  const { totalStepPath, scrubStepPath, burstIdx } = useMemo(() => {
+    const cLeft = (idx: number) => plotLeft + idx * (plotW / buckets.length);
+    const cTopY = (cells: number) =>
+      plotBottom - Math.max(0, Math.min(maxCells, cells)) * cellPitchY;
+    return {
+      totalStepPath: buildSteppedPath(buckets, (b) => b.totalCells, cLeft, brickW, cTopY),
+      scrubStepPath: buildSteppedPath(buckets, (b) => b.scrubCells, cLeft, brickW, cTopY),
+      burstIdx: buckets.findIndex((b) => Boolean(b.burstTag)),
+    };
+  }, [buckets, brickW, cellPitchY, plotW]);
 
   return (
     <div className="spx-dot-canvas space-y-6">
@@ -1085,32 +1120,10 @@ export function DotMatrixTelemetryBoard({
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
         <div className="space-y-4">
           <div className="inline-block max-w-full overflow-x-auto rounded-md border border-white/[0.08] bg-[#080B14] p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-            <svg
-              viewBox={`0 0 ${boardW} ${boardH}`}
-              role="img"
-              aria-label={`${displayValue} total platform requests and mitigated edge events (${activeDataset.label})`}
-              className="block h-[84px] sm:h-[118px] md:h-[136px] w-auto max-w-full"
-            >
-              {Array.from({ length: gridRows }).map((_, r) =>
-                Array.from({ length: gridCols }).map((__, c) => {
-                  const isLit = litSet.has(`${c}:${r}`);
-                  const cx = 4 + c * pitch + pitch / 2;
-                  const cy = 4 + r * pitch + pitch / 2;
-                  return (
-                    <rect
-                      key={`${c}-${r}`}
-                      x={cx - (isLit ? 3.3 : 2.3)}
-                      y={cy - (isLit ? 3.3 : 2.3)}
-                      width={isLit ? 6.6 : 4.6}
-                      height={isLit ? 6.6 : 4.6}
-                      rx={isLit ? 1.5 : 1}
-                      fill={isLit ? "#5B87FF" : "#18223C"}
-                      fillOpacity={isLit ? 0.98 : 0.48}
-                    />
-                  );
-                }),
-              )}
-            </svg>
+            <DotMatrixLedCounter
+              displayValue={displayValue}
+              datasetLabel={activeDataset.label}
+            />
           </div>
 
           {/* Telemetry Legend Row */}

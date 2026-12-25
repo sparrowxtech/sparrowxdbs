@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { SiDebian, SiIntel, SiRedis, SiUbuntu } from "react-icons/si";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
@@ -196,26 +196,39 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
 
 export function SoftwareStackMarquee() {
   const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
+  const tiltRafRef = useRef<number>(0);
   const visibleStack = IAAS_ONLY_REVIEW_MODE
     ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "pterodactyl")
     : RUNNING_SOFTWARE_STACK;
   const trackItems = [...visibleStack, ...visibleStack];
 
-  const handle3dTiltMove = (e: React.PointerEvent<HTMLLIElement>) => {
+  const handle3dTiltMove = useCallback((e: React.PointerEvent<HTMLLIElement>) => {
+    if (e.pointerType === "touch") return;
     const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    el.style.setProperty("--ry", `${(nx * 28).toFixed(1)}deg`);
-    el.style.setProperty("--rx", `${(-ny * 22).toFixed(1)}deg`);
-  };
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (tiltRafRef.current) return;
+    tiltRafRef.current = window.requestAnimationFrame(() => {
+      tiltRafRef.current = 0;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (clientX - rect.left) / rect.width - 0.5;
+      const ny = (clientY - rect.top) / rect.height - 0.5;
+      el.style.setProperty("--ry", `${(nx * 28).toFixed(1)}deg`);
+      el.style.setProperty("--rx", `${(-ny * 22).toFixed(1)}deg`);
+    });
+  }, []);
 
-  const handle3dTiltLeave = (e: React.PointerEvent<HTMLLIElement>) => {
+  const handle3dTiltLeave = useCallback((e: React.PointerEvent<HTMLLIElement>) => {
+    if (tiltRafRef.current) {
+      window.cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = 0;
+    }
     const el = e.currentTarget;
     el.style.removeProperty("--rx");
     el.style.removeProperty("--ry");
     setHoveredItem(null);
-  };
+  }, []);
 
   return (
     <section

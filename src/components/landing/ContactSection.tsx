@@ -10,7 +10,6 @@ import {
   Send,
 } from "lucide-react";
 import { CONTACT_TOPICS } from "@/lib/contact-inquiry";
-import { emitDiscordTelemetry } from "@/lib/discord-telemetry";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -43,7 +42,7 @@ function CopyRow({ label, email }: { label: string; email: string }) {
       </div>
       <button
         type="button"
-        aria-label={`Copy ${email}`}
+        aria-label={copied ? `Copied ${email}` : `Copy ${email}`}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(email);
@@ -53,10 +52,21 @@ function CopyRow({ label, email }: { label: string; email: string }) {
             /* clipboard unavailable; the mailto link still works */
           }
         }}
-        className="size-8 rounded bg-[#0D1017] border border-white/25 text-zinc-300 hover:text-white grid place-items-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-white/40 outline-none"
+        className={`size-8 rounded bg-[#0D1017] border transition-colors grid place-items-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-white/40 outline-none ${
+          copied
+            ? "border-emerald-400/60 text-emerald-400"
+            : "border-white/25 text-zinc-300 hover:border-white/45 hover:text-white"
+        }`}
       >
-        {copied ? <Check className="size-3.5 text-white" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+        {copied ? (
+          <Check className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3.5" aria-hidden="true" />
+        )}
       </button>
+      <span className="sr-only" aria-live="polite">
+        {copied ? `${email} copied to clipboard` : ""}
+      </span>
     </div>
   );
 }
@@ -67,6 +77,7 @@ export function ContactSection() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
   const [ticketId, setTicketId] = useState("");
+  const [copiedTicket, setCopiedTicket] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -176,7 +187,7 @@ export function ContactSection() {
                     href={buildWhatsAppSupportUrl("Hi SparrowX Support, I need help with SparrowX services.")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[11px] shrink-0 transition-colors"
+                    className="px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[11px] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                   >
                     Chat
                   </a>
@@ -198,7 +209,7 @@ export function ContactSection() {
                     href={DISCORD_SUPPORT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded bg-[#5865F2] hover:bg-[#6D78FF] text-white font-semibold text-[11px] shrink-0 transition-colors"
+                    className="px-2.5 py-1.5 rounded bg-[#5865F2] hover:bg-[#6D78FF] text-white font-semibold text-[11px] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                   >
                     Join
                   </a>
@@ -220,7 +231,7 @@ export function ContactSection() {
                     href="https://www.instagram.com/sparrowxsec/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded bg-pink-500 hover:bg-pink-400 text-black font-semibold text-[11px] shrink-0 transition-colors"
+                    className="px-2.5 py-1.5 rounded bg-pink-500 hover:bg-pink-400 text-black font-semibold text-[11px] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-300"
                   >
                     Follow
                   </a>
@@ -286,9 +297,36 @@ export function ContactSection() {
                   </div>
                   <div>
                     <h4 className="text-white font-bold text-sm">Message received</h4>
-                    <p className="text-xs text-zinc-400 font-mono">
-                      Ticket: <span className="text-white font-bold">{ticketId}</span>
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-300 font-mono">
+                      <span>
+                        Ticket: <span className="text-white font-bold">{ticketId}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(ticketId);
+                            setCopiedTicket(true);
+                            setTimeout(() => setCopiedTicket(false), 2000);
+                          } catch {
+                            /* clipboard unavailable */
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-white/20 bg-[#0D1017] px-2 py-0.5 text-[11px] text-zinc-200 hover:border-white/40 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        {copiedTicket ? (
+                          <>
+                            <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                            <span className="text-emerald-300">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="size-3" aria-hidden="true" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <p className="text-xs text-zinc-300 leading-relaxed">
@@ -402,7 +440,10 @@ export function ContactSection() {
 
                 <div aria-live="polite">
                   {status === "error" && formError && (
-                    <div className="p-3 rounded bg-white/10 border border-white/35 text-zinc-100 text-[11px] flex items-start gap-2">
+                    <div
+                      role="alert"
+                      className="p-3 rounded bg-white/10 border border-white/35 text-zinc-100 text-[11px] flex items-start gap-2"
+                    >
                       <AlertCircle className="size-4 shrink-0 mt-px text-white" aria-hidden="true" />
                       <div className="space-y-1">
                         <p>{formError}</p>
@@ -414,14 +455,14 @@ export function ContactSection() {
                   )}
                 </div>
 
-                <div className="pt-1 flex items-center justify-between gap-3">
+                <div className="pt-1 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
                   <span className="text-[10px] text-zinc-400">
                     No tracking. Your IP is stored only as a hash.
                   </span>
                   <button
                     type="submit"
                     disabled={status === "submitting"}
-                    className="px-6 py-2.5 rounded bg-white hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed text-black font-bold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.16)] focus-visible:ring-2 focus-visible:ring-white/60 outline-none"
+                    className="w-full sm:w-auto justify-center px-6 py-2.5 rounded bg-white hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed text-black font-bold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.16)] focus-visible:ring-2 focus-visible:ring-white/60 outline-none"
                   >
                     {status === "submitting" ? (
                       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />

@@ -63,8 +63,13 @@ export const Route = createFileRoute("/infra/configure")({
           "Pick Intel Xeon Gold or AMD Ryzen 9 9950X, choose Mumbai (India), Singapore, or Sydney at identical APAC pricing, and deploy with dedicated IPv4 and zero surprise overage fees.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://infra.sparrowx.net/infra/configure" },
-      { property: "og:image", content: "https://infra.sparrowx.net/logos/sparrowx-silver.png" },
+      { property: "og:image", content: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg" },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: "800" },
+      { property: "og:image:height", content: "800" },
+      { property: "og:image:alt", content: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney Server Configurator" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Configure Mumbai, Singapore & Sydney VPS / VDS — SparrowX Cloud Infra" },
       {
@@ -72,11 +77,16 @@ export const Route = createFileRoute("/infra/configure")({
         content:
           "Custom Intel Xeon Gold & AMD Ryzen 9 9950X VPS and VDS configurator across Mumbai (India), Singapore, and Sydney with unified APAC pricing.",
       },
+      { name: "twitter:image", content: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg" },
+      { name: "twitter:image:alt", content: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney Server Configurator" },
     ],
     links: [
       { rel: "canonical", href: "https://infra.sparrowx.net/infra/configure" },
+      { rel: "alternate", hrefLang: "en", href: "https://infra.sparrowx.net/infra/configure" },
+      { rel: "alternate", hrefLang: "x-default", href: "https://infra.sparrowx.net/infra/configure" },
       { rel: "icon", href: "/logos/sparrowx-silver.png", type: "image/png" },
       { rel: "shortcut icon", href: "/logos/sparrowx-silver.png" },
+      { rel: "apple-touch-icon", href: "/logos/sparrowx-silver.png" },
     ],
     scripts: [
       {
@@ -88,6 +98,7 @@ export const Route = createFileRoute("/infra/configure")({
               "@type": "WebPage",
               name: "Configure Server — SparrowX Cloud Infra",
               url: "https://infra.sparrowx.net/infra/configure",
+              inLanguage: "en",
               description:
                 "Interactive server configurator for Intel Xeon Gold and AMD Ryzen 9 9950X VPS and Dedicated VDS plans across Mumbai (India), Singapore, and Sydney, Australia.",
             },

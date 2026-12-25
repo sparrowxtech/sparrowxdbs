@@ -20,6 +20,7 @@ export const Route = createFileRoute("/docs/errors")({
         content:
           "sparrowx errors, database connection troubleshooting, netsec firewall error, api gateway codes, cloud database error codes, ssl handshake error fix",
       },
+      { name: "robots", content: "noindex, follow" },
       { property: "og:title", content: "SparrowX Documentation & Troubleshooting Knowledgebase" },
       {
         property: "og:description",
@@ -27,12 +28,12 @@ export const Route = createFileRoute("/docs/errors")({
           "Find out what went wrong, why it happened, and how to resolve error codes across SparrowX services.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://sparrowx.net/docs/errors" },
+      { property: "og:url", content: "https://sparrowx.net/docs" },
       { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "canonical", href: "https://sparrowx.net/docs/errors" },
+      { rel: "canonical", href: "https://sparrowx.net/docs" },
       { rel: "icon", href: "/logos/sparrowx-silver.png", type: "image/png" },
       { rel: "shortcut icon", href: "/logos/sparrowx-silver.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },

@@ -212,29 +212,34 @@ export function SparrowxPoweredByTech({
         />
 
         <div className="spx-marquee-track items-center gap-10 py-2 sm:gap-14">
-          {marqueeItems.map((tech, idx) => (
-            <a
-              key={`${tech.id}-${idx}`}
-              href={tech.docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={tech.name}
-              className="group inline-flex shrink-0 items-center gap-2.5 opacity-75 transition-opacity duration-200 hover:opacity-100"
-            >
-              <img
-                src={tech.logoSrc}
-                alt={tech.name}
-                width={30}
-                height={30}
-                loading="lazy"
-                decoding="async"
-                className="size-7 sm:size-8 object-contain"
-              />
-              <span className="font-mono text-xs font-medium tracking-tight text-zinc-300 group-hover:text-white whitespace-nowrap">
-                {tech.name}
-              </span>
-            </a>
-          ))}
+          {marqueeItems.map((tech, idx) => {
+            const isDuplicate = idx >= items.length;
+            return (
+              <a
+                key={`${tech.id}-${idx}`}
+                href={tech.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={tech.name}
+                aria-hidden={isDuplicate ? "true" : undefined}
+                tabIndex={isDuplicate ? -1 : undefined}
+                className="group inline-flex shrink-0 items-center gap-2.5 opacity-75 transition-opacity duration-200 hover:opacity-100"
+              >
+                <img
+                  src={tech.logoSrc}
+                  alt={isDuplicate ? "" : tech.name}
+                  width={30}
+                  height={30}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-7 sm:size-8 object-contain"
+                />
+                <span className="font-mono text-xs font-medium tracking-tight text-zinc-300 group-hover:text-white whitespace-nowrap">
+                  {tech.name}
+                </span>
+              </a>
+            );
+          })}
         </div>
       </div>
     </section>

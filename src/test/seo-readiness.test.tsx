@@ -119,4 +119,48 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     // OWASP/MDN modern best practice: disable legacy buggy XSS auditor ("0") and rely on CSP
     expect(nodeServer).toContain('"X-XSS-Protection": "0"');
   });
+
+  it("ships accurate web manifests and clean vendor-free route head metadata", () => {
+    for (const relPath of ["public/site.webmanifest", "public/manifest.json"]) {
+      const raw = fs.readFileSync(path.resolve(process.cwd(), relPath), "utf-8");
+      const manifest = JSON.parse(raw) as {
+        name: string;
+        short_name: string;
+        theme_color: string;
+        background_color: string;
+        icons: Array<{ src: string; sizes: string }>;
+      };
+      expect(manifest.name).toBe("SparrowX Technologies");
+      expect(manifest.short_name).toBe("SparrowX");
+      expect(manifest.theme_color).toBe("#090B0E");
+      expect(manifest.background_color).toBe("#05060A");
+      const logoIcon = manifest.icons.find((i) => i.src === "/sparrowx-logo.png");
+      expect(logoIcon?.sizes).toBe("256x256");
+    }
+
+    const infraDash = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/infra.dashboard.tsx"),
+      "utf-8",
+    );
+    expect(infraDash.toLowerCase()).not.toContain("proxmox");
+    expect(infraDash).toContain("noindex, nofollow");
+
+    for (const pubRoute of [
+      "src/routes/story.tsx",
+      "src/routes/security.tsx",
+      "src/routes/terms.tsx",
+      "src/routes/refund.tsx",
+      "src/routes/docs/index.tsx",
+      "src/routes/free-hosting.tsx",
+      "src/routes/infra.configure.tsx",
+    ]) {
+      const src = fs.readFileSync(path.resolve(process.cwd(), pubRoute), "utf-8");
+      expect(src, `${pubRoute} missing canonical`).toContain('rel: "canonical"');
+      expect(src, `${pubRoute} missing og:image`).toContain('property: "og:image"');
+      expect(src, `${pubRoute} missing og:locale`).toContain('property: "og:locale"');
+      expect(src, `${pubRoute} missing twitter:image`).toContain('name: "twitter:image"');
+      expect(src, `${pubRoute} missing hrefLang en`).toContain('hrefLang: "en"');
+      expect(src, `${pubRoute} missing application/ld+json`).toContain("application/ld+json");
+    }
+  });
 });

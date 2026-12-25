@@ -1,23 +1,14 @@
-import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import {
   Activity,
-  ArrowRight,
-  ArrowUpRight,
   BookOpen,
   CheckCircle2,
-  Copy,
-  Crosshair,
   Download,
-  Eye,
-  Filter,
   Globe2,
-  Lock,
-  Plus,
   Radio,
   RefreshCw,
   Search,
   Server,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -28,23 +19,6 @@ import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import type { ClientTenant, ProtectedService } from "@/lib/supabase";
 import { getStoredProspects } from "@/components/GrowthAndMonetizationHub";
-
-interface ThreatCity {
-  name: string;
-  lat: number;
-  lon: number;
-  isOrigin?: boolean;
-  country?: string;
-  hostingHub?: string;
-  threatLevel?: "nominal" | "elevated" | "critical";
-  activeThreats?: number;
-}
-
-const DEFAULT_CITIES: ThreatCity[] = [
-  { name: "Roubaix (OVH Host)", lat: 50.69, lon: 3.17, isOrigin: true, country: "France", hostingHub: "OVHcloud EU-West Host", threatLevel: "nominal", activeThreats: 0 },
-  { name: "Frankfurt", lat: 50.11, lon: 8.68, isOrigin: true, country: "Germany", hostingHub: "EU-Central Origin Host", threatLevel: "nominal", activeThreats: 0 },
-  { name: "Singapore", lat: 1.35, lon: 103.82, isOrigin: true, country: "Singapore", hostingHub: "AP-South Origin Host", threatLevel: "nominal", activeThreats: 0 },
-];
 
 // ==========================================
 // Types & Telemetry Models
@@ -95,26 +69,6 @@ export interface LiveConnectionPacket {
   userAgent: string;
   threatDetails?: string | undefined;
   guardrailAction?: string | undefined;
-}
-
-export interface ConnectionArc {
-  id: string;
-  packet: LiveConnectionPacket;
-  startGeo: GeoLocation;
-  endGeo: GeoLocation;
-  progress: number;
-  duration: number;
-  color: string;
-  glowColor: string;
-}
-
-export interface RippleWave {
-  id: string;
-  geo: GeoLocation;
-  radius: number;
-  maxRadius: number;
-  alpha: number;
-  color: string;
 }
 
 // Clean any protocol, path, or port from domain strings
@@ -188,65 +142,6 @@ const GLOBAL_VISITOR_NODES: Array<{
   { ipPrefix: "175.45.176", country: "Taiwan", countryCode: "TW", city: "Taipei", flag: "🇹🇼", lat: 25.033, lng: 121.5654, isp: "Chunghwa Telecom" },
   { ipPrefix: "188.166.19", country: "Sweden", countryCode: "SE", city: "Stockholm", flag: "🇸🇪", lat: 59.3293, lng: 18.0686, isp: "Telia Company" },
   { ipPrefix: "80.249.160", country: "UAE", countryCode: "AE", city: "Dubai", flag: "🇦🇪", lat: 25.2048, lng: 55.2708, isp: "Du Telecom" },
-];
-
-// ============================================================================
-// CONTINENTAL POLYGONS & VECTOR COASTLINE MESH FOR REAL GLOBE TOPOGRAPHY
-// Defines solid, recognizable continents with realistic coastlines and depth
-// ============================================================================
-
-const CONTINENT_POLYGONS: Array<Array<[number, number]>> = [
-  // North America
-  [
-    [71, -156], [68, -165], [64, -162], [58, -158], [55, -162], [57, -135], [49, -125],
-    [40, -124], [32, -117], [23, -110], [17, -100], [18, -92], [26, -97], [29, -89],
-    [25, -80], [35, -75], [41, -72], [45, -63], [52, -56], [58, -62], [64, -77],
-    [63, -92], [51, -80], [45, -83], [48, -90], [49, -105], [54, -115], [60, -120],
-    [66, -145], [71, -156],
-  ],
-  // South America
-  [
-    [11, -72], [8, -59], [1, -50], [-3, -40], [-6, -35], [-13, -38], [-22, -41],
-    [-28, -48], [-35, -54], [-41, -63], [-50, -68], [-54, -68], [-47, -74], [-37, -73],
-    [-24, -70], [-14, -76], [-4, -81], [5, -77], [11, -72],
-  ],
-  // Europe
-  [
-    [36, -5], [42, -9], [43, -4], [48, -4], [51, 2], [54, 8], [57, 10], [60, 11],
-    [65, 14], [70, 25], [65, 22], [59, 18], [54, 18], [50, 20], [45, 36], [41, 28],
-    [38, 23], [37, 15], [41, 16], [44, 8], [36, -5],
-  ],
-  // British Isles
-  [
-    [50, -5], [52, -1], [56, -4], [58, -5], [55, -2], [51, 1], [50, -5],
-  ],
-  // Africa
-  [
-    [35, -5], [37, 10], [32, 24], [31, 31], [22, 37], [12, 44], [11, 51], [0, 42],
-    [-10, 40], [-25, 32], [-34, 18], [-25, 15], [-15, 12], [0, 9], [5, 2], [7, -12],
-    [15, -17], [26, -14], [35, -5],
-  ],
-  // Asia
-  [
-    [40, 50], [42, 60], [35, 52], [25, 57], [22, 59], [22, 69], [10, 76], [8, 77],
-    [14, 80], [22, 89], [15, 95], [6, 102], [1, 104], [12, 101], [21, 107], [28, 121],
-    [35, 119], [39, 127], [40, 124], [45, 135], [50, 140], [62, 165], [66, 170],
-    [70, 179], [68, 130], [72, 90], [68, 60], [56, 37], [40, 50],
-  ],
-  // Japan
-  [
-    [31, 130], [34, 131], [35, 136], [38, 141], [43, 141], [44, 145], [40, 140],
-    [35, 135], [31, 130],
-  ],
-  // Australia
-  [
-    [-12, 131], [-15, 125], [-22, 114], [-32, 115], [-35, 118], [-35, 125], [-35, 137],
-    [-38, 145], [-34, 151], [-25, 152], [-15, 145], [-11, 142], [-12, 131],
-  ],
-  // New Zealand
-  [
-    [-36, 174], [-41, 175], [-46, 168], [-44, 170], [-36, 174],
-  ],
 ];
 
 // Resolves a real public IP from any user-provided domain via live Google DNS DoH + Real GeoIP
@@ -442,11 +337,8 @@ export function GlobalTrafficMeshGlobe({
   onNavigate?: ((nav: string) => void) | undefined;
   showToast?: ((msg: string) => void) | undefined;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
   // Active Origin Server Host
   const [activeOriginId, setActiveOriginId] = useState<string>("");
-  const [globeVisualEngine, setGlobeVisualEngine] = useState<"threat_matrix" | "infrastructure">("threat_matrix");
   const [filterMode, setFilterMode] = useState<"ALL" | "ALLOWED" | "BLOCKED" | "AI">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedPacket, setSelectedPacket] = useState<LiveConnectionPacket | null>(null);
@@ -661,21 +553,6 @@ export function GlobalTrafficMeshGlobe({
     [allOrigins, activeOriginId],
   );
 
-  const threatCities: ThreatCity[] = useMemo(() => {
-    const list: ThreatCity[] = [...DEFAULT_CITIES];
-    allOrigins.forEach((o) => {
-      if (!list.some((c) => Math.abs(c.lat - o.geo.lat) < 0.2 && Math.abs(c.lon - o.geo.lng) < 0.2)) {
-        list.push({
-          name: o.domain || o.name,
-          lat: o.geo.lat,
-          lon: o.geo.lng,
-          isOrigin: true,
-        });
-      }
-    });
-    return list;
-  }, [allOrigins]);
-
   // Live DNS resolver handler for user's input domain
   const handleResolveUserDomain = useCallback(async (domainToResolve: string) => {
     const trimmed = sanitizeDomainName(domainToResolve);
@@ -721,50 +598,14 @@ export function GlobalTrafficMeshGlobe({
 
   // Packets & Animation State (Starts empty on clean workspace)
   const [packets, setPackets] = useState<LiveConnectionPacket[]>([]);
-  const arcsRef = useRef<ConnectionArc[]>([]);
-  const ripplesRef = useRef<RippleWave[]>([]);
-  const rotationRef = useRef<{ x: number; y: number; dragStart: { x: number; y: number } | null; isDragging: boolean }>({
-    x: 0.32,
-    y: 1.15,
-    dragStart: null,
-    isDragging: false,
-  });
 
   // 1. Packet feed: REAL TELEMETRY ONLY.
-  // The previous random packet simulator (fake visitors + fake "BLOCKED" attacks) has been
-  // removed. Connections only appear here when a real connector reports traffic, so a site
+  // Connections only appear here when a real connector reports traffic, so a site
   // that is not connected always shows 0 allowed / 0 blocked.
   const pushRealPacket = useCallback(
     (newPkt: LiveConnectionPacket) => {
       if (!activeOrigin) return;
       setPackets((prev) => [newPkt, ...prev.slice(0, 50)]);
-
-      let color = "#10b981";
-      if (newPkt.status === "BLOCKED") color = "#ef4444";
-      else if (newPkt.status === "RATE_LIMITED") color = "#f59e0b";
-      else if (newPkt.status === "AI_GUARDED") color = "#06b6d4";
-
-      arcsRef.current = [
-        ...arcsRef.current.slice(-28),
-        {
-          id: `arc-${newPkt.id}`,
-          packet: newPkt,
-          startGeo: newPkt.clientGeo,
-          endGeo: activeOrigin.geo,
-          progress: 0,
-          duration: 50,
-          color,
-          glowColor: color,
-        },
-      ];
-      ripplesRef.current.push({
-        id: `rip-${newPkt.id}`,
-        geo: activeOrigin.geo,
-        radius: 4,
-        maxRadius: 28,
-        alpha: 0.95,
-        color,
-      });
     },
     [activeOrigin],
   );
@@ -869,434 +710,6 @@ export function GlobalTrafficMeshGlobe({
       window.clearInterval(timer);
     };
   }, [activeOrigin, currentUserRole, portalMode, pushRealPacket]);
-
-  // 2. Ultra-Detailed 3D Canvas Rendering Loop (HiDPI + Solid Continent Outlines + Depth Shading)
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let animId = 0;
-    let paused = typeof document !== "undefined" ? document.hidden : false;
-    let width = Math.max(240, canvas.clientWidth || 480);
-    let height = Math.max(240, canvas.clientHeight || 420);
-
-    const syncCanvasSize = (nextW: number, nextH: number) => {
-      width = Math.max(200, Math.round(nextW));
-      height = Math.max(200, Math.round(nextH));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetW = Math.floor(width * dpr);
-      const targetH = Math.floor(height * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-    };
-
-    const initialRect = canvas.getBoundingClientRect();
-    if (initialRect.width && initialRect.height) {
-      syncCanvasSize(initialRect.width, initialRect.height);
-    }
-
-    const resizeObserver =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver((entries) => {
-            const entry = entries[0];
-            if (entry && entry.contentRect.width && entry.contentRect.height) {
-              syncCanvasSize(entry.contentRect.width, entry.contentRect.height);
-            }
-          })
-        : null;
-    resizeObserver?.observe(canvas);
-
-    const render = () => {
-      animId = 0;
-      if (paused || (typeof document !== "undefined" && document.hidden)) return;
-
-      if (!rotationRef.current.isDragging) {
-        rotationRef.current.y += 0.0032;
-      }
-
-      const rotX = rotationRef.current.x;
-      const rotY = rotationRef.current.y;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      const cx = width / 2;
-      const cy = height / 2;
-      const radius = Math.min(width, height) * 0.41;
-
-      ctx.clearRect(0, 0, width, height);
-
-      // --- Deep Space Nebula Glow ---
-      const bgGrad = ctx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius * 1.45);
-      bgGrad.addColorStop(0, "rgba(249, 115, 22, 0.08)");
-      bgGrad.addColorStop(0.35, "rgba(15, 23, 42, 0.5)");
-      bgGrad.addColorStop(1, "rgba(2, 6, 23, 0)");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // --- 3D Sphere Base (Specular Lighting & Deep Ocean) ---
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-
-      const sphereGrad = ctx.createRadialGradient(
-        cx - radius * 0.35,
-        cy - radius * 0.35,
-        radius * 0.05,
-        cx,
-        cy,
-        radius,
-      );
-      sphereGrad.addColorStop(0, "#1e293b");
-      sphereGrad.addColorStop(0.35, "#0f172a");
-      sphereGrad.addColorStop(0.75, "#090d16");
-      sphereGrad.addColorStop(1, "#020617");
-      ctx.fillStyle = sphereGrad;
-      ctx.fill();
-
-      // Atmospheric glowing rim
-      ctx.strokeStyle = "rgba(249, 115, 22, 0.45)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Outer ionosphere aura glow
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius + 3, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.restore();
-
-      // --- 3D Spherical Coordinate Projection Helper ---
-      const projectGeo = (lat: number, lng: number, altitude = 0) => {
-        const phi = (lat * Math.PI) / 180;
-        const lambda = ((lng + (rotY * 180) / Math.PI) * Math.PI) / 180;
-        const effectiveRadius = radius * (1 + altitude);
-
-        const x0 = Math.cos(phi) * Math.sin(lambda);
-        const y0 = Math.sin(phi);
-        const z0 = Math.cos(phi) * Math.cos(lambda);
-
-        const y1 = y0 * Math.cos(rotX) - z0 * Math.sin(rotX);
-        const z1 = y0 * Math.sin(rotX) + z0 * Math.cos(rotX);
-        const x1 = x0;
-
-        const screenX = cx + x1 * effectiveRadius;
-        const screenY = cy - y1 * effectiveRadius;
-        const isVisible = z1 > -0.05;
-
-        return { x: screenX, y: screenY, z: z1, visible: isVisible };
-      };
-
-      // --- Coordinate Grid (Latitudes & Longitudes) ---
-      ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
-      ctx.lineWidth = 0.8;
-
-      // Parallels (Latitudes)
-      for (let lat = -60; lat <= 60; lat += 20) {
-        ctx.beginPath();
-        let first = true;
-        for (let lng = -180; lng <= 180; lng += 8) {
-          const pt = projectGeo(lat, lng);
-          if (pt.visible) {
-            if (first) {
-              ctx.moveTo(pt.x, pt.y);
-              first = false;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            first = true;
-          }
-        }
-        ctx.stroke();
-      }
-
-      // Meridians (Longitudes)
-      for (let lng = -180; lng <= 180; lng += 30) {
-        ctx.beginPath();
-        let first = true;
-        for (let lat = -80; lat <= 80; lat += 5) {
-          const pt = projectGeo(lat, lng);
-          if (pt.visible) {
-            if (first) {
-              ctx.moveTo(pt.x, pt.y);
-              first = false;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            first = true;
-          }
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // --- SOLID CONTINENTAL POLYGONS & VECTOR COASTLINES ---
-      ctx.save();
-      CONTINENT_POLYGONS.forEach((polygon) => {
-        ctx.beginPath();
-        let started = false;
-        let avgZ = 0;
-        let visibleCount = 0;
-
-        for (let i = 0; i < polygon.length; i++) {
-          const coord = polygon[i];
-          if (!coord) continue;
-          const [lat, lng] = coord;
-          const pt = projectGeo(lat, lng);
-          if (pt.visible) {
-            avgZ += pt.z;
-            visibleCount++;
-            if (!started) {
-              ctx.moveTo(pt.x, pt.y);
-              started = true;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            started = false;
-          }
-        }
-
-        if (visibleCount > 3) {
-          const depthAlpha = Math.max(0.2, Math.min(0.85, (avgZ / visibleCount + 0.2) * 1.1));
-          ctx.fillStyle = `rgba(30, 41, 59, ${depthAlpha * 0.75})`;
-          ctx.fill();
-
-          ctx.strokeStyle = `rgba(56, 189, 248, ${depthAlpha * 0.55})`;
-          ctx.lineWidth = 1.3;
-          ctx.stroke();
-        }
-      });
-      ctx.restore();
-
-      // --- ANIMATED 3D BALLISTIC CURVED FLIGHT ARCS ---
-      const activeArcs = arcsRef.current;
-      for (let i = activeArcs.length - 1; i >= 0; i--) {
-        const arc = activeArcs[i];
-        if (!arc) continue;
-        arc.progress += 1 / arc.duration;
-
-        if (arc.progress >= 1.08) {
-          activeArcs.splice(i, 1);
-          continue;
-        }
-
-        const steps = 30;
-        let prevPt: { x: number; y: number; visible: boolean } | null = null;
-
-        ctx.save();
-        ctx.beginPath();
-
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          if (t > arc.progress) break;
-
-          const curLat = arc.startGeo.lat + (arc.endGeo.lat - arc.startGeo.lat) * t;
-          const curLng = arc.startGeo.lng + (arc.endGeo.lng - arc.startGeo.lng) * t;
-          const altitude = Math.sin(t * Math.PI) * 0.28;
-
-          const pt = projectGeo(curLat, curLng, altitude);
-
-          if (pt.visible) {
-            if (!prevPt) {
-              ctx.moveTo(pt.x, pt.y);
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-            prevPt = pt;
-          }
-        }
-
-        ctx.strokeStyle = arc.glowColor;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-
-        ctx.strokeStyle = arc.color;
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-
-        // Animated comet photon head
-        const headT = Math.min(1, arc.progress);
-        const headLat = arc.startGeo.lat + (arc.endGeo.lat - arc.startGeo.lat) * headT;
-        const headLng = arc.startGeo.lng + (arc.endGeo.lng - arc.startGeo.lng) * headT;
-        const headAlt = Math.sin(headT * Math.PI) * 0.28;
-        const headPt = projectGeo(headLat, headLng, headAlt);
-
-        if (headPt.visible) {
-          ctx.beginPath();
-          ctx.arc(headPt.x, headPt.y, 4, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.arc(headPt.x, headPt.y, 7.5, 0, Math.PI * 2);
-          ctx.fillStyle = arc.color;
-          ctx.globalAlpha = 0.7;
-          ctx.fill();
-          ctx.globalAlpha = 1.0;
-        }
-
-        ctx.restore();
-      }
-
-      // --- IMPACT SHOCKWAVES ON ORIGIN CONTACT ---
-      const activeRipples = ripplesRef.current;
-      for (let r = activeRipples.length - 1; r >= 0; r--) {
-        const rip = activeRipples[r];
-        if (!rip) continue;
-        rip.radius += 0.8;
-        rip.alpha -= 0.035;
-
-        if (rip.alpha <= 0 || rip.radius >= rip.maxRadius) {
-          activeRipples.splice(r, 1);
-          continue;
-        }
-
-        const ripPt = projectGeo(rip.geo.lat, rip.geo.lng);
-        if (ripPt.visible) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(ripPt.x, ripPt.y, rip.radius, 0, Math.PI * 2);
-          ctx.strokeStyle = rip.color;
-          ctx.globalAlpha = rip.alpha;
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      // --- VISITOR COUNTRY NODES (Incoming Traffic Points) ---
-      GLOBAL_VISITOR_NODES.forEach((v) => {
-        const pt = projectGeo(v.lat, v.lng);
-        if (pt.visible) {
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(56, 189, 248, 0.75)";
-          ctx.fill();
-        }
-      });
-
-      // --- ORIGIN SERVER HOST PIN (Where the user's webapp/site lives) ---
-      if (activeOrigin) {
-        const originPt = projectGeo(activeOrigin.geo.lat, activeOrigin.geo.lng);
-        if (originPt.visible) {
-          ctx.save();
-
-          const pulse = (Date.now() % 1500) / 1500;
-          ctx.beginPath();
-          ctx.arc(originPt.x, originPt.y, 7 + pulse * 24, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(249, 115, 22, ${1 - pulse})`;
-          ctx.lineWidth = 2.2;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(originPt.x, originPt.y, 4 + pulse * 14, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(249, 115, 22, ${0.8 - pulse * 0.8})`;
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-
-          // Origin Beacon Pin Core
-          ctx.beginPath();
-          ctx.arc(originPt.x, originPt.y, 6, 0, Math.PI * 2);
-          ctx.fillStyle = "#f97316";
-          ctx.fill();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-
-          // Origin Label Badge
-          ctx.font = "bold 11px monospace";
-          ctx.fillStyle = "#ffffff";
-          ctx.textAlign = "center";
-          ctx.fillText(`📍 ${activeOrigin.domain}`, originPt.x, originPt.y - 18);
-
-          ctx.font = "10px monospace";
-          ctx.fillStyle = "#f97316";
-          ctx.fillText(`${activeOrigin.ip} (${activeOrigin.region.split(",")[0]})`, originPt.x, originPt.y - 5);
-
-          ctx.restore();
-        }
-      }
-
-      ctx.restore();
-      if (!paused) {
-        animId = requestAnimationFrame(render);
-      }
-    };
-
-    const startLoop = () => {
-      if (paused || animId || (typeof document !== "undefined" && document.hidden)) return;
-      animId = requestAnimationFrame(render);
-    };
-
-    const stopLoop = () => {
-      if (animId) {
-        cancelAnimationFrame(animId);
-        animId = 0;
-      }
-    };
-
-    const onVisibilityChange = () => {
-      if (document.hidden) stopLoop();
-      else startLoop();
-    };
-
-    const io =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            (entries) => {
-              const visible = Boolean(entries[0]?.isIntersecting);
-              paused = !visible;
-              if (visible) startLoop();
-              else stopLoop();
-            },
-            { rootMargin: "150px" },
-          )
-        : null;
-    io?.observe(canvas);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    startLoop();
-
-    return () => {
-      stopLoop();
-      io?.disconnect();
-      resizeObserver?.disconnect();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [activeOrigin]);
-
-  // Pointer drag to spin globe freely
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    rotationRef.current.isDragging = true;
-    rotationRef.current.dragStart = { x: e.clientX, y: e.clientY };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!rotationRef.current.isDragging || !rotationRef.current.dragStart) return;
-    const dx = e.clientX - rotationRef.current.dragStart.x;
-    const dy = e.clientY - rotationRef.current.dragStart.y;
-
-    rotationRef.current.y += dx * 0.005;
-    rotationRef.current.x = Math.max(-1.15, Math.min(1.15, rotationRef.current.x + dy * 0.005));
-
-    rotationRef.current.dragStart = { x: e.clientX, y: e.clientY };
-  };
-
-  const handlePointerUp = () => {
-    rotationRef.current.isDragging = false;
-    rotationRef.current.dragStart = null;
-  };
 
   // Filtered Packets
   const filteredPackets = useMemo(() => {
