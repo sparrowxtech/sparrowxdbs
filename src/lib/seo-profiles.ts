@@ -114,7 +114,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
       : "SparrowX — APAC Cloud VPS, Managed Databases & Game Hosting",
     description: IAAS_ONLY_REVIEW_MODE
       ? "SparrowX Technologies: Managed PostgreSQL 16 databases, Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, API Gateway, and encrypted file drop."
-      : "SparrowX Technologies: Mumbai, Singapore & Sydney KVM VPS & VDS, managed PostgreSQL 16 databases, NetSec DDoS protection, game hosting, Deploy PaaS, and encrypted file drop.",
+      : "SparrowX Technologies: Mumbai, Singapore & Sydney KVM VPS, managed PostgreSQL 16, NetSec DDoS defense, game hosting, Deploy PaaS, and encrypted file drop.",
     keywords:
       "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx iaas, sparrowx client area, sparrowx login, sparrowx ecosystem",
     ogTitle: IAAS_ONLY_REVIEW_MODE
@@ -123,7 +123,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogDescription: IAAS_ONLY_REVIEW_MODE
       ? "Developer cloud platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, NetSec Guard DDoS protection, and encrypted file transfer."
       : "One account for Mumbai, Singapore & Sydney VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
-    ogImage: "https://sparrowx.net/logos/sparrowx-main.png",
+    ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
     twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
     twitterDescription:
@@ -143,8 +143,8 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           logo: {
             "@type": "ImageObject",
             url: "https://sparrowx.net/logos/sparrowx-main.jpg",
-            width: 512,
-            height: 512,
+            width: 1024,
+            height: 1024,
             caption: "SparrowX Technologies Official Emblem",
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
@@ -258,6 +258,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           name: "SparrowX",
           description: "Official SparrowX Technologies hub and unified client portal.",
           inLanguage: "en",
+          dateModified: LASTMOD,
           publisher: { "@id": "https://sparrowx.net/#organization" },
           potentialAction: {
             "@type": "SearchAction",
@@ -271,6 +272,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "FAQPage",
           "@id": "https://sparrowx.net/#faq",
+          inLanguage: "en",
           mainEntity: MASTER_FAQ_ITEMS.map((item) => ({
             "@type": "Question",
             name: item.question,
@@ -292,15 +294,15 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "game",
     siteName: "SparrowX Game Hosting",
     canonicalUrl: "https://sparrowx.net/game",
-    title: "SparrowX Game Hosting — Low-Ping India FiveM, Minecraft & Bot Servers (₹49/mo)",
+    title: "SparrowX Game Hosting — FiveM, Minecraft & Bot Servers India (₹49/mo)",
     description:
-      "Host lag-free FiveM, Minecraft, SA-MP & 24/7 Discord bots in India & Asia from ₹49/mo. NVMe Gen4, DDoS protection, 1-click Pterodactyl SSO, unified Paymenter billing & tickets, plus free Batch #1 server slots.",
+      "Host low-ping FiveM, Minecraft, SA-MP & 24/7 Discord bots in India from ₹49/mo with NVMe Gen4, DDoS defense, Pterodactyl SSO & free Batch #1 slots.",
     keywords:
       "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, pterodactyl panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
     ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
       "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Pterodactyl SSO, unified billing & tickets, and free Batch #1 slots.",
-    ogImage: "https://sparrowx.net/logos/sparrowx-main.png",
+    ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
     ogImageAlt: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Discord Bot Servers",
     twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting (₹49/mo)",
     twitterDescription:
@@ -317,7 +319,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           name: "SparrowX Game Hosting",
           serviceType: "Game Server Hosting",
           url: "https://sparrowx.net/game",
-          image: "https://sparrowx.net/logos/sparrowx-main.png",
+          image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description:
             "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Pterodactyl SSO, unified Paymenter billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
           provider: {
@@ -489,7 +491,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Cloud DB — Managed PostgreSQL 16 & pgvector AI Studio",
     ogDescription:
       "High-performance managed PostgreSQL with visual table editor, pgvector AI search, instant PostgREST API, and zero bandwidth egress fees.",
-    ogImage: "https://db.sparrowx.net/logos/sparrowx-db.png",
+    ogImage: "https://db.sparrowx.net/logos/sparrowx-db.jpg",
     ogImageAlt: "SparrowX Cloud DB — Managed PostgreSQL 16 and pgvector",
     twitterTitle: "SparrowX Cloud DB — Managed PostgreSQL & pgvector",
     twitterDescription:
@@ -570,7 +572,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer & Free 10 GB Vault",
     ogDescription:
       "Browser-side AES-256 encrypted file sharing with zero login required, auto-expiring links, and a 10 GB free encrypted vault at file.sparrowx.net.",
-    ogImage: "https://file.sparrowx.net/logos/sparrowx-drop.png",
+    ogImage: "https://file.sparrowx.net/logos/sparrowx-drop.jpg",
     ogImageAlt: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer",
     twitterTitle: "SparrowX Drop — Free Encrypted File Transfer & 10 GB Vault",
     twitterDescription:
@@ -650,7 +652,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
     ogDescription:
       "Sub-millisecond REST API over your sovereign PostgreSQL tables with scoped keys, automatic OpenAPI docs, and instant SDK snippets.",
-    ogImage: "https://api.sparrowx.net/logos/sparrowx-network.png",
+    ogImage: "https://api.sparrowx.net/logos/sparrowx-network.jpg",
     ogImageAlt: "SparrowX API Gateway — Hosted PostgreSQL REST API & SDKs",
     twitterTitle: "SparrowX API Gateway — Instant PostgreSQL REST API",
     twitterDescription:
@@ -819,7 +821,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Deploy — Zero-Config Git-to-Edge Cloud PaaS",
     ogDescription:
       "Connect GitHub and deploy React, Next.js, Node.js, Python, and Docker apps with automatic SSL, live build streaming, and zero egress fees.",
-    ogImage: "https://deploy.sparrowx.net/logos/sparrowx-network.png",
+    ogImage: "https://deploy.sparrowx.net/logos/sparrowx-network.jpg",
     ogImageAlt: "SparrowX Deploy — Git-to-Edge Cloud PaaS",
     twitterTitle: "SparrowX Deploy — Zero-Config Git-to-Edge PaaS",
     twitterDescription:
@@ -927,12 +929,33 @@ export function buildNoIndexHead(
   };
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function resolveOgImageDimensions(ogImageUrl: string): { width: string; height: string } {
+  const lower = ogImageUrl.toLowerCase();
+  if (lower.includes("/3d/cloud-infra-server.jpg")) {
+    return { width: "800", height: "800" };
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return { width: "1024", height: "1024" };
+  }
+  return { width: "256", height: "256" };
+}
+
 export function buildRouteHeadFromProfile(profile: SeoProfile) {
   const ogImageType = profile.ogImage.endsWith(".png")
     ? "image/png"
     : profile.ogImage.endsWith(".webp")
       ? "image/webp"
       : "image/jpeg";
+  const ogImageDims = resolveOgImageDimensions(profile.ogImage);
   return {
     meta: [
       { title: profile.title },
@@ -949,8 +972,8 @@ export function buildRouteHeadFromProfile(profile: SeoProfile) {
       { property: "og:image", content: profile.ogImage },
       { property: "og:image:secure_url", content: profile.ogImage },
       { property: "og:image:type", content: ogImageType },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
+      { property: "og:image:width", content: ogImageDims.width },
+      { property: "og:image:height", content: ogImageDims.height },
       { property: "og:image:alt", content: profile.ogImageAlt },
       { property: "article:modified_time", content: `${LASTMOD}T00:00:00Z` },
       { name: "twitter:card", content: "summary_large_image" },
@@ -1334,6 +1357,8 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Disallow: /game/panel-launch",
       "Disallow: /infra/dashboard",
       "Disallow: /login",
+      "Disallow: /billing",
+      "Disallow: /errors",
       "Disallow: /deployments",
       "Disallow: /domains",
       "Disallow: /usage",
@@ -1358,8 +1383,11 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
     "Disallow: /api/",
     "Disallow: /rest/",
     "Disallow: /login",
+    "Disallow: /billing",
+    "Disallow: /errors",
     "Disallow: /dashboard",
     "Disallow: /game/dashboard",
+    "Disallow: /game/panel-launch",
     "Disallow: /infra/dashboard",
     "Disallow: /deployments",
     "Disallow: /domains",
@@ -1469,13 +1497,13 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>${profile.canonicalUrl}</loc>
+    <loc>${escapeXml(profile.canonicalUrl)}</loc>
     <lastmod>${LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>${profile.ogImage}</image:loc>
-      <image:title>${profile.ogImageAlt}</image:title>
+      <image:loc>${escapeXml(profile.ogImage)}</image:loc>
+      <image:title>${escapeXml(profile.ogImageAlt)}</image:title>
     </image:image>
   </url>
 ${extraUrls}</urlset>

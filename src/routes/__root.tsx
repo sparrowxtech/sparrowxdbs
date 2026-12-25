@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportSparrowxError } from "../lib/sparrowx-error-reporting";
@@ -19,9 +19,19 @@ import {
   resolveAutoCorrectedPath,
   resolveCanonicalSubdomainRedirect,
 } from "../lib/route-autocorrect";
-import { GlobalEmailVerificationHost } from "../components/EmailVerificationModal";
 import { RowieMascot3D } from "../components/mascot/RowieMascot3D";
-import { RowieSupportAssistant } from "../components/mascot/RowieSupportAssistant";
+
+const GlobalEmailVerificationHost = lazy(() =>
+  import("../components/EmailVerificationModal").then((m) => ({
+    default: m.GlobalEmailVerificationHost,
+  })),
+);
+
+const RowieSupportAssistant = lazy(() =>
+  import("../components/mascot/RowieSupportAssistant").then((m) => ({
+    default: m.RowieSupportAssistant,
+  })),
+);
 
 function NotFoundComponent() {
   const [targetPath, setTargetPath] = useState<string>("/");
@@ -161,11 +171,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       {
-        rel: "preload",
-        as: "style",
-        href: appCss,
-      },
-      {
         rel: "stylesheet",
         href: appCss,
       },
@@ -173,10 +178,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", href: "/favicon-32x32.png?v=3", sizes: "32x32" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3", sizes: "180x180" },
       { rel: "manifest", href: "/site.webmanifest" },
-      { rel: "dns-prefetch", href: "https://fonts.googleapis.com" },
-      { rel: "dns-prefetch", href: "https://fonts.gstatic.com" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "dns-prefetch", href: "https://pagead2.googlesyndication.com" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap",
@@ -309,7 +313,14 @@ function useGlobalScrollReveal() {
         const added = mutations[i]?.addedNodes;
         if (!added || added.length === 0) continue;
         for (let j = 0; j < added.length; j++) {
-          if (added[j]?.nodeType === 1) {
+          const node = added[j];
+          if (!node || node.nodeType !== 1) continue;
+          const el = node as Element;
+          if (
+            el.tagName === "SECTION" ||
+            el.tagName === "ARTICLE" ||
+            el.querySelector("section, article")
+          ) {
             scheduleScan();
             return;
           }
@@ -373,17 +384,26 @@ function useGlobalErrorWebhookCapture() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const [clientWidgetsReady, setClientWidgetsReady] = useState(false);
   useSilentProductionConsole();
   useServiceFavicon();
   useGlobalScrollReveal();
   useGlobalErrorWebhookCapture();
 
+  useEffect(() => {
+    setClientWidgetsReady(true);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <GlobalEmailVerificationHost />
-      <RowieSupportAssistant />
+      {clientWidgetsReady && (
+        <Suspense fallback={null}>
+          <GlobalEmailVerificationHost />
+          <RowieSupportAssistant />
+        </Suspense>
+      )}
     </QueryClientProvider>
   );
 }

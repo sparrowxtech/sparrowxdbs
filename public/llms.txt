@@ -7,11 +7,11 @@
 - [SparrowX Platform Hub](https://sparrowx.net/): Unified overview, live system status, documentation, FAQ, and Client Area.
 - [SparrowX Cloud Infra](https://infra.sparrowx.net/): Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with per-region automatic IPv4 allocation and auto-heal diagnostics.
 - [SparrowX Cloud DB](https://db.sparrowx.net/): Managed PostgreSQL 16 + pgvector Studio with native LISTEN/NOTIFY Realtime SSE, live host/WAL telemetry, and PgBouncer connection pooling.
-- [SparrowX Deploy PaaS](https://deploy.sparrowx.net/): Zero-config Git-to-Edge deployments for Node.js, React, TanStack, Python, and Docker workloads.
+- [SparrowX Deploy PaaS](https://deploy.sparrowx.net/): Zero-config Git-to-Edge deployments for Next.js, Vite, React, Node.js, Python (FastAPI/Django/Flask), Go, and Docker workloads with instant HTTPS subdomains.
 - [SparrowX NetSec Guard](https://netsec.sparrowx.net/): Linux firewall agent, eBPF/XDP scrubbing, WireGuard origin-cloaking tunnels, and live threat radar across 4 Asia-Pacific PoPs.
 - [SparrowX Game Hosting](https://sparrowx.net/game): Low-latency India & Asia NVMe game servers supporting 321+ eggs (Minecraft, FiveM, SA-MP/open.mp, Palworld, Rust, Discord bots) with Master Auto-Fix diagnostics, 1-click Pterodactyl SSO, and unified Paymenter billing.
 - [SparrowX Free Game Hosting](https://sparrowx.net/free-hosting): Batch #1 free game server hosting in India (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC).
-- [SparrowX API Gateway](https://api.sparrowx.net/): Instant PostgREST data APIs over sovereign PostgreSQL schemas with scoped API keys.
+- [SparrowX API Gateway](https://api.sparrowx.net/): Instant PostgREST data APIs over sovereign PostgreSQL schemas with scoped `spx_db` API keys, Row-Level Security, and TypeScript/Python/cURL SDK snippets.
 
 ## Free Encrypted Developer Utilities
 
@@ -33,5 +33,6 @@
 - Discord Support Desk: https://discord.gg/JutnArETVD
 - WhatsApp Support (India): https://wa.me/919025056678
 - Instagram: https://www.instagram.com/sparrowxsec/
+- General Support: support@sparrowx.net
 - Engineering & Founder: founder@sparrowx.net
 - Security Disclosures: security@sparrowx.net

@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, LogIn } from "lucide-react";
+import { LayoutDashboard, LogIn, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSessionSummary } from "@/lib/portal.functions";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
@@ -26,10 +27,12 @@ export function Brand() {
     <span className="inline-flex items-center gap-2.5 shrink-0">
       <img
         src="/logos/sparrowx-main.png"
-        alt="SparrowX Game"
+        alt="SparrowX Game Hosting logo"
         width={34}
         height={34}
-        className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)]"
+        fetchPriority="high"
+        decoding="async"
+        className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)] transition-transform duration-200 group-hover:scale-105"
       />
       <span className="font-sans text-base font-bold tracking-tight text-white">
         SparrowX
@@ -84,27 +87,46 @@ export function Navbar({
   onService?: (s: ServiceId) => void;
 }) {
   const { data: me } = useSessionSummary();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
+  const navLinkClass =
+    "hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded-sm";
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#05060a]/80 backdrop-blur-xl">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#05060a]/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
-        <Link to="/game" search={{}} aria-label="SparrowX Game Hosting home">
+        <Link
+          to="/game"
+          search={{}}
+          aria-label="SparrowX Game Hosting home"
+          className="group rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+        >
           <Brand />
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-          <a href="#catalog" className="hover:text-white transition-colors">
+          <a href="#catalog" className={navLinkClass}>
             Games &amp; Apps
           </a>
-          <a href="#features" className="hover:text-white transition-colors">
+          <a href="#features" className={navLinkClass}>
             Features
           </a>
-          <a href="#performance" className="hover:text-white transition-colors">
+          <a href="#performance" className={navLinkClass}>
             Benchmarks
           </a>
-          <a href={buildProductHref("netsec")} className="hover:text-white transition-colors">
+          <a href={buildProductHref("netsec")} className={navLinkClass}>
             DDoS Protection
           </a>
-          <a href={buildMasterHref("/")} className="hover:text-white transition-colors">
+          <a href={buildMasterHref("/")} className={navLinkClass}>
             SparrowX Cloud
           </a>
         </nav>
@@ -128,8 +150,66 @@ export function Navbar({
               </a>
             </Button>
           )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="game-mobile-nav"
+            className="md:hidden inline-flex size-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+          >
+            {mobileOpen ? (
+              <X className="size-4" aria-hidden="true" />
+            ) : (
+              <Menu className="size-4" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
+
+      {mobileOpen && (
+        <nav
+          id="game-mobile-nav"
+          aria-label="Mobile navigation"
+          className="md:hidden border-t border-white/[0.08] bg-[#05060a]/98 backdrop-blur-xl px-5 py-4 space-y-1.5 text-sm font-medium text-slate-200"
+        >
+          <a
+            href="#catalog"
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+          >
+            Games &amp; Apps
+          </a>
+          <a
+            href="#features"
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+          >
+            Features
+          </a>
+          <a
+            href="#performance"
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+          >
+            Benchmarks
+          </a>
+          <a
+            href={buildProductHref("netsec")}
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+          >
+            DDoS Protection
+          </a>
+          <a
+            href={buildMasterHref("/")}
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+          >
+            SparrowX Cloud
+          </a>
+        </nav>
+      )}
     </header>
   );
 }

@@ -62,6 +62,8 @@ export default defineConfig(({ command, mode }) => {
     },
     build: {
       sourcemap: false,
+      cssCodeSplit: true,
+      modulePreload: { polyfill: false },
     },
     plugins: [
       tailwindcss(),

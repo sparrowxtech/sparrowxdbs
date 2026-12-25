@@ -26,16 +26,26 @@ export function Pricing({ service }: { service: Service }) {
   };
 
   return (
-    <section id="pricing" className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24 bg-black">
+    <section
+      id="pricing"
+      aria-labelledby="pricing-heading"
+      className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24 bg-black"
+    >
       <div className="text-center">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-svc">{service.name} plans</p>
-        <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Pick your node. Deploy in seconds.</h2>
-        <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-          Billed monthly in INR. Pay with SparrowCoins — <span className="font-mono text-foreground">1 Coin = ₹1</span>.
+        <h2 id="pricing-heading" className="mt-3 text-3xl font-bold sm:text-4xl text-balance">
+          Pick your node. Deploy in seconds.
+        </h2>
+        <p className="mx-auto mt-4 max-w-xl text-zinc-300">
+          Billed monthly in INR. Pay with SparrowCoins — <span className="font-mono text-white">1 Coin = ₹1</span>.
         </p>
 
         {/* Core Server Regions */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <div
+          role="group"
+          aria-label="Select deployment region"
+          className="mt-6 flex flex-wrap items-center justify-center gap-2"
+        >
           {(
             [
               { id: "in-mum", label: "Mumbai, IN" },
@@ -43,21 +53,25 @@ export function Pricing({ service }: { service: Service }) {
               { id: "sg-sin", label: "Singapore" },
               { id: "uk-lon", label: "London, UK" },
             ] as const
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setSelectedRegion(r.id)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                selectedRegion === r.id
-                  ? "border-svc bg-svc/15 text-foreground"
-                  : "border-white/10 bg-[#080808] text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
+          ).map((r) => {
+            const isSelected = selectedRegion === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedRegion(r.id)}
+                className={cn(
+                  "cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-svc/70",
+                  isSelected
+                    ? "border-svc bg-svc/15 text-white"
+                    : "border-white/10 bg-[#080808] text-zinc-300 hover:border-white/25 hover:text-white",
+                )}
+              >
+                {r.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -68,14 +82,16 @@ export function Pricing({ service }: { service: Service }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.35 }}
-          className="mt-14 grid gap-5 md:grid-cols-3"
+          className="mt-14 mx-auto grid max-w-md gap-5 md:max-w-none md:grid-cols-3"
         >
           {service.plans.map((p) => (
             <div
               key={p.id}
               className={cn(
-                "relative flex flex-col rounded-2xl border bg-[#050505] p-6 transition-colors hover:border-white/25",
-                p.popular ? "border-svc/60" : "border-white/10",
+                "relative flex flex-col rounded-2xl border bg-[#050505] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25",
+                p.popular
+                  ? "border-svc/60 shadow-[0_0_40px_-18px_rgba(255,255,255,0.22)]"
+                  : "border-white/10",
               )}
             >
               {p.popular && (
@@ -83,21 +99,21 @@ export function Pricing({ service }: { service: Service }) {
                   Most Popular
                 </span>
               )}
-              <h3 className="font-display text-lg font-semibold">{p.name}</h3>
+              <h3 className="font-display text-lg font-semibold text-white">{p.name}</h3>
               <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-display text-4xl font-bold">{formatInr(p.priceInr)}</span>
-                <span className="text-sm text-muted-foreground">/mo</span>
+                <span className="font-display text-4xl font-bold tabular-nums text-white">{formatInr(p.priceInr)}</span>
+                <span className="text-sm text-zinc-400">/mo</span>
               </div>
-              <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-svc">
-                <Coins className="size-3.5" /> {planCostCoins(p)} SparrowCoins
+              <p className="mt-1 flex items-center gap-1.5 font-mono text-xs tabular-nums text-svc">
+                <Coins className="size-3.5" aria-hidden="true" /> {planCostCoins(p)} SparrowCoins
               </p>
-              <ul className="mt-6 space-y-3 text-sm">
-                <li className="flex items-center gap-3"><Globe2 className="size-4 text-svc" /> Deployed in {regionNames[selectedRegion]}</li>
-                <li className="flex items-center gap-3"><MemoryStick className="size-4 text-svc" /> {formatRam(p.ramMb)} DDR5 RAM</li>
-                <li className="flex items-center gap-3"><Cpu className="size-4 text-svc" /> {p.vcpu} vCPU</li>
-                <li className="flex items-center gap-3"><HardDrive className="size-4 text-svc" /> {p.diskGb}GB NVMe Gen4</li>
-                {p.slots && <li className="flex items-center gap-3"><Users className="size-4 text-svc" /> {p.slots} player slots</li>}
-                <li className="flex items-center gap-3"><Check className="size-4 text-svc" /> Always-on DDoS protection</li>
+              <ul className="mt-6 space-y-3 text-sm text-zinc-200">
+                <li className="flex items-center gap-3"><Globe2 className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>Deployed in {regionNames[selectedRegion]}</span></li>
+                <li className="flex items-center gap-3"><MemoryStick className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>{formatRam(p.ramMb)} DDR5 RAM</span></li>
+                <li className="flex items-center gap-3"><Cpu className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>{p.vcpu} vCPU</span></li>
+                <li className="flex items-center gap-3"><HardDrive className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>{p.diskGb}GB NVMe Gen4</span></li>
+                {p.slots && <li className="flex items-center gap-3"><Users className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>{p.slots} player slots</span></li>}
+                <li className="flex items-center gap-3"><Check className="size-4 shrink-0 text-svc" aria-hidden="true" /> <span>Always-on DDoS protection</span></li>
               </ul>
               <div className="mt-8 flex-1" />
               {me ? (

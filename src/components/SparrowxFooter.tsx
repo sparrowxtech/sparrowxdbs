@@ -203,7 +203,7 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
 ];
 
 const LINK_CLASSES =
-  "min-h-8 inline-flex items-center gap-2 text-sm text-[#CBD5E1] hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm cursor-pointer";
+  "min-h-9 sm:min-h-8 inline-flex items-center gap-2 text-sm text-[#CBD5E1] hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm cursor-pointer";
 
 export function SparrowxFooter({
   service,
@@ -276,6 +276,7 @@ export function SparrowxFooter({
                 width={30}
                 height={30}
                 loading="lazy"
+                decoding="async"
                 className="size-7.5 object-contain shrink-0"
               />
               <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-[#F4F6FA]">
@@ -291,7 +292,7 @@ export function SparrowxFooter({
                   : "Cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
             </p>
             {activeServiceProfile && (
-              <p className="text-xs font-mono text-zinc-500">
+              <p className="text-xs font-mono text-zinc-400">
                 {activeServiceProfile.domain}
               </p>
             )}
@@ -511,43 +512,43 @@ export function SparrowxFooter({
             <RowieEmoji pose="greeting" size="md" title="Ask Rowie Support" />
             <a
               href={buildMasterHref("/terms")}
-              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Terms of Service
             </a>
             <a
               href={buildMasterHref("/refund")}
-              className="min-h-6 inline-flex items-center text-[#FFA14A] hover:text-[#FFA14A]/80 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center text-[#FFA14A] hover:text-[#FFA14A]/80 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Refund Policy
             </a>
             <a
               href={buildMasterHref("/security")}
-              className="min-h-6 inline-flex items-center text-emerald-400 hover:text-emerald-300 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center text-emerald-400 hover:text-emerald-300 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Data Security
             </a>
             <a
               href={buildMasterHref("/security")}
-              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Privacy Policy
             </a>
             <a
               href={buildMasterHref("/story")}
-              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Our Story
             </a>
             <a
               href="https://sparrowx.net"
-              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               sparrowx.net
             </a>
             <a
               href="mailto:support@sparrowx.net"
-              className="min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F96246] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               support@sparrowx.net
             </a>

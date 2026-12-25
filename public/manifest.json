@@ -1,11 +1,14 @@
 {
-  "name": "SparrowX Autonomous Security",
+  "name": "SparrowX Technologies",
   "short_name": "SparrowX",
-  "description": "SparrowX — Autonomous Security Operations Platform & Real-Time Threat Interception.",
+  "id": "/",
+  "lang": "en",
+  "description": "SparrowX Technologies — Cloud VPS/VDS, Managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec DDoS Defense, API Gateway & Encrypted File Drop.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#f05a28",
+  "background_color": "#05060A",
+  "theme_color": "#090B0E",
+  "categories": ["developer", "utilities", "productivity"],
   "icons": [
     {
       "src": "/favicon-16x16.png",
@@ -24,7 +27,7 @@
     },
     {
       "src": "/sparrowx-logo.png",
-      "sizes": "512x512",
+      "sizes": "256x256",
       "type": "image/png",
       "purpose": "any maskable"
     }

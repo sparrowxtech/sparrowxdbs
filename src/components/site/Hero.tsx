@@ -67,7 +67,10 @@ export function Hero({
   const primaryHref = me ? targetDashboard : `/login?next=${encodeURIComponent(targetDashboard)}`;
 
   return (
-    <section className="relative isolate flex min-h-[86svh] flex-col justify-center overflow-hidden bg-[#05060a] pt-28 pb-16">
+    <section
+      aria-labelledby="game-hero-heading"
+      className="relative isolate flex min-h-[86svh] flex-col justify-center overflow-hidden bg-[#05060a] pt-28 pb-16"
+    >
       {/* Full-bleed atmospheric backdrop bleeding seamlessly behind navbar (y = 0) */}
       <img
         key={activeScene.id}
@@ -89,20 +92,29 @@ export function Hero({
 
       {/* Centered monumental display typography */}
       <div className="mx-auto my-auto flex w-full max-w-5xl flex-col items-center px-5 text-center">
-        <h1 className="font-display text-[clamp(2.5rem,6.4vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.03em] text-white">
+        <h1
+          id="game-hero-heading"
+          className="font-display text-[clamp(2.5rem,6.4vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.03em] text-white text-balance"
+        >
           Host 321+ Games, Bots and Cloud Runtimes
         </h1>
-        <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg">
+        <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg text-pretty">
           Indian NVMe Gen4 nodes with automatic smart sizing, guided server setup, and instant panel sync.
         </p>
 
-        <div className="mt-9">
-          <Button asChild variant="ivory" size="xl" className="h-13 rounded-2xl px-7 text-base font-semibold">
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <Button asChild variant="ivory" size="xl" className="group h-13 rounded-2xl px-7 text-base font-semibold transition-all duration-200 hover:-translate-y-0.5">
             <a href={primaryHref}>
-              <span>{me ? "Open Client Area" : "Sign In to Launch Server"}</span>
-              <ArrowRight className="size-4" aria-hidden="true" />
+              <span>{me ? "Open Client Area" : "Deploy Your Server"}</span>
+              <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
             </a>
           </Button>
+          <a
+            href="#catalog"
+            className="inline-flex h-13 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] px-6 text-base font-semibold text-white backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+          >
+            Browse Games &amp; Apps
+          </a>
         </div>
       </div>
     </section>
