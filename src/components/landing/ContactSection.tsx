@@ -17,6 +17,7 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
 import { RowieEmoji } from "@/components/mascot/RowieMascot3D";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type FieldErrors = Partial<Record<"name" | "email" | "topic" | "message", string>>;
@@ -180,6 +181,7 @@ export function ContactSection() {
                     Chat
                   </a>
                 </div>
+                {!IAAS_ONLY_REVIEW_MODE && (
                 <div className="p-3 rounded bg-[#090B10] border border-[#5865F2]/40 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[10px] text-indigo-300 block uppercase">Discord Support Desk</span>
@@ -201,6 +203,7 @@ export function ContactSection() {
                     Join
                   </a>
                 </div>
+                )}
                 <div className="p-3 rounded bg-[#090B10] border border-pink-500/35 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[10px] text-pink-300 block uppercase">Instagram</span>

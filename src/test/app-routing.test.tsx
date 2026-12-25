@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import {
   buildMasterHref,
   buildProductHref,
@@ -233,8 +234,12 @@ describe("App routing", () => {
     const dbLink = screen.getByRole("link", { name: /Cloud Database/i });
     expect(dbLink.getAttribute("href")).toBe("https://db.sparrowx.net");
 
-    const gameLink = screen.getByRole("link", { name: /Game Hosting/i });
-    expect(gameLink.getAttribute("href")).toBe("https://game.sparrowx.net");
+    const gameLink = screen.queryByRole("link", { name: /Game Hosting/i });
+    if (IAAS_ONLY_REVIEW_MODE) {
+      expect(gameLink).toBeNull();
+    } else {
+      expect(gameLink?.getAttribute("href")).toBe("https://game.sparrowx.net");
+    }
 
     const aiLink = screen.getByRole("link", { name: /AI & Agentics/i });
     expect(aiLink.getAttribute("href")).toBe("https://ai.sparrowx.net");

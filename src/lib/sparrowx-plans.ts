@@ -4,6 +4,8 @@
  * unit economics and sustainable enterprise profit margins (~84-87%).
  */
 
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+
 export interface PlanCostBreakdown {
   edgeDnsBandwidth: number; // Cloudflare Anycast / DDoS ingress absorption
   wafCompute: number;        // Pattern matching engine, regex tokenization
@@ -49,7 +51,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
     maxDomains: 1,
     requestQuotaMonthly: 250_000,
     retentionDays: 7,
-    sla: "Community & Email (72h)",
+    sla: IAAS_ONLY_REVIEW_MODE ? "Email Support (72h)" : "Community & Email (72h)",
     targetAudience: "Indie hackers, freelance developers, and single server prototype APIs.",
     highlights: [
       "1 Protected Domain",
@@ -66,7 +68,7 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
       "Global Anycast DNS DDoS absorption (Layer 3/4/7)",
       "Interactive 3D Traffic Mesh view (standard tier)",
       "Zero npm dependencies: Standalone sparrowx-shield.js",
-      "Standard email & community support",
+      IAAS_ONLY_REVIEW_MODE ? "Standard email support" : "Standard email & community support",
     ],
     costAnalysis: {
       edgeDnsBandwidth: 0.15,
@@ -278,7 +280,9 @@ export const SPARROWX_PLANS: SparrowxPlan[] = [
       "250,000,000+ monthly requests with unmetered DDoS absorption",
       "Bespoke Zero-Day defense powered by Threat Intel Harvester",
       "Dedicated Nginx / Caddy reverse proxy connector for your single VPS",
-      "Private Discord / Slack priority alert channel",
+      IAAS_ONLY_REVIEW_MODE
+        ? "Priority email & webhook alert channel"
+        : "Private Discord / Slack priority alert channel",
       "Raw syslog streaming to external logging tools",
       "365-day cold vault encrypted audit log retention",
       "15-minute emergency incident response SLA with 24/7 on-call team",

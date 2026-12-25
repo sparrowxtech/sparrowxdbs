@@ -12,6 +12,7 @@ import {
   SPARROWX_WHATSAPP_URL,
 } from "@/lib/seo-profiles";
 import { handleLiveEdgeWaf, upsertDomainWafPolicy } from "@/lib/server/edge-waf.server";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
   it("builds complete head metadata with canonical, hreflang, preload, OG, Twitter, freshness, and JSON-LD", () => {
@@ -35,8 +36,13 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     expect(types).toContain("FAQPage");
 
     const org = ld["@graph"].find((n) => n["@type"] === "Organization")!;
-    expect(org.sameAs).toEqual([SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
-    expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(3);
+    if (IAAS_ONLY_REVIEW_MODE) {
+      expect(org.sameAs).toEqual([SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
+      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(2);
+    } else {
+      expect(org.sameAs).toEqual([SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
+      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(3);
+    }
     expect(MASTER_FAQ_ITEMS.length).toBeGreaterThanOrEqual(5);
   });
 

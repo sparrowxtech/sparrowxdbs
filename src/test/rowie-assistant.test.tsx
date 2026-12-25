@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ROWIE_POSE_META, RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import { RowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import {
   detectRowieServiceContext,
   getRowieQuickPrompts,
@@ -82,7 +83,11 @@ describe("Rowie 3D Mascot & Support Assistant", () => {
 
     expect(screen.getByRole("complementary", { name: /Rowie Support Assistant/i })).toBeDefined();
     expect(screen.getByRole("link", { name: /WhatsApp/i })).toBeDefined();
-    expect(screen.getByRole("link", { name: /Discord/i })).toBeDefined();
+    if (IAAS_ONLY_REVIEW_MODE) {
+      expect(screen.queryByRole("link", { name: /Discord/i })).toBeNull();
+    } else {
+      expect(screen.getByRole("link", { name: /Discord/i })).toBeDefined();
+    }
 
     const input = screen.getByLabelText(/Ask Rowie a question/i);
     fireEvent.change(input, { target: { value: "Minecraft crashed" } });

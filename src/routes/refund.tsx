@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export const Route = createFileRoute("/refund")({
   head: () => ({
@@ -8,8 +9,9 @@ export const Route = createFileRoute("/refund")({
       { title: "Strict Refund & Cancellation Policy — SparrowX Cloud Infrastructure" },
       {
         name: "description",
-        content:
-          "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, Game Hosting, and database deployments.",
+        content: IAAS_ONLY_REVIEW_MODE
+          ? "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, and database infrastructure deployments."
+          : "Official Refund & Cancellation Policy for SparrowX Technologies. Transparent terms covering Cloud VPS, Dedicated VDS, Game Hosting, and database deployments.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX" },

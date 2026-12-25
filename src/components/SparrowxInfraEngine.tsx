@@ -50,6 +50,7 @@ import {
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { buildMasterHref } from "@/lib/routing";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 type IsolationView = "vps" | "vds" | "all";
 type ProcessorFilter = "all" | InfraProcessorTier;
@@ -75,8 +76,9 @@ const ISOLATION_CARDS: Array<{
     id: "vps",
     title: "Cloud VPS",
     subtitle: "Fair-Share vCPU · Burst-Friendly Compute",
-    summary:
-      "Honest fair-share KVM virtual servers built for websites, bots, Docker stacks, staging, and small game servers — with soft-cap bandwidth and zero surprise overage bills.",
+    summary: IAAS_ONLY_REVIEW_MODE
+      ? "Honest fair-share KVM virtual servers built for websites, APIs, Docker stacks, staging, and production compute — with soft-cap bandwidth and zero surprise overage bills."
+      : "Honest fair-share KVM virtual servers built for websites, bots, Docker stacks, staging, and small game servers — with soft-cap bandwidth and zero surprise overage bills.",
     startingUsd: 8,
     startingInr: 699,
     image: "/3d/vps-kvm-cubes.svg",
@@ -110,15 +112,21 @@ const ISOLATION_CARDS: Array<{
 const TRANSPARENCY_FAQS = [
   {
     q: "What is the exact difference between Cloud VPS and Dedicated VDS?",
-    a: "Cloud VPS plans use fair-share vCPUs that burst cleanly for typical web, bot, API, and light game workloads. Dedicated VDS plans allocate 1:1 pinned physical CPU cores with zero CPU steal, unshared RAM, a priority 1 Gbps port, and 1 Dedicated IPv4 included — built for continuous 100% load.",
+    a: IAAS_ONLY_REVIEW_MODE
+      ? "Cloud VPS plans use fair-share vCPUs that burst cleanly for typical web, API, database, and container workloads. Dedicated VDS plans allocate 1:1 pinned physical CPU cores with zero CPU steal, unshared RAM, a priority 1 Gbps port, and 1 Dedicated IPv4 included — built for continuous 100% load."
+      : "Cloud VPS plans use fair-share vCPUs that burst cleanly for typical web, bot, API, and light game workloads. Dedicated VDS plans allocate 1:1 pinned physical CPU cores with zero CPU steal, unshared RAM, a priority 1 Gbps port, and 1 Dedicated IPv4 included — built for continuous 100% load.",
   },
   {
     q: "What happens if I use 100% of my monthly bandwidth transfer quota?",
     a: "You will never receive a surprise overage invoice. Every plan lists its exact monthly transfer quota upfront (1 TB to 12 TB). If your server exceeds its monthly quota, its port speed softly throttles to 10 Mbps until the next billing cycle resets.",
   },
   {
-    q: "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for game servers and apps?",
-    a: "Choose Intel Xeon Gold for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
+    q: IAAS_ONLY_REVIEW_MODE
+      ? "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for infrastructure workloads?"
+      : "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for game servers and apps?",
+    a: IAAS_ONLY_REVIEW_MODE
+      ? "Choose Intel Xeon Gold for memory-dense databases, Docker/Kubernetes stacks, web apps, staging environments, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive workloads like real-time APIs, financial analytics, low-latency backends, and CI/CD build runners."
+      : "Choose Intel Xeon Gold for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
@@ -388,7 +396,11 @@ export function SparrowxInfraEngine() {
                 </h1>
 
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  Deploy <strong className="text-white">Intel Xeon Gold</strong> (Budget-Friendly Game Hosting &amp; Enterprise Core) or{" "}
+                  Deploy <strong className="text-white">Intel Xeon Gold</strong>{" "}
+                  {IAAS_ONLY_REVIEW_MODE
+                    ? "(Enterprise ECC IaaS Compute)"
+                    : "(Budget-Friendly Game Hosting & Enterprise Core)"}{" "}
+                  or{" "}
                   <strong className="text-white">AMD Ryzen 9 9950X</strong> (up to 5.7 GHz Extreme Clock) across our{" "}
                   <strong className="text-white">Singapore and Sydney APAC infrastructure nodes</strong> — with KVM hardware virtualization, enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
                 </p>
@@ -470,13 +482,25 @@ export function SparrowxInfraEngine() {
                 </div>
 
                 <p className="text-sm text-zinc-300 leading-relaxed">
-                  Best value per GB of RAM for <strong className="text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, multi-server hubs) plus <strong className="text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong>.
+                  {IAAS_ONLY_REVIEW_MODE ? (
+                    <>
+                      Best value per GB of RAM for <strong className="text-white">databases, Docker &amp; Kubernetes stacks, web apps</strong>, and <strong className="text-white">24/7 production Infrastructure as a Service (IaaS) workloads</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Best value per GB of RAM for <strong className="text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, multi-server hubs) plus <strong className="text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong>.
+                    </>
+                  )}
                 </p>
 
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
-                    <span>25–30% lower cost for RAM-heavy games</span>
+                    <span>
+                      {IAAS_ONLY_REVIEW_MODE
+                        ? "25–30% lower cost per GB of ECC RAM"
+                        : "25–30% lower cost for RAM-heavy games"}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
@@ -544,7 +568,15 @@ export function SparrowxInfraEngine() {
                 </div>
 
                 <p className="text-sm text-zinc-300 leading-relaxed">
-                  Built for <strong className="text-white">raw single-thread speed</strong> — game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD build runners where clock speed eliminates tick lag.
+                  {IAAS_ONLY_REVIEW_MODE ? (
+                    <>
+                      Built for <strong className="text-white">raw single-thread speed</strong> — real-time APIs, low-latency backends, financial compute, and CI/CD build runners where clock speed eliminates bottlenecks.
+                    </>
+                  ) : (
+                    <>
+                      Built for <strong className="text-white">raw single-thread speed</strong> — game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD build runners where clock speed eliminates tick lag.
+                    </>
+                  )}
                 </p>
 
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
@@ -922,7 +954,15 @@ export function SparrowxInfraEngine() {
                 </h2>
 
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  High-clock <strong className="text-white">AMD Ryzen 9 9950X (up to 5.7 GHz)</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD runners where single-thread speed eliminates tick lag.
+                  {IAAS_ONLY_REVIEW_MODE ? (
+                    <>
+                      High-clock <strong className="text-white">AMD Ryzen 9 9950X (up to 5.7 GHz)</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for real-time APIs, low-latency backends, databases, and CI/CD runners requiring peak single-thread throughput.
+                    </>
+                  ) : (
+                    <>
+                      High-clock <strong className="text-white">AMD Ryzen 9 9950X (up to 5.7 GHz)</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD runners where single-thread speed eliminates tick lag.
+                    </>
+                  )}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1145,7 +1185,9 @@ export function SparrowxInfraEngine() {
               Zero Fine-Print Surprises. Every Term Stated Upfront.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Whether you are moving from another host or launching a new APAC game or SaaS cluster, our resource and billing terms stay transparent from day one.
+              {IAAS_ONLY_REVIEW_MODE
+                ? "Whether you are migrating from another provider or launching a new APAC cloud or SaaS cluster, our resource and billing terms stay transparent from day one."
+                : "Whether you are moving from another host or launching a new APAC game or SaaS cluster, our resource and billing terms stay transparent from day one."}
             </p>
           </div>
 

@@ -19,6 +19,7 @@ import {
 } from "@/components/landing/DotMatrixArt";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { buildMasterHref } from "@/lib/routing";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 const STORY_CHAPTERS = [
   {
@@ -558,7 +559,9 @@ export function SparrowxStoryPage() {
                       Before SparrowX was a company, it was a problem we lived through ourselves.
                     </p>
                     <p>
-                      If you have ever tried to launch a game server, deploy an app, or host a project on a tight budget, you already know how the hosting industry treats small builders. You pay for resources that feel sluggish the moment real traffic hits. You get lured in by &ldquo;unlimited&rdquo; promises that quietly throttle you when you actually use them. You are forced to choose between high latency overseas or overpriced local hosting. And when something breaks at midnight, you are handed a ticket number and a copy-pasted reply from someone who has never touched a real server in their life.
+                      {IAAS_ONLY_REVIEW_MODE
+                        ? "If you have ever tried to deploy an app, provision a database, or host cloud infrastructure on a tight budget, you already know how the industry treats small builders. You pay for resources that feel sluggish the moment real traffic hits. You get lured in by “unlimited” promises that quietly throttle you when you actually use them. You are forced to choose between high latency overseas or overpriced local hosting. And when something breaks at midnight, you are handed a ticket number and a copy-pasted reply from someone who has never touched real infrastructure."
+                        : "If you have ever tried to launch a game server, deploy an app, or host a project on a tight budget, you already know how the hosting industry treats small builders. You pay for resources that feel sluggish the moment real traffic hits. You get lured in by “unlimited” promises that quietly throttle you when you actually use them. You are forced to choose between high latency overseas or overpriced local hosting. And when something breaks at midnight, you are handed a ticket number and a copy-pasted reply from someone who has never touched a real server in their life."}
                     </p>
                     <p>
                       We got tired of watching passionate developers, indie studios, and young creators give up on great ideas simply because the infrastructure underneath them was either overpriced or broken.
@@ -814,11 +817,23 @@ export function SparrowxStoryPage() {
                         SparrowX is still growing, still learning, and still driven by the exact same hunger that kept us awake at 3:14 AM when this was nothing more than a dream on a dark screen.
                       </p>
                       <p>
-                        Whether you are launching your very first server, hosting a community of hundreds of players, or scaling a business across{" "}
-                        <strong className="text-white font-semibold">
-                          India, Singapore, and Sydney
-                        </strong>
-                        , you shouldn&apos;t have to fight your hosting provider just to build something great.
+                        {IAAS_ONLY_REVIEW_MODE ? (
+                          <>
+                            Whether you are deploying your very first virtual machine, running production databases, or scaling a business across{" "}
+                            <strong className="text-white font-semibold">
+                              India, Singapore, and Sydney
+                            </strong>
+                            , you shouldn&apos;t have to fight your cloud infrastructure provider just to build something great.
+                          </>
+                        ) : (
+                          <>
+                            Whether you are launching your very first server, hosting a community of hundreds of players, or scaling a business across{" "}
+                            <strong className="text-white font-semibold">
+                              India, Singapore, and Sydney
+                            </strong>
+                            , you shouldn&apos;t have to fight your hosting provider just to build something great.
+                          </>
+                        )}
                       </p>
                       <p className="text-white font-semibold text-lg">
                         Come build with us. Let&apos;s make something unstoppable together. ❤️

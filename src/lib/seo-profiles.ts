@@ -1,3 +1,5 @@
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+
 export type SeoProfileKey =
   | "master"
   | "shield"
@@ -37,39 +39,69 @@ export const SPARROWX_INSTAGRAM_URL = "https://www.instagram.com/sparrowxsec/";
 export const SPARROWX_DISCORD_URL = "https://discord.gg/JutnArETVD";
 export const SPARROWX_WHATSAPP_URL = "https://wa.me/919025056678";
 
-export const SPARROWX_OFFICIAL_SOCIALS = [
-  SPARROWX_DISCORD_URL,
-  SPARROWX_WHATSAPP_URL,
-  SPARROWX_INSTAGRAM_URL,
-] as const;
+export const SPARROWX_OFFICIAL_SOCIALS = (
+  IAAS_ONLY_REVIEW_MODE
+    ? [SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]
+    : [SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]
+) as readonly string[];
 
-export const MASTER_FAQ_ITEMS = [
-  {
-    question: "What cloud and security services are included in SparrowX?",
-    answer:
-      "SparrowX unites 12 sovereign platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), AI & Agent Hosting, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
-  },
-  {
-    question: "Where are SparrowX servers hosted and what currency is pricing in?",
-    answer:
-      "Primary Asia-Pacific compute and database nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
-  },
-  {
-    question: "Does SparrowX include automated error diagnostics and DDoS protection?",
-    answer:
-      "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery), SparrowX Cloud Infra includes deep VPS/VDS/RDP diagnostics and one-click auto-repair, and SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation.",
-  },
-  {
-    question: "How can I contact SparrowX engineering support?",
-    answer:
-      "Reach our engineering team directly on Discord (discord.gg/JutnArETVD), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
-  },
-  {
-    question: "How does SparrowX protect user privacy and data security?",
-    answer:
-      "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
-  },
-] as const;
+export const MASTER_FAQ_ITEMS = (
+  IAAS_ONLY_REVIEW_MODE
+    ? [
+        {
+          question: "What Infrastructure as a Service (IaaS) products are included in SparrowX?",
+          answer:
+            "SparrowX unites sovereign Infrastructure as a Service (IaaS) modules under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, AI & Agent Infrastructure, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
+        },
+        {
+          question: "Where are SparrowX infrastructure nodes hosted and what currency is pricing in?",
+          answer:
+            "Primary Asia-Pacific compute and database nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+        },
+        {
+          question: "Does SparrowX include automated diagnostics and DDoS protection?",
+          answer:
+            "Yes. SparrowX Cloud Infra includes deep VPS/VDS diagnostics and automated recovery checks, while SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation across your deployed infrastructure.",
+        },
+        {
+          question: "How can I contact SparrowX engineering support?",
+          answer:
+            "Reach our engineering team directly via email (support@sparrowx.net), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+        },
+        {
+          question: "How does SparrowX protect user privacy and data security?",
+          answer:
+            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+        },
+      ]
+    : [
+        {
+          question: "What cloud and security services are included in SparrowX?",
+          answer:
+            "SparrowX unites 12 sovereign platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), AI & Agent Hosting, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
+        },
+        {
+          question: "Where are SparrowX servers hosted and what currency is pricing in?",
+          answer:
+            "Primary Asia-Pacific compute and database nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+        },
+        {
+          question: "Does SparrowX include automated error diagnostics and DDoS protection?",
+          answer:
+            "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery), SparrowX Cloud Infra includes deep VPS/VDS/RDP diagnostics and one-click auto-repair, and SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation.",
+        },
+        {
+          question: "How can I contact SparrowX engineering support?",
+          answer:
+            "Reach our engineering team directly on Discord (discord.gg/JutnArETVD), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+        },
+        {
+          question: "How does SparrowX protect user privacy and data security?",
+          answer:
+            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+        },
+      ]
+) as readonly { readonly question: string; readonly answer: string }[];
 
 export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   /**
@@ -81,14 +113,20 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "master",
     siteName: "SparrowX",
     canonicalUrl: "https://sparrowx.net/",
-    title: "SparrowX — Cloud Infrastructure, DDoS Security & Databases",
-    description:
-      "SparrowX Technologies: Sovereign cloud VPS & VDS, managed PostgreSQL databases, autonomous WAF/DDoS protection, game hosting, and encrypted tools.",
+    title: IAAS_ONLY_REVIEW_MODE
+      ? "SparrowX — Infrastructure as a Service (IaaS), Cloud Compute & Databases"
+      : "SparrowX — Cloud Infrastructure, DDoS Security & Databases",
+    description: IAAS_ONLY_REVIEW_MODE
+      ? "SparrowX Technologies: Sovereign Infrastructure as a Service (IaaS) — KVM VPS & Dedicated VDS, managed PostgreSQL databases, autonomous WAF/DDoS protection, and encrypted developer tools."
+      : "SparrowX Technologies: Sovereign cloud VPS & VDS, managed PostgreSQL databases, autonomous WAF/DDoS protection, game hosting, and encrypted tools.",
     keywords:
-      "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx client area, sparrowx login, sparrowx ecosystem",
-    ogTitle: "SparrowX — Complete Developer Toolkit for Security, Cloud & AI Agentics",
-    ogDescription:
-      "All-in-one sovereign developer toolkit for security, cloud databases, REST APIs, bare-metal deployment, encrypted utilities, and AI automation.",
+      "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx iaas, sparrowx client area, sparrowx login, sparrowx ecosystem",
+    ogTitle: IAAS_ONLY_REVIEW_MODE
+      ? "SparrowX — Sovereign Infrastructure as a Service (IaaS) & Cloud Security"
+      : "SparrowX — Complete Developer Toolkit for Security, Cloud & AI Agentics",
+    ogDescription: IAAS_ONLY_REVIEW_MODE
+      ? "Infrastructure as a Service (IaaS) platform for dedicated compute, managed PostgreSQL databases, REST APIs, edge WAF/DDoS security, and encrypted developer utilities."
+      : "All-in-one sovereign developer toolkit for security, cloud databases, REST APIs, bare-metal deployment, encrypted utilities, and AI automation.",
     ogImage: "https://sparrowx.net/logos/sparrowx-main.png",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
     twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
@@ -114,8 +152,9 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             caption: "SparrowX Technologies Official Emblem",
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
-          description:
-            "SparrowX Technologies builds 11 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
+          description: IAAS_ONLY_REVIEW_MODE
+            ? "SparrowX Technologies provides sovereign Infrastructure as a Service (IaaS) and cloud security products across dedicated subdomains: SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net)."
+            : "SparrowX Technologies builds 11 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -151,15 +190,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                   applicationCategory: "SecurityApplication",
                 },
               },
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "Service",
-                  name: "SparrowX Game Hosting",
-                  url: "https://sparrowx.net/game",
-                  serviceType: "Game Server Hosting",
-                },
-              },
+              ...(!IAAS_ONLY_REVIEW_MODE
+                ? [
+                    {
+                      "@type": "Offer",
+                      itemOffered: {
+                        "@type": "Service",
+                        name: "SparrowX Game Hosting",
+                        url: "https://sparrowx.net/game",
+                        serviceType: "Game Server Hosting",
+                      },
+                    },
+                  ]
+                : []),
               {
                 "@type": "Offer",
                 itemOffered: {
@@ -1448,7 +1491,7 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       ...aiAndSearchCrawlers,
       "User-agent: *",
       "Allow: /",
-      "Allow: /game",
+      ...(!IAAS_ONLY_REVIEW_MODE ? ["Allow: /game"] : []),
       "Allow: /story",
       "Allow: /docs",
       "Allow: /security",
@@ -1530,7 +1573,9 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
       <image:loc>https://sparrowx.net/logos/sparrowx-main.png</image:loc>
       <image:title>SparrowX Technologies Official Platform</image:title>
     </image:image>
-  </url>
+  </url>${
+    !IAAS_ONLY_REVIEW_MODE
+      ? `
   <url>
     <loc>https://sparrowx.net/game</loc>
     <lastmod>${LASTMOD}</lastmod>
@@ -1540,7 +1585,9 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
       <image:loc>https://sparrowx.net/logos/sparrowx-main.png</image:loc>
       <image:title>SparrowX Game Hosting — FiveM, Minecraft, SA-MP and Discord Bot Servers</image:title>
     </image:image>
-  </url>
+  </url>`
+      : ""
+  }
   <url>
     <loc>https://sparrowx.net/story</loc>
     <lastmod>${LASTMOD}</lastmod>
@@ -1588,13 +1635,17 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <lastmod>${LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
-  </url>
+  </url>${
+    !IAAS_ONLY_REVIEW_MODE
+      ? `
   <url>
     <loc>https://sparrowx.net/docs/game</loc>
     <lastmod>${LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
-  </url>
+  </url>`
+      : ""
+  }
   <url>
     <loc>https://sparrowx.net/docs/drop</loc>
     <lastmod>${LASTMOD}</lastmod>

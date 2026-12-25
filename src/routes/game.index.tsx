@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -11,6 +11,7 @@ import { RowieSticker } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 const Performance = lazy(() =>
   import("@/components/site/Performance").then((m) => ({ default: m.Performance })),
@@ -24,6 +25,11 @@ const GAME_FONT_LINK = {
 type Search = { service?: ServiceId | undefined; auth_error?: string | undefined };
 
 export const Route = createFileRoute("/game/")({
+  beforeLoad: () => {
+    if (IAAS_ONLY_REVIEW_MODE) {
+      throw redirect({ to: "/infra", replace: true });
+    }
+  },
   validateSearch: (s: Record<string, unknown>): Search => ({
     service: SERVICE_IDS.includes(s.service as ServiceId) ? (s.service as ServiceId) : undefined,
     auth_error: typeof s.auth_error === "string" ? s.auth_error.slice(0, 120) : undefined,

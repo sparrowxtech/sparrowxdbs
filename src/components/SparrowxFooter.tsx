@@ -7,6 +7,7 @@ import {
 } from "@/lib/whatsapp-support";
 import { DotGridMiniIcon } from "@/components/landing/DotMatrixArt";
 import { RowieEmoji } from "@/components/mascot/RowieMascot3D";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export type SparrowxServiceKey =
   | "db"
@@ -306,6 +307,9 @@ export function SparrowxFooter({
   const infraHref = buildProductHref("infra");
   const activeServiceProfile =
     service && service !== "master" ? SERVICE_FOOTER_PROFILES[service] : null;
+  const visibleProductLinks = IAAS_ONLY_REVIEW_MODE
+    ? PRODUCT_LINKS.filter((item) => item.serviceKey !== "game")
+    : PRODUCT_LINKS;
 
   const handleProductClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -375,7 +379,9 @@ export function SparrowxFooter({
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-[36ch]">
               {activeServiceProfile
                 ? activeServiceProfile.description
-                : "Independent sovereign cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
+                : IAAS_ONLY_REVIEW_MODE
+                  ? "Sovereign Infrastructure as a Service (IaaS) for developers and teams — bare-metal compute, KVM virtual machines, managed PostgreSQL, L7 DDoS defense, encrypted storage, and cryptographic tooling."
+                  : "Independent sovereign cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
             </p>
             {activeServiceProfile && (
               <p className="text-xs font-mono text-zinc-500">
@@ -420,7 +426,7 @@ export function SparrowxFooter({
                   <span>Products</span>
                 </h3>
                 <ul role="list" className="list-none space-y-2 p-0 m-0">
-                  {PRODUCT_LINKS.map((item) => (
+                  {visibleProductLinks.map((item) => (
                     <li key={`${item.label}-${item.href}`} className="min-w-0">
                       <a
                         href={item.href}
@@ -503,6 +509,7 @@ export function SparrowxFooter({
                     Contact Engineering
                   </a>
                 </li>
+                {!IAAS_ONLY_REVIEW_MODE && (
                 <li className="min-w-0">
                   <a
                     href={DISCORD_SUPPORT_URL}
@@ -516,6 +523,7 @@ export function SparrowxFooter({
                     </span>
                   </a>
                 </li>
+                )}
                 <li className="min-w-0">
                   <a
                     href={buildWhatsAppSupportUrl("Hi SparrowX Support, I need assistance with my account or subscription.")}

@@ -1,3 +1,5 @@
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+
 export type ServiceDocId = "db" | "infra" | "shield" | "game" | "drop" | "keys" | "api";
 
 export interface ServiceDocSection {
@@ -391,7 +393,7 @@ export const SERVICE_DOC_LIST: ServiceDocSpec[] = [
   SERVICE_DOCS.db,
   SERVICE_DOCS.infra,
   SERVICE_DOCS.shield,
-  SERVICE_DOCS.game,
+  ...(!IAAS_ONLY_REVIEW_MODE ? [SERVICE_DOCS.game] : []),
   SERVICE_DOCS.drop,
   SERVICE_DOCS.keys,
   SERVICE_DOCS.api,

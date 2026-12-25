@@ -15,6 +15,7 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 
 interface ChatTurn {
@@ -202,10 +203,19 @@ export function RowieSupportAssistant() {
         setTicketMessage("");
         return;
       }
-      setTicketError(data.error || "Unable to create ticket right now. Try WhatsApp or Discord below.");
+      setTicketError(
+        data.error ||
+          (IAAS_ONLY_REVIEW_MODE
+            ? "Unable to create ticket right now. Try WhatsApp below."
+            : "Unable to create ticket right now. Try WhatsApp or Discord below."),
+      );
       setActivePose("error");
     } catch {
-      setTicketError("Network error submitting ticket. Use WhatsApp or Discord below for instant help.");
+      setTicketError(
+        IAAS_ONLY_REVIEW_MODE
+          ? "Network error submitting ticket. Use WhatsApp below for instant help."
+          : "Network error submitting ticket. Use WhatsApp or Discord below for instant help.",
+      );
       setActivePose("error");
     } finally {
       setTicketBusy(false);
@@ -548,6 +558,7 @@ export function RowieSupportAssistant() {
                 <WhatsAppLogo className="size-3.5 text-[#25D366]" />
                 <span>WhatsApp</span>
               </a>
+              {!IAAS_ONLY_REVIEW_MODE && (
               <a
                 href={DISCORD_SUPPORT_URL}
                 target="_blank"
@@ -557,6 +568,7 @@ export function RowieSupportAssistant() {
                 <DiscordLogo className="size-3.5 text-[#8B95FF]" />
                 <span>Discord</span>
               </a>
+              )}
             </div>
           </div>
         </aside>

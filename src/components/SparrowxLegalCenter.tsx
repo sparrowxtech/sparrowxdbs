@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref } from "@/lib/routing";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export type LegalTabKey = "terms" | "refund" | "security" | "services";
 
@@ -477,7 +478,9 @@ export function SparrowxLegalCenter({
                 { id: "drop", label: "Drop Vault", icon: FolderLock },
                 { id: "keys", label: "Password & Keys", icon: KeyRound },
                 { id: "gateway", label: "API Gateway", icon: Globe2 },
-                { id: "game", label: "Game Hosting", icon: Gamepad2 },
+                ...(!IAAS_ONLY_REVIEW_MODE
+                  ? [{ id: "game", label: "Game Hosting", icon: Gamepad2 }]
+                  : []),
               ].map((s) => {
                 const Icon = s.icon;
                 const isSelected = activeService === s.id;
@@ -588,7 +591,7 @@ export function SparrowxLegalCenter({
                 </div>
               )}
 
-              {activeService === "game" && (
+              {!IAAS_ONLY_REVIEW_MODE && activeService === "game" && (
                 <div className="space-y-3">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <Gamepad2 className="size-5 text-orange-400" />

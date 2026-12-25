@@ -5,6 +5,7 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
   buildWhatsAppSupportUrl,
 } from "@/lib/whatsapp-support";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export function DiscordLogo({ className = "size-4" }: { className?: string }) {
   return (
@@ -56,6 +57,7 @@ export function SupportChannelButtons({
       data-testid="support-channel-buttons"
       className={`flex ${stacked ? "flex-col" : "flex-col sm:flex-row"} gap-2 ${className}`}
     >
+      {!IAAS_ONLY_REVIEW_MODE && (
       <a
         href={DISCORD_SUPPORT_URL}
         target="_blank"
@@ -66,6 +68,7 @@ export function SupportChannelButtons({
         <DiscordLogo className={`${icon} text-[#8B95FF]`} />
         <span>{discordLabel}</span>
       </a>
+      )}
       <a
         href={buildWhatsAppSupportUrl(whatsappMessage)}
         target="_blank"

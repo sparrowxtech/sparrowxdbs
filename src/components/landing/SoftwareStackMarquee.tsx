@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { SiDebian, SiIntel, SiRedis, SiUbuntu } from "react-icons/si";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export interface SoftwareLogoEntry {
   id: string;
@@ -195,7 +196,10 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
 
 export function SoftwareStackMarquee() {
   const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
-  const trackItems = [...RUNNING_SOFTWARE_STACK, ...RUNNING_SOFTWARE_STACK];
+  const visibleStack = IAAS_ONLY_REVIEW_MODE
+    ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "pterodactyl")
+    : RUNNING_SOFTWARE_STACK;
+  const trackItems = [...visibleStack, ...visibleStack];
 
   const handle3dTiltMove = (e: React.PointerEvent<HTMLLIElement>) => {
     const el = e.currentTarget;
@@ -262,7 +266,7 @@ export function SoftwareStackMarquee() {
         <div className="spx-software-marquee-mask relative overflow-hidden">
           <ul className="spx-software-marquee-track flex w-max items-center gap-8 sm:gap-11 px-6 py-4 list-none m-0">
             {trackItems.map((item, idx) => {
-              const isDuplicate = idx >= RUNNING_SOFTWARE_STACK.length;
+              const isDuplicate = idx >= visibleStack.length;
               return (
                 <li
                   key={`${item.id}-${idx}`}

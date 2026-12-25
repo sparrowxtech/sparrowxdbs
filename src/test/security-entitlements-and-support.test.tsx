@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hashSecretPassword, verifyPasswordMatch } from "@/lib/password-digest";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import { hashPasswordScrypt, verifyPasswordScrypt } from "@/lib/server/crypto.server";
 import { resolveDiscordChannel, sanitizeTelemetryFields } from "@/lib/server/discord-webhook.server";
 import {
@@ -114,7 +115,9 @@ describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", (
 
     render(<SupportChannelButtons whatsappMessage="Demo request" />);
     const links = screen.getAllByRole("link");
-    expect(links.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(true);
+    expect(links.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(
+      !IAAS_ONLY_REVIEW_MODE,
+    );
     expect(links.some((a) => (a.getAttribute("href") || "").startsWith("https://wa.me/919025056678"))).toBe(
       true,
     );
@@ -160,7 +163,9 @@ describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", (
     expect(screen.getByText(/Contact us for a SparrowX Shield demo/i)).toBeDefined();
     expect(screen.queryByText("SECRET_DASHBOARD")).toBeNull();
     const gateLinks = screen.getAllByRole("link");
-    expect(gateLinks.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(true);
+    expect(gateLinks.some((a) => a.getAttribute("href") === "https://discord.gg/JutnArETVD")).toBe(
+      !IAAS_ONLY_REVIEW_MODE,
+    );
     expect(gateLinks.some((a) => (a.getAttribute("href") || "").startsWith("https://wa.me/919025056678"))).toBe(
       true,
     );

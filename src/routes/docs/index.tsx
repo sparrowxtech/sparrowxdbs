@@ -4,6 +4,7 @@ import { SERVICE_DOC_LIST } from "@/lib/service-docs";
 import { buildMasterHref } from "@/lib/routing";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { RowieEmoji } from "@/components/SparrowxMascot";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -11,13 +12,15 @@ export const Route = createFileRoute("/docs/")({
       { title: "SparrowX Documentation Hub — Dedicated Guides Per Service" },
       {
         name: "description",
-        content:
-          "Dedicated technical documentation, quickstarts, SDKs, and setup guides for SparrowX Cloud DB, Cloud Infra, Shield WAF, Game Hosting, Drop Vault, Offline Keys, and API Gateway.",
+        content: IAAS_ONLY_REVIEW_MODE
+          ? "Dedicated technical documentation, quickstarts, SDKs, and setup guides for SparrowX Cloud DB, Cloud Infra (IaaS), Shield WAF, Drop Vault, Offline Keys, and API Gateway."
+          : "Dedicated technical documentation, quickstarts, SDKs, and setup guides for SparrowX Cloud DB, Cloud Infra, Shield WAF, Game Hosting, Drop Vault, Offline Keys, and API Gateway.",
       },
       {
         name: "keywords",
-        content:
-          "sparrowx docs, sparrowx documentation, postgresql setup guide, vps ssh guide, edge waf setup, game hosting docs, sparrowx api sdk",
+        content: IAAS_ONLY_REVIEW_MODE
+          ? "sparrowx docs, sparrowx documentation, postgresql setup guide, vps ssh guide, edge waf setup, iaas cloud docs, sparrowx api sdk"
+          : "sparrowx docs, sparrowx documentation, postgresql setup guide, vps ssh guide, edge waf setup, game hosting docs, sparrowx api sdk",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX Docs" },
@@ -52,8 +55,9 @@ export const Route = createFileRoute("/docs/")({
               "@type": "CollectionPage",
               name: "SparrowX Documentation Hub",
               url: "https://sparrowx.net/docs",
-              description:
-                "Official per-service developer documentation for SparrowX cloud infrastructure, managed PostgreSQL, DDoS security, game hosting, and zero-knowledge utilities.",
+              description: IAAS_ONLY_REVIEW_MODE
+                ? "Official per-service developer documentation for SparrowX Infrastructure as a Service (IaaS), managed PostgreSQL, DDoS security, and zero-knowledge utilities."
+                : "Official per-service developer documentation for SparrowX cloud infrastructure, managed PostgreSQL, DDoS security, game hosting, and zero-knowledge utilities.",
             },
             {
               "@type": "ItemList",
