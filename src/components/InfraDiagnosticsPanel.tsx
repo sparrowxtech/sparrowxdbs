@@ -142,12 +142,8 @@ export function InfraDiagnosticsPanel({
             <RowieMascot3D pose={rowiePose} size="md" />
           </div>
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-              <Sparkles className="size-3" aria-hidden="true" />
-              <span>SparrowX Infra Auto-Heal · VPS · VDS · RDP</span>
-            </div>
             <h2 className="text-lg font-bold text-white">
-              Ultra-Smart Instance Diagnostics &amp; Auto-Fix
+              Server Diagnostics &amp; Auto-Fix
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               Probes live compute state, stuck locks, CPU/RAM/disk pressure, SSH ({server.sshPort || 22}), RDP (3389), DNS/network stack, and Guest Agent for <strong className="text-zinc-200">{server.name}</strong> ({server.ipv4}) — and auto-repairs failures in one click.

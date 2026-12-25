@@ -21,6 +21,44 @@ export async function createOrder(clientId: string, amountInr: number) {
   return { orderId: o.id, amount: o.amount, keyId: a.id };
 }
 
+export function isRazorpayConfigured(): boolean {
+  return Boolean(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET"));
+}
+
+export async function createServiceOrder(input: {
+  sparrowxOrderId: string;
+  amountInr: number;
+  service: string;
+  planId: string;
+  planName: string;
+  customerEmail: string;
+  clientId?: string;
+}) {
+  const a = auth();
+  const amountPaise = Math.max(100, Math.round(input.amountInr * 100));
+  const res = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: { Authorization: a.header, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      amount: amountPaise,
+      currency: "INR",
+      receipt: input.sparrowxOrderId.slice(0, 40),
+      notes: {
+        sparrowx_order_id: input.sparrowxOrderId,
+        service: input.service,
+        plan_id: input.planId,
+        plan_name: input.planName.slice(0, 120),
+        customer_email: input.customerEmail,
+        ...(input.clientId ? { client_id: input.clientId } : {}),
+      },
+    }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Razorpay order failed [${res.status}]: ${text}`);
+  const o = JSON.parse(text) as { id: string; amount: number; currency?: string };
+  return { razorpayOrderId: o.id, amountPaise: o.amount, keyId: a.id, currency: "INR" as const };
+}
+
 export async function fetchOrder(orderId: string) {
   const a = auth();
   const res = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: a.header } });

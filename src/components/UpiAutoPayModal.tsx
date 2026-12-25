@@ -24,7 +24,12 @@ import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
 
-export type CheckoutPayMethod = "sparrowx_coins" | "upi" | "binance_usdt_trc20" | "binance_usdt_bep20";
+export type CheckoutPayMethod =
+  | "razorpay"
+  | "sparrowx_coins"
+  | "upi"
+  | "binance_usdt_trc20"
+  | "binance_usdt_bep20";
 
 export interface UpiCheckoutOrder {
   orderId: string;
@@ -41,6 +46,8 @@ export interface UpiCheckoutOrder {
   upiUri?: string;
   network?: "TRC20" | "BEP20";
   depositAddress?: string;
+  razorpayOrderId?: string;
+  razorpayKeyId?: string;
   status: "PENDING" | "PAID" | "EXPIRED";
   utr?: string;
   verifiedRef?: string;
@@ -127,6 +134,39 @@ function buildQrMatrix(text: string, size = 25): boolean[][] {
   return grid;
 }
 
+type RazorpayCheckoutInstance = {
+  open: () => void;
+  on: (event: string, handler: (resp: { error?: { description?: string } }) => void) => void;
+};
+type RazorpayCheckoutCtor = new (opts: Record<string, unknown>) => RazorpayCheckoutInstance;
+
+function loadRazorpayCheckout(): Promise<RazorpayCheckoutCtor> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Checkout is only available in the browser."));
+  }
+  const w = window as unknown as { Razorpay?: RazorpayCheckoutCtor };
+  if (w.Razorpay) return Promise.resolve(w.Razorpay);
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
+    );
+    if (existing) {
+      existing.addEventListener("load", () =>
+        w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Razorpay failed to load")),
+      );
+      existing.addEventListener("error", () => reject(new Error("Razorpay failed to load")));
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.async = true;
+    s.onload = () =>
+      w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Razorpay failed to load"));
+    s.onerror = () => reject(new Error("Razorpay failed to load"));
+    document.body.appendChild(s);
+  });
+}
+
 export function UpiAutoPayModal({
   open,
   onClose,
@@ -141,12 +181,13 @@ export function UpiAutoPayModal({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
 
-  const [payMethod, setPayMethod] = useState<CheckoutPayMethod>("upi");
+  const [payMethod, setPayMethod] = useState<CheckoutPayMethod>("razorpay");
   const [order, setOrder] = useState<UpiCheckoutOrder | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [utrInput, setUtrInput] = useState("");
   const [verifyingUtr, setVerifyingUtr] = useState(false);
+  const [openingRazorpay, setOpeningRazorpay] = useState(false);
   const [copiedField, setCopiedField] = useState<string>("");
   const [walletAuth, setWalletAuth] = useState<boolean>(false);
   const [walletCoins, setWalletCoins] = useState<number>(0);
@@ -155,7 +196,7 @@ export function UpiAutoPayModal({
   useEffect(() => {
     if (!open) return;
     if (service === "wallet" && payMethod === "sparrowx_coins") {
-      setPayMethod("upi");
+      setPayMethod("razorpay");
     }
     let mounted = true;
     void fetch("/api/pay/wallet", { credentials: "include", cache: "no-store" })
@@ -369,24 +410,109 @@ export function UpiAutoPayModal({
     }
   };
 
+  const handleOpenRazorpay = async () => {
+    if (!order || openingRazorpay) return;
+    if (!order.razorpayOrderId || !order.razorpayKeyId) {
+      setError("Razorpay order is not ready yet. Please reopen checkout.");
+      return;
+    }
+    setOpeningRazorpay(true);
+    setError("");
+    try {
+      const Razorpay = await loadRazorpayCheckout();
+      const rz = new Razorpay({
+        key: order.razorpayKeyId,
+        amount: Math.round(order.amountInr * 100),
+        currency: "INR",
+        name: "SparrowX Technologies",
+        description: order.planName,
+        order_id: order.razorpayOrderId,
+        prefill: customerEmail ? { email: customerEmail } : undefined,
+        theme: { color: "#000000" },
+        handler: (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          setVerifyingUtr(true);
+          void fetch("/api/pay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              orderId: order.orderId,
+              razorpayOrderId: resp.razorpay_order_id,
+              razorpayPaymentId: resp.razorpay_payment_id,
+              razorpaySignature: resp.razorpay_signature,
+            }),
+          })
+            .then((r) => r.json())
+            .then(
+              (json: {
+                ok?: boolean;
+                verified?: boolean;
+                message?: string;
+                error?: string;
+                order?: UpiCheckoutOrder;
+              }) => {
+                if (json.ok && json.verified && json.order) {
+                  const normalized: UpiCheckoutOrder = {
+                    ...json.order,
+                    exactAmountInr: json.order.exactAmountInr || json.order.exactAmount || `${amountInr}.00`,
+                    utr: resp.razorpay_payment_id,
+                  };
+                  setOrder(normalized);
+                  invalidateEntitlementsCache();
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
+                  }
+                  onPaymentConfirmed?.(normalized);
+                } else {
+                  setError(json.message || json.error || "Payment verification failed.");
+                }
+              },
+            )
+            .catch(() => setError("Network error verifying Razorpay payment."))
+            .finally(() => {
+              setVerifyingUtr(false);
+              setOpeningRazorpay(false);
+            });
+        },
+        modal: {
+          ondismiss: () => {
+            setOpeningRazorpay(false);
+          },
+        },
+      });
+      rz.on("payment.failed", (resp) => {
+        setError(resp.error?.description || "Payment failed. Please try again.");
+        setOpeningRazorpay(false);
+      });
+      rz.open();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load Razorpay checkout.");
+      setOpeningRazorpay(false);
+    }
+  };
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="spx-native-dialog m-auto w-[min(780px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/15 bg-[#090C12] p-0 text-[#F4F6FA] shadow-[0_32px_90px_rgba(0,0,0,0.9)] overflow-hidden"
+      className="spx-native-dialog m-auto w-[min(640px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/12 bg-[#000000] p-0 text-[#F4F6FA] shadow-[0_32px_90px_rgba(0,0,0,0.95)] overflow-hidden"
     >
-      <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[#0E131D] px-6 py-5">
+      <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[#080808] px-6 py-5">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="size-11 rounded-xl bg-[#8B9CFF]/15 border border-[#A5B4FC]/35 grid place-items-center shrink-0">
+          <div className="size-11 rounded-xl bg-white/[0.06] border border-white/15 grid place-items-center shrink-0">
             <SparrowxCoinIcon className="size-7" size={28} lowPriority />
           </div>
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-bold text-white tracking-tight truncate">
-              SparrowX Pay · Coins &amp; Checkout
+            <h2 id={titleId} className="text-lg font-semibold text-white tracking-tight truncate">
+              SparrowX Checkout
             </h2>
             <p className="text-xs text-zinc-400 truncate">
-              SparrowX Coins (1 Coin = ₹1) · Direct UPI QR · Binance USDT · 0% fee
+              Secured by Razorpay · UPI, Cards, NetBanking &amp; Wallets
             </p>
           </div>
         </div>
@@ -394,8 +520,8 @@ export function UpiAutoPayModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close SparrowX Pay checkout"
-          className="size-9 rounded-xl border border-white/15 bg-[#090C12] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+          aria-label="Close SparrowX checkout"
+          className="size-9 rounded-xl border border-white/12 bg-[#000000] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
@@ -403,47 +529,36 @@ export function UpiAutoPayModal({
 
       <div className="overflow-y-auto overflow-x-hidden max-h-[calc(92dvh-82px)] p-5 sm:p-7 space-y-6">
         {/* Payment Method Selector Tabs */}
-        <div
-          className={`grid ${service === "wallet" ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"} gap-2 rounded-xl border border-white/10 bg-[#05070B] p-1.5`}
-        >
-          {(service === "wallet"
-            ? ([
-                { id: "upi", label: "UPI QR (INR)" },
-                { id: "binance_usdt_trc20", label: "USDT TRC20" },
-                { id: "binance_usdt_bep20", label: "USDT BEP20" },
-              ] as const)
-            : ([
+        {service !== "wallet" && (
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#080808] p-1.5">
+            {(
+              [
+                { id: "razorpay", label: "Razorpay (UPI / Card)" },
                 {
                   id: "sparrowx_coins",
                   label:
                     walletAuth && walletCoins >= amountInr
                       ? `SparrowX Coins (${walletCoins.toLocaleString("en-IN")})`
-                      : "SparrowX Coins (1:1 ₹)",
+                      : "SparrowX Coins",
                 },
-                { id: "upi", label: "UPI QR (INR)" },
-                { id: "binance_usdt_trc20", label: "USDT TRC20" },
-                { id: "binance_usdt_bep20", label: "USDT BEP20" },
-              ] as const)
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setPayMethod(m.id)}
-              className={`min-h-[42px] rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                payMethod === m.id
-                  ? m.id === "sparrowx_coins"
-                    ? "bg-gradient-to-r from-[#C7D2FE] via-[#E0E7FF] to-[#93C5FD] text-[#05060A] shadow-[0_0_22px_rgba(165,180,252,0.35)]"
-                    : m.id === "upi"
-                      ? "bg-emerald-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]"
-                      : "bg-amber-400 text-black shadow-[0_0_20px_rgba(251,191,36,0.3)]"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              {m.id === "sparrowx_coins" && <SparrowxCoinIcon className="size-4" size={16} lowPriority />}
-              <span className="truncate">{m.label}</span>
-            </button>
-          ))}
-        </div>
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setPayMethod(m.id)}
+                className={`min-h-[42px] rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  payMethod === m.id
+                    ? "bg-white text-black shadow-sm"
+                    : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                }`}
+              >
+                {m.id === "sparrowx_coins" && <SparrowxCoinIcon className="size-4" size={16} lowPriority />}
+                <span className="truncate">{m.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {service === "wallet" && (
           <div className="rounded-xl border border-[#9EB2FF]/25 bg-[#8B9CFF]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -468,8 +583,8 @@ export function UpiAutoPayModal({
         )}
         {creating && (
           <div className="py-12 flex flex-col items-center gap-3 text-sm text-zinc-300">
-            <Loader2 className="size-6 animate-spin text-sky-400" aria-hidden="true" />
-            <span>Generating dynamic UPI QR &amp; order reference...</span>
+            <Loader2 className="size-6 animate-spin text-white" aria-hidden="true" />
+            <span>Preparing Razorpay checkout...</span>
           </div>
         )}
 
@@ -632,18 +747,11 @@ export function UpiAutoPayModal({
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setPayMethod("upi")}
-                    className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-sm font-bold text-black cursor-pointer transition-colors"
+                    onClick={() => setPayMethod("razorpay")}
+                    className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 px-4 py-2.5 text-sm font-bold text-black cursor-pointer transition-colors"
                   >
-                    <span>Pay Directly via UPI QR (₹{order.amountInr.toLocaleString("en-IN")})</span>
+                    <span>Pay ₹{order.amountInr.toLocaleString("en-IN")} with Razorpay</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPayMethod("binance_usdt_trc20")}
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 cursor-pointer transition-colors"
-                  >
-                    <span>Pay via USDT</span>
                   </button>
                 </div>
               )}
@@ -653,203 +761,74 @@ export function UpiAutoPayModal({
         )}
 
         {!creating && order && order.status === "PENDING" && order.currency !== "COINS" && (
-          <div className="space-y-6">
-            {/* Spacious 2-Column Checkout Layout (Zero Horizontal Overflow) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-              {/* Left Column: Elevated Local QR Code & Exact Amount Stage (no 3rd-party QR API leakage) */}
-              <div className="md:col-span-5 rounded-2xl border border-white/10 bg-[#05070B] p-6 flex flex-col items-center justify-center text-center gap-4">
-                <div className="rounded-2xl bg-white p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
-                  <QRCodeSVG
-                    value={qrPayload || order.orderId}
-                    size={184}
-                    level="M"
-                    includeMargin={false}
-                    className="size-44 sm:size-48 block rounded-lg"
-                    aria-label={`Scannable payment QR code for order ${order.orderId}`}
-                  />
-                </div>
-
-                <div className="space-y-1 tabular-nums">
-                  <div className="text-[11px] uppercase tracking-wider font-mono text-zinc-400">
-                    Pay Exact Amount
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-[#080808] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-semibold text-white truncate">
+                    {order.planName}
                   </div>
-                  <div className="flex items-center justify-center gap-2">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                      {order.currency === "USDT"
-                        ? `${order.exactAmount} USDT`
-                        : `₹${order.exactAmountInr}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          (order.currency === "USDT" ? order.exactAmount : order.exactAmountInr) || "",
-                          "amt",
-                        )
-                      }
-                      aria-label="Copy exact amount"
-                      className="size-7 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer"
-                    >
-                      {copiedField === "amt" ? (
-                        <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5" aria-hidden="true" />
-                      )}
-                    </button>
+                  <div className="text-xs text-zinc-400 mt-0.5 font-mono">
+                    Order {order.orderId}
                   </div>
                 </div>
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                  <span>
-                    {order.currency === "USDT"
-                      ? `Verifying ${order.network} Transfer…`
-                      : "Verifying Payment…"}
-                  </span>
+                <div className="text-left sm:text-right tabular-nums">
+                  <div className="text-xs text-zinc-400">Total due</div>
+                  <div className="text-2xl font-bold text-white font-mono">
+                    ₹{order.amountInr.toLocaleString("en-IN")}
+                  </div>
                 </div>
               </div>
 
-              {/* Right Column: Order Details, Copyable UPI/Address & Actions */}
-              <div className="md:col-span-7 min-w-0 flex flex-col justify-between gap-5">
-                {/* Order Info Card */}
-                <div className="rounded-xl border border-white/10 bg-[#0D1119] p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-white truncate">{order.planName}</div>
-                    <div className="text-xs text-zinc-400 mt-0.5">
-                      Order Ref{" "}
-                      <span className="text-sky-400 font-mono font-semibold">{order.orderId}</span>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-mono text-zinc-300">
-                    {order.currency === "USDT" ? order.network : "UPI Direct"}
-                  </span>
-                </div>
+              <button
+                type="button"
+                disabled={openingRazorpay || verifyingUtr}
+                onClick={() => void handleOpenRazorpay()}
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 px-5 py-3 text-sm font-bold text-black cursor-pointer transition-colors"
+              >
+                {openingRazorpay || verifyingUtr ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                )}
+                <span>
+                  {verifyingUtr
+                    ? "Verifying payment..."
+                    : openingRazorpay
+                      ? "Opening Razorpay..."
+                      : `Pay ₹${order.amountInr.toLocaleString("en-IN")} with Razorpay`}
+                </span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
 
-                {/* Copyable UPI ID / Binance Address */}
-                <div className="space-y-2 min-w-0">
-                  <span className="text-xs font-medium text-zinc-400 block">
-                    {order.currency === "USDT"
-                      ? `USDT ${order.network} Deposit Address`
-                      : "Merchant UPI ID (GPay · PhonePe · Paytm · BHIM)"}
-                  </span>
-                  <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#05070B] px-3.5 py-3 min-w-0">
-                    <code className="flex-1 min-w-0 truncate text-xs sm:text-sm font-mono font-semibold text-white">
-                      {order.currency === "USDT" ? order.depositAddress : order.upiId}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          (order.currency === "USDT" ? order.depositAddress : order.upiId) || "",
-                          "dest",
-                        )
-                      }
-                      className="shrink-0 min-h-[32px] rounded-lg border border-sky-400/30 bg-sky-400/10 hover:bg-sky-400/20 px-3 text-xs font-semibold text-sky-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      {copiedField === "dest" ? (
-                        <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5" aria-hidden="true" />
-                      )}
-                      <span>{copiedField === "dest" ? "Copied" : "Copy"}</span>
-                    </button>
-                  </div>
-                </div>
+              <p className="text-xs text-zinc-400 text-center">
+                UPI, Credit &amp; Debit Cards, NetBanking, and Wallets — verified automatically by Razorpay.
+              </p>
 
-                {/* Primary & Secondary Actions */}
-                <div className="space-y-2.5">
-                  {order.currency !== "USDT" && order.upiUri && (
-                    <a
-                      href={order.upiUri}
-                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-3 text-sm font-bold text-black transition-colors shadow-[0_6px_24px_rgba(16,185,129,0.28)]"
-                    >
-                      <Smartphone className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">Open UPI App (₹{order.exactAmountInr})</span>
-                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                    </a>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <a
+                  href={DISCORD_SUPPORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#000000] hover:bg-white/[0.06] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors"
+                >
+                  <DiscordLogo className="size-4 text-[#8B95FF] shrink-0" />
+                  <span className="truncate">Discord Support</span>
+                </a>
+                <a
+                  href={buildWhatsAppSupportUrl(
+                    `Hi SparrowX, I need help paying for ${order.planName} (₹${order.amountInr}, Order: ${order.orderId}, Email: ${customerEmail}).`,
                   )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <a
-                      href={DISCORD_SUPPORT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-2 text-xs font-semibold text-indigo-100 hover:text-white transition-colors"
-                    >
-                      <DiscordLogo className="size-4 text-[#8B95FF] shrink-0" />
-                      <span className="truncate">Discord Support</span>
-                    </a>
-                    <a
-                      href={buildWhatsAppSupportUrl(
-                        `Hi SparrowX, I am paying for ${order.planName} (${order.currency === "USDT" ? `${order.exactAmount} USDT ${order.network}` : `₹${order.exactAmountInr}`}, Order: ${order.orderId}, Email: ${customerEmail}).`,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] hover:bg-emerald-500/10 hover:border-emerald-500/35 px-3 py-2 text-xs font-semibold text-zinc-200 hover:text-emerald-300 transition-colors"
-                    >
-                      <WhatsAppLogo className="size-4 text-[#25D366] shrink-0" />
-                      <span className="truncate">WhatsApp {WHATSAPP_SUPPORT_DISPLAY}</span>
-                    </a>
-                  </div>
-                </div>
-
-                <p className="text-xs text-zinc-400 leading-relaxed flex items-start gap-2">
-                  <ShieldCheck className="size-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    Send the exact amount shown. Your order confirms automatically once verified by our server.
-                  </span>
-                </p>
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#000000] hover:bg-emerald-500/10 hover:border-emerald-500/35 px-3 py-2 text-xs font-medium text-zinc-200 hover:text-emerald-300 transition-colors"
+                >
+                  <WhatsAppLogo className="size-4 text-[#25D366] shrink-0" />
+                  <span className="truncate">WhatsApp {WHATSAPP_SUPPORT_DISPLAY}</span>
+                </a>
               </div>
             </div>
 
-            {/* Full-Width Verification Bar */}
-            <form
-              onSubmit={handleVerifyUtr}
-              className="rounded-2xl border border-white/10 bg-[#05070B] p-4 sm:p-5 space-y-3"
-            >
-              {order.currency === "USDT" ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <span className="text-xs sm:text-sm text-zinc-300">
-                    Already sent <strong className="text-white">{order.exactAmount} USDT</strong> ({order.network})?
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={verifyingUtr}
-                    className="min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-5 py-2.5 text-xs sm:text-sm font-bold text-black cursor-pointer shrink-0"
-                  >
-                    {verifyingUtr ? "Verifying Transfer…" : "Verify Transfer Now"}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <label
-                    htmlFor="spx-upi-utr"
-                    className="text-xs font-medium text-zinc-300 block"
-                  >
-                    Already paid? Enter your 12-digit UPI UTR to match immediately
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <input
-                      id="spx-upi-utr"
-                      type="text"
-                      value={utrInput}
-                      onChange={(e) => setUtrInput(e.target.value)}
-                      placeholder="e.g. 432198765432"
-                      className="flex-1 min-h-[44px] rounded-xl border border-white/15 bg-[#0B0E15] px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400 tabular-nums"
-                    />
-                    <button
-                      type="submit"
-                      disabled={verifyingUtr || !utrInput.trim()}
-                      className="min-h-[44px] rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 px-6 py-2.5 text-sm font-bold text-black cursor-pointer shrink-0 transition-colors"
-                    >
-                      {verifyingUtr ? "Verifying..." : "Verify UTR"}
-                    </button>
-                  </div>
-                </>
-              )}
-            </form>
-
-            {/* Clean Footer Policy Notice */}
             <PurchasePolicyNotice compact />
           </div>
         )}

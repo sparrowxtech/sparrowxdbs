@@ -261,10 +261,6 @@ export function ShieldClientAreaView({
           <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-[#F9103A]/15 blur-3xl" />
           <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-1 font-mono text-[11px] text-[#10B981]">
-                <span className="size-1.5 rounded-full bg-[#10B981]" />
-                <span>Authenticated Operator · {activeUser.email}</span>
-              </div>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4F6FA]">
                 Welcome back, {activeUser.fullName || activeUser.email.split("@")[0]}
               </h1>

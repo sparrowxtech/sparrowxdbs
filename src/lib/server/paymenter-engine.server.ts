@@ -210,43 +210,43 @@ const DEFAULT_GATEWAY_META: Array<{
   displayOrder: number;
 }> = [
   {
+    id: "razorpay",
+    name: "Razorpay (UPI, Cards & NetBanking)",
+    description: "Instant checkout via Razorpay — UPI, Credit/Debit Cards, NetBanking & Wallets.",
+    currency: "INR",
+    feeLabel: "Standard PG Fee",
+    displayOrder: 1,
+  },
+  {
     id: "sparrowx_coins",
     name: "SparrowX Coins Wallet",
     description: "Instant 1-click debit using prepaid account credits (1 Coin = ₹1 INR).",
     currency: "COINS",
     feeLabel: "0% Fee · Instant",
-    displayOrder: 1,
+    displayOrder: 2,
   },
   {
     id: "upi",
-    name: "UPI QR (India Zero-Fee)",
-    description: "Direct BHIM / GPay / PhonePe / Paytm dynamic QR with bank UTR reconciliation.",
+    name: "UPI QR (Legacy Manual)",
+    description: "Legacy direct BHIM / GPay / PhonePe / Paytm dynamic QR with bank UTR reconciliation.",
     currency: "INR",
-    feeLabel: "0% Fee · Auto-Verify",
-    displayOrder: 2,
+    feeLabel: "0% Fee · Legacy",
+    displayOrder: 3,
   },
   {
     id: "binance_usdt_trc20",
     name: "Binance USDT (TRC20)",
-    description: "Automated on-chain TRON USDT settlement via Binance Spot API.",
-    currency: "USDT",
-    feeLabel: "Network Fee Only",
-    displayOrder: 3,
-  },
-  {
-    id: "binance_usdt_bep20",
-    name: "Binance USDT (BEP20)",
-    description: "Low-fee BNB Smart Chain USDT settlement via Binance Spot API.",
+    description: "Optional on-chain TRON USDT settlement via Binance Spot API.",
     currency: "USDT",
     feeLabel: "Network Fee Only",
     displayOrder: 4,
   },
   {
-    id: "razorpay",
-    name: "Razorpay Cards & NetBanking",
-    description: "Credit/Debit cards, UPI collect & NetBanking checkout with signed webhooks.",
-    currency: "INR",
-    feeLabel: "Standard PG Fee",
+    id: "binance_usdt_bep20",
+    name: "Binance USDT (BEP20)",
+    description: "Optional BNB Smart Chain USDT settlement via Binance Spot API.",
+    currency: "USDT",
+    feeLabel: "Network Fee Only",
     displayOrder: 5,
   },
 ];
@@ -1697,7 +1697,12 @@ export async function listPaymentGateways(): Promise<PaymenterGatewayConfig[]> {
     }
     return {
       ...meta,
-      enabled: override !== undefined ? override.enabled : meta.id === "razorpay" ? configured : true,
+      enabled:
+        override !== undefined
+          ? override.enabled
+          : meta.id === "razorpay"
+            ? configured
+            : meta.id === "sparrowx_coins",
       configured,
       configHint,
       displayOrder: override?.displayOrder ?? meta.displayOrder,

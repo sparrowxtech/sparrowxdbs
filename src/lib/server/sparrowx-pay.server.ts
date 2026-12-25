@@ -4,7 +4,12 @@ import crypto from "node:crypto";
 import { provisionServerFromPaidOrder, type ManagedInfraServer } from "./proxmox.server";
 import { emitServerTelemetry } from "./discord-webhook.server";
 
-export type PayMethod = "upi" | "binance_usdt_trc20" | "binance_usdt_bep20" | "sparrowx_coins";
+export type PayMethod =
+  | "razorpay"
+  | "sparrowx_coins"
+  | "upi"
+  | "binance_usdt_trc20"
+  | "binance_usdt_bep20";
 export type PayOrderStatus = "PENDING" | "PAID" | "EXPIRED";
 export type PayService =
   | "wallet"
@@ -40,9 +45,12 @@ export interface SparrowxPayOrder {
   network?: "TRC20" | "BEP20";
   depositAddress?: string;
   status: PayOrderStatus;
-  /** Verified 12-digit UPI UTR or Binance on-chain txId */
+  /** Razorpay Checkout fields */
+  razorpayOrderId?: string;
+  razorpayKeyId?: string;
+  /** Verified 12-digit UPI UTR, Binance on-chain txId, or Razorpay payment_id */
   verifiedRef?: string;
-  confirmedVia?: "upi_bank_bridge" | "binance_spot_api" | "sparrowx_coins";
+  confirmedVia?: "razorpay" | "upi_bank_bridge" | "binance_spot_api" | "sparrowx_coins";
   createdAt: string;
   expiresAt: string;
   paidAt?: string;
@@ -148,7 +156,14 @@ export function getSparrowxPayPublicConfig() {
       (trc20Address || bep20Address),
   );
 
+  const razorpayKeyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+  const razorpaySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+
   return {
+    razorpay: {
+      configured: Boolean(razorpayKeyId && razorpaySecret),
+      keyId: razorpayKeyId || null,
+    },
     upi: {
       configured: Boolean(upiId),
       autoVerifyReady: upiBridgeReady,
@@ -236,7 +251,26 @@ export function createSparrowxPayOrder(input: {
 
   let order: SparrowxPayOrder;
 
-  if (input.method === "sparrowx_coins") {
+  if (input.method === "razorpay") {
+    order = {
+      orderId,
+      method: "razorpay",
+      service: input.service,
+      planId: input.planId,
+      planName: input.planName,
+      customerEmail: email,
+      amountInr: cleanInr,
+      exactAmount: cleanInr.toFixed(2),
+      currency: "INR",
+      status: "PENDING",
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + expiresMs).toISOString(),
+      metadata: {
+        ...input.metadata,
+        coinsToCredit: input.metadata?.coinsToCredit ?? cleanInr,
+      },
+    };
+  } else if (input.method === "sparrowx_coins") {
     if (input.service === "wallet") {
       throw new Error("Choose UPI QR or Binance USDT to top up your SparrowX Coins wallet.");
     }
@@ -705,6 +739,96 @@ export async function pollBinanceDepositForOrder(
       order: finalized,
       message: `Verified ${order.exactAmount} USDT transfer (${match.txId.slice(0, 12)}…).`,
     };
+  });
+}
+
+export function attachRazorpayOrderToSparrowxOrder(
+  orderId: string,
+  razorpayOrderId: string,
+  razorpayKeyId: string,
+): SparrowxPayOrder | null {
+  const ledger = readLedger();
+  const order = ledger.orders.find((o) => o.orderId === orderId.trim().toUpperCase()) ?? null;
+  if (!order) return null;
+  order.razorpayOrderId = razorpayOrderId;
+  order.razorpayKeyId = razorpayKeyId;
+  writeLedger(ledger);
+  return order;
+}
+
+export async function confirmRazorpayOrderPayment(input: {
+  orderId: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}): Promise<{ verified: boolean; order: SparrowxPayOrder | null; message: string; badSignature?: boolean }> {
+  const { verifyCheckoutSignature } = await import("./razorpay.server");
+  const cleanOrderId = input.orderId.trim().toUpperCase();
+  const cleanRzOrderId = input.razorpayOrderId.trim();
+  const cleanPaymentId = input.razorpayPaymentId.trim();
+  const cleanSignature = input.razorpaySignature.trim();
+
+  if (!cleanRzOrderId || !cleanPaymentId || !cleanSignature) {
+    return { verified: false, order: null, message: "Missing Razorpay payment verification fields." };
+  }
+
+  const valid = await verifyCheckoutSignature(cleanRzOrderId, cleanPaymentId, cleanSignature);
+  if (!valid) {
+    return {
+      verified: false,
+      order: null,
+      badSignature: true,
+      message: "Invalid Razorpay payment signature.",
+    };
+  }
+
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
+    const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
+    if (!order) {
+      return { verified: false, order: null, message: "Order not found." };
+    }
+    if (order.status === "PAID") {
+      return { verified: true, order, message: "Payment already confirmed." };
+    }
+    if (order.razorpayOrderId && order.razorpayOrderId !== cleanRzOrderId) {
+      return {
+        verified: false,
+        order,
+        badSignature: true,
+        message: "Razorpay order ID mismatch.",
+      };
+    }
+    order.razorpayOrderId = cleanRzOrderId;
+    const finalized = await finalizePaidOrder(ledger, order, cleanPaymentId, "razorpay");
+    return { verified: true, order: finalized, message: "Payment verified via Razorpay." };
+  });
+}
+
+export async function confirmRazorpayWebhookOrder(
+  sparrowxOrderId: string,
+  razorpayPaymentId: string,
+  amountPaise: number,
+): Promise<{ applied: boolean; order: SparrowxPayOrder | null; message: string }> {
+  const cleanOrderId = sparrowxOrderId.trim().toUpperCase();
+  const cleanPaymentId = razorpayPaymentId.trim();
+  return withLedgerLock(async () => {
+    const ledger = readLedger();
+    expireStaleOrders(ledger);
+    const order = ledger.orders.find((o) => o.orderId === cleanOrderId) ?? null;
+    if (!order) {
+      return { applied: false, order: null, message: "Order not found." };
+    }
+    if (order.status === "PAID") {
+      return { applied: false, order, message: "Order already confirmed." };
+    }
+    const requiredPaise = Math.round(order.amountInr * 100);
+    if (amountPaise < requiredPaise) {
+      return { applied: false, order, message: "Captured amount is less than order total." };
+    }
+    const finalized = await finalizePaidOrder(ledger, order, cleanPaymentId, "razorpay");
+    return { applied: true, order: finalized, message: "Order fulfilled via Razorpay webhook." };
   });
 }
 

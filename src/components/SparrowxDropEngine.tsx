@@ -2283,7 +2283,7 @@ export function SparrowxDropEngine() {
                 ) : (
                   <>
                     <SparrowxCoinIcon className="size-3.5" />
-                    <span>Upgrade (199 Coins / UPI)</span>
+                    <span>Upgrade (₹199 · Razorpay)</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </>
                 )}
@@ -2334,7 +2334,7 @@ export function SparrowxDropEngine() {
                 ) : (
                   <>
                     <SparrowxCoinIcon className="size-3.5" />
-                    <span>Upgrade (499 Coins / UPI)</span>
+                    <span>Upgrade (₹499 · Razorpay)</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </>
                 )}

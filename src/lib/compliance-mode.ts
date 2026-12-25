@@ -17,7 +17,7 @@
  * To restore VPS/VDS, Game Hosting & Community Support sections after Razorpay approval,
  * flip this single flag back to `false` and redeploy.
  */
-export const IAAS_ONLY_REVIEW_MODE = true as boolean;
+export const IAAS_ONLY_REVIEW_MODE = false as boolean;
 export const HIDE_VPS_VDS_AND_GAME_MODE = IAAS_ONLY_REVIEW_MODE;
 
 /**

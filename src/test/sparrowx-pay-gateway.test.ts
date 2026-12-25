@@ -1,8 +1,11 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  attachRazorpayOrderToSparrowxOrder,
   buildBinanceSignedQuery,
   clearPayLedgerForTests,
+  confirmRazorpayOrderPayment,
+  confirmRazorpayWebhookOrder,
   createSparrowxPayOrder,
   getSparrowxPayOrder,
   ingestVerifiedUpiCredit,
@@ -203,5 +206,69 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     const badJson = (await badRes.json()) as { ok: boolean; error: string };
     expect(badJson.ok).toBe(false);
     expect(badJson.error).toContain("Invalid SparrowX Drop plan");
+  });
+
+  it("verifies Razorpay service order signature and fulfills idempotently via webhook", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_unit_key";
+    process.env.RAZORPAY_KEY_SECRET = "rzp_test_unit_secret_2026";
+
+    const order = createSparrowxPayOrder({
+      method: "razorpay",
+      service: "infra",
+      planId: "vps-ryzen-9950x-8gb",
+      planName: "Ryzen 9 9950X — 8GB",
+      amountInr: 1499,
+      customerEmail: "rzp@sparrowx.net",
+    });
+    expect(order.method).toBe("razorpay");
+    expect(order.currency).toBe("INR");
+    expect(order.status).toBe("PENDING");
+
+    const rzOrderId = "order_TestRazorpay123";
+    attachRazorpayOrderToSparrowxOrder(order.orderId, rzOrderId, "rzp_test_unit_key");
+    expect(getSparrowxPayOrder(order.orderId)?.razorpayOrderId).toBe(rzOrderId);
+
+    const rzPaymentId = "pay_TestRazorpay456";
+    // Tampered signature must fail
+    const bad = await confirmRazorpayOrderPayment({
+      orderId: order.orderId,
+      razorpayOrderId: rzOrderId,
+      razorpayPaymentId: rzPaymentId,
+      razorpaySignature: "0".repeat(64),
+    });
+    expect(bad.verified).toBe(false);
+    expect(bad.badSignature).toBe(true);
+
+    // Valid HMAC-SHA256 signature must fulfill the order
+    const validSig = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+      .update(`${rzOrderId}|${rzPaymentId}`)
+      .digest("hex");
+    const ok = await confirmRazorpayOrderPayment({
+      orderId: order.orderId,
+      razorpayOrderId: rzOrderId,
+      razorpayPaymentId: rzPaymentId,
+      razorpaySignature: validSig,
+    });
+    expect(ok.verified).toBe(true);
+    expect(ok.order?.status).toBe("PAID");
+    expect(ok.order?.confirmedVia).toBe("razorpay");
+
+    // Background webhook on already-paid order is idempotent
+    const dupHook = await confirmRazorpayWebhookOrder(order.orderId, rzPaymentId, 149900);
+    expect(dupHook.applied).toBe(false);
+
+    // Separate pending order fulfilled directly by background webhook
+    const whOrder = createSparrowxPayOrder({
+      method: "razorpay",
+      service: "wallet",
+      planId: "coins-500",
+      planName: "500 SparrowX Coins",
+      amountInr: 500,
+      customerEmail: "wh@sparrowx.net",
+    });
+    const whRes = await confirmRazorpayWebhookOrder(whOrder.orderId, "pay_Webhook789", 50000);
+    expect(whRes.applied).toBe(true);
+    expect(whRes.order?.status).toBe("PAID");
   });
 });

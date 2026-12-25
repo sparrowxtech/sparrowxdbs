@@ -694,15 +694,11 @@ export function ShieldWafOnboardingView({
         {step === 1 && (
           <div className="space-y-8">
             <div className="text-center max-w-2xl mx-auto space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-mono text-emerald-300">
-                <Radio className="size-3.5 animate-pulse" aria-hidden="true" />
-                <span>AUTONOMOUS EDGE WAF · 60-SECOND SETUP</span>
-              </div>
               <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.12]">
-                Connect your domain or website before entering the SOC
+                Connect your domain
               </h1>
               <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-                Add your site or API so SparrowX can inspect live L7 traffic, block DDoS &amp; OWASP attacks, and populate your Autonomous SOC Workbench with real telemetry.
+                Add your site or API to inspect traffic and block attacks.
               </p>
             </div>
 

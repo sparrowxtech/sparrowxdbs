@@ -87,16 +87,12 @@ export function UnderAttackModal({ open, onOpenChange }: UnderAttackModalProps) 
         {/* Emergency Alert Header */}
         <div className="bg-gradient-to-r from-red-600/25 via-red-500/15 to-transparent border-b border-red-500/30 px-6 py-4">
           <DialogHeader className="space-y-1.5 text-left">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/50 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-mono font-bold text-red-200 w-fit">
-              <span className="size-2 rounded-full bg-red-500 animate-ping" aria-hidden="true" />
-              <span>EMERGENCY RESPONSE · PRIORITY 0</span>
-            </div>
             <DialogTitle className="text-xl font-bold text-white flex items-center gap-2">
               <Siren className="size-5 text-red-400" aria-hidden="true" />
-              <span>Under Active Attack? Rapid Mitigation Intake</span>
+              <span>Under attack? Get urgent help</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-red-100/75">
-              This dispatches an instant high-priority alert directly to SparrowX SOC engineers for emergency DDoS scrubbing, WAF activation, and origin cloaking.
+              Send an urgent alert directly to our team for quick DDoS help and WAF setup.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -108,12 +104,12 @@ export function UnderAttackModal({ open, onOpenChange }: UnderAttackModalProps) 
                 <CheckCircle2 className="size-6" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-lg font-bold text-white">Emergency Alert Dispatched</h3>
+                <h3 className="text-lg font-bold text-white">Alert sent</h3>
                 <p className="text-xs text-zinc-300">
-                  Our SOC team has been paged immediately with your incident details.
+                  We received your alert and will look into it right away.
                 </p>
                 <p className="font-mono text-xs text-red-300 pt-1">
-                  Incident Reference: <strong>{ticketId}</strong>
+                  Reference: <strong>{ticketId}</strong>
                 </p>
               </div>
               <button

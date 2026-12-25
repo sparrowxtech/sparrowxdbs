@@ -30,7 +30,20 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
           }
           return new Response("invalid signature", { status: 401 });
         }
-        let evt: { event?: string; payload?: { payment?: { entity?: { id?: string; amount?: number; currency?: string; status?: string; notes?: { client_id?: string } } } } };
+        let evt: {
+          event?: string;
+          payload?: {
+            payment?: {
+              entity?: {
+                id?: string;
+                amount?: number;
+                currency?: string;
+                status?: string;
+                notes?: { client_id?: string; sparrowx_order_id?: string };
+              };
+            };
+          };
+        };
         try {
           evt = JSON.parse(raw);
         } catch {
@@ -44,9 +57,51 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
           (p.currency && p.currency.toUpperCase() !== "INR") ||
           typeof p.amount !== "number" ||
           !Number.isFinite(p.amount) ||
-          p.amount < 100 ||
-          !p.notes?.client_id
+          p.amount < 100
         ) {
+          return Response.json({ ignored: true });
+        }
+
+        // 1. Unified SparrowX service & invoice orders (VPS, VDS, DB, Shield, NetSec, Drop, Deploy, Gateway, Wallet)
+        if (p.notes?.sparrowx_order_id) {
+          try {
+            const { confirmRazorpayWebhookOrder } = await import("@/lib/server/sparrowx-pay.server");
+            const res = await confirmRazorpayWebhookOrder(p.notes.sparrowx_order_id, p.id, p.amount);
+            if (res.applied) {
+              void sendDiscordTelemetry({
+                category: "billing",
+                severity: "info",
+                service: "Razorpay Billing Webhook",
+                title: `Razorpay Service Order Captured · ${p.notes.sparrowx_order_id}`,
+                dedupeKey: `razorpay-order-paid:${p.id}`,
+                fields: {
+                  "Payment ID": p.id,
+                  "Order ID": p.notes.sparrowx_order_id,
+                  Amount: `₹${Math.floor(p.amount / 100)}`,
+                  Status: res.message,
+                },
+              });
+            }
+            return Response.json({ ok: true, applied: res.applied, message: res.message });
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "Failed to fulfill order";
+            void sendDiscordTelemetry({
+              category: "error",
+              severity: "critical",
+              service: "Razorpay Billing Webhook",
+              title: "Service Order Fulfillment Failed",
+              description: message,
+              fields: { OrderId: p.notes.sparrowx_order_id, PaymentId: p.id, AmountPaise: p.amount },
+            });
+            return Response.json(
+              { ok: false, error: "Failed to fulfill Razorpay order." },
+              { status: 500, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
+
+        // 2. Legacy game hosting wallet top-up orders (notes.client_id)
+        if (!p.notes?.client_id) {
           return Response.json({ ignored: true });
         }
         const clientId = p.notes.client_id;

@@ -2748,11 +2748,7 @@ export function ViralTrustBadgeAndOutreachSection({
         <div className="grid gap-8 lg:grid-cols-12 items-center">
           {/* Left: Viral Trust Badge Generator */}
           <div className="lg:col-span-7 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">
-                <ShieldCheck className="size-3.5" />
-                <span>Cryptographic Verification Badge ({badgeCertId})</span>
-              </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono font-bold ${
                   isRevoked
@@ -2890,10 +2886,6 @@ export function ViralTrustBadgeAndOutreachSection({
 
           {/* Right: Agency / Reseller & Enterprise Audit Pitch */}
           <div className="lg:col-span-5 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6 space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              <TrendingUp className="size-3.5" />
-              <span>For Agencies, Freelancers & Security Consultants</span>
-            </div>
             <h3 className="text-lg font-bold text-white">
               Resell SparrowX Protection & Audits to Your Own Clients
             </h3>

@@ -738,7 +738,7 @@ export function ClientBillingHub({
                                   }
                                   className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                                 >
-                                  UPI / USDT
+                                  Pay with Razorpay
                                 </button>
                               </>
                             )}
@@ -917,7 +917,7 @@ export function ClientBillingHub({
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               <CreditCard className="size-4" aria-hidden="true" />
-              <span>Add ₹{topupAmount.toLocaleString("en-IN")} via UPI QR or Binance USDT</span>
+              <span>Add ₹{topupAmount.toLocaleString("en-IN")} via Razorpay</span>
             </button>
           </div>
 

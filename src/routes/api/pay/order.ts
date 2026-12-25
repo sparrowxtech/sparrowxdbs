@@ -118,9 +118,10 @@ export const Route = createFileRoute("/api/pay/order")({
           const method =
             body.method === "binance_usdt_trc20" ||
             body.method === "binance_usdt_bep20" ||
-            body.method === "sparrowx_coins"
+            body.method === "sparrowx_coins" ||
+            body.method === "upi"
               ? body.method
-              : "upi";
+              : "razorpay";
           const ALLOWED_PAY_SERVICES = new Set<PayService>([
             "wallet",
             "infra",
@@ -418,25 +419,53 @@ export const Route = createFileRoute("/api/pay/order")({
             },
           });
 
+          let finalOrder = order;
+          if (order.method === "razorpay") {
+            try {
+              const { createServiceOrder } = await import("@/lib/server/razorpay.server");
+              const rz = await createServiceOrder({
+                sparrowxOrderId: order.orderId,
+                amountInr: order.amountInr,
+                service: order.service,
+                planId: order.planId,
+                planName: order.planName,
+                customerEmail: order.customerEmail,
+              });
+              finalOrder =
+                mod.attachRazorpayOrderToSparrowxOrder(
+                  order.orderId,
+                  rz.razorpayOrderId,
+                  rz.keyId,
+                ) || { ...order, razorpayOrderId: rz.razorpayOrderId, razorpayKeyId: rz.keyId };
+            } catch (rzErr) {
+              const msg =
+                rzErr instanceof Error ? rzErr.message : "Razorpay order initialization failed.";
+              return Response.json(
+                { ok: false, error: msg },
+                { status: 503, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+          }
+
           emitServerTelemetry({
             category: "billing",
             severity: "info",
-            service: `SparrowX ${order.service}`,
-            title: `Checkout Order Created · ${order.planName}`,
+            service: `SparrowX ${finalOrder.service}`,
+            title: `Checkout Order Created · ${finalOrder.planName}`,
             ip,
-            dedupeKey: `pay-order-created:${order.orderId}`,
+            dedupeKey: `pay-order-created:${finalOrder.orderId}`,
             fields: {
-              "Order ID": order.orderId,
-              Service: order.service,
-              Plan: `${order.planName} (${order.planId})`,
-              Amount: `₹${order.amountInr} (${order.exactAmount} ${order.currency})`,
-              Method: order.method,
-              Customer: order.customerEmail,
+              "Order ID": finalOrder.orderId,
+              Service: finalOrder.service,
+              Plan: `${finalOrder.planName} (${finalOrder.planId})`,
+              Amount: `₹${finalOrder.amountInr} (${finalOrder.exactAmount} ${finalOrder.currency})`,
+              Method: finalOrder.method,
+              Customer: finalOrder.customerEmail,
             },
           });
 
           return Response.json(
-            { ok: true, order, config: mod.getSparrowxPayPublicConfig() },
+            { ok: true, order: finalOrder, config: mod.getSparrowxPayPublicConfig() },
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
