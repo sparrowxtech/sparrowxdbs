@@ -1,9 +1,12 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { ErrorDocumentationCenter } from "@/components/ErrorDocumentationCenter";
 import { BackgroundEngineToaster, emitEngineToast } from "@/components/BackgroundEngineToaster";
 import { buildMasterHref } from "@/lib/routing";
 
 export const Route = createFileRoute("/docs/errors")({
+  beforeLoad: () => {
+    throw redirect({ to: "/docs", replace: true });
+  },
   head: () => ({
     meta: [
       { title: "SparrowX Documentation & Error Resolution Knowledgebase" },

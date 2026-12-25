@@ -4,6 +4,8 @@ import { AdminCoinsManager } from "@/components/portals/AdminCoinsManager";
 import { AdminFreeHostingManager } from "@/components/portals/AdminFreeHostingManager";
 import { AdminPromoManager } from "@/components/portals/AdminPromoManager";
 import { AdminPteroSecurityAuditor } from "@/components/portals/AdminPteroSecurityAuditor";
+import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
+import { AdminBillingConsole } from "@/components/billing/AdminBillingConsole";
 import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { useState, useEffect } from "react";
@@ -205,15 +207,6 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     badge: "WAF & Audit",
   },
   {
-    id: "ai-gateway",
-    name: "SparrowX AI Gateway",
-    tagline: "Unified OpenAI-compatible LLM gateway, model playground & inline prompt-injection guardrails.",
-    domain: "ai.sparrowx.net",
-    prodUrl: "https://ai.sparrowx.net",
-    url: "/ai",
-    badge: "AI Gateway",
-  },
-  {
     id: "agents",
     name: "SparrowX Autonomous Agents",
     tagline: "Deploy event-driven AI agents with pgvector memory, authorized tools & live execution traces.",
@@ -221,15 +214,6 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     prodUrl: "https://agents.sparrowx.net",
     url: "/agents",
     badge: "Agentics",
-  },
-  {
-    id: "dpdp",
-    name: "SparrowX DPDP Compliance",
-    tagline: "India DPDP Act 2023 Section 6 consent builder, DSAR rights desk & 72-hour breach console.",
-    domain: "dpdp.sparrowx.net",
-    prodUrl: "https://dpdp.sparrowx.net",
-    url: "/dpdp",
-    badge: "Compliance",
   },
   {
     id: "netsec",
@@ -292,12 +276,6 @@ function resolveServiceDashboardUrl(srv: ClientTenant): string {
   }
   if (hay.includes("agent")) {
     return prod ? "https://agents.sparrowx.net" : "/agents";
-  }
-  if (hay.includes("dpdp") || hay.includes("compliance")) {
-    return prod ? "https://dpdp.sparrowx.net" : "/dpdp";
-  }
-  if (hay.includes("ai_shield") || hay.includes("ai.") || hay.includes("llm") || hay.includes("guardrail")) {
-    return prod ? "https://ai.sparrowx.net" : "/ai";
   }
   if (hay.includes("gateway") || hay.includes("api.")) {
     return prod ? "https://api.sparrowx.net" : "/gateway";
@@ -641,6 +619,8 @@ export function ClientPortalView({
   const isClientAreaView =
     activeNav === "My Services" ||
     activeNav === "Subscriptions & Due Dates" ||
+    activeNav === "Invoices & Billing" ||
+    activeNav === "Support Tickets" ||
     activeNav === "Billing & Credits" ||
     activeNav === "Profile Management" ||
     !activeTenant;
@@ -648,6 +628,8 @@ export function ClientPortalView({
   if (isClientAreaView) {
     const currentAreaTab =
       activeNav === "Subscriptions & Due Dates" ||
+      activeNav === "Invoices & Billing" ||
+      activeNav === "Support Tickets" ||
       activeNav === "Billing & Credits" ||
       activeNav === "Plans & Subscriptions" ||
       activeNav === "Profile Management"
@@ -742,6 +724,8 @@ export function ClientPortalView({
               icon: SparrowxCoinIcon,
               targetNav: "Billing & Credits",
             },
+            { label: "Invoices & Billing", icon: CreditCard },
+            { label: "Support Tickets", icon: Mail },
             { label: "Profile Management", icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -867,7 +851,6 @@ export function ClientPortalView({
                     { key: "db", label: "Cloud DB" },
                     { key: "deploy", label: "Deploy PaaS" },
                     { key: "infra", label: "Cloud Infra" },
-                    { key: "ai", label: "AI Hosting" },
                   ] as const
                 ).map((c) => {
                   const status = unifiedOverview?.connectors[c.key];
@@ -1446,6 +1429,16 @@ export function ClientPortalView({
         )}
 
         {/* TAB: BILLING & SPARROWX COINS (UNIFIED PLATFORM WALLET) */}
+        {/* PAYMENTER CLIENT BILLING HUB (Invoices & Orders) */}
+        {currentAreaTab === "Invoices & Billing" && (
+          <ClientBillingHub initialTab="invoices" customerEmail={currentUser?.email} />
+        )}
+
+        {/* PAYMENTER CLIENT SUPPORT TICKETS */}
+        {currentAreaTab === "Support Tickets" && (
+          <ClientBillingHub initialTab="tickets" customerEmail={currentUser?.email} />
+        )}
+
         {currentAreaTab === "Billing & Credits" && (() => {
           return (
             <section className="space-y-6">
@@ -3291,6 +3284,10 @@ export function AdminPortalView({
         className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1.5"
       >
         {[
+          "Members & Clients",
+          "Services & Orders",
+          "Invoices & Gateways",
+          "Support Inbox",
           "Client Subscriptions",
           "Coins & Users",
           "Free Hosting & Nodes",
@@ -3334,6 +3331,12 @@ export function AdminPortalView({
           onRecordAudit={onRecordAudit}
         />
       )}
+
+      {/* 1.5 PAYMENTER ADMIN CONSOLE: MEMBERS, SERVICES, INVOICES, GATEWAYS & TICKETS */}
+      {activeNav === "Members & Clients" && <AdminBillingConsole initialSection="members" />}
+      {activeNav === "Services & Orders" && <AdminBillingConsole initialSection="services" />}
+      {activeNav === "Invoices & Gateways" && <AdminBillingConsole initialSection="invoices" />}
+      {activeNav === "Support Inbox" && <AdminBillingConsole initialSection="tickets" />}
 
       {/* 1.5 COINS & USERS WALLET MANAGER */}
       {activeNav === "Coins & Users" && <AdminCoinsManager />}

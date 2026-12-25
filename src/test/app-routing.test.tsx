@@ -36,8 +36,6 @@ describe("App routing", () => {
       "/infra/configure",
       "/infra/dashboard",
       "/deploy",
-      "/ai",
-      "/dpdp",
       "/story",
       "/terms",
       "/refund",
@@ -97,8 +95,6 @@ describe("App routing", () => {
     expect(matchProductSubdomain("game-dash.sparrowx.net")?.route).toBe("/game/dashboard");
     expect(matchProductSubdomain("infra.sparrowx.net")?.route).toBe("/infra");
     expect(matchProductSubdomain("deploy.sparrowx.net")?.route).toBe("/deploy");
-    expect(matchProductSubdomain("ai.sparrowx.net")?.route).toBe("/ai");
-    expect(matchProductSubdomain("dpdp.sparrowx.net")?.route).toBe("/dpdp");
     expect(matchProductSubdomain("game.panel.sparrowx.net")?.route).toBeNull();
     expect(matchProductSubdomain("gamesec.sparrowx.net")).toBeNull();
 
@@ -240,9 +236,6 @@ describe("App routing", () => {
     } else {
       expect(gameLink?.getAttribute("href")).toBe("https://game.sparrowx.net");
     }
-
-    const aiLink = screen.getByRole("link", { name: /AI & Agentics/i });
-    expect(aiLink.getAttribute("href")).toBe("https://ai.sparrowx.net");
 
     const deployLink = screen.getByRole("link", { name: /Deploy PaaS/i });
     expect(deployLink.getAttribute("href")).toBe("https://deploy.sparrowx.net");

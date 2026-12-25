@@ -8,6 +8,7 @@ import {
   resolveSeoProfileForHost,
   SEO_PROFILES,
 } from "@/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
   it("maps every production subdomain to its dedicated isolated SEO profile", () => {
@@ -46,7 +47,11 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
   it("generates single-host sitemaps with zero cross-subdomain or duplicate-path pollution", () => {
     const masterSitemap = buildHostSitemapXml("sparrowx.net");
     expect(masterSitemap).toContain("https://sparrowx.net/");
-    expect(masterSitemap).toContain("https://sparrowx.net/game");
+    if (IAAS_ONLY_REVIEW_MODE) {
+      expect(masterSitemap).not.toContain("https://sparrowx.net/game");
+    } else {
+      expect(masterSitemap).toContain("https://sparrowx.net/game");
+    }
     expect(masterSitemap).not.toContain("https://sec.sparrowx.net/");
     expect(masterSitemap).not.toContain("https://db.sparrowx.net/");
     expect(masterSitemap).not.toContain("https://sparrowx.net/shield");
@@ -97,12 +102,6 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/deploy", "")).toBe(
       "https://deploy.sparrowx.net/",
     );
-    expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/ai", "")).toBe(
-      "https://ai.sparrowx.net/",
-    );
-    expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/dpdp", "")).toBe(
-      "https://dpdp.sparrowx.net/",
-    );
     expect(resolveCanonicalSubdomainRedirect("sparrowx.net", "/gateway", "")).toBe(
       "https://api.sparrowx.net/",
     );
@@ -140,7 +139,7 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     const org = masterGraph.find((n) => n["@type"] === "Organization") as {
       hasOfferCatalog?: { itemListElement?: unknown[] };
     };
-    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(11);
+    expect(org.hasOfferCatalog?.itemListElement?.length).toBe(IAAS_ONLY_REVIEW_MODE ? 8 : 9);
 
     for (const profile of profiles) {
       const serialized = JSON.stringify(profile).toLowerCase();
@@ -159,7 +158,15 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
 
     // Per-service docs URLs live in sparrowx.net sitemap & configurator lives in infra sitemap
     const masterSitemap = buildHostSitemapXml("sparrowx.net");
-    for (const docSlug of ["db", "infra", "shield", "game", "drop", "keys", "api"]) {
+    for (const docSlug of [
+      "db",
+      "infra",
+      "shield",
+      ...(!IAAS_ONLY_REVIEW_MODE ? ["game"] : []),
+      "drop",
+      "keys",
+      "api",
+    ]) {
       expect(masterSitemap).toContain(`https://sparrowx.net/docs/${docSlug}`);
     }
     expect(buildHostSitemapXml("infra.sparrowx.net")).toContain("https://infra.sparrowx.net/infra/configure");

@@ -17,8 +17,6 @@ export type SparrowxServiceKey =
   | "api"
   | "infra"
   | "deploy"
-  | "ai"
-  | "dpdp"
   | "game";
 
 export interface SparrowxFooterProps {
@@ -106,22 +104,6 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
       { label: "Shield Documentation", href: "/docs/shield" },
     ],
   },
-  ai: {
-    brandTitle: "SPARROWX AI",
-    domain: "ai.sparrowx.net",
-    logoSrc: "/sparrowx-logo.png",
-    logoAlt: "SparrowX AI Hosting — Managed Agent & MCP Runtimes",
-    description:
-      "Dedicated bare-metal containers for LangFlow, MCP servers, and AI agent workflows with AES-256-GCM secret vaults, WebSocket SSL, and predictable INR billing.",
-    sectionTitle: "AI Hosting",
-    docsPath: "/docs/ai",
-    links: [
-      { label: "AI Runtime Overview", href: "/ai" },
-      { label: "One-Click Templates", href: "/ai#templates" },
-      { label: "AI Compute Pricing", href: "/ai#pricing" },
-      { label: "AI Hosting Documentation", href: "/docs/ai" },
-    ],
-  },
   api: {
     brandTitle: "SPARROWX API GATEWAY",
     domain: "api.sparrowx.net",
@@ -135,21 +117,6 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
       { label: "Gateway Portal", href: "/gateway" },
       { label: "REST & Auth Reference", href: "/docs/api" },
       { label: "Error Code Reference", href: "/docs/errors" },
-    ],
-  },
-  dpdp: {
-    brandTitle: "SPARROWX DPDP",
-    domain: "dpdp.sparrowx.net",
-    logoSrc: "/sparrowx-logo.png",
-    logoAlt: "SparrowX DPDP Compliance Engine",
-    description:
-      "India Digital Personal Data Protection (DPDP) Act compliance toolkit for consent ledgers, grievance workflows, data residency audits, and retention policies.",
-    sectionTitle: "DPDP Compliance",
-    docsPath: "/docs/dpdp",
-    links: [
-      { label: "Compliance Console", href: "/dpdp" },
-      { label: "Consent & Audit Controls", href: "/dpdp#controls" },
-      { label: "DPDP Documentation", href: "/docs/dpdp" },
     ],
   },
   file: {
@@ -261,18 +228,6 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
     serviceKey: "sec",
   },
   {
-    label: "AI & Agentics",
-    sublabel: "ai.sparrowx.net",
-    href: "https://ai.sparrowx.net",
-    serviceKey: "ai",
-  },
-  {
-    label: "DPDP Compliance",
-    sublabel: "dpdp.sparrowx.net",
-    href: "https://dpdp.sparrowx.net",
-    serviceKey: "dpdp",
-  },
-  {
     label: "NetSec Guard",
     sublabel: "netsec.sparrowx.net",
     href: "https://netsec.sparrowx.net",
@@ -336,8 +291,6 @@ export function SparrowxFooter({
         api: "/gateway",
         infra: "/infra",
         deploy: "/deploy",
-        ai: "/ai",
-        dpdp: "/dpdp",
         game: "/game",
       };
       e.preventDefault();
@@ -380,8 +333,8 @@ export function SparrowxFooter({
               {activeServiceProfile
                 ? activeServiceProfile.description
                 : IAAS_ONLY_REVIEW_MODE
-                  ? "Sovereign Infrastructure as a Service (IaaS) for developers and teams — bare-metal compute, KVM virtual machines, managed PostgreSQL, L7 DDoS defense, encrypted storage, and cryptographic tooling."
-                  : "Independent sovereign cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
+                  ? "Infrastructure as a Service (IaaS) for developers and teams — bare-metal compute, KVM virtual machines, managed PostgreSQL, DDoS defense, encrypted storage, and cryptographic tools."
+                  : "Cloud infrastructure for developers and teams. Managed PostgreSQL, L7 DDoS defense, bare-metal compute, encrypted file drops, and offline cryptographic tooling."}
             </p>
             {activeServiceProfile && (
               <p className="text-xs font-mono text-zinc-500">

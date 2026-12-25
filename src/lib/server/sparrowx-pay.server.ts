@@ -63,6 +63,7 @@ export interface SparrowxPayOrder {
     enableNightlyBackup?: boolean;
     enableWireguardMesh?: boolean;
     coinsToCredit?: number;
+    invoiceId?: string;
   };
   provisionedServer?: ManagedInfraServer;
 }
@@ -352,7 +353,7 @@ async function finalizePaidOrder(
   }
   order.paidAt = new Date().toISOString();
 
-  if (order.service === "wallet" && order.customerEmail) {
+  if (order.service === "wallet" && !order.metadata?.invoiceId && order.customerEmail) {
     try {
       const { computeTopUpCoinsWithBonus, creditUnifiedWalletCoins } = await import(
         "./sparrowx-wallet.server"
@@ -409,6 +410,12 @@ async function finalizePaidOrder(
   }
 
   writeLedger(ledger);
+  try {
+    const { syncPaidOrderToPaymenterEngine } = await import("./paymenter-engine.server");
+    await syncPaidOrderToPaymenterEngine(order);
+  } catch {
+    // Non-fatal: payment remains PAID in ledger even if Paymenter sync retries later
+  }
   emitServerTelemetry({
     category: "billing",
     severity: "info",

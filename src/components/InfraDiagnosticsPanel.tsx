@@ -206,12 +206,16 @@ export function InfraDiagnosticsPanel({
       )}
 
       {report && !report.configured && (
-        <NotConfiguredNotice
-          compact
-          feature="SparrowX Infra Compute"
-          envVars={["PROXMOX_API_URL", "PROXMOX_TOKEN_ID", "PROXMOX_TOKEN_SECRET"]}
-          configureHint="Configure SparrowX Infra compute keys in /opt/sparrowxdbs/.env to run live hardware probes and automated VPS/VDS/RDP repairs."
-        />
+        <div
+          role="status"
+          className="rounded-xl border border-white/10 bg-[#0A0D14] px-4 py-3 text-xs text-zinc-300"
+        >
+          Live hardware diagnostics are currently unavailable for this node. Contact{" "}
+          <a href="mailto:support@sparrowx.net" className="text-white underline underline-offset-2">
+            support@sparrowx.net
+          </a>{" "}
+          if you need assistance.
+        </div>
       )}
 
       {!report && !scanning && (

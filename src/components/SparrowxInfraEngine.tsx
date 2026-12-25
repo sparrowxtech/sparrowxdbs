@@ -290,7 +290,7 @@ export function SparrowxInfraEngine() {
               href={buildMasterHref("/")}
               className="whitespace-nowrap hover:text-white transition-colors duration-150"
             >
-              Ecosystem
+              Home
             </a>
           </nav>
 
@@ -450,7 +450,7 @@ export function SparrowxInfraEngine() {
         >
           <div className="max-w-3xl space-y-2.5">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-sky-400">
-              Split Positioning by Workload
+              Processors
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
               Two Processor Lines. Zero Guesswork.
@@ -1179,10 +1179,10 @@ export function SparrowxInfraEngine() {
         >
           <div className="max-w-3xl space-y-2.5">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-emerald-400">
-              Built for Long-Term Developer Trust
+              Terms
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Zero Fine-Print Surprises. Every Term Stated Upfront.
+              Transparent Resource &amp; Billing Terms
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
               {IAAS_ONLY_REVIEW_MODE

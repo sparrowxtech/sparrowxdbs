@@ -1,7 +1,8 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, ExternalLink, Gift, Loader2, LogOut, Plus, ShieldCheck, Wrench } from "lucide-react";
+import { Database, ExternalLink, FileText, Gift, Loader2, LogOut, Plus, ShieldCheck, Wrench } from "lucide-react";
+import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -132,6 +133,7 @@ function GameDashboard() {
   const [promoCode, setPromoCode] = useState("");
   const [selectedDeployEgg, setSelectedDeployEgg] = useState<EggCatalogItem | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
   const [serverWorkspaceTab, setServerWorkspaceTab] = useState<"servers" | "diagnostics">("servers");
   const [diagServerIdentifier, setDiagServerIdentifier] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -237,6 +239,15 @@ function GameDashboard() {
               <Link to="/free-hosting">
                 <Gift className="size-4 text-sky-400" /> Free Hosting
               </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="hidden h-9 rounded-full px-3.5 sm:inline-flex"
+              onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
+            >
+              <FileText className="size-4 text-indigo-300" /> Billing &amp; Tickets
             </Button>
             <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex">
               <a href="https://php.sparrowx.net" target="_blank" rel="noreferrer">
@@ -493,41 +504,12 @@ function GameDashboard() {
         />
         <Transactions />
 
-        <section
-          aria-label="SparrowX Security & Cloud Ecosystem"
-          className="surface-3d rim-sheen rounded-3xl border border-border p-6"
-        >
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-1">
-              <p className="font-mono text-xs uppercase tracking-[0.2em] text-sheen">
-                Connected SparrowX Ecosystem
-              </p>
-              <h2 className="text-lg font-bold">
-                Need Edge WAF DDoS Protection or Managed Cloud Databases?
-              </h2>
-              <p className="text-xs text-muted-foreground max-w-2xl">
-                Protect external dedicated/VPS game nodes on SparrowX Shield, manage Linux firewall agents on NetSec, or provision low-latency PostgreSQL databases on SparrowX Cloud DB.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button asChild variant="secondary" size="sm" className="rounded-xl">
-                <a href="https://sec.sparrowx.net" target="_blank" rel="noreferrer">
-                  <ShieldCheck className="size-4 text-emerald-400" /> SparrowX Shield <ExternalLink className="size-3.5" />
-                </a>
-              </Button>
-              <Button asChild variant="secondary" size="sm" className="rounded-xl">
-                <a href="https://netsec.sparrowx.net/login?sso=master" target="_blank" rel="noreferrer">
-                  NetSec Firewall Panel <ExternalLink className="size-3.5" />
-                </a>
-              </Button>
-              <Button asChild variant="secondary" size="sm" className="rounded-xl">
-                <a href="https://sparrowx.net">
-                  SparrowX Cloud
-                </a>
-              </Button>
-            </div>
-          </div>
-        </section>
+        <ServiceBillingDrawer
+          state={billingDrawer}
+          onClose={() => setBillingDrawer({ open: false })}
+          serviceFilter="game"
+          customerEmail={data?.user.email}
+        />
       </main>
 
       {data && <TopUpDialog open={topUp} onOpenChange={setTopUp} demo={false} razorpay={data.integrations.razorpay} />}

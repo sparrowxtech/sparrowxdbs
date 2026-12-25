@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
 import {
   AlertTriangle,
   ArrowRight,
@@ -107,6 +108,7 @@ export function SparrowxShieldEngine({
   initialStage,
 }: SparrowxShieldEngineProps = {}) {
   const [sessionUser, setSessionUser] = useState<AppUser | null>(() => currentUser ?? null);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
   const activeUser = currentUser ?? sessionUser;
 
   const [viewStage, setViewStage] = useState<ShieldStage>(() => {
@@ -531,6 +533,25 @@ export function SparrowxShieldEngine({
           </div>
         </DialogContent>
       </Dialog>
+
+      {activeUser && (
+        <>
+          <button
+            type="button"
+            onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
+            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-[#5B87FF]/45 bg-[#090C14]/95 hover:bg-[#5B87FF]/20 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-md cursor-pointer"
+          >
+            <Shield className="size-3.5 text-[#93B4FF]" aria-hidden="true" />
+            <span>Billing &amp; Tickets</span>
+          </button>
+          <ServiceBillingDrawer
+            state={billingDrawer}
+            onClose={() => setBillingDrawer({ open: false })}
+            serviceFilter="shield"
+            customerEmail={activeUser.email}
+          />
+        </>
+      )}
     </>
   );
 }

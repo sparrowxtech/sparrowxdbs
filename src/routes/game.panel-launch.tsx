@@ -271,7 +271,7 @@ function PanelLaunchPage() {
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-200/90">
                   <RefreshCw className="mt-0.5 size-4 shrink-0 text-amber-300" />
                   <span>
-                    One-click OVH panel SSO (`sparrowx-sso.php`) activates automatically when `ovh/update.sh` or `ovh/fix.sh` syncs `PTERO_SSO_SECRET` to `game.panel.sparrowx.net`. Until then, use <strong>Copy Password &amp; Open Panel</strong> above.
+                    Use <strong>Copy Password &amp; Open Panel</strong> above to sign in to the panel.
                   </span>
                 </div>
               )}

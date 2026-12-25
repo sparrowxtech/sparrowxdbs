@@ -9,8 +9,6 @@ export type RootRedirectTarget = {
     | "/game/dashboard"
     | "/infra"
     | "/deploy"
-    | "/ai"
-    | "/dpdp"
     | "/security";
   search: Record<string, unknown>;
   hash?: string;
@@ -26,9 +24,7 @@ export type SubdomainProduct =
   | "game-dash"
   | "game-panel"
   | "infra"
-  | "deploy"
-  | "ai"
-  | "dpdp";
+  | "deploy";
 
 /**
  * Prefix rules ordered from most-specific multi-label hosts (e.g. `game.dash.`)
@@ -44,8 +40,6 @@ const SUBDOMAIN_RULES: ReadonlyArray<{
   { prefixes: ["game.", "game-"], product: "game", route: "/game" },
   { prefixes: ["infra.", "metal.", "vps.", "cloud."], product: "infra", route: "/infra" },
   { prefixes: ["deploy."], product: "deploy", route: "/deploy" },
-  { prefixes: ["ai."], product: "ai", route: "/ai" },
-  { prefixes: ["dpdp."], product: "dpdp", route: "/dpdp" },
   { prefixes: ["db.", "studio.", "supabase.", "sparrowbase."], product: "db", route: "/db" },
   { prefixes: ["sec.", "shield."], product: "shield", route: "/shield" },
   { prefixes: ["file.", "drop.", "share."], product: "drop", route: "/drop" },
@@ -71,8 +65,6 @@ const ROUTING_FLAG_KEYS = new Set([
   "metal",
   "vps",
   "deploy",
-  "ai",
-  "dpdp",
 ]);
 
 /**
@@ -144,8 +136,6 @@ export type CanonicalProductKey =
   | "api"
   | "infra"
   | "deploy"
-  | "ai"
-  | "dpdp"
   | "game"
   | "game-dash"
   | "netsec"
@@ -162,8 +152,6 @@ const CANONICAL_PRODUCT_TARGETS: Record<
   api: { prodBase: "https://api.sparrowx.net", localPath: "/gateway" },
   infra: { prodBase: "https://infra.sparrowx.net", localPath: "/infra" },
   deploy: { prodBase: "https://deploy.sparrowx.net", localPath: "/deploy" },
-  ai: { prodBase: "https://ai.sparrowx.net", localPath: "/ai" },
-  dpdp: { prodBase: "https://dpdp.sparrowx.net", localPath: "/dpdp" },
   game: { prodBase: "https://sparrowx.net/game", localPath: "/game" },
   "game-dash": { prodBase: "https://sparrowx.net/game/dashboard", localPath: "/game/dashboard" },
   netsec: { prodBase: "https://netsec.sparrowx.net", localPath: "https://netsec.sparrowx.net" },
@@ -266,10 +254,6 @@ export function resolveRootRedirectTarget(input: {
     destination = "/infra";
   } else if (search.deploy === "1") {
     destination = "/deploy";
-  } else if (search.ai === "1") {
-    destination = "/ai";
-  } else if (search.dpdp === "1") {
-    destination = "/dpdp";
   }
 
   if (!destination) return null;

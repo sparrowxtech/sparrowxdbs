@@ -638,5 +638,116 @@ CREATE TABLE IF NOT EXISTS public.email_verification_codes (
 CREATE INDEX IF NOT EXISTS idx_email_verif_email_created ON public.email_verification_codes (LOWER(email), created_at DESC);
 REVOKE ALL ON public.email_verification_codes FROM web_anon;
 
+-- 19. Paymenter-Modeled Billing, Services Lifecycle, Invoices, Support Tickets & Member Governance
+CREATE TABLE IF NOT EXISTS public.p_member_profiles (
+  email TEXT PRIMARY KEY,
+  user_uid TEXT,
+  full_name TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  suspended_reason TEXT,
+  admin_notes TEXT,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.p_services (
+  id TEXT PRIMARY KEY,
+  user_email TEXT NOT NULL,
+  user_uid TEXT,
+  order_id TEXT,
+  service_key TEXT NOT NULL,
+  product_name TEXT NOT NULL,
+  plan_id TEXT NOT NULL,
+  billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+  price_inr INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'INR',
+  status TEXT NOT NULL DEFAULT 'pending',
+  next_due_date TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  auto_renew BOOLEAN NOT NULL DEFAULT TRUE,
+  cancellation_reason TEXT,
+  provision_ref TEXT,
+  metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_p_services_user_email ON public.p_services (LOWER(user_email));
+CREATE INDEX IF NOT EXISTS idx_p_services_status ON public.p_services (status);
+
+CREATE TABLE IF NOT EXISTS public.p_invoices (
+  id TEXT PRIMARY KEY,
+  invoice_number TEXT UNIQUE NOT NULL,
+  user_email TEXT NOT NULL,
+  user_uid TEXT,
+  service_id TEXT,
+  order_id TEXT,
+  status TEXT NOT NULL DEFAULT 'unpaid',
+  currency TEXT NOT NULL DEFAULT 'INR',
+  subtotal_inr INTEGER NOT NULL DEFAULT 0,
+  discount_inr INTEGER NOT NULL DEFAULT 0,
+  tax_inr INTEGER NOT NULL DEFAULT 0,
+  total_inr INTEGER NOT NULL DEFAULT 0,
+  coupon_code TEXT,
+  due_date TIMESTAMPTZ NOT NULL,
+  paid_at TIMESTAMPTZ,
+  payment_gateway TEXT,
+  payment_ref TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_p_invoices_user_email ON public.p_invoices (LOWER(user_email));
+CREATE INDEX IF NOT EXISTS idx_p_invoices_status ON public.p_invoices (status);
+
+CREATE TABLE IF NOT EXISTS public.p_invoice_items (
+  id TEXT PRIMARY KEY,
+  invoice_id TEXT NOT NULL REFERENCES public.p_invoices(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  unit_price_inr INTEGER NOT NULL DEFAULT 0,
+  total_inr INTEGER NOT NULL DEFAULT 0,
+  service_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_p_invoice_items_invoice_id ON public.p_invoice_items (invoice_id);
+
+CREATE TABLE IF NOT EXISTS public.p_tickets (
+  id TEXT PRIMARY KEY,
+  ticket_number INTEGER NOT NULL,
+  user_email TEXT NOT NULL,
+  user_uid TEXT,
+  user_name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  department TEXT NOT NULL DEFAULT 'technical',
+  priority TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'open',
+  service_id TEXT,
+  assigned_admin TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_p_tickets_user_email ON public.p_tickets (LOWER(user_email));
+CREATE INDEX IF NOT EXISTS idx_p_tickets_status ON public.p_tickets (status);
+
+CREATE TABLE IF NOT EXISTS public.p_ticket_messages (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES public.p_tickets(id) ON DELETE CASCADE,
+  sender_email TEXT NOT NULL,
+  sender_name TEXT NOT NULL,
+  sender_role TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_p_ticket_messages_ticket_id ON public.p_ticket_messages (ticket_id);
+
+CREATE TABLE IF NOT EXISTS public.p_gateway_settings (
+  gateway_id TEXT PRIMARY KEY,
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  display_order INTEGER NOT NULL DEFAULT 0,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+REVOKE ALL ON public.p_member_profiles, public.p_services, public.p_invoices, public.p_invoice_items, public.p_tickets, public.p_ticket_messages, public.p_gateway_settings FROM web_anon;
+
 -- Reload PostgREST schema cache immediately so newly created tables & RPCs are live
 NOTIFY pgrst, 'reload schema';

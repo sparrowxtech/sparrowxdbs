@@ -145,6 +145,23 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           );
         }
 
+        // Paymenter Member Governance: enforce suspended / banned status before issuing cookies
+        try {
+          const { isMemberBlocked, recordMemberLogin } = await import(
+            "@/lib/server/paymenter-engine.server"
+          );
+          const blocked = await isMemberBlocked(authResult.user.email);
+          if (blocked.blocked) {
+            return Response.json(
+              { ok: false, error: blocked.message || "Your account is currently suspended." },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          void recordMemberLogin(authResult.user.email, authResult.user.fullName).catch(() => {});
+        } catch {
+          // Non-fatal if profile store is temporarily unavailable
+        }
+
         const authFields = {
           Email: authResult.user.email,
           FullName: authResult.user.fullName,

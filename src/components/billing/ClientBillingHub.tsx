@@ -1,0 +1,1085 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CheckCircle2,
+  Coins,
+  CreditCard,
+  Download,
+  FileText,
+  LifeBuoy,
+  Loader2,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Send,
+  Server,
+  Tag,
+  X,
+  AlertTriangle,
+} from "lucide-react";
+import { downloadPrintableInvoiceHtml } from "@/lib/billing-credits";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
+import type {
+  ClientBillingDashboardData,
+  PaymenterInvoice,
+  PaymenterService,
+  PaymenterTicket,
+  PaymenterTicketDepartment,
+  PaymenterTicketPriority,
+} from "@/lib/server/paymenter-engine.server";
+
+export type ClientBillingTab = "overview" | "services" | "invoices" | "tickets" | "credits";
+
+function statusPillClass(status: string): string {
+  switch (status) {
+    case "active":
+    case "paid":
+    case "answered":
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+    case "open":
+    case "pending":
+    case "awaiting_reply":
+      return "border-sky-500/35 bg-sky-500/10 text-sky-300";
+    case "overdue":
+    case "suspended":
+    case "urgent":
+    case "banned":
+      return "border-rose-500/35 bg-rose-500/10 text-rose-300";
+    case "unpaid":
+    case "high":
+      return "border-amber-500/35 bg-amber-500/10 text-amber-300";
+    default:
+      return "border-white/15 bg-white/[0.05] text-zinc-300";
+  }
+}
+
+function formatDate(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function safeShowModal(ref: React.RefObject<HTMLDialogElement | null>) {
+  const el = ref.current;
+  if (!el) return;
+  if (typeof el.showModal === "function") {
+    if (!el.open) el.showModal();
+  } else {
+    el.setAttribute("open", "");
+  }
+}
+
+function safeCloseModal(ref: React.RefObject<HTMLDialogElement | null>) {
+  const el = ref.current;
+  if (!el) return;
+  if (typeof el.close === "function" && el.open) el.close();
+  else el.removeAttribute("open");
+}
+
+export interface ClientBillingHubProps {
+  initialTab?: ClientBillingTab;
+  customerEmail?: string | undefined;
+  serviceFilter?: string | undefined;
+  compact?: boolean;
+}
+
+export function ClientBillingHub({
+  initialTab = "overview",
+  customerEmail,
+  serviceFilter,
+  compact = false,
+}: ClientBillingHubProps) {
+  const [tab, setTab] = useState<ClientBillingTab>(initialTab);
+  const [data, setData] = useState<ClientBillingDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Coupon state per invoice
+  const [couponInputs, setCouponInputs] = useState<Record<string, string>>({});
+
+  // Ticket creation & active thread
+  const newTicketDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [ticketSubject, setTicketSubject] = useState("");
+  const [ticketDept, setTicketDept] = useState<PaymenterTicketDepartment>("technical");
+  const [ticketPriority, setTicketPriority] = useState<PaymenterTicketPriority>("medium");
+  const [ticketMessage, setTicketMessage] = useState("");
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+
+  // Cancel confirmation dialog
+  const cancelDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<PaymenterService | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+
+  // UPI / Binance Checkout Modal
+  const [payModal, setPayModal] = useState<{
+    open: boolean;
+    service: UpiCheckoutOrder["service"];
+    planId: string;
+    planName: string;
+    amountInr: number;
+    invoiceId?: string;
+  } | null>(null);
+  const [topupAmount, setTopupAmount] = useState(500);
+
+  const showToast = (tone: "ok" | "err", text: string) => {
+    setNotice({ tone, text });
+    window.setTimeout(() => setNotice(null), 5000);
+  };
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/billing/dashboard", { credentials: "include", cache: "no-store" });
+      if (res.status === 401) {
+        setData(null);
+        setError("Sign in to view your services, invoices, credits, and support tickets.");
+        return;
+      }
+      const json = (await res.json()) as ClientBillingDashboardData & { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to load billing workspace.");
+      }
+      setData(json);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load billing workspace.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const services = (data?.services ?? []).filter((s) =>
+    !serviceFilter || serviceFilter === "all" ? true : s.serviceKey === serviceFilter,
+  );
+  const invoices = data?.invoices ?? [];
+  const tickets = data?.tickets ?? [];
+  const activeTicket: PaymenterTicket | null =
+    tickets.find((t) => t.id === selectedTicketId) ?? tickets[0] ?? null;
+
+  const handleToggleAutoRenew = async (svc: PaymenterService) => {
+    setBusyId(svc.id);
+    try {
+      const res = await fetch("/api/billing/services", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_auto_renew",
+          serviceId: svc.id,
+          autoRenew: !svc.autoRenew,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not update auto-renew.");
+      showToast("ok", `Auto-renew ${!svc.autoRenew ? "enabled" : "disabled"} for ${svc.productName}.`);
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRenewNow = async (svc: PaymenterService) => {
+    setBusyId(svc.id);
+    try {
+      const res = await fetch("/api/billing/services", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "renew_now", serviceId: svc.id }),
+      });
+      const json = (await res.json()) as { ok?: boolean; invoice?: PaymenterInvoice; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not create renewal invoice.");
+      showToast("ok", `Renewal invoice ${json.invoice?.invoiceNumber ?? ""} ready for payment.`);
+      setTab("invoices");
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Renewal failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    setBusyId(cancelTarget.id);
+    try {
+      const res = await fetch("/api/billing/services", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "request_cancel",
+          serviceId: cancelTarget.id,
+          reason: cancelReason || "Cancelled by client",
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not cancel service.");
+      safeCloseModal(cancelDialogRef);
+      setCancelTarget(null);
+      setCancelReason("");
+      showToast("ok", "Service cancellation recorded.");
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Cancellation failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handlePayWithCoins = async (inv: PaymenterInvoice) => {
+    setBusyId(inv.id);
+    try {
+      const res = await fetch("/api/billing/invoices", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pay_with_coins", invoiceId: inv.id }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Payment failed.");
+      showToast("ok", `Invoice ${inv.invoiceNumber} paid via SparrowX Coins.`);
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Payment failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleApplyCoupon = async (inv: PaymenterInvoice) => {
+    const code = (couponInputs[inv.id] || "").trim();
+    if (!code) return;
+    setBusyId(inv.id);
+    try {
+      const res = await fetch("/api/billing/invoices", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "apply_coupon", invoiceId: inv.id, couponCode: code }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Coupon could not be applied.");
+      showToast("ok", `Coupon ${code.toUpperCase()} applied to ${inv.invoiceNumber}.`);
+      setCouponInputs((prev) => ({ ...prev, [inv.id]: "" }));
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Invalid coupon.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDownloadInvoice = (inv: PaymenterInvoice) => {
+    downloadPrintableInvoiceHtml(
+      {
+        id: inv.id,
+        type: inv.status === "refunded" ? "refund" : "service_purchase",
+        credits: inv.totalInr,
+        costUsd: Math.round((inv.totalInr / 86) * 100) / 100,
+        title: inv.items[0]?.description || `Invoice ${inv.invoiceNumber}`,
+        description: inv.items.map((it) => `${it.description} × ${it.quantity} (₹${it.totalInr})`).join("; "),
+        paymentMethod: inv.paymentGateway || "Pending",
+        timestamp: inv.paidAt || inv.createdAt,
+        receiptNumber: inv.invoiceNumber,
+        userEmail: inv.userEmail,
+        status: inv.status === "paid" ? "completed" : inv.status === "refunded" ? "refunded" : "failed",
+        verificationSignature: inv.paymentRef || inv.id,
+      },
+      inv.userEmail,
+      "SparrowX Cloud",
+    );
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyId("new-ticket");
+    try {
+      const res = await fetch("/api/billing/tickets", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          subject: ticketSubject,
+          department: ticketDept,
+          priority: ticketPriority,
+          message: ticketMessage,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; ticket?: PaymenterTicket; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not create ticket.");
+      safeCloseModal(newTicketDialogRef);
+      setTicketSubject("");
+      setTicketMessage("");
+      if (json.ticket) setSelectedTicketId(json.ticket.id);
+      setTab("tickets");
+      showToast("ok", `Support ticket #${json.ticket?.ticketNumber ?? ""} opened.`);
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Could not open ticket.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleTicketReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !replyText.trim()) return;
+    setBusyId(activeTicket.id);
+    try {
+      const res = await fetch("/api/billing/tickets", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reply", ticketId: activeTicket.id, message: replyText }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Reply failed.");
+      setReplyText("");
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Reply failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleTicketToggle = async (t: PaymenterTicket) => {
+    setBusyId(t.id);
+    try {
+      const action = t.status === "closed" ? "reopen" : "close";
+      const res = await fetch("/api/billing/tickets", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ticketId: t.id }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Action failed.");
+      await loadDashboard();
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Action failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const TABS: Array<{ id: ClientBillingTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number | undefined }> = [
+    { id: "overview", label: "Overview", icon: CheckCircle2 },
+    { id: "services", label: "Services", icon: Server, badge: services.length || undefined },
+    { id: "invoices", label: "Invoices", icon: FileText, badge: data?.kpis.unpaidInvoicesCount || undefined },
+    { id: "tickets", label: "Support Tickets", icon: LifeBuoy, badge: data?.kpis.openTicketsCount || undefined },
+    { id: "credits", label: "Credits & Wallet", icon: Coins },
+  ];
+
+  return (
+    <div className="space-y-5 text-[#F4F6FA]">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className={`${compact ? "text-lg" : "text-xl sm:text-2xl"} font-semibold tracking-tight text-white`}>
+            Client Billing &amp; Support Hub
+          </h2>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Manage active services, renewals, invoices, credits, and support tickets in one place.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 cursor-pointer"
+          >
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => safeShowModal(newTicketDialogRef)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>New Ticket</span>
+          </button>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role={notice.tone === "err" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            notice.tone === "ok"
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+              : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {data?.memberStatus && data.memberStatus !== "active" && (
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="size-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="text-xs text-rose-200">
+            <strong className="uppercase">Account {data.memberStatus}:</strong>{" "}
+            {data.suspendedReason || "Contact support to restore full access."}
+          </div>
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Active Services</p>
+          <p className="text-2xl font-bold text-white mt-1 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
+          {Boolean(data?.kpis.suspendedServices) && (
+            <p className="text-[11px] text-rose-300 mt-0.5">{data?.kpis.suspendedServices} suspended</p>
+          )}
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Unpaid Invoices</p>
+          <p className="text-2xl font-bold text-amber-300 mt-1 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
+          <p className="text-[11px] text-zinc-400 mt-0.5">
+            ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Open Tickets</p>
+          <p className="text-2xl font-bold text-sky-300 mt-1 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
+          <p className="text-[11px] text-zinc-400 mt-0.5">Staff helpdesk</p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-4">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Account Credits</p>
+          <p className="text-2xl font-bold text-emerald-300 mt-1 tabular-nums inline-flex items-center gap-1.5">
+            <SparrowxCoinIcon className="size-5" size={20} lowPriority />
+            <span>{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
+          </p>
+          <p className="text-[11px] text-zinc-400 mt-0.5">1 Coin = ₹1 INR</p>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                active ? "bg-[#5B87FF] text-white font-semibold" : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+              }`}
+            >
+              <Icon className="size-3.5" aria-hidden="true" />
+              <span>{t.label}</span>
+              {t.badge ? (
+                <span className="rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] font-mono">{t.badge}</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+
+      {loading && !data ? (
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-10 text-center text-sm text-zinc-400 inline-flex w-full items-center justify-center gap-2">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <span>Loading your billing account…</span>
+        </div>
+      ) : error && !data ? (
+        <div role="alert" className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-6 text-center space-y-3">
+          <p className="text-sm text-amber-200">{error}</p>
+          <a
+            href="/login"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white text-black px-4 py-2 text-xs font-semibold"
+          >
+            Sign in to continue
+          </a>
+        </div>
+      ) : null}
+
+      {/* OVERVIEW */}
+      {data && tab === "overview" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white">Recent Services</h3>
+              <button type="button" onClick={() => setTab("services")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
+                View all
+              </button>
+            </div>
+            {services.length === 0 ? (
+              <p className="text-xs text-zinc-400 py-4">No active services yet. Any paid plan automatically appears here.</p>
+            ) : (
+              <div className="space-y-2">
+                {services.slice(0, 4).map((svc) => (
+                  <div key={svc.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white truncate">{svc.productName}</p>
+                      <p className="text-[11px] text-zinc-400">Due {formatDate(svc.nextDueDate)} · ₹{svc.priceInr}/{svc.billingCycle}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
+                      {svc.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white">Recent Invoices</h3>
+              <button type="button" onClick={() => setTab("invoices")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
+                View all
+              </button>
+            </div>
+            {invoices.length === 0 ? (
+              <p className="text-xs text-zinc-400 py-4">No invoices generated yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {invoices.slice(0, 4).map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono font-semibold text-white">{inv.invoiceNumber}</p>
+                      <p className="text-[11px] text-zinc-400 truncate">₹{inv.totalInr.toLocaleString("en-IN")} · Due {formatDate(inv.dueDate)}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(inv.status)}`}>
+                      {inv.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SERVICES */}
+      {data && tab === "services" && (
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+          {services.length === 0 ? (
+            <div className="p-8 text-center text-xs text-zinc-400">No services found for this view.</div>
+          ) : (
+            <div tabIndex={0} role="region" aria-label="Active services table" className="spx-responsive-table-wrap">
+              <table className="text-left text-xs">
+                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3">Service</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Cycle</th>
+                    <th className="px-4 py-3">Next Due</th>
+                    <th className="px-4 py-3">Auto-Renew</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {services.map((svc) => (
+                    <tr key={svc.id} className="hover:bg-white/[0.02]">
+                      <td data-label="Service" className="px-4 py-3">
+                        <div className="font-semibold text-white">{svc.productName}</div>
+                        <div className="text-[11px] font-mono text-zinc-500">{svc.id} · {svc.serviceKey.toUpperCase()}</div>
+                      </td>
+                      <td data-label="Status" className="px-4 py-3">
+                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
+                          {svc.status}
+                        </span>
+                      </td>
+                      <td data-label="Cycle" className="px-4 py-3 text-zinc-300">
+                        ₹{svc.priceInr.toLocaleString("en-IN")} / {svc.billingCycle}
+                      </td>
+                      <td data-label="Next Due" className="px-4 py-3 text-zinc-300">{formatDate(svc.nextDueDate)}</td>
+                      <td data-label="Auto-Renew" className="px-4 py-3">
+                        <button
+                          type="button"
+                          disabled={busyId === svc.id || svc.status === "cancelled" || svc.status === "terminated"}
+                          onClick={() => void handleToggleAutoRenew(svc)}
+                          className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                            svc.autoRenew
+                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                              : "border-white/15 bg-white/[0.04] text-zinc-400"
+                          }`}
+                        >
+                          {svc.autoRenew ? "ON" : "OFF"}
+                        </button>
+                      </td>
+                      <td data-label="Actions" className="px-4 py-3 text-right space-x-2">
+                        {(svc.status === "active" || svc.status === "suspended") && (
+                          <button
+                            type="button"
+                            disabled={busyId === svc.id}
+                            onClick={() => void handleRenewNow(svc)}
+                            className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          >
+                            Renew
+                          </button>
+                        )}
+                        {svc.status !== "cancelled" && svc.status !== "terminated" && (
+                          <button
+                            type="button"
+                            disabled={busyId === svc.id}
+                            onClick={() => {
+                              setCancelTarget(svc);
+                              setCancelReason("");
+                              safeShowModal(cancelDialogRef);
+                            }}
+                            className="rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-300 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* INVOICES */}
+      {data && tab === "invoices" && (
+        <div className="rounded-xl border border-white/10 bg-[#0A0D16] overflow-hidden">
+          {invoices.length === 0 ? (
+            <div className="p-8 text-center text-xs text-zinc-400">No invoices yet.</div>
+          ) : (
+            <div tabIndex={0} role="region" aria-label="Invoices table" className="spx-responsive-table-wrap">
+              <table className="text-left text-xs">
+                <thead className="bg-[#060810] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3">Invoice #</th>
+                    <th className="px-4 py-3">Description</th>
+                    <th className="px-4 py-3">Total</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Due</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {invoices.map((inv) => {
+                    const isPayable = inv.status === "unpaid" || inv.status === "overdue";
+                    return (
+                      <tr key={inv.id} className="hover:bg-white/[0.02]">
+                        <td data-label="Invoice #" className="px-4 py-3 font-mono font-semibold text-white">
+                          {inv.invoiceNumber}
+                        </td>
+                        <td data-label="Description" className="px-4 py-3 text-zinc-300">
+                          <div>{inv.items[0]?.description || "SparrowX Service"}</div>
+                          {inv.couponCode && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 font-mono">
+                              <Tag className="size-3" aria-hidden="true" /> {inv.couponCode} (-₹{inv.discountInr})
+                            </span>
+                          )}
+                        </td>
+                        <td data-label="Total" className="px-4 py-3 font-semibold text-white tabular-nums">
+                          ₹{inv.totalInr.toLocaleString("en-IN")}
+                        </td>
+                        <td data-label="Status" className="px-4 py-3">
+                          <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(inv.status)}`}>
+                            {inv.status}
+                          </span>
+                        </td>
+                        <td data-label="Due" className="px-4 py-3 text-zinc-400">{formatDate(inv.dueDate)}</td>
+                        <td data-label="Actions" className="px-4 py-3 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {isPayable && (
+                              <>
+                                <input
+                                  type="text"
+                                  aria-label={`Coupon for ${inv.invoiceNumber}`}
+                                  placeholder="Coupon"
+                                  value={couponInputs[inv.id] || ""}
+                                  onChange={(e) =>
+                                    setCouponInputs((prev) => ({ ...prev, [inv.id]: e.target.value }))
+                                  }
+                                  className="w-20 rounded-md border border-white/15 bg-[#05070C] px-2 py-1 text-[11px] text-white"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busyId === inv.id}
+                                  onClick={() => void handleApplyCoupon(inv)}
+                                  className="rounded-md border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                                >
+                                  Apply
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === inv.id}
+                                  onClick={() => void handlePayWithCoins(inv)}
+                                  className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-2.5 py-1 text-[11px] font-semibold text-black cursor-pointer"
+                                >
+                                  Pay Coins
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPayModal({
+                                      open: true,
+                                      service: "wallet",
+                                      planId: `invoice-${inv.invoiceNumber}`,
+                                      planName: `Invoice ${inv.invoiceNumber}`,
+                                      amountInr: Math.max(1, inv.totalInr),
+                                      invoiceId: inv.id,
+                                    })
+                                  }
+                                  className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                                >
+                                  UPI / USDT
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadInvoice(inv)}
+                              aria-label={`Download ${inv.invoiceNumber}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                            >
+                              <Download className="size-3" aria-hidden="true" />
+                              <span>PDF/HTML</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TICKETS */}
+      {data && tab === "tickets" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0D16] p-3 space-y-2 max-h-[520px] overflow-y-auto">
+            {tickets.length === 0 ? (
+              <div className="p-6 text-center space-y-2">
+                <MessageSquare className="size-6 text-zinc-500 mx-auto" aria-hidden="true" />
+                <p className="text-xs text-zinc-400">No support tickets yet.</p>
+                <button
+                  type="button"
+                  onClick={() => safeShowModal(newTicketDialogRef)}
+                  className="rounded-lg bg-[#5B87FF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Open your first ticket
+                </button>
+              </div>
+            ) : (
+              tickets.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedTicketId(t.id)}
+                  className={`w-full text-left rounded-lg border p-3 transition-colors cursor-pointer ${
+                    activeTicket?.id === t.id
+                      ? "border-[#5B87FF]/55 bg-[#5B87FF]/10"
+                      : "border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] text-zinc-400">#{t.ticketNumber} · {t.department.toUpperCase()}</span>
+                    <span className={`rounded-full border px-2 py-0.2 text-[10px] font-semibold uppercase ${statusPillClass(t.status)}`}>
+                      {t.status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-white mt-1 truncate">{t.subject}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{t.messages.length} message(s) · {formatDate(t.updatedAt)}</p>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0D16] p-4 flex flex-col min-h-[360px]">
+            {!activeTicket ? (
+              <div className="flex-1 flex items-center justify-center text-xs text-zinc-500">
+                Select a ticket to view the conversation.
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">#{activeTicket.ticketNumber} — {activeTicket.subject}</h3>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 capitalize">
+                      {activeTicket.department} · Priority: {activeTicket.priority}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === activeTicket.id}
+                    onClick={() => void handleTicketToggle(activeTicket)}
+                    className="rounded-md border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-zinc-200 cursor-pointer"
+                  >
+                    {activeTicket.status === "closed" ? "Reopen" : "Close Ticket"}
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-2.5 py-3 overflow-y-auto max-h-[320px]">
+                  {activeTicket.messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-lg border p-3 text-xs ${
+                        m.senderRole === "admin"
+                          ? "border-[#5B87FF]/35 bg-[#5B87FF]/10 ml-4"
+                          : "border-white/10 bg-white/[0.03] mr-4"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                        <span className={m.senderRole === "admin" ? "text-[#93B4FF] font-semibold" : "text-zinc-300"}>
+                          {m.senderName} ({m.senderRole === "admin" ? "Staff" : "You"})
+                        </span>
+                        <span>{formatDate(m.createdAt)}</span>
+                      </div>
+                      <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={handleTicketReply} className="pt-3 border-t border-white/10 flex gap-2">
+                  <input
+                    type="text"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Write a reply…"
+                    className="flex-1 rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5B87FF]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyId === activeTicket.id || !replyText.trim()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <Send className="size-3.5" aria-hidden="true" />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CREDITS & WALLET */}
+      {data && tab === "credits" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <SparrowxCoinIcon className="size-6" size={24} lowPriority />
+              <div>
+                <h3 className="text-sm font-semibold text-white">Prepaid Credits Balance</h3>
+                <p className="text-[11px] text-zinc-400">Used automatically for renewals &amp; instant checkout.</p>
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-white tabular-nums">
+              {(data.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}{" "}
+              <span className="text-sm font-medium text-zinc-400">Coins (= ₹{(data.kpis.coinsBalance ?? 0).toLocaleString("en-IN")})</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[250, 500, 1000, 2500].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setTopupAmount(amt)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-mono cursor-pointer ${
+                    topupAmount === amt
+                      ? "border-[#5B87FF] bg-[#5B87FF]/15 text-white"
+                      : "border-white/12 bg-white/[0.03] text-zinc-300"
+                  }`}
+                >
+                  ₹{amt}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setPayModal({
+                  open: true,
+                  service: "wallet",
+                  planId: `wallet-topup-${topupAmount}`,
+                  planName: `SparrowX Credits Top-Up (${topupAmount} Coins)`,
+                  amountInr: topupAmount,
+                })
+              }
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] py-2.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              <CreditCard className="size-4" aria-hidden="true" />
+              <span>Add ₹{topupAmount.toLocaleString("en-IN")} via UPI QR or Binance USDT</span>
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-[#0A0D16] p-5 space-y-3">
+            <h3 className="text-sm font-semibold text-white">Enabled Payment Gateways</h3>
+            <div className="space-y-2">
+              {(data.gateways ?? []).map((gw) => (
+                <div key={gw.id} className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-white">{gw.name}</p>
+                    <p className="text-[11px] text-zinc-400">{gw.feeLabel}</p>
+                  </div>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${gw.enabled && gw.configured ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" : "border-white/15 bg-white/[0.04] text-zinc-400"}`}>
+                    {gw.enabled ? (gw.configured ? "Active" : "Pending Config") : "Disabled"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Native <dialog> — New Support Ticket */}
+      <dialog ref={newTicketDialogRef} className="spx-native-dialog" aria-labelledby="spx-new-ticket-title">
+        <form onSubmit={handleCreateTicket} className="rounded-2xl border border-white/15 bg-[#090C14] p-6 space-y-4 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <h1 id="spx-new-ticket-title" className="text-base font-semibold text-white">Open Support Ticket</h1>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => safeCloseModal(newTicketDialogRef)}
+              className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <label className="block space-y-1 text-xs">
+            <span className="text-zinc-300">Subject</span>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={ticketSubject}
+              onChange={(e) => setTicketSubject(e.target.value)}
+              placeholder="e.g. Need help renewing VPS or checking invoice"
+              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-sm text-white"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <label className="block space-y-1">
+              <span className="text-zinc-300">Department</span>
+              <select
+                value={ticketDept}
+                onChange={(e) => setTicketDept(e.target.value as PaymenterTicketDepartment)}
+                className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+              >
+                <option value="technical">Technical Support</option>
+                <option value="billing">Billing &amp; Invoices</option>
+                <option value="sales">Sales &amp; Custom Plans</option>
+                <option value="abuse">Abuse &amp; Security</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-zinc-300">Priority</span>
+              <select
+                value={ticketPriority}
+                onChange={(e) => setTicketPriority(e.target.value as PaymenterTicketPriority)}
+                className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </label>
+          </div>
+          <label className="block space-y-1 text-xs">
+            <span className="text-zinc-300">Message</span>
+            <textarea
+              required
+              rows={4}
+              value={ticketMessage}
+              onChange={(e) => setTicketMessage(e.target.value)}
+              placeholder="Share order ID, server hostname, or issue details..."
+              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white resize-none"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => safeCloseModal(newTicketDialogRef)}
+              className="rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-300 hover:bg-white/5 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busyId === "new-ticket"}
+              className="rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              {busyId === "new-ticket" ? "Submitting…" : "Submit Ticket"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {/* Native <dialog> — Cancel Service Confirmation */}
+      <dialog ref={cancelDialogRef} className="spx-native-dialog" aria-labelledby="spx-cancel-svc-title">
+        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0D0A0E] p-6 space-y-4 shadow-2xl max-w-md mx-auto">
+          <h1 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
+            Cancel {cancelTarget?.productName}?
+          </h1>
+          <p className="text-xs text-zinc-400">
+            Auto-renew will be disabled and the service will be marked cancelled. You can contact support anytime to restore it.
+          </p>
+          <label className="block space-y-1 text-xs">
+            <span className="text-zinc-300">Reason (optional)</span>
+            <input
+              type="text"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="No longer needed, switching plan..."
+              className="w-full rounded-lg border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => safeCloseModal(cancelDialogRef)}
+              className="rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-200 hover:bg-white/10 cursor-pointer"
+            >
+              Keep Service
+            </button>
+            <button
+              type="submit"
+              disabled={Boolean(busyId)}
+              className="rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              Confirm Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {payModal?.open && (
+        <UpiAutoPayModal
+          open={payModal.open}
+          onClose={() => setPayModal(null)}
+          service={payModal.service}
+          planId={payModal.planId}
+          planName={payModal.planName}
+          amountInr={payModal.amountInr}
+          customerEmail={customerEmail || data?.email || ""}
+          metadata={payModal.invoiceId ? { invoiceId: payModal.invoiceId } : undefined}
+          onPaymentConfirmed={() => {
+            setPayModal(null);
+            showToast("ok", "Payment verified — updating your account.");
+            void loadDashboard();
+          }}
+        />
+      )}
+    </div>
+  );
+}

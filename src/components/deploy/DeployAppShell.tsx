@@ -32,6 +32,11 @@ import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import type { DeploySessionUser } from "@/components/deploy/deploy-ui";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import {
+  PaymenterSidebarBillingLinks,
+  ServiceBillingDrawer,
+  type BillingDrawerMode,
+} from "@/components/billing/ServiceBillingDrawer";
 
 export interface CommandPaletteProject {
   id: string;
@@ -67,6 +72,7 @@ export function DeployAppShell({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -272,36 +278,19 @@ export function DeployAppShell({
             </nav>
           </div>
 
-          {/* Ecosystem Footer */}
-          <div className="pt-4 border-t border-white/[0.07] space-y-2">
-            <div className="px-2 text-[10px] spx-mono uppercase tracking-wider text-zinc-500">
-              SparrowX Ecosystem
-            </div>
-            <div className="space-y-1 text-xs">
-              {[
-                { label: "db.sparrowx.net", href: "https://db.sparrowx.net", icon: Database },
-                { label: "sec.sparrowx.net", href: "https://sec.sparrowx.net", icon: Shield },
-                { label: "ai.sparrowx.net", href: "https://ai.sparrowx.net", icon: Sparkles },
-              ].map((eco) => {
-                const Icon = eco.icon;
-                return (
-                  <a
-                    key={eco.label}
-                    href={eco.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200 transition-colors"
-                  >
-                    <span className="flex items-center gap-2 spx-mono text-[11px]">
-                      <Icon className="size-3.5 text-zinc-500" />
-                      <span>{eco.label}</span>
-                    </span>
-                    <ArrowUpRight className="size-3 text-zinc-600" />
-                  </a>
-                );
-              })}
-            </div>
+          {/* Paymenter Account, Billing & Support Links */}
+          <div className="pt-4 border-t border-white/[0.07]">
+            <PaymenterSidebarBillingLinks
+              isAdmin={user.role === "admin"}
+              onOpen={(target) => setBillingDrawer({ open: true, ...target })}
+            />
           </div>
+          <ServiceBillingDrawer
+            state={billingDrawer}
+            onClose={() => setBillingDrawer({ open: false })}
+            serviceFilter="deploy"
+            customerEmail={user.email}
+          />
         </aside>
 
         {/* Mobile Drawer */}

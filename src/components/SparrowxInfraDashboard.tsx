@@ -37,6 +37,11 @@ import { buildMasterHref } from "@/lib/routing";
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import {
+  PaymenterSidebarBillingLinks,
+  ServiceBillingDrawer,
+  type BillingDrawerMode,
+} from "@/components/billing/ServiceBillingDrawer";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
@@ -164,6 +169,7 @@ export function SparrowxInfraDashboard() {
   // Billing & UPI state
   const [recentOrders, setRecentOrders] = useState<UpiCheckoutOrder[]>([]);
   const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
   const [topupAmount, setTopupAmount] = useState(849);
   const [ssoUser, setSsoUser] = useState<HydratedMasterSsoUser | null>(null);
   const [viewerRole, setViewerRole] = useState<"admin" | "client">("client");
@@ -823,6 +829,20 @@ export function SparrowxInfraDashboard() {
               );
             })}
           </nav>
+
+          {/* Paymenter Account, Billing & Support Links */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-2">
+            <PaymenterSidebarBillingLinks
+              isAdmin={isAdmin}
+              onOpen={(target) => setBillingDrawer({ open: true, ...target })}
+            />
+          </div>
+          <ServiceBillingDrawer
+            state={billingDrawer}
+            onClose={() => setBillingDrawer({ open: false })}
+            serviceFilter="infra"
+            customerEmail={ssoUser?.email}
+          />
         </aside>
 
         {/* Right Workspace Content */}

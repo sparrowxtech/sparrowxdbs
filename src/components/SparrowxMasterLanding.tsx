@@ -151,17 +151,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     isNetsec: true,
   },
   {
-    id: "dpdp",
-    name: "SparrowX DPDP",
-    shortName: "DPDP 2023",
-    domain: "dpdp.sparrowx.net",
-    prodUrl: "https://dpdp.sparrowx.net",
-    desc: "India DPDP Act 2023 consent vault, DSAR automation, and audit trails.",
-    badge: "COMPLIANCE",
-    category: "security",
-    logo: "/logos/sparrowx-shield.png",
-  },
-  {
     id: "password",
     name: "SparrowX Keys",
     shortName: "Keys",
@@ -171,17 +160,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     badge: "FREE · OFFLINE",
     category: "security",
     logo: "/logos/sparrowx-keys.png",
-  },
-  {
-    id: "ai",
-    name: "SparrowX AI Gateway",
-    shortName: "AI Gateway",
-    domain: "ai.sparrowx.net",
-    prodUrl: "https://ai.sparrowx.net",
-    desc: "Unified LLM gateway with inline prompt-injection guardrails and usage meters.",
-    badge: "AI GATEWAY",
-    category: "ai-utilities",
-    logo: "/logos/sparrowx-main.png",
   },
   {
     id: "api",
@@ -212,7 +190,7 @@ const CHAPTERS: Array<{ id: string; label: string; tone: DotAccentTone; dotClass
   { id: "chapter-security", label: "Security", tone: "emerald", dotClass: "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.85)]" },
   { id: "chapter-deploy", label: "Deploy & APIs", tone: "blue", dotClass: "bg-[#5B87FF] shadow-[0_0_10px_rgba(91,135,255,0.9)]" },
   { id: "chapter-workloads", label: "Every workload", tone: "amber", dotClass: "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.85)]" },
-  { id: "story", label: "Sovereign cloud", tone: "rose", dotClass: "bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.85)]" },
+  { id: "story", label: "About", tone: "rose", dotClass: "bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.85)]" },
 ];
 
 const CODE_SNIPPETS = [
@@ -750,8 +728,6 @@ export function SparrowxMasterLanding({
     game: "/game",
     infra: "/infra",
     deploy: "/deploy",
-    ai: "/ai",
-    dpdp: "/dpdp",
   };
 
   const resolveServiceHref = (targetId: string, url: string) => {
@@ -945,9 +921,7 @@ export function SparrowxMasterLanding({
                   >
                     <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-white/[0.07]">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-                        {IAAS_ONLY_REVIEW_MODE
-                          ? `${visiblePlatforms.length} IaaS & Cloud Modules · Single SSO`
-                          : "12 Sovereign Subdomains · Single SSO"}
+                        Platforms
                       </span>
                       <a
                         href="#products"
@@ -1917,7 +1891,7 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Whether you're provisioning isolated KVM virtual machines, deploying containerized workloads, scaling a pgvector PostgreSQL cluster, or securing edge traffic—everything runs on sovereign Infrastructure as a Service (IaaS) under one SSO and billing wallet."
+                      ? "Whether you're provisioning isolated KVM virtual machines, deploying containerized workloads, scaling a pgvector PostgreSQL cluster, or securing edge traffic—everything runs on Infrastructure as a Service (IaaS) under one SSO and billing wallet."
                       : "Whether you're deploying a full-stack web app, scaling a pgvector AI agent, hosting a 128-slot Mumbai FiveM or Minecraft community, or dropping an encrypted file without creating an account—everything speaks the same SSO and coin wallet."}
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
@@ -1955,8 +1929,8 @@ export function SparrowxMasterLanding({
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Today SparrowX runs sovereign Infrastructure as a Service (IaaS) — dedicated compute, isolated storage, managed PostgreSQL, and edge network security on transparent INR & USD flat rates, DPDP 2023 ready out of the box."
-                      : "Today SparrowX runs 12 sovereign developer services on transparent INR & USD flat rates, DPDP 2023 ready out of the box, with engineers you can actually talk to."}
+                      ? "Today SparrowX runs Infrastructure as a Service (IaaS) — dedicated compute, isolated storage, managed PostgreSQL, and edge network security on flat INR & USD pricing."
+                      : "Today SparrowX runs developer infrastructure and security services on flat INR & USD pricing."}
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -2027,8 +2001,8 @@ export function SparrowxMasterLanding({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span>Zero egress surcharges · Full GST invoicing</span>
-                        <span className="text-emerald-400">All 12 zones healthy</span>
+                        <span>Predictable INR &amp; USD pricing</span>
+                        <span className="text-emerald-400">APAC &amp; EU network</span>
                       </div>
                     </div>
 
@@ -2130,21 +2104,21 @@ export function SparrowxMasterLanding({
                 <div className="relative z-10 p-6 sm:p-8 space-y-2">
                   <div className="text-[11px] font-mono text-zinc-400">sparrowx.net/docs</div>
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
-                    Documentation
+                    Support &amp; Policies
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed max-w-[28ch] pt-1">
-                    Guides, architecture playbooks, API schemas, and troubleshooting references for
-                    every SparrowX service.
+                    Documentation is being rewritten. Use the links below to reach support or read
+                    our policies.
                   </p>
                 </div>
 
                 <ul className="relative z-10 list-none m-0 p-0 border-t border-white/[0.08] divide-y divide-white/[0.08] bg-[#06080E]/80 backdrop-blur-sm">
                   {[
-                    { label: "Quickstart & Platform Docs", href: "/docs" },
-                    { label: "Cloud DB & pgvector Guide", href: "/docs/db" },
-                    { label: "Shield WAF & NetSec Setup", href: "/docs/shield" },
-                    { label: "Cloud Infra & Bare Metal", href: "/docs/infra" },
-                    { label: "Error Reference & Codes", href: "/docs/errors" },
+                    { label: "Support & Docs", href: "/docs" },
+                    { label: "Data Security", href: "/security" },
+                    { label: "Terms of Service", href: "/terms" },
+                    { label: "Refund Policy", href: "/refund" },
+                    { label: "Contact Form", href: "#contact" },
                   ].map((docLink) => (
                     <li key={docLink.href}>
                       <a
@@ -2172,16 +2146,14 @@ export function SparrowxMasterLanding({
 
                 <div className="relative z-10 space-y-1.5">
                   <div className="text-[11px] font-mono text-zinc-400">
-                    {IAAS_ONLY_REVIEW_MODE
-                      ? `*.sparrowx.net · ${visiblePlatforms.length} IaaS & cloud modules`
-                      : "*.sparrowx.net · 12 dedicated subdomains"}
+                    {`*.sparrowx.net · ${visiblePlatforms.length} ${IAAS_ONLY_REVIEW_MODE ? "IaaS & cloud modules" : "platforms"}`}
                   </div>
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                     Platforms
                   </h3>
                   <p className="text-xs sm:text-[13px] text-zinc-400 max-w-xl">
                     Every SparrowX product runs on its own isolated subdomain—covering databases,
-                    compute, deployment, DDoS defense, AI agents, and zero-login utilities.
+                    compute, deployment, DDoS defense, and zero-login utilities.
                   </p>
                 </div>
 
@@ -2195,15 +2167,11 @@ export function SparrowxMasterLanding({
                     type="search"
                     value={platformSearch}
                     onChange={(e) => setPlatformSearch(e.target.value)}
-                    aria-label={
-                      IAAS_ONLY_REVIEW_MODE
-                        ? `Search ${visiblePlatforms.length} SparrowX IaaS modules`
-                        : "Search 12 SparrowX platforms"
-                    }
+                    aria-label={`Search ${visiblePlatforms.length} SparrowX platforms`}
                     placeholder={
                       IAAS_ONLY_REVIEW_MODE
-                        ? "Search IaaS modules — compute, postgres, waf, deploy, ai..."
-                        : "Search 12 platforms — postgres, waf, deploy, game, ai..."
+                        ? "Search IaaS modules — compute, postgres, waf, deploy..."
+                        : "Search platforms — postgres, waf, deploy, game..."
                     }
                     className="w-full rounded-lg border border-white/[0.12] bg-[#07090E]/90 pl-10 pr-4 py-2.5 text-xs sm:text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-emerald-400/60 focus-visible:ring-2 focus-visible:ring-emerald-400/20 transition-colors"
                   />
@@ -2215,9 +2183,7 @@ export function SparrowxMasterLanding({
                     [
                       {
                         key: "all",
-                        label: IAAS_ONLY_REVIEW_MODE
-                          ? `${visiblePlatforms.length} all modules`
-                          : "12 all services",
+                        label: `${visiblePlatforms.length} all ${IAAS_ONLY_REVIEW_MODE ? "modules" : "services"}`,
                         tone: "blue" as DotAccentTone,
                       },
                       {
@@ -2225,8 +2191,8 @@ export function SparrowxMasterLanding({
                         label: IAAS_ONLY_REVIEW_MODE ? "3 infrastructure" : "4 infrastructure",
                         tone: "emerald" as DotAccentTone,
                       },
-                      { key: "security", label: "4 security", tone: "violet" as DotAccentTone },
-                      { key: "ai-utilities", label: "4 ai & utilities", tone: "amber" as DotAccentTone },
+                      { key: "security", label: "3 security", tone: "violet" as DotAccentTone },
+                      { key: "ai-utilities", label: "2 utilities", tone: "amber" as DotAccentTone },
                     ] as const
                   ).map((cat) => {
                     const active = platformCategory === cat.key;
@@ -2322,8 +2288,8 @@ export function SparrowxMasterLanding({
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Fund one sovereign balance via 0%-fee UPI QR or Binance USDT and spend seamlessly across Cloud Compute IaaS, PostgreSQL, Deploy, Shield WAF, and AI Infrastructure—credits never expire."
-                      : "Fund one sovereign balance via 0%-fee UPI QR or Binance USDT and spend seamlessly across Infra, Game Hosting, PostgreSQL, Shield, and AI Agents—credits never expire."}
+                      ? "Fund one balance via UPI QR or Binance USDT and spend across Cloud Compute IaaS, PostgreSQL, Deploy, and Shield WAF."
+                      : "Fund one balance via UPI QR or Binance USDT and spend across Infra, Game Hosting, PostgreSQL, and Shield."}
                   </p>
 
                   {/* Official Watermark-Free 3D Stacked Coins Visual */}
@@ -2340,17 +2306,13 @@ export function SparrowxMasterLanding({
                         className="block w-full h-36 object-cover object-center"
                       />
                     </picture>
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#050711] via-[#050711]/70 to-transparent px-3 pb-2 pt-6 flex items-center justify-between text-[10px] font-mono text-[#C7D2FE]">
-                      <span>BONUS PACKS: +100 · +300 · +1,500</span>
-                      <span className="text-emerald-300">0% UPI</span>
-                    </div>
                   </div>
                 </div>
 
                 <div className="relative z-10 pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
                     <DotGridMiniIcon tone="indigo" className="size-2.5" />
-                    <span>Instant GST invoice</span>
+                    <span>1 Coin = ₹1 INR</span>
                   </span>
                   <button
                     type="button"

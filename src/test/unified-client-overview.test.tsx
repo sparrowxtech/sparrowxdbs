@@ -66,7 +66,6 @@ describe("Unified Main Client Area cross-service integration", () => {
         db: "connected",
         deploy: "connected",
         infra: "connected",
-        ai: "connected",
       },
     };
 

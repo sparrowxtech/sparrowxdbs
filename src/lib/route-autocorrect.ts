@@ -16,9 +16,7 @@ export type SubdomainKey =
   | "drop"
   | "keys"
   | "api"
-  | "deploy"
-  | "ai"
-  | "dpdp";
+  | "deploy";
 
 export interface SubdomainProfile {
   key: SubdomainKey;
@@ -99,20 +97,6 @@ export const SUBDOMAIN_PROFILES: Record<SubdomainKey, SubdomainProfile> = {
     dashboardPath: "/deploy",
     docsPath: "/docs/infra",
   },
-  ai: {
-    key: "ai",
-    canonicalHost: "ai.sparrowx.net",
-    homePath: "/ai",
-    dashboardPath: "/ai",
-    docsPath: "/docs",
-  },
-  dpdp: {
-    key: "dpdp",
-    canonicalHost: "dpdp.sparrowx.net",
-    homePath: "/dpdp",
-    dashboardPath: "/dpdp",
-    docsPath: "/docs/shield",
-  },
 };
 
 export const VALID_STATIC_PATHS = new Set<string>([
@@ -148,8 +132,6 @@ export const VALID_STATIC_PATHS = new Set<string>([
   "/domains",
   "/usage",
   "/login",
-  "/ai",
-  "/dpdp",
   "/f",
 ]);
 
@@ -217,10 +199,6 @@ const DOC_SLUG_ALIASES: Record<string, string> = {
   codes: "errors",
   deploy: "infra",
   paas: "infra",
-  ai: "api",
-  llm: "api",
-  dpdp: "shield",
-  compliance: "shield",
 };
 
 const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
@@ -272,8 +250,6 @@ const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
   rest: "api",
   gateway: "api",
   deploy: "deploy",
-  ai: "ai",
-  dpdp: "dpdp",
   www: "master",
 };
 
@@ -353,8 +329,6 @@ const PATH_ALIASES: Record<string, string> = {
   "/story": "/story",
   "/about": "/story",
   "/deploy": "/deploy",
-  "/ai": "/ai",
-  "/dpdp": "/dpdp",
 };
 
 /** Standard Levenshtein edit distance for short route/subdomain tokens. */
@@ -424,8 +398,6 @@ export function detectSubdomainContext(rawHost?: string | null): SubdomainProfil
     prefix === "admin" ||
     prefix === "console" ||
     prefix === "ingest.sec" ||
-    prefix === "ingest.dpdp" ||
-    prefix.endsWith(".ai") ||
     prefix.endsWith(".deploy")
   ) {
     return SUBDOMAIN_PROFILES.master;
@@ -468,8 +440,6 @@ export function resolveCanonicalSubdomainRedirect(
     prefix === "admin" ||
     prefix === "console" ||
     prefix === "ingest.sec" ||
-    prefix === "ingest.dpdp" ||
-    prefix.endsWith(".ai") ||
     prefix.endsWith(".deploy")
   ) {
     return null;
@@ -625,7 +595,7 @@ export function resolveAutoCorrectedPath(
     const second = parts[1]!;
     const closestRoot = findClosestKey(
       first,
-      ["infra", "game", "db", "shield", "drop", "keys", "gateway", "docs", "deploy", "ai", "dpdp"],
+      ["infra", "game", "db", "shield", "drop", "keys", "gateway", "docs", "deploy"],
       2,
     );
     if (closestRoot === "docs") {

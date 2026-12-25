@@ -1,0 +1,1885 @@
+/**
+ * Native SparrowX Paymenter-Modeled Backend Engine (TypeScript + PostgreSQL).
+ *
+ * Implements Paymenter's core client & admin backend workflows natively without
+ * requiring PHP/Laravel/MariaDB containers:
+ *   - Member governance (profiles, status active/suspended/banned, notes, login tracking)
+ *   - Services lifecycle (pending, active, suspended, cancelled, terminated, auto-renew)
+ *   - Invoices & Invoice Items (unpaid, paid, overdue, cancelled, refunded, coupon discounts)
+ *   - Support Tickets & threaded messages (open, awaiting_reply, answered, closed)
+ *   - Payment Gateways registry (Coins, UPI QR, Binance TRC20/BEP20, Razorpay)
+ *   - Recurring renewal & overdue suspension automation cycle
+ *
+ * Uses direct PostgreSQL when configured and reachable (outside unit tests) with
+ * self-healing CREATE TABLE IF NOT EXISTS, and seamlessly falls back to atomic
+ * JSON persistence at `${SPARROWX_DATA_DIR || './data'}/sparrowx-paymenter-store.json`.
+ */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import pg from "pg";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
+import { integrations } from "./config.server";
+import type { SparrowxPayOrder } from "./sparrowx-pay.server";
+
+const { Pool } = pg;
+
+export type PaymenterServiceStatus = "pending" | "active" | "suspended" | "cancelled" | "terminated";
+export type PaymenterBillingCycle = "monthly" | "quarterly" | "semiannual" | "annual" | "one_time";
+export type PaymenterInvoiceStatus = "unpaid" | "paid" | "overdue" | "cancelled" | "refunded";
+export type PaymenterTicketDepartment = "billing" | "technical" | "sales" | "abuse";
+export type PaymenterTicketPriority = "low" | "medium" | "high" | "urgent";
+export type PaymenterTicketStatus = "open" | "awaiting_reply" | "answered" | "closed";
+export type PaymenterMemberStatus = "active" | "suspended" | "banned";
+export type PaymenterGatewayId =
+  | "sparrowx_coins"
+  | "upi"
+  | "binance_usdt_trc20"
+  | "binance_usdt_bep20"
+  | "razorpay";
+
+export interface PaymenterMemberProfile {
+  email: string;
+  userUid: string;
+  fullName: string;
+  status: PaymenterMemberStatus;
+  suspendedReason?: string | undefined;
+  adminNotes?: string | undefined;
+  lastLoginAt?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymenterAdminMemberSummary {
+  uid: string;
+  email: string;
+  fullName: string;
+  role: "admin" | "client";
+  status: PaymenterMemberStatus;
+  suspendedReason?: string | undefined;
+  adminNotes?: string | undefined;
+  coins: number;
+  activeServicesCount: number;
+  totalServicesCount: number;
+  unpaidInvoicesCount: number;
+  openTicketsCount: number;
+  totalSpentInr: number;
+  lastLoginAt?: string | undefined;
+  createdAt: string;
+  source: "postgres" | "ledger";
+}
+
+export interface PaymenterService {
+  id: string;
+  userEmail: string;
+  userUid: string;
+  orderId?: string | undefined;
+  serviceKey: string;
+  productName: string;
+  planId: string;
+  billingCycle: PaymenterBillingCycle;
+  priceInr: number;
+  currency: "INR";
+  status: PaymenterServiceStatus;
+  nextDueDate?: string | undefined;
+  expiresAt?: string | undefined;
+  autoRenew: boolean;
+  cancellationReason?: string | undefined;
+  provisionRef?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymenterInvoiceItem {
+  id: string;
+  invoiceId: string;
+  description: string;
+  quantity: number;
+  unitPriceInr: number;
+  totalInr: number;
+  serviceId?: string | undefined;
+}
+
+export interface PaymenterInvoice {
+  id: string;
+  invoiceNumber: string;
+  userEmail: string;
+  userUid: string;
+  serviceId?: string | undefined;
+  orderId?: string | undefined;
+  status: PaymenterInvoiceStatus;
+  currency: "INR";
+  subtotalInr: number;
+  discountInr: number;
+  taxInr: number;
+  totalInr: number;
+  couponCode?: string | undefined;
+  dueDate: string;
+  paidAt?: string | undefined;
+  paymentGateway?: string | undefined;
+  paymentRef?: string | undefined;
+  items: PaymenterInvoiceItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymenterTicketMessage {
+  id: string;
+  ticketId: string;
+  senderEmail: string;
+  senderName: string;
+  senderRole: "client" | "admin";
+  body: string;
+  createdAt: string;
+}
+
+export interface PaymenterTicket {
+  id: string;
+  ticketNumber: number;
+  userEmail: string;
+  userUid: string;
+  userName: string;
+  subject: string;
+  department: PaymenterTicketDepartment;
+  priority: PaymenterTicketPriority;
+  status: PaymenterTicketStatus;
+  serviceId?: string | undefined;
+  assignedAdmin?: string | undefined;
+  messages: PaymenterTicketMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymenterGatewayConfig {
+  id: PaymenterGatewayId;
+  name: string;
+  description: string;
+  currency: "COINS" | "INR" | "USDT";
+  feeLabel: string;
+  enabled: boolean;
+  configured: boolean;
+  configHint: string;
+  displayOrder: number;
+}
+
+export interface BillingAutomationReport {
+  ranAt: string;
+  renewalInvoicesCreated: number;
+  autoPaidInvoices: number;
+  overdueInvoicesMarked: number;
+  servicesSuspended: number;
+  details: string[];
+}
+
+export interface ClientBillingDashboardData {
+  email: string;
+  userUid: string;
+  memberStatus: PaymenterMemberStatus;
+  suspendedReason?: string | undefined;
+  kpis: {
+    activeServices: number;
+    suspendedServices: number;
+    unpaidInvoicesCount: number;
+    unpaidInvoicesTotalInr: number;
+    openTicketsCount: number;
+    coinsBalance: number;
+  };
+  services: PaymenterService[];
+  invoices: PaymenterInvoice[];
+  tickets: PaymenterTicket[];
+  gateways: PaymenterGatewayConfig[];
+}
+
+interface DiskPaymenterStore {
+  members: Record<string, PaymenterMemberProfile>;
+  services: PaymenterService[];
+  invoices: PaymenterInvoice[];
+  tickets: PaymenterTicket[];
+  gateways: Record<string, { enabled: boolean; displayOrder: number; updatedBy?: string; updatedAt: string }>;
+  nextInvoiceSeq: number;
+  nextTicketSeq: number;
+}
+
+const DEFAULT_GATEWAY_META: Array<{
+  id: PaymenterGatewayId;
+  name: string;
+  description: string;
+  currency: "COINS" | "INR" | "USDT";
+  feeLabel: string;
+  displayOrder: number;
+}> = [
+  {
+    id: "sparrowx_coins",
+    name: "SparrowX Coins Wallet",
+    description: "Instant 1-click debit using prepaid account credits (1 Coin = ₹1 INR).",
+    currency: "COINS",
+    feeLabel: "0% Fee · Instant",
+    displayOrder: 1,
+  },
+  {
+    id: "upi",
+    name: "UPI QR (India Zero-Fee)",
+    description: "Direct BHIM / GPay / PhonePe / Paytm dynamic QR with bank UTR reconciliation.",
+    currency: "INR",
+    feeLabel: "0% Fee · Auto-Verify",
+    displayOrder: 2,
+  },
+  {
+    id: "binance_usdt_trc20",
+    name: "Binance USDT (TRC20)",
+    description: "Automated on-chain TRON USDT settlement via Binance Spot API.",
+    currency: "USDT",
+    feeLabel: "Network Fee Only",
+    displayOrder: 3,
+  },
+  {
+    id: "binance_usdt_bep20",
+    name: "Binance USDT (BEP20)",
+    description: "Low-fee BNB Smart Chain USDT settlement via Binance Spot API.",
+    currency: "USDT",
+    feeLabel: "Network Fee Only",
+    displayOrder: 4,
+  },
+  {
+    id: "razorpay",
+    name: "Razorpay Cards & NetBanking",
+    description: "Credit/Debit cards, UPI collect & NetBanking checkout with signed webhooks.",
+    currency: "INR",
+    feeLabel: "Standard PG Fee",
+    displayOrder: 5,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Helpers & Billing Cycle Math
+// ---------------------------------------------------------------------------
+
+function normalizeEmail(email: string): string {
+  return String(email || "").trim().toLowerCase();
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function cycleToDays(cycle: PaymenterBillingCycle): number {
+  switch (cycle) {
+    case "quarterly":
+      return 90;
+    case "semiannual":
+      return 180;
+    case "annual":
+      return 365;
+    case "one_time":
+      return 3650;
+    default:
+      return 30;
+  }
+}
+
+function addDaysIso(baseIso: string, days: number): string {
+  const baseMs = Number.isFinite(Date.parse(baseIso)) ? Date.parse(baseIso) : Date.now();
+  return new Date(baseMs + days * 86_400_000).toISOString();
+}
+
+function normalizeServiceKey(raw: string): string {
+  const k = String(raw || "").trim().toLowerCase();
+  if (k === "netsec") return "shield";
+  return k || "infra";
+}
+
+function generateId(prefix: string): string {
+  return `${prefix}-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
+function formatInvoiceNumber(seq: number): string {
+  const year = new Date().getUTCFullYear();
+  return `SPX-INV-${year}-${String(seq).padStart(4, "0")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Dual Persistence: PostgreSQL (prod) + Atomic JSON Store (fallback/tests)
+// ---------------------------------------------------------------------------
+
+let pgPool: pg.Pool | null = null;
+let pgSchemaReady = false;
+let pgBackoffUntil = 0;
+
+function isPgConfigured(): boolean {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return false;
+  return Boolean(
+    process.env.DATABASE_URL ||
+      process.env.POSTGRES_HOST ||
+      process.env.PGHOST ||
+      process.env.POSTGRES_PASSWORD,
+  );
+}
+
+async function getPgPool(): Promise<pg.Pool | null> {
+  if (!isPgConfigured() || Date.now() < pgBackoffUntil) return null;
+  if (!pgPool) {
+    const connectionString = process.env.DATABASE_URL;
+    pgPool = connectionString
+      ? new Pool({ connectionString, max: 6, idleTimeoutMillis: 20_000, connectionTimeoutMillis: 3_000 })
+      : new Pool({
+          host: process.env.POSTGRES_HOST || process.env.PGHOST || "127.0.0.1",
+          port: Number(process.env.POSTGRES_PORT || process.env.PGPORT || 5432),
+          user: process.env.POSTGRES_USER || process.env.PGUSER || "sparrowx",
+          password: process.env.POSTGRES_PASSWORD || process.env.PGPASSWORD || "",
+          database: process.env.POSTGRES_DB || process.env.PGDATABASE || "sparrowx_db",
+          max: 6,
+          idleTimeoutMillis: 20_000,
+          connectionTimeoutMillis: 3_000,
+        });
+  }
+  if (!pgSchemaReady) {
+    try {
+      await ensurePgTables(pgPool);
+      pgSchemaReady = true;
+    } catch {
+      pgBackoffUntil = Date.now() + 20_000;
+      return null;
+    }
+  }
+  return pgPool;
+}
+
+async function ensurePgTables(pool: pg.Pool): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.p_member_profiles (
+      email TEXT PRIMARY KEY,
+      user_uid TEXT,
+      full_name TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      suspended_reason TEXT,
+      admin_notes TEXT,
+      last_login_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.p_services (
+      id TEXT PRIMARY KEY,
+      user_email TEXT NOT NULL,
+      user_uid TEXT,
+      order_id TEXT,
+      service_key TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+      price_inr INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      status TEXT NOT NULL DEFAULT 'pending',
+      next_due_date TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ,
+      auto_renew BOOLEAN NOT NULL DEFAULT TRUE,
+      cancellation_reason TEXT,
+      provision_ref TEXT,
+      metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.p_invoices (
+      id TEXT PRIMARY KEY,
+      invoice_number TEXT UNIQUE NOT NULL,
+      user_email TEXT NOT NULL,
+      user_uid TEXT,
+      service_id TEXT,
+      order_id TEXT,
+      status TEXT NOT NULL DEFAULT 'unpaid',
+      currency TEXT NOT NULL DEFAULT 'INR',
+      subtotal_inr INTEGER NOT NULL DEFAULT 0,
+      discount_inr INTEGER NOT NULL DEFAULT 0,
+      tax_inr INTEGER NOT NULL DEFAULT 0,
+      total_inr INTEGER NOT NULL DEFAULT 0,
+      coupon_code TEXT,
+      due_date TIMESTAMPTZ NOT NULL,
+      paid_at TIMESTAMPTZ,
+      payment_gateway TEXT,
+      payment_ref TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.p_invoice_items (
+      id TEXT PRIMARY KEY,
+      invoice_id TEXT NOT NULL REFERENCES public.p_invoices(id) ON DELETE CASCADE,
+      description TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      unit_price_inr INTEGER NOT NULL DEFAULT 0,
+      total_inr INTEGER NOT NULL DEFAULT 0,
+      service_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS public.p_tickets (
+      id TEXT PRIMARY KEY,
+      ticket_number INTEGER NOT NULL,
+      user_email TEXT NOT NULL,
+      user_uid TEXT,
+      user_name TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      department TEXT NOT NULL DEFAULT 'technical',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      status TEXT NOT NULL DEFAULT 'open',
+      service_id TEXT,
+      assigned_admin TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.p_ticket_messages (
+      id TEXT PRIMARY KEY,
+      ticket_id TEXT NOT NULL REFERENCES public.p_tickets(id) ON DELETE CASCADE,
+      sender_email TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.p_gateway_settings (
+      gateway_id TEXT PRIMARY KEY,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      display_order INTEGER NOT NULL DEFAULT 0,
+      updated_by TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+function getStorePath(): string {
+  const dir = process.env.SPARROWX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
+  return path.join(dir, "sparrowx-paymenter-store.json");
+}
+
+function createEmptyStore(): DiskPaymenterStore {
+  return {
+    members: {},
+    services: [],
+    invoices: [],
+    tickets: [],
+    gateways: {},
+    nextInvoiceSeq: 1001,
+    nextTicketSeq: 101,
+  };
+}
+
+function readDiskStore(): DiskPaymenterStore {
+  const fp = getStorePath();
+  try {
+    if (!fs.existsSync(fp)) return createEmptyStore();
+    const raw = JSON.parse(fs.readFileSync(fp, "utf8")) as Partial<DiskPaymenterStore>;
+    return {
+      members: raw.members && typeof raw.members === "object" ? raw.members : {},
+      services: Array.isArray(raw.services) ? raw.services : [],
+      invoices: Array.isArray(raw.invoices) ? raw.invoices : [],
+      tickets: Array.isArray(raw.tickets) ? raw.tickets : [],
+      gateways: raw.gateways && typeof raw.gateways === "object" ? raw.gateways : {},
+      nextInvoiceSeq: typeof raw.nextInvoiceSeq === "number" ? raw.nextInvoiceSeq : 1001,
+      nextTicketSeq: typeof raw.nextTicketSeq === "number" ? raw.nextTicketSeq : 101,
+    };
+  } catch {
+    return createEmptyStore();
+  }
+}
+
+function writeDiskStore(store: DiskPaymenterStore): void {
+  const fp = getStorePath();
+  fs.mkdirSync(path.dirname(fp), { recursive: true });
+  const tmp = `${fp}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
+  fs.renameSync(tmp, fp);
+}
+
+let storeMutex: Promise<void> = Promise.resolve();
+async function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = storeMutex;
+  let release!: () => void;
+  storeMutex = new Promise<void>((res) => {
+    release = res;
+  });
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+export function resetPaymenterStoreForTests(): void {
+  const fp = getStorePath();
+  try {
+    if (fs.existsSync(fp)) fs.unlinkSync(fp);
+  } catch {
+    // ignore
+  }
+}
+
+/** Synchronizes a single disk record asynchronously to PostgreSQL (best-effort mirror when PG is online). */
+async function syncDiskToPgIfAvailable(task: (pool: pg.Pool) => Promise<void>): Promise<void> {
+  const pool = await getPgPool();
+  if (!pool) return;
+  try {
+    await task(pool);
+  } catch {
+    pgBackoffUntil = Date.now() + 20_000;
+  }
+}
+
+async function upsertMemberPg(m: PaymenterMemberProfile): Promise<void> {
+  await syncDiskToPgIfAvailable((pool) =>
+    pool
+      .query(
+        `INSERT INTO public.p_member_profiles (email, user_uid, full_name, status, suspended_reason, admin_notes, last_login_at, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         ON CONFLICT (email) DO UPDATE SET
+           user_uid = EXCLUDED.user_uid,
+           full_name = EXCLUDED.full_name,
+           status = EXCLUDED.status,
+           suspended_reason = EXCLUDED.suspended_reason,
+           admin_notes = EXCLUDED.admin_notes,
+           last_login_at = COALESCE(EXCLUDED.last_login_at, public.p_member_profiles.last_login_at),
+           updated_at = EXCLUDED.updated_at`,
+        [
+          m.email,
+          m.userUid,
+          m.fullName,
+          m.status,
+          m.suspendedReason ?? null,
+          m.adminNotes ?? null,
+          m.lastLoginAt ?? null,
+          m.createdAt,
+          m.updatedAt,
+        ],
+      )
+      .then(() => undefined),
+  );
+}
+
+async function upsertServicePg(s: PaymenterService): Promise<void> {
+  await syncDiskToPgIfAvailable((pool) =>
+    pool
+      .query(
+        `INSERT INTO public.p_services (id, user_email, user_uid, order_id, service_key, product_name, plan_id, billing_cycle, price_inr, currency, status, next_due_date, expires_at, auto_renew, cancellation_reason, provision_ref, metadata_json, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         ON CONFLICT (id) DO UPDATE SET
+           status = EXCLUDED.status,
+           next_due_date = EXCLUDED.next_due_date,
+           expires_at = EXCLUDED.expires_at,
+           auto_renew = EXCLUDED.auto_renew,
+           cancellation_reason = EXCLUDED.cancellation_reason,
+           provision_ref = EXCLUDED.provision_ref,
+           metadata_json = EXCLUDED.metadata_json,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          s.id,
+          s.userEmail,
+          s.userUid,
+          s.orderId ?? null,
+          s.serviceKey,
+          s.productName,
+          s.planId,
+          s.billingCycle,
+          s.priceInr,
+          s.currency,
+          s.status,
+          s.nextDueDate ?? null,
+          s.expiresAt ?? null,
+          s.autoRenew,
+          s.cancellationReason ?? null,
+          s.provisionRef ?? null,
+          JSON.stringify(s.metadata ?? {}),
+          s.createdAt,
+          s.updatedAt,
+        ],
+      )
+      .then(() => undefined),
+  );
+}
+
+async function upsertInvoicePg(inv: PaymenterInvoice): Promise<void> {
+  await syncDiskToPgIfAvailable(async (pool) => {
+    await pool.query(
+      `INSERT INTO public.p_invoices (id, invoice_number, user_email, user_uid, service_id, order_id, status, currency, subtotal_inr, discount_inr, tax_inr, total_inr, coupon_code, due_date, paid_at, payment_gateway, payment_ref, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+       ON CONFLICT (id) DO UPDATE SET
+         status = EXCLUDED.status,
+         discount_inr = EXCLUDED.discount_inr,
+         tax_inr = EXCLUDED.tax_inr,
+         total_inr = EXCLUDED.total_inr,
+         coupon_code = EXCLUDED.coupon_code,
+         paid_at = EXCLUDED.paid_at,
+         payment_gateway = EXCLUDED.payment_gateway,
+         payment_ref = EXCLUDED.payment_ref,
+         order_id = EXCLUDED.order_id,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        inv.id,
+        inv.invoiceNumber,
+        inv.userEmail,
+        inv.userUid,
+        inv.serviceId ?? null,
+        inv.orderId ?? null,
+        inv.status,
+        inv.currency,
+        inv.subtotalInr,
+        inv.discountInr,
+        inv.taxInr,
+        inv.totalInr,
+        inv.couponCode ?? null,
+        inv.dueDate,
+        inv.paidAt ?? null,
+        inv.paymentGateway ?? null,
+        inv.paymentRef ?? null,
+        inv.createdAt,
+        inv.updatedAt,
+      ],
+    );
+    for (const item of inv.items) {
+      await pool.query(
+        `INSERT INTO public.p_invoice_items (id, invoice_id, description, quantity, unit_price_inr, total_inr, service_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (id) DO UPDATE SET
+           description = EXCLUDED.description,
+           quantity = EXCLUDED.quantity,
+           unit_price_inr = EXCLUDED.unit_price_inr,
+           total_inr = EXCLUDED.total_inr`,
+        [item.id, inv.id, item.description, item.quantity, item.unitPriceInr, item.totalInr, item.serviceId ?? null],
+      );
+    }
+  });
+}
+
+async function upsertTicketPg(t: PaymenterTicket): Promise<void> {
+  await syncDiskToPgIfAvailable(async (pool) => {
+    await pool.query(
+      `INSERT INTO public.p_tickets (id, ticket_number, user_email, user_uid, user_name, subject, department, priority, status, service_id, assigned_admin, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (id) DO UPDATE SET
+         priority = EXCLUDED.priority,
+         status = EXCLUDED.status,
+         assigned_admin = EXCLUDED.assigned_admin,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        t.id,
+        t.ticketNumber,
+        t.userEmail,
+        t.userUid,
+        t.userName,
+        t.subject,
+        t.department,
+        t.priority,
+        t.status,
+        t.serviceId ?? null,
+        t.assignedAdmin ?? null,
+        t.createdAt,
+        t.updatedAt,
+      ],
+    );
+    for (const msg of t.messages) {
+      await pool.query(
+        `INSERT INTO public.p_ticket_messages (id, ticket_id, sender_email, sender_name, sender_role, body, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (id) DO NOTHING`,
+        [msg.id, t.id, msg.senderEmail, msg.senderName, msg.senderRole, msg.body, msg.createdAt],
+      );
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Member Governance
+// ---------------------------------------------------------------------------
+
+export async function getMemberProfile(email: string): Promise<PaymenterMemberProfile> {
+  const clean = normalizeEmail(email);
+  const store = readDiskStore();
+  const existing = store.members[clean];
+  if (existing) return existing;
+  const ts = nowIso();
+  return {
+    email: clean,
+    userUid: deriveFiveDigitUid(clean),
+    fullName: clean.split("@")[0] || "Client",
+    status: "active",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+export async function isMemberBlocked(
+  email: string,
+): Promise<{ blocked: boolean; status: PaymenterMemberStatus; reason?: string; message?: string }> {
+  const profile = await getMemberProfile(email);
+  if (profile.status === "active") return { blocked: false, status: "active" };
+  const label = profile.status === "banned" ? "permanently banned" : "temporarily suspended";
+  const reasonSuffix = profile.suspendedReason ? ` Reason: ${profile.suspendedReason}` : "";
+  return {
+    blocked: true,
+    status: profile.status,
+    ...(profile.suspendedReason ? { reason: profile.suspendedReason } : {}),
+    message: `Your SparrowX account has been ${label}.${reasonSuffix} Contact support@sparrowx.net or open a Discord ticket for assistance.`,
+  };
+}
+
+export async function recordMemberLogin(email: string, fullName?: string): Promise<PaymenterMemberProfile> {
+  const clean = normalizeEmail(email);
+  if (!clean) throw new Error("Email is required");
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const existing = store.members[clean];
+    const updated: PaymenterMemberProfile = existing
+      ? {
+          ...existing,
+          fullName: fullName?.trim() || existing.fullName,
+          lastLoginAt: ts,
+          updatedAt: ts,
+        }
+      : {
+          email: clean,
+          userUid: deriveFiveDigitUid(clean),
+          fullName: fullName?.trim() || clean.split("@")[0] || "Client",
+          status: "active",
+          lastLoginAt: ts,
+          createdAt: ts,
+          updatedAt: ts,
+        };
+    store.members[clean] = updated;
+    writeDiskStore(store);
+    await upsertMemberPg(updated);
+    return updated;
+  });
+}
+
+export async function updateMemberProfile(input: {
+  email: string;
+  fullName?: string | undefined;
+  adminNotes?: string | undefined;
+  status?: PaymenterMemberStatus | undefined;
+  suspendedReason?: string | undefined;
+}): Promise<PaymenterMemberProfile> {
+  const clean = normalizeEmail(input.email);
+  if (!clean || !clean.includes("@")) throw new Error("Valid member email is required.");
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const prev = store.members[clean] ?? {
+      email: clean,
+      userUid: deriveFiveDigitUid(clean),
+      fullName: clean.split("@")[0] || "Client",
+      status: "active" as PaymenterMemberStatus,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    const next: PaymenterMemberProfile = {
+      ...prev,
+      fullName: input.fullName !== undefined ? input.fullName.trim().slice(0, 120) || prev.fullName : prev.fullName,
+      adminNotes: input.adminNotes !== undefined ? input.adminNotes.trim().slice(0, 2000) : prev.adminNotes,
+      status: input.status ?? prev.status,
+      suspendedReason:
+        input.status === "active"
+          ? undefined
+          : input.suspendedReason !== undefined
+            ? input.suspendedReason.trim().slice(0, 300)
+            : prev.suspendedReason,
+      updatedAt: ts,
+    };
+    store.members[clean] = next;
+    writeDiskStore(store);
+    await upsertMemberPg(next);
+    return next;
+  });
+}
+
+export async function setMemberStatus(
+  email: string,
+  status: PaymenterMemberStatus,
+  reason?: string,
+): Promise<PaymenterMemberProfile> {
+  return updateMemberProfile({ email, status, suspendedReason: reason });
+}
+
+export async function listAdminMembers(
+  search?: string,
+  statusFilter?: PaymenterMemberStatus | "all",
+): Promise<PaymenterAdminMemberSummary[]> {
+  const store = readDiskStore();
+  const byEmail = new Map<string, PaymenterAdminMemberSummary>();
+
+  try {
+    const { adminListUsersWithCoins } = await import("./sparrowx-wallet.server");
+    const walletUsers = await adminListUsersWithCoins();
+    for (const u of walletUsers) {
+      const clean = normalizeEmail(u.email);
+      if (!clean) continue;
+      const profile = store.members[clean];
+      byEmail.set(clean, {
+        uid: normalizeFiveDigitUid(u.uid) || deriveFiveDigitUid(clean),
+        email: clean,
+        fullName: profile?.fullName || u.fullName || clean.split("@")[0] || "Client",
+        role: u.role,
+        status: profile?.status ?? "active",
+        ...(profile?.suspendedReason ? { suspendedReason: profile.suspendedReason } : {}),
+        ...(profile?.adminNotes ? { adminNotes: profile.adminNotes } : {}),
+        coins: u.coins,
+        activeServicesCount: 0,
+        totalServicesCount: 0,
+        unpaidInvoicesCount: 0,
+        openTicketsCount: 0,
+        totalSpentInr: 0,
+        ...(profile?.lastLoginAt ? { lastLoginAt: profile.lastLoginAt } : {}),
+        createdAt: profile?.createdAt || u.createdAt || nowIso(),
+        source: u.source,
+      });
+    }
+  } catch {
+    // Wallet store optional during isolated tests
+  }
+
+  // Merge any emails known to Paymenter profiles, services, invoices, or tickets
+  const touchMember = (email: string, fallbackName?: string) => {
+    const clean = normalizeEmail(email);
+    if (!clean) return;
+    if (byEmail.has(clean)) return;
+    const profile = store.members[clean];
+    byEmail.set(clean, {
+      uid: profile?.userUid || deriveFiveDigitUid(clean),
+      email: clean,
+      fullName: profile?.fullName || fallbackName || clean.split("@")[0] || "Client",
+      role: "client",
+      status: profile?.status ?? "active",
+      ...(profile?.suspendedReason ? { suspendedReason: profile.suspendedReason } : {}),
+      ...(profile?.adminNotes ? { adminNotes: profile.adminNotes } : {}),
+      coins: 0,
+      activeServicesCount: 0,
+      totalServicesCount: 0,
+      unpaidInvoicesCount: 0,
+      openTicketsCount: 0,
+      totalSpentInr: 0,
+      ...(profile?.lastLoginAt ? { lastLoginAt: profile.lastLoginAt } : {}),
+      createdAt: profile?.createdAt || nowIso(),
+      source: "ledger",
+    });
+  };
+
+  for (const m of Object.values(store.members)) touchMember(m.email, m.fullName);
+  for (const s of store.services) {
+    touchMember(s.userEmail);
+    const row = byEmail.get(normalizeEmail(s.userEmail));
+    if (!row) continue;
+    row.totalServicesCount += 1;
+    if (s.status === "active") row.activeServicesCount += 1;
+  }
+  for (const inv of store.invoices) {
+    touchMember(inv.userEmail);
+    const row = byEmail.get(normalizeEmail(inv.userEmail));
+    if (!row) continue;
+    if (inv.status === "unpaid" || inv.status === "overdue") row.unpaidInvoicesCount += 1;
+    if (inv.status === "paid") row.totalSpentInr += inv.totalInr;
+  }
+  for (const t of store.tickets) {
+    touchMember(t.userEmail, t.userName);
+    const row = byEmail.get(normalizeEmail(t.userEmail));
+    if (!row) continue;
+    if (t.status !== "closed") row.openTicketsCount += 1;
+  }
+
+  let rows = Array.from(byEmail.values());
+  if (statusFilter && statusFilter !== "all") {
+    rows = rows.filter((r) => r.status === statusFilter);
+  }
+  const q = String(search || "").trim().toLowerCase().replace(/^#/, "");
+  if (q) {
+    rows = rows.filter(
+      (r) =>
+        r.email.includes(q) ||
+        r.uid.toLowerCase().includes(q) ||
+        r.fullName.toLowerCase().includes(q) ||
+        r.role.includes(q) ||
+        r.status.includes(q),
+    );
+  }
+  return rows.sort((a, b) => (b.lastLoginAt || b.createdAt).localeCompare(a.lastLoginAt || a.createdAt));
+}
+
+// ---------------------------------------------------------------------------
+// Services Lifecycle
+// ---------------------------------------------------------------------------
+
+export async function listServicesForEmail(email: string): Promise<PaymenterService[]> {
+  const clean = normalizeEmail(email);
+  return readDiskStore()
+    .services.filter((s) => normalizeEmail(s.userEmail) === clean)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function listAllServices(filters?: {
+  status?: PaymenterServiceStatus | "all" | undefined;
+  serviceKey?: string | undefined;
+  q?: string | undefined;
+}): Promise<PaymenterService[]> {
+  let rows = readDiskStore().services.slice();
+  if (filters?.status && filters.status !== "all") {
+    rows = rows.filter((s) => s.status === filters.status);
+  }
+  if (filters?.serviceKey && filters.serviceKey !== "all") {
+    const sk = normalizeServiceKey(filters.serviceKey);
+    rows = rows.filter((s) => s.serviceKey === sk);
+  }
+  const q = String(filters?.q || "").trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(
+      (s) =>
+        s.id.toLowerCase().includes(q) ||
+        s.userEmail.includes(q) ||
+        s.productName.toLowerCase().includes(q) ||
+        s.serviceKey.includes(q),
+    );
+  }
+  return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function getServiceById(id: string): Promise<PaymenterService | null> {
+  return readDiskStore().services.find((s) => s.id === id) ?? null;
+}
+
+export async function adminGrantOrCreateService(input: {
+  email: string;
+  serviceKey: string;
+  productName: string;
+  planId?: string | undefined;
+  billingCycle?: PaymenterBillingCycle | undefined;
+  priceInr?: number | undefined;
+  status?: PaymenterServiceStatus | undefined;
+  durationDays?: number | undefined;
+  autoRenew?: boolean | undefined;
+  orderId?: string | undefined;
+  provisionRef?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+}): Promise<PaymenterService> {
+  const clean = normalizeEmail(input.email);
+  if (!clean || !clean.includes("@")) throw new Error("Valid user email is required.");
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const cycle = input.billingCycle ?? "monthly";
+    const days = Math.max(1, Math.min(3650, input.durationDays ?? cycleToDays(cycle)));
+    const status = input.status ?? "active";
+    const expiresAt = status === "active" ? addDaysIso(ts, days) : undefined;
+    const svc: PaymenterService = {
+      id: generateId("SVC"),
+      userEmail: clean,
+      userUid: deriveFiveDigitUid(clean),
+      ...(input.orderId ? { orderId: input.orderId } : {}),
+      serviceKey: normalizeServiceKey(input.serviceKey),
+      productName: input.productName.trim().slice(0, 140) || "SparrowX Service",
+      planId: (input.planId || "custom").trim().slice(0, 80),
+      billingCycle: cycle,
+      priceInr: Math.max(0, Math.round(Number(input.priceInr) || 0)),
+      currency: "INR",
+      status,
+      ...(expiresAt ? { nextDueDate: expiresAt, expiresAt } : {}),
+      autoRenew: input.autoRenew ?? true,
+      ...(input.provisionRef ? { provisionRef: input.provisionRef } : {}),
+      ...(input.metadata ? { metadata: input.metadata } : {}),
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.services.unshift(svc);
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    return svc;
+  });
+}
+
+export async function updateServiceStatus(
+  id: string,
+  status: PaymenterServiceStatus,
+  opts?: { extendDays?: number | undefined; cancellationReason?: string | undefined; autoRenew?: boolean | undefined },
+): Promise<PaymenterService> {
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const svc = store.services.find((s) => s.id === id);
+    if (!svc) throw new Error("Service not found.");
+    const ts = nowIso();
+    svc.status = status;
+    if (opts?.extendDays && opts.extendDays > 0) {
+      const base =
+        svc.expiresAt && Date.parse(svc.expiresAt) > Date.now() ? svc.expiresAt : ts;
+      const next = addDaysIso(base, opts.extendDays);
+      svc.expiresAt = next;
+      svc.nextDueDate = next;
+    } else if (status === "active" && (!svc.expiresAt || Date.parse(svc.expiresAt) <= Date.now())) {
+      const next = addDaysIso(ts, cycleToDays(svc.billingCycle));
+      svc.expiresAt = next;
+      svc.nextDueDate = next;
+    }
+    if (opts?.cancellationReason !== undefined) {
+      svc.cancellationReason = opts.cancellationReason.trim().slice(0, 300);
+    }
+    if (opts?.autoRenew !== undefined) {
+      svc.autoRenew = opts.autoRenew;
+    }
+    svc.updatedAt = ts;
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    return svc;
+  });
+}
+
+export async function toggleServiceAutoRenew(
+  id: string,
+  email: string,
+  autoRenew: boolean,
+): Promise<PaymenterService> {
+  const clean = normalizeEmail(email);
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const svc = store.services.find((s) => s.id === id);
+    if (!svc) throw new Error("Service not found.");
+    if (normalizeEmail(svc.userEmail) !== clean) throw new Error("Forbidden: service belongs to another account.");
+    svc.autoRenew = Boolean(autoRenew);
+    svc.updatedAt = nowIso();
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    return svc;
+  });
+}
+
+export async function requestServiceCancellation(
+  id: string,
+  email: string,
+  reason: string,
+): Promise<PaymenterService> {
+  const clean = normalizeEmail(email);
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const svc = store.services.find((s) => s.id === id);
+    if (!svc) throw new Error("Service not found.");
+    if (normalizeEmail(svc.userEmail) !== clean) throw new Error("Forbidden: service belongs to another account.");
+    svc.status = "cancelled";
+    svc.autoRenew = false;
+    svc.cancellationReason = reason.trim().slice(0, 300) || "Requested by client";
+    svc.updatedAt = nowIso();
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    return svc;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Invoices & Invoice Items
+// ---------------------------------------------------------------------------
+
+export async function listInvoicesForEmail(email: string): Promise<PaymenterInvoice[]> {
+  const clean = normalizeEmail(email);
+  return readDiskStore()
+    .invoices.filter((i) => normalizeEmail(i.userEmail) === clean)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function listAllInvoices(filters?: {
+  status?: PaymenterInvoiceStatus | "all" | undefined;
+  q?: string | undefined;
+}): Promise<PaymenterInvoice[]> {
+  let rows = readDiskStore().invoices.slice();
+  if (filters?.status && filters.status !== "all") {
+    rows = rows.filter((i) => i.status === filters.status);
+  }
+  const q = String(filters?.q || "").trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(
+      (i) =>
+        i.id.toLowerCase().includes(q) ||
+        i.invoiceNumber.toLowerCase().includes(q) ||
+        i.userEmail.includes(q) ||
+        i.items.some((it) => it.description.toLowerCase().includes(q)),
+    );
+  }
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getInvoiceById(id: string): Promise<PaymenterInvoice | null> {
+  return readDiskStore().invoices.find((i) => i.id === id || i.invoiceNumber === id) ?? null;
+}
+
+export async function createInvoice(input: {
+  email: string;
+  serviceId?: string | undefined;
+  orderId?: string | undefined;
+  dueDate?: string | undefined;
+  status?: PaymenterInvoiceStatus | undefined;
+  discountInr?: number | undefined;
+  taxInr?: number | undefined;
+  couponCode?: string | undefined;
+  paymentGateway?: string | undefined;
+  paymentRef?: string | undefined;
+  items: Array<{
+    description: string;
+    quantity?: number | undefined;
+    unitPriceInr: number;
+    serviceId?: string | undefined;
+  }>;
+}): Promise<PaymenterInvoice> {
+  const clean = normalizeEmail(input.email);
+  if (!clean || !clean.includes("@")) throw new Error("Valid customer email is required.");
+  if (!input.items.length) throw new Error("Invoice requires at least one line item.");
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const invoiceId = generateId("INV");
+    const items: PaymenterInvoiceItem[] = input.items.map((it) => {
+      const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+      const unit = Math.max(0, Math.round(Number(it.unitPriceInr) || 0));
+      return {
+        id: generateId("ITM"),
+        invoiceId,
+        description: it.description.trim().slice(0, 240) || "SparrowX Service",
+        quantity: qty,
+        unitPriceInr: unit,
+        totalInr: qty * unit,
+        ...(it.serviceId || input.serviceId ? { serviceId: it.serviceId || input.serviceId } : {}),
+      };
+    });
+    const subtotalInr = items.reduce((s, it) => s + it.totalInr, 0);
+    const discountInr = Math.max(0, Math.min(subtotalInr, Math.round(Number(input.discountInr) || 0)));
+    const taxInr = Math.max(0, Math.round(Number(input.taxInr) || 0));
+    const totalInr = Math.max(0, subtotalInr - discountInr + taxInr);
+    const status = input.status ?? "unpaid";
+
+    const inv: PaymenterInvoice = {
+      id: invoiceId,
+      invoiceNumber: formatInvoiceNumber(store.nextInvoiceSeq++),
+      userEmail: clean,
+      userUid: deriveFiveDigitUid(clean),
+      ...(input.serviceId ? { serviceId: input.serviceId } : {}),
+      ...(input.orderId ? { orderId: input.orderId } : {}),
+      status,
+      currency: "INR",
+      subtotalInr,
+      discountInr,
+      taxInr,
+      totalInr,
+      ...(input.couponCode ? { couponCode: input.couponCode } : {}),
+      dueDate: input.dueDate || addDaysIso(ts, 7),
+      ...(status === "paid" ? { paidAt: ts } : {}),
+      ...(input.paymentGateway ? { paymentGateway: input.paymentGateway } : {}),
+      ...(input.paymentRef ? { paymentRef: input.paymentRef } : {}),
+      items,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.invoices.unshift(inv);
+    writeDiskStore(store);
+    await upsertInvoicePg(inv);
+    return inv;
+  });
+}
+
+export async function createRenewalInvoiceForService(
+  serviceId: string,
+  callerEmail?: string,
+): Promise<PaymenterInvoice> {
+  const svc = await getServiceById(serviceId);
+  if (!svc) throw new Error("Service not found.");
+  if (callerEmail && normalizeEmail(svc.userEmail) !== normalizeEmail(callerEmail)) {
+    throw new Error("Forbidden: service belongs to another account.");
+  }
+  const existing = readDiskStore().invoices.find(
+    (inv) => inv.serviceId === svc.id && (inv.status === "unpaid" || inv.status === "overdue"),
+  );
+  if (existing) return existing;
+  return createInvoice({
+    email: svc.userEmail,
+    serviceId: svc.id,
+    dueDate: svc.nextDueDate || addDaysIso(nowIso(), 7),
+    items: [
+      {
+        description: `${svc.productName} (${svc.billingCycle} renewal)`,
+        quantity: 1,
+        unitPriceInr: Math.max(0, svc.priceInr),
+        serviceId: svc.id,
+      },
+    ],
+  });
+}
+
+export async function applyCouponToInvoice(
+  invoiceId: string,
+  callerEmail: string,
+  rawCode: string,
+): Promise<PaymenterInvoice> {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) throw new Error("Enter a coupon code.");
+  const clean = normalizeEmail(callerEmail);
+
+  let discountValue = 0;
+  try {
+    const { listPromoCodes } = await import("./promo-codes.server");
+    const promos = await listPromoCodes();
+    const match = promos.find((p) => p.code.toUpperCase() === code && p.active);
+    if (match) {
+      if (match.expiresAt && Date.parse(match.expiresAt) < Date.now()) {
+        throw new Error("This coupon code has expired.");
+      }
+      if (match.maxUses !== null && match.maxUses > 0 && match.usesCount >= match.maxUses) {
+        throw new Error("This coupon code has reached its redemption limit.");
+      }
+      discountValue = Math.max(0, Math.round(Number(match.coins) || 0));
+    }
+  } catch (err) {
+    if (err instanceof Error && /expired|limit/i.test(err.message)) throw err;
+  }
+
+  if (discountValue <= 0) {
+    throw new Error("Invalid or inactive coupon code.");
+  }
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const inv = store.invoices.find((i) => i.id === invoiceId || i.invoiceNumber === invoiceId);
+    if (!inv) throw new Error("Invoice not found.");
+    if (normalizeEmail(inv.userEmail) !== clean) throw new Error("Forbidden: invoice belongs to another account.");
+    if (inv.status !== "unpaid" && inv.status !== "overdue") {
+      throw new Error("Coupons can only be applied to unpaid invoices.");
+    }
+    const capped = Math.min(inv.subtotalInr, discountValue);
+    inv.couponCode = code;
+    inv.discountInr = capped;
+    inv.totalInr = Math.max(0, inv.subtotalInr - capped + inv.taxInr);
+    inv.updatedAt = nowIso();
+    writeDiskStore(store);
+    await upsertInvoicePg(inv);
+    return inv;
+  });
+}
+
+function activateLinkedServiceInStore(store: DiskPaymenterStore, inv: PaymenterInvoice, ts: string): PaymenterService | null {
+  if (!inv.serviceId) return null;
+  const svc = store.services.find((s) => s.id === inv.serviceId);
+  if (!svc) return null;
+  const baseIso = svc.expiresAt && Date.parse(svc.expiresAt) > Date.now() ? svc.expiresAt : ts;
+  const nextExpiry = addDaysIso(baseIso, cycleToDays(svc.billingCycle));
+  svc.status = "active";
+  svc.expiresAt = nextExpiry;
+  svc.nextDueDate = nextExpiry;
+  svc.updatedAt = ts;
+  return svc;
+}
+
+export async function payInvoiceWithCoins(
+  invoiceId: string,
+  callerEmail: string,
+): Promise<
+  | { ok: true; invoice: PaymenterInvoice; service: PaymenterService | null; balance: number }
+  | { ok: false; status: number; error: string; balance?: number; shortfall?: number }
+> {
+  const clean = normalizeEmail(callerEmail);
+  const existing = await getInvoiceById(invoiceId);
+  if (!existing) return { ok: false, status: 404, error: "Invoice not found." };
+  if (normalizeEmail(existing.userEmail) !== clean) {
+    return { ok: false, status: 403, error: "Forbidden: invoice belongs to another account." };
+  }
+  if (existing.status === "paid") {
+    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+    const w = await getUnifiedWalletForEmail(clean, 1);
+    return { ok: true, invoice: existing, service: null, balance: w.coins };
+  }
+  if (existing.status === "cancelled" || existing.status === "refunded") {
+    return { ok: false, status: 400, error: `Invoice is already ${existing.status}.` };
+  }
+
+  let balanceAfter = 0;
+  if (existing.totalInr > 0) {
+    const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+    const spend = await spendUnifiedWalletCoins({
+      email: clean,
+      coins: existing.totalInr,
+      description: `Invoice ${existing.invoiceNumber} (${existing.items[0]?.description || "SparrowX Service"})`,
+    });
+    if (!spend.ok) {
+      return {
+        ok: false,
+        status: 402,
+        error: spend.error,
+        balance: spend.balance,
+        shortfall: spend.shortfall,
+      };
+    }
+    balanceAfter = spend.balance;
+  } else {
+    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+    balanceAfter = (await getUnifiedWalletForEmail(clean, 1)).coins;
+  }
+
+  const ref = `COIN-${existing.invoiceNumber}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const inv = store.invoices.find((i) => i.id === existing.id);
+    if (!inv) return { ok: false, status: 404, error: "Invoice not found." };
+    const ts = nowIso();
+    inv.status = "paid";
+    inv.paidAt = ts;
+    inv.paymentGateway = "sparrowx_coins";
+    inv.paymentRef = ref;
+    inv.updatedAt = ts;
+    const svc = activateLinkedServiceInStore(store, inv, ts);
+    writeDiskStore(store);
+    await upsertInvoicePg(inv);
+    if (svc) await upsertServicePg(svc);
+    return { ok: true, invoice: inv, service: svc, balance: balanceAfter };
+  });
+}
+
+export async function adminUpdateInvoiceStatus(
+  invoiceId: string,
+  action: "mark_paid" | "refund" | "cancel",
+  actorEmail: string,
+): Promise<{ invoice: PaymenterInvoice; service: PaymenterService | null }> {
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const inv = store.invoices.find((i) => i.id === invoiceId || i.invoiceNumber === invoiceId);
+    if (!inv) throw new Error("Invoice not found.");
+    const ts = nowIso();
+    let svc: PaymenterService | null = null;
+
+    if (action === "mark_paid") {
+      inv.status = "paid";
+      inv.paidAt = inv.paidAt || ts;
+      inv.paymentGateway = inv.paymentGateway || "admin_manual";
+      inv.paymentRef = inv.paymentRef || `ADMIN-${actorEmail.split("@")[0]}-${Date.now()}`;
+      svc = activateLinkedServiceInStore(store, inv, ts);
+    } else if (action === "refund") {
+      const wasPaid = inv.status === "paid";
+      inv.status = "refunded";
+      if (wasPaid && inv.totalInr > 0) {
+        const { creditUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+        await creditUnifiedWalletCoins({
+          email: inv.userEmail,
+          coins: inv.totalInr,
+          type: "refund",
+          description: `Refund for Invoice ${inv.invoiceNumber}`,
+          reference: `inv-refund:${inv.id}`,
+        });
+      }
+      if (inv.serviceId) {
+        const targetSvc = store.services.find((s) => s.id === inv.serviceId);
+        if (targetSvc) {
+          targetSvc.status = "suspended";
+          targetSvc.updatedAt = ts;
+          svc = targetSvc;
+        }
+      }
+    } else {
+      inv.status = "cancelled";
+    }
+
+    inv.updatedAt = ts;
+    writeDiskStore(store);
+    await upsertInvoicePg(inv);
+    if (svc) await upsertServicePg(svc);
+    return { invoice: inv, service: svc };
+  });
+}
+
+/**
+ * Idempotently records any PAID SparrowX Pay order (UPI / Binance / Coins) into
+ * the Paymenter engine: settles its linked invoice (if present) or creates a paid
+ * invoice + activates/extends the corresponding service.
+ */
+export async function syncPaidOrderToPaymenterEngine(
+  order: SparrowxPayOrder,
+): Promise<{ invoice: PaymenterInvoice; service: PaymenterService | null } | null> {
+  if (order.status !== "PAID") return null;
+  const email = normalizeEmail(order.customerEmail);
+  if (!email) return null;
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = order.paidAt || nowIso();
+
+    // Idempotency: if already synced by orderId, return existing
+    const alreadySynced = store.invoices.find((i) => i.orderId === order.orderId && i.status === "paid");
+    if (alreadySynced) {
+      const existingSvc = alreadySynced.serviceId
+        ? store.services.find((s) => s.id === alreadySynced.serviceId) ?? null
+        : null;
+      return { invoice: alreadySynced, service: existingSvc };
+    }
+
+    // Check if paying an existing invoice via metadata.invoiceId
+    const linkedInvoiceId = order.metadata?.invoiceId;
+    if (linkedInvoiceId) {
+      const inv = store.invoices.find((i) => i.id === linkedInvoiceId || i.invoiceNumber === linkedInvoiceId);
+      if (inv) {
+        inv.status = "paid";
+        inv.paidAt = ts;
+        inv.orderId = order.orderId;
+        inv.paymentGateway = order.method;
+        inv.paymentRef = order.verifiedRef || order.orderId;
+        inv.updatedAt = ts;
+        const svc = activateLinkedServiceInStore(store, inv, ts);
+        writeDiskStore(store);
+        await upsertInvoicePg(inv);
+        if (svc) await upsertServicePg(svc);
+        return { invoice: inv, service: svc };
+      }
+    }
+
+    let svc: PaymenterService | null = null;
+    if (order.service !== "wallet") {
+      const cycle: PaymenterBillingCycle =
+        order.metadata?.billingCycle === "annual"
+          ? "annual"
+          : order.metadata?.billingCycle === "quarterly"
+            ? "quarterly"
+            : "monthly";
+      const days =
+        typeof order.metadata?.periodDays === "number" && order.metadata.periodDays > 0
+          ? Math.round(order.metadata.periodDays)
+          : cycleToDays(cycle);
+      const expiresAt = addDaysIso(ts, days);
+      svc = {
+        id: generateId("SVC"),
+        userEmail: email,
+        userUid: deriveFiveDigitUid(email),
+        orderId: order.orderId,
+        serviceKey: normalizeServiceKey(order.service),
+        productName: order.planName,
+        planId: order.planId,
+        billingCycle: cycle,
+        priceInr: Math.max(0, Math.round(order.amountInr)),
+        currency: "INR",
+        status: "active",
+        nextDueDate: expiresAt,
+        expiresAt,
+        autoRenew: true,
+        ...(order.provisionedServer?.id ? { provisionRef: order.provisionedServer.id } : {}),
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      store.services.unshift(svc);
+    }
+
+    const invoiceId = generateId("INV");
+    const inv: PaymenterInvoice = {
+      id: invoiceId,
+      invoiceNumber: formatInvoiceNumber(store.nextInvoiceSeq++),
+      userEmail: email,
+      userUid: deriveFiveDigitUid(email),
+      ...(svc ? { serviceId: svc.id } : {}),
+      orderId: order.orderId,
+      status: "paid",
+      currency: "INR",
+      subtotalInr: Math.max(0, Math.round(order.amountInr)),
+      discountInr: 0,
+      taxInr: 0,
+      totalInr: Math.max(0, Math.round(order.amountInr)),
+      dueDate: ts,
+      paidAt: ts,
+      paymentGateway: order.method,
+      paymentRef: order.verifiedRef || order.orderId,
+      items: [
+        {
+          id: generateId("ITM"),
+          invoiceId,
+          description: order.planName,
+          quantity: 1,
+          unitPriceInr: Math.max(0, Math.round(order.amountInr)),
+          totalInr: Math.max(0, Math.round(order.amountInr)),
+          ...(svc ? { serviceId: svc.id } : {}),
+        },
+      ],
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.invoices.unshift(inv);
+    writeDiskStore(store);
+    if (svc) await upsertServicePg(svc);
+    await upsertInvoicePg(inv);
+    return { invoice: inv, service: svc };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Support Tickets
+// ---------------------------------------------------------------------------
+
+export async function listTicketsForEmail(email: string): Promise<PaymenterTicket[]> {
+  const clean = normalizeEmail(email);
+  return readDiskStore()
+    .tickets.filter((t) => normalizeEmail(t.userEmail) === clean)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function listAllTickets(filters?: {
+  status?: PaymenterTicketStatus | "all" | undefined;
+  department?: PaymenterTicketDepartment | "all" | undefined;
+  q?: string | undefined;
+}): Promise<PaymenterTicket[]> {
+  let rows = readDiskStore().tickets.slice();
+  if (filters?.status && filters.status !== "all") {
+    rows = rows.filter((t) => t.status === filters.status);
+  }
+  if (filters?.department && filters.department !== "all") {
+    rows = rows.filter((t) => t.department === filters.department);
+  }
+  const q = String(filters?.q || "").trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(
+      (t) =>
+        t.subject.toLowerCase().includes(q) ||
+        t.userEmail.includes(q) ||
+        String(t.ticketNumber).includes(q) ||
+        t.id.toLowerCase().includes(q),
+    );
+  }
+  return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function getTicketById(id: string): Promise<PaymenterTicket | null> {
+  return readDiskStore().tickets.find((t) => t.id === id) ?? null;
+}
+
+export async function createTicket(input: {
+  userEmail: string;
+  userName?: string | undefined;
+  subject: string;
+  department?: PaymenterTicketDepartment | undefined;
+  priority?: PaymenterTicketPriority | undefined;
+  serviceId?: string | undefined;
+  message: string;
+}): Promise<PaymenterTicket> {
+  const clean = normalizeEmail(input.userEmail);
+  const subject = input.subject.trim().slice(0, 180);
+  const body = input.message.trim().slice(0, 4000);
+  if (!clean || !clean.includes("@")) throw new Error("Valid email is required.");
+  if (subject.length < 3) throw new Error("Ticket subject must be at least 3 characters.");
+  if (body.length < 5) throw new Error("Ticket message must be at least 5 characters.");
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const id = generateId("TKT");
+    const senderName = input.userName?.trim() || clean.split("@")[0] || "Client";
+    const ticket: PaymenterTicket = {
+      id,
+      ticketNumber: store.nextTicketSeq++,
+      userEmail: clean,
+      userUid: deriveFiveDigitUid(clean),
+      userName: senderName,
+      subject,
+      department: input.department ?? "technical",
+      priority: input.priority ?? "medium",
+      status: "open",
+      ...(input.serviceId ? { serviceId: input.serviceId } : {}),
+      messages: [
+        {
+          id: generateId("MSG"),
+          ticketId: id,
+          senderEmail: clean,
+          senderName,
+          senderRole: "client",
+          body,
+          createdAt: ts,
+        },
+      ],
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.tickets.unshift(ticket);
+    writeDiskStore(store);
+    await upsertTicketPg(ticket);
+    return ticket;
+  });
+}
+
+export async function replyToTicket(input: {
+  ticketId: string;
+  senderEmail: string;
+  senderName?: string | undefined;
+  senderRole: "client" | "admin";
+  body: string;
+}): Promise<PaymenterTicket> {
+  const clean = normalizeEmail(input.senderEmail);
+  const text = input.body.trim().slice(0, 4000);
+  if (!text) throw new Error("Reply message cannot be empty.");
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ticket = store.tickets.find((t) => t.id === input.ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    if (input.senderRole !== "admin" && normalizeEmail(ticket.userEmail) !== clean) {
+      throw new Error("Forbidden: ticket belongs to another account.");
+    }
+    const ts = nowIso();
+    ticket.messages.push({
+      id: generateId("MSG"),
+      ticketId: ticket.id,
+      senderEmail: clean,
+      senderName: input.senderName?.trim() || clean.split("@")[0] || (input.senderRole === "admin" ? "Staff" : "Client"),
+      senderRole: input.senderRole,
+      body: text,
+      createdAt: ts,
+    });
+    ticket.status = input.senderRole === "admin" ? "answered" : "awaiting_reply";
+    if (input.senderRole === "admin") ticket.assignedAdmin = clean;
+    ticket.updatedAt = ts;
+    writeDiskStore(store);
+    await upsertTicketPg(ticket);
+    return ticket;
+  });
+}
+
+export async function updateTicketStatus(
+  ticketId: string,
+  status: PaymenterTicketStatus,
+  actorEmail: string,
+  isAdmin: boolean,
+  priority?: PaymenterTicketPriority,
+): Promise<PaymenterTicket> {
+  const clean = normalizeEmail(actorEmail);
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const ticket = store.tickets.find((t) => t.id === ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    if (!isAdmin && normalizeEmail(ticket.userEmail) !== clean) {
+      throw new Error("Forbidden: ticket belongs to another account.");
+    }
+    ticket.status = status;
+    if (isAdmin && priority) ticket.priority = priority;
+    ticket.updatedAt = nowIso();
+    writeDiskStore(store);
+    await upsertTicketPg(ticket);
+    return ticket;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Payment Gateways Registry
+// ---------------------------------------------------------------------------
+
+export async function listPaymentGateways(): Promise<PaymenterGatewayConfig[]> {
+  const store = readDiskStore();
+  let payCfg = {
+    upiConfigured: false,
+    binanceTrc20Configured: false,
+    binanceBep20Configured: false,
+  };
+  try {
+    const { getSparrowxPayPublicConfig } = await import("./sparrowx-pay.server");
+    const pub = getSparrowxPayPublicConfig();
+    payCfg = {
+      upiConfigured: Boolean(pub.upi.configured),
+      binanceTrc20Configured: Boolean(pub.binance.trc20Ready),
+      binanceBep20Configured: Boolean(pub.binance.bep20Ready),
+    };
+  } catch {
+    // ignore
+  }
+  const ints = integrations();
+
+  return DEFAULT_GATEWAY_META.map((meta) => {
+    const override = store.gateways[meta.id];
+    let configured = true;
+    let configHint = "Ready";
+    if (meta.id === "upi") {
+      configured = payCfg.upiConfigured;
+      configHint = configured ? "SPARROWX_UPI_ID active" : "Set SPARROWX_UPI_ID in .env";
+    } else if (meta.id === "binance_usdt_trc20") {
+      configured = payCfg.binanceTrc20Configured;
+      configHint = configured ? "TRC20 address configured" : "Set SPARROWX_BINANCE_USDT_TRC20 in .env";
+    } else if (meta.id === "binance_usdt_bep20") {
+      configured = payCfg.binanceBep20Configured;
+      configHint = configured ? "BEP20 address configured" : "Set SPARROWX_BINANCE_USDT_BEP20 in .env";
+    } else if (meta.id === "razorpay") {
+      configured = Boolean(ints.razorpay);
+      configHint = configured ? "Razorpay keys configured" : "Set RAZORPAY_KEY_ID & SECRET in .env";
+    } else {
+      configHint = "Always active (1 Coin = ₹1 INR)";
+    }
+    return {
+      ...meta,
+      enabled: override !== undefined ? override.enabled : meta.id === "razorpay" ? configured : true,
+      configured,
+      configHint,
+      displayOrder: override?.displayOrder ?? meta.displayOrder,
+    };
+  }).sort((a, b) => a.displayOrder - b.displayOrder);
+}
+
+export async function setPaymentGatewayEnabled(
+  gatewayId: PaymenterGatewayId,
+  enabled: boolean,
+  actorEmail: string,
+): Promise<PaymenterGatewayConfig[]> {
+  await withStoreLock(async () => {
+    const store = readDiskStore();
+    const meta = DEFAULT_GATEWAY_META.find((g) => g.id === gatewayId);
+    if (!meta) throw new Error("Unknown payment gateway.");
+    const ts = nowIso();
+    store.gateways[gatewayId] = {
+      enabled: Boolean(enabled),
+      displayOrder: meta.displayOrder,
+      updatedBy: normalizeEmail(actorEmail),
+      updatedAt: ts,
+    };
+    writeDiskStore(store);
+    await syncDiskToPgIfAvailable((pool) =>
+      pool
+        .query(
+          `INSERT INTO public.p_gateway_settings (gateway_id, enabled, display_order, updated_by, updated_at)
+           VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (gateway_id) DO UPDATE SET
+             enabled = EXCLUDED.enabled,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = EXCLUDED.updated_at`,
+          [gatewayId, Boolean(enabled), meta.displayOrder, normalizeEmail(actorEmail), ts],
+        )
+        .then(() => undefined),
+    );
+  });
+  return listPaymentGateways();
+}
+
+// ---------------------------------------------------------------------------
+// Recurring Billing Automation (Cron Equivalent of php artisan app:cron-job)
+// ---------------------------------------------------------------------------
+
+export async function runBillingAutomationCycle(nowOverrideIso?: string): Promise<BillingAutomationReport> {
+  const nowMs = nowOverrideIso ? Date.parse(nowOverrideIso) : Date.now();
+  const currentIso = new Date(nowMs).toISOString();
+  const details: string[] = [];
+  let renewalInvoicesCreated = 0;
+  let autoPaidInvoices = 0;
+  let overdueInvoicesMarked = 0;
+  let servicesSuspended = 0;
+
+  // 1. Create renewal invoices for active services due within 7 days
+  const snapshotServices = readDiskStore().services.filter(
+    (s) => s.status === "active" && s.billingCycle !== "one_time" && s.nextDueDate,
+  );
+  const renewalCandidates: Array<{ invoiceId: string; email: string }> = [];
+
+  for (const svc of snapshotServices) {
+    const dueMs = Date.parse(svc.nextDueDate!);
+    if (!Number.isFinite(dueMs)) continue;
+    const daysUntilDue = (dueMs - nowMs) / 86_400_000;
+    if (daysUntilDue > 7) continue;
+
+    const existingOpen = readDiskStore().invoices.find(
+      (i) => i.serviceId === svc.id && (i.status === "unpaid" || i.status === "overdue"),
+    );
+    if (existingOpen) {
+      if (svc.autoRenew && existingOpen.status === "unpaid") {
+        renewalCandidates.push({ invoiceId: existingOpen.id, email: svc.userEmail });
+      }
+      continue;
+    }
+
+    const inv = await createInvoice({
+      email: svc.userEmail,
+      serviceId: svc.id,
+      dueDate: svc.nextDueDate,
+      items: [
+        {
+          description: `${svc.productName} (${svc.billingCycle} renewal)`,
+          quantity: 1,
+          unitPriceInr: Math.max(0, svc.priceInr),
+          serviceId: svc.id,
+        },
+      ],
+    });
+    renewalInvoicesCreated += 1;
+    details.push(`Generated renewal invoice ${inv.invoiceNumber} for ${svc.productName} (${svc.userEmail})`);
+    if (svc.autoRenew) {
+      renewalCandidates.push({ invoiceId: inv.id, email: svc.userEmail });
+    }
+  }
+
+  // 2. Attempt automatic Coin payment for autoRenew invoices
+  for (const candidate of renewalCandidates) {
+    const payRes = await payInvoiceWithCoins(candidate.invoiceId, candidate.email);
+    if (payRes.ok) {
+      autoPaidInvoices += 1;
+      details.push(`Auto-paid ${payRes.invoice.invoiceNumber} via SparrowX Coins for ${candidate.email}`);
+    }
+  }
+
+  // 3. Mark invoices > 3 days past due as overdue and suspend linked active service
+  await withStoreLock(async () => {
+    const store = readDiskStore();
+    for (const inv of store.invoices) {
+      if (inv.status !== "unpaid") continue;
+      const dueMs = Date.parse(inv.dueDate);
+      if (!Number.isFinite(dueMs)) continue;
+      const overdueDays = (nowMs - dueMs) / 86_400_000;
+      if (overdueDays > 3) {
+        inv.status = "overdue";
+        inv.updatedAt = currentIso;
+        overdueInvoicesMarked += 1;
+        await upsertInvoicePg(inv);
+        if (inv.serviceId) {
+          const svc = store.services.find((s) => s.id === inv.serviceId);
+          if (svc && svc.status === "active") {
+            svc.status = "suspended";
+            svc.updatedAt = currentIso;
+            servicesSuspended += 1;
+            await upsertServicePg(svc);
+            details.push(`Suspended ${svc.productName} (${svc.userEmail}) due to overdue ${inv.invoiceNumber}`);
+          }
+        }
+      }
+    }
+    writeDiskStore(store);
+  });
+
+  return {
+    ranAt: currentIso,
+    renewalInvoicesCreated,
+    autoPaidInvoices,
+    overdueInvoicesMarked,
+    servicesSuspended,
+    details,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Unified Client Billing Dashboard Aggregator
+// ---------------------------------------------------------------------------
+
+export async function getClientBillingDashboard(email: string): Promise<ClientBillingDashboardData> {
+  const clean = normalizeEmail(email);
+  const [profile, services, invoices, tickets, gateways] = await Promise.all([
+    getMemberProfile(clean),
+    listServicesForEmail(clean),
+    listInvoicesForEmail(clean),
+    listTicketsForEmail(clean),
+    listPaymentGateways(),
+  ]);
+
+  let coinsBalance = 0;
+  try {
+    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+    coinsBalance = (await getUnifiedWalletForEmail(clean, 1)).coins;
+  } catch {
+    coinsBalance = 0;
+  }
+
+  const unpaid = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue");
+  return {
+    email: clean,
+    userUid: profile.userUid || deriveFiveDigitUid(clean),
+    memberStatus: profile.status,
+    ...(profile.suspendedReason ? { suspendedReason: profile.suspendedReason } : {}),
+    kpis: {
+      activeServices: services.filter((s) => s.status === "active").length,
+      suspendedServices: services.filter((s) => s.status === "suspended").length,
+      unpaidInvoicesCount: unpaid.length,
+      unpaidInvoicesTotalInr: unpaid.reduce((sum, i) => sum + i.totalInr, 0),
+      openTicketsCount: tickets.filter((t) => t.status !== "closed").length,
+      coinsBalance,
+    },
+    services,
+    invoices,
+    tickets,
+    gateways,
+  };
+}

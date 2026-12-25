@@ -5,6 +5,11 @@ import {
   useServiceEntitlement,
 } from "@/components/support/ServiceDemoGate";
 import {
+  PaymenterSidebarBillingLinks,
+  ServiceBillingDrawer,
+  type BillingDrawerMode,
+} from "@/components/billing/ServiceBillingDrawer";
+import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
   persistAppUserToBackend,
@@ -844,12 +849,12 @@ function TopologyClusterPanel({
               </div>
             </div>
           ) : (
-            <NotConfiguredNotice
-              compact
-              feature="SparrowX DB Node Telemetry"
-              envVars={["DATABASE_URL", "PG_ADMIN_HOST", "PG_ADMIN_PASSWORD"]}
-              configureHint="Configure SparrowX DB credentials in .env to stream live node CPU, RAM, and Realtime events."
-            />
+            <div
+              role="status"
+              className="rounded-xl border border-white/10 bg-[#0A0D14] px-3.5 py-2.5 text-xs text-zinc-400"
+            >
+              Live node metrics are currently unavailable.
+            </div>
           )}
         </div>
       </div>
@@ -1053,6 +1058,7 @@ export function SovereignDatabaseStudio({
   const [studioTables, setStudioTables] = useState<StudioTableMeta[]>([]);
   const [activeSection, setActiveSection] = useState<StudioSection>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
   const [selectedTable, setSelectedTable] = useState<string>("");
   const [tableSidebarFilter, setTableSidebarFilter] = useState<string>("");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
@@ -4306,7 +4312,21 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 })}
               </div>
             ))}
+            {!sidebarCollapsed && (
+              <div className="pt-2 border-t border-[#242424] hidden md:block">
+                <PaymenterSidebarBillingLinks
+                  isAdmin={sessionUser?.admin === "yes"}
+                  onOpen={(target) => setBillingDrawer({ open: true, ...target })}
+                />
+              </div>
+            )}
           </div>
+          <ServiceBillingDrawer
+            state={billingDrawer}
+            onClose={() => setBillingDrawer({ open: false })}
+            serviceFilter="db"
+            customerEmail={sessionUser?.email}
+          />
 
           <div className="p-2 border-t border-[#242424] flex items-center justify-between">
             <button
@@ -4684,12 +4704,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               <ServiceConfigGuard required={["postgres", "postgrest", "smtp"]} compact />
 
               {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
-                <NotConfiguredNotice
-                  compact
-                  feature="SparrowX DB Vector Engine"
-                  envVars={["postgresql-16-pgvector"]}
-                  configureHint="Enable the vector extension on your SparrowX DB node (CREATE EXTENSION vector;) to activate AI vector search."
-                />
+                <div
+                  role="status"
+                  className="rounded-xl border border-white/10 bg-[#0A0D14] px-3.5 py-2.5 text-xs text-zinc-300"
+                >
+                  Enable the <code className="font-mono text-white">pgvector</code> extension on your
+                  database to use vector search.
+                </div>
               )}
 
               {!provisionedDb && (
@@ -6644,20 +6665,21 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               {!provisionedDb ? (
-                <NotConfiguredNotice
-                  feature="Database Realtime"
-                  envVars={["DATABASE_URL", "PG_ADMIN_PASSWORD"]}
-                  configureHint="Provision an isolated PostgreSQL database from Project Overview first to attach real LISTEN/NOTIFY triggers."
-                />
+                <div
+                  role="status"
+                  className="rounded-xl border border-white/10 bg-[#0A0D14] px-4 py-3 text-xs text-zinc-300"
+                >
+                  Provision a database first to attach realtime listeners.
+                </div>
               ) : (
                 <>
                   {realtimeError && (
-                    <NotConfiguredNotice
-                      compact
-                      feature="PostgreSQL Realtime Listener"
-                      envVars={["PG_ADMIN_HOST", "PG_ADMIN_PASSWORD"]}
-                      configureHint={realtimeError}
-                    />
+                    <div
+                      role="status"
+                      className="rounded-xl border border-white/10 bg-[#0A0D14] px-3.5 py-2.5 text-xs text-zinc-300"
+                    >
+                      Realtime stream is currently unavailable.
+                    </div>
                   )}
 
                   {/* Live Broadcast Tester + Metrics Bar */}

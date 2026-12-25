@@ -166,8 +166,37 @@ export const Route = createFileRoute("/api/pay/order")({
           let verifiedExtraIpv4 = 0;
           let verifiedNightlyBackup = false;
           let verifiedWireguardMesh = true;
+          let verifiedInvoiceId: string | undefined;
 
-          if (service === "wallet") {
+          const requestedInvoiceId =
+            typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
+
+          if (requestedInvoiceId) {
+            const { getInvoiceById } = await import("@/lib/server/paymenter-engine.server");
+            const invoice = await getInvoiceById(requestedInvoiceId);
+            if (!invoice) {
+              return Response.json(
+                { ok: false, error: "Invoice not found." },
+                { status: 404, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            if (invoice.userEmail.toLowerCase() !== claims.email.trim().toLowerCase()) {
+              return Response.json(
+                { ok: false, error: "Forbidden: invoice belongs to another account." },
+                { status: 403, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            if (invoice.status !== "unpaid" && invoice.status !== "overdue") {
+              return Response.json(
+                { ok: false, error: `Invoice is already ${invoice.status}.` },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            verifiedInvoiceId = invoice.id;
+            verifiedPeriodDays = 0;
+            amountInr = Math.max(10, Math.round(invoice.totalInr));
+            planName = `Invoice ${invoice.invoiceNumber}`;
+          } else if (service === "wallet") {
             verifiedPeriodDays = 0;
             if (!Number.isFinite(amountInr) || amountInr < 10 || amountInr > 500_000) {
               return Response.json(
@@ -385,6 +414,7 @@ export const Route = createFileRoute("/api/pay/order")({
                 : {}),
               // Security (C-09): ALWAYS derive coinsToCredit server-side from verified amountInr
               coinsToCredit: Math.round(amountInr),
+              ...(verifiedInvoiceId ? { invoiceId: verifiedInvoiceId } : {}),
             },
           });
 

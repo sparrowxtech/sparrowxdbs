@@ -253,12 +253,12 @@ export function GameDiagnosticsPanel({
       )}
 
       {report && !report.clientApiConfigured && (
-        <NotConfiguredNotice
-          compact
-          feature="SparrowX Game Auto-Fix File & Power Bridge"
-          envVars={["PTERO_CLIENT_API_KEY"]}
-          configureHint="Configure PTERO_CLIENT_API_KEY in .env to enable live crash log reading, automatic upstream JAR/file import, and remote power recovery."
-        />
+        <div
+          role="status"
+          className="rounded-xl border border-white/10 bg-[#0A0D14] px-4 py-3 text-xs text-zinc-300"
+        >
+          Live log inspection and automated file repair are temporarily unavailable.
+        </div>
       )}
 
       {report && (

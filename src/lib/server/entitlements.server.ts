@@ -201,6 +201,36 @@ export async function resolveEntitlementsForEmail(
     }
   }
 
+  // 4. Paymenter-modeled native services lifecycle (honors active, suspended & terminated states)
+  try {
+    const { listServicesForEmail } = await import("./paymenter-engine.server");
+    const pServices = await listServicesForEmail(clean);
+    const activeKeys = new Set<EntitledService>();
+    const blockedKeys = new Map<EntitledService, string>();
+    for (const ps of pServices) {
+      const key = ps.serviceKey === "netsec" ? "shield" : ps.serviceKey;
+      if (!isEntitledService(key) || revoked.has(key)) continue;
+      if (ps.status === "active" && isFuture(ps.expiresAt)) {
+        activeKeys.add(key);
+        services[key] = better(services[key], {
+          active: true,
+          plan: ps.productName,
+          expiresAt: ps.expiresAt,
+          source: "subscription",
+        });
+      } else if (ps.status === "suspended" || ps.status === "terminated") {
+        blockedKeys.set(key, ps.productName);
+      }
+    }
+    for (const [key, planName] of blockedKeys.entries()) {
+      if (!activeKeys.has(key)) {
+        services[key] = { active: false, plan: planName, source: "subscription" };
+      }
+    }
+  } catch {
+    // Paymenter store unavailable → preserve existing entitlements
+  }
+
   return services;
 }
 

@@ -100,12 +100,6 @@ const SparrowxInfraEngine = lazy(() =>
 const SparrowxDeployDashboard = lazy(() =>
   import("@/components/SparrowxDeployDashboard").then((m) => ({ default: m.SparrowxDeployDashboard })),
 );
-const SparrowxAiPlatform = lazy(() =>
-  import("@/components/SparrowxAiPlatform").then((m) => ({ default: m.SparrowxAiPlatform })),
-);
-const SparrowxDpdpPlatform = lazy(() =>
-  import("@/components/SparrowxDpdpPlatform").then((m) => ({ default: m.SparrowxDpdpPlatform })),
-);
 
 const lazyEngineFallback = (
   <div className="min-h-screen bg-[#05060A] text-zinc-400 flex items-center justify-center font-mono text-xs">
@@ -168,6 +162,7 @@ import {
   Trash2,
   Bug,
   Users,
+  LifeBuoy,
   Wrench,
   X,
   Zap,
@@ -1682,6 +1677,10 @@ function Dashboard() {
       return;
     }
     if (
+      navLabel === "Members & Clients" ||
+      navLabel === "Services & Orders" ||
+      navLabel === "Invoices & Gateways" ||
+      navLabel === "Support Inbox" ||
       navLabel === "Client Subscriptions" ||
       navLabel === "Coins & Users" ||
       navLabel === "Free Hosting & Nodes" ||
@@ -1706,6 +1705,8 @@ function Dashboard() {
       navLabel === "My Services" ||
       navLabel === "Clients & Services" ||
       navLabel === "Subscriptions & Due Dates" ||
+      navLabel === "Invoices & Billing" ||
+      navLabel === "Support Tickets" ||
       navLabel === "Billing & Credits" ||
       navLabel === "Profile Management" ||
       navLabel === "Client Overview" ||
@@ -1930,8 +1931,6 @@ function Dashboard() {
   const isShieldDomainOrParam = seoKey === "shield" || clientIngressOverride.shield;
   const isInfraDomain = seoKey === "infra";
   const isDeployDomain = seoKey === "deploy";
-  const isAiDomain = seoKey === "ai";
-  const isDpdpDomain = seoKey === "dpdp";
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2223,22 +2222,6 @@ function Dashboard() {
         </Suspense>
       );
     }
-    if (isAiDomain) {
-      return (
-        <Suspense fallback={lazyEngineFallback}>
-          <SparrowxAiPlatform />
-          <BackgroundEngineToaster />
-        </Suspense>
-      );
-    }
-    if (isDpdpDomain) {
-      return (
-        <Suspense fallback={lazyEngineFallback}>
-          <SparrowxDpdpPlatform />
-          <BackgroundEngineToaster />
-        </Suspense>
-      );
-    }
   }
 
   // UN-AUTHENTICATED INGRESS
@@ -2264,8 +2247,6 @@ function Dashboard() {
                     shield: "https://sec.sparrowx.net",
                     infra: "https://infra.sparrowx.net",
                     deploy: "https://deploy.sparrowx.net",
-                    ai: "https://ai.sparrowx.net",
-                    dpdp: "https://dpdp.sparrowx.net",
                     netsec: "https://netsec.sparrowx.net",
                     game: "https://game.sparrowx.net",
                     api: "https://api.sparrowx.net",
@@ -2280,8 +2261,6 @@ function Dashboard() {
                     shield: "/shield",
                     infra: "/infra",
                     deploy: "/deploy",
-                    ai: "/ai",
-                    dpdp: "/dpdp",
                     game: "/game",
                     api: "/gateway",
                   };
@@ -3020,6 +2999,8 @@ function Dashboard() {
               (activeNav === "My Services" ||
                 activeNav === "Subscriptions & Due Dates" ||
                 activeNav === "Billing & Credits" ||
+                activeNav === "Invoices & Billing" ||
+                activeNav === "Support Tickets" ||
                 activeNav === "Profile Management"))) && (
             <ClientPortalView
               activeNav={activeNav}
@@ -5633,6 +5614,8 @@ function AppSidebar({
       count: tenantCount > 0 ? String(tenantCount) : undefined,
     },
     { label: "Subscriptions & Due Dates", icon: CreditCard },
+    { label: "Invoices & Billing", icon: FileText },
+    { label: "Support Tickets", icon: LifeBuoy },
     { label: "Billing & Credits", icon: SparrowxCoinIcon, count: "COINS" },
     { label: "Profile Management", icon: Users },
     { label: "Activity History", icon: Clock3 },
@@ -5654,6 +5637,10 @@ function AppSidebar({
   // SparrowX Admin & Subscription Command Center Sidebar
   const adminNavItems: Array<{ label: string; icon: typeof Activity; count?: string | undefined }> =
     [
+      { label: "Members & Clients", icon: Users },
+      { label: "Services & Orders", icon: Server },
+      { label: "Invoices & Gateways", icon: FileText },
+      { label: "Support Inbox", icon: LifeBuoy },
       {
         label: "Client Subscriptions",
         icon: Users,
@@ -5686,6 +5673,8 @@ function AppSidebar({
       activeNav === "Defense Updates & Intel" ||
       activeNav === "Defense Updates & Threat Intel" ||
       activeNav === "Subscriptions & Due Dates" ||
+      activeNav === "Invoices & Billing" ||
+      activeNav === "Support Tickets" ||
       activeNav === "Billing & Credits" ||
       activeNav === "Profile Management" ||
       activeNav === "Troubleshooting & Docs" ||

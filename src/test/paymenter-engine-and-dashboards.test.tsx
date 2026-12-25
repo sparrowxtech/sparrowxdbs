@@ -1,0 +1,334 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "spx-paymenter-test-"));
+
+describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governance Engine", () => {
+  beforeEach(() => {
+    process.env.SPARROWX_DATA_DIR = tempDir;
+    vi.resetModules();
+  });
+
+  afterEach(async () => {
+    const pay = await import("@/lib/server/paymenter-engine.server");
+    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    pay.resetPaymenterStoreForTests();
+    wallet.resetDiskWalletForTests();
+  });
+
+  it("activates service on coin payment, updates entitlements, and revokes on admin suspension", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    const ent = await import("@/lib/server/entitlements.server");
+
+    const email = "buyer@sparrowx.net";
+    await wallet.creditUnifiedWalletCoins({
+      email,
+      coins: 2000,
+      description: "Test topup",
+      reference: "ref-test-1",
+    });
+
+    const svc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "infra",
+      productName: "Xeon Gold-2 VPS",
+      planId: "xeon-vps-2",
+      billingCycle: "monthly",
+      priceInr: 839,
+      status: "pending",
+    });
+
+    const inv = await eng.createInvoice({
+      email,
+      serviceId: svc.id,
+      items: [{ description: "Xeon Gold-2 VPS (monthly)", unitPriceInr: 839, serviceId: svc.id }],
+    });
+
+    const paid = await eng.payInvoiceWithCoins(inv.id, email);
+    expect(paid.ok).toBe(true);
+    if (paid.ok) {
+      expect(paid.invoice.status).toBe("paid");
+      expect(paid.service?.status).toBe("active");
+      expect(paid.balance).toBe(1161);
+    }
+
+    const activeEnt = await ent.resolveEntitlementsForEmail(email);
+    expect(activeEnt.infra?.active).toBe(true);
+
+    // Admin suspends service -> entitlement flips to inactive immediately
+    await eng.updateServiceStatus(svc.id, "suspended");
+    const suspendedEnt = await ent.resolveEntitlementsForEmail(email);
+    expect(suspendedEnt.infra?.active).toBe(false);
+  });
+
+  it("runs recurring billing automation: creates renewals, auto-pays via coins, and suspends overdue services", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+
+    // 1. Auto-renew customer with enough balance
+    await wallet.creditUnifiedWalletCoins({
+      email: "auto@sparrowx.net",
+      coins: 1500,
+      description: "Seed balance",
+      reference: "ref-auto-1",
+    });
+    const autoSvc = await eng.adminGrantOrCreateService({
+      email: "auto@sparrowx.net",
+      serviceKey: "db",
+      productName: "Cloud DB Pro",
+      priceInr: 499,
+      durationDays: 2, // Due within 7 days
+      autoRenew: true,
+    });
+    expect(autoSvc.status).toBe("active");
+
+    // 2. Unpaid customer with overdue invoice (> 3 days past due)
+    const overdueSvc = await eng.adminGrantOrCreateService({
+      email: "late@sparrowx.net",
+      serviceKey: "deploy",
+      productName: "Deploy PaaS Pro",
+      priceInr: 499,
+      durationDays: 1,
+      autoRenew: false,
+    });
+    await eng.createInvoice({
+      email: "late@sparrowx.net",
+      serviceId: overdueSvc.id,
+      dueDate: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+      items: [{ description: "Deploy PaaS Pro renewal", unitPriceInr: 499, serviceId: overdueSvc.id }],
+    });
+
+    const report = await eng.runBillingAutomationCycle();
+    expect(report.renewalInvoicesCreated).toBeGreaterThanOrEqual(1);
+    expect(report.autoPaidInvoices).toBe(1);
+    expect(report.overdueInvoicesMarked).toBe(1);
+    expect(report.servicesSuspended).toBe(1);
+
+    const lateSvcAfter = await eng.getServiceById(overdueSvc.id);
+    expect(lateSvcAfter?.status).toBe("suspended");
+  });
+
+  it("handles support ticket lifecycle, member suspension governance, and gateway toggles", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+
+    // Member governance
+    await eng.recordMemberLogin("member@sparrowx.net", "Member One");
+    await eng.setMemberStatus("member@sparrowx.net", "suspended", "Chargeback under review");
+    const blocked = await eng.isMemberBlocked("member@sparrowx.net");
+    expect(blocked.blocked).toBe(true);
+    expect(blocked.status).toBe("suspended");
+    expect(blocked.message).toContain("Chargeback under review");
+
+    // Support tickets
+    const ticket = await eng.createTicket({
+      userEmail: "member@sparrowx.net",
+      userName: "Member One",
+      subject: "Need invoice PDF help",
+      department: "billing",
+      priority: "high",
+      message: "Please verify my latest UPI transaction.",
+    });
+    expect(ticket.status).toBe("open");
+
+    const answered = await eng.replyToTicket({
+      ticketId: ticket.id,
+      senderEmail: "admin@sparrowx.net",
+      senderName: "Staff",
+      senderRole: "admin",
+      body: "Verified and settled!",
+    });
+    expect(answered.status).toBe("answered");
+    expect(answered.messages).toHaveLength(2);
+
+    const closed = await eng.updateTicketStatus(ticket.id, "closed", "member@sparrowx.net", false);
+    expect(closed.status).toBe("closed");
+
+    // Payment gateway toggles
+    const updatedGws = await eng.setPaymentGatewayEnabled("binance_usdt_bep20", false, "admin@sparrowx.net");
+    const bep20 = updatedGws.find((g) => g.id === "binance_usdt_bep20");
+    expect(bep20?.enabled).toBe(false);
+  });
+
+  it("settles a linked unpaid invoice via UPI/Binance order without double-crediting wallet coins", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const pay = await import("@/lib/server/sparrowx-pay.server");
+    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+
+    const email = "upi-inv@sparrowx.net";
+    const pendingSvc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "infra",
+      productName: "Xeon Gold-1 VPS",
+      planId: "xeon-vps-1",
+      billingCycle: "monthly",
+      priceInr: 420,
+      status: "pending",
+    });
+    const inv = await eng.createInvoice({
+      email,
+      serviceId: pendingSvc.id,
+      items: [{ description: "Xeon Gold-1 VPS (monthly)", unitPriceInr: 420, serviceId: pendingSvc.id }],
+    });
+
+    process.env.SPARROWX_UPI_BRIDGE_SECRET = "test-upi-bridge-secret";
+    const order = pay.createSparrowxPayOrder({
+      method: "upi",
+      service: "wallet",
+      planId: `invoice-${inv.invoiceNumber}`,
+      planName: `Invoice ${inv.invoiceNumber}`,
+      amountInr: inv.totalInr,
+      customerEmail: email,
+      metadata: { invoiceId: inv.id },
+    });
+
+    const ingest = await pay.ingestVerifiedUpiCredit({
+      utr: "987654321012",
+      amountInr: Number(order.exactAmount),
+      orderId: order.orderId,
+    });
+    expect(ingest.matched).toBe(true);
+    expect(ingest.order?.status).toBe("PAID");
+
+    const settledInv = await eng.getInvoiceById(inv.id);
+    const activeSvc = await eng.getServiceById(pendingSvc.id);
+    const w = await wallet.getUnifiedWalletForEmail(email, 5);
+    expect(settledInv?.status).toBe("paid");
+    expect(activeSvc?.status).toBe("active");
+    expect(w.coins).toBe(0);
+    pay.clearPayLedgerForTests();
+  });
+});
+
+describe("Paymenter UI Components & Upgraded Login Page", () => {
+  beforeAll(() => {
+    HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("renders ClientBillingHub KPIs, services, and invoices from /api/billing/dashboard", async () => {
+    const { ClientBillingHub } = await import("@/components/billing/ClientBillingHub");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          email: "client@sparrowx.net",
+          userUid: "12345",
+          memberStatus: "active",
+          kpis: {
+            activeServices: 2,
+            suspendedServices: 0,
+            unpaidInvoicesCount: 1,
+            unpaidInvoicesTotalInr: 839,
+            openTicketsCount: 1,
+            coinsBalance: 1200,
+          },
+          services: [
+            {
+              id: "SVC-1",
+              userEmail: "client@sparrowx.net",
+              userUid: "12345",
+              serviceKey: "infra",
+              productName: "Xeon Gold-2 VPS",
+              planId: "xeon-vps-2",
+              billingCycle: "monthly",
+              priceInr: 839,
+              currency: "INR",
+              status: "active",
+              autoRenew: true,
+              nextDueDate: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          invoices: [],
+          tickets: [],
+          gateways: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<ClientBillingHub initialTab="services" customerEmail="client@sparrowx.net" />);
+    await waitFor(() => {
+      expect(screen.getByText("Xeon Gold-2 VPS")).toBeDefined();
+    });
+    expect(screen.getByText("1,200")).toBeDefined();
+  });
+
+  it("renders AdminBillingConsole members table and inspector", async () => {
+    const { AdminBillingConsole } = await import("@/components/billing/AdminBillingConsole");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          kpis: {
+            totalMembers: 1,
+            suspendedMembers: 0,
+            activeServices: 1,
+            unpaidInvoices: 0,
+            paidRevenueInr: 839,
+            openTickets: 0,
+          },
+          members: [
+            {
+              uid: "54321",
+              email: "vip@sparrowx.net",
+              fullName: "VIP Operator",
+              role: "client",
+              status: "active",
+              coins: 5000,
+              activeServicesCount: 1,
+              totalServicesCount: 1,
+              unpaidInvoicesCount: 0,
+              openTicketsCount: 0,
+              totalSpentInr: 839,
+              createdAt: new Date().toISOString(),
+              source: "ledger",
+            },
+          ],
+          services: [],
+          invoices: [],
+          tickets: [],
+          gateways: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<AdminBillingConsole initialSection="members" />);
+    await waitFor(() => {
+      expect(screen.getByText("VIP Operator")).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Inspect/i }));
+    expect(screen.getByText(/Account Governance/i)).toBeDefined();
+  });
+
+  it("upgrades SparrowxLoginPage with segmented tabs, proper autofill attributes, and password visibility toggle", async () => {
+    const { SparrowxLoginPage } = await import("@/routes/login");
+    render(<SparrowxLoginPage initialNextPath="/infra/dashboard" />);
+
+    const emailInput = screen.getByLabelText(/Work Email/i) as HTMLInputElement;
+    const passwordInput = screen.getByLabelText(/^Password$/i) as HTMLInputElement;
+    expect(emailInput.getAttribute("autocomplete")).toBe("username");
+    expect(passwordInput.getAttribute("autocomplete")).toBe("current-password");
+    expect(passwordInput.type).toBe("password");
+
+    const showToggle = screen.getByRole("button", { name: /Show password/i });
+    fireEvent.click(showToggle);
+    expect(passwordInput.type).toBe("text");
+
+    const createTab = screen.getByRole("tab", { name: /Create Account/i });
+    fireEvent.click(createTab);
+    expect(screen.getByLabelText(/Full Name/i).getAttribute("autocomplete")).toBe("name");
+    expect(passwordInput.getAttribute("autocomplete")).toBe("new-password");
+  });
+});

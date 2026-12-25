@@ -138,7 +138,7 @@ export function ContactSection() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-300">
               <Mail className="size-3.5 text-white" aria-hidden="true" />
-              <span>DIRECT FOUNDER ACCESS &amp; ROWIE SUPPORT</span>
+              <span>CONTACT</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans inline-flex flex-wrap items-center gap-2.5">
               <span>Talk directly with our engineering team.</span>

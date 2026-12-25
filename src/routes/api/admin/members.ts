@@ -1,0 +1,324 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+import type {
+  PaymenterInvoiceStatus,
+  PaymenterMemberStatus,
+  PaymenterServiceStatus,
+  PaymenterTicketDepartment,
+  PaymenterTicketStatus,
+} from "@/lib/server/paymenter-engine.server";
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+const AdminActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("update_member"),
+    email: z.string().trim().email(),
+    fullName: z.string().trim().max(120).optional(),
+    adminNotes: z.string().trim().max(2000).optional(),
+    role: z.enum(["admin", "client"]).optional(),
+  }),
+  z.object({
+    action: z.literal("set_member_status"),
+    email: z.string().trim().email(),
+    status: z.enum(["active", "suspended", "banned"]),
+    reason: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    action: z.literal("adjust_member_coins"),
+    email: z.string().trim().email(),
+    mode: z.enum(["add", "subtract", "set"]),
+    amount: z.coerce.number().int().min(0).max(10_000_000),
+    note: z.string().trim().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("grant_service"),
+    email: z.string().trim().email(),
+    serviceKey: z.string().trim().min(2).max(40),
+    productName: z.string().trim().min(2).max(140),
+    planId: z.string().trim().max(80).optional(),
+    billingCycle: z.enum(["monthly", "quarterly", "semiannual", "annual", "one_time"]).default("monthly"),
+    priceInr: z.coerce.number().int().min(0).max(500_000).default(0),
+    durationDays: z.coerce.number().int().min(1).max(3650).default(30),
+    autoRenew: z.boolean().default(true),
+  }),
+  z.object({
+    action: z.literal("update_service"),
+    serviceId: z.string().trim().min(3).max(80),
+    status: z.enum(["pending", "active", "suspended", "cancelled", "terminated"]),
+    extendDays: z.coerce.number().int().min(0).max(3650).optional(),
+    cancellationReason: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    action: z.literal("create_invoice"),
+    email: z.string().trim().email(),
+    serviceId: z.string().trim().max(80).optional(),
+    description: z.string().trim().min(2).max(240),
+    amountInr: z.coerce.number().int().min(0).max(500_000),
+    dueDays: z.coerce.number().int().min(1).max(90).default(7),
+  }),
+  z.object({
+    action: z.literal("update_invoice"),
+    invoiceId: z.string().trim().min(3).max(80),
+    invoiceAction: z.enum(["mark_paid", "refund", "cancel"]),
+  }),
+  z.object({
+    action: z.literal("reply_ticket"),
+    ticketId: z.string().trim().min(3).max(80),
+    message: z.string().trim().min(1).max(4000),
+  }),
+  z.object({
+    action: z.literal("update_ticket"),
+    ticketId: z.string().trim().min(3).max(80),
+    status: z.enum(["open", "awaiting_reply", "answered", "closed"]),
+    priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
+  }),
+  z.object({
+    action: z.literal("toggle_gateway"),
+    gatewayId: z.enum(["sparrowx_coins", "upi", "binance_usdt_trc20", "binance_usdt_bep20", "razorpay"]),
+    enabled: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("run_billing_cron"),
+  }),
+]);
+
+async function requireAdmin(request: Request) {
+  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const isAdminKey = hasValidAdminKey(request);
+  const claims = await readMasterSsoFromRequest(request);
+  if (!isAdminKey && !claims) {
+    return {
+      ok: false as const,
+      response: Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE }),
+    };
+  }
+  const verified = isAdminKey || (await isActiveAdminClaims(claims));
+  if (!verified) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { ok: false, error: "Forbidden: Administrator privileges required." },
+        { status: 403, headers: NO_STORE },
+      ),
+    };
+  }
+  return {
+    ok: true as const,
+    actorEmail: claims?.email || "master-admin-key",
+    actorName: claims?.fullName || "SparrowX Admin",
+  };
+}
+
+export const Route = createFileRoute("/api/admin/members")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const ip = extractClientIp(request);
+        const rate = checkDbRateLimit(`admin-members-get:${ip}`, 60, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            { ok: false, error: "Too many requests." },
+            { status: 429, headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } },
+          );
+        }
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+
+        const sp = new URL(request.url).searchParams;
+        const view = sp.get("view") || "overview";
+        const q = sp.get("q") || undefined;
+        const status = sp.get("status") || "all";
+        const department = sp.get("department") || "all";
+
+        try {
+          const eng = await import("@/lib/server/paymenter-engine.server");
+          const [members, services, invoices, tickets, gateways] = await Promise.all([
+            eng.listAdminMembers(
+              view === "members" || view === "overview" ? q : undefined,
+              (view === "members" ? status : "all") as PaymenterMemberStatus | "all",
+            ),
+            eng.listAllServices({
+              status: (view === "services" ? status : "all") as PaymenterServiceStatus | "all",
+              q: view === "services" ? q : undefined,
+            }),
+            eng.listAllInvoices({
+              status: (view === "invoices" ? status : "all") as PaymenterInvoiceStatus | "all",
+              q: view === "invoices" ? q : undefined,
+            }),
+            eng.listAllTickets({
+              status: (view === "tickets" ? status : "all") as PaymenterTicketStatus | "all",
+              department: (view === "tickets" ? department : "all") as PaymenterTicketDepartment | "all",
+              q: view === "tickets" ? q : undefined,
+            }),
+            eng.listPaymentGateways(),
+          ]);
+
+          const kpis = {
+            totalMembers: members.length,
+            suspendedMembers: members.filter((m) => m.status !== "active").length,
+            activeServices: services.filter((s) => s.status === "active").length,
+            unpaidInvoices: invoices.filter((i) => i.status === "unpaid" || i.status === "overdue").length,
+            paidRevenueInr: invoices.filter((i) => i.status === "paid").reduce((s, i) => s + i.totalInr, 0),
+            openTickets: tickets.filter((t) => t.status !== "closed").length,
+          };
+
+          return Response.json(
+            { ok: true, kpis, members, services, invoices, tickets, gateways },
+            { headers: NO_STORE },
+          );
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to load admin console data." },
+            { status: 500, headers: NO_STORE },
+          );
+        }
+      },
+
+      POST: async ({ request }) => {
+        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const ip = extractClientIp(request);
+        const rate = checkDbRateLimit(`admin-members-post:${ip}`, 40, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            { ok: false, error: "Too many requests." },
+            { status: 429, headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } },
+          );
+        }
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+
+        let body: unknown;
+        try {
+          body = await request.json();
+        } catch {
+          return Response.json({ ok: false, error: "Invalid JSON payload." }, { status: 400, headers: NO_STORE });
+        }
+        const parsed = AdminActionSchema.safeParse(body);
+        if (!parsed.success) {
+          return Response.json(
+            { ok: false, error: parsed.error.issues[0]?.message || "Invalid admin request." },
+            { status: 400, headers: NO_STORE },
+          );
+        }
+
+        try {
+          const eng = await import("@/lib/server/paymenter-engine.server");
+          const input = parsed.data;
+
+          switch (input.action) {
+            case "update_member": {
+              const profile = await eng.updateMemberProfile({
+                email: input.email,
+                fullName: input.fullName,
+                adminNotes: input.adminNotes,
+              });
+              if (input.role) {
+                const { setUserAdminRoleInDb } = await import("@/lib/server/master-sso.server");
+                await setUserAdminRoleInDb({
+                  email: input.email,
+                  fullName: input.fullName ?? null,
+                  makeAdmin: input.role === "admin",
+                }).catch(() => {});
+              }
+              return Response.json({ ok: true, profile }, { headers: NO_STORE });
+            }
+            case "set_member_status": {
+              const profile = await eng.setMemberStatus(input.email, input.status, input.reason);
+              return Response.json({ ok: true, profile }, { headers: NO_STORE });
+            }
+            case "adjust_member_coins": {
+              const { adminAdjustUserCoinsByUidOrEmail } = await import(
+                "@/lib/server/sparrowx-wallet.server"
+              );
+              const result = await adminAdjustUserCoinsByUidOrEmail({
+                email: input.email,
+                mode: input.mode,
+                amount: input.amount,
+                note: input.note || `Admin console adjustment by ${auth.actorEmail}`,
+                actorEmail: auth.actorEmail,
+              });
+              return Response.json({ ok: true, result }, { headers: NO_STORE });
+            }
+            case "grant_service": {
+              const service = await eng.adminGrantOrCreateService({
+                email: input.email,
+                serviceKey: input.serviceKey,
+                productName: input.productName,
+                planId: input.planId,
+                billingCycle: input.billingCycle,
+                priceInr: input.priceInr,
+                durationDays: input.durationDays,
+                autoRenew: input.autoRenew,
+              });
+              return Response.json({ ok: true, service }, { headers: NO_STORE });
+            }
+            case "update_service": {
+              const service = await eng.updateServiceStatus(input.serviceId, input.status, {
+                extendDays: input.extendDays,
+                cancellationReason: input.cancellationReason,
+              });
+              return Response.json({ ok: true, service }, { headers: NO_STORE });
+            }
+            case "create_invoice": {
+              const dueDate = new Date(Date.now() + input.dueDays * 86_400_000).toISOString();
+              const invoice = await eng.createInvoice({
+                email: input.email,
+                serviceId: input.serviceId,
+                dueDate,
+                items: [{ description: input.description, quantity: 1, unitPriceInr: input.amountInr }],
+              });
+              return Response.json({ ok: true, invoice }, { headers: NO_STORE });
+            }
+            case "update_invoice": {
+              const res = await eng.adminUpdateInvoiceStatus(
+                input.invoiceId,
+                input.invoiceAction,
+                auth.actorEmail,
+              );
+              return Response.json({ ok: true, ...res }, { headers: NO_STORE });
+            }
+            case "reply_ticket": {
+              const ticket = await eng.replyToTicket({
+                ticketId: input.ticketId,
+                senderEmail: auth.actorEmail,
+                senderName: auth.actorName,
+                senderRole: "admin",
+                body: input.message,
+              });
+              return Response.json({ ok: true, ticket }, { headers: NO_STORE });
+            }
+            case "update_ticket": {
+              const ticket = await eng.updateTicketStatus(
+                input.ticketId,
+                input.status,
+                auth.actorEmail,
+                true,
+                input.priority,
+              );
+              return Response.json({ ok: true, ticket }, { headers: NO_STORE });
+            }
+            case "toggle_gateway": {
+              const gateways = await eng.setPaymentGatewayEnabled(
+                input.gatewayId,
+                input.enabled,
+                auth.actorEmail,
+              );
+              return Response.json({ ok: true, gateways }, { headers: NO_STORE });
+            }
+            case "run_billing_cron": {
+              const report = await eng.runBillingAutomationCycle();
+              return Response.json({ ok: true, report }, { headers: NO_STORE });
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Admin action failed.";
+          const status = /not found/i.test(msg) ? 404 : 400;
+          return Response.json({ ok: false, error: msg }, { status, headers: NO_STORE });
+        }
+      },
+    },
+  },
+});

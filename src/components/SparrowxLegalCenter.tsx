@@ -71,11 +71,6 @@ export function SparrowxLegalCenter({
       {/* Hero Banner */}
       <section className="border-b border-white/5 bg-gradient-to-b from-[#0C101A] to-[#07090F] py-10 sm:py-14 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-mono font-medium">
-            <ShieldCheck className="size-3.5" />
-            <span>Sovereign Cloud &bull; Verified Data Protection Standards</span>
-          </div>
-
           <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
             Terms of Service &amp; Refund Policy
           </h1>
@@ -377,10 +372,10 @@ export function SparrowxLegalCenter({
             <div className="p-6 rounded-2xl bg-gradient-to-br from-[#0B151F] to-[#080E17] border-2 border-emerald-500/50 shadow-2xl space-y-4">
               <div className="flex items-center gap-2.5 text-emerald-400 font-extrabold text-base uppercase tracking-wider">
                 <ShieldCheck className="size-5 shrink-0" />
-                <span>Enterprise Data Sovereignty &amp; Privacy Guarantee</span>
+                <span>Data Security &amp; Privacy</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-                Your data is completely sovereign, encrypted, and isolated. Don&apos;t worry about anything.
+                Your data is encrypted and isolated per tenant.
               </h2>
               <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
                 SparrowX was built from the ground up for builders who refuse to compromise on security.

@@ -44,7 +44,7 @@ describe("SparrowX Legal Center, Terms of Service & Refund Policy", () => {
     render(<SparrowxLegalCenter initialTab="security" />);
 
     expect(
-      screen.getByText(/Your data is completely sovereign, encrypted, and isolated\. Don't worry about anything\./i)
+      screen.getByText(/Your data is encrypted and isolated per tenant\./i)
     ).toBeDefined();
     expect(
       screen.getByText(/Zero-Knowledge Client Encryption/i)
@@ -69,7 +69,7 @@ describe("SparrowX Legal Center, Terms of Service & Refund Policy", () => {
     const secBtn = screen.getByRole("button", { name: /Data Security Guarantee/i });
     fireEvent.click(secBtn);
     expect(
-      screen.getByText(/Enterprise Data Sovereignty & Privacy Guarantee/i)
+      screen.getByText(/Data Security & Privacy/i)
     ).toBeDefined();
 
     const srvBtn = screen.getByRole("button", { name: /Service-Specific Appendices/i });

@@ -10,12 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AiRouteImport } from './routes/ai'
 import { Route as DbRouteImport } from './routes/db'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as DeploymentsRouteImport } from './routes/deployments'
 import { Route as DomainsRouteImport } from './routes/domains'
-import { Route as DpdpRouteImport } from './routes/dpdp'
 import { Route as DropRouteImport } from './routes/drop'
 import { Route as ErrorsRouteImport } from './routes/errors'
 import { Route as FreeHostingRouteImport } from './routes/free-hosting'
@@ -44,12 +42,15 @@ import { Route as InfraDashboardRouteImport } from './routes/infra.dashboard'
 import { Route as ProjectsIdRouteImport } from './routes/projects.$id'
 import { Route as ApiAdminCoinsRouteImport } from './routes/api/admin/coins'
 import { Route as ApiAdminFreeHostingRouteImport } from './routes/api/admin/free-hosting'
+import { Route as ApiAdminMembersRouteImport } from './routes/api/admin/members'
 import { Route as ApiAdminPromosRouteImport } from './routes/api/admin/promos'
 import { Route as ApiAdminPteroSecurityRouteImport } from './routes/api/admin/ptero-security'
-import { Route as ApiAiAdminRouteImport } from './routes/api/ai/admin'
-import { Route as ApiAiInstancesRouteImport } from './routes/api/ai/instances'
 import { Route as ApiAuthMasterSsoRouteImport } from './routes/api/auth/master-sso'
 import { Route as ApiAuthVerifyEmailRouteImport } from './routes/api/auth/verify-email'
+import { Route as ApiBillingDashboardRouteImport } from './routes/api/billing/dashboard'
+import { Route as ApiBillingInvoicesRouteImport } from './routes/api/billing/invoices'
+import { Route as ApiBillingServicesRouteImport } from './routes/api/billing/services'
+import { Route as ApiBillingTicketsRouteImport } from './routes/api/billing/tickets'
 import { Route as ApiClientProtectGenerateRouteImport } from './routes/api/client-protect/generate'
 import { Route as ApiClientProtectHeartbeatRouteImport } from './routes/api/client-protect/heartbeat'
 import { Route as ApiClientEntitlementsRouteImport } from './routes/api/client/entitlements'
@@ -114,11 +115,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AiRoute = AiRouteImport.update({
-  id: '/ai',
-  path: '/ai',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DbRoute = DbRouteImport.update({
   id: '/db',
   path: '/db',
@@ -137,11 +133,6 @@ const DeploymentsRoute = DeploymentsRouteImport.update({
 const DomainsRoute = DomainsRouteImport.update({
   id: '/domains',
   path: '/domains',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DpdpRoute = DpdpRouteImport.update({
-  id: '/dpdp',
-  path: '/dpdp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DropRoute = DropRouteImport.update({
@@ -284,6 +275,11 @@ const ApiAdminFreeHostingRoute = ApiAdminFreeHostingRouteImport.update({
   path: '/api/admin/free-hosting',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminMembersRoute = ApiAdminMembersRouteImport.update({
+  id: '/api/admin/members',
+  path: '/api/admin/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminPromosRoute = ApiAdminPromosRouteImport.update({
   id: '/api/admin/promos',
   path: '/api/admin/promos',
@@ -294,16 +290,6 @@ const ApiAdminPteroSecurityRoute = ApiAdminPteroSecurityRouteImport.update({
   path: '/api/admin/ptero-security',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAiAdminRoute = ApiAiAdminRouteImport.update({
-  id: '/api/ai/admin',
-  path: '/api/ai/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAiInstancesRoute = ApiAiInstancesRouteImport.update({
-  id: '/api/ai/instances',
-  path: '/api/ai/instances',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiAuthMasterSsoRoute = ApiAuthMasterSsoRouteImport.update({
   id: '/api/auth/master-sso',
   path: '/api/auth/master-sso',
@@ -312,6 +298,26 @@ const ApiAuthMasterSsoRoute = ApiAuthMasterSsoRouteImport.update({
 const ApiAuthVerifyEmailRoute = ApiAuthVerifyEmailRouteImport.update({
   id: '/api/auth/verify-email',
   path: '/api/auth/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingDashboardRoute = ApiBillingDashboardRouteImport.update({
+  id: '/api/billing/dashboard',
+  path: '/api/billing/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingInvoicesRoute = ApiBillingInvoicesRouteImport.update({
+  id: '/api/billing/invoices',
+  path: '/api/billing/invoices',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingServicesRoute = ApiBillingServicesRouteImport.update({
+  id: '/api/billing/services',
+  path: '/api/billing/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingTicketsRoute = ApiBillingTicketsRouteImport.update({
+  id: '/api/billing/tickets',
+  path: '/api/billing/tickets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiClientProtectGenerateRoute =
@@ -614,12 +620,10 @@ const ApiDeployDeploymentsIdStreamRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
   '/domains': typeof DomainsRoute
-  '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
@@ -648,12 +652,15 @@ export interface FileRoutesByFullPath {
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/members': typeof ApiAdminMembersRoute
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
-  '/api/ai/admin': typeof ApiAiAdminRoute
-  '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
+  '/api/billing/dashboard': typeof ApiBillingDashboardRoute
+  '/api/billing/invoices': typeof ApiBillingInvoicesRoute
+  '/api/billing/services': typeof ApiBillingServicesRoute
+  '/api/billing/tickets': typeof ApiBillingTicketsRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
   '/api/client/entitlements': typeof ApiClientEntitlementsRoute
@@ -715,12 +722,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
   '/domains': typeof DomainsRoute
-  '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
@@ -749,12 +754,15 @@ export interface FileRoutesByTo {
   '/infra': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/members': typeof ApiAdminMembersRoute
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
-  '/api/ai/admin': typeof ApiAiAdminRoute
-  '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
+  '/api/billing/dashboard': typeof ApiBillingDashboardRoute
+  '/api/billing/invoices': typeof ApiBillingInvoicesRoute
+  '/api/billing/services': typeof ApiBillingServicesRoute
+  '/api/billing/tickets': typeof ApiBillingTicketsRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
   '/api/client/entitlements': typeof ApiClientEntitlementsRoute
@@ -817,12 +825,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/ai': typeof AiRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
   '/domains': typeof DomainsRoute
-  '/dpdp': typeof DpdpRoute
   '/drop': typeof DropRoute
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
@@ -851,12 +857,15 @@ export interface FileRoutesById {
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
+  '/api/admin/members': typeof ApiAdminMembersRoute
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
-  '/api/ai/admin': typeof ApiAiAdminRoute
-  '/api/ai/instances': typeof ApiAiInstancesRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
+  '/api/billing/dashboard': typeof ApiBillingDashboardRoute
+  '/api/billing/invoices': typeof ApiBillingInvoicesRoute
+  '/api/billing/services': typeof ApiBillingServicesRoute
+  '/api/billing/tickets': typeof ApiBillingTicketsRoute
   '/api/client-protect/generate': typeof ApiClientProtectGenerateRoute
   '/api/client-protect/heartbeat': typeof ApiClientProtectHeartbeatRoute
   '/api/client/entitlements': typeof ApiClientEntitlementsRoute
@@ -920,12 +929,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/ai'
     | '/db'
     | '/deploy'
     | '/deployments'
     | '/domains'
-    | '/dpdp'
     | '/drop'
     | '/errors'
     | '/free-hosting'
@@ -954,12 +961,15 @@ export interface FileRouteTypes {
     | '/infra/'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
+    | '/api/admin/members'
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
-    | '/api/ai/admin'
-    | '/api/ai/instances'
     | '/api/auth/master-sso'
     | '/api/auth/verify-email'
+    | '/api/billing/dashboard'
+    | '/api/billing/invoices'
+    | '/api/billing/services'
+    | '/api/billing/tickets'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
     | '/api/client/entitlements'
@@ -1021,12 +1031,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/ai'
     | '/db'
     | '/deploy'
     | '/deployments'
     | '/domains'
-    | '/dpdp'
     | '/drop'
     | '/errors'
     | '/free-hosting'
@@ -1055,12 +1063,15 @@ export interface FileRouteTypes {
     | '/infra'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
+    | '/api/admin/members'
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
-    | '/api/ai/admin'
-    | '/api/ai/instances'
     | '/api/auth/master-sso'
     | '/api/auth/verify-email'
+    | '/api/billing/dashboard'
+    | '/api/billing/invoices'
+    | '/api/billing/services'
+    | '/api/billing/tickets'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
     | '/api/client/entitlements'
@@ -1122,12 +1133,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/ai'
     | '/db'
     | '/deploy'
     | '/deployments'
     | '/domains'
-    | '/dpdp'
     | '/drop'
     | '/errors'
     | '/free-hosting'
@@ -1156,12 +1165,15 @@ export interface FileRouteTypes {
     | '/infra/'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
+    | '/api/admin/members'
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
-    | '/api/ai/admin'
-    | '/api/ai/instances'
     | '/api/auth/master-sso'
     | '/api/auth/verify-email'
+    | '/api/billing/dashboard'
+    | '/api/billing/invoices'
+    | '/api/billing/services'
+    | '/api/billing/tickets'
     | '/api/client-protect/generate'
     | '/api/client-protect/heartbeat'
     | '/api/client/entitlements'
@@ -1224,12 +1236,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AiRoute: typeof AiRoute
   DbRoute: typeof DbRoute
   DeployRoute: typeof DeployRouteWithChildren
   DeploymentsRoute: typeof DeploymentsRoute
   DomainsRoute: typeof DomainsRoute
-  DpdpRoute: typeof DpdpRoute
   DropRoute: typeof DropRoute
   ErrorsRoute: typeof ErrorsRoute
   FreeHostingRoute: typeof FreeHostingRoute
@@ -1257,12 +1267,15 @@ export interface RootRouteChildren {
   InfraIndexRoute: typeof InfraIndexRoute
   ApiAdminCoinsRoute: typeof ApiAdminCoinsRoute
   ApiAdminFreeHostingRoute: typeof ApiAdminFreeHostingRoute
+  ApiAdminMembersRoute: typeof ApiAdminMembersRoute
   ApiAdminPromosRoute: typeof ApiAdminPromosRoute
   ApiAdminPteroSecurityRoute: typeof ApiAdminPteroSecurityRoute
-  ApiAiAdminRoute: typeof ApiAiAdminRoute
-  ApiAiInstancesRoute: typeof ApiAiInstancesRoute
   ApiAuthMasterSsoRoute: typeof ApiAuthMasterSsoRoute
   ApiAuthVerifyEmailRoute: typeof ApiAuthVerifyEmailRoute
+  ApiBillingDashboardRoute: typeof ApiBillingDashboardRoute
+  ApiBillingInvoicesRoute: typeof ApiBillingInvoicesRoute
+  ApiBillingServicesRoute: typeof ApiBillingServicesRoute
+  ApiBillingTicketsRoute: typeof ApiBillingTicketsRoute
   ApiClientProtectGenerateRoute: typeof ApiClientProtectGenerateRoute
   ApiClientProtectHeartbeatRoute: typeof ApiClientProtectHeartbeatRoute
   ApiClientEntitlementsRoute: typeof ApiClientEntitlementsRoute
@@ -1330,13 +1343,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ai': {
-      id: '/ai'
-      path: '/ai'
-      fullPath: '/ai'
-      preLoaderRoute: typeof AiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/db': {
       id: '/db'
       path: '/db'
@@ -1363,13 +1369,6 @@ declare module '@tanstack/react-router' {
       path: '/domains'
       fullPath: '/domains'
       preLoaderRoute: typeof DomainsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dpdp': {
-      id: '/dpdp'
-      path: '/dpdp'
-      fullPath: '/dpdp'
-      preLoaderRoute: typeof DpdpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/drop': {
@@ -1568,6 +1567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminFreeHostingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/members': {
+      id: '/api/admin/members'
+      path: '/api/admin/members'
+      fullPath: '/api/admin/members'
+      preLoaderRoute: typeof ApiAdminMembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/promos': {
       id: '/api/admin/promos'
       path: '/api/admin/promos'
@@ -1582,20 +1588,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminPteroSecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/ai/admin': {
-      id: '/api/ai/admin'
-      path: '/api/ai/admin'
-      fullPath: '/api/ai/admin'
-      preLoaderRoute: typeof ApiAiAdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/ai/instances': {
-      id: '/api/ai/instances'
-      path: '/api/ai/instances'
-      fullPath: '/api/ai/instances'
-      preLoaderRoute: typeof ApiAiInstancesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/auth/master-sso': {
       id: '/api/auth/master-sso'
       path: '/api/auth/master-sso'
@@ -1608,6 +1600,34 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/verify-email'
       fullPath: '/api/auth/verify-email'
       preLoaderRoute: typeof ApiAuthVerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/dashboard': {
+      id: '/api/billing/dashboard'
+      path: '/api/billing/dashboard'
+      fullPath: '/api/billing/dashboard'
+      preLoaderRoute: typeof ApiBillingDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/invoices': {
+      id: '/api/billing/invoices'
+      path: '/api/billing/invoices'
+      fullPath: '/api/billing/invoices'
+      preLoaderRoute: typeof ApiBillingInvoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/services': {
+      id: '/api/billing/services'
+      path: '/api/billing/services'
+      fullPath: '/api/billing/services'
+      preLoaderRoute: typeof ApiBillingServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/tickets': {
+      id: '/api/billing/tickets'
+      path: '/api/billing/tickets'
+      fullPath: '/api/billing/tickets'
+      preLoaderRoute: typeof ApiBillingTicketsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client-protect/generate': {
@@ -2054,12 +2074,10 @@ const ApiDeployProjectsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AiRoute: AiRoute,
   DbRoute: DbRoute,
   DeployRoute: DeployRouteWithChildren,
   DeploymentsRoute: DeploymentsRoute,
   DomainsRoute: DomainsRoute,
-  DpdpRoute: DpdpRoute,
   DropRoute: DropRoute,
   ErrorsRoute: ErrorsRoute,
   FreeHostingRoute: FreeHostingRoute,
@@ -2087,12 +2105,15 @@ const rootRouteChildren: RootRouteChildren = {
   InfraIndexRoute: InfraIndexRoute,
   ApiAdminCoinsRoute: ApiAdminCoinsRoute,
   ApiAdminFreeHostingRoute: ApiAdminFreeHostingRoute,
+  ApiAdminMembersRoute: ApiAdminMembersRoute,
   ApiAdminPromosRoute: ApiAdminPromosRoute,
   ApiAdminPteroSecurityRoute: ApiAdminPteroSecurityRoute,
-  ApiAiAdminRoute: ApiAiAdminRoute,
-  ApiAiInstancesRoute: ApiAiInstancesRoute,
   ApiAuthMasterSsoRoute: ApiAuthMasterSsoRoute,
   ApiAuthVerifyEmailRoute: ApiAuthVerifyEmailRoute,
+  ApiBillingDashboardRoute: ApiBillingDashboardRoute,
+  ApiBillingInvoicesRoute: ApiBillingInvoicesRoute,
+  ApiBillingServicesRoute: ApiBillingServicesRoute,
+  ApiBillingTicketsRoute: ApiBillingTicketsRoute,
   ApiClientProtectGenerateRoute: ApiClientProtectGenerateRoute,
   ApiClientProtectHeartbeatRoute: ApiClientProtectHeartbeatRoute,
   ApiClientEntitlementsRoute: ApiClientEntitlementsRoute,

@@ -29,7 +29,7 @@ export type CheckoutPayMethod = "sparrowx_coins" | "upi" | "binance_usdt_trc20" 
 export interface UpiCheckoutOrder {
   orderId: string;
   method?: CheckoutPayMethod;
-  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy" | "ai" | "dpdp" | "gateway";
+  service: "infra" | "game" | "db" | "shield" | "netsec" | "wallet" | "drop" | "deploy" | "gateway";
   planId: string;
   planName: string;
   amountInr: number;
@@ -77,6 +77,7 @@ interface UpiAutoPayModalProps {
         extraIpv4?: number;
         enableNightlyBackup?: boolean;
         enableWireguardMesh?: boolean;
+        invoiceId?: string;
       }
     | undefined;
   onPaymentConfirmed?: (order: UpiCheckoutOrder) => void;
@@ -515,17 +516,15 @@ export function UpiAutoPayModal({
                     ? "/infra/dashboard"
                     : service === "game"
                       ? "/game/dashboard"
-                      : service === "ai"
-                        ? "/ai"
-                        : service === "deploy"
-                          ? "/deploy"
-                          : service === "db"
-                            ? "/db"
-                            : service === "shield"
-                              ? "/shield"
-                              : service === "drop"
-                                ? "/drop"
-                                : "/"
+                      : service === "deploy"
+                        ? "/deploy"
+                        : service === "db"
+                          ? "/db"
+                          : service === "shield"
+                            ? "/shield"
+                            : service === "drop"
+                              ? "/drop"
+                              : "/"
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 py-2 text-sm font-semibold text-black"
               >

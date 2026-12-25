@@ -36,6 +36,7 @@ import {
 } from "@/lib/advanced-features";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
 import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
@@ -94,6 +95,7 @@ const BASE_ENDPOINTS: EndpointMeta[] = [
 
 export function SparrowxApiGatewayPortal() {
   const [sessionUser, setSessionUser] = useState<AppUser | null>(null);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
 
   useEffect(() => {
     const verified = verifySessionToken();
@@ -566,6 +568,13 @@ print(response.json())`;
 
           <div className="flex items-center gap-2 text-xs font-mono">
             <SparrowxWalletPill compact customerEmail={sessionUser.email} />
+            <button
+              type="button"
+              onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
+              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+            >
+              <span>Billing &amp; Tickets</span>
+            </button>
             <a
               href={buildProductHref("db")}
               className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
@@ -592,6 +601,12 @@ print(response.json())`;
 
       {/* Main Two-Pane Technical Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <ServiceBillingDrawer
+          state={billingDrawer}
+          onClose={() => setBillingDrawer({ open: false })}
+          serviceFilter="gateway"
+          customerEmail={sessionUser.email}
+        />
         <ServiceDemoGate
           service="gateway"
           serviceName="SparrowX API Gateway"

@@ -12,15 +12,8 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { RowieEmoji } from "@/components/SparrowxMascot";
 
 export const Route = createFileRoute("/docs/$service")({
-  beforeLoad: ({ params }) => {
-    const raw = String(params.service || "").trim();
-    if (isValidServiceDocId(raw)) return;
-    const host = typeof window !== "undefined" ? window.location.hostname : "";
-    const fixed = resolveAutoCorrectedDocSlug(raw, host);
-    if (fixed === "errors") {
-      throw redirect({ to: "/docs/errors" });
-    }
-    throw redirect({ to: "/docs/$service", params: { service: fixed } });
+  beforeLoad: () => {
+    throw redirect({ to: "/docs", replace: true });
   },
   head: ({ params }) => {
     const doc = isValidServiceDocId(params.service) ? SERVICE_DOCS[params.service] : null;
@@ -261,17 +254,15 @@ function ServiceDocsPage() {
               db: "db",
               shield: "sec",
               sec: "sec",
-              ai: "ai",
               api: "api",
               gateway: "api",
-              dpdp: "dpdp",
               drop: "file",
               file: "file",
               password: "password",
               keys: "password",
               deploy: "deploy",
               game: "game",
-            } as Record<string, "infra" | "db" | "sec" | "ai" | "api" | "dpdp" | "file" | "password" | "deploy" | "game">
+            } as Record<string, "infra" | "db" | "sec" | "api" | "file" | "password" | "deploy" | "game">
           )[doc.id]
         }
       />

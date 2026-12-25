@@ -206,7 +206,7 @@ export function SubscriptionManager({
               />
             </picture>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060914] via-[#060914]/70 to-transparent px-3 pb-2 pt-6 flex items-center justify-between text-[10px] font-mono text-[#C7D2FE]">
-              <span>UNIVERSAL ECOSYSTEM COINS</span>
+              <span>SPARROWX WALLET COINS</span>
               <span className="text-emerald-300 font-semibold">ZERO EXPIRY</span>
             </div>
           </div>

@@ -13,8 +13,6 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
     expect(resolveAutoCorrectedPath("/infra/configure", "infra.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/infra/dashboard", "infra.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/deploy", "deploy.sparrowx.net")).toBeNull();
-    expect(resolveAutoCorrectedPath("/ai", "ai.sparrowx.net")).toBeNull();
-    expect(resolveAutoCorrectedPath("/dpdp", "dpdp.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/docs/db", "db.sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/terms", "sparrowx.net")).toBeNull();
     expect(resolveAutoCorrectedPath("/refund", "sparrowx.net")).toBeNull();
@@ -85,7 +83,6 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
     expect(resolveCanonicalSubdomainRedirect("panel.sparrowx.net", "/")).toBeNull();
     expect(resolveCanonicalSubdomainRedirect("admin.sparrowx.net", "/")).toBeNull();
     expect(resolveCanonicalSubdomainRedirect("my-app.deploy.sparrowx.net", "/")).toBeNull();
-    expect(resolveCanonicalSubdomainRedirect("my-bot.ai.sparrowx.net", "/")).toBeNull();
   });
 
   it("auto-corrects typoed doc slugs and user-entered domain inputs cleanly", () => {

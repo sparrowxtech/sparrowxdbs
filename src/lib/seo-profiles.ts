@@ -10,9 +10,7 @@ export type SeoProfileKey =
   | "keys"
   | "gateway"
   | "netsec"
-  | "deploy"
-  | "ai"
-  | "dpdp";
+  | "deploy";
 
 export interface SeoProfile {
   key: SeoProfileKey;
@@ -51,7 +49,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What Infrastructure as a Service (IaaS) products are included in SparrowX?",
           answer:
-            "SparrowX unites sovereign Infrastructure as a Service (IaaS) modules under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, AI & Agent Infrastructure, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
+            "SparrowX unites Infrastructure as a Service (IaaS) modules under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, API Gateway, Drop File Vault, and Keys.",
         },
         {
           question: "Where are SparrowX infrastructure nodes hosted and what currency is pricing in?",
@@ -78,7 +76,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites 12 sovereign platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), AI & Agent Hosting, API Gateway, DPDP Compliance, Drop File Vault, and Keys.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), API Gateway, Drop File Vault, and Keys.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
@@ -153,8 +151,8 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description: IAAS_ONLY_REVIEW_MODE
-            ? "SparrowX Technologies provides sovereign Infrastructure as a Service (IaaS) and cloud security products across dedicated subdomains: SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net)."
-            : "SparrowX Technologies builds 11 independent, high-performance sovereign cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX AI (ai.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX DPDP Compliance (dpdp.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
+            ? "SparrowX Technologies provides Infrastructure as a Service (IaaS) and cloud security products across dedicated subdomains: SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net)."
+            : "SparrowX Technologies provides cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -261,27 +259,9 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                 "@type": "Offer",
                 itemOffered: {
                   "@type": "SoftwareApplication",
-                  name: "SparrowX AI",
-                  url: "https://ai.sparrowx.net/",
-                  applicationCategory: "DeveloperApplication",
-                },
-              },
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "SoftwareApplication",
                   name: "SparrowX API Gateway",
                   url: "https://api.sparrowx.net/",
                   applicationCategory: "DeveloperApplication",
-                },
-              },
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "SoftwareApplication",
-                  name: "SparrowX DPDP Compliance",
-                  url: "https://dpdp.sparrowx.net/",
-                  applicationCategory: "BusinessApplication",
                 },
               },
             ],
@@ -1087,164 +1067,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
       ],
     },
   },
-
-  ai: {
-    key: "ai",
-    siteName: "SparrowX AI",
-    canonicalUrl: "https://ai.sparrowx.net/",
-    title: "SparrowX AI — Sovereign AI Hosting, Carbon Core & MCP Server Platform",
-    description:
-      "Deploy 24/7 AI agents, Langflow workflows, private RAG stacks with pgvector, and MCP servers in 60 seconds powered by SparrowX AI Carbon with inline prompt guardrails and INR billing at ai.sparrowx.net.",
-    keywords:
-      "ai agent hosting india, mcp server hosting, private rag hosting, langflow hosting, sovereign ai gateway, ai prompt guardrails, sparrowx ai, sparrowx ai carbon, ai.sparrowx.net",
-    ogTitle: "SparrowX AI — Sovereign AI Hosting, RAG & MCP Server Platform",
-    ogDescription:
-      "Deploy 24/7 AI workloads, private pgvector RAG stacks, and MCP servers with SparrowX AI Carbon and inline prompt-injection protection.",
-    ogImage: "https://ai.sparrowx.net/logos/sparrowx-main.png",
-    ogImageAlt: "SparrowX AI — Sovereign AI & MCP Hosting Platform",
-    twitterTitle: "SparrowX AI — Sovereign AI Hosting & MCP Servers",
-    twitterDescription:
-      "Host 24/7 AI agents, Langflow pipelines, private RAG stacks, and MCP servers with INR billing and prompt guardrails.",
-    iconHref: "/logos/sparrowx-main.png",
-    themeColor: "#8B5CF6",
-    robots: "index, follow, max-image-preview:large, max-snippet:-1",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://ai.sparrowx.net/#software",
-          name: "SparrowX AI",
-          applicationCategory: "DeveloperApplication",
-          operatingSystem: "Web, Linux, Docker, REST",
-          url: "https://ai.sparrowx.net/",
-          image: "https://ai.sparrowx.net/logos/sparrowx-main.png",
-          description:
-            "Sovereign AI hosting platform for 24/7 AI agents, Langflow visual pipelines, private PostgreSQL + pgvector RAG stacks, and Streamable HTTP/SSE MCP servers.",
-          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
-          featureList: [
-            "Dedicated 24/7 Containers for Langflow, CrewAI, LangGraph & MCP Servers",
-            "1-Click Auto-Linked PostgreSQL 16 + pgvector RAG Memory",
-            "Inline Prompt-Injection & PII Output Guardrails",
-            "Transparent INR & USD Pricing with Zero Serverless Timeouts",
-          ],
-          offers: {
-            "@type": "AggregateOffer",
-            lowPrice: "799",
-            priceCurrency: "INR",
-            availability: "https://schema.org/InStock",
-          },
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: "What AI workloads can I host on SparrowX AI?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "You can deploy 24/7 Langflow workflows, Streamable HTTP/SSE MCP servers, custom Python/Node AI bots (WhatsApp, Discord, Telegram), and private pgvector RAG stacks with persistent SSD storage.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "Does SparrowX AI support persistent vector databases for RAG?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Yes. SparrowX AI links directly to isolated PostgreSQL 16 + pgvector databases on db.sparrowx.net with zero egress fees.",
-              },
-            },
-          ],
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX AI", item: "https://ai.sparrowx.net/" },
-          ],
-        },
-      ],
-    },
-  },
-
-  dpdp: {
-    key: "dpdp",
-    siteName: "SparrowX DPDP Compliance",
-    canonicalUrl: "https://dpdp.sparrowx.net/",
-    title: "SparrowX DPDP — India DPDP Act 2023 Compliance, Consent & DSAR Suite",
-    description:
-      "Automate India Digital Personal Data Protection (DPDP) Act 2023 compliance: embeddable Section 6 consent widget, DSAR Data Principal rights desk, 72-hour breach console, and sovereign data inventory at dpdp.sparrowx.net.",
-    keywords:
-      "dpdp act 2023 compliance, india data protection software, dpdp consent manager, dsar portal india, section 6 consent notice, cert-in breach reporting, data fiduciary compliance, sparrowx dpdp, dpdp.sparrowx.net",
-    ogTitle: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
-    ogDescription:
-      "Embeddable Section 6 consent widget, DSAR Data Principal rights portal, 72-hour breach console, and sovereign data inventory.",
-    ogImage: "https://dpdp.sparrowx.net/logos/sparrowx-shield.png",
-    ogImageAlt: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
-    twitterTitle: "SparrowX DPDP — India DPDP Act 2023 Compliance Suite",
-    twitterDescription:
-      "Automate India DPDP Act 2023 Section 6 consent notices, DSAR rights workflows, and breach reporting.",
-    iconHref: "/logos/sparrowx-shield.png",
-    themeColor: "#10B981",
-    robots: "index, follow, max-image-preview:large, max-snippet:-1",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://dpdp.sparrowx.net/#software",
-          name: "SparrowX DPDP Compliance",
-          applicationCategory: "BusinessApplication",
-          operatingSystem: "Web",
-          url: "https://dpdp.sparrowx.net/",
-          image: "https://dpdp.sparrowx.net/logos/sparrowx-shield.png",
-          description:
-            "End-to-end India DPDP Act 2023 compliance platform with embeddable Section 6 consent notices, DSAR rights automation, 72-hour breach intimation tracking, and immutable audit logs.",
-          provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
-          featureList: [
-            "Drop-In Section 6 DPDP Consent Banner & Preference Widget",
-            "Data Principal DSAR Access, Correction & Erasure Portal",
-            "72-Hour Data Breach Intimation & Evidence Ledger",
-            "Sovereign Personal Data Inventory & Retention Policy Auditor",
-          ],
-          offers: {
-            "@type": "Offer",
-            price: "1499",
-            priceCurrency: "INR",
-            availability: "https://schema.org/InStock",
-          },
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: "How does SparrowX DPDP help with India DPDP Act 2023 compliance?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "SparrowX DPDP provides an embeddable Section 6 consent notice widget, verifiable consent receipts, a Data Principal DSAR request desk, and a 72-hour breach reporting workflow.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "Can I embed the SparrowX DPDP consent widget on any website?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Yes. Drop a single script tag into any React, Next.js, WordPress, or static site to collect itemized, revocable DPDP consent records.",
-              },
-            },
-          ],
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX DPDP Compliance", item: "https://dpdp.sparrowx.net/" },
-          ],
-        },
-      ],
-    },
-  },
 };
 
 export function normalizeSeoHostname(rawHost: string | null | undefined): string {
@@ -1261,8 +1083,6 @@ export function resolveSeoProfileKeyForHost(rawHost: string | null | undefined):
   if (host.startsWith("password.") || host.startsWith("passwd.") || host.startsWith("keys.")) return "keys";
   if (host.startsWith("infra.") || host.startsWith("metal.") || host.startsWith("vps.")) return "infra";
   if (host.startsWith("deploy.")) return "deploy";
-  if (host.startsWith("ai.")) return "ai";
-  if (host.startsWith("dpdp.")) return "dpdp";
   if (host.startsWith("api.") || host.startsWith("rest.")) return "gateway";
   if (host.startsWith("netsec.")) return "netsec";
   if (host.startsWith("game.")) return "game";
@@ -1389,7 +1209,6 @@ export function resolveCanonicalSubdomainRedirect(
     prefix === "netsec" ||
     prefix === "gamesec" ||
     prefix.startsWith("ingest.") ||
-    prefix.endsWith(".ai") ||
     prefix.endsWith(".deploy")
   ) {
     return null;
@@ -1417,8 +1236,6 @@ export function resolveCanonicalSubdomainRedirect(
       destPath: (p) => p,
     },
     { match: (p) => p === "/deploy", ownerHost: "deploy.sparrowx.net", destPath: () => "/" },
-    { match: (p) => p === "/ai", ownerHost: "ai.sparrowx.net", destPath: () => "/" },
-    { match: (p) => p === "/dpdp", ownerHost: "dpdp.sparrowx.net", destPath: () => "/" },
     {
       match: (p) =>
         p === "/game" ||
@@ -1505,8 +1322,6 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Disallow: /keys",
       "Disallow: /infra",
       "Disallow: /deploy",
-      "Disallow: /ai",
-      "Disallow: /dpdp",
       "Disallow: /gateway",
       "Disallow: /game/dashboard",
       "Disallow: /game/panel-launch",

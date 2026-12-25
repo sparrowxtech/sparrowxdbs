@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
 import { errorText, useRefreshAll } from "./hooks";
+import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 const PRESETS = [100, 250, 500, 1000, 2000];
 
@@ -140,18 +141,26 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
               {pay.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Pay ₹{amount.toLocaleString("en-IN")}
             </Button>
             {payDisabled ? (
-              <NotConfiguredNotice
-                compact
-                feature="SparrowX Pay Checkout"
-                envVars={["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]}
-                configureHint="Configure SparrowX Pay checkout keys (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) in .env to enable instant UPI/Card checkout, or use WhatsApp Support / Promo code below."
-              />
+              <div
+                role="status"
+                className="rounded-xl border border-white/10 bg-[#0A0D14] px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed"
+              >
+                Online checkout is currently being enabled. Contact{" "}
+                <a
+                  href="mailto:support@sparrowx.net"
+                  className="text-white underline underline-offset-2"
+                >
+                  support@sparrowx.net
+                </a>{" "}
+                or use WhatsApp Support / a promo code below.
+              </div>
             ) : (
               <p className="text-center text-[11px] text-muted-foreground">
                 Secured by Razorpay · UPI, cards, netbanking
               </p>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className={cn("grid grid-cols-1 gap-2", !IAAS_ONLY_REVIEW_MODE && "sm:grid-cols-2")}>
+              {!IAAS_ONLY_REVIEW_MODE && (
               <a
                 href={DISCORD_SUPPORT_URL}
                 target="_blank"
@@ -161,6 +170,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                 <DiscordLogo className="size-4 text-[#8B95FF]" />
                 <span>Discord Support</span>
               </a>
+              )}
               <a
                 href={buildWhatsAppSupportUrl(
                   `Hi SparrowX, I want to add ${amount} SparrowCoins (₹${amount.toLocaleString("en-IN")}) to my account.`,

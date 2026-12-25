@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Lock, LogOut, Mail, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, LogOut, Mail, User } from "lucide-react";
 import {
   buildGithubLoginHref,
   buildGoogleLoginHref,
@@ -8,7 +8,7 @@ import {
   GoogleBrandIcon,
 } from "@/components/GoogleSignInButton";
 import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
-import { NotConfiguredBadge, useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
+import { useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
 import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
@@ -44,6 +44,9 @@ export function SparrowxLoginPage({
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -193,6 +196,48 @@ export function SparrowxLoginPage({
                 : `One account grants access to ${profile.title} and all SparrowX Cloud services.`}
             </p>
           </div>
+
+          {/* Paymenter-style Segmented Sign In / Create Account Tabs */}
+          <div
+            role="tablist"
+            aria-label="Authentication mode"
+            className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.1] bg-[#06070A]/90 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "signin"}
+              onClick={() => {
+                setMode("signin");
+                setError("");
+                setShowForgotHelp(false);
+              }}
+              className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                mode === "signin"
+                  ? "bg-white text-[#06070A]"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "register"}
+              onClick={() => {
+                setMode("register");
+                setError("");
+                setShowForgotHelp(false);
+              }}
+              className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                mode === "register"
+                  ? "bg-white text-[#06070A]"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
         </div>
 
         {/* Active Session Switcher */}
@@ -242,21 +287,15 @@ export function SparrowxLoginPage({
         {/* OAuth Providers */}
         <div className="space-y-2.5">
           {githubNotConfigured ? (
-            <div className="space-y-1">
-              <button
-                type="button"
-                disabled
-                title={githubCfg.configureHint}
-                className="w-full h-11 rounded-lg bg-white/80 text-zinc-900 inline-flex items-center justify-center gap-2.5 text-sm font-semibold opacity-60 cursor-not-allowed"
-              >
-                <GitHubBrandIcon className="size-4" />
-                <span>Continue with GitHub</span>
-                <NotConfiguredBadge label="Not Configured" />
-              </button>
-              <p className="text-[11px] font-mono text-amber-300/90 px-1">
-                {githubCfg.configureHint}
-              </p>
-            </div>
+            <button
+              type="button"
+              disabled
+              title="Temporarily unavailable"
+              className="w-full h-11 rounded-lg bg-white/80 text-zinc-900 inline-flex items-center justify-center gap-2.5 text-sm font-semibold opacity-60 cursor-not-allowed"
+            >
+              <GitHubBrandIcon className="size-4" />
+              <span>Continue with GitHub</span>
+            </button>
           ) : (
             <a
               href={githubUrl}
@@ -268,21 +307,15 @@ export function SparrowxLoginPage({
           )}
 
           {googleNotConfigured ? (
-            <div className="space-y-1">
-              <button
-                type="button"
-                disabled
-                title={googleCfg.configureHint}
-                className="w-full h-11 rounded-lg border border-white/15 bg-white/[0.04] text-zinc-200 inline-flex items-center justify-center gap-2.5 text-sm font-medium opacity-60 cursor-not-allowed"
-              >
-                <GoogleBrandIcon className="size-4" />
-                <span>Continue with Google</span>
-                <NotConfiguredBadge label="Not Configured" />
-              </button>
-              <p className="text-[11px] font-mono text-amber-300/90 px-1">
-                {googleCfg.configureHint}
-              </p>
-            </div>
+            <button
+              type="button"
+              disabled
+              title="Temporarily unavailable"
+              className="w-full h-11 rounded-lg border border-white/15 bg-white/[0.04] text-zinc-200 inline-flex items-center justify-center gap-2.5 text-sm font-medium opacity-60 cursor-not-allowed"
+            >
+              <GoogleBrandIcon className="size-4" />
+              <span>Continue with Google</span>
+            </button>
           ) : (
             <a
               href={googleUrl}
@@ -314,8 +347,10 @@ export function SparrowxLoginPage({
                 />
                 <input
                   id="spx-login-fullname"
+                  name="fullname"
                   type="text"
                   autoComplete="name"
+                  enterKeyHint="next"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Atchu Kriz"
@@ -336,8 +371,11 @@ export function SparrowxLoginPage({
               />
               <input
                 id="spx-login-email"
+                name="email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -348,9 +386,20 @@ export function SparrowxLoginPage({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="spx-login-password" className="text-xs font-medium text-zinc-300 block">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="spx-login-password" className="text-xs font-medium text-zinc-300 block">
+                Password
+              </label>
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  onClick={() => setShowForgotHelp((v) => !v)}
+                  className="text-[11px] text-[#93B4FF] hover:text-white transition-colors cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <div className="relative">
               <Lock
                 className="size-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -358,17 +407,54 @@ export function SparrowxLoginPage({
               />
               <input
                 id="spx-login-password"
-                type="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                enterKeyHint="done"
                 required
-                minLength={6}
+                minLength={mode === "register" ? 8 : 6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-3 text-sm transition-colors"
+                className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-10 text-sm transition-colors"
               />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1 rounded cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              </button>
             </div>
           </div>
+
+          {showForgotHelp && (
+            <div
+              role="status"
+              className="rounded-lg border border-[#5B87FF]/30 bg-[#5B87FF]/10 px-3 py-2 text-[11px] text-zinc-200 leading-relaxed"
+            >
+              If you signed up using GitHub or Google, click the button above to enter instantly.
+              For email-only password resets, contact{" "}
+              <a href="mailto:support@sparrowx.net" className="text-[#93B4FF] underline underline-offset-2">
+                support@sparrowx.net
+              </a>{" "}
+              from your registered address.
+            </div>
+          )}
+
+          {mode === "signin" && (
+            <label className="flex items-center gap-2 text-xs text-zinc-400 select-none cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                className="size-3.5 rounded border-white/20 bg-[#06070A] accent-[#5B87FF]"
+              />
+              <span>Remember this device</span>
+            </label>
+          )}
 
           <button
             type="submit"

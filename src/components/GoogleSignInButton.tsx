@@ -1,5 +1,5 @@
 import React from "react";
-import { NotConfiguredBadge, useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
+import { useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
 
 interface OAuthButtonProps {
   nextPath?: string;
@@ -116,18 +116,12 @@ export function GoogleSignInButton({
         type="button"
         disabled={isNotConfigured}
         onClick={handleClick}
-        title={isNotConfigured ? googleCfg.configureHint : undefined}
+        title={isNotConfigured ? "Temporarily unavailable" : undefined}
         className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm border border-zinc-200 shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
       >
         <GoogleBrandIcon className="size-4 shrink-0" />
         <span>{label}</span>
-        {isNotConfigured && <NotConfiguredBadge label="Not Configured" />}
       </button>
-      {isNotConfigured && !className.includes("!w-auto") && (
-        <p className="text-[11px] font-mono text-amber-300/90 px-1">
-          {googleCfg.configureHint}
-        </p>
-      )}
     </div>
   );
 }
@@ -152,18 +146,12 @@ export function GitHubSignInButton({
         type="button"
         disabled={isNotConfigured}
         onClick={handleClick}
-        title={isNotConfigured ? githubCfg.configureHint : undefined}
+        title={isNotConfigured ? "Temporarily unavailable" : undefined}
         className={`w-full min-h-[44px] flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-[#161B22] hover:bg-[#1F2630] text-white font-semibold text-sm border border-white/15 shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
       >
         <GitHubBrandIcon className="size-4 shrink-0 text-white" />
         <span>{label}</span>
-        {isNotConfigured && <NotConfiguredBadge label="Not Configured" />}
       </button>
-      {isNotConfigured && !className.includes("!w-auto") && (
-        <p className="text-[11px] font-mono text-amber-300/90 px-1">
-          {githubCfg.configureHint}
-        </p>
-      )}
     </div>
   );
 }

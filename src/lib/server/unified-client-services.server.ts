@@ -10,7 +10,7 @@ import { integrations, panelUrl } from "./config.server";
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import type { MasterSsoClaims } from "./master-sso.server";
 
-export type UnifiedServiceKind = "game" | "db" | "deploy" | "infra" | "ai" | "shield";
+export type UnifiedServiceKind = "game" | "db" | "deploy" | "infra" | "shield";
 
 export interface UnifiedServiceItem {
   id: string;
@@ -63,10 +63,8 @@ export interface UnifiedClientOverview {
   };
   services: UnifiedServiceItem[];
   subscriptions: UnifiedSubscriptionItem[];
-  connectors: Record<"game" | "db" | "deploy" | "infra" | "ai", "connected" | "unavailable">;
+  connectors: Record<"game" | "db" | "deploy" | "infra", "connected" | "unavailable">;
 }
-
-const DEMO_AI_SEED_IDS = new Set(["inst-langflow-bom1", "inst-mcp-orders"]);
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
@@ -103,7 +101,6 @@ export async function getUnifiedClientOverview(
     db: "unavailable",
     deploy: "unavailable",
     infra: "unavailable",
-    ai: "unavailable",
   };
 
   const services: UnifiedServiceItem[] = [];
@@ -118,7 +115,7 @@ export async function getUnifiedClientOverview(
     panelUrl: panelUrl(),
   };
 
-  const [gameRes, dbRes, deployRes, infraRes, aiRes] = await Promise.allSettled([
+  const [gameRes, dbRes, deployRes, infraRes] = await Promise.allSettled([
     // 1. SparrowX Game Hosting (PostgreSQL clients + subscriptions + live Pterodactyl servers)
     (async () => {
       const client = ints.database ? await db.findClientByEmail(email) : null;
@@ -166,17 +163,6 @@ export async function getUnifiedClientOverview(
       const data = await listManagedInfraServers();
       return data.servers.filter(
         (s) => Boolean(s.ownerEmail) && s.ownerEmail!.trim().toLowerCase() === email,
-      );
-    })(),
-
-    // 5. SparrowX AI Hosting (Real user-created AI instances only; excludes demo seed entries)
-    (async () => {
-      const { listAiWorkspaceState } = await import("./ai-hosting.server");
-      const state = await listAiWorkspaceState(email, { isAdmin: false });
-      return state.instances.filter(
-        (inst) =>
-          !DEMO_AI_SEED_IDS.has(inst.id) &&
-          inst.ownerEmail.trim().toLowerCase() === email,
       );
     })(),
   ]);
@@ -357,27 +343,6 @@ export async function getUnifiedClientOverview(
         expiresAt: s.nextDueDate || null,
         createdAt: null,
         dashboardUrl: "/infra/dashboard",
-      });
-    }
-  }
-
-  // Process SparrowX AI Hosting
-  if (aiRes.status === "fulfilled") {
-    connectors.ai = "connected";
-    for (const inst of aiRes.value) {
-      services.push({
-        id: `ai-${inst.id}`,
-        kind: "ai",
-        platformLabel: "SparrowX AI Hosting",
-        name: inst.name,
-        planName: inst.templateName || inst.planId,
-        status: inst.status === "live" ? "Active" : inst.status,
-        endpoint: inst.publicUrl || `${inst.subdomain}.ai.sparrowx.net`,
-        specs: [`${inst.vcpu} vCPU`, `${inst.ramGb} GB RAM`, inst.proxmoxNode].filter(Boolean),
-        priceCoins: inst.monthlyInr ?? null,
-        expiresAt: null,
-        createdAt: inst.createdAt ?? null,
-        dashboardUrl: "/ai",
       });
     }
   }

@@ -48,8 +48,7 @@ export function SparrowxCoinIcon({
 const ECOSYSTEM_DEPARTMENTS = [
   "Cloud Infra (VPS / VDS)",
   "Game Hosting",
-  "AI Agents & Models",
-  "Sovereign PostgreSQL",
+  "Cloud PostgreSQL",
   "Shield WAF & DDoS",
   "Deploy PaaS",
 ] as const;
@@ -154,9 +153,9 @@ export function SparrowxCoinsMarketingBanner({
                 isCompact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl lg:text-4xl",
               )}
             >
-              One Sovereign Balance for the Entire{" "}
+              One Balance for All{" "}
               <span className="bg-gradient-to-r from-[#E0E7FF] via-[#A5B4FC] to-[#93C5FD] bg-clip-text text-transparent">
-                SparrowX Ecosystem
+                SparrowX Cloud
               </span>
             </h2>
             <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-zinc-300">
@@ -199,7 +198,7 @@ export function SparrowxCoinsMarketingBanner({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               {actionButton}
               <span className="text-[11px] font-mono text-zinc-400">
-                Instant auto-credit · Full GST invoices
+                Instant wallet credit
               </span>
             </div>
           )}
