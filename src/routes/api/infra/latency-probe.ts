@@ -15,9 +15,10 @@ function buildProbeCorsHeaders(request: Request): Record<string, string> {
     try {
       const parsed = new URL(origin);
       const h = parsed.hostname.toLowerCase();
+      const isProd = process.env.NODE_ENV === "production";
       if (
         (parsed.protocol === "https:" && (h === "sparrowx.net" || h.endsWith(".sparrowx.net"))) ||
-        (parsed.protocol === "http:" && (h === "localhost" || h === "127.0.0.1"))
+        (!isProd && parsed.protocol === "http:" && (h === "localhost" || h === "127.0.0.1"))
       ) {
         headers["Access-Control-Allow-Origin"] = origin;
       }
@@ -62,15 +63,8 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
           const reqRegion = url.searchParams.get("region") || "sg-sin";
           const queryTz = url.searchParams.get("tz") || "";
 
-          // Extract Client IP from edge headers
-          const cfConnectingIp = request.headers.get("cf-connecting-ip");
-          const xRealIp = request.headers.get("x-real-ip");
-          const xForwardedFor = request.headers.get("x-forwarded-for");
-          const rawClientIp =
-            cfConnectingIp ||
-            xRealIp ||
-            (xForwardedFor ? xForwardedFor.split(",")[0]?.trim() : "") ||
-            "127.0.0.1";
+          // Extract Client IP via hardened extractClientIp (never blindly trust spoofed forwarded headers)
+          const rawClientIp = ip || "127.0.0.1";
 
           // Extract GeoIP from edge headers if available
           const cfCity = request.headers.get("cf-ipcity");

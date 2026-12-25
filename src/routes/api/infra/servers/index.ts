@@ -8,7 +8,20 @@ export const Route = createFileRoute("/api/infra/servers/")({
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
             "@/lib/server/master-sso.server"
           );
-          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
+            "@/lib/server/db-auth.server"
+          );
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`infra-list:${ip}`, 60, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
           const isAdminKey = hasValidAdminKey(request);
           const claims = await readMasterSsoFromRequest(request);
           if (!isAdminKey && !claims) {

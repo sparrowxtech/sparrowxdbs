@@ -7,11 +7,13 @@ function sanitizeServerId(raw: string | null | undefined): string {
 
 async function resolveBackupServerForRequest(request: Request, rawServerId: string | null | undefined) {
   const serverId = sanitizeServerId(rawServerId);
-  const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+    "@/lib/server/master-sso.server"
+  );
   const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
   const isAdminKey = hasValidAdminKey(request);
   const claims = isAdminKey ? null : await readMasterSsoFromRequest(request);
-  const isAdmin = isAdminKey || claims?.role === "admin";
+  const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
   const callerEmail = claims?.email?.trim().toLowerCase() || "";
 
   if (isAdmin || callerEmail) {
@@ -70,6 +72,18 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
     handlers: {
       GET: async ({ request }) => {
         try {
+          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`infra-backup:${ip}`, 30, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
           const url = new URL(request.url);
           const download = url.searchParams.get("download") || "script";
           const server = await resolveBackupServerForRequest(request, url.searchParams.get("serverId"));
@@ -101,6 +115,18 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
       },
       POST: async ({ request }) => {
         try {
+          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`infra-backup:${ip}`, 30, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
           const url = new URL(request.url);
           let body: { serverId?: string } = {};
           try {

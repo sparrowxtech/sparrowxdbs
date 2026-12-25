@@ -1529,7 +1529,8 @@ export default {
       // 1a-2. Keep headless ingest subdomains strictly JSON (never render full React SSR bundle to bots/crawlers)
       const cleanReqHost = (reqHost || url.hostname).split(":")[0]?.trim().toLowerCase() ?? "";
       if (
-        cleanReqHost === "ingest.dpdp.sparrowx.net" &&
+        cleanReqHost.startsWith("ingest.") &&
+        cleanReqHost.endsWith(".sparrowx.net") &&
         !url.pathname.startsWith("/api/")
       ) {
         const headers = new Headers({

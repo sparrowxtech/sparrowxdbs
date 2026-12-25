@@ -20,8 +20,23 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
+          const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
+            "@/lib/server/db-auth.server"
+          );
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`infra-diag:${ip}`, 20, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
           const { getManagedInfraServerById } = await import("@/lib/server/proxmox.server");
           const { diagnoseInfraServer, executeInfraAutoFix } = await import(
             "@/lib/server/infra-autofix.server"
@@ -44,7 +59,7 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
           } | null;
 
           const action = body?.action;
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
 
           if (action === "optimize_fleet") {
             if (!isAdmin) {
@@ -104,12 +119,11 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
 
           const result = await executeInfraAutoFix(server, fixAction, opts);
           return Response.json(result, { headers: { "Cache-Control": "no-store" } });
-        } catch (err) {
+        } catch {
           return Response.json(
             {
               ok: false,
-              error:
-                err instanceof Error ? err.message : "SparrowX Infra diagnostic request failed.",
+              error: "SparrowX Infra diagnostic request failed.",
             },
             { status: 500, headers: { "Cache-Control": "no-store" } },
           );

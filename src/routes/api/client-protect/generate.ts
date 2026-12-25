@@ -4,7 +4,9 @@ export const Route = createFileRoute("/api/client-protect/generate")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+          "@/lib/server/master-sso.server"
+        );
         const { env } = await import("@/lib/server/config.server");
         const { timingSafeEqual } = await import("@/lib/server/crypto.server");
         const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
@@ -47,7 +49,7 @@ export const Route = createFileRoute("/api/client-protect/generate")({
           return Response.json({ ok: false, error: "Invalid JSON payload" }, { status: 400 });
         }
 
-        const isAdmin = isAdminKeyValid || ssoClaims?.role === "admin";
+        const isAdmin = isAdminKeyValid || (await isActiveAdminClaims(ssoClaims));
         const targetEmail = isAdmin
           ? String(body.email || ssoClaims?.email || "").trim().toLowerCase()
           : String(ssoClaims?.email || "").trim().toLowerCase();
@@ -91,10 +93,10 @@ export const Route = createFileRoute("/api/client-protect/generate")({
             },
             { headers: { "Cache-Control": "no-store" } },
           );
-        } catch (err) {
+        } catch {
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Bundle generation failed" },
-            { status: 400 },
+            { ok: false, error: "Bundle generation failed" },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
       },

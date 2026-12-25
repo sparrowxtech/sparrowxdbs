@@ -24,6 +24,18 @@ export const Route = createFileRoute("/api/game/diagnostics")({
     handlers: {
       POST: async ({ request }) => {
         try {
+          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`game-diag:${ip}`, 20, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
           const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import(
             "@/lib/server/portal.server"
           );
@@ -183,12 +195,11 @@ export const Route = createFileRoute("/api/game/diagnostics")({
 
           const result = await executeGameAutoFix(serverId, identifier, fixAction);
           return Response.json(result, { headers: { "Cache-Control": "no-store" } });
-        } catch (err) {
+        } catch {
           return Response.json(
             {
               ok: false,
-              error:
-                err instanceof Error ? err.message : "SparrowX Game diagnostic request failed.",
+              error: "SparrowX Game diagnostic request failed.",
             },
             { status: 500, headers: { "Cache-Control": "no-store" } },
           );

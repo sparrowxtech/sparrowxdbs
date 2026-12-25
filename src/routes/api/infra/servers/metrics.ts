@@ -5,7 +5,9 @@ export const Route = createFileRoute("/api/infra/servers/metrics")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
             "@/lib/server/db-auth.server"
           );
@@ -31,7 +33,7 @@ export const Route = createFileRoute("/api/infra/servers/metrics")({
             );
           }
 
-          const isAdmin = isAdminKey || claims?.role === "admin";
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
           const url = new URL(request.url);
           const serverId = url.searchParams.get("serverId")?.trim() || "";
           const rawTf = url.searchParams.get("timeframe")?.trim() || "hour";

@@ -120,12 +120,17 @@ export function getTenantIpTableName(tenantId: string, tenantName = "Tenant"): s
 }
 
 /**
- * Generates an easily resettable Client API ID
+ * Generates an easily resettable Client API ID using CSPRNG
  */
 export function generateTenantApiClientId(tenantId: string): string {
   const rawId = tenantId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
-  const rand = Math.random().toString(36).substring(2, 8);
-  return `spx_cid_${rawId}_${rand}`;
+  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
+    throw new Error("Cryptographically secure random generator is unavailable.");
+  }
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `spx_cid_${rawId}_${hex}`;
 }
 
 /**
@@ -133,14 +138,13 @@ export function generateTenantApiClientId(tenantId: string): string {
  */
 export function generateTenantApiKey(tenantId: string): string {
   const rawId = tenantId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
-  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-    const bytes = new Uint8Array(18);
-    crypto.getRandomValues(bytes);
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    return `spx_live_${rawId}_${hex}`;
+  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
+    throw new Error("Cryptographically secure random generator is unavailable.");
   }
-  const fallback = Math.random().toString(36).substring(2) + Date.now().toString(36);
-  return `spx_live_${rawId}_${fallback}`;
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `spx_live_${rawId}_${hex}`;
 }
 
 /**

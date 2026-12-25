@@ -2,7 +2,23 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 async function requireAdmin(request: Request) {
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
+    "@/lib/server/db-auth.server"
+  );
+  const ip = extractClientIp(request);
+  const rate = checkDbRateLimit(`admin-promos:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+        },
+      ),
+    };
+  }
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
 
   const isAdminKey = hasValidAdminKey(request);

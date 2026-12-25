@@ -39,58 +39,75 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     const { Route: actionRoute } = await import("@/routes/api/infra/servers/action");
     const { Route: consoleRoute } = await import("@/routes/api/infra/servers/console");
 
-    // Unentitled caller MUST be blocked with 402 before entering the Infra dashboard
-    const unentitledListRes = await (listRoute.options.server as any).handlers.GET({
-      request: new Request("https://infra.sparrowx.net/api/infra/servers", {
-        headers: { Cookie: attackerCookie, "x-real-ip": "198.51.100.30" },
-      }),
-    });
-    expect(unentitledListRes.status).toBe(402);
-
     const { upsertEntitlementGrant } = await import("@/lib/server/entitlements.server");
+    // Reset any persisted grant from prior test runs so the unentitled check is deterministic
     upsertEntitlementGrant({
       email: "attacker@other.in",
       service: "infra",
-      active: true,
-      plan: "infra-starter",
-      grantedBy: "vitest-suite",
+      active: false,
+      grantedBy: "vitest-reset",
     });
 
-    const listRes = await (listRoute.options.server as any).handlers.GET({
-      request: new Request("https://infra.sparrowx.net/api/infra/servers", {
-        headers: { Cookie: attackerCookie, "x-real-ip": "198.51.100.30" },
-      }),
-    });
-    expect(listRes.status).toBe(200);
-    const listJson = (await listRes.json()) as { servers: Array<{ id: string }> };
-    expect(listJson.servers.some((s) => s.id === srv.id)).toBe(false);
+    try {
+      // Unentitled caller MUST be blocked with 402 before entering the Infra dashboard
+      const unentitledListRes = await (listRoute.options.server as any).handlers.GET({
+        request: new Request("https://infra.sparrowx.net/api/infra/servers", {
+          headers: { Cookie: attackerCookie, "x-real-ip": "198.51.100.30" },
+        }),
+      });
+      expect(unentitledListRes.status).toBe(402);
 
-    const actionRes = await (actionRoute.options.server as any).handlers.POST({
-      request: new Request("https://infra.sparrowx.net/api/infra/servers/action", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Cookie: attackerCookie,
-          "x-real-ip": "198.51.100.31",
-        },
-        body: JSON.stringify({ serverId: srv.id, action: "reset-password" }),
-      }),
-    });
-    expect(actionRes.status).toBe(403);
+      upsertEntitlementGrant({
+        email: "attacker@other.in",
+        service: "infra",
+        active: true,
+        plan: "infra-starter",
+        grantedBy: "vitest-suite",
+      });
 
-    const consoleRes = await (consoleRoute.options.server as any).handlers.POST({
-      request: new Request("https://infra.sparrowx.net/api/infra/servers/console", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Cookie: attackerCookie,
-          "x-real-ip": "198.51.100.32",
-        },
-        body: JSON.stringify({ serverId: srv.id }),
-      }),
-    });
-    expect(consoleRes.status).toBe(403);
-    clearInfraServerStoreForTests();
+      const listRes = await (listRoute.options.server as any).handlers.GET({
+        request: new Request("https://infra.sparrowx.net/api/infra/servers", {
+          headers: { Cookie: attackerCookie, "x-real-ip": "198.51.100.30" },
+        }),
+      });
+      expect(listRes.status).toBe(200);
+      const listJson = (await listRes.json()) as { servers: Array<{ id: string }> };
+      expect(listJson.servers.some((s) => s.id === srv.id)).toBe(false);
+
+      const actionRes = await (actionRoute.options.server as any).handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/servers/action", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: attackerCookie,
+            "x-real-ip": "198.51.100.31",
+          },
+          body: JSON.stringify({ serverId: srv.id, action: "reset-password" }),
+        }),
+      });
+      expect(actionRes.status).toBe(403);
+
+      const consoleRes = await (consoleRoute.options.server as any).handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/servers/console", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: attackerCookie,
+            "x-real-ip": "198.51.100.32",
+          },
+          body: JSON.stringify({ serverId: srv.id }),
+        }),
+      });
+      expect(consoleRes.status).toBe(403);
+    } finally {
+      upsertEntitlementGrant({
+        email: "attacker@other.in",
+        service: "infra",
+        active: false,
+        grantedBy: "vitest-cleanup",
+      });
+      clearInfraServerStoreForTests();
+    }
   });
 
   it("A01/A04: blocks raw non-browser /api/telemetry/discord spam when Origin & Referer are absent", async () => {
@@ -417,5 +434,82 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     const pveSetup = read("scripts/pve-wireguard-setup.sh");
     expect(pveSetup).toContain("FORCE_RECONFIG");
     expect(pveSetup).toContain("skipping WireGuard installation");
+  });
+
+  it("blocks open-redirect payloads in login sanitizeNextPath", async () => {
+    const { sanitizeNextPath } = await import("@/routes/login");
+    expect(sanitizeNextPath("/\\evil.com")).toBe("/");
+    expect(sanitizeNextPath("//evil.com")).toBe("/");
+    expect(sanitizeNextPath("https://evil.com")).toBe("/");
+    expect(sanitizeNextPath("javascript:alert(1)")).toBe("/");
+    expect(sanitizeNextPath("/a\r\nb")).toBe("/");
+    expect(sanitizeNextPath("/game/dashboard?egg=minecraft")).toBe(
+      "/game/dashboard?egg=minecraft",
+    );
+  });
+
+  it("rejects revoked or stale admin role claims on infra admin APIs", async () => {
+    const { setUserAdminRoleInDb } = await import("@/lib/server/master-sso.server");
+    await setUserAdminRoleInDb({
+      email: "revoked-admin-test@sparrowx.net",
+      makeAdmin: false,
+    });
+    const revokedCookie = await makeSsoCookie("revoked-admin-test@sparrowx.net", "admin");
+    const { Route: ipPoolRoute } = await import("@/routes/api/infra/ip-pool");
+    const { Route: pulseRoute } = await import("@/routes/api/infra/network-pulse");
+    const { Route: diagRoute } = await import("@/routes/api/infra/diagnostics");
+
+    const ipPoolRes = await (ipPoolRoute.options.server as any).handlers.GET({
+      request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+        headers: { Cookie: revokedCookie, "x-real-ip": "198.51.100.90" },
+      }),
+    });
+    expect(ipPoolRes.status).toBe(403);
+
+    const pulseRes = await (pulseRoute.options.server as any).handlers.GET({
+      request: new Request("https://infra.sparrowx.net/api/infra/network-pulse", {
+        headers: { Cookie: revokedCookie, "x-real-ip": "198.51.100.91" },
+      }),
+    });
+    expect(pulseRes.status).toBe(403);
+
+    const diagRes = await (diagRoute.options.server as any).handlers.POST({
+      request: new Request("https://infra.sparrowx.net/api/infra/diagnostics", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: revokedCookie,
+          "x-real-ip": "198.51.100.92",
+        },
+        body: JSON.stringify({ action: "optimize_fleet" }),
+      }),
+    });
+    expect(diagRes.status).toBe(403);
+  });
+
+  it("blocks localhost CORS reflection on /api/infra/latency-probe in production", async () => {
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const { Route: probeRoute } = await import("@/routes/api/infra/latency-probe");
+      const res = await (probeRoute.options.server as any).handlers.HEAD({
+        request: new Request("https://infra.sparrowx.net/api/infra/latency-probe", {
+          headers: { origin: "http://localhost:3000" },
+        }),
+      });
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
+
+  it("generates high-entropy CSPRNG tenant API keys and client IDs", async () => {
+    const { generateTenantApiClientId, generateTenantApiKey } = await import(
+      "@/lib/tenant-database"
+    );
+    const key = generateTenantApiKey("acme1234");
+    const cid = generateTenantApiClientId("acme1234");
+    expect(key).toMatch(/^spx_live_acme1234_[a-f0-9]{36}$/);
+    expect(cid).toMatch(/^spx_cid_acme1234_[a-f0-9]{16}$/);
   });
 });

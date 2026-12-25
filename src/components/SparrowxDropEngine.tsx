@@ -356,7 +356,9 @@ export function SparrowxDropEngine() {
         }
       } else {
         // Client resilient fallback (stores base64Data so recipient in this browser can view and download)
-        const fileId = `spx_f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const fileIdBytes = new Uint8Array(12);
+        crypto.getRandomValues(fileIdBytes);
+        const fileId = `spx_f_${Array.from(fileIdBytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
         const origin = typeof window !== "undefined" ? window.location.origin : "https://file.sparrowx.net";
         const newRecord: PersistentFile & { base64Data?: string } = {
           id: fileId,
@@ -610,7 +612,9 @@ export function SparrowxDropEngine() {
       }
       const base64Ciphertext = btoa(binary);
 
-      const dropId = `spx_drop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      const dropIdBytes = new Uint8Array(12);
+      crypto.getRandomValues(dropIdBytes);
+      const dropId = `spx_drop_${Array.from(dropIdBytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 
       // Post encrypted ciphertext into server RAM (Zero bytes to disk) & capture deleteToken
       let uploadedToServer = false;

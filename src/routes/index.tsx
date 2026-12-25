@@ -1664,13 +1664,6 @@ function Dashboard() {
         return;
       }
     }
-    if (navLabel === "SparrowX Shield" || navLabel === "Shield Edge Defense") {
-      if (typeof window !== "undefined") {
-        const isProd = window.location.hostname.toLowerCase().includes("sparrowx.net");
-        window.location.href = isProd ? "https://sec.sparrowx.net" : "/shield";
-        return;
-      }
-    }
     if (
       navLabel === "Activity History" ||
       navLabel === "Activity & Operations History" ||

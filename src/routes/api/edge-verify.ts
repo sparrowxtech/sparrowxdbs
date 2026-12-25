@@ -20,14 +20,24 @@ export const Route = createFileRoute("/api/edge-verify")({
             new URL(request.url).hostname;
           const domain = String(body?.domain || reqHost).trim();
           const ua = request.headers.get("user-agent") || "";
-          const { extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
           const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
           const ip = extractClientIp(request);
+          const rate = checkDbRateLimit(`edge-verify:${ip}`, 40, 60_000);
+          if (!rate.allowed) {
+            return Response.json(
+              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+              {
+                status: 429,
+                headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+              },
+            );
+          }
 
           if (!token) {
             return Response.json(
               { ok: false, error: "Challenge token required" },
-              { status: 400 },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }
 
@@ -51,7 +61,7 @@ export const Route = createFileRoute("/api/edge-verify")({
             });
             return Response.json(
               { ok: false, error: result.error || "Edge verification failed" },
-              { status: 403 },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
 
@@ -72,13 +82,13 @@ export const Route = createFileRoute("/api/edge-verify")({
               },
             },
           );
-        } catch (err) {
+        } catch {
           return Response.json(
             {
               ok: false,
-              error: err instanceof Error ? err.message : "Verification error",
+              error: "Verification error",
             },
-            { status: 500 },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
           );
         }
       },

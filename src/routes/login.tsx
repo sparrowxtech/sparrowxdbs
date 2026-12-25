@@ -24,14 +24,29 @@ export const Route = createFileRoute("/login")({
   head: () =>
     buildNoIndexHead(
       "Sign In — SparrowX",
-      "Sign in once with SparrowX Unified SSO across Cloud Infra, Game Hosting, Cloud DB, Deploy PaaS, and Shield WAF.",
+      "Sign in once with SparrowX Unified SSO across Cloud Infra, Game Hosting, Cloud DB, Deploy PaaS, NetSec Guard, and API Gateway.",
     ),
   component: SparrowxLoginPage,
 });
 
 export function sanitizeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
-  return raw;
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(trimmed)
+  ) {
+    return "/";
+  }
+  try {
+    const parsed = new URL(trimmed, "https://sparrowx.net");
+    if (parsed.origin !== "https://sparrowx.net") return "/";
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/";
+  }
 }
 
 export function SparrowxLoginPage({

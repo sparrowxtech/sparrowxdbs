@@ -4,11 +4,29 @@ async function requireAdmin(request: Request): Promise<
   | { ok: true; email: string }
   | { ok: false; response: Response }
 > {
-  const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+    "@/lib/server/master-sso.server"
+  );
+  const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
+    "@/lib/server/db-auth.server"
+  );
+  const ip = extractClientIp(request);
+  const rate = checkDbRateLimit(`infra-ip-pool:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      response: Response.json(
+        { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+        },
+      ),
+    };
+  }
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
-  const isAdmin = isAdminKey || claims?.role === "admin";
+  const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
   if (!isAdmin) {
     return {
       ok: false,

@@ -225,7 +225,15 @@ export function ServiceOnboardingWizard({
     });
   };
 
-  const generatedKey = existingTenant?.apiKey || `spx_live_${assetType}_${Math.random().toString(36).slice(2, 10)}`;
+  const generatePreviewKey = (prefix: string) => {
+    const bytes = new Uint8Array(8);
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      crypto.getRandomValues(bytes);
+    }
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `spx_live_${prefix}_${hex}`;
+  };
+  const generatedKey = existingTenant?.apiKey || generatePreviewKey(assetType);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto">
