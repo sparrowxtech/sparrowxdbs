@@ -2292,8 +2292,8 @@ export function SparrowxMasterLanding({
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Fund one balance via UPI QR or Binance USDT and spend across Managed PostgreSQL, Deploy PaaS, API Gateway, and Shield WAF."
-                      : "Fund one balance via UPI QR or Binance USDT and spend across Infra, Game Hosting, PostgreSQL, and Shield."}
+                      ? "Fund one balance via Razorpay and spend across Managed PostgreSQL, Deploy PaaS, API Gateway, and Shield WAF."
+                      : "Fund one balance via Razorpay and spend across Infra, Game Hosting, PostgreSQL, and Shield."}
                   </p>
 
                   {/* Official Watermark-Free 3D Stacked Coins Visual */}

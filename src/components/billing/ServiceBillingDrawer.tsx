@@ -116,35 +116,32 @@ export function ServiceBillingDrawer({
   serviceFilter?: string | undefined;
   customerEmail?: string | undefined;
 }) {
-  const ref = useRef<HTMLDialogElement | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (state.open) {
-      if (typeof el.showModal === "function") {
-        if (!el.open) el.showModal();
-      } else {
-        el.setAttribute("open", "");
-      }
-    } else if (el.open && typeof el.close === "function") {
-      el.close();
-    } else {
-      el.removeAttribute("open");
-    }
-  }, [state.open]);
+    if (!state.open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [state.open, onClose]);
 
   if (!state.open) return null;
 
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
+    <div
+      ref={backdropRef}
+      role="dialog"
+      aria-modal="true"
       aria-label={state.mode === "admin" ? "Admin Console" : "Billing & Support"}
-      className="spx-native-dialog spx-drawer-dialog"
+      onClick={(e) => {
+        if (e.target === backdropRef.current) onClose();
+      }}
+      className="fixed inset-0 z-40 flex justify-end bg-black/75 backdrop-blur-xs"
     >
-      <div className="h-full bg-[#000000] border-l border-white/10 flex flex-col overflow-hidden shadow-2xl">
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 bg-[#080808]">
+      <div className="h-full w-[min(96vw,64rem)] bg-[#000000] border-l border-white/[0.1] flex flex-col overflow-hidden shadow-2xl">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.1] bg-[#080808]">
           <div className="flex items-center gap-2.5">
             <img src="/sparrowx-logo.png" alt="SparrowX Logo" width={20} height={20} className="size-5 object-contain" />
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
@@ -153,7 +150,6 @@ export function ServiceBillingDrawer({
           </div>
           <button
             type="button"
-            autoFocus
             onClick={onClose}
             aria-label="Close billing panel"
             className="rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] p-1.5 text-zinc-300 cursor-pointer"
@@ -174,6 +170,6 @@ export function ServiceBillingDrawer({
           )}
         </div>
       </div>
-    </dialog>
+    </div>
   );
 }

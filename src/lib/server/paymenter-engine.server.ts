@@ -219,35 +219,11 @@ const DEFAULT_GATEWAY_META: Array<{
   },
   {
     id: "sparrowx_coins",
-    name: "SparrowX Coins Wallet",
-    description: "Instant 1-click debit using prepaid account credits (1 Coin = ₹1 INR).",
+    name: "Sparrow Credits",
+    description: "Instant 1-click debit using prepaid account credits (1 Credit = ₹1 INR).",
     currency: "COINS",
     feeLabel: "0% Fee · Instant",
     displayOrder: 2,
-  },
-  {
-    id: "upi",
-    name: "UPI QR (Legacy Manual)",
-    description: "Legacy direct BHIM / GPay / PhonePe / Paytm dynamic QR with bank UTR reconciliation.",
-    currency: "INR",
-    feeLabel: "0% Fee · Legacy",
-    displayOrder: 3,
-  },
-  {
-    id: "binance_usdt_trc20",
-    name: "Binance USDT (TRC20)",
-    description: "Optional on-chain TRON USDT settlement via Binance Spot API.",
-    currency: "USDT",
-    feeLabel: "Network Fee Only",
-    displayOrder: 4,
-  },
-  {
-    id: "binance_usdt_bep20",
-    name: "Binance USDT (BEP20)",
-    description: "Optional BNB Smart Chain USDT settlement via Binance Spot API.",
-    currency: "USDT",
-    feeLabel: "Network Fee Only",
-    displayOrder: 5,
   },
 ];
 

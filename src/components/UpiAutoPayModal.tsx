@@ -1,18 +1,12 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import {
   ArrowRight,
-  Check,
   CheckCircle2,
-  Copy,
-  ExternalLink,
   Loader2,
-  QrCode,
   ShieldCheck,
-  Smartphone,
   X,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -24,12 +18,7 @@ import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
 
-export type CheckoutPayMethod =
-  | "razorpay"
-  | "sparrowx_coins"
-  | "upi"
-  | "binance_usdt_trc20"
-  | "binance_usdt_bep20";
+export type CheckoutPayMethod = "razorpay" | "sparrowx_coins";
 
 export interface UpiCheckoutOrder {
   orderId: string;
@@ -40,12 +29,7 @@ export interface UpiCheckoutOrder {
   amountInr: number;
   exactAmountInr?: string;
   exactAmount?: string;
-  currency?: "INR" | "USDT" | "COINS";
-  upiId?: string;
-  merchantName?: string;
-  upiUri?: string;
-  network?: "TRC20" | "BEP20";
-  depositAddress?: string;
+  currency?: "INR" | "COINS";
   razorpayOrderId?: string;
   razorpayKeyId?: string;
   status: "PENDING" | "PAID" | "EXPIRED";
@@ -88,50 +72,6 @@ interface UpiAutoPayModalProps {
       }
     | undefined;
   onPaymentConfirmed?: (order: UpiCheckoutOrder) => void;
-}
-
-/**
- * Deterministic crisp vector QR-style matrix visual for offline preview + real UPI QR image via standard QR SVG encoder.
- */
-function buildQrMatrix(text: string, size = 25): boolean[][] {
-  const grid: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false),
-  );
-
-  const placeFinder = (r0: number, c0: number) => {
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 7; c++) {
-        const border = r === 0 || r === 6 || c === 0 || c === 6;
-        const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        if (grid[r0 + r]) grid[r0 + r]![c0 + c] = border || inner;
-      }
-    }
-  };
-
-  placeFinder(0, 0);
-  placeFinder(0, size - 7);
-  placeFinder(size - 7, 0);
-
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const inFinder =
-        (r < 8 && c < 8) ||
-        (r < 8 && c >= size - 8) ||
-        (r >= size - 8 && c < 8);
-      if (inFinder) continue;
-      const charCode = text.charCodeAt((r * size + c) % text.length) || 31;
-      hash ^= charCode + r * 17 + c * 31;
-      hash = Math.imul(hash, 16777619);
-      grid[r]![c] = ((hash >>> 12) & 1) === 1;
-    }
-  }
-  return grid;
 }
 
 type RazorpayCheckoutInstance = {
@@ -178,17 +118,15 @@ export function UpiAutoPayModal({
   metadata,
   onPaymentConfirmed,
 }: UpiAutoPayModalProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const backdropRef = useRef<HTMLDivElement | null>(null);
 
   const [payMethod, setPayMethod] = useState<CheckoutPayMethod>("razorpay");
   const [order, setOrder] = useState<UpiCheckoutOrder | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
-  const [utrInput, setUtrInput] = useState("");
-  const [verifyingUtr, setVerifyingUtr] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [openingRazorpay, setOpeningRazorpay] = useState(false);
-  const [copiedField, setCopiedField] = useState<string>("");
   const [walletAuth, setWalletAuth] = useState<boolean>(false);
   const [walletCoins, setWalletCoins] = useState<number>(0);
   const [payingCoins, setPayingCoins] = useState<boolean>(false);
@@ -213,32 +151,25 @@ export function UpiAutoPayModal({
   }, [open, service, payMethod]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
+    if (!open) {
+      setOpeningRazorpay(false);
+      setVerifyingPayment(false);
+      return;
     }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleClose = () => {
-      dialog.returnValue = "";
-      onClose();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !openingRazorpay && !verifyingPayment) {
+        onClose();
+      }
     };
-    dialog.addEventListener("close", handleClose);
-    return () => dialog.removeEventListener("close", handleClose);
-  }, [onClose]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose, openingRazorpay, verifyingPayment]);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     setCreating(true);
     setError("");
-    setUtrInput("");
     setOrder(null);
 
     void fetch("/api/pay/order", {
@@ -281,7 +212,7 @@ export function UpiAutoPayModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, payMethod, service, planId, planName, amountInr, customerEmail, JSON.stringify(metadata ?? null)]);
 
-  // Automatic 4s server-side status polling (UPI bank ledger + Binance Spot Read-Only API)
+  // Automatic 4s server-side status polling (catches Razorpay webhook fulfillment)
   useEffect(() => {
     if (!open || !order || order.status !== "PENDING" || order.currency === "COINS") return;
     const timer = window.setInterval(() => {
@@ -354,62 +285,6 @@ export function UpiAutoPayModal({
     }
   };
 
-  const qrPayload = order?.upiUri || order?.depositAddress || "";
-  const qrMatrix = useMemo(
-    () => (qrPayload ? buildQrMatrix(qrPayload, 25) : []),
-    [qrPayload],
-  );
-
-  const handleCopy = (val: string, field: string) => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(val);
-      setCopiedField(field);
-      window.setTimeout(() => setCopiedField(""), 1800);
-    }
-  };
-
-  const handleVerifyUtr = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!order) return;
-    setVerifyingUtr(true);
-    setError("");
-    try {
-      const res = await fetch("/api/pay/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ orderId: order.orderId, utr: utrInput }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        verified?: boolean;
-        message?: string;
-        error?: string;
-        order?: UpiCheckoutOrder;
-      };
-      if (json.ok && json.verified && json.order) {
-        const resolvedUtr = json.order.utr || json.order.verifiedRef;
-        const normalized: UpiCheckoutOrder = {
-          ...json.order,
-          exactAmountInr: json.order.exactAmountInr || json.order.exactAmount || `${amountInr}.00`,
-          ...(resolvedUtr ? { utr: resolvedUtr } : {}),
-        };
-        setOrder(normalized);
-        invalidateEntitlementsCache();
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
-        }
-        onPaymentConfirmed?.(normalized);
-      } else {
-        setError(json.message || json.error || "Not confirmed in bank/Binance ledger yet.");
-      }
-    } catch {
-      setError("Network error verifying payment reference.");
-    } finally {
-      setVerifyingUtr(false);
-    }
-  };
-
   const handleOpenRazorpay = async () => {
     if (!order || openingRazorpay) return;
     if (!order.razorpayOrderId || !order.razorpayKeyId) {
@@ -434,7 +309,7 @@ export function UpiAutoPayModal({
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          setVerifyingUtr(true);
+          setVerifyingPayment(true);
           void fetch("/api/pay/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -474,7 +349,7 @@ export function UpiAutoPayModal({
             )
             .catch(() => setError("Network error verifying Razorpay payment."))
             .finally(() => {
-              setVerifyingUtr(false);
+              setVerifyingPayment(false);
               setOpeningRazorpay(false);
             });
         },
@@ -495,70 +370,81 @@ export function UpiAutoPayModal({
     }
   };
 
+  if (!open) return null;
+
   return (
-    <dialog
-      ref={dialogRef}
+    <div
+      ref={backdropRef}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby={titleId}
-      {...({ closedby: "any" } as Record<string, string>)}
-      className="spx-native-dialog m-auto w-[min(640px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/12 bg-[#000000] p-0 text-[#F4F6FA] shadow-[0_32px_90px_rgba(0,0,0,0.95)] overflow-hidden"
+      onClick={(e) => {
+        if (e.target === backdropRef.current && !openingRazorpay && !verifyingPayment) {
+          onClose();
+        }
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm transition-opacity duration-150 ${
+        openingRazorpay && !verifyingPayment ? "opacity-0 pointer-events-none" : "opacity-100"
+      }`}
     >
-      <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[#080808] px-6 py-5">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="size-11 rounded-xl bg-white/[0.06] border border-white/15 grid place-items-center shrink-0">
-            <SparrowxCoinIcon className="size-7" size={28} lowPriority />
+      <div className="w-[min(560px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/[0.12] bg-[#000000] text-[#F4F6FA] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#080808] px-6 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-10 rounded-xl bg-white/[0.05] border border-white/[0.12] grid place-items-center shrink-0">
+              <SparrowxCoinIcon className="size-6" size={24} lowPriority />
+            </div>
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-base font-semibold text-white tracking-tight truncate">
+                SparrowX Checkout
+              </h2>
+              <p className="text-xs text-zinc-400 truncate">
+                Razorpay · UPI, Cards, NetBanking &amp; Wallets
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-white tracking-tight truncate">
-              SparrowX Checkout
-            </h2>
-            <p className="text-xs text-zinc-400 truncate">
-              Secured by Razorpay · UPI, Cards, NetBanking &amp; Wallets
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close SparrowX checkout"
+            className="size-8 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close SparrowX checkout"
-          className="size-9 rounded-xl border border-white/12 bg-[#000000] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="overflow-y-auto overflow-x-hidden max-h-[calc(92dvh-82px)] p-5 sm:p-7 space-y-6">
-        {/* Payment Method Selector Tabs */}
-        {service !== "wallet" && (
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#080808] p-1.5">
-            {(
-              [
-                { id: "razorpay", label: "Razorpay (UPI / Card)" },
-                {
-                  id: "sparrowx_coins",
-                  label:
-                    walletAuth && walletCoins >= amountInr
-                      ? `SparrowX Coins (${walletCoins.toLocaleString("en-IN")})`
-                      : "SparrowX Coins",
-                },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setPayMethod(m.id)}
-                className={`min-h-[42px] rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                  payMethod === m.id
-                    ? "bg-white text-black shadow-sm"
-                    : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-                }`}
-              >
-                {m.id === "sparrowx_coins" && <SparrowxCoinIcon className="size-4" size={16} lowPriority />}
-                <span className="truncate">{m.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="overflow-y-auto overflow-x-hidden max-h-[calc(92dvh-74px)] p-5 sm:p-6 space-y-5">
+          {/* Payment Method Selector Tabs */}
+          {service !== "wallet" && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#080808] p-1">
+              {(
+                [
+                  { id: "razorpay", label: "Razorpay" },
+                  {
+                    id: "sparrowx_coins",
+                    label:
+                      walletAuth && walletCoins >= amountInr
+                        ? `Sparrow Credits (${walletCoins.toLocaleString("en-IN")})`
+                        : "Sparrow Credits",
+                  },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setPayMethod(m.id)}
+                  className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                    payMethod === m.id
+                      ? "bg-white text-black shadow-sm"
+                      : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                  }`}
+                >
+                  {m.id === "sparrowx_coins" && <SparrowxCoinIcon className="size-4" size={16} lowPriority />}
+                  <span className="truncate">{m.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
         {service === "wallet" && (
           <div className="rounded-xl border border-[#9EB2FF]/25 bg-[#8B9CFF]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -595,10 +481,8 @@ export function UpiAutoPayModal({
               <div>
                 <div className="text-base font-bold text-white">
                   {order.currency === "COINS"
-                    ? "Paid Instantly with SparrowX Coins"
-                    : order.currency === "USDT"
-                      ? "Transfer Confirmed"
-                      : "Payment Confirmed"}
+                    ? "Paid Instantly with Sparrow Credits"
+                    : "Payment Confirmed"}
                 </div>
                 <div className="text-xs text-emerald-200/80 tabular-nums">
                   Order {order.orderId} · Ref {order.utr} ·{" "}
@@ -782,17 +666,17 @@ export function UpiAutoPayModal({
 
               <button
                 type="button"
-                disabled={openingRazorpay || verifyingUtr}
+                disabled={openingRazorpay || verifyingPayment}
                 onClick={() => void handleOpenRazorpay()}
                 className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 px-5 py-3 text-sm font-bold text-black cursor-pointer transition-colors"
               >
-                {openingRazorpay || verifyingUtr ? (
+                {openingRazorpay || verifyingPayment ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <ShieldCheck className="size-4" aria-hidden="true" />
                 )}
                 <span>
-                  {verifyingUtr
+                  {verifyingPayment
                     ? "Verifying payment..."
                     : openingRazorpay
                       ? "Opening Razorpay..."
@@ -841,7 +725,8 @@ export function UpiAutoPayModal({
             {error}
           </p>
         )}
+        </div>
       </div>
-    </dialog>
+    </div>
   );
 }

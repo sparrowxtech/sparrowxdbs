@@ -16,8 +16,9 @@ describe("Backend Request & Security Header Hardening", () => {
     expect(httpsHeaders.get("X-Content-Type-Options")).toBe("nosniff");
     expect(httpsHeaders.get("X-Frame-Options")).toBe("SAMEORIGIN");
     expect(httpsHeaders.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
-    expect(httpsHeaders.get("Permissions-Policy")).toContain("payment=(self)");
-    expect(httpsHeaders.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(httpsHeaders.get("Permissions-Policy")).toContain("payment=(self");
+    expect(httpsHeaders.get("Permissions-Policy")).toContain("https://checkout.razorpay.com");
+    expect(httpsHeaders.get("Cross-Origin-Opener-Policy")).toBe("same-origin-allow-popups");
     expect(httpsHeaders.get("Cross-Origin-Resource-Policy")).toBe("same-site");
     expect(httpsHeaders.get("Strict-Transport-Security")).toContain("max-age=63072000");
     expect(httpsHeaders.get("X-Request-Id")).toBeTruthy();

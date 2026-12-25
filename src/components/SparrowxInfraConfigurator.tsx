@@ -938,7 +938,7 @@ export function SparrowxInfraConfigurator({
                       ? "Select an available OS image"
                       : selectedPlan.processorTier === "ryzen-9950x"
                       ? "Request Ryzen Server (24h Delivery)"
-                      : "Deploy Server (Coins / UPI / USDT)"}
+                      : "Deploy Server (Razorpay / Credits)"}
                   </span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>

@@ -148,10 +148,13 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     const closed = await eng.updateTicketStatus(ticket.id, "closed", "member@sparrowx.net", false);
     expect(closed.status).toBe("closed");
 
-    // Payment gateway toggles
-    const updatedGws = await eng.setPaymentGatewayEnabled("binance_usdt_bep20", false, "admin@sparrowx.net");
-    const bep20 = updatedGws.find((g) => g.id === "binance_usdt_bep20");
-    expect(bep20?.enabled).toBe(false);
+    // Payment gateway toggles (Razorpay & Sparrow Credits only — legacy gateways removed)
+    const updatedGws = await eng.setPaymentGatewayEnabled("razorpay", false, "admin@sparrowx.net");
+    expect(updatedGws.map((g) => g.id)).toEqual(["razorpay", "sparrowx_coins"]);
+    expect(updatedGws.find((g) => g.id === "razorpay")?.enabled).toBe(false);
+    await expect(
+      eng.setPaymentGatewayEnabled("binance_usdt_bep20", false, "admin@sparrowx.net"),
+    ).rejects.toThrow(/Unknown payment gateway/i);
   });
 
   it("settles a linked unpaid invoice via UPI/Binance order without double-crediting wallet coins", async () => {

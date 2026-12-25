@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BillingRouteImport } from './routes/billing'
 import { Route as DbRouteImport } from './routes/db'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as DeploymentsRouteImport } from './routes/deployments'
@@ -113,6 +114,11 @@ import { Route as ApiDeployDeploymentsIdStreamRouteImport } from './routes/api/d
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BillingRoute = BillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DbRoute = DbRouteImport.update({
@@ -620,6 +626,7 @@ const ApiDeployDeploymentsIdStreamRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -722,6 +729,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -825,6 +833,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -929,6 +938,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/billing'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -1031,6 +1041,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/billing'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -1133,6 +1144,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/billing'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -1236,6 +1248,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BillingRoute: typeof BillingRoute
   DbRoute: typeof DbRoute
   DeployRoute: typeof DeployRouteWithChildren
   DeploymentsRoute: typeof DeploymentsRoute
@@ -1341,6 +1354,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/billing': {
+      id: '/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof BillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/db': {
@@ -2074,6 +2094,7 @@ const ApiDeployProjectsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillingRoute: BillingRoute,
   DbRoute: DbRoute,
   DeployRoute: DeployRouteWithChildren,
   DeploymentsRoute: DeploymentsRoute,

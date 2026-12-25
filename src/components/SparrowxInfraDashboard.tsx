@@ -2259,7 +2259,7 @@ export function SparrowxInfraDashboard() {
                 </div>
               )}
 
-              {/* SECTION: UNIFIED SPARROWX COINS, UPI & USDT BILLING */}
+              {/* SECTION: SPARROW CREDITS & RAZORPAY BILLING */}
               {section === "billing" && (
                 <div className="space-y-5">
                   <div className="rounded-xl border border-[#9EB2FF]/25 bg-gradient-to-br from-[#0A0E1B] via-[#0C1018] to-[#080B12] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2269,10 +2269,10 @@ export function SparrowxInfraDashboard() {
                         <span>Universal SparrowX Coins · 1 Coin = ₹1 INR</span>
                       </div>
                       <h2 className="text-base font-semibold text-white">
-                        SparrowX Coins, UPI QR &amp; USDT Auto-Billing
+                        Sparrow Credits &amp; Razorpay Billing
                       </h2>
                       <p className="text-xs text-zinc-400 max-w-xl">
-                        Pay invoices or deploy new KVM servers using your central SparrowX Coins wallet (1 Coin = ₹1), 0%-fee UPI QR, or Binance USDT. Servers renew and boot automatically on confirmation.
+                        Pay invoices or deploy new KVM servers using Razorpay or Sparrow Credits (1 Credit = ₹1). Servers renew and boot automatically on confirmation.
                       </p>
                     </div>
                     <button
@@ -2292,7 +2292,7 @@ export function SparrowxInfraDashboard() {
 
                   <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">Recent Infra Orders (Coins · UPI · USDT)</h3>
+                      <h3 className="text-sm font-semibold text-white">Recent Infra Orders</h3>
                       <RowieEmoji
                         pose="victory"
                         size="md"
@@ -2302,7 +2302,7 @@ export function SparrowxInfraDashboard() {
                     </div>
                     {recentOrders.length === 0 ? (
                       <p className="text-xs text-zinc-400">
-                        No transactions recorded in this session yet. Click the Coins / UPI button above to top up or renew instantly.
+                        No transactions recorded in this session yet. Click the button above to top up or renew via Razorpay.
                       </p>
                     ) : (
                       <div className="space-y-2">

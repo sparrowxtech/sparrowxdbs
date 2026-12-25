@@ -114,7 +114,7 @@ export function ClientBillingHub({
   const [cancelTarget, setCancelTarget] = useState<PaymenterService | null>(null);
   const [cancelReason, setCancelReason] = useState("");
 
-  // UPI / Binance Checkout Modal
+  // Razorpay & Sparrow Credits Checkout Modal
   const [payModal, setPayModal] = useState<{
     open: boolean;
     service: UpiCheckoutOrder["service"];

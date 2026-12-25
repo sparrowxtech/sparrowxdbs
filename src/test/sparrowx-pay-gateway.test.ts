@@ -150,12 +150,19 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
           headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": ip },
           body: JSON.stringify({
             service: "drop",
-            method: "upi",
+            method: "sparrowx_coins",
             customerEmail: "dropbuyer@sparrowx.net",
             ...body,
           }),
         }),
       });
+
+    // Legacy payment methods must be rejected
+    const legacyRes = await makeReq({ planId: "drop-pro-vault", method: "upi" }, "198.51.100.60");
+    expect(legacyRes.status).toBe(400);
+    const legacyJson = (await legacyRes.json()) as { ok: boolean; error: string };
+    expect(legacyJson.ok).toBe(false);
+    expect(legacyJson.error).toContain("Razorpay");
 
     // Pro Vault (500 GB)
     const vaultRes = await makeReq({ planId: "drop-pro-vault", amountInr: 1 }, "198.51.100.61");

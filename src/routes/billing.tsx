@@ -1,0 +1,509 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  CreditCard,
+  Database,
+  Gamepad2,
+  HardDrive,
+  Lock,
+  Rocket,
+  Server,
+  Shield,
+  Webhook,
+} from "lucide-react";
+import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
+import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
+import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+
+export const Route = createFileRoute("/billing")({
+  component: BillingPage,
+});
+
+type ServiceCategory = "all" | "infra" | "game" | "db" | "shield" | "drop" | "deploy" | "gateway";
+
+interface BillingCatalogItem {
+  id: string;
+  category: Exclude<ServiceCategory, "all">;
+  service: UpiCheckoutOrder["service"];
+  planId: string;
+  name: string;
+  description: string;
+  priceInr: number;
+  unitLabel: string;
+  href?: string;
+  ctaLabel?: string;
+}
+
+const CREDIT_PRESETS = [100, 250, 500, 1500, 3000, 10000];
+
+const CATEGORY_TABS: Array<{ id: ServiceCategory; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "infra", label: "VPS & VDS" },
+  { id: "game", label: "Game Hosting" },
+  { id: "db", label: "Cloud DB" },
+  { id: "shield", label: "Shield" },
+  { id: "drop", label: "Drop" },
+  { id: "deploy", label: "Deploy" },
+  { id: "gateway", label: "API Gateway" },
+];
+
+const BILLING_CATALOG: BillingCatalogItem[] = [
+  {
+    id: "infra-vps",
+    category: "infra",
+    service: "infra",
+    planId: "xeon-vps-1",
+    name: "Cloud VPS (Intel Xeon / Ryzen)",
+    description: "Pick OS, region, and hostname before checkout.",
+    priceInr: 699,
+    unitLabel: "from ₹699/mo",
+    href: "/infra/configure",
+    ctaLabel: "Configure VPS",
+  },
+  {
+    id: "infra-vds",
+    category: "infra",
+    service: "infra",
+    planId: "ryzen-vds-1",
+    name: "Dedicated VDS (Pinned Cores)",
+    description: "Unshared cores and memory for sustained load.",
+    priceInr: 1999,
+    unitLabel: "from ₹1,999/mo",
+    href: "/infra/configure",
+    ctaLabel: "Configure VDS",
+  },
+  {
+    id: "game-starter",
+    category: "game",
+    service: "game",
+    planId: "game-starter",
+    name: "Game Hosting Starter",
+    description: "Low-latency APAC game servers with panel access.",
+    priceInr: 199,
+    unitLabel: "₹199/mo",
+  },
+  {
+    id: "db-starter",
+    category: "db",
+    service: "db",
+    planId: "db-starter",
+    name: "Startup Postgres",
+    description: "10 GB isolated PostgreSQL + pgvector with SSL.",
+    priceInr: 399,
+    unitLabel: "₹399/mo",
+  },
+  {
+    id: "db-pro",
+    category: "db",
+    service: "db",
+    planId: "db-pro",
+    name: "Pro Vector Cluster",
+    description: "50 GB PostgreSQL + HNSW pgvector & 100 connections.",
+    priceInr: 1199,
+    unitLabel: "₹1,199/mo",
+  },
+  {
+    id: "shield-starter",
+    category: "shield",
+    service: "shield",
+    planId: "plan-developer-starter",
+    name: "SparrowX Edge Core",
+    description: "1 domain, 250k req/mo, SQLi/XSS WAF protection.",
+    priceInr: 430,
+    unitLabel: "₹430/mo",
+  },
+  {
+    id: "shield-pulse",
+    category: "shield",
+    service: "shield",
+    planId: "plan-startup-shield",
+    name: "SparrowX Shield Pulse",
+    description: "3 domains, 1M req/mo, rate limits & AI guardrail.",
+    priceInr: 1032,
+    unitLabel: "₹1,032/mo",
+  },
+  {
+    id: "drop-pro-vault",
+    category: "drop",
+    service: "drop",
+    planId: "drop-pro-vault",
+    name: "Drop Pro Vault (500 GB)",
+    description: "500 GB saved vault and files up to 5 GB each.",
+    priceInr: 199,
+    unitLabel: "₹199/mo",
+  },
+  {
+    id: "drop-pro-max",
+    category: "drop",
+    service: "drop",
+    planId: "drop-pro-max",
+    name: "Drop Pro Max (1 TB)",
+    description: "1 TB team storage with activity logs.",
+    priceInr: 499,
+    unitLabel: "₹499/mo",
+  },
+  {
+    id: "deploy-pro",
+    category: "deploy",
+    service: "deploy",
+    planId: "deploy-pro",
+    name: "Deploy Pro",
+    description: "Git-to-edge app hosting with custom domains.",
+    priceInr: 499,
+    unitLabel: "₹499/mo",
+  },
+  {
+    id: "gateway-pro",
+    category: "gateway",
+    service: "gateway",
+    planId: "gateway-pro",
+    name: "API Gateway Pro",
+    description: "Managed PostgREST endpoints & scoped API keys.",
+    priceInr: 499,
+    unitLabel: "₹499/mo",
+  },
+];
+
+function categoryIcon(category: Exclude<ServiceCategory, "all">) {
+  switch (category) {
+    case "infra":
+      return <Server className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "game":
+      return <Gamepad2 className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "db":
+      return <Database className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "shield":
+      return <Shield className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "drop":
+      return <HardDrive className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "deploy":
+      return <Rocket className="size-4 text-zinc-300" aria-hidden="true" />;
+    case "gateway":
+      return <Webhook className="size-4 text-zinc-300" aria-hidden="true" />;
+  }
+}
+
+function BillingPage() {
+  const [authenticated, setAuthenticated] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
+  const [credits, setCredits] = useState(0);
+  const [loadingWallet, setLoadingWallet] = useState(true);
+  const [topupAmount, setTopupAmount] = useState(500);
+  const [activeCategory, setActiveCategory] = useState<ServiceCategory>("all");
+  const [checkout, setCheckout] = useState<{
+    service: UpiCheckoutOrder["service"];
+    planId: string;
+    planName: string;
+    amountInr: number;
+  } | null>(null);
+
+  const loadWallet = useCallback(async () => {
+    setLoadingWallet(true);
+    try {
+      const res = await fetch("/api/pay/wallet", { credentials: "include", cache: "no-store" });
+      if (!res.ok) {
+        setAuthenticated(false);
+        return;
+      }
+      const json = (await res.json()) as {
+        ok?: boolean;
+        authenticated?: boolean;
+        email?: string;
+        coins?: number;
+      };
+      setAuthenticated(Boolean(json.authenticated));
+      setUserEmail(json.email || "");
+      setCredits(typeof json.coins === "number" ? json.coins : 0);
+    } catch {
+      setAuthenticated(false);
+    } finally {
+      setLoadingWallet(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWallet();
+    const onUpdated = () => void loadWallet();
+    window.addEventListener("sparrowx:wallet-updated", onUpdated);
+    return () => window.removeEventListener("sparrowx:wallet-updated", onUpdated);
+  }, [loadWallet]);
+
+  const handleOpenCheckout = (target: {
+    service: UpiCheckoutOrder["service"];
+    planId: string;
+    planName: string;
+    amountInr: number;
+  }) => {
+    if (!authenticated || !userEmail) {
+      window.location.href = `/login?next=${encodeURIComponent("/billing")}`;
+      return;
+    }
+    setCheckout(target);
+  };
+
+  const visiblePlans =
+    activeCategory === "all"
+      ? BILLING_CATALOG
+      : BILLING_CATALOG.filter((item) => item.category === activeCategory);
+
+  const safeTopup = Math.max(10, Math.min(500_000, Math.round(Number(topupAmount) || 0)));
+
+  return (
+    <div className="min-h-screen bg-[#000000] text-white flex flex-col font-sans">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto h-15 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <a href="/" className="flex items-center gap-2.5 shrink-0">
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX"
+              width={28}
+              height={28}
+              className="size-7 object-contain"
+            />
+            <span className="font-semibold text-sm tracking-tight text-white">SparrowX</span>
+            <span className="px-2 py-0.5 rounded-full border border-white/[0.12] bg-white/[0.05] text-[11px] font-medium text-zinc-300">
+              Billing
+            </span>
+          </a>
+
+          <nav aria-label="Services" className="hidden md:flex items-center gap-5 text-xs text-zinc-400">
+            <a href="/" className="hover:text-white transition-colors">Home</a>
+            <a href="/infra" className="hover:text-white transition-colors">Infra</a>
+            <a href="/game" className="hover:text-white transition-colors">Game</a>
+            <a href="/db" className="hover:text-white transition-colors">DB</a>
+            <a href="/shield" className="hover:text-white transition-colors">Shield</a>
+            <a href="/drop" className="hover:text-white transition-colors">Drop</a>
+          </nav>
+
+          <div className="flex items-center gap-2 text-xs">
+            {authenticated && userEmail ? (
+              <span className="px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#080808] font-mono text-[11px] text-zinc-300 max-w-[180px] truncate">
+                {userEmail}
+              </span>
+            ) : (
+              <a
+                href="/login?next=/billing"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold transition-colors"
+              >
+                <Lock className="size-3.5" aria-hidden="true" />
+                <span>Sign In</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
+        {/* Asymmetric Top Overview & Sparrow Credits Top-Up */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-5 rounded-2xl border border-white/[0.1] bg-[#080808] p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div className="space-y-2">
+              <h1 className="text-3xl font-semibold tracking-tight text-white">
+                Billing &amp; Credits
+              </h1>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                1 Credit = ₹1 · Paid via Razorpay
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.09] bg-[#000000] p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <SparrowxCoinIcon className="size-7 shrink-0" size={28} lowPriority />
+                <div className="min-w-0 tabular-nums">
+                  <div className="text-[11px] text-zinc-400">Available balance</div>
+                  <div className="text-2xl font-semibold text-white font-mono truncate">
+                    {loadingWallet
+                      ? "…"
+                      : authenticated
+                        ? `${credits.toLocaleString("en-IN")}`
+                        : "—"}
+                  </div>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                Razorpay Live
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-white/[0.1] bg-[#080808] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold text-white">Add Sparrow Credits</h2>
+              <p className="text-xs text-zinc-400">
+                Top up once via Razorpay and pay instantly across every service.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {CREDIT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={safeTopup === preset}
+                  onClick={() => setTopupAmount(preset)}
+                  className={`h-10 rounded-lg border text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+                    safeTopup === preset
+                      ? "border-white bg-white text-black font-semibold"
+                      : "border-white/[0.12] bg-[#000000] text-zinc-300 hover:border-white/30"
+                  }`}
+                >
+                  ₹{preset.toLocaleString("en-IN")}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+              <div className="flex-1 space-y-1">
+                <label htmlFor="billing-custom-amount" className="text-xs text-zinc-400 block">
+                  Custom amount (₹10 – ₹500,000)
+                </label>
+                <input
+                  id="billing-custom-amount"
+                  type="number"
+                  min={10}
+                  max={500000}
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(Number(e.target.value) || 0)}
+                  className="w-full h-11 rounded-xl border border-white/[0.12] bg-[#000000] px-3.5 text-sm font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleOpenCheckout({
+                    service: "wallet",
+                    planId: `coins-${safeTopup}`,
+                    planName: `${safeTopup.toLocaleString("en-IN")} Sparrow Credits`,
+                    amountInr: safeTopup,
+                  })
+                }
+                className="h-11 px-6 rounded-xl bg-white hover:bg-zinc-200 text-black text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
+              >
+                <CreditCard className="size-4" aria-hidden="true" />
+                <span>Top up ₹{safeTopup.toLocaleString("en-IN")} with Razorpay</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2: All Services Catalog */}
+        <section className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-white tracking-tight">Plans &amp; Services</h2>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {CATEGORY_TABS.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={activeCategory === cat.id}
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    activeCategory === cat.id
+                      ? "bg-white text-black font-semibold"
+                      : "border border-white/[0.1] bg-[#080808] text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {visiblePlans.map((plan) => (
+              <div
+                key={plan.id}
+                className="rounded-2xl border border-white/[0.09] bg-[#080808] p-5 flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="size-8 rounded-lg border border-white/[0.1] bg-[#000000] grid place-items-center shrink-0">
+                      {categoryIcon(plan.category)}
+                    </span>
+                    <span className="text-sm font-mono font-semibold text-white tabular-nums">
+                      {plan.unitLabel}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">{plan.description}</p>
+                </div>
+
+                {plan.href ? (
+                  <a
+                    href={plan.href}
+                    className="h-10 rounded-lg border border-white/[0.14] bg-[#000000] hover:bg-white/[0.08] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>{plan.ctaLabel || "Configure"}</span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenCheckout({
+                        service: plan.service,
+                        planId: plan.planId,
+                        planName: plan.name,
+                        amountInr: plan.priceInr,
+                      })
+                    }
+                    className="h-10 rounded-lg bg-white hover:bg-zinc-200 text-xs font-semibold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <span>Pay ₹{plan.priceInr.toLocaleString("en-IN")}</span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <PurchasePolicyNotice className="max-w-2xl" />
+        </section>
+
+        {/* Section 3: Active Services, Invoices & Support Tickets */}
+        <section className="space-y-4 pt-2 border-t border-white/[0.08]">
+          <h2 className="text-xl font-semibold text-white tracking-tight">
+            Services, Invoices &amp; Support
+          </h2>
+          {authenticated && userEmail ? (
+            <ClientBillingHub initialTab="overview" customerEmail={userEmail} />
+          ) : (
+            <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-8 text-center space-y-3">
+              <p className="text-sm text-zinc-300">
+                Sign in to view your active services, download invoices, and manage support tickets.
+              </p>
+              <a
+                href="/login?next=/billing"
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-white hover:bg-zinc-200 text-black text-xs font-semibold transition-colors"
+              >
+                <Lock className="size-3.5" aria-hidden="true" />
+                <span>Sign in to view billing</span>
+              </a>
+            </div>
+          )}
+        </section>
+      </main>
+
+      <SparrowxFooter />
+
+      {checkout && (
+        <UpiAutoPayModal
+          open={true}
+          onClose={() => setCheckout(null)}
+          service={checkout.service}
+          planId={checkout.planId}
+          planName={checkout.planName}
+          amountInr={checkout.amountInr}
+          customerEmail={userEmail}
+          onPaymentConfirmed={() => {
+            void loadWallet();
+          }}
+        />
+      )}
+    </div>
+  );
+}

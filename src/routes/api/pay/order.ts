@@ -115,13 +115,14 @@ export const Route = createFileRoute("/api/pay/order")({
             );
           }
 
-          const method =
-            body.method === "binance_usdt_trc20" ||
-            body.method === "binance_usdt_bep20" ||
-            body.method === "sparrowx_coins" ||
-            body.method === "upi"
-              ? body.method
-              : "razorpay";
+          const rawMethod = typeof body.method === "string" ? body.method.trim().toLowerCase() : "razorpay";
+          if (rawMethod !== "razorpay" && rawMethod !== "sparrowx_coins") {
+            return Response.json(
+              { ok: false, error: "Only Razorpay and Sparrow Credits are supported." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const method = rawMethod;
           const ALLOWED_PAY_SERVICES = new Set<PayService>([
             "wallet",
             "infra",

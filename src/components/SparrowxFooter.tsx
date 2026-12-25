@@ -415,6 +415,14 @@ export function SparrowxFooter({
                 )}
                 <li className="min-w-0">
                   <a
+                    href={buildMasterHref("/billing")}
+                    className={LINK_CLASSES}
+                  >
+                    Billing &amp; Credits
+                  </a>
+                </li>
+                <li className="min-w-0">
+                  <a
                     href={buildMasterHref(activeServiceProfile ? activeServiceProfile.docsPath : "/docs")}
                     className={LINK_CLASSES}
                   >

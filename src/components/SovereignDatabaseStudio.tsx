@@ -499,7 +499,7 @@ const PRICING_PLANS: PricingTier[] = [
     price: "₹399",
     secondaryPrice: "$5/mo",
     unit: "/ month",
-    subPrice: "Pay with UPI QR, USDT, or SparrowX Coins (1 Coin = ₹1).",
+    subPrice: "Pay with Razorpay or Sparrow Credits (1 Credit = ₹1).",
     subHeader: "Everything in Sandbox, plus:",
     features: [
       { title: "10 GB NVMe database storage", detail: "50 max connections • 30s timeout" },

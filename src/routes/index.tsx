@@ -1983,7 +1983,7 @@ function Dashboard() {
       },
       {
         title: "Billing & SparrowX Coins",
-        description: "Manage SparrowX Coins balance, top up via UPI/USDT, and inspect billing transactions",
+        description: "Manage Sparrow Credits balance, top up via Razorpay, and inspect billing transactions",
         category: "Navigation" as const,
         badge: "Finance",
         keywords: ["billing", "credits", "coins", "payment", "upi", "invoice", "plan", "pricing"],
