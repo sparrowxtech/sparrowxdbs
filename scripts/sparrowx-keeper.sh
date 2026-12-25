@@ -289,8 +289,8 @@ purge_all_legacy_nat() {
     purged=1
   done < <("${ipt}" -w -t filter -S FORWARD 2>/dev/null | grep '10\.200\.0\.2' | sed 's/^-A /-D /' || true)
 
-  if [ -f /etc/iptables/rules.v4 ] && grep -qE '10\.200\.0\.2|10\.200\.0\.0/24|SPARROWX_PRE|SPARROWX_FWD|-A DOCKER ' /etc/iptables/rules.v4 2>/dev/null; then
-    sed -i '/10\.200\.0\.2/d; /10\.200\.0\.0\/24/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d; /^-A DOCKER /d' /etc/iptables/rules.v4 2>/dev/null || true
+  if [ -f /etc/iptables/rules.v4 ] && grep -qE '10\.200\.0\.2|10\.200\.0\.0/24|SPARROWX_PRE|SPARROWX_FWD' /etc/iptables/rules.v4 2>/dev/null; then
+    sed -i '/10\.200\.0\.2/d; /10\.200\.0\.0\/24/d; /SPARROWX_PRE/d; /SPARROWX_FWD/d' /etc/iptables/rules.v4 2>/dev/null || true
     purged=1
   fi
   [ "${purged}" -eq 1 ] && return 0
@@ -602,17 +602,14 @@ heal_ptero_and_host_services() {
 }
 
 probe_all_websites_and_dashboards() {
+  # Active production hosts only. Retired hosts (ai, dpdp, agents, sec, password)
+  # intentionally return HTTP 410 Gone per src/lib/seo-profiles.ts (RETIRED_SEO_HOSTS).
   local hosts=(
     "${SPARROWX_DOMAIN}"
     "${DOMAIN_INFRA}"
-    "${DOMAIN_AI}"
     "${DOMAIN_DEPLOY}"
-    "${DOMAIN_DPDP}"
-    "${DOMAIN_AGENTS}"
     "db.${SPARROWX_DOMAIN}"
-    "sec.${SPARROWX_DOMAIN}"
     "file.${SPARROWX_DOMAIN}"
-    "password.${SPARROWX_DOMAIN}"
     "api.${SPARROWX_DOMAIN}"
     "game.${SPARROWX_DOMAIN}"
   )

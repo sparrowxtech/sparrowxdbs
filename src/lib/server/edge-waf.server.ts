@@ -561,26 +561,39 @@ async function persistLiveWafIncident(params: {
     persisted = false;
   }
 
-  // Forward high/critical live WAF blocks to Discord telemetry asynchronously
-  void import("./discord-webhook.server")
-    .then(({ sendDiscordTelemetry }) =>
-      sendDiscordTelemetry({
-        category: "security",
-        severity: params.severity === "Critical" ? "critical" : "high",
-        service: "SparrowX Shield Edge WAF",
-        title: `${params.title} (${params.domain})`,
-        ip: params.ip,
-        url: `https://${params.domain}${params.path.slice(0, 120)}`,
-        userAgent: params.userAgent,
-        fields: {
-          Action: params.action,
-          Rule: params.rule,
-          RayID: params.rayId,
-          IncidentID: incId,
-        },
-      }),
-    )
-    .catch(() => {});
+  // Suppress Discord spam for routine automated bot probes (WordPress/CMS/dotfiles)
+  // that are already blocked (HTTP 403) and logged to the incidents table.
+  const pathnameOnly = params.path.split("?")[0] || params.path;
+  const isRoutineBotProbe =
+    params.action === "BLOCKED" &&
+    params.rule === "OWASP-LFI-930" &&
+    /^\/(?:wp-admin(?:\/|$)|wp-login\.php|wp-content(?:\/|$)|wp-includes(?:\/|$)|xmlrpc\.php|wlwmanifest\.xml|wordpress(?:\/|$)|\.env(?:\.|$|\/)|\.git(?:\/|$)|phpmyadmin(?:\/|$)|adminer\.php|shell\.php)/i.test(
+      pathnameOnly,
+    );
+
+  // Forward non-routine high/critical live WAF blocks to Discord telemetry asynchronously
+  if (!isRoutineBotProbe) {
+    void import("./discord-webhook.server")
+      .then(({ sendDiscordTelemetry }) =>
+        sendDiscordTelemetry({
+          category: "security",
+          severity: params.severity === "Critical" ? "critical" : "high",
+          service: "SparrowX Shield Edge WAF",
+          title: `${params.title} (${params.domain})`,
+          ip: params.ip,
+          url: `https://${params.domain}${params.path.slice(0, 120)}`,
+          userAgent: params.userAgent,
+          dedupeKey: `waf:${params.domain}:${params.rule}`,
+          fields: {
+            Action: params.action,
+            Rule: params.rule,
+            RayID: params.rayId,
+            IncidentID: incId,
+          },
+        }),
+      )
+      .catch(() => {});
+  }
 
   return { id: incId, persisted };
 }
