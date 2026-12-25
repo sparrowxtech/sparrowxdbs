@@ -97,4 +97,82 @@ describe("Rowie 3D Mascot & Support Assistant", () => {
       expect(screen.getByText(/click Run Diagnostic Scan to auto-fix crashes/i)).toBeDefined();
     });
   });
+
+  it("switches to Human Support tab, sends free Email OTP, verifies & starts live chat, and sends follow-up", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const payload = JSON.parse(String(init?.body ?? "{}"));
+      if (payload.type === "send-otp") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            challengeToken: "mock-challenge-token",
+            expiresInSec: 600,
+            maskedEmail: "ka***@example.com",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          sessionId: payload.sessionId || "SPX-LIVE-A1B2C3",
+          delivered: true,
+        }),
+        { status: payload.type === "followup" ? 200 : 201, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<RowieSupportAssistant />);
+    fireEvent.click(screen.getByRole("button", { name: /Open Rowie Support Assistant/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Talk to Human Support/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Billing, UPI & SparrowX Coins/i }));
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: "Karthik" } });
+    fireEvent.change(screen.getByLabelText(/Mobile Number/i), { target: { value: "+91 98401 23456" } });
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: "karthik@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/Describe Your Issue/i), {
+      target: { value: "UPI payment completed, waiting for activation" },
+    });
+
+    // Step 1: Request free Email OTP
+    fireEvent.click(screen.getByRole("button", { name: /Send Free Verification Code/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Code sent to ka\*\*\*@example\.com/i)).toBeDefined();
+    });
+
+    // Step 2: Enter 6-digit OTP and start live chat
+    fireEvent.change(screen.getByLabelText(/Code sent to/i), { target: { value: "482910" } });
+    fireEvent.click(screen.getByRole("button", { name: /Verify & Start Live Human Support/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/SPX-LIVE-A1B2C3/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    const otpCallBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? "{}"));
+    expect(otpCallBody.type).toBe("send-otp");
+    expect(otpCallBody.mobile).toBe("+91 98401 23456");
+
+    const startCallBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? "{}"));
+    expect(startCallBody.type).toBe("start");
+    expect(startCallBody.issue).toBe("Billing, UPI & SparrowX Coins");
+    expect(startCallBody.otp).toBe("482910");
+    expect(startCallBody.challengeToken).toBe("mock-challenge-token");
+
+    // Step 3: Follow-up message + optional WhatsApp confirm link
+    expect(screen.getByRole("link", { name: /Confirm Phone on WhatsApp/i })).toBeDefined();
+    const followupInput = screen.getByLabelText(/Follow-up message to human support/i);
+    fireEvent.change(followupInput, { target: { value: "Order ID is SPX-9921" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send message to human support/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Order ID is SPX-9921/i)).toBeDefined();
+    });
+
+    const followupCallBody = JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body ?? "{}"));
+    expect(followupCallBody.type).toBe("followup");
+    expect(followupCallBody.sessionId).toBe("SPX-LIVE-A1B2C3");
+  });
 });

@@ -1,8 +1,21 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, ExternalLink, FileText, Gift, Loader2, LogOut, Plus, ShieldCheck, Wrench } from "lucide-react";
+import {
+  ExternalLink,
+  FileText,
+  Gift,
+  Loader2,
+  LogOut,
+  Plus,
+  ReceiptText,
+  Rocket,
+  Server,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
 import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
+import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,10 +41,13 @@ import {
   errorText,
   isUnauthenticatedError,
   useDashboard,
+  usePaymenterBilling,
   useRefreshAll,
   useServers,
 } from "@/components/dashboard/hooks";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
+
+type WorkspaceTab = "servers" | "deploy" | "billing" | "ledger";
 
 export const Route = createFileRoute("/game/dashboard")({
   ssr: false,
@@ -41,6 +57,7 @@ export const Route = createFileRoute("/game/dashboard")({
     deploy?: string | undefined;
     egg?: string | undefined;
     section?: "games" | "applications" | "generic" | undefined;
+    tab?: WorkspaceTab | undefined;
     auth_error?: string | undefined;
   } => ({
     deploy: typeof s.deploy === "string" && /^[a-z0-9-]{1,40}$/.test(s.deploy) ? s.deploy : undefined,
@@ -49,11 +66,13 @@ export const Route = createFileRoute("/game/dashboard")({
       s.section === "games" || s.section === "applications" || s.section === "generic"
         ? s.section
         : undefined,
+    tab:
+      s.tab === "servers" || s.tab === "deploy" || s.tab === "billing" || s.tab === "ledger"
+        ? s.tab
+        : undefined,
     auth_error: typeof s.auth_error === "string" ? s.auth_error.slice(0, 200) : undefined,
   }),
   beforeLoad: async ({ search }) => {
-    // Only trust a real server-verified HttpOnly session (`spx_master_sso`).
-    // Never allow a stale localStorage/client token to enter the dashboard without server auth.
     let me = await getSessionSummary().catch(() => null);
     if (!me) {
       const ssoStatus = await checkMasterSsoStatus();
@@ -82,6 +101,7 @@ export const Route = createFileRoute("/game/dashboard")({
       if (search.egg) nextParams.set("egg", search.egg);
       if (search.section) nextParams.set("section", search.section);
       if (search.deploy) nextParams.set("deploy", search.deploy);
+      if (search.tab) nextParams.set("tab", search.tab);
       const nextTarget = `/game/dashboard${nextParams.toString() ? `?${nextParams.toString()}` : ""}`;
       throw redirect({
         href: `/login?next=${encodeURIComponent(nextTarget)}`,
@@ -91,7 +111,11 @@ export const Route = createFileRoute("/game/dashboard")({
   head: () => ({
     meta: [
       { title: "Client Area — SparrowX Game Hosting" },
-      { name: "description", content: "Manage your SparrowX game servers, subscriptions, SparrowCoins wallet, and Pterodactyl panel credentials." },
+      {
+        name: "description",
+        content:
+          "Manage your SparrowX game servers, Paymenter billing, invoices, support tickets, SparrowCoins wallet, and panel credentials.",
+      },
       { name: "robots", content: "noindex, nofollow" },
     ],
     links: [
@@ -104,17 +128,18 @@ export const Route = createFileRoute("/game/dashboard")({
     ],
   }),
   pendingComponent: () => (
-    <div className="theme-dashboard grid min-h-screen place-items-center bg-background">
-      <Loader2 className="size-6 animate-spin text-sheen" />
+    <div className="theme-dashboard grid min-h-screen place-items-center bg-black">
+      <Loader2 className="size-6 animate-spin text-zinc-400" />
     </div>
   ),
   component: GameDashboard,
 });
 
 function GameDashboard() {
-  const { deploy, egg: initialEggQuery, section: initialSection } = Route.useSearch();
+  const { deploy, egg: initialEggQuery, section: initialSection, tab: initialTab } = Route.useSearch();
   const { data, isLoading, error } = useDashboard();
   const { data: servers } = useServers();
+  const { data: billing } = usePaymenterBilling();
   const { data: banStatus } = useQuery<{
     ok?: boolean;
     discordInviteUrl?: string;
@@ -128,19 +153,23 @@ function GameDashboard() {
     },
     staleTime: 30_000,
   });
+
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(
+    initialTab ?? (deploy || initialEggQuery ? "deploy" : "servers"),
+  );
   const [topUp, setTopUp] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [selectedDeployEgg, setSelectedDeployEgg] = useState<EggCatalogItem | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
-  const [serverWorkspaceTab, setServerWorkspaceTab] = useState<"servers" | "diagnostics">("servers");
+  const [serverSubTab, setServerSubTab] = useState<"servers" | "diagnostics">("servers");
   const [diagServerIdentifier, setDiagServerIdentifier] = useState<string | null>(null);
   const qc = useQueryClient();
   const refresh = useRefreshAll();
   const navigate = useNavigate();
 
-  // Auto-select the egg passed from the /game landing page (?egg=...) and scroll straight to its 5 smart plans
+  // Auto-select the egg passed from the /game landing page (?egg=...) and switch to Deploy tab
   useEffect(() => {
     if (!initialEggQuery || selectedDeployEgg) return;
     let cancelled = false;
@@ -167,6 +196,7 @@ function GameDashboard() {
           );
         if (match) {
           setSelectedDeployEgg(match);
+          setWorkspaceTab("deploy");
           requestAnimationFrame(() => {
             document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" });
           });
@@ -183,7 +213,9 @@ function GameDashboard() {
     onSuccess: async (res) => {
       await refresh();
       setPromoCode("");
-      toast.success(`+${res.added} SparrowCoins credited`, { description: `New wallet balance: ${res.coins.toLocaleString("en-IN")} coins` });
+      toast.success(`+${res.added} SparrowCoins credited`, {
+        description: `New wallet balance: ${res.coins.toLocaleString("en-IN")} coins`,
+      });
     },
     onError: (e) => toast.error(errorText(e)),
   });
@@ -201,96 +233,142 @@ function GameDashboard() {
   const sessionExpired = Boolean(error && isUnauthenticatedError(error));
 
   useEffect(() => {
-    if (sessionExpired) {
-      clearSessionToken();
-    }
+    if (sessionExpired) clearSessionToken();
   }, [sessionExpired]);
 
   const onlineCount = servers?.filter((s) => s.status === "ONLINE").length ?? 0;
+  const totalServers = servers?.length ?? 0;
+  const activeServicesCount = billing?.kpis.activeServices ?? totalServers;
+  const unpaidCount = billing?.kpis.unpaidInvoicesCount ?? 0;
+  const openTicketsCount = billing?.kpis.openTicketsCount ?? 0;
+  const billingBadge = unpaidCount + openTicketsCount;
+
+  const navItems: Array<{
+    id: WorkspaceTab;
+    label: string;
+    icon: typeof Server;
+    badge?: number | undefined;
+    badgeTone?: "amber" | "neutral" | undefined;
+  }> = [
+    { id: "servers", label: "Servers", icon: Server, badge: totalServers || undefined, badgeTone: "neutral" },
+    { id: "deploy", label: "Deploy Server", icon: Rocket },
+    {
+      id: "billing",
+      label: "Billing & Tickets",
+      icon: FileText,
+      badge: billingBadge || undefined,
+      badgeTone: unpaidCount > 0 ? "amber" : "neutral",
+    },
+    { id: "ledger", label: "Ledger", icon: ReceiptText },
+  ];
 
   return (
-    <div className="theme-dashboard min-h-screen bg-background text-foreground">
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-[360px] bg-gradient-to-b from-sky-500/8 to-transparent" />
-      <header className="sticky top-0 z-40 border-b border-border bg-[#05060a]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3">
-          <Link to="/game" search={{}} className="flex items-center gap-2.5">
-            <img src="/sparrowx-logo.png" alt="SparrowX logo" width={34} height={34} className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.22)]" />
-            <span className="hidden font-display text-sm font-bold tracking-[0.18em] sm:block">SPARROWX</span>
-            <span className="rounded-md bg-primary/20 px-2 py-0.5 font-mono text-[10px] text-sheen">CLIENT AREA</span>
+    <div className="theme-dashboard min-h-screen bg-black text-[#F4F6FA]">
+      {/* Clean Jet-Black Sticky Header */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 py-3">
+          <Link to="/game" search={{}} className="flex items-center gap-2.5 shrink-0">
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX logo"
+              width={32}
+              height={32}
+              className="size-8 object-contain shrink-0"
+            />
+            <span className="hidden font-display text-sm font-bold tracking-[0.16em] text-white sm:block">
+              SPARROWX
+            </span>
+            <span className="rounded-md border border-white/10 bg-[#06070B] px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+              CLIENT AREA
+            </span>
           </Link>
+
           <div className="flex items-center gap-2">
             {data?.isAdmin && (
               <Button
                 type="button"
-                variant={showAdminPanel ? "ivory" : "secondary"}
+                variant="secondary"
                 size="sm"
-                className={`h-9 rounded-full px-3.5 ${
+                className={`h-9 rounded-lg px-3 text-xs border ${
                   showAdminPanel
-                    ? "font-semibold"
-                    : "border border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/15"
+                    ? "border-white/30 bg-white text-black font-semibold hover:bg-zinc-200"
+                    : "border-white/10 bg-[#06070B] text-emerald-300 hover:border-emerald-500/40"
                 }`}
                 onClick={() => setShowAdminPanel((v) => !v)}
               >
-                <ShieldCheck className="size-4 text-emerald-400" />
-                <span>{showAdminPanel ? "Back to Client Area" : "Admin Console"}</span>
+                <ShieldCheck className="size-3.5" />
+                <span className="hidden sm:inline">{showAdminPanel ? "Exit Admin" : "Admin Console"}</span>
               </Button>
             )}
-            <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex border border-sky-400/35 text-sky-200 hover:bg-sky-500/15">
+            <Button
+              asChild
+              variant="secondary"
+              size="sm"
+              className="hidden h-9 rounded-lg px-3 text-xs border border-white/10 bg-[#06070B] text-zinc-300 hover:text-white hover:border-white/25 md:inline-flex"
+            >
               <Link to="/free-hosting">
-                <Gift className="size-4 text-sky-400" /> Free Hosting
+                <Gift className="size-3.5 text-zinc-400" /> Free Hosting
               </Link>
             </Button>
             <Button
-              type="button"
+              asChild
               variant="secondary"
               size="sm"
-              className="hidden h-9 rounded-full px-3.5 sm:inline-flex"
-              onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
+              className="hidden h-9 rounded-lg px-3 text-xs border border-white/10 bg-[#06070B] text-zinc-300 hover:text-white hover:border-white/25 sm:inline-flex"
             >
-              <FileText className="size-4 text-indigo-300" /> Billing &amp; Tickets
-            </Button>
-            <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex">
-              <a href="https://php.sparrowx.net" target="_blank" rel="noreferrer">
-                <Database className="size-4 text-sky-400" /> phpMyAdmin <ExternalLink className="size-3.5" />
-              </a>
-            </Button>
-            <Button asChild variant="secondary" size="sm" className="hidden h-9 rounded-full px-3.5 sm:inline-flex">
               <a href="/api/game/panel-sso?next=%2F" target="_blank" rel="noreferrer">
-                <ShieldCheck className="size-4 text-emerald-400" /> Panel Auto-Login <ExternalLink className="size-3.5" />
+                <span>Panel SSO</span>
+                <ExternalLink className="size-3" />
               </a>
             </Button>
-            <div className="flex items-center gap-1.5 rounded-full border border-[#A5B4FC]/30 bg-card p-1 pl-2.5 glow-discord">
-              <SparrowxCoinIcon className="size-5" />
-              <span className="font-mono text-sm font-semibold">{data ? data.coins.toLocaleString("en-IN") : "—"}</span>
-              <span className="hidden text-[10px] text-muted-foreground sm:inline">· 1 Coin = ₹1</span>
-              <Button size="sm" variant="discord" className="ml-1 h-7 rounded-full px-3" onClick={() => setTopUp(true)}>
-                <Plus /> <span className="hidden sm:inline">Top Up</span>
-              </Button>
+
+            {/* Wallet Pill */}
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#06070B] p-1 pl-2.5">
+              <SparrowxCoinIcon className="size-4" />
+              <span className="font-mono text-xs sm:text-sm font-semibold text-white tabular-nums">
+                {data ? data.coins.toLocaleString("en-IN") : "—"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTopUp(true)}
+                className="ml-1 inline-flex h-7 items-center gap-1 rounded-md bg-white px-2.5 text-xs font-semibold text-black hover:bg-zinc-200 transition-colors cursor-pointer"
+              >
+                <Plus className="size-3.5" />
+                <span className="hidden sm:inline">Top Up</span>
+              </button>
             </div>
-            <Button variant="ghost" size="icon" onClick={signOut} disabled={leaving} aria-label="Log out">
-              {leaving ? <Loader2 className="animate-spin" /> : <LogOut />}
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-9 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06]"
+              onClick={signOut}
+              disabled={leaving}
+              aria-label="Log out"
+            >
+              {leaving ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl space-y-6 px-5 py-8">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 py-7">
         {sessionExpired ? (
-          <section className="rounded-3xl border border-amber-500/35 bg-amber-500/10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <section className="rounded-2xl border border-amber-500/35 bg-[#06070B] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="font-mono text-xs uppercase tracking-wider text-amber-300">Session Expired</p>
+              <p className="font-mono text-xs uppercase tracking-wider text-amber-400">Session Expired</p>
               <h1 className="text-xl font-bold text-white">Sign in again to access your Client Area</h1>
-              <p className="text-sm text-zinc-300">
-                Your SparrowX authentication cookie expired or was rotated after a server update. Sign in again to restore your wallet, servers, and panel credentials.
+              <p className="text-sm text-zinc-400">
+                Your authentication session expired. Sign in again to restore your wallet, servers, invoices, and panel credentials.
               </p>
             </div>
             <Button asChild variant="ivory" className="rounded-xl shrink-0">
-              <a href={`/login?next=${encodeURIComponent("/game/dashboard")}`}>Sign In to Client Area</a>
+              <a href={`/login?next=${encodeURIComponent("/game/dashboard")}`}>Sign In</a>
             </Button>
           </section>
         ) : (
           error && (
-            <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-destructive">
+            <div className="rounded-xl border border-rose-500/35 bg-[#06070B] p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-300">
               <span>{errorText(error)}</span>
               <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
                 Retry
@@ -300,16 +378,16 @@ function GameDashboard() {
         )}
 
         {banStatus?.user?.isBanned && (
-          <section className="rounded-3xl border border-rose-500/50 bg-rose-950/35 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0506] p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-400">
                 Account Banned / Restricted
               </p>
-              <h2 className="font-display text-lg font-bold text-white">
+              <h2 className="font-display text-base font-bold text-white">
                 Your Account Has Been Banned / Restricted
               </h2>
-              <p className="text-xs text-rose-100/90">
-                Reason: <strong>{banStatus.user.banReason || "Policy or anti-abuse violation"}</strong>
+              <p className="text-xs text-zinc-300">
+                Reason: <strong className="text-white">{banStatus.user.banReason || "Policy or anti-abuse violation"}</strong>
                 {banStatus.user.bannedAt
                   ? ` · ${new Date(banStatus.user.bannedAt).toLocaleString("en-IN")}`
                   : ""}
@@ -319,7 +397,7 @@ function GameDashboard() {
               href={banStatus.discordInviteUrl || "https://discord.gg/JutnArETVD"}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
             >
               Appeal Ban on Discord <ExternalLink className="size-3.5" />
             </a>
@@ -330,179 +408,323 @@ function GameDashboard() {
 
         <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 
-        <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
-          <section className="surface-3d rim-sheen relative flex flex-col justify-between overflow-hidden rounded-3xl p-6">
-            <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-primary/30 blur-3xl" />
-            {isLoading || !data ? (
-              <Skeleton className="h-44 rounded-2xl bg-background/40" />
-            ) : (
-              <div className="relative space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    {data.user.avatarUrl ? (
-                      <img src={data.user.avatarUrl} alt={`${data.user.username} avatar`} width={64} height={64} className="size-16 rounded-2xl ring-2 ring-sheen/60" />
-                    ) : (
-                      <div className="grid size-16 place-items-center rounded-2xl bg-primary/25 ring-2 ring-sheen/60 font-display text-2xl font-bold text-white">
-                        {(data.user.globalName ?? data.user.username).slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">SparrowX Google Client Area</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="truncate text-2xl font-bold">{data.user.globalName ?? data.user.username}</h1>
-                        <span
-                          title="5-digit unique SparrowX Account UID"
-                          className="inline-flex items-center rounded-md border border-sheen/40 bg-sheen/10 px-2 py-0.5 font-mono text-xs font-bold text-sheen"
-                        >
-                          UID #{normalizeFiveDigitUid(data.user.uid) ?? deriveFiveDigitUid(data.user.email)}
-                        </span>
-                      </div>
-                      <p className="font-mono text-sm text-sheen">{data.user.email}</p>
+        {/* Sleek Midnight-Black Account & Paymenter KPI Header */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6">
+          {isLoading || !data ? (
+            <Skeleton className="h-36 rounded-xl bg-black" />
+          ) : (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  {data.user.avatarUrl ? (
+                    <img
+                      src={data.user.avatarUrl}
+                      alt={`${data.user.username} avatar`}
+                      width={56}
+                      height={56}
+                      className="size-14 rounded-xl border border-white/15 object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="grid size-14 shrink-0 place-items-center rounded-xl border border-white/15 bg-black font-display text-xl font-bold text-white">
+                      {(data.user.globalName ?? data.user.username).slice(0, 1).toUpperCase()}
                     </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="truncate text-xl sm:text-2xl font-bold text-white">
+                        {data.user.globalName ?? data.user.username}
+                      </h1>
+                      <span
+                        title="5-digit unique SparrowX Account UID"
+                        className="inline-flex items-center rounded-md border border-white/10 bg-black px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300"
+                      >
+                        UID #{normalizeFiveDigitUid(data.user.uid) ?? deriveFiveDigitUid(data.user.email)}
+                      </span>
+                      {billing?.memberStatus === "suspended" && (
+                        <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-rose-300">
+                          Suspended
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 font-mono text-xs text-zinc-400 truncate">{data.user.email}</p>
                   </div>
-                  <Button type="button" variant="ivory" className="rounded-xl" onClick={() => setTopUp(true)}>
-                    <SparrowxCoinIcon className="size-4" /> Add SparrowCoins
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-9 rounded-lg border border-white/10 bg-black text-xs text-zinc-200 hover:border-white/25 hover:text-white"
+                    onClick={() => setWorkspaceTab("deploy")}
+                  >
+                    <Rocket className="size-3.5" /> Deploy Server
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ivory"
+                    size="sm"
+                    className="h-9 rounded-lg text-xs font-semibold"
+                    onClick={() => setTopUp(true)}
+                  >
+                    <SparrowxCoinIcon className="size-3.5" /> Add Credits
                   </Button>
                 </div>
-
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {[
-                    { label: "Active servers", value: servers?.length ?? "—", coin: false },
-                    { label: "Online nodes", value: servers ? onlineCount : "—", coin: false },
-                    { label: "SparrowCoins", value: data.coins.toLocaleString("en-IN"), coin: true },
-                    { label: "INR Value", value: `₹${data.coins.toLocaleString("en-IN")}`, coin: false },
-                  ].map((s) => (
-                    <div key={s.label} className="rounded-2xl border border-border bg-background/45 p-3">
-                      <p className="flex items-center gap-1.5 font-display text-xl font-bold">
-                        {s.coin && <SparrowxCoinIcon className="size-5" />}
-                        <span>{s.value}</span>
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">{s.label}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="rounded-2xl border border-border bg-background/45 p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                        <Gift className="size-3.5 text-sheen" /> Redeem SparrowCoins Promo
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Instant credit · 1 Coin = ₹1
-                      </p>
-                    </div>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (promoCode.trim().length >= 3) quickPromo.mutate();
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <Input
-                        placeholder="PROMO CODE"
-                        value={promoCode}
-                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                        className="h-9 w-40 bg-background/60 font-mono text-xs uppercase"
-                      />
-                      <Button type="submit" size="sm" variant="secondary" disabled={quickPromo.isPending || promoCode.trim().length < 3}>
-                        {quickPromo.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Claim"}
-                      </Button>
-                    </form>
-                  </div>
-                </div>
               </div>
-            )}
-          </section>
-          {data ? <PanelCredentials panel={data.panel} /> : <Skeleton className="h-72 rounded-3xl bg-card" />}
+
+              {/* 4 Clean Jet-Black KPI Tiles */}
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab("servers")}
+                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Servers</p>
+                  <p className="mt-1.5 font-display text-2xl font-bold text-white tabular-nums">
+                    {servers ? `${onlineCount}/${totalServers}` : "—"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-emerald-400">Online nodes</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab("billing")}
+                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Active Services</p>
+                  <p className="mt-1.5 font-display text-2xl font-bold text-white tabular-nums">
+                    {activeServicesCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">Paymenter synced</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab("billing")}
+                  className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                    unpaidCount > 0
+                      ? "border-amber-500/40 bg-[#0A0804] hover:border-amber-400/60"
+                      : "border-white/[0.07] bg-black hover:border-white/20"
+                  }`}
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Invoices Due</p>
+                  <p
+                    className={`mt-1.5 font-display text-2xl font-bold tabular-nums ${
+                      unpaidCount > 0 ? "text-amber-300" : "text-white"
+                    }`}
+                  >
+                    {unpaidCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    {unpaidCount > 0
+                      ? `₹${(billing?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} unpaid`
+                      : "All settled"}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTopUp(true)}
+                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Wallet Credits</p>
+                  <p className="mt-1.5 flex items-center gap-1.5 font-display text-2xl font-bold text-white tabular-nums">
+                    <SparrowxCoinIcon className="size-5 shrink-0" />
+                    <span>{data.coins.toLocaleString("en-IN")}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    ₹{data.coins.toLocaleString("en-IN")} value · 1 Coin = ₹1
+                  </p>
+                </button>
+              </div>
+
+              {/* Slim Promo Row */}
+              <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="flex items-center gap-2 text-xs text-zinc-400">
+                  <Gift className="size-3.5 text-zinc-300" />
+                  <span>Have a promo code? Credit SparrowCoins instantly.</span>
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (promoCode.trim().length >= 3) quickPromo.mutate();
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <Input
+                    placeholder="PROMO CODE"
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                    className="h-8 w-40 rounded-lg border-white/10 bg-black font-mono text-xs uppercase text-white placeholder:text-zinc-600"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 rounded-lg border border-white/10 bg-black px-3 text-xs text-zinc-200 hover:border-white/25 hover:text-white"
+                    disabled={quickPromo.isPending || promoCode.trim().length < 3}
+                  >
+                    {quickPromo.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Claim"}
+                  </Button>
+                </form>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Clean Workspace Navigation Tabs */}
+        <div
+          role="tablist"
+          aria-label="Game Client Area workspace sections"
+          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-[#06070B] p-1"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = workspaceTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setWorkspaceTab(item.id)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-white text-black"
+                    : "text-zinc-400 hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                <Icon className="size-3.5" aria-hidden="true" />
+                <span>{item.label}</span>
+                {item.badge ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold ${
+                      active
+                        ? "bg-black/15 text-black"
+                        : item.badgeTone === "amber"
+                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/35"
+                          : "bg-white/[0.08] text-zinc-300"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
 
-        <DashboardSubscriptionLock
-          serviceName="SparrowX Game Hosting"
-          mode="overlay"
-          locked={Boolean(data && !data.isAdmin && servers && servers.length === 0)}
-          onChoosePlan={() =>
-            document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" })
-          }
-          secondaryActionLabel="Add SparrowCoins"
-          onSecondaryAction={() => setTopUp(true)}
-        >
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setServerWorkspaceTab("servers")}
-                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  serverWorkspaceTab === "servers"
-                    ? "border-sheen/60 bg-primary/20 text-white"
-                    : "border-border bg-card/60 text-muted-foreground hover:text-white"
-                }`}
-              >
-                <span>My Servers ({servers?.length ?? 0})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setServerWorkspaceTab("diagnostics")}
-                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  serverWorkspaceTab === "diagnostics"
-                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                    : "border-border bg-card/60 text-muted-foreground hover:text-white"
-                }`}
-              >
-                <Wrench className="size-3.5" />
-                <span>Diagnostics &amp; Auto-Fix</span>
-              </button>
-            </div>
+        {/* Active Tab Workspace */}
+        {workspaceTab === "servers" && (
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] items-start">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setServerSubTab("servers")}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      serverSubTab === "servers"
+                        ? "border-white/25 bg-[#0A0C12] text-white"
+                        : "border-white/[0.08] bg-[#06070B] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <span>My Servers ({totalServers})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setServerSubTab("diagnostics")}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      serverSubTab === "diagnostics"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-white/[0.08] bg-[#06070B] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <Wrench className="size-3.5" />
+                    <span>Diagnostics &amp; Auto-Fix</span>
+                  </button>
+                </div>
 
-            {serverWorkspaceTab === "servers" ? (
-              <ServerList
-                onDiagnoseServer={(identifier) => {
-                  setDiagServerIdentifier(identifier);
-                  setServerWorkspaceTab("diagnostics");
-                }}
-              />
-            ) : (
-              <GameDiagnosticsPanel
-                servers={servers ?? []}
-                initialServerIdentifier={diagServerIdentifier}
-                onRefreshServers={() => {
-                  void refresh();
-                }}
-              />
-            )}
+                <DashboardSubscriptionLock
+                  serviceName="SparrowX Game Hosting"
+                  mode="overlay"
+                  locked={Boolean(data && !data.isAdmin && servers && servers.length === 0)}
+                  onChoosePlan={() => setWorkspaceTab("deploy")}
+                  secondaryActionLabel="Add SparrowCoins"
+                  onSecondaryAction={() => setTopUp(true)}
+                >
+                  {serverSubTab === "servers" ? (
+                    <ServerList
+                      onDiagnoseServer={(identifier) => {
+                        setDiagServerIdentifier(identifier);
+                        setServerSubTab("diagnostics");
+                      }}
+                    />
+                  ) : (
+                    <GameDiagnosticsPanel
+                      servers={servers ?? []}
+                      initialServerIdentifier={diagServerIdentifier}
+                      onRefreshServers={() => {
+                        void refresh();
+                      }}
+                    />
+                  )}
+                </DashboardSubscriptionLock>
+              </div>
+
+              {data ? <PanelCredentials panel={data.panel} /> : <Skeleton className="h-72 rounded-2xl bg-[#06070B]" />}
+            </div>
           </div>
-        </DashboardSubscriptionLock>
-        {data && (
-          <SubscriptionManager
-            coins={data.coins}
-            onOpenCoinStore={() => setTopUp(true)}
-          />
         )}
-        {data && (
-          <div id="game-deploy-plans" className="scroll-mt-20">
-            <DeployPlans
-              coins={data.coins}
-              {...(deploy ? { initialPlanId: deploy } : {})}
-              selectedEgg={selectedDeployEgg}
-              onClearEgg={() => setSelectedDeployEgg(null)}
-              onNeedCoins={() => setTopUp(true)}
+
+        {workspaceTab === "deploy" && (
+          <div className="space-y-6">
+            {data && (
+              <div id="game-deploy-plans" className="scroll-mt-20">
+                <DeployPlans
+                  coins={data.coins}
+                  {...(deploy ? { initialPlanId: deploy } : {})}
+                  selectedEgg={selectedDeployEgg}
+                  onClearEgg={() => setSelectedDeployEgg(null)}
+                  onNeedCoins={() => setTopUp(true)}
+                />
+              </div>
+            )}
+            <EggCatalogSection
+              selectedEggId={selectedDeployEgg?.id ?? null}
+              onSelectEgg={(egg) => {
+                setSelectedDeployEgg(egg);
+                toast.success(`${egg.name} selected for deployment`, {
+                  description: `Pick a plan above to pre-configure ${egg.name} startup variables and deploy into Panel.`,
+                });
+                document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              onSelectDeployPlans={() =>
+                document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" })
+              }
             />
           </div>
         )}
-        <EggCatalogSection
-          selectedEggId={selectedDeployEgg?.id ?? null}
-          onSelectEgg={(egg) => {
-            setSelectedDeployEgg(egg);
-            toast.success(`${egg.name} selected for deployment`, {
-              description: `Pick a plan above to pre-configure ${egg.name} startup variables and deploy into Panel.`,
-            });
-            document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" });
-          }}
-          onSelectDeployPlans={() =>
-            document.getElementById("game-deploy-plans")?.scrollIntoView({ behavior: "smooth" })
-          }
-        />
-        <Transactions />
+
+        {workspaceTab === "billing" && (
+          <div className="space-y-6">
+            {data && (
+              <SubscriptionManager
+                coins={data.coins}
+                onOpenCoinStore={() => setTopUp(true)}
+              />
+            )}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-4 sm:p-6">
+              <ClientBillingHub
+                initialTab="services"
+                serviceFilter="game"
+                customerEmail={data?.user.email}
+              />
+            </div>
+          </div>
+        )}
+
+        {workspaceTab === "ledger" && <Transactions />}
 
         <ServiceBillingDrawer
           state={billingDrawer}

@@ -252,17 +252,13 @@ function ServiceDocsPage() {
             {
               infra: "infra",
               db: "db",
-              shield: "sec",
-              sec: "sec",
               api: "api",
               gateway: "api",
               drop: "file",
               file: "file",
-              password: "password",
-              keys: "password",
               deploy: "deploy",
               game: "game",
-            } as Record<string, "infra" | "db" | "sec" | "api" | "file" | "password" | "deploy" | "game">
+            } as Record<string, "infra" | "db" | "api" | "file" | "deploy" | "game">
           )[doc.id]
         }
       />

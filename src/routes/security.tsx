@@ -20,7 +20,7 @@ export const Route = createFileRoute("/security")({
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://sparrowx.net/security" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-shield.png" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Data Security Guarantee — SparrowX Technologies" },
       {

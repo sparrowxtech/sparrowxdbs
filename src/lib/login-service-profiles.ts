@@ -9,12 +9,10 @@ export interface LoginServiceProfile {
     | "infra"
     | "db"
     | "deploy"
-    | "shield"
     | "gateway"
     | "ai"
     | "dpdp"
     | "drop"
-    | "keys"
     | "master";
   title: string;
   shortLabel: string;
@@ -132,32 +130,6 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
       },
     ],
   },
-  shield: {
-    id: "shield",
-    title: "SparrowX Shield WAF",
-    shortLabel: "Shield WAF",
-    domain: "sec.sparrowx.net",
-    logoSrc: "/logos/sparrowx-shield.png",
-    logoAlt: "SparrowX Shield WAF Logo",
-    homeHref: "/shield",
-    badge: "EDGE WAF · AUTONOMOUS SOC",
-    tagline:
-      "Defend websites, APIs, and AI endpoints with autonomous L7 DDoS scrubbing, OWASP inspection, and live SOC telemetry.",
-    highlights: [
-      {
-        title: "Autonomous Edge Threat Scrubbing",
-        detail: "Stop volumetric floods, malicious bots, SQLi, and credential stuffing before origin.",
-      },
-      {
-        title: "Live SOC Telemetry & Rules",
-        detail: "Monitor blocked requests, inspect origin headers, and tune domain policies in real time.",
-      },
-      {
-        title: "Instant Firewall & Edge Exports",
-        detail: "Export verified IP blocklists and hardening rules across your network perimeter.",
-      },
-    ],
-  },
   gateway: {
     id: "gateway",
     title: "SparrowX API Gateway",
@@ -215,7 +187,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     title: "SparrowX DPDP",
     shortLabel: "DPDP Compliance",
     domain: "dpdp.sparrowx.net",
-    logoSrc: "/logos/sparrowx-shield.png",
+    logoSrc: "/logos/sparrowx-netsec-3d.png",
     logoAlt: "SparrowX DPDP Logo",
     homeHref: "/dpdp",
     badge: "INDIA DPDP ACT 2023",
@@ -259,32 +231,6 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
       {
         title: "Workspace Drop Management",
         detail: "Review active encrypted shares and revoke access instantaneously.",
-      },
-    ],
-  },
-  keys: {
-    id: "keys",
-    title: "SparrowX Keys",
-    shortLabel: "Password & Keys",
-    domain: "password.sparrowx.net",
-    logoSrc: "/logos/sparrowx-keys.png",
-    logoAlt: "SparrowX Keys Logo",
-    homeHref: "/keys",
-    badge: "CRYPTOGRAPHIC TOOLING",
-    tagline:
-      "Generate SSH keys, high-entropy passwords, and encrypted secrets inside your SparrowX workspace.",
-    highlights: [
-      {
-        title: "Offline-First Key Generation",
-        detail: "Create Ed25519 keys, cryptographic tokens, and strong secrets directly in-browser.",
-      },
-      {
-        title: "Unified Developer Access",
-        detail: "Keep workspace credentials synchronized with your SparrowX SSO session.",
-      },
-      {
-        title: "Zero-Knowledge Security Posture",
-        detail: "Client-side cryptography paired with HttpOnly session authentication.",
       },
     ],
   },
@@ -334,12 +280,10 @@ export function resolveLoginServiceProfile(
   ) {
     return LOGIN_SERVICE_PROFILES.deploy;
   }
-  if (path.startsWith("/shield") || host.startsWith("sec.")) return LOGIN_SERVICE_PROFILES.shield;
   if (path.startsWith("/gateway") || host.startsWith("api.")) return LOGIN_SERVICE_PROFILES.gateway;
   if (path.startsWith("/ai") || host.startsWith("ai.")) return LOGIN_SERVICE_PROFILES.ai;
   if (path.startsWith("/dpdp") || host.startsWith("dpdp.")) return LOGIN_SERVICE_PROFILES.dpdp;
   if (path.startsWith("/drop") || host.startsWith("file.")) return LOGIN_SERVICE_PROFILES.drop;
-  if (path.startsWith("/keys") || host.startsWith("password.")) return LOGIN_SERVICE_PROFILES.keys;
 
   return LOGIN_SERVICE_PROFILES.master;
 }

@@ -20,12 +20,10 @@ export function redirect302(location: string): Response {
 const FIRST_PARTY_SPARROWX_HOSTS = new Set<string>([
   "sparrowx.net",
   "www.sparrowx.net",
-  "sec.sparrowx.net",
   "netsec.sparrowx.net",
   "db.sparrowx.net",
   "api.sparrowx.net",
   "file.sparrowx.net",
-  "password.sparrowx.net",
   "infra.sparrowx.net",
   "game.sparrowx.net",
   "game.dash.sparrowx.net",

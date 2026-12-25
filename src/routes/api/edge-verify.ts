@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/api/shield/edge-verify")({
+export const Route = createFileRoute("/api/edge-verify")({
   server: {
     handlers: {
       POST: async ({ request }) => {
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/shield/edge-verify")({
             emitServerTelemetry({
               category: "security",
               severity: "medium",
-              service: "SparrowX Shield Edge WAF",
+              service: "SparrowX Edge WAF",
               title: `Edge challenge verification failed (${domain})`,
               ip,
               dedupeKey: `edge-verify-fail:${ip}:${domain}`,

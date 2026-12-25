@@ -662,12 +662,12 @@ html {
   --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --radius: 0.875rem;
-  /* Harmonized with Pterodactyl Stellar Midnight Black (#05060a / #080a10 / #0e121d) */
-  --background: #05060a;
+  /* Pure Jet Black & Midnight Black */
+  --background: #000000;
   --foreground: #f4f6fa;
-  --card: #080a10;
+  --card: #06070b;
   --card-foreground: #f4f6fa;
-  --popover: #0b0e17;
+  --popover: #090b10;
   --popover-foreground: #f4f6fa;
   --discord: #3b82f6;
   --discord-deep: #2563eb;
@@ -676,22 +676,21 @@ html {
   --warning: #fbbf24;
   --primary: #3b82f6;
   --primary-foreground: #ffffff;
-  --secondary: #0f131f;
+  --secondary: #0c0e14;
   --secondary-foreground: #e2e8f0;
-  --muted: #0e121d;
-  --muted-foreground: #94a3b8;
-  --accent: #141b2d;
-  --accent-foreground: #f8fafc;
-  --border: #1c2233;
-  --input: #0e121d;
-  --ring: #60a5fa;
+  --muted: #0a0c12;
+  --muted-foreground: #9ca3af;
+  --accent: #11131a;
+  --accent-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.085);
+  --input: #080a0f;
+  --ring: rgba(255, 255, 255, 0.35);
   --svc: #3b82f6;
-  --glass: rgb(8 10 16 / 92%);
-  --shadow-discord: 0 0 0 1px rgb(59 130 246 / 38%),
-    0 10px 30px -10px rgb(37 99 235 / 45%);
+  --glass: rgba(6, 7, 11, 0.94);
+  --shadow-discord: 0 0 0 1px rgba(255, 255, 255, 0.1);
   --gradient-discord: linear-gradient(135deg, #2563eb, #1d4ed8);
-  --gradient-card: linear-gradient(180deg, #0b0e16 0%, #080a10 100%);
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 5%), 0 20px 50px -28px rgb(0 0 0 / 85%);
+  --gradient-card: linear-gradient(180deg, #090b10 0%, #050608 100%);
+  --shadow-card: 0 16px 40px -24px rgba(0, 0, 0, 0.9);
   font-family: var(--font-sans);
 }
 
@@ -703,10 +702,10 @@ dialog.spx-native-dialog:modal {
   max-width: min(94vw, 960px);
   width: 100%;
   padding: 0;
-  background: #080a10;
+  background: #07080c;
   color: #f4f6fa;
-  border: 1px solid #1c2233;
-  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1.25rem;
   box-shadow: 0 32px 90px -24px rgb(0 0 0 / 92%);
 }
 
@@ -848,12 +847,12 @@ dialog.spx-native-dialog::backdrop {
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(135deg, var(--sheen), transparent 40%, transparent 60%, var(--discord));
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.28), transparent 45%, rgba(255, 255, 255, 0.08));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
-    opacity: 0.6;
+    opacity: 0.18;
   }
 }
 @utility grid-fade {

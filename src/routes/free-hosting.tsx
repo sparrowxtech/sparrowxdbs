@@ -33,11 +33,79 @@ export const Route = createFileRoute("/free-hosting")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Free Game Hosting (Batch #1) — SparrowX Technologies" },
+      { title: "Free Game Hosting India (Batch #1) — SparrowX Game Hosting" },
       {
         name: "description",
         content:
-          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) on SparrowX's India game servers.",
+          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) in India with instant Pterodactyl panel access, DDoS protection, and zero credit card required.",
+      },
+      {
+        name: "keywords",
+        content:
+          "free game hosting india, free minecraft server india, free samp server hosting, free open.mp server, free terraria server, free cs 1.6 server, sparrowx free hosting",
+      },
+      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
+      { property: "og:site_name", content: "SparrowX Game Hosting" },
+      { property: "og:title", content: "Free Game Hosting India (Batch #1) — SparrowX" },
+      {
+        property: "og:description",
+        content:
+          "Claim a free open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC server in India on SparrowX Game Hosting.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://sparrowx.net/free-hosting" },
+      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Free Game Hosting India (Batch #1) — SparrowX" },
+      {
+        name: "twitter:description",
+        content:
+          "Deploy a free low-ping game server in India with instant Pterodactyl panel access.",
+      },
+      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.png" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://sparrowx.net/free-hosting" },
+      { rel: "alternate", hrefLang: "en", href: "https://sparrowx.net/free-hosting" },
+      { rel: "alternate", hrefLang: "x-default", href: "https://sparrowx.net/free-hosting" },
+      { rel: "icon", href: "/logos/sparrowx-main.png", type: "image/png" },
+      { rel: "shortcut icon", href: "/logos/sparrowx-main.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Service",
+              name: "SparrowX Free Game Hosting (Batch #1)",
+              serviceType: "Free Game Server Hosting",
+              url: "https://sparrowx.net/free-hosting",
+              description:
+                "Free India game server slots for open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC with Pterodactyl panel access.",
+              provider: {
+                "@type": "Organization",
+                name: "SparrowX Technologies",
+                url: "https://sparrowx.net/",
+              },
+              offers: {
+                "@type": "Offer",
+                price: "0",
+                priceCurrency: "INR",
+                availability: "https://schema.org/InStock",
+              },
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
+                { "@type": "ListItem", position: 2, name: "Game Hosting", item: "https://sparrowx.net/game" },
+                { "@type": "ListItem", position: 3, name: "Free Hosting", item: "https://sparrowx.net/free-hosting" },
+              ],
+            },
+          ],
+        }),
       },
     ],
   }),

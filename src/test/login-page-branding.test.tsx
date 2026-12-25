@@ -68,8 +68,8 @@ describe("Unified SparrowX Login Branding & Service Context", () => {
     expect(resolveLoginServiceProfile("/infra").id).toBe("infra");
     expect(resolveLoginServiceProfile("/", "infra.sparrowx.net").id).toBe("infra");
     expect(resolveLoginServiceProfile("/db").id).toBe("db");
-    expect(resolveLoginServiceProfile("/shield").id).toBe("shield");
-    expect(resolveLoginServiceProfile("/", "sec.sparrowx.net").id).toBe("shield");
+    expect(resolveLoginServiceProfile("/shield").id).toBe("master");
+    expect(resolveLoginServiceProfile("/", "sec.sparrowx.net").id).toBe("master");
     expect(resolveLoginServiceProfile("/deploy").id).toBe("deploy");
     expect(resolveLoginServiceProfile("/gateway").id).toBe("gateway");
     expect(resolveLoginServiceProfile("/").id).toBe("master");

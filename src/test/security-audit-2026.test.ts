@@ -194,41 +194,6 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(safeFn).toContain("SECURITY INVOKER");
   });
 
-  it("H-2: /api/shield/telemetry enforces domain ownership across tenants", async () => {
-    const { Route: shieldRoute } = await import("@/routes/api/shield/telemetry");
-    const postH = (shieldRoute.options.server as any)?.handlers?.POST;
-    const getH = (shieldRoute.options.server as any)?.handlers?.GET;
-
-    const aliceCookie = await makeSsoCookie("alice-waf@acme.in", "client");
-    const bobCookie = await makeSsoCookie("bob-waf@rival.in", "client");
-    const domain = `alice-guard-${Date.now().toString(36)}.example.com`;
-
-    const addRes = await postH({
-      request: new Request("https://sec.sparrowx.net/api/shield/telemetry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: aliceCookie, "x-real-ip": "198.51.100.51" },
-        body: JSON.stringify({ action: "add_domain", domain, originUrl: "https://origin.example.com" }),
-      }),
-    });
-    expect(addRes.status).toBe(200);
-
-    const bobMutate = await postH({
-      request: new Request("https://sec.sparrowx.net/api/shield/telemetry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: bobCookie, "x-real-ip": "198.51.100.52" },
-        body: JSON.stringify({ action: "update_policy", domain, mode: "off" }),
-      }),
-    });
-    expect(bobMutate.status).toBe(403);
-
-    const bobRead = await getH({
-      request: new Request(`https://sec.sparrowx.net/api/shield/telemetry?domain=${encodeURIComponent(domain)}`, {
-        headers: { Cookie: bobCookie, "x-real-ip": "198.51.100.53" },
-      }),
-    });
-    expect(bobRead.status).toBe(403);
-  });
-
   it("H-3: SOC unblock_ip blocks non-admin removal of system rules and audit logs fail closed", async () => {
     const sysRulesBefore = getTenantFirewallRules("tnt-system");
     expect(sysRulesBefore.length).toBeGreaterThanOrEqual(0);

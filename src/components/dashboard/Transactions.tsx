@@ -86,7 +86,7 @@ export function Transactions() {
   }, [data, filter]);
 
   return (
-    <section className="surface-3d rounded-3xl p-6">
+    <section className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
@@ -107,7 +107,7 @@ export function Transactions() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-background/50 p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/[0.08] bg-black p-1">
           {(["verified", "topup", "purchase", "promo", "refund"] as const).map((tab) => (
             <button
               key={tab}

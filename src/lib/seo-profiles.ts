@@ -2,12 +2,10 @@ import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export type SeoProfileKey =
   | "master"
-  | "shield"
   | "game"
   | "infra"
   | "db"
   | "drop"
-  | "keys"
   | "gateway"
   | "netsec"
   | "deploy";
@@ -31,7 +29,7 @@ export interface SeoProfile {
   jsonLd: Record<string, unknown>;
 }
 
-const LASTMOD = "2026-12-07";
+const LASTMOD = "2026-12-25";
 
 export const SPARROWX_INSTAGRAM_URL = "https://www.instagram.com/sparrowxsec/";
 export const SPARROWX_DISCORD_URL = "https://discord.gg/JutnArETVD";
@@ -49,17 +47,17 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security products are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, API Gateway, Drop File Vault, and Keys.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard (L3/L4/L7 DDoS protection & WireGuard tunnels), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX platform nodes hosted and what currency is pricing in?",
           answer:
-            "Primary Asia-Pacific database and edge nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+            "Primary Asia-Pacific database and edge nodes operate across Mumbai (India), Singapore, and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
         },
         {
           question: "Does SparrowX include automated diagnostics and DDoS protection?",
           answer:
-            "Yes. SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation across your deployed domains and APIs.",
+            "Yes. NetSec Guard provides always-on L3/L4/L7 DDoS mitigation, kernel eBPF/XDP scrubbing, and WireGuard origin cloaking across your deployed servers and APIs.",
         },
         {
           question: "How can I contact SparrowX engineering support?",
@@ -69,24 +67,24 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How does SparrowX protect user privacy and data security?",
           answer:
-            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
         },
       ]
     : [
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, SparrowX Shield Edge WAF & SOC, NetSec Guard, Game Hosting (321+ eggs with Master Auto-Fix), API Gateway, Drop File Vault, and Keys.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS across Mumbai, Singapore & Sydney), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
           answer:
-            "Primary Asia-Pacific compute and database nodes operate in Singapore and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+            "Primary Asia-Pacific compute and database nodes operate in Mumbai (India), Singapore, and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
         },
         {
           question: "Does SparrowX include automated error diagnostics and DDoS protection?",
           answer:
-            "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery), SparrowX Cloud Infra includes deep VPS/VDS/RDP diagnostics and one-click auto-repair, and SparrowX Shield + NetSec provide always-on L7 WAF and L3/L4 DDoS mitigation.",
+            "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery) plus unified Paymenter client billing and tickets. SparrowX Cloud Infra includes deep VPS/VDS diagnostics and one-click auto-repair, and NetSec Guard provides always-on L3/L4/L7 DDoS mitigation with WireGuard origin cloaking.",
         },
         {
           question: "How can I contact SparrowX engineering support?",
@@ -96,7 +94,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How does SparrowX protect user privacy and data security?",
           answer:
-            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, SparrowX Keys runs 100% offline in your browser, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
         },
       ]
 ) as readonly { readonly question: string; readonly answer: string }[];
@@ -105,26 +103,26 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   /**
    * MASTER BRAND HUB — ONLY ranks for SparrowX brand & ecosystem queries.
    * Deliberately avoids competing with generic "security", "hosting", "database",
-   * "file sharing", or "password generator" queries owned by dedicated subdomains.
+   * or "file sharing" queries owned by dedicated subdomains.
    */
   master: {
     key: "master",
     siteName: "SparrowX",
     canonicalUrl: "https://sparrowx.net/",
     title: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX — Managed Databases, Deploy PaaS & Cloud Security"
-      : "SparrowX — Cloud Infrastructure, DDoS Security & Databases",
+      ? "SparrowX — Managed Databases, Deploy PaaS & NetSec DDoS Defense"
+      : "SparrowX — APAC Cloud VPS, Managed Databases & Game Hosting",
     description: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX Technologies: Managed PostgreSQL databases, Deploy PaaS, autonomous WAF/DDoS protection, API Gateway, and encrypted developer tools."
-      : "SparrowX Technologies: Sovereign cloud VPS & VDS, managed PostgreSQL databases, autonomous WAF/DDoS protection, game hosting, and encrypted tools.",
+      ? "SparrowX Technologies: Managed PostgreSQL 16 databases, Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, API Gateway, and encrypted file drop."
+      : "SparrowX Technologies: Mumbai, Singapore & Sydney KVM VPS & VDS, managed PostgreSQL 16 databases, NetSec DDoS protection, game hosting, Deploy PaaS, and encrypted file drop.",
     keywords:
       "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx iaas, sparrowx client area, sparrowx login, sparrowx ecosystem",
     ogTitle: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX — Managed Databases, Deploy PaaS & Cloud Security"
-      : "SparrowX — Complete Developer Toolkit for Security, Cloud & AI Agentics",
+      ? "SparrowX — Managed Databases, Deploy PaaS & NetSec Guard"
+      : "SparrowX — Cloud Infra, Managed Databases, Game Hosting & NetSec",
     ogDescription: IAAS_ONLY_REVIEW_MODE
-      ? "Cloud developer platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, edge WAF/DDoS security, and encrypted developer utilities."
-      : "All-in-one sovereign developer toolkit for security, cloud databases, REST APIs, bare-metal deployment, encrypted utilities, and AI automation.",
+      ? "Developer cloud platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, NetSec Guard DDoS protection, and encrypted file transfer."
+      : "One account for Mumbai, Singapore & Sydney VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
     ogImage: "https://sparrowx.net/logos/sparrowx-main.png",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
     twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
@@ -151,8 +149,8 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description: IAAS_ONLY_REVIEW_MODE
-            ? "SparrowX Technologies provides developer cloud and security products across dedicated subdomains: SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net)."
-            : "SparrowX Technologies provides cloud and security products across dedicated subdomains: SparrowX Shield (sec.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net), and SparrowX Keys (password.sparrowx.net).",
+            ? "SparrowX Technologies provides developer cloud and security products across dedicated subdomains: SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net)."
+            : "SparrowX Technologies provides cloud and security products across dedicated subdomains: SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -179,15 +177,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             "@type": "OfferCatalog",
             name: "SparrowX Product Ecosystem",
             itemListElement: [
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "SoftwareApplication",
-                  name: "SparrowX Shield",
-                  url: "https://sec.sparrowx.net/",
-                  applicationCategory: "SecurityApplication",
-                },
-              },
               ...(!IAAS_ONLY_REVIEW_MODE
                 ? [
                     {
@@ -230,15 +219,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                   name: "SparrowX Drop",
                   url: "https://file.sparrowx.net/",
                   applicationCategory: "UtilitiesApplication",
-                },
-              },
-              {
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "WebApplication",
-                  name: "SparrowX Keys",
-                  url: "https://password.sparrowx.net/",
-                  applicationCategory: "SecurityApplication",
                 },
               },
               {
@@ -305,102 +285,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   },
 
   /**
-   * SECURITY OWNER — Exclusively owns cybersecurity, website security scanner,
-   * WAF, DDoS protection, AI guardrails, and malware scanning.
-   */
-  shield: {
-    key: "shield",
-    siteName: "SparrowX Shield",
-    canonicalUrl: "https://sec.sparrowx.net/",
-    title: "SparrowX Shield — Website Security Scanner, Edge WAF & DDoS Protection",
-    description:
-      "Protect websites, APIs, and AI agents with SparrowX Shield (sec.sparrowx.net). Run a free 8-tool deep website security scan, deploy sub-millisecond Layer-7 WAF & DDoS protection, and block SQLi, XSS, and prompt injection.",
-    keywords:
-      "website security, website security scanner, free security scan, web application firewall, edge waf, ddos protection, cybersecurity platform, vulnerability scanner, malware scanner, ai security guardrails, prompt injection defense, ssl tls audit, sparrowx shield, sec.sparrowx.net",
-    ogTitle: "SparrowX Shield — Website Security Scanner, Edge WAF & DDoS Defense",
-    ogDescription:
-      "Run a free 8-tool deep website security audit and deploy automated Layer-7 WAF, DDoS mitigation, and AI prompt-injection protection at sec.sparrowx.net.",
-    ogImage: "https://sec.sparrowx.net/logos/sparrowx-shield.png",
-    ogImageAlt: "SparrowX Shield — Website Security Scanner, Edge WAF & DDoS Protection",
-    twitterTitle: "SparrowX Shield — Website Security, Edge WAF & DDoS Protection",
-    twitterDescription:
-      "Free deep website security scanner, Layer-7 WAF, DDoS mitigation, and real-time threat interception at sec.sparrowx.net.",
-    iconHref: "/logos/sparrowx-shield.png",
-    themeColor: "#F9103A",
-    robots: "index, follow, max-image-preview:large, max-snippet:-1",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://sec.sparrowx.net/#software",
-          name: "SparrowX Shield — Website Security & Edge WAF",
-          applicationCategory: "SecurityApplication",
-          operatingSystem: "Web, Linux, NGINX, Express, Cloudflare",
-          url: "https://sec.sparrowx.net/",
-          image: "https://sparrowx.net/logos/sparrowx-shield.jpg",
-          description:
-            "Autonomous website security scanner, Layer-7 Web Application Firewall (WAF), real-time DDoS mitigation, origin IP cloaking, and AI prompt injection defense.",
-          provider: {
-            "@type": "Organization",
-            name: "SparrowX Technologies",
-            url: "https://sparrowx.net/",
-          },
-          featureList: [
-            "8-Tool Deep Website Security & Vulnerability Scanner",
-            "Layer-7 Edge WAF (SQLi, XSS, SSRF, RCE Protection)",
-            "Sub-Second DDoS Mitigation & Bot Defense",
-            "TLS/SSL, DNSSEC, SPF/DMARC & Security Headers Audit",
-            "AI Prompt Injection & LLM Tool Firewall",
-          ],
-          offers: {
-            "@type": "Offer",
-            price: "0",
-            priceCurrency: "USD",
-            availability: "https://schema.org/InStock",
-          },
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: "How does the free SparrowX Shield website security scanner work?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "SparrowX Shield runs a non-intrusive 8-tool deep security scan checking TLS/HTTPS ciphers, DNS & email authentication (SPF/DMARC/CAA), HTTP security headers, exposed endpoints, CORS posture, and threat intelligence in under 15 seconds.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "Does SparrowX Shield protect websites from DDoS, SQLi, and AI prompt injection?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Yes. SparrowX Shield combines Layer-7 WAF filtering for SQL injection, XSS, and credential stuffing with automated DDoS mitigation and an inline AI guardrail firewall for LLM applications.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "How quickly can I deploy SparrowX Shield on my server?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "You can attach SparrowX Shield in under 60 seconds using our zero-dependency drop-in script, NGINX reverse proxy connector, or Node.js/Python middleware.",
-              },
-            },
-          ],
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX Shield", item: "https://sec.sparrowx.net/" },
-          ],
-        },
-      ],
-    },
-  },
-
-  /**
    * GAME HOSTING OWNER — Exclusively owns "hosting", "game hosting", FiveM,
    * Minecraft, SA-MP, and Discord bot hosting searches.
    */
@@ -408,19 +292,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "game",
     siteName: "SparrowX Game Hosting",
     canonicalUrl: "https://sparrowx.net/game",
-    title: "SparrowX Game Hosting — Best Low-Ping FiveM, Minecraft, SA-MP & Bot Hosting",
+    title: "SparrowX Game Hosting — Low-Ping India FiveM, Minecraft & Bot Servers (₹49/mo)",
     description:
-      "Fast NVMe Gen4 game server hosting in India & Asia with 12ms ping, always-on DDoS protection, instant Pterodactyl panel setup, and affordable INR plans starting at ₹49/mo for FiveM, Minecraft, SA-MP, and 24/7 Discord bots.",
+      "Host lag-free FiveM, Minecraft, SA-MP & 24/7 Discord bots in India & Asia from ₹49/mo. NVMe Gen4, DDoS protection, 1-click Pterodactyl SSO, unified Paymenter billing & tickets, plus free Batch #1 server slots.",
     keywords:
-      "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, pterodactyl panel hosting, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
-    ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Discord Bot Servers",
+      "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, pterodactyl panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
+    ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
-      "Launch lag-free FiveM, Minecraft, SA-MP, and Discord bot servers in seconds on Ryzen NVMe Gen4 hardware with 12–15ms Asia-IN ping and instant Pterodactyl panel access.",
+      "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Pterodactyl SSO, unified billing & tickets, and free Batch #1 slots.",
     ogImage: "https://sparrowx.net/logos/sparrowx-main.png",
     ogImageAlt: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Discord Bot Servers",
-    twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting",
+    twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting (₹49/mo)",
     twitterDescription:
-      "12ms Asia-IN NVMe Gen4 game server hosting with DDoS protection and instant Pterodactyl panel from ₹49/mo.",
+      "12ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Pterodactyl SSO, Paymenter billing, and free Batch #1 slots.",
     iconHref: "/logos/sparrowx-main.png",
     themeColor: "#FF6B00",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -435,7 +319,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://sparrowx.net/game",
           image: "https://sparrowx.net/logos/sparrowx-main.png",
           description:
-            "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with instant Pterodactyl panel provisioning and L4/L7 DDoS protection.",
+            "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Pterodactyl SSO, unified Paymenter billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -470,10 +354,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
             {
               "@type": "Question",
-              name: "Does every game server include Pterodactyl Panel access?",
+              name: "Does every game server include Pterodactyl Panel access and billing management?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Yes. Every server is automatically provisioned on our Pterodactyl Game Panel at game.panel.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL database allocations.",
+                text: "Yes. Every server is automatically provisioned on our Pterodactyl Game Panel at game.panel.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL allocations — paired with unified Paymenter-backed invoices, renewals, and support tickets inside the Game Client Area.",
               },
             },
           ],
@@ -497,19 +381,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "infra",
     siteName: "SparrowX Cloud Infra",
     canonicalUrl: "https://infra.sparrowx.net/",
-    title: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS (Xeon Gold & Ryzen 9 9950X)",
+    title: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
     description:
-      "Deploy workload-matched Intel Xeon Gold (budget-friendly game server hosting & enterprise ECC workloads) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & Dedicated VDS across Singapore and Sydney, Australia at unified APAC pricing with zero surprise overage fees.",
+      "Deploy Intel Xeon Gold & AMD Ryzen 9 9950X (up to 5.7 GHz) KVM VPS & Dedicated VDS in Mumbai (India), Singapore, and Sydney at unified APAC pricing with dedicated IPv4 allocation and zero surprise overage fees.",
     keywords:
-      "singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, ryzen 9 9950x vps, intel xeon gold vps, dedicated vds singapore, dedicated vds sydney, kvm vps australia, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
-    ogTitle: "SparrowX Cloud Infra — Honest Singapore & Sydney VPS & VDS",
+      "india vps, mumbai vps, singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, ryzen 9 9950x vps india, intel xeon gold vps, dedicated vds mumbai, dedicated vds singapore, dedicated vds sydney, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+    ogTitle: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
     ogDescription:
-      "Intel Xeon Gold (Budget-Friendly Game Hosting & Enterprise Core) and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical pricing in Singapore and Sydney, Australia.",
+      "Intel Xeon Gold and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical unified pricing across Mumbai (India), Singapore, and Sydney, Australia.",
     ogImage: "https://infra.sparrowx.net/logos/sparrowx-silver.png",
-    ogImageAlt: "SparrowX Cloud Infra — Singapore and Sydney VPS & VDS",
-    twitterTitle: "SparrowX Cloud Infra — Singapore & Sydney VPS & VDS",
+    ogImageAlt: "SparrowX Cloud Infra — Mumbai, Singapore and Sydney VPS & VDS",
+    twitterTitle: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney VPS & VDS",
     twitterDescription:
-      "Intel Xeon Gold & AMD Ryzen 9 9950X VPS & Dedicated VDS with unified Singapore/Sydney pricing, honest resource guarantees, and zero surprise overage bills.",
+      "Intel Xeon Gold & AMD Ryzen 9 9950X VPS & Dedicated VDS with unified Mumbai, Singapore & Sydney APAC pricing and zero surprise overage bills.",
     iconHref: "/logos/sparrowx-silver.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
@@ -521,12 +405,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "Service",
           "@id": "https://infra.sparrowx.net/#service",
-          name: "SparrowX Cloud Infra — Singapore & Sydney VPS & VDS",
+          name: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
           serviceType: "Cloud VPS & Virtual Dedicated Server (VDS) Hosting",
           url: "https://infra.sparrowx.net/",
           image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
           description:
-            "Workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X KVM VPS and 1:1 pinned-core VDS across our Singapore and Sydney, Australia APAC infrastructure nodes.",
+            "Workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X KVM VPS and 1:1 pinned-core VDS across our Mumbai (India), Singapore, and Sydney, Australia APAC infrastructure nodes with automatic per-region IPv4 allocation.",
+          areaServed: ["India", "Singapore", "Australia", "Asia-Pacific"],
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -543,6 +428,14 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "FAQPage",
           mainEntity: [
+            {
+              "@type": "Question",
+              name: "How does automatic IPv4 allocation work for Mumbai (India) and Singapore VPS deployments?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Each APAC region maintains its own dedicated IPv4 pool. When you deploy in Mumbai (India) or Singapore, an available dedicated IPv4 from that exact region is assigned automatically—and if a region pool is temporarily exhausted, your server queues by priority and receives its dedicated IPv4 automatically as soon as capacity is added.",
+              },
+            },
             {
               "@type": "Question",
               name: "What is the difference between SparrowX VPS and VDS plans?",
@@ -736,87 +629,6 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           itemListElement: [
             { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
             { "@type": "ListItem", position: 2, name: "SparrowX Drop", item: "https://file.sparrowx.net/" },
-          ],
-        },
-      ],
-    },
-  },
-
-  /**
-   * PASSWORD / CRYPTO OWNER — Exclusively owns offline password generator,
-   * Diceware passphrases, and cryptographic key / API secret generator searches.
-   */
-  keys: {
-    key: "keys",
-    siteName: "SparrowX Keys",
-    canonicalUrl: "https://password.sparrowx.net/",
-    title: "SparrowX Keys — 100% Offline Cryptographic Password & Secret Generator",
-    description:
-      "Generate hardware-grade random passwords, Diceware passphrases, JWT secrets, and cryptographic API keys 100% offline in your browser using Web Crypto API with zero network calls at password.sparrowx.net.",
-    keywords:
-      "offline password generator, strong password generator, secure password generator, diceware passphrase generator, cryptographic key generator, api key generator, jwt secret generator, client-side password generator, sparrowx keys, password.sparrowx.net",
-    ogTitle: "SparrowX Keys — 100% Offline Password, Diceware & Cryptographic Key Generator",
-    ogDescription:
-      "Zero-telemetry client-side password, Diceware passphrase, and cryptographic secret generator powered by Web Crypto CSPRNG at password.sparrowx.net.",
-    ogImage: "https://password.sparrowx.net/logos/sparrowx-keys.png",
-    ogImageAlt: "SparrowX Keys — 100% Offline Cryptographic Password Generator",
-    twitterTitle: "SparrowX Keys — 100% Offline Password & Key Generator",
-    twitterDescription:
-      "Generate hardware-grade passwords, Diceware passphrases, and API secrets 100% offline in your browser.",
-    iconHref: "/logos/sparrowx-keys.png",
-    themeColor: "#F59E0B",
-    robots: "index, follow, max-image-preview:large, max-snippet:-1",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebApplication",
-          "@id": "https://password.sparrowx.net/#webapp",
-          name: "SparrowX Keys",
-          applicationCategory: "SecurityApplication",
-          operatingSystem: "All",
-          url: "https://password.sparrowx.net/",
-          image: "https://sparrowx.net/logos/sparrowx-keys.jpg",
-          description:
-            "100% offline browser-side cryptographic password, Diceware passphrase, and API secret generator using Web Crypto CSPRNG.",
-          provider: {
-            "@type": "Organization",
-            name: "SparrowX Technologies",
-            url: "https://sparrowx.net/",
-          },
-          offers: {
-            "@type": "Offer",
-            price: "0",
-            priceCurrency: "USD",
-            availability: "https://schema.org/InStock",
-          },
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: "Why is an offline password generator safer?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "SparrowX Keys runs 100% in local browser memory with zero network calls, so generated passwords and secrets never touch any remote server or log.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: "Can I use SparrowX Keys completely offline?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: "Yes. Once loaded, you can disconnect from the internet and SparrowX Keys continues generating CSPRNG passwords, Diceware passphrases, and cryptographic keys.",
-              },
-            },
-          ],
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX Keys", item: "https://password.sparrowx.net/" },
           ],
         },
       ],
@@ -1083,10 +895,8 @@ export function normalizeSeoHostname(rawHost: string | null | undefined): string
 export function resolveSeoProfileKeyForHost(rawHost: string | null | undefined): SeoProfileKey {
   const host = normalizeSeoHostname(rawHost);
   if (!host) return "master";
-  if (host.startsWith("sec.") || host.startsWith("shield.")) return "shield";
   if (host.startsWith("db.") || host.startsWith("studio.")) return "db";
   if (host.startsWith("file.") || host.startsWith("drop.") || host.startsWith("share.")) return "drop";
-  if (host.startsWith("password.") || host.startsWith("passwd.") || host.startsWith("keys.")) return "keys";
   if (host.startsWith("infra.") || host.startsWith("metal.") || host.startsWith("vps.")) return "infra";
   if (host.startsWith("deploy.")) return "deploy";
   if (host.startsWith("api.") || host.startsWith("rest.")) return "gateway";
@@ -1167,16 +977,164 @@ export function buildRouteHeadFromProfile(profile: SeoProfile) {
   };
 }
 
+const RETIRED_SEO_HOSTS = new Set([
+  "sec.sparrowx.net",
+  "shield.sparrowx.net",
+  "password.sparrowx.net",
+  "passwd.sparrowx.net",
+  "pass.sparrowx.net",
+  "keys.sparrowx.net",
+  "ai.sparrowx.net",
+  "agents.sparrowx.net",
+  "dpdp.sparrowx.net",
+  "dpd.sparrowx.net",
+]);
+
+/**
+ * Returns true for permanently retired SparrowX subdomains and paths that should
+ * serve HTTP `410 Gone` with `X-Robots-Tag: noindex, nofollow`.
+ * Never matches `ingest.*` hosts or `/api/` / `/.well-known/` paths.
+ */
+export function isRetiredSeoRequest(
+  rawHost: string | null | undefined,
+  pathname: string,
+): boolean {
+  const host = normalizeSeoHostname(rawHost);
+  if (pathname.startsWith("/api/") || pathname.startsWith("/.well-known/")) {
+    return false;
+  }
+  if (host.startsWith("ingest.")) {
+    return false;
+  }
+  if (RETIRED_SEO_HOSTS.has(host)) {
+    return true;
+  }
+  const normalizedPath = pathname.replace(/\/+$/, "").toLowerCase() || "/";
+  return (
+    normalizedPath === "/shield" ||
+    normalizedPath.startsWith("/shield/") ||
+    normalizedPath === "/shield-check" ||
+    normalizedPath.startsWith("/shield-check/") ||
+    normalizedPath === "/keys" ||
+    normalizedPath.startsWith("/keys/") ||
+    normalizedPath === "/docs/shield" ||
+    normalizedPath.startsWith("/docs/shield/") ||
+    normalizedPath === "/docs/keys" ||
+    normalizedPath.startsWith("/docs/keys/") ||
+    normalizedPath === "/ai" ||
+    normalizedPath.startsWith("/ai/") ||
+    normalizedPath === "/agents" ||
+    normalizedPath.startsWith("/agents/") ||
+    normalizedPath === "/dpdp" ||
+    normalizedPath.startsWith("/dpdp/")
+  );
+}
+
+/**
+ * Returns true for private, authenticated, API, or utility paths that must emit
+ * `X-Robots-Tag: noindex, nofollow` (and never advertise an indexable canonical).
+ */
+export function isNoIndexPath(
+  rawHost: string | null | undefined,
+  pathname: string,
+): boolean {
+  const host = normalizeSeoHostname(rawHost);
+  if (
+    host.startsWith("admin.") ||
+    host.startsWith("console.") ||
+    host.startsWith("ingest.")
+  ) {
+    return true;
+  }
+  const normalizedPath = pathname.replace(/\/+$/, "").toLowerCase() || "/";
+  return (
+    normalizedPath.startsWith("/api") ||
+    normalizedPath.startsWith("/rest/") ||
+    normalizedPath.startsWith("/_serverfn") ||
+    normalizedPath === "/login" ||
+    normalizedPath === "/billing" ||
+    normalizedPath.startsWith("/billing/") ||
+    normalizedPath === "/game/dashboard" ||
+    normalizedPath === "/game/panel-launch" ||
+    normalizedPath === "/infra/dashboard" ||
+    normalizedPath === "/deploy/new" ||
+    normalizedPath === "/deployments" ||
+    normalizedPath === "/domains" ||
+    normalizedPath === "/usage" ||
+    normalizedPath.startsWith("/projects/") ||
+    normalizedPath === "/f" ||
+    normalizedPath.startsWith("/f/") ||
+    normalizedPath === "/errors"
+  );
+}
+
+/**
+ * Returns the exact query-stripped canonical URL for public indexable HTML routes
+ * so SSR responses can emit an HTTP `Link: <...>; rel="canonical"` header.
+ * Returns `null` for private/noindex/API/unknown paths.
+ */
+export function resolveCanonicalUrlForRequest(
+  rawHost: string | null | undefined,
+  pathname: string,
+): string | null {
+  const host = normalizeSeoHostname(rawHost);
+  if (isRetiredSeoRequest(host, pathname) || isNoIndexPath(host, pathname)) {
+    return null;
+  }
+  const key = resolveSeoProfileKeyForHost(host);
+  const normalizedPath = pathname.replace(/\/+$/, "").toLowerCase() || "/";
+
+  if (key === "master") {
+    if (normalizedPath === "/") return "https://sparrowx.net/";
+    if (normalizedPath === "/game" && !IAAS_ONLY_REVIEW_MODE) return "https://sparrowx.net/game";
+    if (normalizedPath === "/free-hosting" && !IAAS_ONLY_REVIEW_MODE) {
+      return "https://sparrowx.net/free-hosting";
+    }
+    if (
+      normalizedPath === "/story" ||
+      normalizedPath === "/security" ||
+      normalizedPath === "/terms" ||
+      normalizedPath === "/refund" ||
+      normalizedPath === "/docs"
+    ) {
+      return `https://sparrowx.net${normalizedPath}`;
+    }
+    return null;
+  }
+
+  if (key === "infra") {
+    if (IAAS_ONLY_REVIEW_MODE) return null;
+    if (normalizedPath === "/") return "https://infra.sparrowx.net/";
+    if (normalizedPath === "/infra/configure") return "https://infra.sparrowx.net/infra/configure";
+    return null;
+  }
+
+  if (key === "netsec") {
+    if (normalizedPath === "/") return "https://netsec.sparrowx.net/";
+    if (normalizedPath === "/docs") return "https://netsec.sparrowx.net/docs";
+    return null;
+  }
+
+  if (normalizedPath === "/") {
+    return SEO_PROFILES[key].canonicalUrl;
+  }
+  return null;
+}
+
 /**
  * HTTP 301 canonical host redirect for server-side requests across `sparrowx.net`
  * and all product subdomains.
  *
  * Enforces strict host isolation:
- * 1. Legacy path mirrors on `sparrowx.net` / `www.sparrowx.net` (`/db`, `/shield`, `/drop`,
- *    `/keys`, `/infra`, `/deploy`, `/ai`, `/dpdp`, `/gateway`) 301 to their canonical subdomain.
- * 2. Cross-subdomain path leaks (e.g. `db.sparrowx.net/infra`, `sec.sparrowx.net/story`,
- *    `api.sparrowx.net/db`) 301 directly to the owning canonical host in a single hop.
- * 3. Localhost / non-production hosts always return `null` so local routing stays intact.
+ * 1. Legacy path mirrors on `sparrowx.net` / `www.sparrowx.net` (`/db`, `/drop`,
+ *    `/infra`, `/deploy`, `/gateway`) 301 to their canonical subdomain.
+ * 2. Self-duplicate paths on their canonical subdomain (e.g. `db.sparrowx.net/db`)
+ *    collapse to `/` in a single 301 hop.
+ * 3. Cross-subdomain path leaks (e.g. `db.sparrowx.net/infra`, `api.sparrowx.net/db`)
+ *    301 directly to the owning canonical host in a single hop.
+ * 4. Trailing slashes on non-root public paths on `sparrowx.net` and `infra.sparrowx.net`
+ *    strip cleanly to avoid duplicate URLs.
+ * 5. Localhost / non-production hosts always return `null` so local routing stays intact.
  */
 export function resolveCanonicalSubdomainRedirect(
   rawHost: string | null | undefined,
@@ -1202,15 +1160,13 @@ export function resolveCanonicalSubdomainRedirect(
     return null;
   }
 
-  // Skip wildcard tenant hosts (`*.ai.sparrowx.net`, `*.deploy.sparrowx.net`) & special hosts
+  // Skip wildcard tenant hosts (`*.deploy.sparrowx.net`) & special hosts
   const prefix = host === "sparrowx.net" ? "" : host.slice(0, -".sparrowx.net".length);
   if (
     prefix === "admin" ||
     prefix === "console" ||
     prefix === "php" ||
     prefix === "panel" ||
-    prefix === "game" ||
-    prefix === "game.dash" ||
     prefix === "game.panel" ||
     prefix === "netsec" ||
     prefix === "gamesec" ||
@@ -1223,6 +1179,35 @@ export function resolveCanonicalSubdomainRedirect(
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   const suffix = search || "";
 
+  // Canonicalize game.* alias subdomains directly to sparrowx.net/game* in one hop
+  if (prefix === "game.dash" || prefix === "game-dash") {
+    return `https://sparrowx.net/game/dashboard${suffix}`;
+  }
+  if (prefix === "game" || prefix.startsWith("game-")) {
+    const gameSub =
+      normalizedPath === "/" || normalizedPath === "/game"
+        ? ""
+        : normalizedPath.startsWith("/game/")
+          ? normalizedPath.slice(5)
+          : normalizedPath;
+    return `https://sparrowx.net/game${gameSub}${suffix}`;
+  }
+
+  // Collapse self-duplicate legacy paths on their own canonical subdomain to `/`
+  const SELF_DUPLICATE_PATHS: ReadonlyArray<{ ownerHost: string; path: string }> = [
+    { ownerHost: "db.sparrowx.net", path: "/db" },
+    { ownerHost: "infra.sparrowx.net", path: "/infra" },
+    { ownerHost: "file.sparrowx.net", path: "/drop" },
+    { ownerHost: "file.sparrowx.net", path: "/f" },
+    { ownerHost: "deploy.sparrowx.net", path: "/deploy" },
+    { ownerHost: "api.sparrowx.net", path: "/gateway" },
+  ];
+  for (const selfRule of SELF_DUPLICATE_PATHS) {
+    if (host === selfRule.ownerHost && normalizedPath === selfRule.path) {
+      return `https://${selfRule.ownerHost}/${suffix}`;
+    }
+  }
+
   // Map every dedicated path to its canonical owner host + path
   const PATH_OWNERS: ReadonlyArray<{
     match: (p: string) => boolean;
@@ -1230,10 +1215,8 @@ export function resolveCanonicalSubdomainRedirect(
     destPath: (p: string) => string;
   }> = [
     { match: (p) => p === "/db", ownerHost: "db.sparrowx.net", destPath: () => "/" },
-    { match: (p) => p === "/shield", ownerHost: "sec.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/drop", ownerHost: "file.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/f" || p.startsWith("/f/"), ownerHost: "file.sparrowx.net", destPath: (p) => p },
-    { match: (p) => p === "/keys", ownerHost: "password.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/gateway", ownerHost: "api.sparrowx.net", destPath: () => "/" },
     { match: (p) => p === "/infra", ownerHost: "infra.sparrowx.net", destPath: () => "/" },
     {
@@ -1246,6 +1229,7 @@ export function resolveCanonicalSubdomainRedirect(
       match: (p) =>
         p === "/game" ||
         p.startsWith("/game/") ||
+        p === "/free-hosting" ||
         p === "/story" ||
         p === "/terms" ||
         p === "/refund" ||
@@ -1260,8 +1244,17 @@ export function resolveCanonicalSubdomainRedirect(
       if (host !== rule.ownerHost) {
         return `https://${rule.ownerHost}${rule.destPath(normalizedPath)}${suffix}`;
       }
+      // Strip trailing slash on canonical non-root public path
+      if (pathname.length > 1 && pathname.endsWith("/")) {
+        return `https://${host}${normalizedPath}${suffix}`;
+      }
       return null;
     }
+  }
+
+  // Strip trailing slash on /docs/ on sparrowx.net
+  if (host === "sparrowx.net" && pathname.length > 1 && pathname.endsWith("/") && normalizedPath === "/docs") {
+    return `https://sparrowx.net/docs${suffix}`;
   }
 
   // Canonicalize www.sparrowx.net -> https://sparrowx.net
@@ -1333,9 +1326,7 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Allow: /llms.txt",
       "Allow: /.well-known/security.txt",
       "Disallow: /db",
-      "Disallow: /shield",
       "Disallow: /drop",
-      "Disallow: /keys",
       "Disallow: /infra",
       "Disallow: /deploy",
       "Disallow: /gateway",
@@ -1343,7 +1334,6 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       "Disallow: /game/panel-launch",
       "Disallow: /infra/dashboard",
       "Disallow: /login",
-      "Disallow: /shield-check",
       "Disallow: /deployments",
       "Disallow: /domains",
       "Disallow: /usage",
@@ -1368,7 +1358,6 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
     "Disallow: /api/",
     "Disallow: /rest/",
     "Disallow: /login",
-    "Disallow: /shield-check",
     "Disallow: /dashboard",
     "Disallow: /game/dashboard",
     "Disallow: /infra/dashboard",
@@ -1416,6 +1405,12 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
       <image:loc>https://sparrowx.net/logos/sparrowx-main.png</image:loc>
       <image:title>SparrowX Game Hosting — FiveM, Minecraft, SA-MP and Discord Bot Servers</image:title>
     </image:image>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/free-hosting</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
   </url>`
       : ""
   }
@@ -1448,62 +1443,6 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <lastmod>${LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://sparrowx.net/docs/db</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>${
-    !IAAS_ONLY_REVIEW_MODE
-      ? `
-  <url>
-    <loc>https://sparrowx.net/docs/infra</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>`
-      : ""
-  }
-  <url>
-    <loc>https://sparrowx.net/docs/shield</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>${
-    !IAAS_ONLY_REVIEW_MODE
-      ? `
-  <url>
-    <loc>https://sparrowx.net/docs/game</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>`
-      : ""
-  }
-  <url>
-    <loc>https://sparrowx.net/docs/drop</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://sparrowx.net/docs/keys</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://sparrowx.net/docs/api</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://sparrowx.net/docs/errors</loc>
-    <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
   </url>
 </urlset>
 `;

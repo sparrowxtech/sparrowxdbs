@@ -198,15 +198,6 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     badge: "REST API",
   },
   {
-    id: "shield",
-    name: "SparrowX Shield (Web Scanner & WAF)",
-    tagline: "8-tool deep domain security scanner, Layer-7 WAF, DDoS defense & AI threat advisory.",
-    domain: "sec.sparrowx.net",
-    prodUrl: "https://sec.sparrowx.net",
-    url: "/shield",
-    badge: "WAF & Audit",
-  },
-  {
     id: "agents",
     name: "SparrowX Autonomous Agents",
     tagline: "Deploy event-driven AI agents with pgvector memory, authorized tools & live execution traces.",
@@ -233,15 +224,6 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     prodUrl: "https://file.sparrowx.net",
     url: "/drop",
     badge: "Storage",
-  },
-  {
-    id: "keys",
-    name: "SparrowX Keys (Crypto Suite)",
-    tagline: "Offline password, passphrase, and key generator.",
-    domain: "password.sparrowx.net",
-    prodUrl: "https://password.sparrowx.net",
-    url: "/keys",
-    badge: "Crypto",
   },
 ];
 
@@ -286,13 +268,10 @@ function resolveServiceDashboardUrl(srv: ClientTenant): string {
   if (hay.includes("drop") || hay.includes("file") || hay.includes("vault")) {
     return prod ? "https://file.sparrowx.net" : "/drop";
   }
-  if (hay.includes("key") || hay.includes("password")) {
-    return prod ? "https://password.sparrowx.net" : "/keys";
-  }
   if (hay.includes("infra") || hay.includes("vps") || hay.includes("vds") || hay.includes("metal")) {
     return prod ? "https://infra.sparrowx.net/infra/dashboard" : "/infra/dashboard";
   }
-  return prod ? "https://sec.sparrowx.net" : "/shield";
+  return prod ? "https://infra.sparrowx.net/infra/dashboard" : "/infra/dashboard";
 }
 
 function resolveServicePlatformLabel(srv: ClientTenant): string {
@@ -306,9 +285,8 @@ function resolveServicePlatformLabel(srv: ClientTenant): string {
   if (hay.includes("gateway") || hay.includes("api.")) return "SparrowX API Gateway";
   if (hay.includes("db") || hay.includes("postgres") || hay.includes("database")) return "SparrowX Cloud DB";
   if (hay.includes("drop") || hay.includes("file") || hay.includes("vault")) return "SparrowX Drop";
-  if (hay.includes("key") || hay.includes("password")) return "SparrowX Keys";
   if (hay.includes("infra") || hay.includes("vps") || hay.includes("vds") || hay.includes("metal")) return "SparrowX Cloud Infra";
-  return "SparrowX Shield";
+  return "SparrowX NetSec";
 }
 
 export function ClientPortalView({
@@ -1351,7 +1329,7 @@ export function ClientPortalView({
                   Active Department Services &amp; Renewal Status
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Verified live subscriptions across Game Hosting, SparrowX Shield, Sovereign DB, Deploy PaaS, Cloud Infra, and AI Hosting.
+                  Verified live subscriptions across Game Hosting, NetSec Guard, Sovereign DB, Deploy PaaS, Cloud Infra, and AI Hosting.
                 </p>
               </div>
               <div className="divide-y divide-border">
@@ -1530,7 +1508,7 @@ export function ClientPortalView({
                 {/* Department Auto-Debit Integration Bar */}
                 <div className="mt-6 pt-4 border-t border-border/70 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
-                    <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX Shield</div>
+                    <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX NetSec</div>
                     <div className="mt-1 font-mono text-xs font-bold text-emerald-400">Pay-as-you-go WAF</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">DDoS &amp; L7 Auto-debit</div>
                   </div>
@@ -1678,7 +1656,7 @@ export function ClientPortalView({
                   </h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  <strong>SparrowX Shield</strong>, <strong>Cloud DB</strong>, <strong>Cloud Infra</strong>, and <strong>Game Hosting</strong> are integrated departments of SparrowX. Instead of forcing you into rigid, siloed monthly subscription tiers (such as legacy single-domain or request caps), the entire platform runs on a unified <strong>SparrowX Coins wallet</strong>.
+                  <strong>NetSec Guard</strong>, <strong>Cloud DB</strong>, <strong>Cloud Infra</strong>, and <strong>Game Hosting</strong> are integrated departments of SparrowX. Instead of forcing you into rigid, siloed monthly subscription tiers (such as legacy single-domain or request caps), the entire platform runs on a unified <strong>SparrowX Coins wallet</strong>.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-[11px] text-zinc-300">
                   <div className="rounded-xl border border-border/60 bg-background/60 p-3">
@@ -4107,7 +4085,7 @@ export function PortalLoginScreen({
   if (viewStage === "auth") {
     return (
       <SparrowxLoginLayout
-        profile={LOGIN_SERVICE_PROFILES.shield}
+        profile={LOGIN_SERVICE_PROFILES.master}
         backAction={
           <button
             type="button"
@@ -4246,14 +4224,6 @@ export function PortalLoginScreen({
                   <span>db.sparrowx.net</span>
                 </a>
 
-                <a
-                  href={isProductionSparrowxHost() ? "https://sec.sparrowx.net" : "/shield"}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono text-cyan-400 hover:bg-cyan-500/10 border border-cyan-500/20 transition-all"
-                  title="SparrowX Shield - Edge WAF & Threat Cache (sec.sparrowx.net)"
-                >
-                  <Shield className="size-3" />
-                  <span>sec.sparrowx.net</span>
-                </a>
 
                 <a
                   href={isProductionSparrowxHost() ? "https://file.sparrowx.net" : "/drop"}
@@ -4264,14 +4234,6 @@ export function PortalLoginScreen({
                   <span>file.sparrowx.net</span>
                 </a>
 
-                <a
-                  href={isProductionSparrowxHost() ? "https://password.sparrowx.net" : "/keys"}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono text-purple-400 hover:bg-purple-500/10 border border-purple-500/20 transition-all"
-                  title="SparrowX Keys - 100% Offline Cryptographic Engine (password.sparrowx.net)"
-                >
-                  <KeyRound className="size-3" />
-                  <span>password.sparrowx.net</span>
-                </a>
               </nav>
             )}
 

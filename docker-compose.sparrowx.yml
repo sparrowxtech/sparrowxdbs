@@ -4,7 +4,7 @@
 # Multi-VPS & Dedicated Server architecture:
 # - NPM is hosted on external reverse-proxy VPS.
 # - SparrowX is hosted on internal VPS (e.g., 10.10.10.10).
-# - SparrowX Web / Studio:     0.0.0.0:80 & 3000 (sec.sparrowx.net & db.sparrowx.net)
+# - SparrowX Web / Studio:     0.0.0.0:80 & 3000 (db.sparrowx.net)
 # - SparrowX PostgREST API:   0.0.0.0:3001      (api.sparrowx.net)
 # - SparrowX PgBouncer:       0.0.0.0:6543      (Postgres Connection Pooler)
 # - SparrowX PostgreSQL:      127.0.0.1:5432    (Internal DB)
@@ -137,10 +137,8 @@ services:
       - PG_HOST_PORT=${PG_HOST_PORT:-5432}
       - DOMAIN_STUDIO=${DOMAIN_STUDIO:-db.sparrowx.net}
       - DOMAIN_API=${DOMAIN_API:-api.sparrowx.net}
-      - DOMAIN_SEC=${DOMAIN_SEC:-sec.sparrowx.net}
       - DOMAIN_FILE=${DOMAIN_FILE:-file.sparrowx.net}
-      - DOMAIN_PASSWORD=${DOMAIN_PASSWORD:-password.sparrowx.net}
-      - ADDITIONAL_REDIRECT_URLS=${ADDITIONAL_REDIRECT_URLS:-https://sparrowx.net/**,https://www.sparrowx.net/**,https://db.sparrowx.net/**,https://sec.sparrowx.net/**,https://file.sparrowx.net/**,https://password.sparrowx.net/**,https://passwd.sparrowx.net/**}
+      - ADDITIONAL_REDIRECT_URLS=${ADDITIONAL_REDIRECT_URLS:-https://sparrowx.net/**,https://www.sparrowx.net/**,https://db.sparrowx.net/**,https://file.sparrowx.net/**}
       - GOTRUE_SITE_URL=${GOTRUE_SITE_URL:-https://db.sparrowx.net}
     volumes:
       - sparrowx_file_storage:/app/data/storage

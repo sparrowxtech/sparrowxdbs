@@ -61,7 +61,7 @@ export function DeployPlans({
   }, [selectedEgg]);
 
   return (
-    <section data-service={service} className="surface-3d rounded-3xl p-6 space-y-5">
+    <section data-service={service} className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -135,10 +135,10 @@ export function DeployPlans({
             <div
               key={p.id}
               className={cn(
-                "relative flex flex-col justify-between rounded-2xl border bg-[#05060a]/85 p-4 transition-all hover:border-emerald-400/60",
+                "relative flex flex-col justify-between rounded-xl border bg-black p-4 transition-colors hover:border-white/25",
                 p.popular
-                  ? "border-emerald-400/70 bg-emerald-500/[0.06] ring-1 ring-emerald-400/35"
-                  : "border-border",
+                  ? "border-emerald-500/60 bg-[#050806]"
+                  : "border-white/[0.08]",
               )}
             >
               <div>

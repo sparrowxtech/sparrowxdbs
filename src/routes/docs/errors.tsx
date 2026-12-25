@@ -13,12 +13,12 @@ export const Route = createFileRoute("/docs/errors")({
       {
         name: "description",
         content:
-          "Lookup error codes, diagnosis guides, API gateway failure codes, and step-by-step resolution steps for SparrowX databases, WAF, and autonomous agents.",
+          "Lookup error codes, diagnosis guides, API gateway failure codes, and step-by-step resolution steps for SparrowX Cloud Infra, Cloud DB, Deploy PaaS, NetSec Guard, Game Hosting, API Gateway, and Drop Vault.",
       },
       {
         name: "keywords",
         content:
-          "sparrowx errors, database connection troubleshooting, waf block error, api gateway codes, cloud database error codes, ssl handshake error fix",
+          "sparrowx errors, database connection troubleshooting, netsec firewall error, api gateway codes, cloud database error codes, ssl handshake error fix",
       },
       { property: "og:title", content: "SparrowX Documentation & Troubleshooting Knowledgebase" },
       {

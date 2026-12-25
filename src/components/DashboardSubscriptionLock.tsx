@@ -21,7 +21,6 @@ const FREE_SERVICES: ReadonlyArray<{
 }> = [
   { label: "Cloud DB (Free Tier)", product: "db", icon: Database },
   { label: "SparrowX Drop", product: "drop", icon: FileUp },
-  { label: "SparrowX Keys", product: "keys", icon: KeyRound },
 ];
 
 function LockCard({

@@ -996,6 +996,7 @@ export async function updateServiceStatus(
     svc.updatedAt = ts;
     writeDiskStore(store);
     await upsertServicePg(svc);
+    void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
     return svc;
   });
 }
@@ -1240,6 +1241,358 @@ function activateLinkedServiceInStore(store: DiskPaymenterStore, inv: PaymenterI
   return svc;
 }
 
+function extractPteroServerIdFromService(svc: PaymenterService): number | null {
+  const metaId = Number(svc.metadata?.pteroServerId);
+  if (Number.isInteger(metaId) && metaId > 0) return metaId;
+  const m = String(svc.provisionRef || "").match(/^ptero:(\d+)$/i);
+  if (m?.[1]) {
+    const parsed = Number(m[1]);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+async function syncPaymenterGameLifecycleSideEffects(
+  svc: PaymenterService,
+  targetStatus: PaymenterServiceStatus,
+): Promise<void> {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return;
+  if (svc.serviceKey !== "game") return;
+  const pteroServerId = extractPteroServerIdFromService(svc);
+  const subId = typeof svc.metadata?.subscriptionId === "string" ? svc.metadata.subscriptionId.trim() : "";
+
+  try {
+    if (targetStatus === "active") {
+      if (pteroServerId && integrations().pterodactyl) {
+        const ptero = await import("./ptero.server");
+        await ptero.unsuspendServer(pteroServerId).catch(() => {});
+      }
+      if (subId && svc.expiresAt && integrations().database) {
+        const db = await import("./db.server");
+        await db.updateSubscription(subId, { status: "active", expires_at: svc.expiresAt }).catch(() => {});
+      }
+    } else if (targetStatus === "suspended") {
+      if (pteroServerId && integrations().pterodactyl) {
+        const ptero = await import("./ptero.server");
+        await ptero.suspendServer(pteroServerId).catch(() => {});
+      }
+      if (subId && integrations().database) {
+        const db = await import("./db.server");
+        await db.updateSubscription(subId, { status: "expired" }).catch(() => {});
+      }
+    }
+  } catch {
+    // Non-fatal lifecycle sync
+  }
+}
+
+function findMatchingGameService(
+  store: DiskPaymenterStore,
+  email: string,
+  opts: { pteroServerId?: number | null | undefined; subscriptionId?: string | undefined; planName?: string | undefined },
+): PaymenterService | null {
+  const clean = normalizeEmail(email);
+  const pteroRef =
+    typeof opts.pteroServerId === "number" && opts.pteroServerId > 0
+      ? `ptero:${opts.pteroServerId}`
+      : "";
+  const subId = (opts.subscriptionId || "").trim();
+  const planNameLower = (opts.planName || "").trim().toLowerCase();
+
+  return (
+    store.services.find(
+      (s) =>
+        normalizeEmail(s.userEmail) === clean &&
+        s.serviceKey === "game" &&
+        ((pteroRef && s.provisionRef === pteroRef) ||
+          (subId && s.metadata?.subscriptionId === subId)),
+    ) ??
+    (planNameLower
+      ? store.services.find(
+          (s) =>
+            normalizeEmail(s.userEmail) === clean &&
+            s.serviceKey === "game" &&
+            s.productName.toLowerCase().includes(planNameLower),
+        ) ?? null
+      : null)
+  );
+}
+
+export async function syncGameServerDeploymentToPaymenter(input: {
+  email: string;
+  userName?: string | undefined;
+  serverName: string;
+  pteroServerId: number;
+  pteroIdentifier?: string | undefined;
+  serviceType: string;
+  planId: string;
+  planName: string;
+  priceCoins: number;
+  expiresAt: string;
+  subscriptionId?: string | undefined;
+}): Promise<{ service: PaymenterService; invoice: PaymenterInvoice }> {
+  const clean = normalizeEmail(input.email);
+  if (!clean) throw new Error("Customer email is required.");
+  const ts = nowIso();
+  const amount = Math.max(0, Math.round(input.priceCoins));
+  const pteroRef = input.pteroServerId > 0 ? `ptero:${input.pteroServerId}` : undefined;
+  const productName =
+    input.serverName && input.serverName.trim() && input.serverName.trim() !== input.planName
+      ? `${input.serverName.trim()} (${input.planName})`
+      : input.planName;
+
+  if (input.userName) {
+    await recordMemberLogin(clean, input.userName).catch(() => {});
+  }
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    if (!store.members[clean]) {
+      store.members[clean] = {
+        email: clean,
+        userUid: deriveFiveDigitUid(clean),
+        fullName: input.userName?.trim() || clean.split("@")[0] || "Player",
+        status: "active",
+        createdAt: ts,
+        updatedAt: ts,
+      };
+    }
+
+    let svc = findMatchingGameService(store, clean, {
+      pteroServerId: input.pteroServerId,
+      subscriptionId: input.subscriptionId,
+    });
+
+    if (svc) {
+      svc.productName = productName;
+      svc.planId = input.planId;
+      svc.priceInr = amount;
+      svc.status = "active";
+      svc.nextDueDate = input.expiresAt;
+      svc.expiresAt = input.expiresAt;
+      if (pteroRef) svc.provisionRef = pteroRef;
+      svc.metadata = {
+        ...(svc.metadata ?? {}),
+        ...(input.pteroServerId > 0 ? { pteroServerId: input.pteroServerId } : {}),
+        ...(input.pteroIdentifier ? { pteroIdentifier: input.pteroIdentifier } : {}),
+        serviceType: input.serviceType,
+        ...(input.subscriptionId ? { subscriptionId: input.subscriptionId } : {}),
+        serverName: input.serverName,
+      };
+      svc.updatedAt = ts;
+    } else {
+      svc = {
+        id: generateId("SVC"),
+        userEmail: clean,
+        userUid: deriveFiveDigitUid(clean),
+        serviceKey: "game",
+        productName,
+        planId: input.planId,
+        billingCycle: "monthly",
+        priceInr: amount,
+        currency: "INR",
+        status: "active",
+        nextDueDate: input.expiresAt,
+        expiresAt: input.expiresAt,
+        autoRenew: true,
+        ...(pteroRef ? { provisionRef: pteroRef } : {}),
+        metadata: {
+          ...(input.pteroServerId > 0 ? { pteroServerId: input.pteroServerId } : {}),
+          ...(input.pteroIdentifier ? { pteroIdentifier: input.pteroIdentifier } : {}),
+          serviceType: input.serviceType,
+          ...(input.subscriptionId ? { subscriptionId: input.subscriptionId } : {}),
+          serverName: input.serverName,
+        },
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      store.services.unshift(svc);
+    }
+
+    const deployPayRef =
+      input.pteroServerId > 0
+        ? `GAME-DEPLOY-${input.pteroServerId}`
+        : `GAME-SUB-${input.subscriptionId || svc.id}`;
+
+    let inv = store.invoices.find(
+      (i) =>
+        normalizeEmail(i.userEmail) === clean &&
+        i.serviceId === svc!.id &&
+        i.status === "paid" &&
+        (i.paymentRef === deployPayRef || i.dueDate === input.expiresAt),
+    );
+
+    if (!inv) {
+      const invoiceId = generateId("INV");
+      inv = {
+        id: invoiceId,
+        invoiceNumber: formatInvoiceNumber(store.nextInvoiceSeq++),
+        userEmail: clean,
+        userUid: deriveFiveDigitUid(clean),
+        serviceId: svc.id,
+        status: "paid",
+        currency: "INR",
+        subtotalInr: amount,
+        discountInr: 0,
+        taxInr: 0,
+        totalInr: amount,
+        dueDate: input.expiresAt,
+        paidAt: ts,
+        paymentGateway: "sparrowx_coins",
+        paymentRef: deployPayRef,
+        items: [
+          {
+            id: generateId("ITM"),
+            invoiceId,
+            description: `${productName} (Game Server Deployment)`,
+            quantity: 1,
+            unitPriceInr: amount,
+            totalInr: amount,
+            serviceId: svc.id,
+          },
+        ],
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      store.invoices.unshift(inv);
+    }
+
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    await upsertInvoicePg(inv);
+    return { service: svc, invoice: inv };
+  });
+}
+
+export async function syncGameSubscriptionRenewalToPaymenter(input: {
+  email: string;
+  pteroServerId?: number | null | undefined;
+  subscriptionId?: string | undefined;
+  planName: string;
+  serviceType: string;
+  priceCoins: number;
+  days: number;
+  nextExpiry: string;
+}): Promise<{ service: PaymenterService; invoice: PaymenterInvoice }> {
+  const clean = normalizeEmail(input.email);
+  if (!clean) throw new Error("Customer email is required.");
+  const ts = nowIso();
+  const amount = Math.max(0, Math.round(input.priceCoins));
+  const pteroRef =
+    typeof input.pteroServerId === "number" && input.pteroServerId > 0
+      ? `ptero:${input.pteroServerId}`
+      : undefined;
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    let svc = findMatchingGameService(store, clean, {
+      pteroServerId: input.pteroServerId,
+      subscriptionId: input.subscriptionId,
+      planName: input.planName,
+    });
+
+    if (svc) {
+      svc.status = "active";
+      svc.expiresAt = input.nextExpiry;
+      svc.nextDueDate = input.nextExpiry;
+      if (pteroRef && !svc.provisionRef) svc.provisionRef = pteroRef;
+      svc.updatedAt = ts;
+    } else {
+      svc = {
+        id: generateId("SVC"),
+        userEmail: clean,
+        userUid: deriveFiveDigitUid(clean),
+        serviceKey: "game",
+        productName: input.planName,
+        planId: `${input.serviceType}-game`,
+        billingCycle: "monthly",
+        priceInr: amount,
+        currency: "INR",
+        status: "active",
+        nextDueDate: input.nextExpiry,
+        expiresAt: input.nextExpiry,
+        autoRenew: true,
+        ...(pteroRef ? { provisionRef: pteroRef } : {}),
+        metadata: {
+          ...(input.pteroServerId && input.pteroServerId > 0 ? { pteroServerId: input.pteroServerId } : {}),
+          serviceType: input.serviceType,
+          ...(input.subscriptionId ? { subscriptionId: input.subscriptionId } : {}),
+        },
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      store.services.unshift(svc);
+    }
+
+    const invoiceId = generateId("INV");
+    const inv: PaymenterInvoice = {
+      id: invoiceId,
+      invoiceNumber: formatInvoiceNumber(store.nextInvoiceSeq++),
+      userEmail: clean,
+      userUid: deriveFiveDigitUid(clean),
+      serviceId: svc.id,
+      status: "paid",
+      currency: "INR",
+      subtotalInr: amount,
+      discountInr: 0,
+      taxInr: 0,
+      totalInr: amount,
+      dueDate: input.nextExpiry,
+      paidAt: ts,
+      paymentGateway: "sparrowx_coins",
+      paymentRef: `GAME-RENEW-${svc.id}-${Date.now()}`,
+      items: [
+        {
+          id: generateId("ITM"),
+          invoiceId,
+          description: `${svc.productName} (+${input.days}d renewal)`,
+          quantity: 1,
+          unitPriceInr: amount,
+          totalInr: amount,
+          serviceId: svc.id,
+        },
+      ],
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.invoices.unshift(inv);
+
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    await upsertInvoicePg(inv);
+    return { service: svc, invoice: inv };
+  });
+}
+
+export async function syncGameSubscriptionStatusToPaymenter(input: {
+  email: string;
+  pteroServerId?: number | null | undefined;
+  subscriptionId?: string | undefined;
+  status: PaymenterServiceStatus;
+  expiresAt?: string | undefined;
+}): Promise<PaymenterService | null> {
+  const clean = normalizeEmail(input.email);
+  if (!clean) return null;
+
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const svc = findMatchingGameService(store, clean, {
+      pteroServerId: input.pteroServerId,
+      subscriptionId: input.subscriptionId,
+    });
+    if (!svc) return null;
+    svc.status = input.status;
+    if (input.expiresAt) {
+      svc.expiresAt = input.expiresAt;
+      svc.nextDueDate = input.expiresAt;
+    }
+    svc.updatedAt = nowIso();
+    writeDiskStore(store);
+    await upsertServicePg(svc);
+    return svc;
+  });
+}
+
 export async function payInvoiceWithCoins(
   invoiceId: string,
   callerEmail: string,
@@ -1299,7 +1652,10 @@ export async function payInvoiceWithCoins(
     const svc = activateLinkedServiceInStore(store, inv, ts);
     writeDiskStore(store);
     await upsertInvoicePg(inv);
-    if (svc) await upsertServicePg(svc);
+    if (svc) {
+      await upsertServicePg(svc);
+      void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+    }
     return { ok: true, invoice: inv, service: svc, balance: balanceAfter };
   });
 }
@@ -1350,7 +1706,10 @@ export async function adminUpdateInvoiceStatus(
     inv.updatedAt = ts;
     writeDiskStore(store);
     await upsertInvoicePg(inv);
-    if (svc) await upsertServicePg(svc);
+    if (svc) {
+      await upsertServicePg(svc);
+      void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+    }
     return { invoice: inv, service: svc };
   });
 }
@@ -1394,7 +1753,10 @@ export async function syncPaidOrderToPaymenterEngine(
         const svc = activateLinkedServiceInStore(store, inv, ts);
         writeDiskStore(store);
         await upsertInvoicePg(inv);
-        if (svc) await upsertServicePg(svc);
+        if (svc) {
+          await upsertServicePg(svc);
+          void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+        }
         return { invoice: inv, service: svc };
       }
     }
@@ -1804,6 +2166,7 @@ export async function runBillingAutomationCycle(nowOverrideIso?: string): Promis
             svc.updatedAt = currentIso;
             servicesSuspended += 1;
             await upsertServicePg(svc);
+            void syncPaymenterGameLifecycleSideEffects(svc, "suspended");
             details.push(`Suspended ${svc.productName} (${svc.userEmail}) due to overdue ${inv.invoiceNumber}`);
           }
         }
@@ -1828,6 +2191,44 @@ export async function runBillingAutomationCycle(nowOverrideIso?: string): Promis
 
 export async function getClientBillingDashboard(email: string): Promise<ClientBillingDashboardData> {
   const clean = normalizeEmail(email);
+
+  // Best-effort backfill of legacy game subscriptions into Paymenter store
+  if (!process.env.VITEST && process.env.NODE_ENV !== "test" && integrations().database) {
+    try {
+      const db = await import("./db.server");
+      const client = await db.findClientByEmail(clean).catch(() => null);
+      if (client) {
+        const legacySubs = await db.listSubscriptions(client.id).catch(() => []);
+        const currentServices = await listServicesForEmail(clean);
+        for (const sub of legacySubs) {
+          if (sub.status !== "active") continue;
+          const pteroRef = sub.pteroServerId ? `ptero:${sub.pteroServerId}` : "";
+          const exists = currentServices.some(
+            (s) =>
+              s.serviceKey === "game" &&
+              ((pteroRef && s.provisionRef === pteroRef) ||
+                s.metadata?.subscriptionId === sub.id),
+          );
+          if (!exists) {
+            await syncGameServerDeploymentToPaymenter({
+              email: clean,
+              serverName: sub.planName,
+              pteroServerId: sub.pteroServerId ?? 0,
+              serviceType: sub.serviceType,
+              planId: `${sub.serviceType}-game`,
+              planName: sub.planName,
+              priceCoins: sub.priceCoins,
+              expiresAt: sub.expiresAt,
+              subscriptionId: sub.id,
+            }).catch(() => {});
+          }
+        }
+      }
+    } catch {
+      // Non-fatal backfill
+    }
+  }
+
   const [profile, services, invoices, tickets, gateways] = await Promise.all([
     getMemberProfile(clean),
     listServicesForEmail(clean),

@@ -1,5 +1,8 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
+import path from "node:path";
 import { env } from "./config.server";
 import {
   isValidDiscordWebhookUrl,
@@ -7,6 +10,7 @@ import {
 } from "./discord-webhook.server";
 import {
   getOvhIpPoolSummary,
+  normalizeInfraRegion,
   type OvhTunnelIpEntry,
 } from "./ovh-ip-pool.server";
 
@@ -151,10 +155,83 @@ function summarizeBucket(region: string, items: OvhTunnelIpEntry[]): RegionIpBre
 }
 
 function classifyRegion(rawRegion: string | undefined | null): "singapore" | "india" | "other" {
-  const r = String(rawRegion || "").trim().toLowerCase();
-  if (r.startsWith("sg")) return "singapore";
-  if (r.startsWith("in-") || r === "india") return "india";
+  const canonical = normalizeInfraRegion(rawRegion ?? undefined);
+  if (canonical === "sg-sin") return "singapore";
+  if (canonical === "in-mum") return "india";
   return "other";
+}
+
+export function resolveSparrowxLogoUrl(): string {
+  const explicit = env("SPARROWX_DISCORD_AVATAR_URL")?.trim();
+  if (explicit && explicit.startsWith("https://")) {
+    return explicit;
+  }
+  const domain = env("SPARROWX_DOMAIN")?.trim().toLowerCase();
+  if (
+    domain &&
+    domain !== "localhost" &&
+    domain !== "127.0.0.1" &&
+    domain !== "::1"
+  ) {
+    const cleanDomain = domain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (cleanDomain) {
+      return `https://${cleanDomain}/sparrowx-logo.png`;
+    }
+  }
+  return "https://sparrowx.net/sparrowx-logo.png";
+}
+
+export function resolvePulseIntervalMs(): number {
+  const rawInterval = Number(env("SPARROWX_NETWORK_PULSE_INTERVAL_MS"));
+  return Number.isFinite(rawInterval) && rawInterval >= 60_000
+    ? Math.round(rawInterval)
+    : DEFAULT_PULSE_INTERVAL_MS;
+}
+
+interface NetworkPulseState {
+  messageId?: string;
+  webhookHash?: string;
+  lastDispatchedAt?: number;
+}
+
+function getPulseStatePath(): string {
+  const dir = env("SPARROWX_DATA_DIR") || path.join(process.cwd(), "data");
+  return path.join(dir, "network-pulse-state.json");
+}
+
+function readPulseState(): NetworkPulseState {
+  const fp = getPulseStatePath();
+  try {
+    if (!fs.existsSync(fp)) return {};
+    const parsed = JSON.parse(fs.readFileSync(fp, "utf8")) as unknown;
+    if (!parsed || typeof parsed !== "object") return {};
+    const record = parsed as Record<string, unknown>;
+    return {
+      ...(typeof record.messageId === "string" && record.messageId.trim()
+        ? { messageId: record.messageId.trim() }
+        : {}),
+      ...(typeof record.webhookHash === "string" && record.webhookHash.trim()
+        ? { webhookHash: record.webhookHash.trim() }
+        : {}),
+      ...(typeof record.lastDispatchedAt === "number" && Number.isFinite(record.lastDispatchedAt)
+        ? { lastDispatchedAt: record.lastDispatchedAt }
+        : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writePulseState(state: NetworkPulseState): void {
+  const fp = getPulseStatePath();
+  try {
+    fs.mkdirSync(path.dirname(fp), { recursive: true });
+    const tmp = `${fp}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
+    fs.renameSync(tmp, fp);
+  } catch {
+    // Non-fatal in read-only test/sandbox environments
+  }
 }
 
 function parseProxmoxTarget(): { host: string; port: number } | null {
@@ -365,15 +442,16 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
   const ind = report.gateways.find((g) => g.id === "ovh-in");
   const pve = report.gateways.find((g) => g.id === "proxmox");
 
-  const hasOffline = sg?.status === "offline" || ind?.status === "offline";
-  const hasUnconfiguredOrTimeout =
-    ind?.status === "unconfigured" ||
-    pve?.status !== "active" ||
-    report.indiaStats.reachable < report.indiaStats.total;
+  const hasOffline =
+    sg?.status === "offline" || ind?.status === "offline" || pve?.status === "offline";
+  const hasDegraded =
+    pve?.status === "unconfigured" ||
+    (report.indiaStats.total > 0 &&
+      report.indiaStats.reachable < Math.ceil(report.indiaStats.total * 0.8));
 
   const color = hasOffline
     ? 0xef4444
-    : hasUnconfiguredOrTimeout
+    : hasDegraded
       ? 0xf59e0b
       : 0x10b981;
 
@@ -384,11 +462,10 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
     if (g.status === "offline") {
       return `🔴 **${g.label}** (\`${g.region}\`) — OFFLINE (\`${g.target ?? "unreachable"}\`)`;
     }
-    const hint =
-      g.id === "ovh-in"
-        ? "set `OVH_INDIA_GATEWAY_IP`"
-        : "set `PROXMOX_API_URL`";
-    return `🟡 **${g.label}** (\`${g.region}\`) — NOT CONFIGURED (${hint})`;
+    if (g.id === "ovh-in") {
+      return `⚪ **${g.label}** (\`${g.region}\`) — STANDBY`;
+    }
+    return `🟡 **${g.label}** (\`${g.region}\`) — NOT CONFIGURED`;
   });
 
   const zones: Array<{
@@ -409,12 +486,31 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
 
   const avgText = report.indiaStats.avgMs !== null ? `${report.indiaStats.avgMs}ms` : "n/a";
   const bestText = report.indiaStats.minMs !== null ? `${report.indiaStats.minMs}ms` : "n/a";
+  const intervalMins = Math.max(1, Math.round(resolvePulseIntervalMs() / 60_000));
+  const logoUrl = resolveSparrowxLogoUrl();
+
+  const totalPoolValue =
+    `Free: **${report.ipPool.free}** · Assigned: **${report.ipPool.assigned}**\nTotal: **${report.ipPool.total}** · NAT Ready: **${report.ipPool.natReady}**` +
+    (report.ipPool.reserved > 0 ? `\nReserved: **${report.ipPool.reserved}**` : "");
+
+  const sgPoolValue =
+    `Free: **${report.ipPool.singapore.free}** · Assigned: **${report.ipPool.singapore.assigned}**\nTotal: **${report.ipPool.singapore.total}** · NAT Ready: **${report.ipPool.singapore.natReady}**`;
+
+  const indiaPoolValue =
+    report.ipPool.india.total === 0
+      ? "Free: **0** · Assigned: **0**\nTotal: **0** · _Standby_"
+      : `Free: **${report.ipPool.india.free}** · Assigned: **${report.ipPool.india.assigned}**\nTotal: **${report.ipPool.india.total}** · NAT Ready: **${report.ipPool.india.natReady}**`;
 
   return {
     username: "SparrowX Network & Latency Pulse",
+    avatar_url: logoUrl,
     allowed_mentions: { parse: [] as string[] },
     embeds: [
       {
+        author: {
+          name: "SparrowX Infrastructure Telemetry",
+          icon_url: logoUrl,
+        },
         title: "Live OVH Network, IP Pool & All-India Latency Pulse",
         color,
         fields: [
@@ -425,23 +521,23 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
           },
           {
             name: "IP Pool · Total",
-            value: `Free: **${report.ipPool.free}** | Assigned: **${report.ipPool.assigned}** | Total: **${report.ipPool.total}**\nNAT Ready: **${report.ipPool.natReady}**`,
+            value: totalPoolValue,
             inline: true,
           },
           {
             name: "OVH Singapore (sg-sin)",
-            value: `Free: **${report.ipPool.singapore.free}** | Assigned: **${report.ipPool.singapore.assigned}** | Total: **${report.ipPool.singapore.total}**`,
+            value: sgPoolValue,
             inline: true,
           },
           {
             name: "OVH India (in-mum)",
-            value: `Free: **${report.ipPool.india.free}** | Assigned: **${report.ipPool.india.assigned}** | Total: **${report.ipPool.india.total}**`,
+            value: indiaPoolValue,
             inline: true,
           },
           ...zoneFields,
         ],
         footer: {
-          text: `Auto-updated every 10m · India Avg: ${avgText} (Best: ${bestText}) · Reachable: ${report.indiaStats.reachable}/${report.indiaStats.total} · Host: ${report.host}`,
+          text: `Live status · Auto-updated every ${intervalMins}m · India Avg: ${avgText} (Best: ${bestText}) · Reachable: ${report.indiaStats.reachable}/${report.indiaStats.total} · Host: ${report.host}`,
         },
         timestamp: report.generatedAt,
       },
@@ -455,13 +551,22 @@ export function resolveStatusWebhookUrl(): string | null {
   return resolveDiscordWebhookUrl("security");
 }
 
+function appendWaitQuery(webhookUrl: string): string {
+  return `${webhookUrl}${webhookUrl.includes("?") ? "&" : "?"}wait=true`;
+}
+
 export async function dispatchNetworkPulseToDiscord(opts?: {
   probeFn?: TcpProbeFn;
   fetchFn?: typeof fetch;
+  force?: boolean;
+  minIntervalMs?: number;
 }): Promise<{
   ok: boolean;
   status?: number;
   error?: string;
+  messageId?: string;
+  mode?: "created" | "updated" | "skipped";
+  skipped?: boolean;
   report: NetworkPulseReport;
 }> {
   const report = await collectNetworkPulseReport(
@@ -478,23 +583,108 @@ export async function dispatchNetworkPulseToDiscord(opts?: {
   }
 
   if (!opts?.fetchFn && (process.env.NODE_ENV === "test" || process.env.VITEST)) {
-    return { ok: true, status: 204, report };
+    return { ok: true, status: 204, mode: "skipped", skipped: true, report };
+  }
+
+  const webhookHash = crypto
+    .createHash("sha256")
+    .update(webhookUrl)
+    .digest("hex")
+    .slice(0, 16);
+  const state = readPulseState();
+
+  if (!opts?.force) {
+    const cooldownMs = opts?.minIntervalMs ?? 0;
+    if (
+      cooldownMs > 0 &&
+      state.lastDispatchedAt &&
+      Date.now() - state.lastDispatchedAt < cooldownMs
+    ) {
+      return {
+        ok: true,
+        skipped: true,
+        mode: "skipped",
+        ...(state.messageId ? { messageId: state.messageId } : {}),
+        report,
+      };
+    }
   }
 
   const doFetch = opts?.fetchFn ?? globalThis.fetch;
   const payload = formatNetworkPulseDiscordPayload(report);
+  const existingMessageId =
+    env("SPARROWX_DISCORD_STATUS_MESSAGE_ID")?.trim() ||
+    (state.webhookHash === webhookHash ? state.messageId : undefined);
 
   try {
-    const res = await doFetch(webhookUrl, {
+    if (existingMessageId) {
+      const editUrl = `${webhookUrl.split("?")[0]}/messages/${encodeURIComponent(existingMessageId)}`;
+      const editRes = await doFetch(editUrl, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          embeds: payload.embeds,
+          allowed_mentions: payload.allowed_mentions,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (editRes.ok) {
+        writePulseState({
+          messageId: existingMessageId,
+          webhookHash,
+          lastDispatchedAt: Date.now(),
+        });
+        return {
+          ok: true,
+          status: editRes.status,
+          messageId: existingMessageId,
+          mode: "updated",
+          report,
+        };
+      }
+      if (editRes.status !== 404 && editRes.status !== 400) {
+        return {
+          ok: false,
+          status: editRes.status,
+          error: `Discord webhook edit returned HTTP ${editRes.status}`,
+          report,
+        };
+      }
+      // Fall through to POST when the stored message was deleted or invalid
+    }
+
+    const res = await doFetch(appendWaitQuery(webhookUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(8000),
     });
+    let createdId: string | undefined;
+    if (res.ok) {
+      try {
+        const text = await res.text();
+        if (text) {
+          const parsed = JSON.parse(text) as { id?: unknown };
+          if (typeof parsed.id === "string" && parsed.id.trim()) {
+            createdId = parsed.id.trim();
+          }
+        }
+      } catch {
+        // Ignore empty or non-JSON responses (e.g. 204 No Content)
+      }
+      writePulseState({
+        ...(createdId ? { messageId: createdId } : {}),
+        webhookHash,
+        lastDispatchedAt: Date.now(),
+      });
+    }
     return {
       ok: res.ok,
       status: res.status,
-      ...(res.ok ? {} : { error: `Discord webhook returned HTTP ${res.status}` }),
+      ...(createdId ? { messageId: createdId } : {}),
+      ...(res.ok
+        ? { mode: "created" as const }
+        : { error: `Discord webhook returned HTTP ${res.status}` }),
       report,
     };
   } catch (err) {
@@ -520,14 +710,11 @@ export function startNetworkPulseScheduler(): void {
   if (globalThis.__sparrowxNetworkPulseStarted) return;
   globalThis.__sparrowxNetworkPulseStarted = true;
 
-  const rawInterval = Number(env("SPARROWX_NETWORK_PULSE_INTERVAL_MS"));
-  const intervalMs =
-    Number.isFinite(rawInterval) && rawInterval >= 60_000
-      ? Math.round(rawInterval)
-      : DEFAULT_PULSE_INTERVAL_MS;
+  const intervalMs = resolvePulseIntervalMs();
+  const minIntervalMs = Math.floor(intervalMs * 0.85);
 
   const runTick = () => {
-    void dispatchNetworkPulseToDiscord().catch(() => {
+    void dispatchNetworkPulseToDiscord({ minIntervalMs }).catch(() => {
       // Never crash server loop on transient telemetry errors
     });
   };

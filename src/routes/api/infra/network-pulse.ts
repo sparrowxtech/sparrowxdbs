@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/infra/network-pulse")({
           const { dispatchNetworkPulseToDiscord } = await import(
             "@/lib/server/network-telemetry-reporter.server"
           );
-          const result = await dispatchNetworkPulseToDiscord();
+          const result = await dispatchNetworkPulseToDiscord({ force: true });
           return Response.json(
             result,
             {

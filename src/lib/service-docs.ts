@@ -1,6 +1,6 @@
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
-export type ServiceDocId = "db" | "infra" | "shield" | "game" | "drop" | "keys" | "api";
+export type ServiceDocId = "db" | "infra" | "game" | "drop" | "api";
 
 export interface ServiceDocSection {
   id: string;
@@ -191,68 +191,6 @@ SPARROWX_UPI_WEBHOOK_SECRET="replace_with_32_char_secret"`,
     ],
   },
 
-  shield: {
-    id: "shield",
-    name: "SparrowX Shield & Network DDoS",
-    tagline: "XDP/eBPF Wire-Speed Scrubbing, Linux Master NOC TUI & Client VPS/Game Protection",
-    domain: "sec.sparrowx.net",
-    launchPath: "/shield",
-    logo: "/logos/sparrowx-shield.png",
-    accentClass: "text-rose-400",
-    badgeClass: "bg-rose-500/15 border-rose-400/35 text-rose-300",
-    sections: [
-      {
-        id: "noc-tui",
-        title: "1. Linux Master Cybersecurity Terminal Dashboard (sparrowx-noc)",
-        summary:
-          "Monitor live incoming/outgoing Mbps & PPS, XDP/eBPF packet drops, active IP connections, protected WireGuard/game proxies, and real-time firewall logs directly inside your Linux terminal.",
-        bullets: [
-          "Pane 1: Live RX/TX sparklines, Peak rates, XDP drop %, /proc/net/snmp L3/L4 counters & Conntrack.",
-          "Pane 2: WireGuard tunnels (spx_*), protected Minecraft/FiveM/SA-MP/MTA/VPS edge proxies & open ports.",
-          "Pane 3 & 4: Active IP talkers + Live Split Blocklist & Whitelist Manager ([w] Whitelist, [W] Unwhitelist, [b] Ban, [u] Unban, [c] Cycle Theme).",
-        ],
-        code: {
-          label: "Launch Linux Master NOC",
-          language: "bash",
-          snippet: `# On your SparrowX OVH Server
-sudo sparrowx-noc
-
-# Switch theme or run a one-shot ANSI snapshot
-sudo sparrowx-noc --theme emerald
-sudo sparrowx-noc --once`,
-        },
-      },
-      {
-        id: "client-gen",
-        title: "2. Protecting Client VPS & Game Servers (sparrowx-gen-client)",
-        summary:
-          "Place your SparrowX Edge server directly in front of any client's Linux VPS, Minecraft, FiveM, SA-MP, or MTA:SA server — even if they host on a third-party game panel with no root access.",
-        code: {
-          label: "Interactive Protection Wizard",
-          language: "bash",
-          snippet: `# Launch the 8-step interactive wizard (asks Client IP, Ports & Game/VPS Profile)
-sudo sparrowx-gen-client
-
-# List active client proxies or remove one cleanly
-sudo sparrowx-gen-client --list
-sudo sparrowx-gen-client --remove <agent_id>`,
-        },
-      },
-      {
-        id: "xdp-setup",
-        title: "3. Attaching the XDP / eBPF Anti-DDoS Kernel Filter",
-        summary:
-          "Compile and attach SparrowX's verifier-safe XDP C filter to drop volumetric UDP floods and invalid protocol handshakes before sk_buff allocation.",
-        code: {
-          label: "Install & Verify XDP",
-          language: "bash",
-          snippet: `curl -sSL https://sparrowx.net/ddos-setup.sh | sudo bash
-sudo sparrowx-xdp --status`,
-        },
-      },
-    ],
-  },
-
   game: {
     id: "game",
     name: "SparrowX Game Hosting",
@@ -322,31 +260,6 @@ PTERO_SSO_SECRET="your_shared_hmac_secret"`,
     ],
   },
 
-  keys: {
-    id: "keys",
-    name: "SparrowX Offline Keys",
-    tagline: "Zero-Knowledge Browser-Only AES-256-GCM Password & Secret Vault",
-    domain: "password.sparrowx.net",
-    launchPath: "/keys",
-    logo: "/logos/sparrowx-keys.png",
-    accentClass: "text-emerald-400",
-    badgeClass: "bg-emerald-500/15 border-emerald-400/35 text-emerald-300",
-    sections: [
-      {
-        id: "zero-knowledge",
-        title: "1. Zero-Knowledge Local Encryption",
-        summary:
-          "All encryption and decryption happen strictly inside your browser using the Web Crypto API (PBKDF2 key derivation + AES-256-GCM). Your master passphrase and plaintext secrets never touch SparrowX servers.",
-      },
-      {
-        id: "backup-export",
-        title: "2. Portable Encrypted Vault Export & Recovery",
-        summary:
-          "Export your encrypted vault bundle anytime as a portable JSON file and import it on any offline device without creating a cloud account.",
-      },
-    ],
-  },
-
   api: {
     id: "api",
     name: "SparrowX API Gateway",
@@ -392,10 +305,8 @@ PTERO_SSO_SECRET="your_shared_hmac_secret"`,
 export const SERVICE_DOC_LIST: ServiceDocSpec[] = [
   SERVICE_DOCS.db,
   ...(!IAAS_ONLY_REVIEW_MODE ? [SERVICE_DOCS.infra] : []),
-  SERVICE_DOCS.shield,
   ...(!IAAS_ONLY_REVIEW_MODE ? [SERVICE_DOCS.game] : []),
   SERVICE_DOCS.drop,
-  SERVICE_DOCS.keys,
   SERVICE_DOCS.api,
 ];
 

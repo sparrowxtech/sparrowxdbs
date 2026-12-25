@@ -134,10 +134,8 @@ services:
       - DOMAIN_ROOT=${DOMAIN_ROOT:-sparrowx.net}
       - DOMAIN_STUDIO=${DOMAIN_STUDIO:-db.sparrowx.net}
       - DOMAIN_API=${DOMAIN_API:-api.sparrowx.net}
-      - DOMAIN_SEC=${DOMAIN_SEC:-sec.sparrowx.net}
       - DOMAIN_FILE=${DOMAIN_FILE:-file.sparrowx.net}
-      - DOMAIN_PASSWORD=${DOMAIN_PASSWORD:-password.sparrowx.net}
-      - ADDITIONAL_REDIRECT_URLS=https://${DOMAIN_ROOT:-sparrowx.net}/**,https://www.${DOMAIN_ROOT:-sparrowx.net}/**,https://${DOMAIN_STUDIO:-db.sparrowx.net}/**,https://${DOMAIN_SEC:-sec.sparrowx.net}/**,https://${DOMAIN_FILE:-file.sparrowx.net}/**,https://${DOMAIN_PASSWORD:-password.sparrowx.net}/**
+      - ADDITIONAL_REDIRECT_URLS=https://${DOMAIN_ROOT:-sparrowx.net}/**,https://www.${DOMAIN_ROOT:-sparrowx.net}/**,https://${DOMAIN_STUDIO:-db.sparrowx.net}/**,https://${DOMAIN_FILE:-file.sparrowx.net}/**
       - GOTRUE_SITE_URL=https://${DOMAIN_STUDIO:-db.sparrowx.net}
     volumes:
       - sparrowx_file_storage:/app/data/storage

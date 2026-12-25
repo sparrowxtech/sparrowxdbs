@@ -193,9 +193,7 @@ const FIRST_PARTY_CORS_HOSTS = new Set([
   "sparrowx.net",
   "www.sparrowx.net",
   "db.sparrowx.net",
-  "sec.sparrowx.net",
   "file.sparrowx.net",
-  "password.sparrowx.net",
   "api.sparrowx.net",
   "infra.sparrowx.net",
   "deploy.sparrowx.net",
@@ -1027,13 +1025,7 @@ const server = createServer(async (req, res) => {
       host.startsWith("studio.") ||
       host.startsWith("supabase.") ||
       host.startsWith("sparrowbase.");
-    const isShieldHost = host.startsWith("sec.") || host.startsWith("shield.");
     const isDropHost = host.startsWith("file.") || host.startsWith("drop.") || host.startsWith("share.");
-    const isKeysHost =
-      host.startsWith("password.") ||
-      host.startsWith("passwd.") ||
-      host.startsWith("pass.") ||
-      host.startsWith("keys.");
     const isGameDashHost = host.startsWith("game.dash.") || host.startsWith("game-dash.");
     const isGameWebHost =
       !isGameDashHost &&
@@ -1045,47 +1037,121 @@ const server = createServer(async (req, res) => {
       host.startsWith("vps.") ||
       host.startsWith("cloud.");
     const isDeployHost = host.startsWith("deploy.");
-    const isAiHost = host.startsWith("ai.");
-    const isAgentsHost = host.startsWith("agents.");
-    const isDpdpHost = host.startsWith("dpdp.") || host.startsWith("dpd.");
     const isAdminHost = host.startsWith("admin.");
     if (isAdminHost) {
       res.setHeader("X-Robots-Tag", "noindex, nofollow");
     }
 
-    if ((req.method === "GET" || req.method === "HEAD") && host.startsWith("dpd.")) {
-      const qs = (reqUrl.includes("?") ? reqUrl.slice(reqUrl.indexOf("?")) : "").replace(/[\r\n]/g, "");
-      const safePath = `/${pathname.replace(/^\/+/, "").replace(/[\r\n]/g, "")}`;
-      res.writeHead(301, {
-        Location: `https://dpdp.${SPARROWX_DOMAIN}${safePath === "/" ? "/" : safePath}${qs}`,
+    // Return 410 Gone for permanently retired subdomains and paths (never match ingest.* or /api/ or /.well-known/)
+    const RETIRED_HOSTS = new Set([
+      "sec.sparrowx.net",
+      "shield.sparrowx.net",
+      "password.sparrowx.net",
+      "passwd.sparrowx.net",
+      "pass.sparrowx.net",
+      "keys.sparrowx.net",
+      "ai.sparrowx.net",
+      "agents.sparrowx.net",
+      "dpdp.sparrowx.net",
+      "dpd.sparrowx.net",
+    ]);
+    const normRetiredPath = pathname.replace(/\/+$/, "").toLowerCase() || "/";
+    const isRetiredPath =
+      normRetiredPath === "/shield" ||
+      normRetiredPath.startsWith("/shield/") ||
+      normRetiredPath === "/shield-check" ||
+      normRetiredPath.startsWith("/shield-check/") ||
+      normRetiredPath === "/keys" ||
+      normRetiredPath.startsWith("/keys/") ||
+      normRetiredPath === "/docs/shield" ||
+      normRetiredPath.startsWith("/docs/shield/") ||
+      normRetiredPath === "/docs/keys" ||
+      normRetiredPath.startsWith("/docs/keys/") ||
+      normRetiredPath === "/ai" ||
+      normRetiredPath.startsWith("/ai/") ||
+      normRetiredPath === "/agents" ||
+      normRetiredPath.startsWith("/agents/") ||
+      normRetiredPath === "/dpdp" ||
+      normRetiredPath.startsWith("/dpdp/");
+    const isSkipRetiredCheck =
+      pathname.startsWith("/api/") || pathname.startsWith("/.well-known/");
+    if (
+      (req.method === "GET" || req.method === "HEAD") &&
+      !isSkipRetiredCheck &&
+      (RETIRED_HOSTS.has(host) || isRetiredPath)
+    ) {
+      const goneBody = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>410 Gone — SparrowX</title></head><body style="background:#000;color:#e5e7eb;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><main><h1 style="font-size:1.5rem;margin:0 0 8px">410 Gone</h1><p style="color:#9ca3af;margin:0 0 16px">This SparrowX service has been permanently retired.</p><a href="https://sparrowx.net/" style="color:#fff">Return to sparrowx.net</a></main></body></html>`;
+      res.writeHead(410, {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "public, max-age=86400",
         ...SECURITY_HEADERS,
       });
-      res.end();
+      res.end(req.method === "HEAD" ? undefined : goneBody);
       return;
     }
 
-    if ((req.method === "GET" || req.method === "HEAD") && pathname === "/") {
-      const qs = reqUrl.includes("?") ? reqUrl.slice(reqUrl.indexOf("?")) : "";
-      let redirectDest = null;
-      if (isGameDashHost) redirectDest = `/game/dashboard${qs}`;
-      else if (isGameWebHost) redirectDest = `/game${qs}`;
-      else if (isInfraHost) redirectDest = `/infra${qs}`;
-      else if (isDeployHost) redirectDest = `/deploy${qs}`;
-      else if (isAiHost) redirectDest = `/ai${qs}`;
-      else if (isAgentsHost) redirectDest = `/ai${qs}`;
-      else if (isDpdpHost) redirectDest = `/dpdp${qs}`;
-      else if (isDbHost) redirectDest = `/db${qs}`;
-      else if (isShieldHost) redirectDest = `/shield${qs}`;
-      else if (isDropHost) redirectDest = `/drop${qs}`;
-      else if (isKeysHost) redirectDest = `/keys${qs}`;
-      else if (isApiHost && acceptsHtml && !req.headers["apikey"] && !req.headers["authorization"]) {
-        redirectDest = `/gateway${qs}`;
-      }
-
-      if (redirectDest) {
-        res.writeHead(302, { Location: redirectDest, ...SECURITY_HEADERS });
+    // Single-hop HTTP 301 canonical redirects for true alias subdomains (do NOT redirect canonical roots like db/infra/file/deploy/api!)
+    if (req.method === "GET" || req.method === "HEAD") {
+      const qs = (reqUrl.includes("?") ? reqUrl.slice(reqUrl.indexOf("?")) : "").replace(/[\r\n]/g, "");
+      const safeRelPath = `/${pathname.replace(/^\/+/, "").replace(/[\r\n]/g, "")}`;
+      if (isGameDashHost) {
+        res.writeHead(301, {
+          Location: `https://${SPARROWX_DOMAIN}/game/dashboard${qs}`,
+          "Cache-Control": "public, max-age=3600",
+          ...SECURITY_HEADERS,
+        });
         res.end();
         return;
+      }
+      if (isGameWebHost) {
+        const gameSub =
+          pathname === "/" || pathname === "/game" || pathname === "/game/"
+            ? ""
+            : pathname.startsWith("/game/")
+              ? pathname.slice(5)
+              : pathname;
+        const safeGameSub = gameSub.replace(/[\r\n]/g, "");
+        res.writeHead(301, {
+          Location: `https://${SPARROWX_DOMAIN}/game${safeGameSub}${qs}`,
+          "Cache-Control": "public, max-age=3600",
+          ...SECURITY_HEADERS,
+        });
+        res.end();
+        return;
+      }
+      if (host === `www.${SPARROWX_DOMAIN}`) {
+        res.writeHead(301, {
+          Location: `https://${SPARROWX_DOMAIN}${safeRelPath}${qs}`,
+          "Cache-Control": "public, max-age=3600",
+          ...SECURITY_HEADERS,
+        });
+        res.end();
+        return;
+      }
+      // Collapse alias prefixes to their canonical host in a single 301 hop
+      if (host.endsWith(`.${SPARROWX_DOMAIN}`) && !pathname.startsWith("/api/") && !pathname.startsWith("/rest/v1")) {
+        const subPrefix = host.slice(0, -`.${SPARROWX_DOMAIN}`.length);
+        const aliasHostMap = {
+          metal: `infra.${SPARROWX_DOMAIN}`,
+          vps: `infra.${SPARROWX_DOMAIN}`,
+          cloud: `infra.${SPARROWX_DOMAIN}`,
+          studio: `db.${SPARROWX_DOMAIN}`,
+          supabase: `db.${SPARROWX_DOMAIN}`,
+          sparrowbase: `db.${SPARROWX_DOMAIN}`,
+          drop: `file.${SPARROWX_DOMAIN}`,
+          share: `file.${SPARROWX_DOMAIN}`,
+          rest: `api.${SPARROWX_DOMAIN}`,
+        };
+        if (aliasHostMap[subPrefix]) {
+          res.writeHead(301, {
+            Location: `https://${aliasHostMap[subPrefix]}${safeRelPath}${qs}`,
+            "Cache-Control": "public, max-age=3600",
+            ...SECURITY_HEADERS,
+          });
+          res.end();
+          return;
+        }
       }
     }
 
@@ -1128,39 +1194,34 @@ const server = createServer(async (req, res) => {
           cloud: "infra.sparrowx.net",
           vps: "infra.sparrowx.net",
           metal: "infra.sparrowx.net",
-          sheild: "sec.sparrowx.net",
-          shield: "sec.sparrowx.net",
-          security: "sec.sparrowx.net",
-          waf: "sec.sparrowx.net",
-          games: "game.sparrowx.net",
-          gmae: "game.sparrowx.net",
-          play: "game.sparrowx.net",
+          games: "sparrowx.net/game",
+          gmae: "sparrowx.net/game",
+          play: "sparrowx.net/game",
           files: "file.sparrowx.net",
           fiel: "file.sparrowx.net",
           drop: "file.sparrowx.net",
           drops: "file.sparrowx.net",
           vault: "file.sparrowx.net",
-          keys: "password.sparrowx.net",
-          pass: "password.sparrowx.net",
-          passwd: "password.sparrowx.net",
-          passwords: "password.sparrowx.net",
           apis: "api.sparrowx.net",
           rest: "api.sparrowx.net",
           gateway: "api.sparrowx.net",
-          dpd: "dpdp.sparrowx.net",
-          aigw: "ai.sparrowx.net",
           paas: "deploy.sparrowx.net",
           adm: "admin.sparrowx.net",
         };
         if (sub === "docs" || sub === "doc") {
           const cleanP = pathname.replace(/\/+$/, "") || "/";
           const docDest = cleanP === "/" ? "/docs" : cleanP.startsWith("/docs") ? cleanP : `/docs${cleanP}`;
-          res.writeHead(302, { Location: `${proto}://sparrowx.net${docDest}${qs}`, ...SECURITY_HEADERS });
+          res.writeHead(301, { Location: `${proto}://sparrowx.net${docDest}${qs}`, ...SECURITY_HEADERS });
           res.end();
           return;
         }
         if (canonicalSubMap[sub]) {
-          res.writeHead(302, { Location: `${proto}://${canonicalSubMap[sub]}${safeRelPath}${qs}`, ...SECURITY_HEADERS });
+          const destTarget = canonicalSubMap[sub];
+          const targetUrl =
+            destTarget === "sparrowx.net/game"
+              ? `${proto}://sparrowx.net/game${safeRelPath === "/" ? "" : safeRelPath}${qs}`
+              : `${proto}://${destTarget}${safeRelPath}${qs}`;
+          res.writeHead(301, { Location: targetUrl, ...SECURITY_HEADERS });
           res.end();
           return;
         }
@@ -1169,9 +1230,9 @@ const server = createServer(async (req, res) => {
       // 2. Wrong / typoed path auto-correction respecting active subdomain
       const validPaths = new Set([
         "/", "/db", "/infra", "/infra/dashboard", "/infra/configure", "/game", "/game/dashboard", "/game/panel-launch",
-        "/shield", "/shield-check", "/drop", "/keys", "/gateway", "/docs", "/docs/errors",
-        "/docs/db", "/docs/infra", "/docs/shield", "/docs/game", "/docs/drop", "/docs/keys", "/docs/api",
-        "/errors", "/story", "/terms", "/refund", "/security", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/ai", "/agents", "/dpdp", "/f",
+        "/drop", "/gateway", "/docs", "/docs/errors",
+        "/docs/db", "/docs/infra", "/docs/game", "/docs/drop", "/docs/api",
+        "/errors", "/story", "/terms", "/refund", "/security", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/f", "/billing", "/free-hosting",
       ]);
       const normPath = pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "").toLowerCase() || "/";
       if (!validPaths.has(normPath) && normPath.length <= 128) {
@@ -1188,17 +1249,17 @@ const server = createServer(async (req, res) => {
           }
           return dp[n];
         };
-        const activeDocs = isDbHost ? "/docs/db" : isInfraHost ? "/docs/infra" : isShieldHost ? "/docs/shield"
+        const activeDocs = isDbHost ? "/docs/db" : isInfraHost ? "/docs/infra"
           : (isGameWebHost || isGameDashHost) ? "/docs/game" : isDropHost ? "/docs/drop"
-          : isKeysHost ? "/docs/keys" : isApiHost ? "/docs/api" : "/docs";
+          : isApiHost ? "/docs/api" : "/docs";
         const activeDash = isInfraHost ? "/infra/dashboard" : (isGameWebHost || isGameDashHost) ? "/game/dashboard"
-          : isDeployHost ? "/deploy" : isAiHost ? "/ai" : isAgentsHost ? "/agents" : isDpdpHost ? "/dpdp"
-          : isDbHost ? "/db" : isShieldHost ? "/shield" : isDropHost ? "/drop"
-          : isKeysHost ? "/keys" : isApiHost ? "/gateway" : "/";
+          : isDeployHost ? "/deploy"
+          : isDbHost ? "/db" : isDropHost ? "/drop"
+          : isApiHost ? "/gateway" : "/";
         const activeHome = isGameDashHost ? "/game/dashboard" : isGameWebHost ? "/game" : isInfraHost ? "/infra"
-          : isDeployHost ? "/deploy" : isAiHost ? "/ai" : isAgentsHost ? "/agents" : isDpdpHost ? "/dpdp"
-          : isDbHost ? "/db" : isShieldHost ? "/shield" : isDropHost ? "/drop"
-          : isKeysHost ? "/keys" : isApiHost ? "/gateway" : "/";
+          : isDeployHost ? "/deploy"
+          : isDbHost ? "/db" : isDropHost ? "/drop"
+          : isApiHost ? "/gateway" : "/";
 
         const segs = normPath.split("/").filter(Boolean);
         const first = segs[0] || "";
@@ -1208,7 +1269,7 @@ const server = createServer(async (req, res) => {
 
         let fixedPath = null;
         if (isDocLike) {
-          const docAliases = { db: "db", dbs: "db", database: "db", infra: "infra", vps: "infra", cloud: "infra", shield: "shield", sec: "shield", waf: "shield", game: "game", games: "game", drop: "drop", file: "drop", vault: "drop", keys: "keys", password: "keys", api: "api", gateway: "api", error: "errors", errors: "errors" };
+          const docAliases = { db: "db", dbs: "db", database: "db", infra: "infra", vps: "infra", cloud: "infra", game: "game", games: "game", drop: "drop", file: "drop", vault: "drop", api: "api", gateway: "api", error: "errors", errors: "errors" };
           if (!segs[1]) {
             fixedPath = activeDocs;
           } else if (docAliases[segs[1]]) {
@@ -1224,7 +1285,7 @@ const server = createServer(async (req, res) => {
         } else if (activeHome !== "/" && (last.includes("err") || lev(last, "errors") <= 2)) {
           fixedPath = "/docs/errors";
         } else if (segs.length >= 2) {
-          const roots = ["infra", "game", "db", "shield", "drop", "keys", "gateway", "deploy", "ai", "agents", "dpdp"];
+          const roots = ["infra", "game", "db", "drop", "gateway", "deploy"];
           let bestRoot = null, bestD = 3;
           for (const r of roots) { const d = lev(first, r); if (d < bestD) { bestD = d; bestRoot = r; } }
           if (bestRoot === "infra" && isDashLike) fixedPath = "/infra/dashboard";
@@ -1237,12 +1298,11 @@ const server = createServer(async (req, res) => {
           const pathMap = {
             "/db": "/db", "/database": "/db", "/studio": "/db", "/postgres": "/db",
             "/infra": "/infra", "/cloud": "/infra", "/vps": "/infra", "/infra-dashboard": "/infra/dashboard", "/hpanel": "/infra/dashboard",
-            "/shield": "/shield", "/sec": "/shield", "/security": "/security", "/waf": "/shield", "/soc": "/shield",
-            "/deploy": "/deploy", "/paas": "/deploy", "/ai": "/ai", "/agents": "/agents", "/dpdp": "/dpdp", "/dpd": "/dpdp",
+            "/security": "/security",
+            "/deploy": "/deploy", "/paas": "/deploy",
             "/terms": "/terms", "/term": "/terms", "/tos": "/terms", "/refund": "/refund", "/refunds": "/refund",
             "/game": "/game", "/games": "/game", "/game-dashboard": "/game/dashboard", "/ptero": "/game/panel-launch",
             "/drop": "/drop", "/file": "/drop", "/files": "/drop", "/vault": "/drop",
-            "/keys": "/keys", "/password": "/keys", "/passwords": "/keys",
             "/gateway": "/gateway", "/api": "/gateway",
             "/errors": "/docs/errors", "/error": "/docs/errors", "/story": "/story", "/about": "/story",
           };
@@ -1473,8 +1533,6 @@ const server = createServer(async (req, res) => {
       pathname === "/story" ||
       pathname === "/db" ||
       pathname === "/drop" ||
-      pathname === "/keys" ||
-      pathname === "/shield" ||
       pathname === "/infra" ||
       pathname.startsWith("/infra/") ||
       pathname === "/deploy" ||

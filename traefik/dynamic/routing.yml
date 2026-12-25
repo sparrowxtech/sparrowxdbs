@@ -154,12 +154,6 @@ http:
         replacement: "https://sparrowx.net/game"
         permanent: true
 
-    redirect-sec-story-leak:
-      redirectRegex:
-        regex: "^https?://sec\\.sparrowx\\.net/story.*"
-        replacement: "https://sparrowx.net/story"
-        permanent: true
-
     # 8. WebSocket & SSE streaming headers (prevent proxy buffering)
     streaming-headers:
       headers:
@@ -216,16 +210,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    sec-story-leak-redirect:
-      rule: "Host(`sec.sparrowx.net`) && PathPrefix(`/story`)"
-      entryPoints: [websecure]
-      priority: 200
-      middlewares:
-        - redirect-sec-story-leak
-      service: noop@internal
-      tls:
-        certResolver: letsencrypt
-
     # === B. PUBLIC MARKETING & FREE TOOLS (Indexable) ===
     sparrowx-apex:
       rule: "Host(`sparrowx.net`)"
@@ -278,6 +262,7 @@ http:
       priority: 100
       middlewares:
         - security-headers
+        - compress
         - streaming-headers
       service: sparrowx-web-streaming
       tls:
@@ -307,16 +292,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    sparrowx-sec-landing:
-      rule: "Host(`sec.sparrowx.net`)"
-      entryPoints: [websecure]
-      priority: 100
-      middlewares:
-        - security-headers
-      service: sparrowx-web
-      tls:
-        certResolver: letsencrypt
-
     sparrowx-dpdp-landing:
       rule: "Host(`dpdp.sparrowx.net`)"
       entryPoints: [websecure]
@@ -333,6 +308,7 @@ http:
       priority: 100
       middlewares:
         - security-headers
+        - compress
       service: sparrowx-web
       tls:
         certResolver: letsencrypt
@@ -343,16 +319,7 @@ http:
       priority: 100
       middlewares:
         - security-headers
-      service: sparrowx-web
-      tls:
-        certResolver: letsencrypt
-
-    sparrowx-password-keys:
-      rule: "Host(`password.sparrowx.net`)"
-      entryPoints: [websecure]
-      priority: 100
-      middlewares:
-        - security-headers
+        - compress
       service: sparrowx-web
       tls:
         certResolver: letsencrypt
@@ -451,7 +418,7 @@ http:
         certResolver: letsencrypt
 
     sparrowx-ingest-dpdp:
-      rule: "Host(`ingest.sec.sparrowx.net`) || Host(`ingest.dpdp.sparrowx.net`)"
+      rule: "Host(`ingest.dpdp.sparrowx.net`)"
       entryPoints: [websecure]
       priority: 120
       middlewares:

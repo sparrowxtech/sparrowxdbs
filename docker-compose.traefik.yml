@@ -58,7 +58,7 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=sparrowx_net"
       # Public Marketing & Free Tools (Indexable)
-      - "traefik.http.routers.spx-public.rule=Host(`sparrowx.net`) || Host(`sec.sparrowx.net`) || Host(`dpdp.sparrowx.net`) || Host(`db.sparrowx.net`) || Host(`file.sparrowx.net`) || Host(`password.sparrowx.net`)"
+      - "traefik.http.routers.spx-public.rule=Host(`sparrowx.net`) || Host(`dpdp.sparrowx.net`) || Host(`db.sparrowx.net`) || Host(`file.sparrowx.net`)"
       - "traefik.http.routers.spx-public.entrypoints=websecure"
       - "traefik.http.routers.spx-public.priority=105"
       - "traefik.http.routers.spx-public.tls=true"

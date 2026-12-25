@@ -10,11 +10,9 @@ export type SubdomainKey =
   | "master"
   | "db"
   | "infra"
-  | "shield"
   | "game"
   | "game-dash"
   | "drop"
-  | "keys"
   | "api"
   | "deploy";
 
@@ -48,13 +46,6 @@ export const SUBDOMAIN_PROFILES: Record<SubdomainKey, SubdomainProfile> = {
     dashboardPath: "/infra/dashboard",
     docsPath: "/docs/infra",
   },
-  shield: {
-    key: "shield",
-    canonicalHost: "sec.sparrowx.net",
-    homePath: "/shield",
-    dashboardPath: "/shield",
-    docsPath: "/docs/shield",
-  },
   game: {
     key: "game",
     canonicalHost: "game.sparrowx.net",
@@ -75,13 +66,6 @@ export const SUBDOMAIN_PROFILES: Record<SubdomainKey, SubdomainProfile> = {
     homePath: "/drop",
     dashboardPath: "/drop",
     docsPath: "/docs/drop",
-  },
-  keys: {
-    key: "keys",
-    canonicalHost: "password.sparrowx.net",
-    homePath: "/keys",
-    dashboardPath: "/keys",
-    docsPath: "/docs/keys",
   },
   api: {
     key: "api",
@@ -108,18 +92,14 @@ export const VALID_STATIC_PATHS = new Set<string>([
   "/game",
   "/game/dashboard",
   "/game/panel-launch",
-  "/shield",
   "/drop",
-  "/keys",
   "/gateway",
   "/docs",
   "/docs/errors",
   "/docs/db",
   "/docs/infra",
-  "/docs/shield",
   "/docs/game",
   "/docs/drop",
-  "/docs/keys",
   "/docs/api",
   "/errors",
   "/story",
@@ -135,7 +115,7 @@ export const VALID_STATIC_PATHS = new Set<string>([
   "/f",
 ]);
 
-const VALID_DOC_SLUGS = ["db", "infra", "shield", "game", "drop", "keys", "api", "errors"] as const;
+const VALID_DOC_SLUGS = ["db", "infra", "game", "drop", "api", "errors"] as const;
 
 const DOC_SLUG_ALIASES: Record<string, string> = {
   db: "db",
@@ -157,15 +137,6 @@ const DOC_SLUG_ALIASES: Record<string, string> = {
   hpanel: "infra",
   server: "infra",
   servers: "infra",
-  shield: "shield",
-  sec: "shield",
-  security: "shield",
-  waf: "shield",
-  soc: "shield",
-  ddos: "shield",
-  xdp: "shield",
-  noc: "shield",
-  netsec: "shield",
   game: "game",
   games: "game",
   gaming: "game",
@@ -181,12 +152,6 @@ const DOC_SLUG_ALIASES: Record<string, string> = {
   vault: "drop",
   share: "drop",
   upload: "drop",
-  keys: "keys",
-  key: "keys",
-  password: "keys",
-  passwords: "keys",
-  passwd: "keys",
-  pass: "keys",
   api: "api",
   apis: "api",
   gateway: "api",
@@ -218,13 +183,6 @@ const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
   metal: "infra",
   dedicated: "infra",
   proxmox: "infra",
-  sec: "shield",
-  shield: "shield",
-  sheild: "shield",
-  security: "shield",
-  waf: "shield",
-  soc: "shield",
-  ddos: "shield",
   game: "game",
   games: "game",
   gmae: "game",
@@ -239,12 +197,6 @@ const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
   drops: "drop",
   share: "drop",
   vault: "drop",
-  password: "keys",
-  passwords: "keys",
-  passwd: "keys",
-  pass: "keys",
-  keys: "keys",
-  key: "keys",
   api: "api",
   apis: "api",
   rest: "api",
@@ -277,12 +229,7 @@ const PATH_ALIASES: Record<string, string> = {
   "/infra/hpanel": "/infra/dashboard",
   "/hpanel": "/infra/dashboard",
   "/proxmox": "/infra/dashboard",
-  "/shield": "/shield",
-  "/sec": "/shield",
   "/security": "/security",
-  "/waf": "/shield",
-  "/soc": "/shield",
-  "/ddos": "/shield",
   "/terms": "/terms",
   "/term": "/terms",
   "/tos": "/terms",
@@ -306,12 +253,6 @@ const PATH_ALIASES: Record<string, string> = {
   "/vault": "/drop",
   "/share": "/drop",
   "/upload": "/drop",
-  "/keys": "/keys",
-  "/key": "/keys",
-  "/password": "/keys",
-  "/passwords": "/keys",
-  "/pass": "/keys",
-  "/passwd": "/keys",
   "/gateway": "/gateway",
   "/api": "/gateway",
   "/api-gateway": "/gateway",
@@ -595,7 +536,7 @@ export function resolveAutoCorrectedPath(
     const second = parts[1]!;
     const closestRoot = findClosestKey(
       first,
-      ["infra", "game", "db", "shield", "drop", "keys", "gateway", "docs", "deploy"],
+      ["infra", "game", "db", "drop", "gateway", "docs", "deploy"],
       2,
     );
     if (closestRoot === "docs") {

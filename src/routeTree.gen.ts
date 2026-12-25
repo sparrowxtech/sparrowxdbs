@@ -19,15 +19,13 @@ import { Route as DropRouteImport } from './routes/drop'
 import { Route as ErrorsRouteImport } from './routes/errors'
 import { Route as FreeHostingRouteImport } from './routes/free-hosting'
 import { Route as GatewayRouteImport } from './routes/gateway'
-import { Route as KeysRouteImport } from './routes/keys'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as SecurityRouteImport } from './routes/security'
-import { Route as ShieldRouteImport } from './routes/shield'
-import { Route as ShieldCheckRouteImport } from './routes/shield-check'
 import { Route as StoryRouteImport } from './routes/story'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UsageRouteImport } from './routes/usage'
+import { Route as ApiEdgeVerifyRouteImport } from './routes/api/edge-verify'
 import { Route as DeployNewRouteImport } from './routes/deploy.new'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsServiceRouteImport } from './routes/docs/$service'
@@ -83,10 +81,7 @@ import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest'
 import { Route as ApiPayVerifyRouteImport } from './routes/api/pay/verify'
 import { Route as ApiPayWalletRouteImport } from './routes/api/pay/wallet'
-import { Route as ApiShieldCloudflareAutoconfigRouteImport } from './routes/api/shield/cloudflare-autoconfig'
-import { Route as ApiShieldDnsVerifyRouteImport } from './routes/api/shield/dns-verify'
-import { Route as ApiShieldEdgeVerifyRouteImport } from './routes/api/shield/edge-verify'
-import { Route as ApiShieldTelemetryRouteImport } from './routes/api/shield/telemetry'
+import { Route as ApiSupportLiveChatRouteImport } from './routes/api/support/live-chat'
 import { Route as ApiSupportRowieRouteImport } from './routes/api/support/rowie'
 import { Route as ApiSystemBackboneRouteImport } from './routes/api/system/backbone'
 import { Route as ApiSystemConfigStatusRouteImport } from './routes/api/system/config-status'
@@ -162,11 +157,6 @@ const GatewayRoute = GatewayRouteImport.update({
   path: '/gateway',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KeysRoute = KeysRouteImport.update({
-  id: '/keys',
-  path: '/keys',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -182,16 +172,6 @@ const SecurityRoute = SecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ShieldRoute = ShieldRouteImport.update({
-  id: '/shield',
-  path: '/shield',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ShieldCheckRoute = ShieldCheckRouteImport.update({
-  id: '/shield-check',
-  path: '/shield-check',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StoryRoute = StoryRouteImport.update({
   id: '/story',
   path: '/story',
@@ -205,6 +185,11 @@ const TermsRoute = TermsRouteImport.update({
 const UsageRoute = UsageRouteImport.update({
   id: '/usage',
   path: '/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEdgeVerifyRoute = ApiEdgeVerifyRouteImport.update({
+  id: '/api/edge-verify',
+  path: '/api/edge-verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeployNewRoute = DeployNewRouteImport.update({
@@ -484,25 +469,9 @@ const ApiPayWalletRoute = ApiPayWalletRouteImport.update({
   path: '/api/pay/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiShieldCloudflareAutoconfigRoute =
-  ApiShieldCloudflareAutoconfigRouteImport.update({
-    id: '/api/shield/cloudflare-autoconfig',
-    path: '/api/shield/cloudflare-autoconfig',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiShieldDnsVerifyRoute = ApiShieldDnsVerifyRouteImport.update({
-  id: '/api/shield/dns-verify',
-  path: '/api/shield/dns-verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiShieldEdgeVerifyRoute = ApiShieldEdgeVerifyRouteImport.update({
-  id: '/api/shield/edge-verify',
-  path: '/api/shield/edge-verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiShieldTelemetryRoute = ApiShieldTelemetryRouteImport.update({
-  id: '/api/shield/telemetry',
-  path: '/api/shield/telemetry',
+const ApiSupportLiveChatRoute = ApiSupportLiveChatRouteImport.update({
+  id: '/api/support/live-chat',
+  path: '/api/support/live-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSupportRowieRoute = ApiSupportRowieRouteImport.update({
@@ -641,15 +610,13 @@ export interface FileRoutesByFullPath {
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
-  '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
-  '/shield': typeof ShieldRoute
-  '/shield-check': typeof ShieldCheckRoute
   '/story': typeof StoryRoute
   '/terms': typeof TermsRoute
   '/usage': typeof UsageRoute
+  '/api/edge-verify': typeof ApiEdgeVerifyRoute
   '/deploy/new': typeof DeployNewRoute
   '/docs/$service': typeof DocsServiceRoute
   '/docs/errors': typeof DocsErrorsRoute
@@ -705,10 +672,7 @@ export interface FileRoutesByFullPath {
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
-  '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
-  '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
-  '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
-  '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/live-chat': typeof ApiSupportLiveChatRoute
   '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
@@ -745,15 +709,13 @@ export interface FileRoutesByTo {
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
-  '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
-  '/shield': typeof ShieldRoute
-  '/shield-check': typeof ShieldCheckRoute
   '/story': typeof StoryRoute
   '/terms': typeof TermsRoute
   '/usage': typeof UsageRoute
+  '/api/edge-verify': typeof ApiEdgeVerifyRoute
   '/deploy/new': typeof DeployNewRoute
   '/docs/$service': typeof DocsServiceRoute
   '/docs/errors': typeof DocsErrorsRoute
@@ -809,10 +771,7 @@ export interface FileRoutesByTo {
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
-  '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
-  '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
-  '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
-  '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/live-chat': typeof ApiSupportLiveChatRoute
   '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
@@ -850,15 +809,13 @@ export interface FileRoutesById {
   '/errors': typeof ErrorsRoute
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
-  '/keys': typeof KeysRoute
   '/login': typeof LoginRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
-  '/shield': typeof ShieldRoute
-  '/shield-check': typeof ShieldCheckRoute
   '/story': typeof StoryRoute
   '/terms': typeof TermsRoute
   '/usage': typeof UsageRoute
+  '/api/edge-verify': typeof ApiEdgeVerifyRoute
   '/deploy/new': typeof DeployNewRoute
   '/docs/$service': typeof DocsServiceRoute
   '/docs/errors': typeof DocsErrorsRoute
@@ -914,10 +871,7 @@ export interface FileRoutesById {
   '/api/pay/upi-ingest': typeof ApiPayUpiIngestRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
-  '/api/shield/cloudflare-autoconfig': typeof ApiShieldCloudflareAutoconfigRoute
-  '/api/shield/dns-verify': typeof ApiShieldDnsVerifyRoute
-  '/api/shield/edge-verify': typeof ApiShieldEdgeVerifyRoute
-  '/api/shield/telemetry': typeof ApiShieldTelemetryRoute
+  '/api/support/live-chat': typeof ApiSupportLiveChatRoute
   '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
@@ -956,15 +910,13 @@ export interface FileRouteTypes {
     | '/errors'
     | '/free-hosting'
     | '/gateway'
-    | '/keys'
     | '/login'
     | '/refund'
     | '/security'
-    | '/shield'
-    | '/shield-check'
     | '/story'
     | '/terms'
     | '/usage'
+    | '/api/edge-verify'
     | '/deploy/new'
     | '/docs/$service'
     | '/docs/errors'
@@ -1020,10 +972,7 @@ export interface FileRouteTypes {
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
     | '/api/pay/wallet'
-    | '/api/shield/cloudflare-autoconfig'
-    | '/api/shield/dns-verify'
-    | '/api/shield/edge-verify'
-    | '/api/shield/telemetry'
+    | '/api/support/live-chat'
     | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
@@ -1060,15 +1009,13 @@ export interface FileRouteTypes {
     | '/errors'
     | '/free-hosting'
     | '/gateway'
-    | '/keys'
     | '/login'
     | '/refund'
     | '/security'
-    | '/shield'
-    | '/shield-check'
     | '/story'
     | '/terms'
     | '/usage'
+    | '/api/edge-verify'
     | '/deploy/new'
     | '/docs/$service'
     | '/docs/errors'
@@ -1124,10 +1071,7 @@ export interface FileRouteTypes {
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
     | '/api/pay/wallet'
-    | '/api/shield/cloudflare-autoconfig'
-    | '/api/shield/dns-verify'
-    | '/api/shield/edge-verify'
-    | '/api/shield/telemetry'
+    | '/api/support/live-chat'
     | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
@@ -1164,15 +1108,13 @@ export interface FileRouteTypes {
     | '/errors'
     | '/free-hosting'
     | '/gateway'
-    | '/keys'
     | '/login'
     | '/refund'
     | '/security'
-    | '/shield'
-    | '/shield-check'
     | '/story'
     | '/terms'
     | '/usage'
+    | '/api/edge-verify'
     | '/deploy/new'
     | '/docs/$service'
     | '/docs/errors'
@@ -1228,10 +1170,7 @@ export interface FileRouteTypes {
     | '/api/pay/upi-ingest'
     | '/api/pay/verify'
     | '/api/pay/wallet'
-    | '/api/shield/cloudflare-autoconfig'
-    | '/api/shield/dns-verify'
-    | '/api/shield/edge-verify'
-    | '/api/shield/telemetry'
+    | '/api/support/live-chat'
     | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
@@ -1269,15 +1208,13 @@ export interface RootRouteChildren {
   ErrorsRoute: typeof ErrorsRoute
   FreeHostingRoute: typeof FreeHostingRoute
   GatewayRoute: typeof GatewayRoute
-  KeysRoute: typeof KeysRoute
   LoginRoute: typeof LoginRoute
   RefundRoute: typeof RefundRoute
   SecurityRoute: typeof SecurityRoute
-  ShieldRoute: typeof ShieldRoute
-  ShieldCheckRoute: typeof ShieldCheckRoute
   StoryRoute: typeof StoryRoute
   TermsRoute: typeof TermsRoute
   UsageRoute: typeof UsageRoute
+  ApiEdgeVerifyRoute: typeof ApiEdgeVerifyRoute
   DocsServiceRoute: typeof DocsServiceRoute
   DocsErrorsRoute: typeof DocsErrorsRoute
   FIdRoute: typeof FIdRoute
@@ -1332,10 +1269,7 @@ export interface RootRouteChildren {
   ApiPayUpiIngestRoute: typeof ApiPayUpiIngestRoute
   ApiPayVerifyRoute: typeof ApiPayVerifyRoute
   ApiPayWalletRoute: typeof ApiPayWalletRoute
-  ApiShieldCloudflareAutoconfigRoute: typeof ApiShieldCloudflareAutoconfigRoute
-  ApiShieldDnsVerifyRoute: typeof ApiShieldDnsVerifyRoute
-  ApiShieldEdgeVerifyRoute: typeof ApiShieldEdgeVerifyRoute
-  ApiShieldTelemetryRoute: typeof ApiShieldTelemetryRoute
+  ApiSupportLiveChatRoute: typeof ApiSupportLiveChatRoute
   ApiSupportRowieRoute: typeof ApiSupportRowieRoute
   ApiSystemBackboneRoute: typeof ApiSystemBackboneRoute
   ApiSystemConfigStatusRoute: typeof ApiSystemConfigStatusRoute
@@ -1432,13 +1366,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GatewayRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/keys': {
-      id: '/keys'
-      path: '/keys'
-      fullPath: '/keys'
-      preLoaderRoute: typeof KeysRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -1460,20 +1387,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/shield': {
-      id: '/shield'
-      path: '/shield'
-      fullPath: '/shield'
-      preLoaderRoute: typeof ShieldRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/shield-check': {
-      id: '/shield-check'
-      path: '/shield-check'
-      fullPath: '/shield-check'
-      preLoaderRoute: typeof ShieldCheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/story': {
       id: '/story'
       path: '/story'
@@ -1493,6 +1406,13 @@ declare module '@tanstack/react-router' {
       path: '/usage'
       fullPath: '/usage'
       preLoaderRoute: typeof UsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/edge-verify': {
+      id: '/api/edge-verify'
+      path: '/api/edge-verify'
+      fullPath: '/api/edge-verify'
+      preLoaderRoute: typeof ApiEdgeVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deploy/new': {
@@ -1880,32 +1800,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPayWalletRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/shield/cloudflare-autoconfig': {
-      id: '/api/shield/cloudflare-autoconfig'
-      path: '/api/shield/cloudflare-autoconfig'
-      fullPath: '/api/shield/cloudflare-autoconfig'
-      preLoaderRoute: typeof ApiShieldCloudflareAutoconfigRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/shield/dns-verify': {
-      id: '/api/shield/dns-verify'
-      path: '/api/shield/dns-verify'
-      fullPath: '/api/shield/dns-verify'
-      preLoaderRoute: typeof ApiShieldDnsVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/shield/edge-verify': {
-      id: '/api/shield/edge-verify'
-      path: '/api/shield/edge-verify'
-      fullPath: '/api/shield/edge-verify'
-      preLoaderRoute: typeof ApiShieldEdgeVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/shield/telemetry': {
-      id: '/api/shield/telemetry'
-      path: '/api/shield/telemetry'
-      fullPath: '/api/shield/telemetry'
-      preLoaderRoute: typeof ApiShieldTelemetryRouteImport
+    '/api/support/live-chat': {
+      id: '/api/support/live-chat'
+      path: '/api/support/live-chat'
+      fullPath: '/api/support/live-chat'
+      preLoaderRoute: typeof ApiSupportLiveChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/support/rowie': {
@@ -2123,15 +2022,13 @@ const rootRouteChildren: RootRouteChildren = {
   ErrorsRoute: ErrorsRoute,
   FreeHostingRoute: FreeHostingRoute,
   GatewayRoute: GatewayRoute,
-  KeysRoute: KeysRoute,
   LoginRoute: LoginRoute,
   RefundRoute: RefundRoute,
   SecurityRoute: SecurityRoute,
-  ShieldRoute: ShieldRoute,
-  ShieldCheckRoute: ShieldCheckRoute,
   StoryRoute: StoryRoute,
   TermsRoute: TermsRoute,
   UsageRoute: UsageRoute,
+  ApiEdgeVerifyRoute: ApiEdgeVerifyRoute,
   DocsServiceRoute: DocsServiceRoute,
   DocsErrorsRoute: DocsErrorsRoute,
   FIdRoute: FIdRoute,
@@ -2186,10 +2083,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPayUpiIngestRoute: ApiPayUpiIngestRoute,
   ApiPayVerifyRoute: ApiPayVerifyRoute,
   ApiPayWalletRoute: ApiPayWalletRoute,
-  ApiShieldCloudflareAutoconfigRoute: ApiShieldCloudflareAutoconfigRoute,
-  ApiShieldDnsVerifyRoute: ApiShieldDnsVerifyRoute,
-  ApiShieldEdgeVerifyRoute: ApiShieldEdgeVerifyRoute,
-  ApiShieldTelemetryRoute: ApiShieldTelemetryRoute,
+  ApiSupportLiveChatRoute: ApiSupportLiveChatRoute,
   ApiSupportRowieRoute: ApiSupportRowieRoute,
   ApiSystemBackboneRoute: ApiSystemBackboneRoute,
   ApiSystemConfigStatusRoute: ApiSystemConfigStatusRoute,

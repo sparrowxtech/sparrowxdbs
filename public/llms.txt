@@ -1,38 +1,27 @@
 # SparrowX Technologies
 
-> Independent sovereign cloud infrastructure: Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS hosting, managed PostgreSQL 16 + native Realtime databases, Git-to-Edge Deploy PaaS, autonomous Edge WAF & NetSec DDoS defense, APAC game server hosting (321+ eggs with automated diagnostics), AI agent hosting, and zero-knowledge developer utilities.
+> Independent cloud infrastructure: Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.
 
 ## Core Platforms
 
 - [SparrowX Platform Hub](https://sparrowx.net/): Unified overview, live system status, documentation, FAQ, and Client Area.
-- [SparrowX Cloud Infra](https://infra.sparrowx.net/): Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and RDP instances across Singapore and Sydney APAC nodes with automated diagnostics and auto-fix.
+- [SparrowX Cloud Infra](https://infra.sparrowx.net/): Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with per-region automatic IPv4 allocation and auto-heal diagnostics.
 - [SparrowX Cloud DB](https://db.sparrowx.net/): Managed PostgreSQL 16 + pgvector Studio with native LISTEN/NOTIFY Realtime SSE, live host/WAL telemetry, and PgBouncer connection pooling.
-- [SparrowX Deploy PaaS](https://deploy.sparrowx.net/): Zero-config Git-to-Edge deployments for Node.js, React, TanStack, and Docker workloads.
-- [SparrowX Shield](https://sec.sparrowx.net/): Autonomous Edge WAF, L7 DDoS mitigation, human verification, origin IP cloaking, and SOC telemetry.
-- [SparrowX NetSec Guard](https://netsec.sparrowx.net/): Linux firewall agent, WireGuard Guard tunnels, nftables/XDP automation, and live threat radar.
-- [SparrowX Game Hosting](https://sparrowx.net/game): Low-latency APAC NVMe game servers supporting 321+ eggs (Minecraft, FiveM, SA-MP/open.mp, Palworld, Rust, Discord bots) with Master Auto-Fix diagnostics.
-- [SparrowX AI Hosting](https://ai.sparrowx.net/): Dedicated bare-metal containers for LangFlow, MCP servers, and AI agents with AES-256-GCM secret vaults.
-- [SparrowX Autonomous Agents](https://agents.sparrowx.net/): Sandboxed multi-agent workflow orchestration with live traces.
-- [SparrowX API Gateway](https://api.sparrowx.net/): Instant PostgREST data APIs and edge routing.
-- [SparrowX DPDP Compliance](https://dpdp.sparrowx.net/): India DPDP Act consent ledgers and privacy compliance workflows.
+- [SparrowX Deploy PaaS](https://deploy.sparrowx.net/): Zero-config Git-to-Edge deployments for Node.js, React, TanStack, Python, and Docker workloads.
+- [SparrowX NetSec Guard](https://netsec.sparrowx.net/): Linux firewall agent, eBPF/XDP scrubbing, WireGuard origin-cloaking tunnels, and live threat radar across 4 Asia-Pacific PoPs.
+- [SparrowX Game Hosting](https://sparrowx.net/game): Low-latency India & Asia NVMe game servers supporting 321+ eggs (Minecraft, FiveM, SA-MP/open.mp, Palworld, Rust, Discord bots) with Master Auto-Fix diagnostics, 1-click Pterodactyl SSO, and unified Paymenter billing.
+- [SparrowX Free Game Hosting](https://sparrowx.net/free-hosting): Batch #1 free game server hosting in India (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC).
+- [SparrowX API Gateway](https://api.sparrowx.net/): Instant PostgREST data APIs over sovereign PostgreSQL schemas with scoped API keys.
 
-## Free Zero-Knowledge Developer Utilities
+## Free Encrypted Developer Utilities
 
-- [SparrowX Drop](https://file.sparrowx.net/): Zero-disk AES-256-GCM encrypted ephemeral file transfer and cloud vault.
-- [SparrowX Keys](https://password.sparrowx.net/): 100% client-side offline cryptographic password and key generator.
+- [SparrowX Drop](https://file.sparrowx.net/): Zero-disk AES-256-GCM encrypted ephemeral file transfer (up to 2.5 GB, no login) and 10 GB free encrypted cloud vault.
 
-## Documentation, Security & Legal
+## Support, Documentation & Trust
 
-- [Documentation Hub](https://sparrowx.net/docs): Dedicated setup guides, architecture references, and CLI tools.
-- [Cloud DB Docs](https://sparrowx.net/docs/db): PostgreSQL 16, PgBouncer, Realtime SSE, and pgvector guide.
-- [Cloud Infra Docs](https://sparrowx.net/docs/infra): Singapore & Sydney VPS/VDS SSH, Cloud-Init, and WireGuard guide.
-- [Shield WAF Docs](https://sparrowx.net/docs/shield): Edge WAF onboarding, middleware, and security headers guide.
-- [Game Hosting Docs](https://sparrowx.net/docs/game): FiveM, Minecraft, SA-MP, and Discord bot deployment guide.
-- [API Gateway Docs](https://sparrowx.net/docs/api): PostgREST endpoints, scoped spx_db keys, and SDK examples.
-- [Drop Vault Docs](https://sparrowx.net/docs/drop): AES-256-GCM zero-knowledge file transfer guide.
-- [Keys Docs](https://sparrowx.net/docs/keys): Offline WebCrypto CSPRNG password & secret generation guide.
-- [Error Reference](https://sparrowx.net/docs/errors): Standardized error codes and troubleshooting.
-- [Server Configurator](https://infra.sparrowx.net/infra/configure): Interactive Intel Xeon Gold & AMD Ryzen 9 9950X APAC server configurator.
+- [Support & Documentation](https://sparrowx.net/docs): Direct engineering support channels and policy links.
+- [Server Configurator](https://infra.sparrowx.net/infra/configure): Interactive Intel Xeon Gold & AMD Ryzen 9 9950X APAC server configurator (Mumbai, Singapore, Sydney).
+- [NetSec Documentation](https://netsec.sparrowx.net/docs): Linux DDoS defense, eBPF/XDP, and WireGuard onboarding guide.
 - [About SparrowX](https://sparrowx.net/story): Independent engineering story and mission.
 - [Privacy & Data Security](https://sparrowx.net/security): Infrastructure security practices and disclosures.
 - [Terms of Service](https://sparrowx.net/terms): Terms governing SparrowX services.

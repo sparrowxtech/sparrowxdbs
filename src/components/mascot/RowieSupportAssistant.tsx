@@ -1,5 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, CheckCircle2, Loader2, MessageSquare, Send, Ticket, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Headphones,
+  Loader2,
+  MessageSquare,
+  Phone,
+  Send,
+  Ticket,
+  X,
+} from "lucide-react";
 import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import {
   detectRowieServiceContext,
@@ -8,6 +18,7 @@ import {
   type RowieReplyAction,
   type RowieServiceId,
 } from "@/lib/rowie-knowledge";
+import { HUMAN_SUPPORT_COMMON_ISSUES } from "@/lib/human-support-issues";
 import { CONTACT_TOPICS } from "@/lib/contact-inquiry";
 import {
   buildWhatsAppSupportUrl,
@@ -26,6 +37,12 @@ interface ChatTurn {
   actions?: RowieReplyAction[] | undefined;
 }
 
+interface HumanChatTurn {
+  id: string;
+  role: "user" | "system";
+  text: string;
+}
+
 export const OPEN_ROWIE_ASSISTANT_EVENT = "spx:open-rowie-assistant";
 
 export function openRowieSupportAssistant(initialPrompt?: string) {
@@ -40,7 +57,7 @@ export function openRowieSupportAssistant(initialPrompt?: string) {
 export function RowieSupportAssistant() {
   const uid = useId();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"chat" | "ticket">("chat");
+  const [tab, setTab] = useState<"chat" | "human" | "ticket">("chat");
   const [serviceCtx, setServiceCtx] = useState<{ id: RowieServiceId; label: string }>({
     id: "master",
     label: "SparrowX Cloud",
@@ -57,6 +74,22 @@ export function RowieSupportAssistant() {
     },
   ]);
 
+  // Web-only Human Support Live Chat state
+  const [humanIssue, setHumanIssue] = useState<string>(HUMAN_SUPPORT_COMMON_ISSUES[0]);
+  const [humanName, setHumanName] = useState("");
+  const [humanMobile, setHumanMobile] = useState("");
+  const [humanContact, setHumanContact] = useState("");
+  const [humanInitialMessage, setHumanInitialMessage] = useState("");
+  const [humanFollowup, setHumanFollowup] = useState("");
+  const [humanSessionId, setHumanSessionId] = useState("");
+  const [humanMessages, setHumanMessages] = useState<HumanChatTurn[]>([]);
+  const [humanBusy, setHumanBusy] = useState(false);
+  const [humanError, setHumanError] = useState("");
+  const [humanOtp, setHumanOtp] = useState("");
+  const [humanChallengeToken, setHumanChallengeToken] = useState("");
+  const [humanOtpSentTo, setHumanOtpSentTo] = useState("");
+  const [humanOtpSending, setHumanOtpSending] = useState(false);
+
   // Direct ticket state
   const [ticketName, setTicketName] = useState("");
   const [ticketEmail, setTicketEmail] = useState("");
@@ -67,6 +100,7 @@ export function RowieSupportAssistant() {
   const [createdTicketId, setCreatedTicketId] = useState("");
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const humanEndRef = useRef<HTMLDivElement | null>(null);
 
   // Detect current service route & listen for external open triggers
   useEffect(() => {
@@ -100,8 +134,10 @@ export function RowieSupportAssistant() {
   useEffect(() => {
     if (open && tab === "chat") {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    } else if (open && tab === "human") {
+      humanEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
-  }, [messages, open, tab]);
+  }, [messages, humanMessages, open, tab]);
 
   const handleAskRowie = async (questionText: string) => {
     const clean = questionText.trim();
@@ -167,6 +203,186 @@ export function RowieSupportAssistant() {
         actions: fallback.actions,
       },
     ]);
+  };
+
+  const handleSendHumanOtp = async () => {
+    if (humanOtpSending) return;
+    setHumanError("");
+    const name = humanName.trim();
+    const mobile = humanMobile.trim();
+    const contact = humanContact.trim();
+    if (!name || !mobile || !contact) {
+      setHumanError("Enter your name, mobile number, and email address first.");
+      setActivePose("error");
+      return;
+    }
+
+    setHumanOtpSending(true);
+    setActivePose("coding");
+    try {
+      const res = await fetch("/api/support/live-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "send-otp",
+          name,
+          mobile,
+          contact,
+          website: "",
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        challengeToken?: string;
+        maskedEmail?: string;
+        error?: string;
+      } | null;
+
+      if (res.ok && data?.ok && data.challengeToken) {
+        setHumanChallengeToken(data.challengeToken);
+        setHumanOtpSentTo(data.maskedEmail || contact);
+        setHumanOtp("");
+        setActivePose("greeting");
+        return;
+      }
+      setHumanError(data?.error || "Unable to send verification code right now.");
+      setActivePose("error");
+    } catch {
+      setHumanError("Network error sending verification code. Please try again.");
+      setActivePose("error");
+    } finally {
+      setHumanOtpSending(false);
+    }
+  };
+
+  const handleStartHumanChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (humanBusy) return;
+    setHumanError("");
+    const name = humanName.trim();
+    const mobile = humanMobile.trim();
+    const contact = humanContact.trim();
+    const msg = humanInitialMessage.trim();
+    if (!name || !mobile || !contact || !msg) {
+      setHumanError("Please enter your name, mobile number, email address, and issue details.");
+      setActivePose("error");
+      return;
+    }
+    if (!humanChallengeToken) {
+      await handleSendHumanOtp();
+      return;
+    }
+    if (!/^\d{6}$/.test(humanOtp.trim())) {
+      setHumanError("Enter the 6-digit verification code sent to your email.");
+      setActivePose("error");
+      return;
+    }
+
+    setHumanBusy(true);
+    setActivePose("coding");
+    try {
+      const pagePath = typeof window !== "undefined" ? window.location.pathname : "/";
+      const res = await fetch("/api/support/live-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "start",
+          name,
+          mobile,
+          contact,
+          issue: humanIssue,
+          message: msg,
+          otp: humanOtp.trim(),
+          challengeToken: humanChallengeToken,
+          service: serviceCtx.label,
+          pagePath,
+          website: "",
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        sessionId?: string;
+        error?: string;
+      } | null;
+
+      if (res.ok && data?.ok && data.sessionId) {
+        setHumanSessionId(data.sessionId);
+        setHumanMessages([
+          { id: `hu-${Date.now()}`, role: "user", text: msg },
+          {
+            id: `hs-${Date.now()}`,
+            role: "system",
+            text: `Live session ${data.sessionId} started! Your verified email (${contact}), mobile (${mobile}), and issue "${humanIssue}" have been sent to our human support team. You can send follow-up messages right here.`,
+          },
+        ]);
+        setHumanInitialMessage("");
+        setActivePose("victory");
+        return;
+      }
+      setHumanError(data?.error || "Unable to start live human support chat right now.");
+      setActivePose("error");
+    } catch {
+      setHumanError("Network error connecting to human support. Please try again.");
+      setActivePose("error");
+    } finally {
+      setHumanBusy(false);
+    }
+  };
+
+  const handleSendHumanFollowup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const msg = humanFollowup.trim();
+    if (!msg || humanBusy || !humanSessionId) return;
+    setHumanError("");
+    setHumanBusy(true);
+    try {
+      const pagePath = typeof window !== "undefined" ? window.location.pathname : "/";
+      const res = await fetch("/api/support/live-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "followup",
+          sessionId: humanSessionId,
+          name: humanName.trim(),
+          mobile: humanMobile.trim(),
+          contact: humanContact.trim(),
+          issue: humanIssue,
+          message: msg,
+          service: serviceCtx.label,
+          pagePath,
+          website: "",
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (res.ok && data?.ok) {
+        setHumanMessages((prev) => [
+          ...prev,
+          { id: `hu-${Date.now()}`, role: "user", text: msg },
+        ]);
+        setHumanFollowup("");
+        return;
+      }
+      setHumanError(data?.error || "Unable to send follow-up message.");
+    } catch {
+      setHumanError("Network error sending message. Please try again.");
+    } finally {
+      setHumanBusy(false);
+    }
+  };
+
+  const handleResetHumanChat = () => {
+    setHumanSessionId("");
+    setHumanMessages([]);
+    setHumanFollowup("");
+    setHumanOtp("");
+    setHumanChallengeToken("");
+    setHumanOtpSentTo("");
+    setHumanError("");
+    setActivePose("greeting");
   };
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
@@ -293,22 +509,38 @@ export function RowieSupportAssistant() {
             </button>
           </div>
 
-          {/* Mode Switcher: Ask Rowie vs Create Ticket */}
-          <div className="px-4 pt-2.5 pb-2 border-b border-white/[0.06] grid grid-cols-2 gap-1.5 bg-[#06080E]/70">
+          {/* Mode Switcher: Ask Rowie vs Human Support vs Ticket */}
+          <div className="px-4 pt-2.5 pb-2 border-b border-white/[0.06] grid grid-cols-3 gap-1.5 bg-[#06080E]/70">
             <button
               type="button"
               onClick={() => {
                 setTab("chat");
                 setActivePose("greeting");
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                 tab === "chat"
                   ? "bg-white/12 text-white border border-white/15"
                   : "text-zinc-400 hover:text-white border border-transparent"
               }`}
             >
-              <MessageSquare className="size-3.5 text-amber-300" />
-              <span>Ask Rowie</span>
+              <MessageSquare className="size-3.5 text-amber-300 shrink-0" />
+              <span className="truncate">Ask Rowie</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("human");
+                setHumanError("");
+                setActivePose(humanSessionId ? "victory" : "greeting");
+              }}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                tab === "human"
+                  ? "bg-white/12 text-white border border-white/15"
+                  : "text-zinc-400 hover:text-white border border-transparent"
+              }`}
+            >
+              <Headphones className="size-3.5 text-emerald-300 shrink-0" />
+              <span className="truncate">Human Support</span>
             </button>
             <button
               type="button"
@@ -317,14 +549,14 @@ export function RowieSupportAssistant() {
                 setCreatedTicketId("");
                 setActivePose("hero");
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                 tab === "ticket"
                   ? "bg-white/12 text-white border border-white/15"
                   : "text-zinc-400 hover:text-white border border-transparent"
               }`}
             >
-              <Ticket className="size-3.5 text-sky-300" />
-              <span>Support Ticket</span>
+              <Ticket className="size-3.5 text-sky-300 shrink-0" />
+              <span className="truncate">Ticket</span>
             </button>
           </div>
 
@@ -394,6 +626,18 @@ export function RowieSupportAssistant() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("human");
+                      setHumanError("");
+                      setActivePose(humanSessionId ? "victory" : "greeting");
+                    }}
+                    className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer"
+                  >
+                    <Headphones className="size-3.5 text-emerald-300" />
+                    <span>Talk to Human Support (Live Web Chat)</span>
+                  </button>
                 </div>
                 <div ref={threadEndRef} />
               </div>
@@ -427,6 +671,277 @@ export function RowieSupportAssistant() {
                 </button>
               </form>
             </>
+          ) : tab === "human" ? (
+            /* Web-Only Live Human Support Chat Tab */
+            humanSessionId ? (
+              <>
+                <div className="px-4 py-2 border-b border-white/[0.06] bg-emerald-500/[0.07] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-emerald-200 truncate">
+                        Live Session: <span className="font-mono text-white">{humanSessionId}</span>
+                      </p>
+                      <p className="text-[10px] text-zinc-400 truncate inline-flex items-center gap-1">
+                        <Phone className="size-2.5 text-emerald-400" />
+                        <span>{humanMobile}</span>
+                        <span>·</span>
+                        <span>{humanIssue}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleResetHumanChat}
+                      className="rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-2 py-1 text-[10px] font-medium text-zinc-200 cursor-pointer shrink-0"
+                    >
+                      New Chat
+                    </button>
+                  </div>
+                  <a
+                    href={buildWhatsAppSupportUrl(
+                      `Confirming my live support session ${humanSessionId} (Mobile: ${humanMobile})`,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-300 hover:text-emerald-200 transition-colors"
+                  >
+                    <WhatsAppLogo className="size-3 text-[#25D366]" />
+                    <span>Confirm Phone on WhatsApp (Optional · Free)</span>
+                    <ArrowUpRight className="size-2.5" />
+                  </a>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 min-h-[210px]">
+                  {humanMessages.map((turn) => (
+                    <div
+                      key={turn.id}
+                      className={`flex flex-col ${
+                        turn.role === "user" ? "items-end" : "items-start"
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                          turn.role === "user"
+                            ? "bg-[#5B87FF] text-white font-medium rounded-br-sm"
+                            : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-100 rounded-bl-sm"
+                        }`}
+                      >
+                        {turn.text}
+                      </div>
+                    </div>
+                  ))}
+                  {humanError && (
+                    <p className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-200">
+                      {humanError}
+                    </p>
+                  )}
+                  <div ref={humanEndRef} />
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleSendHumanFollowup(e)}
+                  className="px-3.5 py-2.5 border-t border-white/[0.08] bg-[#06080D] flex items-center gap-2"
+                >
+                  <label htmlFor={`${uid}-human-followup`} className="sr-only">
+                    Follow-up message to human support
+                  </label>
+                  <input
+                    id={`${uid}-human-followup`}
+                    type="text"
+                    value={humanFollowup}
+                    onChange={(e) => setHumanFollowup(e.target.value)}
+                    placeholder="Send a follow-up to human support…"
+                    className="flex-1 h-9 rounded-xl border border-white/12 bg-[#0B0F18] px-3 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400/60 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={humanBusy || !humanFollowup.trim()}
+                    aria-label="Send message to human support"
+                    className="size-9 rounded-xl bg-emerald-400 text-[#05080D] grid place-items-center disabled:opacity-45 cursor-pointer shrink-0"
+                  >
+                    {humanBusy ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Send className="size-3.5" />
+                    )}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                    1. Choose Common Issue
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {HUMAN_SUPPORT_COMMON_ISSUES.map((issue) => (
+                      <button
+                        key={issue}
+                        type="button"
+                        onClick={() => setHumanIssue(issue)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium text-left transition-colors cursor-pointer ${
+                          humanIssue === issue
+                            ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                            : "border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                        }`}
+                      >
+                        {issue}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <form onSubmit={(e) => void handleStartHumanChat(e)} className="space-y-2 text-xs">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 pt-1">
+                    2. Enter Contact Details for Human Support
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label htmlFor={`${uid}-hname`} className="text-[11px] text-zinc-300 block">
+                        Full Name *
+                      </label>
+                      <input
+                        id={`${uid}-hname`}
+                        type="text"
+                        required
+                        value={humanName}
+                        onChange={(e) => setHumanName(e.target.value)}
+                        placeholder="Alex"
+                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor={`${uid}-hmobile`} className="text-[11px] text-zinc-300 block">
+                        Mobile Number *
+                      </label>
+                      <input
+                        id={`${uid}-hmobile`}
+                        type="tel"
+                        required
+                        value={humanMobile}
+                        onChange={(e) => {
+                          setHumanMobile(e.target.value);
+                          if (humanChallengeToken) {
+                            setHumanChallengeToken("");
+                            setHumanOtp("");
+                            setHumanOtpSentTo("");
+                          }
+                        }}
+                        placeholder="+91 98765 43210"
+                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor={`${uid}-hcontact`} className="text-[11px] text-zinc-300 block">
+                      Email Address (for free verification code) *
+                    </label>
+                    <input
+                      id={`${uid}-hcontact`}
+                      type="email"
+                      required
+                      value={humanContact}
+                      onChange={(e) => {
+                        setHumanContact(e.target.value);
+                        if (humanChallengeToken) {
+                          setHumanChallengeToken("");
+                          setHumanOtp("");
+                          setHumanOtpSentTo("");
+                        }
+                      }}
+                      placeholder="you@domain.com"
+                      className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor={`${uid}-hmsg`} className="text-[11px] text-zinc-300 block">
+                      Describe Your Issue *
+                    </label>
+                    <textarea
+                      id={`${uid}-hmsg`}
+                      rows={2}
+                      required
+                      value={humanInitialMessage}
+                      onChange={(e) => setHumanInitialMessage(e.target.value)}
+                      placeholder="Tell our human engineer what happened…"
+                      className="w-full rounded-lg border border-white/12 bg-[#0B0F18] p-2 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none resize-none"
+                    />
+                  </div>
+
+                  {humanChallengeToken && (
+                    <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`${uid}-hotp`}
+                          className="text-[10px] font-semibold text-emerald-200"
+                        >
+                          Code sent to {humanOtpSentTo}
+                        </label>
+                        <button
+                          type="button"
+                          disabled={humanOtpSending}
+                          onClick={() => void handleSendHumanOtp()}
+                          className="text-[10px] font-medium text-sky-300 hover:text-sky-200 cursor-pointer disabled:opacity-50"
+                        >
+                          Resend Code
+                        </button>
+                      </div>
+                      <input
+                        id={`${uid}-hotp`}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={humanOtp}
+                        onChange={(e) => setHumanOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="Enter 6-digit code"
+                        className="w-full h-8.5 rounded-lg border border-emerald-400/40 bg-[#070B12] px-2.5 font-mono text-sm tracking-[0.25em] text-center text-white placeholder:text-zinc-500 placeholder:tracking-normal placeholder:text-xs focus:border-emerald-300 focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {humanError && (
+                    <p className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-200">
+                      {humanError}
+                    </p>
+                  )}
+
+                  {!humanChallengeToken ? (
+                    <button
+                      type="button"
+                      disabled={humanOtpSending}
+                      onClick={() => void handleSendHumanOtp()}
+                      className="w-full h-9 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#05080D] font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {humanOtpSending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Headphones className="size-3.5" />
+                      )}
+                      <span>
+                        {humanOtpSending ? "Sending Verification Code…" : "Send Free Verification Code"}
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={humanBusy}
+                      className="w-full h-9 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#05080D] font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {humanBusy ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="size-3.5" />
+                      )}
+                      <span>
+                        {humanBusy ? "Verifying & Connecting…" : "Verify & Start Live Human Support"}
+                      </span>
+                    </button>
+                  )}
+                </form>
+              </div>
+            )
           ) : (
             /* Direct Engineering Ticket Tab */
             <div className="flex-1 overflow-y-auto px-4 py-3.5">

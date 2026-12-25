@@ -134,8 +134,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </div>
 
         <div className="pt-4 flex items-center justify-center gap-4 text-xs font-mono text-muted-foreground border-t border-border">
-          <a href="https://sec.sparrowx.net" className="hover:text-primary transition-colors">
-            sec.sparrowx.net (Security)
+          <a href="https://netsec.sparrowx.net" className="hover:text-primary transition-colors">
+            netsec.sparrowx.net (NetSec)
           </a>
           <span>·</span>
           <a href="https://db.sparrowx.net" className="hover:text-primary transition-colors">
@@ -169,8 +169,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", sizes: "any" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
+      { rel: "icon", href: "/favicon.ico?v=3", sizes: "any" },
+      { rel: "icon", type: "image/png", href: "/favicon-32x32.png?v=3", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3", sizes: "180x180" },
       { rel: "manifest", href: "/site.webmanifest" },
       { rel: "dns-prefetch", href: "https://fonts.googleapis.com" },
       { rel: "dns-prefetch", href: "https://fonts.gstatic.com" },

@@ -93,30 +93,6 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     clearInfraServerStoreForTests();
   });
 
-  it("A01/A10: requires auth on /api/shield/cloudflare-autoconfig and blocks private hosts on /api/shield/dns-verify", async () => {
-    const { Route: cfRoute } = await import("@/routes/api/shield/cloudflare-autoconfig");
-    const cfRes = await (cfRoute.options.server as any).handlers.POST({
-      request: new Request("https://sec.sparrowx.net/api/shield/cloudflare-autoconfig", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.40" },
-        body: JSON.stringify({ apiToken: "x".repeat(40), domain: "example.com" }),
-      }),
-    });
-    expect(cfRes.status).toBe(401);
-
-    const { Route: dnsRoute } = await import("@/routes/api/shield/dns-verify");
-    for (const badHost of ["localhost", "127.0.0.1", "postgres.internal", "printer.local"]) {
-      const res = await (dnsRoute.options.server as any).handlers.POST({
-        request: new Request("https://sec.sparrowx.net/api/shield/dns-verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.41" },
-          body: JSON.stringify({ domain: badHost }),
-        }),
-      });
-      expect(res.status).toBe(400);
-    }
-  });
-
   it("A01/A04: blocks raw non-browser /api/telemetry/discord spam when Origin & Referer are absent", async () => {
     const { Route: discordRoute } = await import("@/routes/api/telemetry/discord");
     const postH = (discordRoute.options.server as any)?.handlers?.POST;
@@ -238,7 +214,6 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
       expect(content).not.toContain("PGRST_DB_SCHEMA:");
     }
 
-    expect(nodeSrv).toContain('"/shield-check"');
 
     const initSql = read("init-scripts/01-init-schema.sql");
     expect(initSql).toContain("CREATE TABLE IF NOT EXISTS public.clients");

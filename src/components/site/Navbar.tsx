@@ -101,8 +101,8 @@ export function Navbar({
           <a href="#performance" className="hover:text-white transition-colors">
             Benchmarks
           </a>
-          <a href={buildProductHref("shield")} className="hover:text-white transition-colors">
-            DDoS Shield
+          <a href={buildProductHref("netsec")} className="hover:text-white transition-colors">
+            DDoS Protection
           </a>
           <a href={buildMasterHref("/")} className="hover:text-white transition-colors">
             SparrowX Cloud

@@ -30,8 +30,6 @@ describe("App routing", () => {
       "/billing",
       "/db",
       "/drop",
-      "/keys",
-      "/shield",
       "/gateway",
       "/infra",
       "/infra/configure",
@@ -44,10 +42,8 @@ describe("App routing", () => {
       "/docs",
       "/docs/db",
       "/docs/infra",
-      "/docs/shield",
       "/docs/game",
       "/docs/drop",
-      "/docs/keys",
       "/docs/api",
       "/docs/errors",
       "/errors",
@@ -79,15 +75,15 @@ describe("App routing", () => {
     expect(matchProductSubdomain("studio.sparrowx.net")?.route).toBe("/db");
     expect(matchProductSubdomain("supabase.sparrowx.net")?.route).toBe("/db");
     expect(matchProductSubdomain("sparrowbase.sparrowx.net")?.route).toBe("/db");
-    expect(matchProductSubdomain("sec.sparrowx.net")?.route).toBe("/shield");
-    expect(matchProductSubdomain("shield.sparrowx.net")?.route).toBe("/shield");
+    expect(matchProductSubdomain("sec.sparrowx.net")).toBeNull();
+    expect(matchProductSubdomain("shield.sparrowx.net")).toBeNull();
     expect(matchProductSubdomain("file.sparrowx.net")?.route).toBe("/drop");
     expect(matchProductSubdomain("drop.sparrowx.net")?.route).toBe("/drop");
     expect(matchProductSubdomain("share.sparrowx.net")?.route).toBe("/drop");
-    expect(matchProductSubdomain("password.sparrowx.net")?.route).toBe("/keys");
-    expect(matchProductSubdomain("passwd.sparrowx.net")?.route).toBe("/keys");
-    expect(matchProductSubdomain("pass.sparrowx.net")?.route).toBe("/keys");
-    expect(matchProductSubdomain("keys.sparrowx.net")?.route).toBe("/keys");
+    expect(matchProductSubdomain("password.sparrowx.net")).toBeNull();
+    expect(matchProductSubdomain("passwd.sparrowx.net")).toBeNull();
+    expect(matchProductSubdomain("pass.sparrowx.net")).toBeNull();
+    expect(matchProductSubdomain("keys.sparrowx.net")).toBeNull();
     expect(matchProductSubdomain("api.sparrowx.net")?.route).toBe("/gateway");
     expect(matchProductSubdomain("rest.sparrowx.net")?.route).toBe("/gateway");
     expect(matchProductSubdomain("game.sparrowx.net")?.route).toBe("/game");
@@ -188,7 +184,7 @@ describe("App routing", () => {
 
   it("resolves master-domain links out of product subdomains cleanly", () => {
     expect(
-      buildMasterHref("/#vps", { hostname: "sec.sparrowx.net", protocol: "https:", port: "" }),
+      buildMasterHref("/#vps", { hostname: "db.sparrowx.net", protocol: "https:", port: "" }),
     ).toBe("https://sparrowx.net/#vps");
     expect(
       buildMasterHref("/", { hostname: "game.dash.sparrowx.net", protocol: "https:", port: "" }),
@@ -212,7 +208,7 @@ describe("App routing", () => {
       }),
     ).toBe("https://infra.sparrowx.net/infra/dashboard");
     expect(
-      buildProductHref("game", "", { hostname: "sec.sparrowx.net", protocol: "https:", port: "" }),
+      buildProductHref("game", "", { hostname: "db.sparrowx.net", protocol: "https:", port: "" }),
     ).toBe("https://sparrowx.net/game");
     expect(
       buildProductHref("db", "", { hostname: "localhost", protocol: "http:", port: "3000" }),
@@ -237,7 +233,7 @@ describe("App routing", () => {
       expect(gameLink).toBeNull();
       expect(infraLink).toBeNull();
     } else {
-      expect(gameLink?.getAttribute("href")).toBe("https://game.sparrowx.net");
+      expect(gameLink?.getAttribute("href")).toBe("https://sparrowx.net/game");
       expect(infraLink?.getAttribute("href")).toBe("https://infra.sparrowx.net");
     }
 

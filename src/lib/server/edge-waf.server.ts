@@ -452,7 +452,7 @@ export function verifyEdgeChallengeAndIssueClearance(
     domain: dom,
     ip,
     method: "POST",
-    path: "/api/shield/edge-verify",
+    path: "/api/edge-verify",
     action: "VERIFIED",
     rule: "EDGE_CLEARANCE_ISSUED",
     statusCode: 200,
@@ -1318,7 +1318,7 @@ function renderEdgeCheckingHtml(params: {
           captchaPassed: Boolean(ev && ev.isTrusted !== false),
           interactionMs: interactionMs
         };
-        return fetch('/api/shield/edge-verify', {
+        return fetch('/api/edge-verify', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },

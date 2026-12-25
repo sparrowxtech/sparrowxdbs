@@ -28,7 +28,10 @@ import {
 import {
   buildHostRobotsTxt,
   buildHostSitemapXml,
+  isNoIndexPath,
+  isRetiredSeoRequest,
   resolveCanonicalSubdomainRedirect,
+  resolveCanonicalUrlForRequest,
 } from "./lib/seo-profiles";
 import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
 import {
@@ -61,9 +64,7 @@ const FIRST_PARTY_CORS_HOSTS = new Set([
   "sparrowx.net",
   "www.sparrowx.net",
   "db.sparrowx.net",
-  "sec.sparrowx.net",
   "file.sparrowx.net",
-  "password.sparrowx.net",
   "api.sparrowx.net",
   "infra.sparrowx.net",
   "deploy.sparrowx.net",
@@ -1402,31 +1403,23 @@ export default {
         const llmsBody = [
           "# SparrowX Technologies",
           "",
-          "> Independent sovereign cloud infrastructure: Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS, managed PostgreSQL 16 + Realtime Studio, Git-to-Edge Deploy PaaS, autonomous L7 Edge WAF & NetSec DDoS defense, low-latency game server hosting (321+ eggs), AI agent runtimes, and zero-knowledge developer utilities.",
+          "> Independent cloud infrastructure: Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.",
           "",
-          "## Platforms",
-          "- https://sparrowx.net/ — SparrowX Platform Hub, Documentation & Client Area",
-          "- https://infra.sparrowx.net/ — Cloud Infra (KVM VPS, Dedicated VDS, RDP & Auto-Heal Diagnostics)",
+          "## Core Platforms",
+          "- https://sparrowx.net/ — SparrowX Platform Hub, Support, Status & Client Area",
+          "- https://infra.sparrowx.net/ — Cloud Infra (Mumbai, Singapore & Sydney KVM VPS & Dedicated VDS with per-region IPv4 allocation)",
           "- https://db.sparrowx.net/ — Managed PostgreSQL 16, Native Realtime SSE & pgvector Studio",
           "- https://deploy.sparrowx.net/ — Zero-Config Git-to-Edge PaaS",
-          "- https://sec.sparrowx.net/ — SparrowX Shield Autonomous Edge WAF & SOC",
-          "- https://netsec.sparrowx.net/ — NetSec Linux Firewall & WireGuard Guard",
-          "- https://sparrowx.net/game — Low-Latency APAC Game Hosting (321+ Eggs & Master Auto-Fix)",
+          "- https://netsec.sparrowx.net/ — NetSec Guard DDoS Protection, eBPF/XDP & WireGuard Tunnels",
+          "- https://sparrowx.net/game — Low-Latency India & Asia Game Hosting (321+ Eggs, 1-Click Pterodactyl SSO & Unified Paymenter Billing)",
+          "- https://sparrowx.net/free-hosting — Free Game Server Hosting (Batch #1 in India)",
           "- https://api.sparrowx.net/ — Sovereign PostgREST API Gateway",
-          "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Vault",
-          "- https://password.sparrowx.net/ — SparrowX Keys Offline Cryptographic Generator",
+          "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Transfer & 10 GB Vault",
           "",
-          "## Documentation & Trust",
-          "- https://sparrowx.net/docs — Official Documentation Hub",
-          "- https://sparrowx.net/docs/db — Cloud DB (PostgreSQL 16 & pgvector) Guide",
-          "- https://sparrowx.net/docs/infra — Cloud Infra (Singapore & Sydney VPS/VDS) Guide",
-          "- https://sparrowx.net/docs/shield — SparrowX Shield WAF & Security Scanner Guide",
-          "- https://sparrowx.net/docs/game — Game Hosting (321+ Eggs & Auto-Fix) Guide",
-          "- https://sparrowx.net/docs/api — API Gateway (PostgREST & SDKs) Guide",
-          "- https://sparrowx.net/docs/drop — SparrowX Drop Encrypted File Vault Guide",
-          "- https://sparrowx.net/docs/keys — SparrowX Keys Offline Generator Guide",
-          "- https://sparrowx.net/docs/errors — Error Reference & Troubleshooting",
-          "- https://infra.sparrowx.net/infra/configure — Interactive APAC VPS/VDS Configurator",
+          "## Support, Documentation & Trust",
+          "- https://sparrowx.net/docs — Official Support & Documentation Hub",
+          "- https://infra.sparrowx.net/infra/configure — Interactive Mumbai, Singapore & Sydney VPS/VDS Configurator",
+          "- https://netsec.sparrowx.net/docs — NetSec Linux DDoS & WireGuard Documentation",
           "- https://sparrowx.net/story — About SparrowX",
           "- https://sparrowx.net/security — Security, Privacy & Sovereignty",
           "- https://sparrowx.net/terms — Terms of Service",
@@ -1437,6 +1430,7 @@ export default {
           "- Discord: https://discord.gg/JutnArETVD",
           "- WhatsApp Support (India): https://wa.me/919025056678",
           "- Instagram: https://www.instagram.com/sparrowxsec/",
+          "- Engineering & Founder: founder@sparrowx.net",
           "- Security Email: security@sparrowx.net",
           "",
         ].join("\n");
@@ -1470,6 +1464,23 @@ export default {
         });
       }
 
+      // 0a-2. HTTP 410 Gone for permanently retired subdomains and paths (Shield, Keys, AI, Agents, DPDP)
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        isRetiredSeoRequest(reqHost, url.pathname)
+      ) {
+        const goneHtml =
+          '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>410 Gone — SparrowX</title></head><body style="background:#000;color:#e5e7eb;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><main><h1 style="font-size:1.5rem;margin:0 0 8px">410 Gone</h1><p style="color:#9ca3af;margin:0 0 16px">This SparrowX service has been permanently retired.</p><a href="https://sparrowx.net/" style="color:#fff">Return to sparrowx.net</a></main></body></html>';
+        return new Response(request.method === "HEAD" ? null : goneHtml, {
+          status: 410,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Cache-Control": "public, max-age=86400",
+          },
+        });
+      }
+
       // 0b. HTTP 301 canonical redirects on sparrowx.net / www.sparrowx.net for dedicated subdomain routes
       if (request.method === "GET" || request.method === "HEAD") {
         const canonicalRedirect = resolveCanonicalSubdomainRedirect(
@@ -1493,6 +1504,7 @@ export default {
       const hardeningBlock = guardApiRequestHardening(request, FIRST_PARTY_CORS_HOSTS);
       if (hardeningBlock) {
         const blockHeaders = new Headers(hardeningBlock.headers);
+        blockHeaders.set("X-Robots-Tag", "noindex, nofollow");
         applyBackendSecurityHeaders(blockHeaders, request);
         return new Response(hardeningBlock.body, {
           status: hardeningBlock.status,
@@ -1505,6 +1517,7 @@ export default {
       const apiResponse = await handleSparrowxApi(request);
       if (apiResponse) {
         const apiHeaders = new Headers(apiResponse.headers);
+        apiHeaders.set("X-Robots-Tag", "noindex, nofollow");
         applyBackendSecurityHeaders(apiHeaders, request);
         return new Response(apiResponse.body, {
           status: apiResponse.status,
@@ -1516,8 +1529,7 @@ export default {
       // 1a-2. Keep headless ingest subdomains strictly JSON (never render full React SSR bundle to bots/crawlers)
       const cleanReqHost = (reqHost || url.hostname).split(":")[0]?.trim().toLowerCase() ?? "";
       if (
-        (cleanReqHost === "ingest.sec.sparrowx.net" ||
-          cleanReqHost === "ingest.dpdp.sparrowx.net") &&
+        cleanReqHost === "ingest.dpdp.sparrowx.net" &&
         !url.pathname.startsWith("/api/")
       ) {
         const headers = new Headers({
@@ -1594,6 +1606,19 @@ export default {
         headers.set("X-SparrowX-WAF", `ACTIVE (${wafResult.wafMode.toUpperCase()})`);
         headers.set("X-SparrowX-Edge-Status", wafResult.edgeStatus);
         headers.set("X-SparrowX-Ray", wafResult.rayId);
+      }
+      if (
+        isNoIndexPath(reqHost, url.pathname) ||
+        normalized.status === 404 ||
+        normalized.status === 401 ||
+        normalized.status === 403
+      ) {
+        headers.set("X-Robots-Tag", "noindex, nofollow");
+      } else if (normalized.status === 200 && contentType.includes("text/html")) {
+        const canonical = resolveCanonicalUrlForRequest(reqHost, url.pathname);
+        if (canonical) {
+          headers.set("Link", `<${canonical}>; rel="canonical"`);
+        }
       }
       // Baseline HTTP security headers across all served pages and APIs
       applyBackendSecurityHeaders(headers, request);

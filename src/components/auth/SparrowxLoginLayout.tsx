@@ -8,9 +8,7 @@ function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose 
       return "deploy";
     case "db":
     case "gateway":
-    case "keys":
       return "coding";
-    case "shield":
     case "dpdp":
     case "drop":
       return "victory";

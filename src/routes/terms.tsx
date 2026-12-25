@@ -5,11 +5,11 @@ import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — SparrowX Autonomous Security & Sovereign Cloud" },
+      { title: "Terms of Service — SparrowX Cloud Infrastructure & Security" },
       {
         name: "description",
         content:
-          "SparrowX Technologies Master Services Agreement, Acceptable Use Policy, and Terms of Service across Cloud VPS, Sovereign Database, Shield WAF, and Vault services.",
+          "SparrowX Technologies Master Services Agreement, Acceptable Use Policy, and Terms of Service across Cloud Infra, Cloud DB, Deploy PaaS, NetSec Guard, Game Hosting, API Gateway, and Drop Vault.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX" },

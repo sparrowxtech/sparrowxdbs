@@ -98,7 +98,15 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     expect(llms).toContain("https://discord.gg/JutnArETVD");
     expect(llms).toContain("https://wa.me/919025056678");
     expect(llms).toContain("https://www.instagram.com/sparrowxsec/");
+    expect(llms).toContain("Mumbai");
     expect(llms).not.toMatch(/gamesec/i);
+    expect(llms).not.toMatch(/(?<![a-z0-9-])sec\.sparrowx\.net/);
+    expect(llms).not.toMatch(/(?<![a-z0-9-])password\.sparrowx\.net/);
+    expect(llms).not.toContain("SparrowX Shield");
+    expect(llms).not.toContain("SparrowX Keys");
+    expect(llms).not.toContain("ai.sparrowx.net");
+    expect(llms).not.toContain("agents.sparrowx.net");
+    expect(llms).not.toContain("dpdp.sparrowx.net");
 
     const secTxt = fs.readFileSync(
       path.resolve(process.cwd(), "public/.well-known/security.txt"),

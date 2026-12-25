@@ -4,9 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/index";
 import { SovereignDatabaseStudio } from "@/components/SovereignDatabaseStudio";
-import { SparrowxShieldEngine } from "@/components/SparrowxShieldEngine";
 import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
-import { SparrowxKeysEngine } from "@/components/SparrowxKeysEngine";
 import { SparrowxApiGatewayPortal } from "@/components/SparrowxApiGatewayPortal";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 
@@ -131,9 +129,7 @@ describe("Test Full Index Rendering", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const engines: Array<{ name: string; element: React.ReactElement }> = [
       { name: "db", element: <SovereignDatabaseStudio isStandaloneDomain={true} /> },
-      { name: "shield", element: <SparrowxShieldEngine /> },
       { name: "drop", element: <SparrowxDropEngine /> },
-      { name: "keys", element: <SparrowxKeysEngine /> },
       { name: "gateway", element: <SparrowxApiGatewayPortal /> },
     ];
 

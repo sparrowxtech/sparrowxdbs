@@ -96,7 +96,7 @@ export function EggCatalogSection({
     <section
       id="sparrowx-egg-library"
       aria-label="SparrowX Pterodactyl Egg Package Library"
-      className="surface-3d rim-sheen rounded-3xl border border-border p-6 space-y-5"
+      className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6 space-y-5"
     >
       {/* Header Row */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -174,10 +174,10 @@ export function EggCatalogSection({
                 setSelectedCategory("all");
                 setVisibleCount(PAGE_SIZE);
               }}
-              className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+              className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                 active
-                  ? "border-primary bg-primary/15 text-foreground shadow-sm"
-                  : "border-border bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  ? "border-white/30 bg-[#0A0C12] text-white"
+                  : "border-white/[0.08] bg-black text-zinc-400 hover:border-white/20 hover:text-white"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -225,7 +225,7 @@ export function EggCatalogSection({
               setVisibleCount(PAGE_SIZE);
             }}
             placeholder={`Search ${sectionEggs.length} ${activeMeta?.title?.toLowerCase() ?? "egg"} packages...`}
-            className="h-10 w-full rounded-xl border border-border bg-background/60 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="h-10 w-full rounded-xl border border-white/[0.08] bg-black pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           />
         </search>
 
@@ -316,8 +316,8 @@ export function EggCatalogSection({
                     onSelectEgg ? "cursor-pointer" : ""
                   } ${
                     isSelected
-                      ? "border-emerald-400 bg-emerald-500/12 ring-2 ring-emerald-400/50 shadow-[0_0_28px_-6px_rgba(16,185,129,0.5)]"
-                      : "border-border bg-background/45 hover:border-primary/45"
+                      ? "border-emerald-400 bg-[#040a07] ring-1 ring-emerald-400/50"
+                      : "border-white/[0.08] bg-black hover:border-white/25"
                   }`}
                 >
                   {isSelected && (

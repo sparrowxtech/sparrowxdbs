@@ -84,25 +84,25 @@ export function PanelCredentials({ panel }: { panel: DashboardData["panel"] }) {
   };
 
   return (
-    <div id="settings" className="surface-3d rim-sheen flex flex-col justify-between rounded-3xl p-6 scroll-mt-24">
+    <div id="settings" className="rounded-2xl border border-white/[0.08] bg-[#06070B] flex flex-col justify-between p-5 sm:p-6 scroll-mt-24">
       <div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-xl bg-gradient-discord glow-discord">
+            <span className="grid size-9 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
               <KeyRound className="size-4" />
             </span>
             <div>
-              <h3 className="font-display text-sm font-semibold">Panel Settings &amp; Credentials</h3>
-              <p className="font-mono text-[11px] text-muted-foreground">{panel.url.replace(/^https?:\/\//, "")}</p>
+              <h3 className="font-display text-sm font-semibold text-white">Panel Credentials</h3>
+              <p className="font-mono text-[11px] text-zinc-500">{panel.url.replace(/^https?:\/\//, "")}</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-            <ShieldCheck className="size-3" /> Google Synced
+            <ShieldCheck className="size-3" /> Synced
           </span>
         </div>
 
         <div className="mt-5 space-y-2.5">
-          <div className="rounded-2xl border border-border bg-background/40 p-3">
+          <div className="rounded-xl border border-white/[0.07] bg-black p-3">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Panel Username</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <span className="truncate font-mono text-sm select-all">{liveUsername ?? "Syncing on next reset…"}</span>
@@ -119,7 +119,7 @@ export function PanelCredentials({ panel }: { panel: DashboardData["panel"] }) {
             </div>
           </div>
           {liveEmail && (
-            <div className="rounded-2xl border border-border bg-background/40 p-3">
+            <div className="rounded-xl border border-white/[0.07] bg-black p-3">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Synced Panel Email</p>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="truncate font-mono text-xs text-secondary-foreground select-all">{liveEmail}</span>
@@ -134,7 +134,7 @@ export function PanelCredentials({ panel }: { panel: DashboardData["panel"] }) {
               </div>
             </div>
           )}
-          <div className="rounded-2xl border border-border bg-background/40 p-3">
+          <div className="rounded-xl border border-white/[0.07] bg-black p-3">
             <div className="flex items-center justify-between">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Panel Password</p>
               <button
@@ -217,9 +217,9 @@ export function PanelCredentials({ panel }: { panel: DashboardData["panel"] }) {
         >
           {reset.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Reset Password
         </Button>
-        <Button asChild variant="discord" className="rounded-xl">
+        <Button asChild variant="ivory" className="rounded-xl">
           <a href="/api/game/panel-sso?next=%2F" target="_blank" rel="noreferrer">
-            Open Game Panel <ExternalLink />
+            Open Panel <ExternalLink />
           </a>
         </Button>
       </div>

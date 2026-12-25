@@ -128,17 +128,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     logo: "/logos/sparrowx-main.png",
   },
   {
-    id: "sec",
-    name: "SparrowX Shield",
-    shortName: "Shield WAF",
-    domain: "sec.sparrowx.net",
-    prodUrl: "https://sec.sparrowx.net",
-    desc: "Autonomous Edge WAF, L7 DDoS scrubbing, bot defense, and live SOC telemetry.",
-    badge: "EDGE WAF",
-    category: "security",
-    logo: "/logos/sparrowx-shield.png",
-  },
-  {
     id: "netsec",
     name: "SparrowX NetSec Guard",
     shortName: "NetSec Guard",
@@ -149,17 +138,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     category: "security",
     logo: "/logos/sparrowx-netsec-3d.png",
     isNetsec: true,
-  },
-  {
-    id: "password",
-    name: "SparrowX Keys",
-    shortName: "Keys",
-    domain: "password.sparrowx.net",
-    prodUrl: "https://password.sparrowx.net",
-    desc: "Offline password and key generator.",
-    badge: "FREE",
-    category: "security",
-    logo: "/logos/sparrowx-keys.png",
   },
   {
     id: "api",
@@ -233,7 +211,7 @@ const CODE_SNIPPETS = [
   {
     id: "shield",
     filename: "shield.policy.json",
-    pathHint: "edge/shield.policy.json",
+    pathHint: "edge/netsec.policy.json",
     lines: [
       { ln: 1, code: `{`, tone: "text-zinc-300" },
       { ln: 2, code: `  "zone": "api.yourdomain.in",`, tone: "text-emerald-300" },
@@ -298,7 +276,7 @@ const WORKLOAD_CONSOLES = [
 const SECURITY_HOPS = [
   {
     hop: "Edge WAF & XDP",
-    endpoint: "sec.sparrowx.net",
+    endpoint: "netsec.sparrowx.net",
     latency: "0.4 ms",
     checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
     note: "request scrubbed in 0.4ms",
@@ -720,10 +698,6 @@ export function SparrowxMasterLanding({
     db: "/db",
     file: "/drop",
     drop: "/drop",
-    password: "/keys",
-    keys: "/keys",
-    sec: "/shield",
-    shield: "/shield",
     api: "/gateway",
     game: "/game",
     infra: "/infra",
@@ -1561,16 +1535,16 @@ export function SparrowxMasterLanding({
                     touch your browser or our logs.
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    Origin servers sit cloaked behind SparrowX Shield WAF and NetSec WireGuard
+                    Origin servers sit cloaked behind SparrowX NetSec Guard WireGuard
                     tunnels—blocking L3/L4 floods at the kernel with eBPF/XDP and scrubbing prompt
                     injections at the AI edge.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
-                      href={resolveServiceHref("sec", "https://sec.sparrowx.net")}
+                      href="https://netsec.sparrowx.net"
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-white/[0.14] bg-[#080808] hover:bg-[#131723] hover:border-white/[0.25] text-xs font-medium text-zinc-100 transition-colors"
                     >
-                      <span>Open Shield WAF</span>
+                      <span>Open NetSec Guard</span>
                       <ArrowUpRight className="size-3.5 text-emerald-400" aria-hidden="true" />
                     </a>
                     <a
@@ -2030,23 +2004,6 @@ export function SparrowxMasterLanding({
                         </div>
                       </a>
 
-                      <a
-                        href={resolveServiceHref("password", "https://password.sparrowx.net")}
-                        onPointerMove={handleCardPointerMove}
-                        style={{ "--spot-color": "rgba(245, 158, 11, 0.16)" } as React.CSSProperties}
-                        className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-amber-400/40 bg-[#080808]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5"
-                      >
-                        <div className="flex items-center justify-between text-xs text-white font-semibold">
-                          <span>password.sparrowx.net</span>
-                          <ArrowUpRight className="size-3.5 text-zinc-500 group-hover:text-white transition-colors" aria-hidden="true" />
-                        </div>
-                        <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Offline password and key generator. Runs right in your browser.
-                        </p>
-                        <div className="text-[10px] text-zinc-500 pt-1">
-                          Offline · WebCrypto API
-                        </div>
-                      </a>
                     </div>
                   </div>
                 </div>

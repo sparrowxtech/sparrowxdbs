@@ -11,9 +11,7 @@ import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export type SparrowxServiceKey =
   | "db"
-  | "sec"
   | "file"
-  | "password"
   | "api"
   | "infra"
   | "deploy"
@@ -61,15 +59,15 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/sparrowx-logo.png",
     logoAlt: "SparrowX Cloud Infra — Sovereign KVM VPS and Dedicated VDS",
     description:
-      "Hardware-virtualized Intel Xeon Gold & AMD Ryzen 9 9950X VPS and Dedicated VDS across Singapore and Sydney APAC nodes with NVMe storage and soft-cap bandwidth.",
+      "Hardware-virtualized Intel Xeon Gold & AMD Ryzen 9 9950X VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with NVMe storage, per-region IPv4 allocation, and soft-cap bandwidth.",
     sectionTitle: "Cloud Infra",
-    docsPath: "/docs/infra",
+    docsPath: "/docs",
     links: [
-      { label: "VPS & Dedicated VDS Plans", href: "/infra#catalog" },
+      { label: "VPS & Dedicated VDS Plans", href: "/#catalog" },
       { label: "Custom Server Configurator", href: "/infra/configure" },
       { label: "Infra Client Dashboard", href: "/infra/dashboard" },
-      { label: "Xeon vs Ryzen Benchmarks", href: "/infra#comparison" },
-      { label: "Cloud Infra Documentation", href: "/docs/infra" },
+      { label: "Xeon vs Ryzen Benchmarks", href: "/#comparison" },
+      { label: "Cloud Infra Documentation", href: "/docs" },
     ],
   },
   db: {
@@ -80,28 +78,12 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     description:
       "Isolated managed PostgreSQL 16 clusters with native LISTEN/NOTIFY Realtime SSE, pgvector embeddings, visual table editor, SQL studio, and automated snapshots.",
     sectionTitle: "Cloud Database",
-    docsPath: "/docs/db",
+    docsPath: "/docs",
     links: [
-      { label: "Database Studio", href: "/db" },
-      { label: "SQL & Schema Workbench", href: "/db#db-sandbox" },
-      { label: "Managed PostgreSQL Pricing", href: "/db#pricing" },
-      { label: "Cloud DB Documentation", href: "/docs/db" },
-    ],
-  },
-  sec: {
-    brandTitle: "SPARROWX SHIELD",
-    domain: "sec.sparrowx.net",
-    logoSrc: "/logos/sparrowx-shield.png",
-    logoAlt: "SparrowX Shield — Edge L7 WAF and Autonomous SOC",
-    description:
-      "Autonomous Edge L7 WAF, Turnstile human verification, AI prompt firewall, and real-time SOC incident triage protecting web applications and APIs.",
-    sectionTitle: "Shield SOC & WAF",
-    docsPath: "/docs/shield",
-    links: [
-      { label: "Shield Overview", href: "/shield" },
-      { label: "Edge WAF & Rules", href: "/shield#waf" },
-      { label: "Autonomous SOC Workbench", href: "/shield#soc" },
-      { label: "Shield Documentation", href: "/docs/shield" },
+      { label: "Database Studio", href: "/" },
+      { label: "SQL & Schema Workbench", href: "/#db-sandbox" },
+      { label: "Managed PostgreSQL Pricing", href: "/#pricing" },
+      { label: "Cloud DB Documentation", href: "/docs" },
     ],
   },
   api: {
@@ -112,10 +94,10 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     description:
       "Low-latency sovereign API gateway with instant PostgREST endpoints, JWT verification, per-route rate limiting, and real-time request telemetry.",
     sectionTitle: "API Gateway",
-    docsPath: "/docs/api",
+    docsPath: "/docs",
     links: [
-      { label: "Gateway Portal", href: "/gateway" },
-      { label: "REST & Auth Reference", href: "/docs/api" },
+      { label: "Gateway Portal", href: "/" },
+      { label: "REST & Auth Reference", href: "/docs" },
       { label: "Error Code Reference", href: "/docs/errors" },
     ],
   },
@@ -127,26 +109,11 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     description:
       "Private expiring file drops and saved storage encrypted in your browser.",
     sectionTitle: "Drop File Vault",
-    docsPath: "/docs/drop",
+    docsPath: "/docs",
     links: [
-      { label: "Encrypted File Drop", href: "/drop" },
+      { label: "Encrypted File Drop", href: "/" },
       { label: "Security", href: "/security" },
-      { label: "Drop Documentation", href: "/docs/drop" },
-    ],
-  },
-  password: {
-    brandTitle: "SPARROWX KEYS",
-    domain: "password.sparrowx.net",
-    logoSrc: "/logos/sparrowx-keys.png",
-    logoAlt: "SparrowX Password & Cryptographic Keys Toolkit",
-    description:
-      "Offline password and key generator that runs right in your browser.",
-    sectionTitle: "Password & Keys",
-    docsPath: "/docs/password",
-    links: [
-      { label: "Key & Password Generator", href: "/keys" },
-      { label: "Data Security Architecture", href: "/security" },
-      { label: "Keys Documentation", href: "/docs/password" },
+      { label: "Drop Documentation", href: "/docs" },
     ],
   },
   deploy: {
@@ -157,27 +124,28 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     description:
       "Zero-config Git-to-Edge PaaS for Node.js, React, TanStack, and Docker workloads with instant previews, custom SSL domains, and live build logs.",
     sectionTitle: "Deploy PaaS",
-    docsPath: "/docs/deploy",
+    docsPath: "/docs",
     links: [
-      { label: "Deployments Dashboard", href: "/deploy" },
+      { label: "Deployments Dashboard", href: "/" },
       { label: "New Project", href: "/deploy/new" },
       { label: "Domains & SSL", href: "/domains" },
-      { label: "Deploy Documentation", href: "/docs/deploy" },
+      { label: "Deploy Documentation", href: "/docs" },
     ],
   },
   game: {
     brandTitle: "SPARROWX GAME",
-    domain: "game.sparrowx.net",
+    domain: "sparrowx.net/game",
     logoSrc: "/logos/sparrowx-main.png",
     logoAlt: "SparrowX Game Hosting — Low-Latency APAC Game Servers",
     description:
-      "High-frequency game server hosting with 321+ eggs, instant Pterodactyl provisioning, NVMe Gen4 storage, and SparrowCoins wallet billing.",
+      "High-frequency game server hosting with 321+ eggs, instant Pterodactyl SSO provisioning, NVMe Gen4 storage, and unified Paymenter billing.",
     sectionTitle: "Game Hosting",
-    docsPath: "/docs/game",
+    docsPath: "/docs",
     links: [
       { label: "Game Server Catalog", href: "/game#catalog" },
       { label: "Game Client Area", href: "/game/dashboard" },
-      { label: "Game Hosting Docs", href: "/docs/game" },
+      { label: "Free Hosting (Batch #1)", href: "/free-hosting" },
+      { label: "Game Hosting Docs", href: "/docs" },
     ],
   },
 };
@@ -205,8 +173,8 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
   },
   {
     label: "Game Hosting",
-    sublabel: "game.sparrowx.net",
-    href: "https://game.sparrowx.net",
+    sublabel: "sparrowx.net/game",
+    href: "https://sparrowx.net/game",
     serviceKey: "game",
   },
   {
@@ -222,12 +190,6 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
     serviceKey: "api",
   },
   {
-    label: "Shield SOC & WAF",
-    sublabel: "sec.sparrowx.net",
-    href: "https://sec.sparrowx.net",
-    serviceKey: "sec",
-  },
-  {
     label: "NetSec Guard",
     sublabel: "netsec.sparrowx.net",
     href: "https://netsec.sparrowx.net",
@@ -237,12 +199,6 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
     sublabel: "file.sparrowx.net",
     href: "https://file.sparrowx.net",
     serviceKey: "file",
-  },
-  {
-    label: "Password & Keys",
-    sublabel: "password.sparrowx.net",
-    href: "https://password.sparrowx.net",
-    serviceKey: "password",
   },
 ];
 
@@ -285,9 +241,7 @@ export function SparrowxFooter({
     if ((host === "localhost" || host === "127.0.0.1") && item.serviceKey) {
       const localMap: Record<SparrowxServiceKey, string> = {
         db: "/db",
-        sec: "/shield",
         file: "/drop",
-        password: "/keys",
         api: "/gateway",
         infra: "/infra",
         deploy: "/deploy",

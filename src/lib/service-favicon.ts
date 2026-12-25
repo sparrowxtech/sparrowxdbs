@@ -67,7 +67,7 @@ export function resolveServiceFavicon(
     return { href: "/sparrowx-logo.png", type: "image/png" };
   }
 
-  return { href: "/logos/sparrowx-silver.png", type: "image/png" };
+  return { href: "/sparrowx-logo.png", type: "image/png" };
 }
 
 export function applyServiceFavicon(meta: ServiceFaviconMeta): void {

@@ -205,6 +205,88 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     expect(w.coins).toBe(0);
     pay.clearPayLedgerForTests();
   });
+
+  it("syncs game server deployments, renewals, and status updates bidirectionally with Paymenter", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const email = "gamer@sparrowx.net";
+    const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+    const first = await eng.syncGameServerDeploymentToPaymenter({
+      email,
+      userName: "Pro Gamer",
+      serverName: "MC Survival SMP",
+      pteroServerId: 42,
+      pteroIdentifier: "ab12cd34",
+      serviceType: "minecraft",
+      planId: "mc-4gb",
+      planName: "Paper 4GB",
+      priceCoins: 399,
+      expiresAt,
+      subscriptionId: "sub-game-42",
+    });
+    expect(first.service.serviceKey).toBe("game");
+    expect(first.service.provisionRef).toBe("ptero:42");
+    expect(first.service.status).toBe("active");
+    expect(first.invoice.status).toBe("paid");
+    expect(first.invoice.totalInr).toBe(399);
+
+    // Idempotent second call reuses existing service & paid deploy invoice
+    const repeat = await eng.syncGameServerDeploymentToPaymenter({
+      email,
+      userName: "Pro Gamer",
+      serverName: "MC Survival SMP",
+      pteroServerId: 42,
+      pteroIdentifier: "ab12cd34",
+      serviceType: "minecraft",
+      planId: "mc-4gb",
+      planName: "Paper 4GB",
+      priceCoins: 399,
+      expiresAt,
+      subscriptionId: "sub-game-42",
+    });
+    expect(repeat.service.id).toBe(first.service.id);
+    expect(repeat.invoice.id).toBe(first.invoice.id);
+
+    // Renewal extends expiry and generates a paid renewal invoice
+    const nextExpiry = new Date(Date.now() + 60 * 86_400_000).toISOString();
+    const renewed = await eng.syncGameSubscriptionRenewalToPaymenter({
+      email,
+      pteroServerId: 42,
+      subscriptionId: "sub-game-42",
+      planName: "Paper 4GB",
+      serviceType: "minecraft",
+      priceCoins: 399,
+      days: 30,
+      nextExpiry,
+    });
+    expect(renewed.service.expiresAt).toBe(nextExpiry);
+    expect(renewed.invoice.id).not.toBe(first.invoice.id);
+    expect(renewed.invoice.status).toBe("paid");
+
+    // Status sync updates linked Paymenter service state
+    const suspended = await eng.syncGameSubscriptionStatusToPaymenter({
+      email,
+      pteroServerId: 42,
+      subscriptionId: "sub-game-42",
+      status: "suspended",
+    });
+    expect(suspended?.status).toBe("suspended");
+
+    const restored = await eng.syncGameSubscriptionStatusToPaymenter({
+      email,
+      pteroServerId: 42,
+      subscriptionId: "sub-game-42",
+      status: "active",
+      expiresAt: nextExpiry,
+    });
+    expect(restored?.status).toBe("active");
+
+    const dash = await eng.getClientBillingDashboard(email);
+    expect(dash.kpis.activeServices).toBe(1);
+    expect(dash.services).toHaveLength(1);
+    expect(dash.services[0]?.provisionRef).toBe("ptero:42");
+    expect(dash.invoices).toHaveLength(2);
+  });
 });
 
 describe("Paymenter UI Components & Upgraded Login Page", () => {

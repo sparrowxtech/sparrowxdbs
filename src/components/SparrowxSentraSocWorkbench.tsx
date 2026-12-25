@@ -20,7 +20,7 @@ import {
   LivingPerimeterRadar,
   SparrowxSenseCore,
   type TelemetryEventEntry,
-} from "./shield/TacticalPrimitives";
+} from "./TacticalPrimitives";
 
 export type SocViewMode = "queue" | "calm" | "map" | "plans";
 

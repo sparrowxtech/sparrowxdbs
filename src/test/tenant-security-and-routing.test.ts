@@ -107,7 +107,6 @@ describe("Cookie Isolation (__Host-) & Strict CORS on api.sparrowx.net", () => {
       "admin.sparrowx.net",
       "panel.sparrowx.net",
       "api.sparrowx.net",
-      "ingest.sec.sparrowx.net",
       "ingest.dpdp.sparrowx.net",
       "acme.ai.sparrowx.net",
       "mybot.deploy.sparrowx.net",
@@ -119,11 +118,9 @@ describe("Cookie Isolation (__Host-) & Strict CORS on api.sparrowx.net", () => {
       "sparrowx.net",
       "ai.sparrowx.net",
       "deploy.sparrowx.net",
-      "sec.sparrowx.net",
       "dpdp.sparrowx.net",
       "db.sparrowx.net",
       "file.sparrowx.net",
-      "password.sparrowx.net",
     ]) {
       expect(isNoIndexHost(indexableHost)).toBe(false);
     }
@@ -170,14 +167,12 @@ describe("Traefik v3 Config & Verification Script Integrity", () => {
     expect(routingYml).toContain("Host(`game.dash.sparrowx.net`)");
     expect(routingYml).toContain("Host(`dpdp.sparrowx.net`)");
     expect(routingYml).toContain("Host(`ingest.dpdp.sparrowx.net`)");
-    expect(routingYml).toContain("Host(`ingest.sec.sparrowx.net`)");
     expect(routingYml).toContain("Host(`api.sparrowx.net`) && PathPrefix(`/rest/v1`)");
     expect(routingYml).toContain("sparrowx-api-portal:");
     expect(routingYml).toContain("PathPrefix(`/webhooks/whatsapp`)");
     expect(routingYml).toContain("redirect-www-to-apex");
     expect(routingYml).toContain("redirect-game-subdomain");
     expect(routingYml).toContain("redirect-db-game-leak");
-    expect(routingYml).toContain("redirect-sec-story-leak");
   });
 
   it("ships executable verify-routing.sh script", () => {

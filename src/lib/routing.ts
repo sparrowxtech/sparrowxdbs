@@ -1,9 +1,7 @@
 export type RootRedirectTarget = {
   to:
     | "/db"
-    | "/shield"
     | "/drop"
-    | "/keys"
     | "/gateway"
     | "/game"
     | "/game/dashboard"
@@ -16,9 +14,7 @@ export type RootRedirectTarget = {
 
 export type SubdomainProduct =
   | "db"
-  | "shield"
   | "drop"
-  | "keys"
   | "api"
   | "game"
   | "game-dash"
@@ -41,9 +37,7 @@ const SUBDOMAIN_RULES: ReadonlyArray<{
   { prefixes: ["infra.", "metal.", "vps.", "cloud."], product: "infra", route: "/infra" },
   { prefixes: ["deploy."], product: "deploy", route: "/deploy" },
   { prefixes: ["db.", "studio.", "supabase.", "sparrowbase."], product: "db", route: "/db" },
-  { prefixes: ["sec.", "shield."], product: "shield", route: "/shield" },
   { prefixes: ["file.", "drop.", "share."], product: "drop", route: "/drop" },
-  { prefixes: ["password.", "passwd.", "pass.", "keys."], product: "keys", route: "/keys" },
   { prefixes: ["api.", "rest."], product: "api", route: "/gateway" },
 ];
 
@@ -51,13 +45,7 @@ const ROUTING_FLAG_KEYS = new Set([
   "db",
   "studio",
   "sparrowbase",
-  "shield",
-  "sec",
   "file",
-  "password",
-  "passwd",
-  "pass",
-  "keys",
   "api",
   "gateway",
   "game",
@@ -130,9 +118,7 @@ export function buildMasterHref(
 
 export type CanonicalProductKey =
   | "db"
-  | "shield"
   | "drop"
-  | "keys"
   | "api"
   | "infra"
   | "deploy"
@@ -146,9 +132,7 @@ const CANONICAL_PRODUCT_TARGETS: Record<
   { prodBase: string; localPath: string }
 > = {
   db: { prodBase: "https://db.sparrowx.net", localPath: "/db" },
-  shield: { prodBase: "https://sec.sparrowx.net", localPath: "/shield" },
   drop: { prodBase: "https://file.sparrowx.net", localPath: "/drop" },
-  keys: { prodBase: "https://password.sparrowx.net", localPath: "/keys" },
   api: { prodBase: "https://api.sparrowx.net", localPath: "/gateway" },
   infra: { prodBase: "https://infra.sparrowx.net", localPath: "/infra" },
   deploy: { prodBase: "https://deploy.sparrowx.net", localPath: "/deploy" },
@@ -229,8 +213,6 @@ export function resolveRootRedirectTarget(input: {
     search.sparrowbase === "1"
   ) {
     destination = "/db";
-  } else if (search.shield === "1" || search.sec === "1") {
-    destination = "/shield";
   } else if (
     search.file === "1" ||
     search.drop === "1" ||
@@ -239,13 +221,6 @@ export function resolveRootRedirectTarget(input: {
     hasKeyFragment
   ) {
     destination = "/drop";
-  } else if (
-    search.keys === "1" ||
-    search.password === "1" ||
-    search.passwd === "1" ||
-    search.pass === "1"
-  ) {
-    destination = "/keys";
   } else if (search.api === "1" || search.gateway === "1") {
     destination = "/gateway";
   } else if (search.game === "1") {

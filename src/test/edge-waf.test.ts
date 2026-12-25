@@ -50,7 +50,7 @@ describe("SparrowX Shield Live Edge WAF", () => {
 
     const html = await gate.response!.text();
     expect(html).toContain("Checking if the site connection is secure");
-    expect(html).toContain("/api/shield/edge-verify");
+    expect(html).toContain("/api/edge-verify");
 
     const tokenMatch = html.match(/token:\s*"([^"]+)"/);
     expect(tokenMatch?.[1]).toBeTruthy();

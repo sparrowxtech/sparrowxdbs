@@ -17,7 +17,7 @@ export function Footer() {
           <a href="#features" className="hover:text-white transition-colors">Features</a>
           <a href="#performance" className="hover:text-white transition-colors">Benchmarks</a>
           <a href={LOGIN_HREF} className="hover:text-white transition-colors">Client Area</a>
-          <a href={buildProductHref("shield")} className="hover:text-white transition-colors">DDoS Shield</a>
+          <a href={buildProductHref("netsec")} className="hover:text-white transition-colors">DDoS Protection</a>
           <a href={buildMasterHref("/")} className="hover:text-white transition-colors">SparrowX Cloud</a>
           <a href={DISCORD_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="text-indigo-300 hover:text-indigo-200 transition-colors">Discord Support</a>
           <a href={buildWhatsAppSupportUrl("Hi SparrowX, I need help with Game Hosting.")} target="_blank" rel="noopener noreferrer" className="text-emerald-300 hover:text-emerald-200 transition-colors">WhatsApp Support</a>

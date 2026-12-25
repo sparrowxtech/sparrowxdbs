@@ -437,6 +437,21 @@ export async function renewSubscription(subscriptionId: string, days = RENEWAL_D
     await ptero.unsuspendServer(sub.pteroServerId).catch(() => {});
   }
 
+  void import("./paymenter-engine.server")
+    .then(({ syncGameSubscriptionRenewalToPaymenter }) =>
+      syncGameSubscriptionRenewalToPaymenter({
+        email: client.email ?? claims.email,
+        pteroServerId: sub.pteroServerId,
+        subscriptionId: sub.id,
+        planName: sub.planName,
+        serviceType: sub.serviceType,
+        priceCoins: cost,
+        days,
+        nextExpiry,
+      }),
+    )
+    .catch(() => {});
+
   void import("./discord-webhook.server")
     .then(({ emitServerTelemetry }) =>
       emitServerTelemetry({
@@ -684,7 +699,7 @@ export async function deploy(
       ...(cleanEggOverride ? { eggOverride: cleanEggOverride } : {}),
     });
     createdPteroServerId = srv.id;
-    await db.insertSubscription({
+    const insertedSub = await db.insertSubscription({
       client_id: client.id,
       ptero_server_id: srv.id,
       service_type: service.id,
@@ -693,6 +708,23 @@ export async function deploy(
       status: "active",
       expires_at: daysFromNow(RENEWAL_DAYS),
     });
+    void import("./paymenter-engine.server")
+      .then(({ syncGameServerDeploymentToPaymenter }) =>
+        syncGameServerDeploymentToPaymenter({
+          email: client.email ?? claims.email,
+          userName: claims.fullName,
+          serverName: name,
+          pteroServerId: srv.id,
+          pteroIdentifier: srv.identifier,
+          serviceType: service.id,
+          planId: plan.id,
+          planName: plan.name,
+          priceCoins: cost,
+          expiresAt: insertedSub.expiresAt,
+          subscriptionId: insertedSub.id,
+        }),
+      )
+      .catch(() => {});
     void import("./discord-webhook.server")
       .then(({ sendDiscordTelemetry }) =>
         sendDiscordTelemetry({
@@ -1272,6 +1304,29 @@ export async function adminUpdateUserSubscription(input: {
     }
   }
 
+  if (patch.status || patch.expires_at) {
+    const clientForEmail = await db.getClient(existing.client_id).catch(() => null);
+    if (clientForEmail?.email) {
+      const mappedStatus =
+        updated.status === "active"
+          ? "active"
+          : updated.status === "cancelled"
+            ? "cancelled"
+            : "suspended";
+      void import("./paymenter-engine.server")
+        .then(({ syncGameSubscriptionStatusToPaymenter }) =>
+          syncGameSubscriptionStatusToPaymenter({
+            email: clientForEmail.email!,
+            pteroServerId: existing.ptero_server_id,
+            subscriptionId: existing.id,
+            status: mappedStatus,
+            expiresAt: updated.expiresAt,
+          }),
+        )
+        .catch(() => {});
+    }
+  }
+
   return {
     ok: true,
     subscription: updated,
@@ -1308,6 +1363,24 @@ export async function adminGrantSubscription(input: {
       status: "active",
       expires_at: daysFromNow(input.days),
     });
+
+    if (client.email) {
+      void import("./paymenter-engine.server")
+        .then(({ syncGameServerDeploymentToPaymenter }) =>
+          syncGameServerDeploymentToPaymenter({
+            email: client.email!,
+            serverName: created.planName,
+            pteroServerId: created.pteroServerId ?? 0,
+            serviceType: found.service.id,
+            planId: found.plan.id,
+            planName: created.planName,
+            priceCoins: created.priceCoins,
+            expiresAt: created.expiresAt,
+            subscriptionId: created.id,
+          }),
+        )
+        .catch(() => {});
+    }
 
     void import("./discord-webhook.server")
       .then(({ emitServerTelemetry }) =>

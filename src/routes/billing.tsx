@@ -9,9 +9,9 @@ import {
   Lock,
   Rocket,
   Server,
-  Shield,
   Webhook,
 } from "lucide-react";
+import { buildNoIndexHead } from "@/lib/seo-profiles";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
@@ -19,10 +19,15 @@ import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayM
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 
 export const Route = createFileRoute("/billing")({
+  head: () =>
+    buildNoIndexHead(
+      "Billing & Wallet — SparrowX",
+      "Manage your SparrowX Coins wallet, invoices, and active cloud subscriptions.",
+    ),
   component: BillingPage,
 });
 
-type ServiceCategory = "all" | "infra" | "game" | "db" | "shield" | "drop" | "deploy" | "gateway";
+type ServiceCategory = "all" | "infra" | "game" | "db" | "drop" | "deploy" | "gateway";
 
 interface BillingCatalogItem {
   id: string;
@@ -44,7 +49,6 @@ const CATEGORY_TABS: Array<{ id: ServiceCategory; label: string }> = [
   { id: "infra", label: "VPS & VDS" },
   { id: "game", label: "Game Hosting" },
   { id: "db", label: "Cloud DB" },
-  { id: "shield", label: "Shield" },
   { id: "drop", label: "Drop" },
   { id: "deploy", label: "Deploy" },
   { id: "gateway", label: "API Gateway" },
@@ -106,26 +110,6 @@ const BILLING_CATALOG: BillingCatalogItem[] = [
     unitLabel: "₹1,199/mo",
   },
   {
-    id: "shield-starter",
-    category: "shield",
-    service: "shield",
-    planId: "plan-developer-starter",
-    name: "SparrowX Edge Core",
-    description: "1 domain, 250k req/mo, SQLi/XSS WAF protection.",
-    priceInr: 430,
-    unitLabel: "₹430/mo",
-  },
-  {
-    id: "shield-pulse",
-    category: "shield",
-    service: "shield",
-    planId: "plan-startup-shield",
-    name: "SparrowX Shield Pulse",
-    description: "3 domains, 1M req/mo, rate limits & AI guardrail.",
-    priceInr: 1032,
-    unitLabel: "₹1,032/mo",
-  },
-  {
     id: "drop-pro-vault",
     category: "drop",
     service: "drop",
@@ -175,8 +159,6 @@ function categoryIcon(category: Exclude<ServiceCategory, "all">) {
       return <Gamepad2 className="size-4 text-zinc-300" aria-hidden="true" />;
     case "db":
       return <Database className="size-4 text-zinc-300" aria-hidden="true" />;
-    case "shield":
-      return <Shield className="size-4 text-zinc-300" aria-hidden="true" />;
     case "drop":
       return <HardDrive className="size-4 text-zinc-300" aria-hidden="true" />;
     case "deploy":
@@ -271,11 +253,10 @@ function BillingPage() {
 
           <nav aria-label="Services" className="hidden md:flex items-center gap-5 text-xs text-zinc-400">
             <a href="/" className="hover:text-white transition-colors">Home</a>
-            <a href="/infra" className="hover:text-white transition-colors">Infra</a>
+            <a href="https://infra.sparrowx.net" className="hover:text-white transition-colors">Infra</a>
             <a href="/game" className="hover:text-white transition-colors">Game</a>
-            <a href="/db" className="hover:text-white transition-colors">DB</a>
-            <a href="/shield" className="hover:text-white transition-colors">Shield</a>
-            <a href="/drop" className="hover:text-white transition-colors">Drop</a>
+            <a href="https://db.sparrowx.net" className="hover:text-white transition-colors">DB</a>
+            <a href="https://file.sparrowx.net" className="hover:text-white transition-colors">Drop</a>
           </nav>
 
           <div className="flex items-center gap-2 text-xs">

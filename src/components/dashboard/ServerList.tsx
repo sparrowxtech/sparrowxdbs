@@ -53,8 +53,8 @@ function Usage({ label, used, limit, unit }: { label: string; used: number | nul
         <span className="text-muted-foreground">{label}</span>
         <span className="font-mono">{used == null ? `— / ${limit}${unit}` : `${used} / ${limit}${unit}`}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-[#0e121d]">
-        <div className="h-full rounded-full bg-gradient-discord transition-all duration-700" style={{ width: `${pct}%` }} />
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+        <div className="h-full rounded-full bg-emerald-400 transition-all duration-700" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -125,7 +125,7 @@ function ServerCard({
   const ssoConsoleHref = buildPanelSsoHref(s.identifier, "");
 
   return (
-    <div className="rounded-2xl border border-border bg-[#05060a]/90 p-5 flex flex-col justify-between">
+    <div className="rounded-2xl border border-white/[0.08] bg-black p-5 flex flex-col justify-between transition-colors hover:border-white/20">
       <div>
         <div className="flex items-start gap-3">
           {svc ? (
@@ -157,7 +157,7 @@ function ServerCard({
           type="button"
           onClick={copyAddr}
           disabled={!s.address}
-          className="mt-4 flex w-full items-center justify-between rounded-xl border border-border bg-[#080a10] px-3 py-2 font-mono text-xs hover:border-sky-400/50 transition-colors"
+          className="mt-4 flex w-full items-center justify-between rounded-xl border border-white/[0.07] bg-[#06070B] px-3 py-2 font-mono text-xs hover:border-white/25 transition-colors"
         >
           <span className="truncate text-foreground">{s.address ?? "Allocating address…"}</span>
           <Copy className="size-3.5 text-muted-foreground shrink-0" />
@@ -178,7 +178,7 @@ function ServerCard({
                 href={buildPanelSsoHref(s.identifier, item.subpath)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-[#080a10] px-2 py-2 text-[11px] font-medium text-secondary-foreground hover:border-sky-400/60 hover:text-white transition-colors"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#06070B] px-2 py-2 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white transition-colors"
               >
                 <Icon className="size-3.5 text-sky-400 shrink-0" aria-hidden="true" />
                 <span className="truncate">{item.label}</span>
@@ -293,7 +293,7 @@ function ServerCard({
               <Layers className="size-3.5 text-emerald-400" />
               <span className="hidden sm:inline">Egg</span>
             </Button>
-            <Button asChild size="sm" variant="discord" className="h-8 rounded-lg px-3 text-xs">
+            <Button asChild size="sm" variant="ivory" className="h-8 rounded-lg px-3 text-xs font-semibold">
               <a href={ssoConsoleHref} target="_blank" rel="noreferrer">
                 Panel <ExternalLink className="size-3" />
               </a>
@@ -330,7 +330,7 @@ export function ServerList({
 } = {}) {
   const { data, isLoading, error } = useServers();
   return (
-    <section id="servers" className="surface-3d scroll-mt-24 rounded-3xl p-6">
+    <section id="servers" className="rounded-2xl border border-white/[0.08] bg-[#06070B] scroll-mt-24 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-semibold">Your Servers · Live Panel Control</h2>

@@ -39,13 +39,9 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
     expect(resolveAutoCorrectedPath("/documentation", "game.sparrowx.net")).toBe("/docs/game");
     expect(resolveAutoCorrectedPath("/unknown-xyz", "game.sparrowx.net")).toBe("/game");
 
-    // Shield, Drop, Keys, API subdomains each respect their own home & docs
-    expect(resolveAutoCorrectedPath("/doc", "sec.sparrowx.net")).toBe("/docs/shield");
-    expect(resolveAutoCorrectedPath("/xyz", "sec.sparrowx.net")).toBe("/shield");
+    // Drop and API subdomains each respect their own home & docs
     expect(resolveAutoCorrectedPath("/doc", "file.sparrowx.net")).toBe("/docs/drop");
     expect(resolveAutoCorrectedPath("/xyz", "file.sparrowx.net")).toBe("/drop");
-    expect(resolveAutoCorrectedPath("/doc", "password.sparrowx.net")).toBe("/docs/keys");
-    expect(resolveAutoCorrectedPath("/xyz", "password.sparrowx.net")).toBe("/keys");
     expect(resolveAutoCorrectedPath("/doc", "api.sparrowx.net")).toBe("/docs/api");
     expect(resolveAutoCorrectedPath("/xyz", "api.sparrowx.net")).toBe("/gateway");
   });
@@ -54,10 +50,8 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
     expect(resolveAutoCorrectedPath("/infar", "sparrowx.net")).toBe("/infra");
     expect(resolveAutoCorrectedPath("/infar/dashbord", "sparrowx.net")).toBe("/infra/dashboard");
     expect(resolveAutoCorrectedPath("/gmae/dashbaord", "127.0.0.1")).toBe("/game/dashboard");
-    expect(resolveAutoCorrectedPath("/sheild", "sparrowx.net")).toBe("/shield");
     expect(resolveAutoCorrectedPath("/databse", "sparrowx.net")).toBe("/db");
     expect(resolveAutoCorrectedPath("/valut", "sparrowx.net")).toBe("/drop");
-    expect(resolveAutoCorrectedPath("/docs/sheild", "sparrowx.net")).toBe("/docs/shield");
     expect(resolveAutoCorrectedPath("/docs/dbs", "sparrowx.net")).toBe("/docs/db");
     expect(resolveAutoCorrectedPath("/docs/erros", "sparrowx.net")).toBe("/docs/errors");
     expect(resolveAutoCorrectedPath("/stry", "sparrowx.net")).toBe("/story");
@@ -66,7 +60,6 @@ describe("SparrowX subdomain-aware path & domain auto-correction", () => {
   it("auto-corrects typoed SparrowX subdomains to their canonical hosts", () => {
     expect(detectSubdomainContext("dbs.sparrowx.net").canonicalHost).toBe("db.sparrowx.net");
     expect(detectSubdomainContext("infar.sparrowx.net").canonicalHost).toBe("infra.sparrowx.net");
-    expect(detectSubdomainContext("sheild.sparrowx.net").canonicalHost).toBe("sec.sparrowx.net");
 
     expect(resolveCanonicalSubdomainRedirect("dbs.sparrowx.net", "/doc")).toBe(
       "https://db.sparrowx.net/docs/db",

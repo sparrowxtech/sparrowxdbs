@@ -88,12 +88,6 @@ const SparrowxApiGatewayPortal = lazy(() =>
 const SparrowxDropEngine = lazy(() =>
   import("@/components/SparrowxDropEngine").then((m) => ({ default: m.SparrowxDropEngine })),
 );
-const SparrowxKeysEngine = lazy(() =>
-  import("@/components/SparrowxKeysEngine").then((m) => ({ default: m.SparrowxKeysEngine })),
-);
-const SparrowxShieldEngine = lazy(() =>
-  import("@/components/SparrowxShieldEngine").then((m) => ({ default: m.SparrowxShieldEngine })),
-);
 const SparrowxInfraEngine = lazy(() =>
   import("@/components/SparrowxInfraEngine").then((m) => ({ default: m.SparrowxInfraEngine })),
 );
@@ -267,7 +261,16 @@ export const Route = createFileRoute("/")({
       search: search as Record<string, unknown>,
       hash,
     });
-    if (target) {
+    // On canonical product subdomains (db/infra/file/deploy/api), render the standalone
+    // product directly on `/` via seoKey instead of redirecting to `/db`, `/infra`, etc.
+    const canonicalHost = hostname.trim().toLowerCase().split(":")[0] ?? "";
+    const isCanonicalSubdomainRoot =
+      (canonicalHost === "db.sparrowx.net" && target?.to === "/db") ||
+      (canonicalHost === "infra.sparrowx.net" && target?.to === "/infra") ||
+      (canonicalHost === "file.sparrowx.net" && target?.to === "/drop") ||
+      (canonicalHost === "deploy.sparrowx.net" && target?.to === "/deploy") ||
+      (canonicalHost === "api.sparrowx.net" && target?.to === "/gateway");
+    if (target && !isCanonicalSubdomainRoot) {
       throw redirect({
         to: target.to,
         search: target.search as never,
@@ -1877,9 +1880,7 @@ function Dashboard() {
     studio: boolean;
     api: boolean;
     file: boolean;
-    password: boolean;
-    shield: boolean;
-  }>({ studio: false, api: false, file: false, password: false, shield: false });
+  }>({ studio: false, api: false, file: false });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1908,27 +1909,12 @@ function Dashboard() {
         hash.includes("key=") ||
         path.startsWith("/drop") ||
         path.startsWith("/f/"),
-      password:
-        h.startsWith("password.") ||
-        h.startsWith("passwd.") ||
-        h.startsWith("pass.") ||
-        h.startsWith("keys.") ||
-        params.get("password") === "1" ||
-        params.get("passwd") === "1" ||
-        params.get("keys") === "1",
-      shield:
-        h.startsWith("shield.") ||
-        h.startsWith("sec.") ||
-        params.get("shield") === "1" ||
-        params.get("sec") === "1",
     });
   }, []);
 
   const isStudioDomainOrParam = seoKey === "db" || clientIngressOverride.studio;
   const isApiDomainOrParam = seoKey === "gateway" || clientIngressOverride.api;
   const isFileDomainOrParam = seoKey === "drop" || clientIngressOverride.file;
-  const isPasswordDomainOrParam = seoKey === "keys" || clientIngressOverride.password;
-  const isShieldDomainOrParam = seoKey === "shield" || clientIngressOverride.shield;
   const isInfraDomain = seoKey === "infra";
   const isDeployDomain = seoKey === "deploy";
 
@@ -2001,18 +1987,6 @@ function Dashboard() {
         keywords: ["db", "database", "postgres", "sparrowbase", "supabase", "sql", "pooler", "vector"],
         action: () => {
           handleNavigate("SparrowX DB");
-          setSearch("");
-          setSearchOpen(false);
-        },
-      },
-      {
-        title: "SparrowX Shield (WAF & SOC)",
-        description: "Dedicated Edge WAF, DDoS defense, deep domain scanner & SOC workbench on sec.sparrowx.net",
-        category: "Security Module" as const,
-        badge: "sec.sparrowx.net",
-        keywords: ["waf", "web", "firewall", "shield", "soc", "ddos", "security", "sec"],
-        action: () => {
-          handleNavigate("SparrowX Shield");
           setSearch("");
           setSearchOpen(false);
         },
@@ -2181,29 +2155,6 @@ function Dashboard() {
       );
     }
 
-    // 4. If visiting password.sparrowx.net or passwd.sparrowx.net -> Direct to SparrowX Keys Cryptographic Engine
-    if (isPasswordDomainOrParam) {
-      return (
-        <Suspense fallback={lazyEngineFallback}>
-          <SparrowxKeysEngine />
-          <BackgroundEngineToaster />
-        </Suspense>
-      );
-    }
-
-    // 5. If visiting shield.sparrowx.net or ?shield=1 -> Direct to SparrowX Shield Edge Defense
-    if (isShieldDomainOrParam) {
-      return (
-        <Suspense fallback={lazyEngineFallback}>
-          <SparrowxShieldEngine
-            currentUser={currentUser}
-            onUserAuthenticated={handleUserAuthenticated}
-            onSignOut={handleSignOut}
-          />
-          <BackgroundEngineToaster />
-        </Suspense>
-      );
-    }
 
     // 5b. Dedicated SSR-safe subdomain landings (zero Master Landing flash on SSR)
     if (isInfraDomain) {
@@ -2241,10 +2192,6 @@ function Dashboard() {
                     db: "https://db.sparrowx.net",
                     file: "https://file.sparrowx.net",
                     drop: "https://file.sparrowx.net",
-                    password: "https://password.sparrowx.net",
-                    keys: "https://password.sparrowx.net",
-                    sec: "https://sec.sparrowx.net",
-                    shield: "https://sec.sparrowx.net",
                     infra: "https://infra.sparrowx.net",
                     deploy: "https://deploy.sparrowx.net",
                     netsec: "https://netsec.sparrowx.net",
@@ -2255,10 +2202,6 @@ function Dashboard() {
                     db: "/db",
                     file: "/drop",
                     drop: "/drop",
-                    password: "/keys",
-                    keys: "/keys",
-                    sec: "/shield",
-                    shield: "/shield",
                     infra: "/infra",
                     deploy: "/deploy",
                     game: "/game",
@@ -2417,21 +2360,6 @@ function Dashboard() {
     );
   }
 
-  if (activeNav === "SparrowX Shield" || activeNav === "Shield Edge Defense") {
-    return (
-      <Suspense fallback={lazyEngineFallback}>
-        <SparrowxShieldEngine
-          currentUser={currentUser}
-          onUserAuthenticated={handleUserAuthenticated}
-          onOpenClientArea={() => {
-            setActiveNav("My Services");
-            setPortalMode("client");
-          }}
-        />
-        <BackgroundEngineToaster />
-      </Suspense>
-    );
-  }
 
   const userInitials = currentUser?.fullName
     ? currentUser.fullName
