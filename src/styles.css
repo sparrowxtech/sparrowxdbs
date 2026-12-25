@@ -2513,10 +2513,13 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   max-height: 100dvh;
 }
 
-/* Keep Razorpay Checkout iframe interactive even when Radix/modal overlays are open */
-.razorpay-container,
-.razorpay-backdrop {
+/* Keep Razorpay Checkout container & iframe above app modals while leaving Razorpay's internal backdrop behind its iframe */
+.razorpay-container {
   pointer-events: auto !important;
   z-index: 2147483647 !important;
+}
+
+.razorpay-checkout-frame {
+  pointer-events: auto !important;
 }
 

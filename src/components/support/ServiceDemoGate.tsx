@@ -17,12 +17,13 @@ const DIRECT_SUBSCRIBE_PLANS: Partial<
       planName: string;
       amountInr: number;
       payService: "shield" | "infra" | "gateway" | "db" | "deploy";
+      href?: string;
     }
   >
 > = {
-  shield: { planId: "shield-starter", planName: "SparrowX Shield WAF — Starter", amountInr: 999, payService: "shield" },
-  infra: { planId: "infra-starter", planName: "SparrowX Cloud VPS — Starter", amountInr: 499, payService: "infra" },
-  db: { planId: "db-pro", planName: "SparrowX Cloud DB — Pro", amountInr: 499, payService: "db" },
+  shield: { planId: "plan-developer-starter", planName: "SparrowX Edge Core", amountInr: 430, payService: "shield" },
+  infra: { planId: "xeon-vps-1", planName: "Xeon Gold-1 VPS", amountInr: 420, payService: "infra", href: "/infra/configure" },
+  db: { planId: "db-starter", planName: "Startup Postgres", amountInr: 399, payService: "db" },
   deploy: { planId: "deploy-pro", planName: "SparrowX Deploy PaaS — Pro", amountInr: 499, payService: "deploy" },
   gateway: { planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799, payService: "gateway" },
 };
@@ -258,17 +259,30 @@ export function ServiceDemoContactCard({
         </p>
         {directPlan ? (
           <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setSubscribeOpen(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold px-5 py-2.5 text-sm transition-colors cursor-pointer"
-            >
-              <SparrowxCoinIcon className="size-4" size={16} lowPriority />
-              <span>
-                Subscribe &amp; Unlock Dashboard (₹{directPlan.amountInr.toLocaleString("en-IN")}/mo)
-              </span>
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </button>
+            {directPlan.href ? (
+              <a
+                href={directPlan.href}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold px-5 py-2.5 text-sm transition-colors cursor-pointer"
+              >
+                <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+                <span>
+                  Configure &amp; Deploy (from ₹{directPlan.amountInr.toLocaleString("en-IN")}/mo)
+                </span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubscribeOpen(true)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold px-5 py-2.5 text-sm transition-colors cursor-pointer"
+              >
+                <SparrowxCoinIcon className="size-4" size={16} lowPriority />
+                <span>
+                  Subscribe &amp; Unlock Dashboard (₹{directPlan.amountInr.toLocaleString("en-IN")}/mo)
+                </span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         ) : (
           <p className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#C7D2FE]">

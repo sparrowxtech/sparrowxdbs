@@ -272,7 +272,7 @@ export function createSparrowxPayOrder(input: {
     };
   } else if (input.method === "sparrowx_coins") {
     if (input.service === "wallet") {
-      throw new Error("Choose UPI QR or Binance USDT to top up your SparrowX Coins wallet.");
+      throw new Error("Use Razorpay to top up your Sparrow Credits wallet.");
     }
     order = {
       orderId,
@@ -880,7 +880,7 @@ export async function payOrderWithSparrowxCoins(input: {
       return {
         ok: false,
         status: 400,
-        error: "Use UPI QR or Binance USDT to top up SparrowX Coins.",
+        error: "Use Razorpay to top up Sparrow Credits.",
       };
     }
     if (order.customerEmail && order.customerEmail.toLowerCase() !== cleanEmail) {

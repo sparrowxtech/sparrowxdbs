@@ -22,14 +22,28 @@ import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 const PRESETS = [100, 250, 500, 1000, 2000];
 
-type RazorpayCtor = new (opts: Record<string, unknown>) => { open: () => void };
+type RazorpayCtor = new (opts: Record<string, unknown>) => {
+  open: () => void;
+  on: (event: string, handler: (resp: { error?: { description?: string } }) => void) => void;
+};
 
 function loadRazorpay(): Promise<RazorpayCtor> {
   const w = window as unknown as { Razorpay?: RazorpayCtor };
   if (w.Razorpay) return Promise.resolve(w.Razorpay);
   return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
+    );
+    if (existing) {
+      existing.addEventListener("load", () =>
+        w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Checkout failed to load")),
+      );
+      existing.addEventListener("error", () => reject(new Error("Checkout failed to load")));
+      return;
+    }
     const s = document.createElement("script");
     s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.async = true;
     s.onload = () => (w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Checkout failed to load")));
     s.onerror = () => reject(new Error("Checkout failed to load"));
     document.body.appendChild(s);
@@ -39,29 +53,47 @@ function loadRazorpay(): Promise<RazorpayCtor> {
 export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: boolean; onOpenChange: (o: boolean) => void; demo: boolean; razorpay: boolean }) {
   const [amount, setAmount] = useState(500);
   const [code, setCode] = useState("");
+  const [razorpayOpen, setRazorpayOpen] = useState(false);
   const refresh = useRefreshAll();
 
   const pay = useMutation({
     mutationFn: async () => {
-      const r = await startTopup({ data: { amount } });
-      const Razorpay = await loadRazorpay();
-      return new Promise<number>((resolve, reject) => {
-        const rz = new Razorpay({
-          key: r.keyId,
-          amount: r.amount,
-          currency: "INR",
-          name: "SparrowX Game Hosting",
-          description: `${amount} SparrowCoins`,
-          order_id: r.orderId,
-          theme: { color: "#5865F2" },
-          handler: (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
-            confirmTopup({ data: { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature } })
-              .then((x) => resolve(x.coins))
-              .catch(reject),
-          modal: { ondismiss: () => reject(new Error("Payment cancelled")) },
+      try {
+        const r = await startTopup({ data: { amount } });
+        const Razorpay = await loadRazorpay();
+        return await new Promise<number>((resolve, reject) => {
+          const rz = new Razorpay({
+            key: r.keyId,
+            amount: r.amount,
+            currency: "INR",
+            name: "SparrowX Game Hosting",
+            description: `${amount} SparrowCoins`,
+            order_id: r.orderId,
+            theme: { color: "#000000" },
+            handler: (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+              confirmTopup({ data: { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature } })
+                .then((x) => resolve(x.coins))
+                .catch(reject)
+                .finally(() => setRazorpayOpen(false));
+            },
+            modal: {
+              ondismiss: () => {
+                setRazorpayOpen(false);
+                reject(new Error("Payment cancelled"));
+              },
+            },
+          });
+          rz.on("payment.failed", (resp) => {
+            setRazorpayOpen(false);
+            reject(new Error(resp.error?.description || "Payment failed. Please try again."));
+          });
+          setRazorpayOpen(true);
+          rz.open();
         });
-        rz.open();
-      });
+      } catch (err) {
+        setRazorpayOpen(false);
+        throw err;
+      }
     },
     onSuccess: async (coins) => {
       await refresh();
@@ -85,7 +117,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
   const payDisabled = !demo && !razorpay;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open && !razorpayOpen} onOpenChange={onOpenChange}>
       <DialogContent className="theme-dashboard surface-3d max-w-md rounded-3xl border-border text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 font-display">

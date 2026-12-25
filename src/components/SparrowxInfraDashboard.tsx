@@ -2285,7 +2285,7 @@ export function SparrowxInfraDashboard() {
                     >
                       <SparrowxCoinIcon className="size-4" size={16} lowPriority />
                       <span>
-                        Pay {(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")} Coins / ₹{(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")}
+                        Add ₹{(activeServer?.monthlyPriceInr ?? 849).toLocaleString("en-IN")} Sparrow Credits
                       </span>
                     </button>
                   </div>
@@ -2589,13 +2589,9 @@ PROXMOX_STORAGE="local-lvm"
 # Optional: seed SparrowX Cloud Public IPv4 <-> Internal IP (10.10.10.x) pairs automatically
 SPARROWX_CLOUD_IP_POOL="51.79.10.11=10.10.10.11,51.79.10.12=10.10.10.12"
 
-# Unified SparrowX Pay Auto-Verification (All Services)
-SPARROWX_UPI_ID="yourmerchant@okaxis"
-SPARROWX_MERCHANT_NAME="SparrowX Cloud"
-# Option A: Direct UPI Notification Bridge Webhook
-SPARROWX_UPI_BRIDGE_SECRET="generate-32-char-hmac-secret"
-# Option B: Official Razorpay Webhook (optional)
+# Unified SparrowX Pay — Razorpay Checkout & Webhooks (All Services)
 RAZORPAY_KEY_ID="rzp_live_..."
+RAZORPAY_KEY_SECRET="your-razorpay-key-secret"
 RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
                   </pre>
 
@@ -2603,13 +2599,13 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
                     <div>
                       Webhook receiver URL:{" "}
                       <code className="text-emerald-300">
-                        https://infra.sparrowx.net/api/pay/upi-ingest
+                        https://sparrowx.net/api/public/razorpay/webhook
                       </code>
                     </div>
                     <div>
-                      Send header <code className="text-zinc-200">x-sparrowx-upi-secret</code> (Direct Bridge) or{" "}
-                      <code className="text-zinc-200">x-razorpay-signature</code> (Razorpay) with JSON{" "}
-                      <code className="text-zinc-200">{"{\"orderId\":\"SPX...\",\"amountInr\":849.00,\"utr\":\"4321...\"}"}</code>.
+                      Configure Razorpay event <code className="text-zinc-200">payment.captured</code> signed with{" "}
+                      <code className="text-zinc-200">x-razorpay-signature</code> using{" "}
+                      <code className="text-zinc-200">RAZORPAY_WEBHOOK_SECRET</code>.
                     </div>
                   </div>
                 </div>
@@ -2620,25 +2616,15 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
         </main>
       </div>
 
-      {/* Unified UPI Auto-Pay Modal */}
+      {/* Unified Razorpay Sparrow Credits Top-Up Modal */}
       <UpiAutoPayModal
         open={upiModalOpen}
         onClose={() => setUpiModalOpen(false)}
-        service="infra"
-        planId={activeServer?.planId ?? "vps-starter"}
-        planName={activeServer ? `${activeServer.name} Renewal` : "SparrowX Cloud Balance"}
+        service="wallet"
+        planId={`coins-${topupAmount}`}
+        planName={`${topupAmount.toLocaleString("en-IN")} Sparrow Credits`}
         amountInr={topupAmount}
         customerEmail={ssoUser?.email || ""}
-        metadata={
-          activeServer
-            ? {
-                category: activeServer.category,
-                hostname: activeServer.hostname,
-                region: activeServer.region,
-                os: activeServer.os,
-              }
-            : undefined
-        }
         onPaymentConfirmed={() => {
           void fetchServers();
           void fetchUpiOrders();

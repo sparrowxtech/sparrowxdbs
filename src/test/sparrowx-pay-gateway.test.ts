@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   attachRazorpayOrderToSparrowxOrder,
@@ -277,5 +279,107 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     const whRes = await confirmRazorpayWebhookOrder(whOrder.orderId, "pay_Webhook789", 50000);
     expect(whRes.applied).toBe(true);
     expect(whRes.order?.status).toBe("PAID");
+  });
+
+  it("accepts all /billing and ServiceDemoGate direct Razorpay checkout plans via POST /api/pay/order", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_catalog_key";
+    process.env.RAZORPAY_KEY_SECRET = "rzp_test_catalog_secret_2026";
+
+    const origFetch = globalThis.fetch;
+    let counter = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === "https://api.razorpay.com/v1/orders") {
+        const payload = JSON.parse(String(init?.body || "{}")) as { amount?: number };
+        counter += 1;
+        return new Response(
+          JSON.stringify({
+            id: `order_Catalog${counter}`,
+            amount: payload.amount ?? 0,
+            currency: "INR",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return origFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      const { Route: orderRoute } = await import("@/routes/api/pay/order");
+      const { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } = await import(
+        "@/lib/server/master-sso.server"
+      );
+      const token = await createMasterSsoToken({
+        id: "usr_catalogbuyer",
+        email: "catalog@sparrowx.net",
+        fullName: "Catalog Buyer",
+        role: "client",
+        tenantId: "tnt_catalogbuyer",
+      });
+      const cookie = `${MASTER_SSO_COOKIE_NAME}=${encodeURIComponent(token)}`;
+      const postH = (orderRoute.options.server as any)?.handlers?.POST as (ctx: {
+        request: Request;
+      }) => Promise<Response>;
+
+      const catalogPlans: Array<{
+        service: string;
+        planId: string;
+        planName: string;
+        amountInr: number;
+      }> = [
+        { service: "wallet", planId: "coins-500", planName: "500 Sparrow Credits", amountInr: 500 },
+        { service: "game", planId: "game-starter", planName: "Game Hosting Starter", amountInr: 199 },
+        { service: "db", planId: "db-starter", planName: "Startup Postgres", amountInr: 399 },
+        { service: "db", planId: "db-pro", planName: "Pro Vector Cluster", amountInr: 1199 },
+        { service: "shield", planId: "plan-developer-starter", planName: "SparrowX Edge Core", amountInr: 430 },
+        { service: "shield", planId: "plan-startup-shield", planName: "SparrowX Shield Pulse", amountInr: 1032 },
+        { service: "drop", planId: "drop-pro-vault", planName: "Drop Pro Vault (500 GB)", amountInr: 199 },
+        { service: "drop", planId: "drop-pro-max", planName: "Drop Pro Max (1 TB)", amountInr: 499 },
+        { service: "deploy", planId: "deploy-pro", planName: "Deploy Pro", amountInr: 499 },
+        { service: "gateway", planId: "gateway-pro", planName: "API Gateway Pro", amountInr: 499 },
+        { service: "gateway", planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799 },
+      ];
+
+      for (let i = 0; i < catalogPlans.length; i += 1) {
+        const plan = catalogPlans[i]!;
+        const res = await postH({
+          request: new Request("https://sparrowx.net/api/pay/order", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Cookie: cookie,
+              "x-real-ip": `198.51.100.${100 + i}`,
+            },
+            body: JSON.stringify({
+              method: "razorpay",
+              service: plan.service,
+              planId: plan.planId,
+              planName: plan.planName,
+              amountInr: plan.amountInr,
+            }),
+          }),
+        });
+        expect(res.status, `${plan.service}/${plan.planId}`).toBe(201);
+        const json = (await res.json()) as {
+          ok: boolean;
+          order: { razorpayOrderId?: string; razorpayKeyId?: string };
+        };
+        expect(json.ok).toBe(true);
+        expect(json.order.razorpayOrderId).toMatch(/^order_Catalog\d+$/);
+        expect(json.order.razorpayKeyId).toBe("rzp_test_catalog_key");
+      }
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("does not elevate .razorpay-backdrop z-index above the Razorpay checkout iframe", () => {
+    const css = fs.readFileSync(path.join(process.cwd(), "src/styles.css"), "utf8");
+    const backdropBlocks = css.match(/[^}]*\.razorpay-backdrop[^{]*\{[^}]*\}/g) ?? [];
+    for (const block of backdropBlocks) {
+      expect(block).not.toMatch(/z-index\s*:/i);
+    }
+    expect(css).toContain(".razorpay-container");
+    expect(css).toContain(".razorpay-checkout-frame");
   });
 });

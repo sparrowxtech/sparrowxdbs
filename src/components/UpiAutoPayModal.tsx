@@ -125,6 +125,7 @@ export function UpiAutoPayModal({
   const [order, setOrder] = useState<UpiCheckoutOrder | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [openingRazorpay, setOpeningRazorpay] = useState(false);
   const [walletAuth, setWalletAuth] = useState<boolean>(false);
@@ -170,6 +171,7 @@ export function UpiAutoPayModal({
     let active = true;
     setCreating(true);
     setError("");
+    setAuthRequired(false);
     setOrder(null);
 
     void fetch("/api/pay/order", {
@@ -186,7 +188,12 @@ export function UpiAutoPayModal({
         metadata,
       }),
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (res.status === 401 && active) {
+          setAuthRequired(true);
+        }
+        return (await res.json()) as { ok?: boolean; order?: UpiCheckoutOrder; error?: string };
+      })
       .then((json: { ok?: boolean; order?: UpiCheckoutOrder; error?: string }) => {
         if (!active) return;
         if (json.ok && json.order) {
@@ -383,8 +390,8 @@ export function UpiAutoPayModal({
           onClose();
         }
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm transition-opacity duration-150 ${
-        openingRazorpay && !verifyingPayment ? "opacity-0 pointer-events-none" : "opacity-100"
+      className={`fixed inset-0 z-50 items-center justify-center p-4 bg-black/80 backdrop-blur-sm ${
+        openingRazorpay && !verifyingPayment ? "hidden" : "flex"
       }`}
     >
       <div className="w-[min(560px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/[0.12] bg-[#000000] text-[#F4F6FA] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col">
@@ -718,12 +725,23 @@ export function UpiAutoPayModal({
         )}
 
         {error && (
-          <p
+          <div
             role="alert"
-            className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+            className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300 flex flex-wrap items-center justify-between gap-2.5"
           >
-            {error}
-          </p>
+            <span>{error}</span>
+            {authRequired && (
+              <a
+                href={`/login?next=${encodeURIComponent(
+                  typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/",
+                )}`}
+                className="inline-flex items-center gap-1 rounded-md bg-white hover:bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-black whitespace-nowrap transition-colors"
+              >
+                <span>Sign in to continue</span>
+                <ArrowRight className="size-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
         )}
         </div>
       </div>
