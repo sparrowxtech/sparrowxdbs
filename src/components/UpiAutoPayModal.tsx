@@ -501,7 +501,7 @@ export function UpiAutoPayModal({
             </div>
 
             {order.provisionedServer && (
-              <div className="rounded-lg border border-white/12 bg-[#070A10] p-4 space-y-1.5 text-xs">
+              <div className="rounded-lg border border-white/10 bg-[#050505] p-4 space-y-1.5 text-xs">
                 <div className="font-semibold text-white">
                   SparrowX Infra Instance Provisioned
                 </div>
@@ -550,7 +550,7 @@ export function UpiAutoPayModal({
 
         {!creating && order && order.status === "PENDING" && order.currency === "COINS" && (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-[#9EB2FF]/30 bg-gradient-to-br from-[#080B16] via-[#0B1022] to-[#060811] p-5 sm:p-6 space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-[#080808] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3.5">
                   <SparrowxMascotAvatar size="lg" showOnlineDot />
@@ -564,7 +564,7 @@ export function UpiAutoPayModal({
                     </div>
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#A5B4FC]/30 bg-[#05070E] px-4 py-2.5 text-right tabular-nums">
+                <div className="rounded-xl border border-white/10 bg-[#050505] px-4 py-2.5 text-right tabular-nums">
                   <div className="text-[10px] font-mono uppercase text-zinc-400">Order Cost</div>
                   <div className="text-xl font-extrabold text-white inline-flex items-center gap-1.5">
                     <SparrowxCoinIcon className="size-5" size={20} lowPriority />
@@ -574,20 +574,20 @@ export function UpiAutoPayModal({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
-                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-1">
                   <div className="text-zinc-400">Your Wallet Balance</div>
                   <div className="text-base font-bold text-white flex items-center gap-1.5">
                     <SparrowxCoinIcon className="size-4" size={16} lowPriority />
                     <span>{walletAuth ? `${walletCoins.toLocaleString("en-IN")} Coins` : "Sign in required"}</span>
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-1">
                   <div className="text-zinc-400">Required (1:1 INR)</div>
                   <div className="text-base font-bold text-[#C7D2FE]">
                     {order.amountInr.toLocaleString("en-IN")} Coins (₹{order.amountInr.toLocaleString("en-IN")})
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-[#05070C] p-3.5 space-y-1">
+                <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-1">
                   <div className="text-zinc-400">
                     {walletAuth && walletCoins >= order.amountInr ? "Remaining After Pay" : "Shortfall"}
                   </div>
@@ -620,7 +620,7 @@ export function UpiAutoPayModal({
                   type="button"
                   disabled={payingCoins}
                   onClick={() => void handlePayWithCoins()}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#E0E7FF] via-[#C7D2FE] to-[#93C5FD] hover:from-white hover:to-[#BFDBFE] disabled:opacity-60 px-5 py-3 text-sm font-extrabold text-[#05060A] shadow-[0_10px_30px_rgba(147,168,255,0.28)] cursor-pointer transition-all"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 px-5 py-3 text-sm font-extrabold text-[#000000] cursor-pointer transition-colors"
                 >
                   {payingCoins ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />

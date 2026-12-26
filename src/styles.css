@@ -87,22 +87,22 @@
   --radius: 0.5rem;
   --background: #000000;
   --foreground: oklch(0.96 0.005 255);
-  --card: #080808;
+  --card: #050505;
   --card-foreground: oklch(0.96 0.005 255);
-  --popover: #0A0A0A;
+  --popover: #0a0a0a;
   --popover-foreground: oklch(0.96 0.005 255);
   --primary: oklch(0.91 0.008 255);
   --primary-foreground: oklch(0.09 0.012 260);
-  --secondary: #111111;
+  --secondary: #0d0d0d;
   --secondary-foreground: oklch(0.93 0.006 255);
-  --muted: #0E0E0E;
+  --muted: #0a0a0a;
   --muted-foreground: oklch(0.76 0.010 255);
-  --accent: #161616;
+  --accent: #141414;
   --accent-foreground: oklch(0.97 0.005 255);
   --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.24 0 0);
-  --input: oklch(0.22 0 0);
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.12);
   --ring: oklch(0.84 0.010 255);
   --success: oklch(0.72 0.16 155);
   --warning: oklch(0.78 0.14 75);
@@ -116,9 +116,9 @@
   --sidebar-foreground: oklch(0.94 0.006 255);
   --sidebar-primary: oklch(0.91 0.008 255);
   --sidebar-primary-foreground: oklch(0.09 0.012 260);
-  --sidebar-accent: #141414;
+  --sidebar-accent: #121212;
   --sidebar-accent-foreground: oklch(0.97 0.005 255);
-  --sidebar-border: oklch(0.20 0 0);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: oklch(0.84 0.010 255);
 }
 
@@ -126,22 +126,22 @@
   color-scheme: dark;
   --background: #000000;
   --foreground: oklch(0.96 0.005 255);
-  --card: #080808;
+  --card: #050505;
   --card-foreground: oklch(0.96 0.005 255);
-  --popover: #0A0A0A;
+  --popover: #0a0a0a;
   --popover-foreground: oklch(0.96 0.005 255);
   --primary: oklch(0.91 0.008 255);
   --primary-foreground: oklch(0.09 0.012 260);
-  --secondary: #111111;
+  --secondary: #0d0d0d;
   --secondary-foreground: oklch(0.93 0.006 255);
-  --muted: #0E0E0E;
+  --muted: #0a0a0a;
   --muted-foreground: oklch(0.76 0.010 255);
-  --accent: #161616;
+  --accent: #141414;
   --accent-foreground: oklch(0.97 0.005 255);
   --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.24 0 0);
-  --input: oklch(0.22 0 0);
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.12);
   --ring: oklch(0.84 0.010 255);
   --success: oklch(0.72 0.16 155);
   --warning: oklch(0.78 0.14 75);
@@ -155,9 +155,9 @@
   --sidebar-foreground: oklch(0.94 0.006 255);
   --sidebar-primary: oklch(0.91 0.008 255);
   --sidebar-primary-foreground: oklch(0.09 0.012 260);
-  --sidebar-accent: #141414;
+  --sidebar-accent: #121212;
   --sidebar-accent-foreground: oklch(0.97 0.005 255);
-  --sidebar-border: oklch(0.20 0 0);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: oklch(0.84 0.010 255);
 }
 
@@ -290,14 +290,14 @@ p {
 }
 
 .vibe-glass-panel {
-  background: #080808;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: none;
 }
 
 .vibe-feature-card {
   background: #050505;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: none;
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -308,11 +308,9 @@ p {
 
 .vibe-feature-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 8px 20px -6px rgba(0, 0, 0, 0.7),
-    0 22px 46px -16px rgba(0, 0, 0, 0.95);
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: #080808;
+  box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.9);
 }
 
 @keyframes spx-marquee {
@@ -665,9 +663,9 @@ html {
   /* Pure Jet Black & Midnight Black */
   --background: #000000;
   --foreground: #f4f6fa;
-  --card: #06070b;
+  --card: #050505;
   --card-foreground: #f4f6fa;
-  --popover: #090b10;
+  --popover: #0a0a0a;
   --popover-foreground: #f4f6fa;
   --discord: #3b82f6;
   --discord-deep: #2563eb;
@@ -676,21 +674,21 @@ html {
   --warning: #fbbf24;
   --primary: #3b82f6;
   --primary-foreground: #ffffff;
-  --secondary: #0c0e14;
+  --secondary: #0a0a0a;
   --secondary-foreground: #e2e8f0;
-  --muted: #0a0c12;
+  --muted: #080808;
   --muted-foreground: #9ca3af;
-  --accent: #11131a;
+  --accent: #121212;
   --accent-foreground: #ffffff;
-  --border: rgba(255, 255, 255, 0.085);
-  --input: #080a0f;
-  --ring: rgba(255, 255, 255, 0.35);
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #050505;
+  --ring: rgba(255, 255, 255, 0.32);
   --svc: #3b82f6;
-  --glass: rgba(6, 7, 11, 0.94);
+  --glass: rgba(5, 5, 5, 0.94);
   --shadow-discord: 0 0 0 1px rgba(255, 255, 255, 0.1);
   --gradient-discord: linear-gradient(135deg, #2563eb, #1d4ed8);
-  --gradient-card: linear-gradient(180deg, #090b10 0%, #050608 100%);
-  --shadow-card: 0 16px 40px -24px rgba(0, 0, 0, 0.9);
+  --gradient-card: linear-gradient(180deg, #080808 0%, #050505 100%);
+  --shadow-card: 0 12px 32px -20px rgba(0, 0, 0, 0.9);
   font-family: var(--font-sans);
 }
 
@@ -756,8 +754,8 @@ dialog.spx-native-dialog::backdrop {
   max-block-size: min(560px, 72vh);
   container-type: inline-size;
   border-radius: 1rem;
-  border: 1px solid #1c2233;
-  background: #05060a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #050505;
 }
 
 .spx-admin-table {
@@ -772,14 +770,14 @@ dialog.spx-native-dialog::backdrop {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: #0b0e17;
+  background: #0a0a0a;
 }
 
 .spx-admin-table tbody th {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: #05060a;
+  background: #050505;
 }
 
 @container (width < 680px) {
@@ -1231,11 +1229,11 @@ dialog.spx-native-dialog[open] {
    SPARROWX DEPLOY — OBSIDIAN & BRUSHED METALLIC SILVER DESIGN SYSTEM
    ============================================================================ */
 :root {
-  --spx-canvas: #05060a;
-  --spx-surface: #090b11;
-  --spx-surface-elevated: #10131c;
-  --spx-input: #06080e;
-  --spx-border: rgba(255, 255, 255, 0.07);
+  --spx-canvas: #000000;
+  --spx-surface: #050505;
+  --spx-surface-elevated: #0a0a0a;
+  --spx-input: #050505;
+  --spx-border: rgba(255, 255, 255, 0.08);
   --spx-border-hover: rgba(255, 255, 255, 0.14);
 }
 
@@ -1658,9 +1656,9 @@ dialog.spx-ai-dialog::backdrop {
 .spx-scroll-progress-bar {
   position: absolute;
   inset: auto 0 -1px 0;
-  height: 2px;
-  background: linear-gradient(90deg, #f59e0b 0%, #5b87ff 38%, #8b5cf6 68%, #10b981 100%);
-  box-shadow: 0 0 14px rgba(91, 135, 255, 0.75);
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
   transform-origin: 0 50%;
   transform: scaleX(0);
   pointer-events: none;
@@ -1893,22 +1891,20 @@ dialog.spx-ai-dialog::backdrop {
    SPARROWX SHIELD — OBSIDIAN & BRUSHED SILVER TACTICAL SOC SYSTEM
    ============================================================================ */
 .spx-shield-shell {
-  --spx-canvas: #04060a;
-  --spx-panel: #090d15;
-  --spx-panel-elevated: #0e1420;
-  --spx-viewport: #060910;
-  --spx-ink: #f3f6fb;
-  --spx-ink-secondary: #9aa5b8;
-  --spx-ink-muted: #6e7b91;
-  --spx-silver: #e6edf7;
+  --spx-canvas: #000000;
+  --spx-panel: #050505;
+  --spx-panel-elevated: #0a0a0a;
+  --spx-viewport: #000000;
+  --spx-ink: #f4f6fa;
+  --spx-ink-secondary: #a1a1aa;
+  --spx-ink-muted: #71717a;
+  --spx-silver: #e4e4e7;
   --spx-emerald: #10b981;
   --spx-amber: #f59e0b;
   --spx-crimson: #f43f5e;
   --spx-sky: #38bdf8;
   background-color: var(--spx-canvas);
-  background-image:
-    radial-gradient(ellipse 70% 42% at 50% -6%, rgba(226, 232, 240, 0.055), transparent 62%),
-    radial-gradient(ellipse 46% 32% at 18% 0%, rgba(16, 185, 129, 0.045), transparent 65%);
+  background-image: none;
   color: var(--spx-ink);
   transition: background-image 360ms ease;
 }
@@ -1986,11 +1982,9 @@ dialog.spx-ai-dialog::backdrop {
 }
 
 .spx-shield-card {
-  background-color: #090d15;
-  border: 1px solid rgba(226, 232, 240, 0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 14px 36px -18px rgba(0, 0, 0, 0.72);
+  background-color: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
 }
 
 .spx-shield-scroll {
@@ -2106,17 +2100,13 @@ dialog.spx-ai-dialog::backdrop {
    ========================================================================== */
 
 .spx-infra-metal-card {
-  background:
-    linear-gradient(160deg, rgba(15, 29, 58, 0.42) 0%, rgba(5, 7, 14, 0.94) 38%, rgba(10, 16, 32, 0.96) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(226, 232, 240, 0.08),
-    inset 0 -18px 36px rgba(15, 29, 58, 0.35),
-    0 14px 34px -18px rgba(0, 0, 0, 0.92);
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: none;
   transition:
-    border-color 220ms ease,
-    box-shadow 240ms ease,
-    transform 240ms ease;
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 200ms ease;
 }
 
 .spx-infra-metal-card::before {

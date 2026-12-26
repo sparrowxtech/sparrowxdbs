@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ============================================================================
 # SPARROWX SOVEREIGN SELF-HOSTED DOCKERFILE (OVH UBUNTU SERVER)
 # ============================================================================
@@ -6,7 +7,12 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm install --legacy-peer-deps
+RUN --mount=type=cache,target=/root/.npm \
+    if [ -f package-lock.json ]; then \
+      npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund || npm install --legacy-peer-deps --prefer-offline --no-audit --no-fund; \
+    else \
+      npm install --legacy-peer-deps --prefer-offline --no-audit --no-fund; \
+    fi
 
 COPY . .
 

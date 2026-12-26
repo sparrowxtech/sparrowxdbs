@@ -990,17 +990,17 @@ export function SparrowxSentraSocWorkbench({
   return (
     <section
       aria-label="SparrowX Security Operations Workbench"
-      className={`spx-shield-card spx-cockpit-frame font-soc relative overflow-clip rounded-xl border border-t-2 bg-[#090D15] text-[#F3F6FB] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_20px_60px_rgba(0,0,0,0.62)] transition-colors ${
+      className={`spx-shield-card spx-cockpit-frame font-soc relative overflow-clip rounded-xl border border-t-2 bg-[#0A0A0A] text-[#F3F6FB] transition-colors ${
         isDrillRunning || activeCriticalCount > 0
-          ? "border-white/[0.09] border-t-[#F43F5E]/80 shadow-[0_-4px_32px_-12px_rgba(244,63,94,0.45),0_20px_60px_rgba(0,0,0,0.62)]"
+          ? "border-white/[0.09] border-t-[#F43F5E]/80"
           : "border-white/[0.08] border-t-[#10B981]/55"
       }`}
     >
       {/* COMPACT WORKBENCH HEADER (Embedded eliminates duplicate clock/profile/sign-out/rail) */}
       {embedded ? (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D121D] px-4 py-2.5">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D0D0D] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[#060910] p-0.5 text-[11px] font-mono">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[#050505] p-0.5 text-[11px] font-mono">
               <button
                 type="button"
                 onClick={() => {
@@ -1054,7 +1054,7 @@ export function SparrowxSentraSocWorkbench({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search hosts, IPs…"
-                className="h-8 w-full rounded-lg border border-white/[0.09] bg-[#060910] pl-8 pr-2.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30 transition-colors"
+                className="h-8 w-full rounded-lg border border-white/[0.09] bg-[#050505] pl-8 pr-2.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30 transition-colors"
               />
             </div>
 
@@ -1084,7 +1084,7 @@ export function SparrowxSentraSocWorkbench({
         </div>
       ) : (
       /* STANDALONE TOP COMMAND HEADER */
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D121D]/95 px-4 py-2.5">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D0D0D]/95 px-4 py-2.5">
         {/* Left: Official SparrowX Shield Logo + Breadcrumb */}
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -1093,7 +1093,7 @@ export function SparrowxSentraSocWorkbench({
               setInternalMode("queue");
               onSelectRailMode?.("queue");
             }}
-            className="flex size-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#060910] transition-colors hover:border-white/[0.28] cursor-pointer shrink-0"
+            className="flex size-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#050505] transition-colors hover:border-white/[0.28] cursor-pointer shrink-0"
             title="Return to Live SOC Queue"
           >
             <img
@@ -1129,7 +1129,7 @@ export function SparrowxSentraSocWorkbench({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search hosts, users, IPs…"
-            className="h-8 w-full rounded-lg border border-white/[0.08] bg-[#121620] pl-8 pr-3 text-xs text-[#F4F6FA] placeholder-[#F4F6FA]/40 focus:outline-none focus-visible:border-white/30 transition-colors"
+            className="h-8 w-full rounded-lg border border-white/[0.08] bg-[#111111] pl-8 pr-3 text-xs text-[#F4F6FA] placeholder-[#F4F6FA]/40 focus:outline-none focus-visible:border-white/30 transition-colors"
           />
         </div>
 
@@ -1142,7 +1142,7 @@ export function SparrowxSentraSocWorkbench({
               setInternalMode(next);
               onSelectRailMode?.(next);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#121620] px-2.5 py-1 text-[11px] font-medium text-[#F4F6FA]/85 transition-colors hover:border-white/25 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#111111] px-2.5 py-1 text-[11px] font-medium text-[#F4F6FA]/85 transition-colors hover:border-white/25 cursor-pointer"
             title="Toggle Live Calm Radar View"
           >
             <span className={`size-1.5 rounded-full ${allowDemoFallback || assets.length > 0 ? "bg-[#10B981]" : "bg-[#F59E0B]"}`} />
@@ -1153,8 +1153,8 @@ export function SparrowxSentraSocWorkbench({
             {clockUtc} UTC
           </span>
 
-          <div className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#121620] pl-1.5 pr-2.5 py-1">
-            <span className="grid size-5 place-items-center rounded-full bg-[#1E2433] text-[10px] font-semibold text-[#E2E8F0]">
+          <div className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111111] pl-1.5 pr-2.5 py-1">
+            <span className="grid size-5 place-items-center rounded-full bg-[#161616] text-[10px] font-semibold text-[#E2E8F0]">
               {operatorInitials}
             </span>
             <div className="hidden sm:flex items-center gap-1.5 text-[11px]">
@@ -1283,7 +1283,7 @@ export function SparrowxSentraSocWorkbench({
           <div className="hidden lg:flex flex-col items-center gap-2">
             <span
               title="SparrowX Edge Daemon Connected"
-              className="grid size-7 place-items-center rounded-full border border-white/10 bg-[#121620] text-[10px] font-semibold text-[#F4F6FA]/75"
+              className="grid size-7 place-items-center rounded-full border border-white/10 bg-[#111111] text-[10px] font-semibold text-[#F4F6FA]/75"
             >
               {operatorInitials}
             </span>
@@ -1292,7 +1292,7 @@ export function SparrowxSentraSocWorkbench({
         )}
 
         {/* 2. LEFT PANE: LIVE QUEUE & TRIAGE FUNNEL */}
-        <aside className="min-w-0 flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#080C14]">
+        <aside className="min-w-0 flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505]">
           {/* Alerts Summary Block */}
           <div className="border-b border-white/[0.08] p-3.5 space-y-3">
             <div className="flex items-center justify-between text-xs">
@@ -1328,19 +1328,19 @@ export function SparrowxSentraSocWorkbench({
 
             {/* Compact 3-Column Mini-Stat Strip */}
             <div className="grid grid-cols-3 gap-1.5 font-mono tabular-nums">
-              <div className="rounded-lg border border-white/[0.07] bg-[#060910] px-2 py-1.5 text-center">
+              <div className="rounded-lg border border-white/[0.07] bg-[#050505] px-2 py-1.5 text-center">
                 <span className="block text-sm font-semibold text-[#10B981]">
                   {allowDemoFallback ? "3,861" : resolvedCases.length}
                 </span>
                 <span className="block text-[9px] text-[#6E7B91]">Resolved</span>
               </div>
-              <div className="rounded-lg border border-white/[0.07] bg-[#060910] px-2 py-1.5 text-center">
+              <div className="rounded-lg border border-white/[0.07] bg-[#050505] px-2 py-1.5 text-center">
                 <span className="block text-sm font-semibold text-[#F3F6FB]">
                   {allowDemoFallback ? "51" : openCases.length}
                 </span>
                 <span className="block text-[9px] text-[#6E7B91]">Active</span>
               </div>
-              <div className="rounded-lg border border-white/[0.07] bg-[#060910] px-2 py-1.5 text-center">
+              <div className="rounded-lg border border-white/[0.07] bg-[#050505] px-2 py-1.5 text-center">
                 <span
                   className={`block text-sm font-semibold ${
                     activeCriticalCount > 0 ? "text-[#F43F5E]" : "text-[#9AA5B8]"
@@ -1357,7 +1357,7 @@ export function SparrowxSentraSocWorkbench({
           <div
             role="tablist"
             aria-label="Incident queue filter"
-            className="spx-soc-tablist border-b border-white/[0.08] px-1.5 text-xs bg-[#090D15]"
+            className="spx-soc-tablist border-b border-white/[0.08] px-1.5 text-xs bg-[#0A0A0A]"
           >
             {(
               [
@@ -1471,7 +1471,7 @@ export function SparrowxSentraSocWorkbench({
         </aside>
 
         {/* 3. CENTER WORKSPACE: ACTIVE INCIDENT OR LIVING PERIMETER RADAR */}
-        <div className="min-w-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#060910] p-3.5 sm:p-4">
+        <div className="min-w-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505] p-3.5 sm:p-4">
           {isCalmMode ? (
             /* LIVING PERIMETER RADAR VIEW — Zero-Incident State Feels Visibly Alive */
             <div className="flex flex-1 flex-col justify-between gap-3">
@@ -1484,7 +1484,7 @@ export function SparrowxSentraSocWorkbench({
                 simulationActive={isDrillRunning}
               />
 
-              <div className="rounded-xl border border-white/[0.08] bg-[#090D15] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
                   <h2 className="text-sm sm:text-base font-semibold tracking-tight text-[#F3F6FB]">
                     {allowDemoFallback
@@ -1515,7 +1515,7 @@ export function SparrowxSentraSocWorkbench({
               </div>
 
               <div className="grid w-full grid-cols-3 gap-2.5">
-                <div className="rounded-xl border border-white/[0.08] bg-[#090D15] px-3.5 py-2.5 text-left">
+                <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-left">
                   <div className="font-mono text-lg font-semibold text-[#F3F6FB] tabular-nums leading-tight">
                     {allowDemoFallback ? "1.8 s" : `${openCases.length}`}
                   </div>
@@ -1523,7 +1523,7 @@ export function SparrowxSentraSocWorkbench({
                     {allowDemoFallback ? "median triage" : "open escalations"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#090D15] px-3.5 py-2.5 text-left">
+                <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-left">
                   <div className="font-mono text-lg font-semibold text-[#F3F6FB] tabular-nums leading-tight">
                     {allowDemoFallback ? "142" : `${Math.max(assets.length, 1)}`}
                   </div>
@@ -1531,7 +1531,7 @@ export function SparrowxSentraSocWorkbench({
                     {allowDemoFallback ? "WAF rules armed" : "monitored endpoints"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#090D15] px-3.5 py-2.5 text-left">
+                <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-left">
                   <div className="font-mono text-lg font-semibold text-[#10B981] tabular-nums leading-tight">
                     {allowDemoFallback ? "98.7%" : assets.length > 0 ? "ARMED" : "READY"}
                   </div>
@@ -1615,7 +1615,7 @@ export function SparrowxSentraSocWorkbench({
               </div>
 
               {/* 4 KPI Strip with Live Ticking Timer */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 overflow-clip rounded-xl border border-white/[0.08] bg-[#090D15] divide-x divide-y sm:divide-y-0 divide-white/[0.07]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 overflow-clip rounded-xl border border-white/[0.08] bg-[#0A0A0A] divide-x divide-y sm:divide-y-0 divide-white/[0.07]">
                 <div className="p-3.5 space-y-1">
                   <span className="text-[11px] text-[#F4F6FA]/50 block">Alerts grouped</span>
                   <span className="text-2xl font-medium text-[#F4F6FA] tabular-nums">
@@ -1669,7 +1669,7 @@ export function SparrowxSentraSocWorkbench({
               </div>
 
               {/* Interactive SVG Attack Path Graph */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#090D15] p-4 space-y-3">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[#F3F6FB]">Attack path</span>
                   <div className="flex items-center gap-4 text-[11px] text-[#9AA5B8]">
@@ -1913,7 +1913,7 @@ export function SparrowxSentraSocWorkbench({
                         {primaryHost.evidence.map((ev) => (
                           <span
                             key={ev}
-                            className="rounded border border-[#F4F6FA]/10 bg-[#090B11]/80 px-2 py-0.5 font-mono text-[10px] text-[#F4F6FA]/75"
+                            className="rounded border border-[#F4F6FA]/10 bg-[#0A0A0A]/80 px-2 py-0.5 font-mono text-[10px] text-[#F4F6FA]/75"
                           >
                             {ev}
                           </span>
@@ -1942,7 +1942,7 @@ export function SparrowxSentraSocWorkbench({
                           <button
                             type="button"
                             onClick={() => void handleContainCase(activeCase)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F9103A] px-3.5 py-2 text-xs font-medium text-[#F4F6FA] transition-colors hover:bg-[#F9103A]/90 cursor-pointer shadow-[0_6px_20px_rgba(249,16,58,0.28)]"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F9103A] px-3.5 py-2 text-xs font-medium text-[#F4F6FA] transition-colors hover:bg-[#F9103A]/90 cursor-pointer"
                           >
                             <ShieldAlert className="size-3.5" />
                             <span>Contain host</span>
@@ -1954,7 +1954,7 @@ export function SparrowxSentraSocWorkbench({
                                 prev === primaryHost.id ? null : primaryHost.id,
                               )
                             }
-                            className="rounded-lg border border-[#F4F6FA]/12 bg-[#121622] px-3.5 py-2 text-xs font-medium text-[#F4F6FA]/85 transition-colors hover:border-[#F4F6FA]/25 cursor-pointer"
+                            className="rounded-lg border border-[#F4F6FA]/12 bg-[#111111] px-3.5 py-2 text-xs font-medium text-[#F4F6FA]/85 transition-colors hover:border-[#F4F6FA]/25 cursor-pointer"
                           >
                             {investigatedHostId === primaryHost.id
                               ? "Hide forensics"
@@ -1964,7 +1964,7 @@ export function SparrowxSentraSocWorkbench({
                       )}
 
                       {investigatedHostId === primaryHost.id && (
-                        <div className="rounded-lg border border-[#F4F6FA]/10 bg-[#090B11] p-3 text-[11px] font-mono space-y-1.5 text-[#F4F6FA]/75">
+                        <div className="rounded-lg border border-[#F4F6FA]/10 bg-[#0A0A0A] p-3 text-[11px] font-mono space-y-1.5 text-[#F4F6FA]/75">
                           <div>
                             <span className="text-[#FFEBB9]">Process: </span>
                             <span>{primaryHost.processTree}</span>
@@ -1985,7 +1985,7 @@ export function SparrowxSentraSocWorkbench({
                       return (
                         <div
                           key={host.id}
-                          className="rounded-xl border border-[#F4F6FA]/[0.07] bg-[#0D1017] p-3.5 space-y-1.5"
+                          className="rounded-xl border border-[#F4F6FA]/[0.07] bg-[#0A0A0A] p-3.5 space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
@@ -2020,7 +2020,7 @@ export function SparrowxSentraSocWorkbench({
         </div>
 
         {/* 4. RIGHT PANE: KINETIC SPARROWX SENSE THREAT ENGINE + AI TRIAGE TIMELINE */}
-        <aside className="min-w-0 flex flex-col bg-[#080C14]">
+        <aside className="min-w-0 flex flex-col bg-[#050505]">
           <div className="border-b border-white/[0.08] p-3.5">
             <SparrowxSenseCore
               state={sensePosture}
@@ -2068,7 +2068,7 @@ export function SparrowxSentraSocWorkbench({
               </div>
 
               {isCalmMode || !activeCase ? (
-                <div className="rounded-xl border border-white/[0.08] bg-[#060910] p-3.5 space-y-1.5 text-left">
+                <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-1.5 text-left">
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F6FB]">
                     <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
                     <span>Telemetry Armed</span>
@@ -2095,7 +2095,7 @@ export function SparrowxSentraSocWorkbench({
                         {step.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded border border-white/[0.08] bg-[#0E1420] px-1.5 py-0.5 font-mono text-[10px] text-[#E6EDF7]"
+                            className="rounded border border-white/[0.08] bg-[#0D0D0D] px-1.5 py-0.5 font-mono text-[10px] text-[#E6EDF7]"
                           >
                             {tag}
                           </span>

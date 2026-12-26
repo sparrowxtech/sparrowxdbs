@@ -275,12 +275,12 @@ export function SparrowxInfraConfigurator({
   return (
     <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
       {/* Top Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/95 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <a
               href="/infra"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>All 16 Plans</span>
@@ -301,7 +301,7 @@ export function SparrowxInfraConfigurator({
 
           <div className="flex items-center gap-2">
             <SparrowxWalletPill compact />
-            <div className="inline-flex rounded-lg border border-white/15 bg-[#080808] p-0.5 text-xs font-mono">
+            <div className="inline-flex rounded-lg border border-white/10 bg-[#050505] p-0.5 text-xs font-mono">
               {(["INR", "USD"] as const).map((cur) => (
                 <button
                   key={cur}
@@ -309,7 +309,7 @@ export function SparrowxInfraConfigurator({
                   onClick={() => setCurrency(cur)}
                   className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     currency === cur
-                      ? "bg-sky-400 text-black font-bold"
+                      ? "bg-white text-black font-bold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -322,7 +322,7 @@ export function SparrowxInfraConfigurator({
               href={DISCORD_SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#5865F2]/45 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-white/25 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
             >
               <DiscordLogo className="size-4 text-[#8B95FF]" />
               <span className="hidden sm:inline">Discord Support</span>
@@ -333,7 +333,7 @@ export function SparrowxInfraConfigurator({
               href={customPlanWhatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-emerald-500/40 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors"
             >
               <WhatsAppLogo className="size-4 text-[#25D366]" />
               <span className="hidden sm:inline">Custom Quote · WhatsApp</span>
@@ -360,7 +360,7 @@ export function SparrowxInfraConfigurator({
           {/* LEFT 8 COLUMNS */}
           <div className="lg:col-span-8 space-y-8">
             {/* STEP 1: PLAN SELECTOR */}
-            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
@@ -408,10 +408,10 @@ export function SparrowxInfraConfigurator({
                       key={plan.id}
                       type="button"
                       onClick={() => handleSelectPlan(plan)}
-                      className={`group rounded-xl border p-3.5 text-left transition-all cursor-pointer flex items-start gap-3 ${
+                      className={`group rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-start gap-3 ${
                         active
-                          ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#080808] hover:border-white/25"
+                          ? "border-sky-400 bg-[#0A0A0A]"
+                          : "border-white/[0.08] bg-[#0A0A0A] hover:border-white/20"
                       }`}
                     >
                       {isXeon ? (
@@ -448,7 +448,7 @@ export function SparrowxInfraConfigurator({
             </section>
 
             {/* STEP 2: UNIFIED APAC NODE */}
-            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
@@ -471,10 +471,10 @@ export function SparrowxInfraConfigurator({
                       key={r.id}
                       type="button"
                       onClick={() => setRegion(r.id)}
-                      className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                      className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                         active
-                          ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#080808] hover:border-white/25"
+                          ? "border-sky-400 bg-[#0A0A0A]"
+                          : "border-white/[0.08] bg-[#0A0A0A] hover:border-white/20"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -497,7 +497,7 @@ export function SparrowxInfraConfigurator({
             {/* STEP 3: OPERATING SYSTEM */}
             <section
               id="os-selection"
-              className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-4"
+              className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -543,14 +543,14 @@ export function SparrowxInfraConfigurator({
                       onClick={() => setSelectedOsId(os.id)}
                       disabled={!available}
                       data-os-id={os.id}
-                      className={`group relative rounded-xl border p-3.5 text-left transition-all ${available ? "cursor-pointer" : "cursor-not-allowed opacity-50"} ${
+                      className={`group relative rounded-xl border p-3.5 text-left transition-colors ${available ? "cursor-pointer" : "cursor-not-allowed opacity-50"} ${
                         active
-                          ? "border-sky-400 bg-sky-400/10 ring-1 ring-sky-400/40"
-                          : "border-white/10 bg-[#080808] hover:border-white/25 hover:bg-white/[0.03]"
+                          ? "border-sky-400 bg-[#0A0A0A]"
+                          : "border-white/[0.08] bg-[#0A0A0A] hover:border-white/20"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-[#050505]">
                           <OsBrandIcon
                             iconKey={os.iconKey}
                             color={os.brandColor}
@@ -558,10 +558,12 @@ export function SparrowxInfraConfigurator({
                           />
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          className={`font-mono text-[10px] font-semibold ${
                             os.monthlyAddonUsd > 0
-                              ? "border border-amber-400/35 bg-amber-400/10 text-amber-300"
-                              : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              ? "text-amber-300"
+                              : available
+                                ? "text-emerald-400"
+                                : "text-zinc-500"
                           }`}
                         >
                           {os.monthlyAddonUsd > 0
@@ -598,7 +600,7 @@ export function SparrowxInfraConfigurator({
             </section>
 
             {/* STEP 4: HOSTNAME, BILLING (-15% / -20%) & IPv4 ADD-ONS */}
-            <section className="rounded-2xl border border-white/12 bg-[#050505] p-5 sm:p-6 space-y-5">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-7 place-items-center rounded-lg bg-sky-400/15 border border-sky-400/30 font-mono text-xs font-bold text-sky-300">
                   4
@@ -749,12 +751,12 @@ export function SparrowxInfraConfigurator({
             {/* STEP 5: CUSTOM PLAN ON WHATSAPP */}
             <section
               id="custom-plan"
-              className="rounded-2xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/35 via-[#07110E] to-[#05070D] p-5 sm:p-6 space-y-4"
+              className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-xl bg-[#25D366] text-white shadow-[0_6px_18px_rgba(37,211,102,0.4)]">
-                    <WhatsAppLogo className="size-6" />
+                  <span className="grid size-10 place-items-center rounded-lg border border-white/[0.08] bg-[#0A0A0A] text-[#25D366]">
+                    <WhatsAppLogo className="size-5" />
                   </span>
                   <div>
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
@@ -770,7 +772,7 @@ export function SparrowxInfraConfigurator({
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
                 Need extra storage, custom IPv4 subnets, multi-node Singapore + Sydney clusters, or free initial migration from your existing host? Send your requirements directly to our engineers.
               </p>
 
@@ -780,13 +782,13 @@ export function SparrowxInfraConfigurator({
                   value={customNotes}
                   onChange={(e) => setCustomNotes(e.target.value)}
                   placeholder="e.g., 64 GB ECC RAM, custom RAID storage, Singapore or Sydney node..."
-                  className="flex-1 rounded-xl border border-emerald-500/30 bg-black/50 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
+                  className="flex-1 rounded-lg border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
                 />
                 <a
                   href={DISCORD_SUPPORT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 px-4 py-2.5 text-xs sm:text-sm font-bold text-indigo-100 hover:text-white transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
                 >
                   <DiscordLogo className="size-[18px] text-[#8B95FF]" />
                   <span>Join Discord</span>
@@ -795,7 +797,7 @@ export function SparrowxInfraConfigurator({
                   href={customPlanWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#2ee573] px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 transition-colors shrink-0 shadow-[0_6px_20px_rgba(37,211,102,0.35)]"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] hover:bg-[#2ee573] px-5 py-2.5 text-xs sm:text-sm font-bold text-black transition-colors shrink-0"
                 >
                   <WhatsAppLogo className="size-[18px]" />
                   <span>Contact on WhatsApp</span>
@@ -806,7 +808,7 @@ export function SparrowxInfraConfigurator({
 
           {/* RIGHT 4 COLUMNS: Sticky Order Summary */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-            <div className="rounded-2xl border border-white/15 bg-[#050505] p-5 sm:p-6 space-y-5 shadow-2xl">
+            <div className="rounded-2xl border border-white/10 bg-[#050505] p-5 sm:p-6 space-y-5">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
@@ -938,7 +940,7 @@ export function SparrowxInfraConfigurator({
                     href={DISCORD_SUPPORT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 hover:bg-[#5865F2]/28 px-3 py-2.5 text-xs font-semibold text-indigo-100 hover:text-white transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
                   >
                     <DiscordLogo className="size-4 text-[#8B95FF]" />
                     <span>Ask on Discord</span>
@@ -947,7 +949,7 @@ export function SparrowxInfraConfigurator({
                     href={directOrderWhatsAppUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-emerald-500/40 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
                   >
                     <WhatsAppLogo className="size-4 text-[#25D366]" />
                     <span>WhatsApp Quote</span>

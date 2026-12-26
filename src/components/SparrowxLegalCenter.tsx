@@ -37,9 +37,9 @@ export function SparrowxLegalCenter({
   >(IAAS_ONLY_REVIEW_MODE ? "db" : "infra");
 
   return (
-    <div className="min-h-screen bg-[#07090F] text-[#F4F6FA] flex flex-col font-sans selection:bg-[#FFA14A] selection:text-black antialiased">
+    <div className="min-h-screen bg-[#000000] text-[#F4F6FA] flex flex-col font-sans selection:bg-[#FFA14A] selection:text-black antialiased">
       {/* Top Header Navigation */}
-      <header className="border-b border-white/10 bg-[#0B0E17]/80 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <a
             href={buildMasterHref("/")}
@@ -50,7 +50,7 @@ export function SparrowxLegalCenter({
               alt="SparrowX Sovereign Cloud Logo"
               width={30}
               height={30}
-              className="size-7.5 object-contain drop-shadow-[0_2px_8px_rgba(255,161,74,0.3)]"
+              className="size-7.5 object-contain"
             />
             <span className="font-bold tracking-tight text-white text-base">
               SparrowX <span className="text-[#FFA14A] font-medium text-xs uppercase tracking-wider ml-1 px-1.5 py-0.5 rounded bg-[#FFA14A]/10 border border-[#FFA14A]/20">Legal &amp; Trust Center</span>
@@ -69,7 +69,7 @@ export function SparrowxLegalCenter({
       </header>
 
       {/* Hero Banner */}
-      <section className="border-b border-white/5 bg-gradient-to-b from-[#0C101A] to-[#07090F] py-10 sm:py-14 px-4 sm:px-6">
+      <section className="border-b border-white/[0.08] bg-[#050505] py-10 sm:py-14 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto text-center space-y-4">
           <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
             Terms of Service &amp; Refund Policy
@@ -146,7 +146,7 @@ export function SparrowxLegalCenter({
         {activeTab === "terms" && (
           <article className="space-y-8 animate-in fade-in duration-300">
             {/* Summary Notice */}
-            <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 shadow-xl space-y-3">
+            <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] shadow-xl space-y-3">
               <div className="flex items-center gap-2.5 text-[#FFA14A] font-bold text-sm uppercase tracking-wider">
                 <Scale className="size-4.5" />
                 <span>Master Services Agreement (MSA)</span>
@@ -247,7 +247,7 @@ export function SparrowxLegalCenter({
         {activeTab === "refund" && (
           <article className="space-y-8 animate-in fade-in duration-300">
             {/* Primary Policy Banner */}
-            <div className="p-6 rounded-2xl bg-gradient-to-br from-[#1A1208] to-[#0D121D] border-2 border-[#FFA14A]/70 shadow-2xl space-y-4">
+            <div className="p-6 rounded-2xl bg-[#0A0A0A] border border-[#FFA14A]/50 space-y-4">
               <div className="flex items-center gap-2.5 text-[#FFA14A] font-extrabold text-base uppercase tracking-wider">
                 <AlertTriangle className="size-5 shrink-0" />
                 <span>Strict Hardware &amp; Provisioning Refund Policy</span>
@@ -273,7 +273,7 @@ export function SparrowxLegalCenter({
                   Unlike non-tangible software subscriptions, deploying a SparrowX infrastructure node causes immediate, irrevocable physical and financial commitments:
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-white/10 space-y-2">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.08] space-y-2">
                     <div className="flex items-center gap-2 text-white font-semibold text-sm">
                       <Server className="size-4 text-[#FFA14A]" />
                       <span>Dedicated Silicon Allocation</span>
@@ -283,7 +283,7 @@ export function SparrowxLegalCenter({
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-white/10 space-y-2">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.08] space-y-2">
                     <div className="flex items-center gap-2 text-white font-semibold text-sm">
                       <Globe2 className="size-4 text-emerald-400" />
                       <span>Dedicated IPv4/IPv6 Subnet Leasing</span>
@@ -293,7 +293,7 @@ export function SparrowxLegalCenter({
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-white/10 space-y-2">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.08] space-y-2">
                     <div className="flex items-center gap-2 text-white font-semibold text-sm">
                       <Database className="size-4 text-sky-400" />
                       <span>NVMe Gen5 Storage Commitments</span>
@@ -303,7 +303,7 @@ export function SparrowxLegalCenter({
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-white/10 space-y-2">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.08] space-y-2">
                     <div className="flex items-center gap-2 text-white font-semibold text-sm">
                       <Shield className="size-4 text-purple-400" />
                       <span>Transit &amp; DDoS Scrubbing Pipes</span>
@@ -324,7 +324,7 @@ export function SparrowxLegalCenter({
               </h3>
               <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
                 <div className="space-y-3">
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-emerald-500/30 flex items-start gap-3">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-emerald-500/25 flex items-start gap-3">
                     <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
                       <h4 className="text-sm font-bold text-white">Pre-Deployment Automated Provisioning Failure</h4>
@@ -334,7 +334,7 @@ export function SparrowxLegalCenter({
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#0D121D] border border-red-500/30 flex items-start gap-3">
+                  <div className="p-4 rounded-xl bg-[#0A0A0A] border border-red-500/25 flex items-start gap-3">
                     <AlertTriangle className="size-5 text-red-400 shrink-0 mt-0.5" />
                     <div>
                       <h4 className="text-sm font-bold text-white">Post-Deployment Operational Changes</h4>
@@ -374,7 +374,7 @@ export function SparrowxLegalCenter({
         {activeTab === "security" && (
           <article className="space-y-8 animate-in fade-in duration-300">
             {/* Security Pledge Banner */}
-            <div className="p-6 rounded-2xl bg-gradient-to-br from-[#0B151F] to-[#080E17] border-2 border-emerald-500/50 shadow-2xl space-y-4">
+            <div className="p-6 rounded-2xl bg-[#0A0A0A] border border-emerald-500/35 space-y-4">
               <div className="flex items-center gap-2.5 text-emerald-400 font-extrabold text-base uppercase tracking-wider">
                 <ShieldCheck className="size-5 shrink-0" />
                 <span>Data Security &amp; Privacy</span>
@@ -392,7 +392,7 @@ export function SparrowxLegalCenter({
             {/* 6 Core Security Pillars */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Pillar 1 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
                   <Lock className="size-5" />
                 </div>
@@ -403,7 +403,7 @@ export function SparrowxLegalCenter({
               </div>
 
               {/* Pillar 2 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
                   <Database className="size-5" />
                 </div>
@@ -414,7 +414,7 @@ export function SparrowxLegalCenter({
               </div>
 
               {/* Pillar 3 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
                   <Server className="size-5" />
                 </div>
@@ -425,7 +425,7 @@ export function SparrowxLegalCenter({
               </div>
 
               {/* Pillar 4 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
                   <Shield className="size-5" />
                 </div>
@@ -436,7 +436,7 @@ export function SparrowxLegalCenter({
               </div>
 
               {/* Pillar 5 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                   <FolderLock className="size-5" />
                 </div>
@@ -447,7 +447,7 @@ export function SparrowxLegalCenter({
               </div>
 
               {/* Pillar 6 */}
-              <div className="p-5 rounded-2xl bg-[#0D121D] border border-white/10 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-3">
                 <div className="size-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400">
                   <KeyRound className="size-5" />
                 </div>
@@ -465,7 +465,7 @@ export function SparrowxLegalCenter({
         {/* ========================================================================= */}
         {activeTab === "services" && (
           <article className="space-y-6 animate-in fade-in duration-300">
-            <div className="p-4 rounded-xl bg-[#0D121D] border border-white/10 text-xs text-zinc-300">
+            <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.08] text-xs text-zinc-300">
               Select an individual SparrowX service to review its tailored operational guidelines, data retention commitments, and no-refund specifications.
             </div>
 
@@ -505,7 +505,7 @@ export function SparrowxLegalCenter({
             </div>
 
             {/* Service Appendix Content */}
-            <div className="p-6 rounded-2xl bg-[#0D121D] border border-white/10 space-y-4">
+            <div className="p-6 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] space-y-4">
               {!IAAS_ONLY_REVIEW_MODE && activeService === "infra" && (
                 <div className="space-y-3">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">

@@ -5,7 +5,6 @@ import {
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
-import { DotGridMiniIcon } from "@/components/landing/DotMatrixArt";
 import { RowieEmoji } from "@/components/mascot/RowieMascot3D";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
@@ -66,7 +65,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
       { label: "VPS & Dedicated VDS Plans", href: "/#catalog" },
       { label: "Custom Server Configurator", href: "/infra/configure" },
       { label: "Infra Client Dashboard", href: "/infra/dashboard" },
-      { label: "Xeon vs Ryzen Benchmarks", href: "/#comparison" },
+      { label: "Compute Benchmarks", href: "/#comparison" },
       { label: "Cloud Infra Documentation", href: "/docs" },
     ],
   },
@@ -203,7 +202,7 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
 ];
 
 const LINK_CLASSES =
-  "min-h-9 sm:min-h-8 inline-flex items-center gap-2 text-sm text-[#CBD5E1] hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm cursor-pointer";
+  "min-h-9 sm:min-h-8 inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 rounded-sm cursor-pointer";
 
 export function SparrowxFooter({
   service,
@@ -253,10 +252,10 @@ export function SparrowxFooter({
   };
 
   return (
-    <footer className="font-soc relative z-10 mt-auto border-t border-white/[0.08] bg-[#06070A] text-[#F4F6FA]">
+    <footer className="font-soc relative z-10 mt-auto border-t border-white/[0.08] bg-[#050505] text-[#F4F6FA]">
       <div
         aria-hidden="true"
-        className="pointer-events-none h-px w-full bg-gradient-to-r from-transparent via-[#5B87FF]/30 to-transparent"
+        className="pointer-events-none h-px w-full bg-gradient-to-r from-transparent via-white/15 to-transparent"
       />
       <div className="mx-auto max-w-[1280px] border-x border-white/[0.08] px-4 sm:px-8 py-12 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
@@ -306,9 +305,8 @@ export function SparrowxFooter({
             {/* Column 1: Master shows all Products; individual services show only their own links */}
             {activeServiceProfile ? (
               <div className="space-y-3 min-w-0">
-                <h3 className="text-sm font-semibold text-[#F4F6FA] inline-flex items-center gap-2">
-                  <DotGridMiniIcon tone="blue" className="size-2.5" />
-                  <span>{activeServiceProfile.sectionTitle}</span>
+                <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-300">
+                  {activeServiceProfile.sectionTitle}
                 </h3>
                 <ul role="list" className="list-none space-y-2 p-0 m-0">
                   {activeServiceProfile.links.map((item) => (
@@ -329,9 +327,8 @@ export function SparrowxFooter({
               </div>
             ) : (
               <div className="space-y-3 min-w-0">
-                <h3 className="text-sm font-semibold text-[#F4F6FA] inline-flex items-center gap-2">
-                  <DotGridMiniIcon tone="blue" className="size-2.5" />
-                  <span>Products</span>
+                <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-300">
+                  Products
                 </h3>
                 <ul role="list" className="list-none space-y-2 p-0 m-0">
                   {visibleProductLinks.map((item) => (
@@ -356,9 +353,8 @@ export function SparrowxFooter({
 
             {/* Column 2: Infrastructure (Master) or Resources (Service-scoped) */}
             <div className="space-y-3 min-w-0">
-              <h3 className="text-sm font-semibold text-[#F4F6FA] inline-flex items-center gap-2">
-                <DotGridMiniIcon tone="emerald" className="size-2.5" />
-                <span>{activeServiceProfile ? "Resources" : "Infrastructure"}</span>
+              <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-300">
+                {activeServiceProfile ? "Resources" : "Infrastructure"}
               </h3>
               <ul role="list" className="list-none space-y-2 p-0 m-0">
                 {!activeServiceProfile && (
@@ -407,9 +403,8 @@ export function SparrowxFooter({
 
             {/* Column 3: Company */}
             <div className="space-y-3 min-w-0">
-              <h3 className="text-sm font-semibold text-[#F4F6FA] inline-flex items-center gap-2">
-                <DotGridMiniIcon tone="amber" className="size-2.5" />
-                <span>Company</span>
+              <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-300">
+                Company
               </h3>
               <ul role="list" className="list-none space-y-2 p-0 m-0">
                 <li className="min-w-0">
@@ -431,10 +426,10 @@ export function SparrowxFooter({
                     href={DISCORD_SUPPORT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${LINK_CLASSES} text-indigo-300/90 hover:text-indigo-200`}
+                    className={LINK_CLASSES}
                   >
                     <span>Discord Support Desk</span>
-                    <span className="text-xs text-[#94A3B8] font-mono">
+                    <span className="text-xs text-zinc-500 font-mono">
                       discord.gg/JutnArETVD
                     </span>
                   </a>
@@ -445,10 +440,10 @@ export function SparrowxFooter({
                     href={buildWhatsAppSupportUrl("Hi SparrowX Support, I need assistance with my account or subscription.")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${LINK_CLASSES} text-emerald-300/90 hover:text-emerald-200`}
+                    className={LINK_CLASSES}
                   >
                     <span>WhatsApp Support</span>
-                    <span className="text-xs text-[#94A3B8] font-mono">
+                    <span className="text-xs text-zinc-500 font-mono">
                       {WHATSAPP_SUPPORT_DISPLAY}
                     </span>
                   </a>
@@ -458,10 +453,10 @@ export function SparrowxFooter({
                     href="https://www.instagram.com/sparrowxsec/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${LINK_CLASSES} text-pink-300/90 hover:text-pink-200`}
+                    className={LINK_CLASSES}
                   >
                     <span>Instagram</span>
-                    <span className="text-xs text-[#94A3B8] font-mono">
+                    <span className="text-xs text-zinc-500 font-mono">
                       @sparrowxsec
                     </span>
                   </a>
@@ -518,13 +513,13 @@ export function SparrowxFooter({
             </a>
             <a
               href={buildMasterHref("/refund")}
-              className="min-h-8 sm:min-h-6 inline-flex items-center text-[#FFA14A] hover:text-[#FFA14A]/80 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 rounded-sm"
             >
               Refund Policy
             </a>
             <a
               href={buildMasterHref("/security")}
-              className="min-h-8 sm:min-h-6 inline-flex items-center text-emerald-400 hover:text-emerald-300 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
+              className="min-h-8 sm:min-h-6 inline-flex items-center text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 rounded-sm"
             >
               Data Security
             </a>

@@ -548,11 +548,11 @@ export function SparrowxInfraDashboard() {
 
   return (
     <div
-      className="spx-dash-root min-h-screen bg-[#05070C] text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black"
+      className="spx-dash-root min-h-screen bg-black text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black"
       data-dash-theme={dashTheme}
     >
-      {/* Streamlined Obsidian Cloud Control Bar */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#070A10]/95 backdrop-blur-xl">
+      {/* Streamlined Jet-Black Cloud Control Bar */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-xl">
         <div className="max-w-[1440px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <a
@@ -627,7 +627,7 @@ export function SparrowxInfraDashboard() {
             <DashboardThemeToggle compact />
 
             {ssoUser ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2.5 py-1.5 text-xs">
+              <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#050505] px-2.5 py-1.5 text-xs">
                 <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C7D2FE]">
                   UID #{normalizeFiveDigitUid(ssoUser.uid) ?? deriveFiveDigitUid(ssoUser.email)}
@@ -687,7 +687,7 @@ export function SparrowxInfraDashboard() {
         {/* Left Sidebar: Interactive Instance List + Navigation */}
         <aside className="space-y-4 lg:sticky lg:top-20">
           {/* Fleet / Instance Switcher Card */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-3.5 space-y-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-3">
             <div className="flex items-center justify-between px-0.5">
               <span className="text-xs font-medium text-zinc-400">
                 {isAdmin && fleetScope === "fleet"
@@ -704,7 +704,7 @@ export function SparrowxInfraDashboard() {
             </div>
 
             {isAdmin && (
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/[0.07] bg-[#070A10] p-1 text-[11px]">
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-1 text-[11px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -737,7 +737,7 @@ export function SparrowxInfraDashboard() {
             )}
 
             {servers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/12 bg-[#070A10] px-3 py-3 text-xs text-zinc-400">
+              <div className="rounded-xl border border-dashed border-white/10 bg-[#0A0A0A] px-3 py-3 text-xs text-zinc-400">
                 No servers deployed yet
               </div>
             ) : (
@@ -772,7 +772,7 @@ export function SparrowxInfraDashboard() {
                       className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
                         isSelected
                           ? "border-sky-400/40 bg-sky-400/[0.08]"
-                          : "border-white/[0.06] bg-[#070A10] hover:border-white/15 hover:bg-white/[0.03]"
+                          : "border-white/[0.06] bg-[#0A0A0A] hover:border-white/15 hover:bg-white/[0.03]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -811,7 +811,7 @@ export function SparrowxInfraDashboard() {
           {/* Control Plane Navigation */}
           <nav
             aria-label="Server management sections"
-            className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-2 space-y-0.5"
+            className="rounded-2xl border border-white/[0.08] bg-[#050505] p-2 space-y-0.5"
           >
             {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
@@ -838,7 +838,7 @@ export function SparrowxInfraDashboard() {
           </nav>
 
           {/* Paymenter Account, Billing & Support Links */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-2">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-2">
             <PaymenterSidebarBillingLinks
               isAdmin={isAdmin}
               onOpen={(target) => setBillingDrawer({ open: true, ...target })}
@@ -862,7 +862,7 @@ export function SparrowxInfraDashboard() {
           >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-12 text-center text-sm text-zinc-400">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-12 text-center text-sm text-zinc-400">
               Checking your SparrowX Cloud Infrastructure fleet...
             </div>
           ) : !activeServer && section !== "billing" && !(isAdmin && section === "proxmox") ? (
@@ -878,7 +878,7 @@ export function SparrowxInfraDashboard() {
             <>
               {/* Architectural Instance Header + Integrated Spec Strip */}
               {activeServer && (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
                 <div className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -945,7 +945,7 @@ export function SparrowxInfraDashboard() {
                           type="button"
                           disabled={Boolean(actionBusy)}
                           onClick={() => runAction("reboot")}
-                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#070A10] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <RotateCcw className="size-3.5" aria-hidden="true" />
                           <span>Reboot</span>
@@ -965,7 +965,7 @@ export function SparrowxInfraDashboard() {
                     <button
                       type="button"
                       onClick={() => setSection("diagnostics")}
-                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#070A10] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer"
                     >
                       <Wrench className="size-3.5 text-emerald-400" aria-hidden="true" />
                       <span>Diagnose &amp; Auto-Fix</span>
@@ -977,7 +977,7 @@ export function SparrowxInfraDashboard() {
                       className={`h-9 inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                         activeServer.status === "running"
                           ? "bg-sky-400 hover:bg-sky-300 text-black"
-                          : "border border-white/12 bg-[#070A10] hover:bg-white/[0.06] text-zinc-100"
+                          : "border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] text-zinc-100"
                       }`}
                     >
                       <Terminal className="size-3.5" aria-hidden="true" />
@@ -1002,7 +1002,7 @@ export function SparrowxInfraDashboard() {
                 </div>
 
                 {/* Integrated Hairline Spec Strip */}
-                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-white/[0.07] bg-[#070A10]/70 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07] text-xs">
+                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-white/[0.08] bg-[#0A0A0A] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] text-xs">
                   <div className="px-4 py-2.5">
                     <dt className="text-[11px] text-zinc-400">Plan</dt>
                     <dd className="font-medium text-zinc-100 truncate mt-0.5">{activeServer.planName}</dd>
@@ -1141,9 +1141,9 @@ export function SparrowxInfraDashboard() {
                         },
                       ];
                       return (
-                        <div className="rounded-2xl border border-sky-500/35 bg-[#070B13] overflow-hidden shadow-lg shadow-sky-950/20">
+                        <div className="rounded-2xl border border-white/10 bg-[#050505] overflow-hidden">
                           {/* Top Header & Progress Bar */}
-                          <div className="p-5 space-y-4 border-b border-white/[0.07] bg-gradient-to-r from-sky-500/[0.08] via-transparent to-emerald-500/[0.04]">
+                          <div className="p-5 space-y-4 border-b border-white/[0.08] bg-[#050505]">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="space-y-1 min-w-0">
                                 <div className="flex items-center gap-2.5">
@@ -1169,7 +1169,7 @@ export function SparrowxInfraDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => void fetchServers()}
-                                  className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0B0F17] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                                  className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#050505] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                                 >
                                   <RefreshCw className="size-3.5 text-sky-400" aria-hidden="true" />
                                   <span>Refresh Now</span>
@@ -1194,7 +1194,7 @@ export function SparrowxInfraDashboard() {
                                       ? "border-emerald-500/30 bg-emerald-500/[0.07]"
                                       : st.active
                                         ? "border-sky-400/45 bg-sky-500/[0.1]"
-                                        : "border-white/[0.07] bg-[#0B0F17]/60 opacity-75"
+                                        : "border-white/[0.07] bg-[#050505]/60 opacity-75"
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
@@ -1218,7 +1218,7 @@ export function SparrowxInfraDashboard() {
                           </div>
 
                           {/* Real-Time Installation Status & Server Hardening Tips */}
-                          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.07] bg-[#05070C]">
+                          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-black">
                             <div className="flex flex-col min-w-0">
                               <div className="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2 text-[11px] font-mono">
                                 <div className="flex items-center gap-2 text-zinc-200 font-semibold">
@@ -1286,7 +1286,7 @@ export function SparrowxInfraDashboard() {
                                 {securityTips.map((tip) => (
                                   <div
                                     key={tip.title}
-                                    className="rounded-xl border border-white/[0.07] bg-[#0B0F17]/80 p-3 space-y-1"
+                                    className="rounded-xl border border-white/[0.07] bg-[#050505]/80 p-3 space-y-1"
                                   >
                                     <div className="font-semibold text-white text-[11px]">{tip.title}</div>
                                     <p className="text-[11px] text-zinc-400 leading-relaxed">{tip.detail}</p>
@@ -1375,7 +1375,7 @@ export function SparrowxInfraDashboard() {
                                     : "diagnostics",
                                 )
                               }
-                              className="h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                              className="h-8 rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
                             >
                               {activeServer.provisioningState === "awaiting_ip" && isAdmin
                                 ? "Configure IP Pool"
@@ -1410,7 +1410,7 @@ export function SparrowxInfraDashboard() {
                           <button
                             type="button"
                             onClick={() => setSection("proxmox")}
-                            className="h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                            className="h-8 rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
                           >
                             Open Infra Setup
                           </button>
@@ -1460,7 +1460,7 @@ export function SparrowxInfraDashboard() {
                             type="button"
                             disabled={Boolean(actionBusy)}
                             onClick={() => runAction("dismiss-initial-password")}
-                            className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#070A10] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                            className="shrink-0 h-8 rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
                           >
                             Clear Saved Password
                           </button>
@@ -1472,7 +1472,7 @@ export function SparrowxInfraDashboard() {
                         </p>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-[11px] text-zinc-400">SSH Command</div>
                               <div className="font-mono text-emerald-300 truncate mt-0.5">
@@ -1498,7 +1498,7 @@ export function SparrowxInfraDashboard() {
                             </button>
                           </div>
 
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-[11px] text-zinc-400">Auto-Generated Root Password</div>
                               <div className="font-mono text-white truncate mt-0.5 select-all">
@@ -1537,7 +1537,7 @@ export function SparrowxInfraDashboard() {
                             </div>
                           </div>
 
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-[11px] text-zinc-400">Public IPv4</div>
                               <div className="font-mono text-zinc-100 truncate mt-0.5 tabular-nums">
@@ -1558,7 +1558,7 @@ export function SparrowxInfraDashboard() {
                             </button>
                           </div>
 
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3 flex items-center justify-between gap-2">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-[11px] text-zinc-400">Username / SSH Port / Region</div>
                               <div className="font-mono text-zinc-100 truncate mt-0.5 tabular-nums">
@@ -1571,7 +1571,7 @@ export function SparrowxInfraDashboard() {
                     )}
 
                   {/* Unified 4-Column Hairline Telemetry Strip */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden">
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
                       <div className="p-5 space-y-3 tabular-nums">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
@@ -1656,7 +1656,7 @@ export function SparrowxInfraDashboard() {
 
                   {/* Connection & Protection Grid */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-5 space-y-4">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-4">
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-semibold text-white">
                           SSH &amp; IPv4 / IPv6 access
@@ -1672,7 +1672,7 @@ export function SparrowxInfraDashboard() {
 
                       <div className="space-y-3 text-xs">
                         {hasAssignedIpv4 ? (
-                          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#070A10] px-3.5 py-3">
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-3">
                             <div className="min-w-0">
                               <span className="text-zinc-400 block mb-0.5">SSH command</span>
                               <code className="text-emerald-300 font-semibold text-sm">
@@ -1695,7 +1695,7 @@ export function SparrowxInfraDashboard() {
                             </button>
                           </div>
                         ) : (
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-[#070A10] px-3.5 py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-[#0A0A0A] px-3.5 py-3">
                             <div className="min-w-0">
                               <span className="text-zinc-400 block mb-0.5">SSH command</span>
                               <span className="text-amber-300 font-medium">
@@ -1713,13 +1713,13 @@ export function SparrowxInfraDashboard() {
                         )}
 
                         <div className="grid grid-cols-2 gap-3 tabular-nums">
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                             <span className="text-zinc-400 block">Primary IPv4</span>
                             <span className={`mt-1 block font-mono font-semibold ${hasAssignedIpv4 ? "text-white" : "text-amber-300"}`}>
                               {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
                             </span>
                           </div>
-                          <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                             <span className="text-zinc-400 block">Private Cloud Network</span>
                             <span className="mt-1 block font-mono font-semibold text-sky-400">
                               {activeServer.wireguardEnabled ? "Private VLAN Active" : "Disabled"}
@@ -1729,7 +1729,7 @@ export function SparrowxInfraDashboard() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F17] p-5 space-y-4">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-4">
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-semibold text-white">
                           Security &amp; billing status
@@ -1743,25 +1743,25 @@ export function SparrowxInfraDashboard() {
                         </button>
                       </div>
                       <dl className="grid grid-cols-2 gap-3 text-xs tabular-nums">
-                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                           <dt className="text-zinc-400">DDoS Shield</dt>
                           <dd className="text-emerald-300 font-semibold mt-1">
                             {activeServer.ddosMode}
                           </dd>
                         </div>
-                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                           <dt className="text-zinc-400">Reverse DNS (PTR)</dt>
                           <dd className="text-white font-mono font-semibold mt-1 truncate">
                             {activeServer.rdns}
                           </dd>
                         </div>
-                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                           <dt className="text-zinc-400">Monthly Plan</dt>
                           <dd className="text-white font-semibold mt-1">
                             ₹{activeServer.monthlyPriceInr.toLocaleString("en-IN")}/mo
                           </dd>
                         </div>
-                        <div className="rounded-xl border border-white/[0.08] bg-[#070A10] p-3.5">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                           <dt className="text-zinc-400">Next Renewal</dt>
                           <dd className="text-white font-mono font-semibold mt-1">
                             {activeServer.nextDueDate}
@@ -1776,7 +1776,7 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: SSH & WEB TERMINAL */}
               {activeServer && section === "ssh" && (
                 <div className="space-y-5">
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
@@ -1797,7 +1797,7 @@ export function SparrowxInfraDashboard() {
                           )
                         }
                         disabled={Boolean(actionBusy)}
-                        className="rounded-lg border border-white/15 bg-[#121826] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                        className="rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                       >
                         {actionBusy === "reset-password"
                           ? "Resetting Password…"
@@ -1815,7 +1815,7 @@ export function SparrowxInfraDashboard() {
                     />
 
                     {/* Optional Custom Root Password Input */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.07] bg-[#070A10] p-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-3">
                       <label htmlFor="spx-custom-root-pw" className="text-[11px] font-medium text-zinc-400 shrink-0">
                         Custom password (optional, 10–72 chars):
                       </label>
@@ -1827,7 +1827,7 @@ export function SparrowxInfraDashboard() {
                           value={customResetPass}
                           onChange={(e) => setCustomResetPass(e.target.value)}
                           placeholder="Leave blank to auto-generate a strong password"
-                          className="w-full rounded-md border border-white/10 bg-[#0B0F17] px-3 py-1.5 pr-9 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                          className="w-full rounded-md border border-white/10 bg-[#050505] px-3 py-1.5 pr-9 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                         />
                         <button
                           type="button"
@@ -1885,7 +1885,7 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   {/* Cloud-Init SSH Key Manager */}
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-4">
                     <h3 className="text-base font-semibold text-white">
                       Authorized SSH Public Keys
                     </h3>
@@ -1908,7 +1908,7 @@ export function SparrowxInfraDashboard() {
                         value={sshKeyLabel}
                         onChange={(e) => setSshKeyLabel(e.target.value)}
                         placeholder="Key label (e.g. laptop)"
-                        className="rounded-lg border border-white/15 bg-[#06080D] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                        className="rounded-lg border border-white/15 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                       />
                       <input
                         type="text"
@@ -1916,7 +1916,7 @@ export function SparrowxInfraDashboard() {
                         value={sshKeyPub}
                         onChange={(e) => setSshKeyPub(e.target.value)}
                         placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
-                        className="rounded-lg border border-white/15 bg-[#06080D] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                        className="rounded-lg border border-white/15 bg-[#0A0A0A] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                       />
                       <button
                         type="submit"
@@ -1936,7 +1936,7 @@ export function SparrowxInfraDashboard() {
                         activeServer.sshKeys.map((k) => (
                           <div
                             key={k.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#06080D] px-3.5 py-2.5 text-xs"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs"
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <KeyRound className="size-3.5 text-amber-400 shrink-0" aria-hidden="true" />
@@ -1955,12 +1955,12 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: IP & NETWORKING */}
               {activeServer && section === "network" && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-4">
                     <h2 className="text-base font-semibold text-white">
                       IPv4, IPv6 &amp; Reverse DNS (PTR)
                     </h2>
                     <div className="space-y-2.5 text-xs tabular-nums">
-                      <div className="rounded-lg border border-white/10 bg-[#06080D] p-3.5 flex items-center justify-between">
+                      <div className="rounded-lg border border-white/10 bg-[#0A0A0A] p-3.5 flex items-center justify-between">
                         <div>
                           <span className="text-zinc-400 block">Primary IPv4</span>
                           <span className="text-sm font-semibold text-white">
@@ -1976,7 +1976,7 @@ export function SparrowxInfraDashboard() {
                         </button>
                       </div>
 
-                      <div className="rounded-lg border border-white/10 bg-[#06080D] p-3.5 flex items-center justify-between">
+                      <div className="rounded-lg border border-white/10 bg-[#0A0A0A] p-3.5 flex items-center justify-between">
                         <div className="min-w-0">
                           <span className="text-zinc-400 block">Routed /64 IPv6 Subnet</span>
                           <span className="text-sm font-semibold text-white break-all">
@@ -1986,7 +1986,7 @@ export function SparrowxInfraDashboard() {
                       </div>
 
                       {activeServer.extraIpv4s.length > 0 && (
-                        <div className="rounded-lg border border-white/10 bg-[#06080D] p-3.5">
+                        <div className="rounded-lg border border-white/10 bg-[#0A0A0A] p-3.5">
                           <span className="text-zinc-400 block mb-1">Additional Failover IPv4s</span>
                           <div className="flex flex-wrap gap-2">
                             {activeServer.extraIpv4s.map((ip) => (
@@ -2018,7 +2018,7 @@ export function SparrowxInfraDashboard() {
                           type="text"
                           value={rdnsInput}
                           onChange={(e) => setRdnsInput(e.target.value)}
-                          className="flex-1 rounded-lg border border-white/15 bg-[#06080D] px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400"
+                          className="flex-1 rounded-lg border border-white/15 bg-[#0A0A0A] px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400"
                         />
                         <button
                           type="submit"
@@ -2031,12 +2031,12 @@ export function SparrowxInfraDashboard() {
                     </form>
                   </div>
 
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-4">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-4">
                     <h2 className="text-base font-semibold text-white">
                       Private Cloud Networking &amp; DDoS Shield
                     </h2>
 
-                    <div className="rounded-xl border border-white/10 bg-[#06080D] p-4 flex items-center justify-between gap-4">
+                    <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex items-center justify-between gap-4">
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-white flex items-center gap-2">
                           <Wifi className="size-4 text-sky-400" aria-hidden="true" />
@@ -2059,7 +2059,7 @@ export function SparrowxInfraDashboard() {
                       </button>
                     </div>
 
-                    <div className="rounded-xl border border-white/10 bg-[#06080D] p-4 space-y-1.5">
+                    <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 space-y-1.5">
                       <div className="text-sm font-semibold text-white flex items-center gap-2">
                         <Shield className="size-4 text-emerald-400" aria-hidden="true" />
                         <span>Active Scrubbing Profile: {activeServer.ddosMode}</span>
@@ -2074,7 +2074,7 @@ export function SparrowxInfraDashboard() {
 
               {/* SECTION: OS & REINSTALL */}
               {activeServer && section === "os" && (
-                <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
+                <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-5">
                   <div>
                     <h2 className="text-base font-semibold text-white">
                       1-Click OS Reinstall
@@ -2095,7 +2095,7 @@ export function SparrowxInfraDashboard() {
                           className={`text-left rounded-xl border p-4 transition-colors cursor-pointer ${
                             chosen
                               ? "border-sky-400 bg-sky-400/10"
-                              : "border-white/10 bg-[#06080D] hover:border-white/25"
+                              : "border-white/10 bg-[#0A0A0A] hover:border-white/25"
                           }`}
                         >
                           <div className="font-semibold text-sm text-white">{img.label}</div>
@@ -2126,12 +2126,12 @@ export function SparrowxInfraDashboard() {
               {activeServer && section === "snapshots" && (
                 <div className="space-y-5">
                   {/* SPARROWX BACKUP SYSTEM — MASTER PORTABLE SH RESTORE */}
-                  <div className="rounded-xl border border-orange-500/30 bg-gradient-to-br from-[#0C1018] via-[#0E131E] to-[#0C1018] p-5 space-y-4 shadow-lg shadow-orange-500/5">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-5 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-400 border border-orange-500/25 uppercase tracking-wider mb-1">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-400 mb-1">
                           SparrowX Backup System
-                        </div>
+                        </p>
                         <h2 className="text-base font-bold text-white tracking-tight">
                           Autonomous Portable .sh Backup Bundle
                         </h2>
@@ -2144,7 +2144,7 @@ export function SparrowxInfraDashboard() {
                         <a
                           href={`/api/infra/servers/backup?serverId=${encodeURIComponent(activeServer.id)}&download=script`}
                           download={`sparrowx-restore-${activeServer.hostname.split(".")[0]}.sh`}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFA14A] hover:bg-[#FF8F26] px-3.5 py-2 text-xs font-bold text-black transition-all shadow-[0_2px_12px_rgba(255,161,74,0.3)] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFA14A] hover:bg-[#FF8F26] px-3.5 py-2 text-xs font-bold text-black transition-colors cursor-pointer"
                         >
                           <Download className="size-3.5" aria-hidden="true" />
                           <span>Download sparrowx-restore.sh</span>
@@ -2157,7 +2157,7 @@ export function SparrowxInfraDashboard() {
                       <span className="text-[11px] font-medium text-zinc-400 block">
                         One-Line Instant Deploy &amp; Restore Command for New VPS:
                       </span>
-                      <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#06080D] border border-white/10 font-mono text-xs text-zinc-300">
+                      <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0A0A0A] border border-white/10 font-mono text-xs text-zinc-300">
                         <span className="truncate text-orange-300">
                           curl -sSL "https://infra.sparrowx.net/api/infra/servers/backup?serverId={activeServer.id}&amp;download=script" | sudo bash
                         </span>
@@ -2178,15 +2178,15 @@ export function SparrowxInfraDashboard() {
 
                     {/* Features Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs text-zinc-400">
-                      <div className="p-2.5 rounded-lg bg-[#06080D]/70 border border-white/5 space-y-1">
+                      <div className="p-2.5 rounded-lg bg-[#0A0A0A]/70 border border-white/5 space-y-1">
                         <strong className="text-zinc-200 block">Nginx Auto-Fix &amp; Syntax</strong>
                         <span>Auto-links sites, restores upstream proxies, and auto-generates fallback certs if missing.</span>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-[#06080D]/70 border border-white/5 space-y-1">
+                      <div className="p-2.5 rounded-lg bg-[#0A0A0A]/70 border border-white/5 space-y-1">
                         <strong className="text-zinc-200 block">Private Cloud Networking</strong>
                         <span>Pre-wires secure private networking to db.sparrowx.net and Anycast scrubbing relays.</span>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-[#06080D]/70 border border-white/5 space-y-1">
+                      <div className="p-2.5 rounded-lg bg-[#0A0A0A]/70 border border-white/5 space-y-1">
                         <strong className="text-zinc-200 block">Self-Healing Diagnostic</strong>
                         <span>Tests localhost HTTP, enforces UFW ports (22, 80, 443, 51820), and reports live status.</span>
                       </div>
@@ -2194,7 +2194,7 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   {/* PROXMOX VE LIVE SNAPSHOTS */}
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
@@ -2220,7 +2220,7 @@ export function SparrowxInfraDashboard() {
                         value={snapName}
                         onChange={(e) => setSnapName(e.target.value)}
                         placeholder="Snapshot name (e.g. before-postgres-17)"
-                        className="flex-1 rounded-lg border border-white/15 bg-[#06080D] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                        className="flex-1 rounded-lg border border-white/15 bg-[#0A0A0A] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
                       />
                       <button
                         type="submit"
@@ -2240,7 +2240,7 @@ export function SparrowxInfraDashboard() {
                         activeServer.snapshots.map((snap) => (
                           <div
                             key={snap.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#06080D] px-4 py-3 text-xs tabular-nums"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0A0A0A] px-4 py-3 text-xs tabular-nums"
                           >
                             <div>
                               <div className="font-semibold text-white">{snap.name}</div>
@@ -2266,12 +2266,12 @@ export function SparrowxInfraDashboard() {
                 </div>
               )}
 
-              {/* SECTION: SPARROW CREDITS & RAZORPAY BILLING */}
+              {/* SECTION: SPARROW CREDITS & PAY BILLING */}
               {section === "billing" && (
                 <div className="space-y-5">
-                  <div className="rounded-xl border border-[#9EB2FF]/25 bg-gradient-to-br from-[#0A0E1B] via-[#0C1018] to-[#080B12] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1.5">
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#A5B4FC]">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                         <SparrowxCoinIcon className="size-4" size={16} lowPriority />
                         <span>Universal SparrowX Coins · 1 Coin = ₹1 INR</span>
                       </div>
@@ -2288,7 +2288,7 @@ export function SparrowxInfraDashboard() {
                         setTopupAmount(activeServer?.monthlyPriceInr ?? 849);
                         setUpiModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#E0E7FF] via-[#C7D2FE] to-[#93C5FD] hover:from-white hover:to-[#BFDBFE] px-4 py-2.5 text-sm font-semibold text-[#05060A] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-2 rounded-lg bg-white hover:bg-zinc-200 px-4 py-2.5 text-sm font-semibold text-black transition-colors cursor-pointer shrink-0"
                     >
                       <SparrowxCoinIcon className="size-4" size={16} lowPriority />
                       <span>
@@ -2297,7 +2297,7 @@ export function SparrowxInfraDashboard() {
                     </button>
                   </div>
 
-                  <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-3">
+                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-white">Recent Infra Orders</h3>
                       <RowieEmoji
@@ -2316,7 +2316,7 @@ export function SparrowxInfraDashboard() {
                         {recentOrders.map((ord) => (
                           <div
                             key={ord.orderId}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#06080D] px-4 py-3 text-xs tabular-nums"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] px-4 py-3 text-xs tabular-nums"
                           >
                             <div>
                               <span className="font-semibold text-white">{ord.planName}</span>
@@ -2347,18 +2347,18 @@ export function SparrowxInfraDashboard() {
 
               {/* SECTION: SPARROWX INFRA & PAY CONFIGURATION (ADMIN ONLY) */}
               {isAdmin && section === "proxmox" && (
-                <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
+                <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-5">
                   <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-4 space-y-3">
                     <div>
                       <h3 className="text-sm font-semibold text-white">Step 1 · Verify Proxmox credentials</h3>
                       <p className="text-xs text-zinc-400 mt-1">Credentials are verified live against the selected online node and VM list. Click <strong>Verify &amp; Save Live Connection</strong> to persist them encrypted at rest (survives all future <code>update.sh</code> runs without overwriting).</p>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <input aria-label="Proxmox API URL" value={pveVerifyFields.apiUrl} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, apiUrl: e.target.value })); setPveVerifyResult(null); }} placeholder="https://your-proxmox-host:8006" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
-                      <input aria-label="Proxmox node" value={pveVerifyFields.node} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, node: e.target.value })); setPveVerifyResult(null); }} placeholder="Node name (for example spa)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
-                      <input aria-label="Proxmox token ID" value={pveVerifyFields.tokenId} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenId: e.target.value })); setPveVerifyResult(null); }} placeholder="user@realm!complete-token-name" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500" />
-                      <input aria-label="Proxmox token secret" type="password" autoComplete="new-password" value={pveVerifyFields.tokenSecret} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenSecret: e.target.value })); setPveVerifyResult(null); }} placeholder="Proxmox token secret" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
-                      <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="SHA-256 TLS fingerprint (required for self-signed Proxmox certificates)" className="rounded-lg border border-white/10 bg-[#070A10] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
+                      <input aria-label="Proxmox API URL" value={pveVerifyFields.apiUrl} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, apiUrl: e.target.value })); setPveVerifyResult(null); }} placeholder="https://your-proxmox-host:8006" className="rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox node" value={pveVerifyFields.node} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, node: e.target.value })); setPveVerifyResult(null); }} placeholder="Node name (for example spa)" className="rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox token ID" value={pveVerifyFields.tokenId} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenId: e.target.value })); setPveVerifyResult(null); }} placeholder="user@realm!complete-token-name" className="rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500" />
+                      <input aria-label="Proxmox token secret" type="password" autoComplete="new-password" value={pveVerifyFields.tokenSecret} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tokenSecret: e.target.value })); setPveVerifyResult(null); }} placeholder="Proxmox token secret" className="rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+                      <input aria-label="Optional Proxmox TLS fingerprint" value={pveVerifyFields.tlsFingerprint} onChange={(e) => { setPveVerifyFields((v) => ({ ...v, tlsFingerprint: e.target.value })); setPveVerifyResult(null); }} placeholder="SHA-256 TLS fingerprint (required for self-signed Proxmox certificates)" className="rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 md:col-span-2" />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <button type="button" onClick={() => void verifyProxmoxSetup(false)} disabled={pveVerifyBusy} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50 cursor-pointer">
@@ -2425,7 +2425,7 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   {/* Live Hypervisor Health Telemetry Card */}
-                  <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div className="space-y-1">
                       <div className="text-[11px] font-mono text-zinc-500 uppercase">Connection</div>
                       <div className="flex items-center gap-2 font-semibold">
@@ -2499,7 +2499,7 @@ export function SparrowxInfraDashboard() {
                   <OvhIpPoolManager initialTemplates={proxmox?.templates} />
 
                   {/* Fleet Low-Latency System Maintenance */}
-                  <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 space-y-3">
+                  <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5">
                         <h3 className="text-sm font-semibold text-white">
@@ -2519,7 +2519,7 @@ export function SparrowxInfraDashboard() {
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#04060A] px-3 py-2 text-[11px] font-mono">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 text-[11px] font-mono">
                       <code className="text-sky-300 break-all">
                         sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --all
                       </code>
@@ -2549,7 +2549,7 @@ export function SparrowxInfraDashboard() {
                           <div className="text-rose-300">{fleetTuneResult.error}</div>
                         )}
                         {fleetTuneResult.results.length > 0 && (
-                          <div className="divide-y divide-white/[0.06] rounded-lg border border-white/10 bg-[#04060A] max-h-48 overflow-y-auto">
+                          <div className="divide-y divide-white/[0.06] rounded-lg border border-white/10 bg-[#0A0A0A] max-h-48 overflow-y-auto">
                             {fleetTuneResult.results.map((item) => (
                               <div
                                 key={item.serverId}
@@ -2583,7 +2583,7 @@ export function SparrowxInfraDashboard() {
                     </p>
                   </div>
 
-                  <pre className="rounded-xl border border-white/10 bg-[#04060A] p-4 text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed">
+                  <pre className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed">
 {`# SparrowX Infra Compute Node Credentials
 PROXMOX_API_URL="https://<your-pve-host>:8006"
 PROXMOX_NODE="spa"
@@ -2596,23 +2596,21 @@ PROXMOX_STORAGE="local-lvm"
 # Optional: seed SparrowX Cloud Public IPv4 <-> Internal IP (10.10.10.x) pairs automatically
 SPARROWX_CLOUD_IP_POOL="51.79.10.11=10.10.10.11,51.79.10.12=10.10.10.12"
 
-# Unified SparrowX Pay — Razorpay Checkout & Webhooks (All Services)
-RAZORPAY_KEY_ID="rzp_live_..."
-RAZORPAY_KEY_SECRET="your-razorpay-key-secret"
-RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
+# Unified SparrowX Pay — Payment Gateway Checkout & Webhooks (All Services)
+SPARROWX_PAY_KEY_ID="live_key_id..."
+SPARROWX_PAY_KEY_SECRET="your-payment-key-secret"
+SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
                   </pre>
 
                   <div className="text-xs text-zinc-400 space-y-1">
                     <div>
                       Webhook receiver URL:{" "}
                       <code className="text-emerald-300">
-                        https://sparrowx.net/api/public/razorpay/webhook
+                        https://sparrowx.net/api/public/pay/webhook
                       </code>
                     </div>
                     <div>
-                      Configure Razorpay event <code className="text-zinc-200">payment.captured</code> signed with{" "}
-                      <code className="text-zinc-200">x-razorpay-signature</code> using{" "}
-                      <code className="text-zinc-200">RAZORPAY_WEBHOOK_SECRET</code>.
+                      Configure the <code className="text-zinc-200">payment.captured</code> webhook event with your HMAC signing secret.
                     </div>
                   </div>
                 </div>
@@ -2623,7 +2621,7 @@ RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"`}
         </main>
       </div>
 
-      {/* Unified Razorpay Sparrow Credits Top-Up Modal */}
+      {/* Unified Sparrow Credits Top-Up Modal */}
       <UpiAutoPayModal
         open={upiModalOpen}
         onClose={() => setUpiModalOpen(false)}

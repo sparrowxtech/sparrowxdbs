@@ -43,7 +43,6 @@ import {
   ShieldCheck,
   Siren,
   Sliders,
-  Sparkles,
   Terminal,
   Trash2,
   User,
@@ -1421,8 +1420,7 @@ export function ClientPortalView({
           return (
             <section className="space-y-6">
               {/* 1. Hero SparrowX Coins Central Wallet HUD */}
-              <div className="relative overflow-hidden rounded-2xl border border-[#8FA4FF]/30 bg-gradient-to-br from-[#080B16] via-[#0C1224] to-[#060811] p-6 shadow-xl">
-                <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-[#8B9CFF]/15 blur-3xl" />
+              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050505] p-6">
                 <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
                   <div className="lg:col-span-7">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C7D2FE]">
@@ -1470,7 +1468,7 @@ export function ClientPortalView({
                           setShowPaymentModal(true);
                         }}
                         size="lg"
-                        className="border border-white/40 bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] font-bold text-[#05060A] hover:from-white hover:to-[#E2E8F0] shadow-lg shadow-[#8B9CFF]/20 cursor-pointer"
+                        className="border border-white/20 bg-white font-bold text-black hover:bg-zinc-200 cursor-pointer"
                       >
                         <SparrowxCoinIcon className="size-4 mr-1.5" /> Top-Up SparrowX Coins
                       </Button>
@@ -1488,7 +1486,7 @@ export function ClientPortalView({
 
                   {/* Official 3D SparrowX Coins Stack Marketing Visual */}
                   <div className="lg:col-span-5 flex justify-center lg:justify-end">
-                    <div className="group relative w-full max-w-[320px] overflow-hidden rounded-2xl border border-[#A5B4FC]/25 bg-[#060914] shadow-[0_16px_45px_rgba(0,0,0,0.65)]">
+                    <div className="group relative w-full max-w-[320px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#000000]">
                       <picture>
                         <source type="image/webp" srcSet="/images/sparrowx-coins-stack.webp" />
                         <img
@@ -1589,10 +1587,10 @@ export function ClientPortalView({
                   ].map((pkg) => (
                     <div
                       key={pkg.id}
-                      className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all shadow-md ${
+                      className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
                         pkg.popular
-                          ? "border-primary/60 bg-gradient-to-b from-primary/[0.07] via-card to-card hover:border-primary hover:shadow-xl ring-1 ring-primary/30"
-                          : "border-border bg-card hover:border-primary/40 hover:shadow-lg"
+                          ? "border-white/25 bg-[#0A0A0A] hover:border-white/40"
+                          : "border-white/[0.08] bg-[#050505] hover:border-white/20"
                       }`}
                     >
                       {pkg.popular && (
@@ -1648,7 +1646,7 @@ export function ClientPortalView({
               </div>
 
               {/* 3. SparrowX Ecosystem Architecture Clarification Card */}
-              <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-card via-[#0A0E18] to-card p-5 shadow-sm space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-3">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="size-5 text-primary" />
                   <h3 className="text-sm font-bold text-foreground">
@@ -2045,7 +2043,7 @@ export async function emitSecurityTelemetry(event: {
                   {activeTenant.sdkVerified ? (
                     <Check className="size-4 text-success" />
                   ) : (
-                    <Sparkles className="size-4 text-primary" />
+                    <Zap className="size-4 text-primary" />
                   )}
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground">
@@ -2157,7 +2155,7 @@ export async function emitSecurityTelemetry(event: {
                   onClick={() => onVerifyTenantSdk(activeTenant)}
                   size="sm"
                 >
-                  <Sparkles className="size-3.5" /> Send Test Verification Ping
+                  <Zap className="size-3.5" /> Send Test Verification Ping
                 </Button>
               </div>
             </div>
@@ -2480,7 +2478,7 @@ export async function emitSecurityTelemetry(event: {
                 onClick={() => onGenerateReport("ISO 27001")}
                 size="sm"
               >
-                <Sparkles className="size-3.5" /> Generate ISO 27001 Bundle
+                <Plus className="size-3.5" /> Generate ISO 27001 Bundle
               </Button>
             </div>
           </div>
@@ -2815,7 +2813,7 @@ function AdminMasterAiBrainConsole({
   const latestAssistantTurns = chatHistory.slice(-6);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-lg">
+    <section className="overflow-hidden rounded-xl border border-white/[0.1] bg-[#050505] p-5">
       {/* Header Bar */}
       <div className="flex flex-col justify-between gap-4 border-b border-border/80 pb-4 lg:flex-row lg:items-center">
         <div>
@@ -3075,7 +3073,7 @@ function AdminMasterAiBrainConsole({
             <div className="max-h-80 min-h-[220px] space-y-3 overflow-y-auto rounded-lg border border-border/70 bg-card/60 p-3">
               {latestAssistantTurns.length === 0 ? (
                 <div className="flex h-48 flex-col items-center justify-center text-center">
-                  <Sparkles className="mb-2 size-7 text-primary" />
+                  <Brain className="mb-2 size-7 text-primary" />
                   <div className="text-sm font-semibold text-foreground">
                     Admin Master AI Brain Ready
                   </div>
@@ -3144,7 +3142,7 @@ function AdminMasterAiBrainConsole({
               disabled={isThinking || !promptInput.trim()}
               className="h-10 gap-1.5 bg-primary px-4 text-xs font-semibold text-primary-foreground"
             >
-              <Sparkles className="size-3.5" />
+              <Brain className="size-3.5" />
               {isThinking ? "Analyzing..." : "Ask AI Brain"}
             </Button>
           </form>
@@ -3252,7 +3250,7 @@ export function AdminPortalView({
       {/* Compact Admin Master Quick-Switch Command Bar */}
       <nav
         aria-label="Admin Master Tools"
-        className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#090B11] p-1.5"
+        className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#050505] p-1.5"
       >
         {[
           "Members & Clients",
@@ -4006,7 +4004,7 @@ export function PortalLoginScreen({
       title: "LLM & MCP Tool Firewall",
       desc: "Inspect prompt injections in a live sandbox, prevent system-prompt leakage, and gate dangerous AI agent tool executions.",
       badge: "AI Zero-Trust Sandbox",
-      icon: Sparkles,
+      icon: Brain,
       accent: "from-purple-500/20 to-primary/10 text-purple-400 border-purple-500/30",
       capabilities: [
         "Real-Time LLM Prompt Injection & Jailbreak Defense",
@@ -4047,8 +4045,7 @@ export function PortalLoginScreen({
 
   const renderAuthCard = () => (
     <div className="relative w-full">
-      <div className="pointer-events-none absolute -inset-1.5 rounded-3xl bg-gradient-to-b from-primary/25 via-orange-500/10 to-emerald-500/5 blur-2xl opacity-80" />
-      <div className="relative rounded-2xl bg-[#0A0A0A]/95 p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.95)] border border-[#222222] backdrop-blur-xl">
+      <div className="relative rounded-2xl bg-[#0A0A0A] p-6 sm:p-8 border border-white/[0.1]">
         {/* Clean Identity Header */}
         <div className="flex items-start justify-between gap-4 border-b border-[#1F1F1F] pb-5">
           <div className="flex items-center gap-3.5">
@@ -4249,12 +4246,11 @@ export function PortalLoginScreen({
                   setMobileNavOpen(false);
                   openAuthGateway("signup");
                 }}
-                className="relative group inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all hover:shadow-[0_0_28px_rgba(249,115,22,0.65)] hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap overflow-hidden"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-black transition-colors hover:bg-zinc-200 whitespace-nowrap"
               >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out" />
-                <Shield className="size-3.5 text-white shrink-0 group-hover:scale-110 transition-transform" />
+                <Shield className="size-3.5 text-black shrink-0" />
                 <span>Get Protected</span>
-                <ArrowRight className="size-3.5 text-white/90 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight className="size-3.5 text-black/80 shrink-0" />
               </button>
 
               {/* Mobile Menu Hamburger Toggle */}
@@ -4273,7 +4269,7 @@ export function PortalLoginScreen({
 
           {/* Creative Mobile Dropdown Menu Drawer */}
           {viewStage === "landing" && mobileNavOpen && (
-            <div className="md:hidden mt-2 rounded-2xl border border-white/15 bg-[#090A0E]/95 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.9)] backdrop-blur-2xl">
+            <div className="md:hidden mt-2 rounded-2xl border border-white/[0.1] bg-[#050505]/95 p-4 backdrop-blur-2xl">
               {/* Live Status Header */}
               <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-3">
                 <div className="flex items-center gap-2">
@@ -4296,7 +4292,7 @@ export function PortalLoginScreen({
                   className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs font-semibold text-orange-300 transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Sparkles className="size-4 text-primary" />
+                    <Shield className="size-4 text-primary" />
                     <div>
                       <div>Free Vulnerability Scanner</div>
                       <div className="text-[10px] font-normal text-zinc-400">Instant OWASP & LLM threat probe</div>
@@ -4387,7 +4383,7 @@ export function PortalLoginScreen({
                     setMobileNavOpen(false);
                     openAuthGateway("signup");
                   }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-orange-500 py-2 text-xs font-bold text-white shadow-md shadow-primary/25"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-bold text-black hover:bg-zinc-200 transition-colors"
                 >
                   <Shield className="size-3.5" />
                   <span>Get Protected</span>
@@ -4439,7 +4435,7 @@ export function PortalLoginScreen({
                   <button
                     type="button"
                     onClick={() => openAuthGateway("signup")}
-                    className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-6 py-3.5 text-sm font-bold text-white shadow-[0_0_30px_rgba(240,90,40,0.35)] transition-all hover:opacity-95 hover:scale-[1.01] active:scale-[0.99]"
+                    className="inline-flex items-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-zinc-200"
                   >
                     <Shield className="size-4" />
                     <span>Protect My App in 60s</span>

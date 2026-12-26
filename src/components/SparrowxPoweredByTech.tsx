@@ -195,7 +195,7 @@ export function SparrowxPoweredByTech({
       className={`relative py-6 ${className}`}
     >
       <div className="mb-4 flex items-center justify-center gap-3">
-        <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.26em] text-zinc-500">
+        <p className="text-center font-mono text-[10px] font-medium uppercase tracking-[0.26em] text-zinc-500">
           {title}
         </p>
       </div>
@@ -204,11 +204,11 @@ export function SparrowxPoweredByTech({
         {/* Soft left/right fade edges */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#05060A] to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#000000] to-transparent sm:w-28"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#05060A] to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#000000] to-transparent sm:w-28"
         />
 
         <div className="spx-marquee-track items-center gap-10 py-2 sm:gap-14">

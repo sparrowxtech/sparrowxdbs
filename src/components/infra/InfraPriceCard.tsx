@@ -29,15 +29,13 @@ export function InfraPriceCard({
 
   return (
     <article
-      className="group relative flex h-full flex-col rounded-xl border border-white/10 bg-[#050505] p-5 transition-colors duration-150 hover:border-white/25"
+      className="group relative flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#050505] p-5 transition-colors duration-150 hover:border-white/20"
     >
-      {/* Top Row: Series Tag + Stock */}
+      {/* Top Row: Series Label + Stock */}
       <div className="flex items-center justify-between gap-2 whitespace-nowrap">
         <span
-          className={`inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-            isXeon
-              ? "border-sky-400/30 bg-sky-500/10 text-sky-300"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+          className={`shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+            isXeon ? "text-sky-400" : "text-red-400"
           }`}
         >
           {isXeon ? "CORE COMPUTE" : "PERFORMANCE"}

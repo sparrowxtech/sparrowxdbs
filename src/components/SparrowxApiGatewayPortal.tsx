@@ -487,11 +487,7 @@ print(response.json())`;
           </a>
         }
       >
-        <div className="relative rounded-2xl border border-white/[0.12] bg-[#090B11]/92 backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-[0_28px_80px_rgba(0,0,0,0.85)]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-[#FDE68A]/55 to-transparent"
-          />
+        <div className="relative rounded-2xl border border-white/[0.10] bg-[#0A0A0A] p-6 sm:p-8 space-y-6 shadow-2xl">
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -541,9 +537,9 @@ print(response.json())`;
   }
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black">
+    <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black">
       {/* Header */}
-      <header className="border-b border-white/[0.08] bg-[#0E1015] px-4 sm:px-6 py-3.5 border-t border-white/[0.16]">
+      <header className="border-b border-white/[0.08] bg-[#0A0A0A] px-4 sm:px-6 py-3.5 border-t border-white/[0.16]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img
@@ -570,26 +566,26 @@ print(response.json())`;
             <button
               type="button"
               onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
             >
               <span>Billing &amp; Tickets</span>
             </button>
             <a
               href={buildProductHref("db")}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
             >
               <span>DB Studio</span>
             </a>
             <a
               href={buildMasterHref("/")}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
             >
               <span>Portal</span>
             </a>
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex items-center gap-1.5 border border-white/[0.08] bg-[#14171F] hover:bg-red-500/10 hover:text-red-400 px-2.5 py-1 rounded-sm text-[#9CA3AF] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:bg-red-500/10 hover:text-red-400 px-2.5 py-1 rounded-sm text-[#9CA3AF] transition-colors cursor-pointer"
             >
               <LogOut className="size-3" />
               <span>Sign Out</span>
@@ -613,7 +609,7 @@ print(response.json())`;
           description="Expose your hosted PostgreSQL tables over authenticated REST APIs with scoped credentials. Contact our team on Discord or WhatsApp for a live walkthrough."
         >
         {/* Top Technical Banner & Server-Backed Scoped Key Vault */}
-        <div className="border border-white/[0.08] bg-[#0E1015] rounded-md p-6 space-y-5">
+        <div className="border border-white/[0.08] bg-[#0A0A0A] rounded-md p-6 space-y-5">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono">
@@ -630,7 +626,7 @@ print(response.json())`;
                 <select
                   value={selectedDbName}
                   onChange={(e) => setSelectedDbName(e.target.value)}
-                  className="rounded border border-white/15 bg-[#14171F] px-2.5 py-1.5 text-emerald-300"
+                  className="rounded border border-white/15 bg-[#111111] px-2.5 py-1.5 text-emerald-300"
                   aria-label="Target PostgreSQL Database"
                 >
                   {userDatabases.map((db) => (
@@ -653,10 +649,10 @@ print(response.json())`;
                 value={newKeyLabel}
                 onChange={(e) => setNewKeyLabel(e.target.value)}
                 placeholder="Key label..."
-                className="w-40 rounded border border-white/15 bg-[#14171F] px-2.5 py-1.5 text-white placeholder:text-zinc-500"
+                className="w-40 rounded border border-white/15 bg-[#111111] px-2.5 py-1.5 text-white placeholder:text-zinc-500"
               />
 
-              <label className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#14171F] px-2.5 py-1.5 text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#111111] px-2.5 py-1.5 text-zinc-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={newKeyWriteScope}
@@ -704,7 +700,7 @@ print(response.json())`;
               {gatewayKeys.map((k) => (
                 <div
                   key={k.id}
-                  className="rounded border border-white/[0.08] bg-[#14171F] px-3 py-2.5 flex items-center justify-between gap-2"
+                  className="rounded border border-white/[0.08] bg-[#111111] px-3 py-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -734,8 +730,8 @@ print(response.json())`;
         {/* Two-Pane Workspace Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Pane: Live Auto-Discovered Endpoint Catalog */}
-          <div className="lg:col-span-4 border border-white/[0.08] bg-[#0E1015] rounded-md overflow-hidden space-y-0">
-            <div className="border-b border-white/[0.08] bg-[#14171F] px-4 py-2.5 flex items-center justify-between text-xs font-mono">
+          <div className="lg:col-span-4 border border-white/[0.08] bg-[#0A0A0A] rounded-md overflow-hidden space-y-0">
+            <div className="border-b border-white/[0.08] bg-[#111111] px-4 py-2.5 flex items-center justify-between text-xs font-mono">
               <span className="font-bold text-white uppercase text-[11px]">Endpoints Catalog</span>
               <span className="text-[10px] text-[#64748B]">{endpointsCatalog.length} Routes</span>
             </div>
@@ -779,9 +775,9 @@ print(response.json())`;
           </div>
 
           {/* Right Pane: Live Request & Multi-Language Code Builder */}
-          <div className="lg:col-span-8 border border-white/[0.08] bg-[#0E1015] rounded-md overflow-hidden space-y-0">
+          <div className="lg:col-span-8 border border-white/[0.08] bg-[#0A0A0A] rounded-md overflow-hidden space-y-0">
             {/* Request Builder Header */}
-            <div className="border-b border-white/[0.08] bg-[#14171F] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+            <div className="border-b border-white/[0.08] bg-[#111111] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <select
@@ -812,10 +808,10 @@ print(response.json())`;
             </div>
 
             {/* URL Parameter & Body Editor */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] bg-[#08090C] space-y-3 font-mono text-xs">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] bg-[#050505] space-y-3 font-mono text-xs">
               <div className="space-y-1.5">
                 <label className="text-[10px] text-[#64748B] uppercase block">Gateway Query Parameters:</label>
-                <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#14171F] px-3 py-2 gap-1.5 sm:gap-0">
+                <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#111111] px-3 py-2 gap-1.5 sm:gap-0">
                   <span className="text-emerald-400 shrink-0 select-none text-[11px] truncate max-w-full">
                     {apiBaseUrl}{selectedEndpoint.path}?
                   </span>
@@ -838,16 +834,16 @@ print(response.json())`;
                     rows={4}
                     value={requestBody}
                     onChange={(e) => setRequestBody(e.target.value)}
-                    className="w-full rounded border border-white/10 bg-[#14171F] p-3 text-xs text-emerald-300 focus:outline-none focus:border-emerald-500/50"
+                    className="w-full rounded border border-white/10 bg-[#111111] p-3 text-xs text-emerald-300 focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
               )}
             </div>
 
             {/* Code Snippet Multi-Language Tabs */}
-            <div className="border-b border-white/[0.08] bg-[#0E1015] p-5 space-y-3 font-mono text-xs">
+            <div className="border-b border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3 font-mono text-xs">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1 bg-[#14171F] p-0.5 rounded border border-white/[0.08]">
+                <div className="flex items-center gap-1 bg-[#111111] p-0.5 rounded border border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => setActiveCodeTab("curl")}
@@ -887,13 +883,13 @@ print(response.json())`;
                 </button>
               </div>
 
-              <div className="p-3.5 rounded bg-[#08090C] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto">
+              <div className="p-3.5 rounded bg-[#050505] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto">
                 <pre>{getCodeSnippet()}</pre>
               </div>
             </div>
 
             {/* Response Viewer */}
-            <div className="p-5 bg-[#08090C] space-y-3 font-mono text-xs">
+            <div className="p-5 bg-[#050505] space-y-3 font-mono text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-[#64748B] uppercase">Live HTTP Response Payload</span>
                 <div className="flex items-center gap-3">
@@ -912,7 +908,7 @@ print(response.json())`;
                 </div>
               </div>
 
-              <div className="p-4 rounded bg-[#0E1015] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto">
+              <div className="p-4 rounded bg-[#0A0A0A] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto">
                 {loading ? (
                   <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-2">
                     <RefreshCw className="size-4 text-emerald-400 animate-spin" />

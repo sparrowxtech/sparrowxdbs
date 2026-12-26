@@ -14,9 +14,13 @@
 set -u
 export GIT_TERMINAL_PROMPT=0
 export GCM_INTERACTIVE=never
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
 UPSTREAM_APP_HOST="${UPSTREAM_APP_HOST:-sparrowx}"
 
 AUTO_MODE="false"
+FAST_MODE="false"
+ALLOW_STANDALONE_SSL="false"
 FORCE_DB_INSTALL="false"
 DELEGATE_FIX="false"
 XDP_SETUP_MODE="auto"
@@ -31,6 +35,8 @@ while [ "$#" -gt 0 ]; do
   arg="$1"
   case "${arg}" in
     --auto|-y|--yes|--non-interactive) AUTO_MODE="true" ;;
+    --fast|--quick|--zap) FAST_MODE="true" ;;
+    --allow-standalone-ssl) ALLOW_STANDALONE_SSL="true" ;;
     --export-bundle)
       if [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]]; then
         shift || true
@@ -71,6 +77,8 @@ Usage:
 
 Options:
   --auto, -y, --non-interactive  Non-interactive mode (used by systemd auto-updater)
+  --fast, --quick, --zap         Fast zero-downtime code update (skips slow egg/SSL/tune passes)
+  --allow-standalone-ssl         Allow stopping nginx briefly if webroot SSL renewal fails
   --reinstall-db                 Force re-sync of Local OVH PostgreSQL & per-user folders
   --ddos, --xdp                  Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
   --no-xdp                       Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
@@ -1733,34 +1741,38 @@ ensure_core_letsencrypt_ssl() {
       "${domain_args[@]}"; then
       log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via port 80 webroot"
     else
-      log_warn "Webroot challenge deferred; retrying ${root_domain} via standalone port 80 listener..."
-      docker stop sparrowx-nginx >/dev/null 2>&1 || true
-      systemctl stop nginx >/dev/null 2>&1 || true
-      if command -v fuser >/dev/null 2>&1; then
-        fuser -k 80/tcp >/dev/null 2>&1 || true
-      fi
-      sleep 1
-
-      if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (standalone)" certbot certonly \
-        --standalone --preferred-challenges http \
-        --non-interactive --agree-tos --expand \
-        -m "${ssl_email}" \
-        --cert-name "${root_domain}" \
-        "${domain_args[@]}"; then
-        log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via standalone port 80 challenge"
+      if [ -s "${live_dir}/fullchain.pem" ] && [ -s "${live_dir}/privkey.pem" ] && [ "${ALLOW_STANDALONE_SSL}" != "true" ]; then
+        log_warn "Webroot SSL expansion deferred for ${root_domain} — keeping live nginx ONLINE (pass --allow-standalone-ssl to force standalone port 80 challenge)"
       else
-        run_live_step "Issuing Let's Encrypt SSL for ${root_domain} (root fallback)" certbot certonly \
+        log_warn "Webroot challenge deferred; retrying ${root_domain} via standalone port 80 listener..."
+        docker stop sparrowx-nginx >/dev/null 2>&1 || true
+        systemctl stop nginx >/dev/null 2>&1 || true
+        if command -v fuser >/dev/null 2>&1; then
+          fuser -k 80/tcp >/dev/null 2>&1 || true
+        fi
+        sleep 1
+
+        if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (standalone)" certbot certonly \
           --standalone --preferred-challenges http \
-          --non-interactive --agree-tos \
+          --non-interactive --agree-tos --expand \
           -m "${ssl_email}" \
           --cert-name "${root_domain}" \
-          -d "${root_domain}" || true
-      fi
+          "${domain_args[@]}"; then
+          log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via standalone port 80 challenge"
+        else
+          run_live_step "Issuing Let's Encrypt SSL for ${root_domain} (root fallback)" certbot certonly \
+            --standalone --preferred-challenges http \
+            --non-interactive --agree-tos \
+            -m "${ssl_email}" \
+            --cert-name "${root_domain}" \
+            -d "${root_domain}" || true
+        fi
 
-      if is_pterodactyl_installed; then
-        systemctl start nginx >/dev/null 2>&1 || true
+        if is_pterodactyl_installed; then
+          systemctl start nginx >/dev/null 2>&1 || true
+        fi
+        docker start sparrowx-nginx >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps nginx >/dev/null 2>&1 || true
       fi
-      docker start sparrowx-nginx >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps nginx >/dev/null 2>&1 || true
     fi
   else
     certbot certonly \
@@ -1795,7 +1807,12 @@ compose_cmd() {
 reconcile_compose_containers() {
   local default_proj
   default_proj="$(basename "${INSTALL_DIR}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
-  [ -z "${default_proj}" ] && default_proj="sparrowx"
+  if [ -f "${INSTALL_DIR}/docker-compose.ovh.yml" ]; then
+    local _yaml_proj
+    _yaml_proj="$(awk '/^name:/{print $2; exit}' "${INSTALL_DIR}/docker-compose.ovh.yml" 2>/dev/null | sed -nE 's/.*:-([^}]+).*/\1/p' || true)"
+    [ -n "${_yaml_proj}" ] && default_proj="${_yaml_proj}"
+  fi
+  [ -z "${default_proj}" ] && default_proj="sparrowxdbs"
 
   # Preserve existing Compose project & data volume if sparrowx-postgres already belongs to service "postgres"
   if [ -z "${COMPOSE_PROJECT_NAME:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
@@ -3503,21 +3520,65 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   BUILD_ARGS=("build")
   [ "${FORCE_REBUILD}" = "true" ] && BUILD_ARGS+=("--no-cache")
   BUILD_ARGS+=("${APP_SERVICE}")
+  NEED_WORKER_BUILD="false"
   if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
-    BUILD_ARGS+=("deploy-worker")
+    if [ "${FORCE_REBUILD}" = "true" ] || ! docker image inspect "$(basename "${COMPOSE_FILE%.*}" | tr '[:upper:]' '[:lower:]')" >/dev/null 2>&1; then
+      if [ "${FAST_MODE}" != "true" ]; then
+        if [ -n "${BEFORE_HASH:-}" ] && [ -n "${AFTER_HASH:-}" ] && [ "${BEFORE_HASH}" != "${AFTER_HASH}" ] && [ -d "${INSTALL_DIR}/.git" ]; then
+          if git -C "${INSTALL_DIR}" diff --name-only "${BEFORE_HASH}" "${AFTER_HASH}" 2>/dev/null | grep -qE '^(worker/|Dockerfile|package\.json|package-lock\.json|src/lib/server/)'; then
+            NEED_WORKER_BUILD="true"
+          fi
+        elif [ "${FORCE_REBUILD}" = "true" ]; then
+          NEED_WORKER_BUILD="true"
+        fi
+      fi
+    fi
+    if [ "${NEED_WORKER_BUILD}" = "true" ] || ! docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-deploy-worker"; then
+      BUILD_ARGS+=("deploy-worker")
+      NEED_WORKER_BUILD="true"
+    else
+      log_info "Skipping deploy-worker rebuild (unchanged — use --rebuild to force)"
+    fi
   fi
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
-    log_info "PostgreSQL & PostgREST running cleanly — zero-downtime rolling update for ${APP_SERVICE} only (client servers & DB untouched)..."
+    log_info "PostgreSQL & PostgREST running cleanly — zero-downtime update for ${APP_SERVICE} (old container stays LIVE during build & canary check)..."
     APP_UPDATE_SERVICES=("${APP_SERVICE}")
-    if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
+    if [ "${NEED_WORKER_BUILD}" = "true" ]; then
       APP_UPDATE_SERVICES+=("deploy-worker")
     fi
     UP_FLAGS=("up" "-d" "--no-deps" "--no-build")
     [ "${SPARROWX_VAULT_UPDATED:-no}" = "yes" ] && UP_FLAGS+=("--force-recreate")
     UP_FLAGS+=("${APP_UPDATE_SERVICES[@]}")
-    if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Rolling update of ${APP_UPDATE_SERVICES[*]} (zero-downtime, DB & client nodes untouched)" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
+    if run_live_step "Building ${BUILD_ARGS[*]} image (BuildKit cache enabled)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
+      # Canary boot check: verify the new image starts and passes /api/v1/health BEFORE replacing live sparrowx-app
+      NEW_APP_IMAGE="$(compose_cmd -f "${COMPOSE_FILE}" images -q "${APP_SERVICE}" 2>/dev/null | head -n1 || true)"
+      CANARY_OK="true"
+      if [ -n "${NEW_APP_IMAGE}" ] && docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app"; then
+        log_info "Running canary health check on new ${APP_SERVICE} image (live traffic stays on current container)..."
+        docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+        if docker run -d --name sparrowx-app-canary --network sparrowx_net \
+          --env-file "${INSTALL_DIR}/.env" \
+          -e NODE_ENV=production -e PORT=3000 -e HOST=0.0.0.0 \
+          -e POSTGREST_INTERNAL_URL=http://postgrest:3001 \
+          -e SPARROWX_DB_REST_URL=http://postgrest:3001 \
+          "${NEW_APP_IMAGE}" >/dev/null 2>&1; then
+          CANARY_OK="false"
+          for _cw in $(seq 1 15); do
+            if docker exec sparrowx-app-canary wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1; then
+              CANARY_OK="true"
+              break
+            fi
+            sleep 1
+          done
+          docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+        fi
+      fi
+
+      if [ "${CANARY_OK}" != "true" ]; then
+        log_err "Canary health check FAILED — keeping OLD live sparrowx-app running (zero downtime rollback)!"
+        BUILD_FAILED="true"
+      elif ! run_live_step "Swapping ${APP_UPDATE_SERVICES[*]} (zero-downtime for DB, nginx & client nodes)" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
         log_warn "Scoped recreate of ${APP_UPDATE_SERVICES[*]} hit a conflict — clearing only orphaned temp containers and retrying (preserving postgres, postgrest, nginx & all client servers)"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-(app|deploy-worker)$' | xargs -r docker rm -f >/dev/null 2>&1 || true
         if ! run_live_step "Retrying scoped startup of ${APP_UPDATE_SERVICES[*]}" compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build "${APP_UPDATE_SERVICES[@]}"; then
@@ -3532,7 +3593,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
         else
           compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build nginx >/dev/null 2>&1 || docker start sparrowx-nginx >/dev/null 2>&1 || true
         fi
-        log_ok "Updated ${APP_UPDATE_SERVICES[*]} and gracefully reloaded sparrowx-nginx (zero downtime for DB & client servers)"
+        log_ok "Updated ${APP_UPDATE_SERVICES[*]} and gracefully reloaded sparrowx-nginx (zero downtime for DB, nginx & client servers)"
       fi
     else
       BUILD_FAILED="true"
@@ -3586,8 +3647,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   ensure_core_letsencrypt_ssl
   render_sparrowx_nginx_conf
   docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
-  if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
     run_live_step "Refreshing Let's Encrypt SSL certificates" bash "${INSTALL_DIR}/deploy/ssl-renew.sh" || true
+  elif [ "${FAST_MODE}" = "true" ]; then
+    log_info "Fast mode: skipped ssl-renew.sh"
   fi
 
   if [ "${BUILD_FAILED}" = "true" ]; then
@@ -3654,7 +3717,8 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
     if [ -f "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" ]; then
       docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" >/dev/null 2>&1 || true
     fi
-    docker restart sparrowx-postgrest >/dev/null 2>&1 || docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
+    # Zero-downtime PostgREST schema cache reload (SIGUSR1) instead of container restart
+    docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
     if docker exec -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc "SELECT 1 FROM public.clients LIMIT 0;" >/dev/null 2>&1; then
       log_ok "Synchronized sovereign PostgreSQL 16 password, schema, roles & Game Portal tables"
     else
@@ -3666,8 +3730,8 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
   else
     compose_cmd -f "${COMPOSE_FILE}" up -d redis >/dev/null 2>&1 && log_ok "Started sparrowx-redis" || log_warn "Could not start sparrowx-redis"
   fi
-  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-build deploy-worker >/dev/null 2>&1; then
-    log_ok "BullMQ deploy-worker recreated/active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
+  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build deploy-worker >/dev/null 2>&1; then
+    log_ok "BullMQ deploy-worker active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
   else
     log_warn "deploy-worker not started (check compose profile/logs)"
   fi
@@ -3733,11 +3797,13 @@ fi
 
 PGRST_STATUS="$(curl -fsS "http://127.0.0.1:${PGRST_HOST_PORT}/" >/dev/null 2>&1 && echo "ONLINE" || echo "STARTING")"
 EDGE_STATUS="$(curl -fsS -o /dev/null -w "%{http_code}" "http://127.0.0.1:${HTTP_PORT}/api/v1/health" 2>/dev/null | grep -qE "^(200|301|302)$" && echo "ONLINE" || echo "CHECK")"
-if [ -f "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" ]; then
+if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" ]; then
   run_live_step "Applying SparrowX performance tuning (BBR, PHP-FPM, OPcache, MariaDB)" \
     bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --optimize || log_warn "Optimizer completed with non-fatal warnings."
   run_live_step "Installing 2-minute autonomous maintainer daemon" \
     bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --install-daemon || log_warn "Maintainer timer install had warnings."
+elif [ "${FAST_MODE}" = "true" ]; then
+  log_info "Fast mode: skipped host optimizer & maintainer daemon reinstall"
 fi
 
 PTERO_STATUS="NOT INSTALLED"
@@ -3749,11 +3815,11 @@ if is_pterodactyl_installed; then
     id -u www-data >/dev/null 2>&1 && chown www-data:www-data /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
     log_ok "Synced Pterodactyl SSO bridge (/var/www/pterodactyl/public/sparrowx-sso.php)"
   fi
-  if [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
     log_info "Syncing Lightweight Stellar Midnight Black & Red Palette + Curated Game/Bot Eggs into Pterodactyl..."
     bash "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" || log_warn "Pterodactyl eggs/theme sync had non-fatal warnings."
   fi
-  if [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
     log_info "Checking & syncing ALL official Pterodactyl eggs, first-boot default gamemodes & server repairs..."
     bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
   fi
@@ -3801,16 +3867,13 @@ probe_platform_domain() {
   echo "${code}"
 }
 
+# Active production hosts only. Retired hosts (ai, dpdp, dpd, sec, password)
+# intentionally return HTTP 410 Gone per src/lib/seo-profiles.ts (RETIRED_SEO_HOSTS).
 PLATFORM_DOMAINS_ALL=(
   "${DOMAIN_INFRA}"
-  "${DOMAIN_AI}"
   "${DOMAIN_DEPLOY}"
-  "${DOMAIN_DPDP}"
-  "dpd.${SPARROWX_DOMAIN}"
   "db.${SPARROWX_DOMAIN}"
-  "sec.${SPARROWX_DOMAIN}"
   "file.${SPARROWX_DOMAIN}"
-  "password.${SPARROWX_DOMAIN}"
   "api.${SPARROWX_DOMAIN}"
   "${DOMAIN_GAME_WEB}"
   "${DOMAIN_GAME_DASH}"
@@ -3856,7 +3919,7 @@ if [ "${#FAILED_PLAT_DOMAINS[@]}" -gt 0 ]; then
     log_err "Subdomain(s) still returning errors after heal: ${STILL_FAILED_PLAT[*]}"
   fi
 else
-  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, db, sec, file, password, api, game)"
+  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} active platform subdomains verified ONLINE over HTTPS (infra, deploy, db, file, api, game)"
 fi
 
 INFRA_EDGE_CODE="$(probe_platform_domain "${DOMAIN_INFRA}")"

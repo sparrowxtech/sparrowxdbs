@@ -15,7 +15,6 @@ import {
   Server,
   Shield,
   ShieldCheck,
-  Sparkles,
   Terminal,
   X,
   Zap,
@@ -232,10 +231,10 @@ export function SparrowxInfraEngine() {
     <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
       {/* Compact Single-Line Sticky Header */}
       <header
-        className={`fixed top-0 inset-x-0 z-50 backdrop-blur-xl transition-all duration-200 border-b ${
+        className={`fixed top-0 inset-x-0 z-50 backdrop-blur-xl transition-colors duration-200 border-b ${
           scrolled
-            ? "bg-[#04060A]/92 border-white/[0.12] shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
-            : "bg-[#05070B]/70 border-white/[0.08]"
+            ? "bg-black/95 border-white/10"
+            : "bg-black/75 border-white/[0.08]"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -260,37 +259,37 @@ export function SparrowxInfraEngine() {
 
           <nav
             aria-label="Cloud Infra Navigation"
-            className="hidden md:flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] p-1"
+            className="hidden md:flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#050505] p-1"
           >
             <a
               href="#processors"
-              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150"
+              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150"
             >
               Compute Tiers
             </a>
             <button
               type="button"
               onClick={() => jumpToPlans("vps", "all", "cards")}
-              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150 cursor-pointer"
+              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150 cursor-pointer"
             >
               VPS Plans
             </button>
             <button
               type="button"
               onClick={() => jumpToPlans("vds", "all", "cards")}
-              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150 cursor-pointer"
+              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150 cursor-pointer"
             >
               Dedicated VDS
             </button>
             <a
               href="#guarantees"
-              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150"
+              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150"
             >
               Transparency
             </a>
             <a
               href={buildMasterHref("/")}
-              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150"
+              className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150"
             >
               Home
             </a>
@@ -308,7 +307,7 @@ export function SparrowxInfraEngine() {
             <button
               type="button"
               onClick={() => jumpToPlans(activeTierForCards, "all", "cards")}
-              className="hidden lg:inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg bg-white hover:bg-zinc-200 px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-black shadow-[0_2px_14px_rgba(255,255,255,0.14)] transition-colors duration-150 cursor-pointer"
+              className="hidden lg:inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg bg-white hover:bg-zinc-200 px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-black transition-colors duration-150 cursor-pointer"
             >
               <span>Deploy server</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -331,7 +330,7 @@ export function SparrowxInfraEngine() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/[0.08] bg-[#04060A]/95 backdrop-blur-xl px-4 py-3.5 space-y-1 text-sm">
+          <div className="md:hidden border-t border-white/[0.08] bg-black/95 backdrop-blur-xl px-4 py-3.5 space-y-1 text-sm">
             <a
               href="#processors"
               onClick={() => setMobileMenuOpen(false)}
@@ -389,20 +388,20 @@ export function SparrowxInfraEngine() {
 
       <main id="top" className="flex-1">
         {/* HERO: Atmospheric Server-Rack Backdrop + Honest APAC Compute Positioning */}
-        <section className="relative overflow-hidden min-h-[540px] sm:min-h-[600px] flex items-center pt-28 pb-16 sm:pt-32 sm:pb-20 border-b border-white/10 bg-[#030508]">
+        <section className="relative overflow-hidden min-h-[540px] sm:min-h-[600px] flex items-center pt-28 pb-16 sm:pt-32 sm:pb-20 border-b border-white/[0.08] bg-black">
           <img
-            src="/images/infra-hero-racks.jpg"
+            src="/images/infra-hero-racks.jpg?v=2"
             alt=""
             aria-hidden="true"
             fetchPriority="high"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center lg:object-right opacity-75 select-none"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-90 select-none"
           />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, #030508 0%, rgba(3,5,8,0.92) 38%, rgba(3,5,8,0.52) 68%, rgba(3,5,8,0.22) 100%)",
+                "linear-gradient(90deg, #000000 0%, #000000 34%, rgba(0,0,0,0.45) 62%, rgba(0,0,0,0.08) 100%)",
             }}
           />
           <div
@@ -410,7 +409,7 @@ export function SparrowxInfraEngine() {
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "linear-gradient(180deg, rgba(3,5,8,0.65) 0%, transparent 24%, transparent 72%, #000000 100%)",
+                "linear-gradient(180deg, rgba(0,0,0,0.65) 0%, transparent 24%, transparent 72%, #000000 100%)",
             }}
           />
 
@@ -422,7 +421,7 @@ export function SparrowxInfraEngine() {
                   Mumbai · Singapore · Sydney · KVM NVMe Compute
                 </p>
 
-                <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance drop-shadow-[0_2px_24px_rgba(0,0,0,0.65)]">
+                <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
                   Affordable Indian Cloud to Power Your Ideas.
                 </h1>
 
@@ -436,14 +435,14 @@ export function SparrowxInfraEngine() {
                   <button
                     type="button"
                     onClick={() => jumpToPlans("vps", "all", "cards")}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors shadow-[0_6px_28px_rgba(255,255,255,0.16)] cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors cursor-pointer"
                   >
                     <span>Explore 16 APAC Plans</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                   <a
                     href="#processors"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-black/50 backdrop-blur-md hover:bg-white/10 text-white font-semibold px-5 py-3 text-sm transition-colors"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-black/60 backdrop-blur-sm hover:bg-white/[0.08] text-white font-semibold px-5 py-3 text-sm transition-colors"
                   >
                     <span>Compare Compute Tiers</span>
                   </a>
@@ -502,15 +501,15 @@ export function SparrowxInfraEngine() {
           </div>
 
           <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Intel Xeon Gold — Enterprise Core */}
-            <article className="group relative overflow-hidden rounded-2xl border border-[#0071C5]/40 bg-gradient-to-br from-[#081526]/95 via-[#050A14] to-[#030509] p-6 sm:p-7 flex flex-col justify-between gap-6">
+            {/* Core Compute Series */}
+            <article className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050505] hover:border-white/20 transition-colors p-6 sm:p-7 flex flex-col justify-between gap-6">
               <HardwarePinGridWatermark accent="blue" />
               <div className="relative z-10 space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <IntelXeonChipPinIcon className="size-16" />
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-400">
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
                         Enterprise ECC Compute
                       </p>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
@@ -588,17 +587,17 @@ export function SparrowxInfraEngine() {
               </div>
             </article>
 
-            {/* AMD Ryzen 9 9950X — Extreme Clock */}
-            <article className="group relative overflow-hidden rounded-2xl border border-red-500/40 bg-gradient-to-br from-[#1B0A0F]/95 via-[#0B0609] to-[#030408] p-6 sm:p-7 flex flex-col justify-between gap-6">
+            {/* Performance Compute Series */}
+            <article className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050505] hover:border-white/20 transition-colors p-6 sm:p-7 flex flex-col justify-between gap-6">
               <HardwarePinGridWatermark accent="red" />
               <div className="relative z-10 space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <RyzenChipPinIcon className="size-16" />
                     <div>
-                      <span className="inline-flex items-center rounded-md border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-red-300">
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-red-400">
                         High-Frequency Compute
-                      </span>
+                      </p>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
                         Performance Compute Series
                       </h3>
@@ -662,7 +661,7 @@ export function SparrowxInfraEngine() {
                 <button
                   type="button"
                   onClick={() => jumpToPlans(activeTierForCards, "ryzen-9950x", "cards", "ryzen-plans")}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#ED1C24] to-[#B91C1C] hover:from-red-500 hover:to-red-700 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#DC2626] hover:bg-[#EF4444] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
                 >
                   <span>View Performance Plans</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -955,12 +954,12 @@ export function SparrowxInfraEngine() {
           </div>
         </section>
 
-        {/* SECTION 4A: AMD RYZEN 9 9950X CARDS (PRESERVES 3D FLOATING RYZEN CHIP + CHIP PIN ICONS) */}
+        {/* SECTION 4A: PERFORMANCE COMPUTE CARDS (PRESERVES 3D FLOATING CHIP + CHIP PIN ICONS) */}
         {showRyzenSection && (
           <section
             id="ryzen-plans"
             aria-labelledby="ryzen-plans-heading"
-            className="relative scroll-mt-24 py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto border-t border-red-500/25"
+            className="relative scroll-mt-24 py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto border-t border-white/[0.08]"
           >
 
             <div className="relative mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -988,10 +987,10 @@ export function SparrowxInfraEngine() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-1 font-mono text-red-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-200">
                     {activeRegionObj.flag} {activeRegionObj.name} ({activeRegionObj.code}) · Unified APAC Price
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-zinc-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-400">
                     {activeTierForCards === "vds"
                       ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
                       : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
@@ -1214,39 +1213,39 @@ export function SparrowxInfraEngine() {
 
           {/* 3 High-Trust Launch Tactics */}
           <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl border border-emerald-500/30 bg-[#050505] p-6 space-y-3">
-              <div className="size-11 rounded-xl border border-emerald-500/35 bg-emerald-500/15 grid place-items-center text-emerald-300">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-3">
+              <div className="size-10 rounded-lg border border-white/[0.08] bg-[#0A0A0A] grid place-items-center text-emerald-400">
                 <RefreshCw className="size-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-white">
                 7-Day Refund + Free Migration
               </h3>
-              <p className="text-sm text-zinc-300 leading-relaxed">
-                Try SparrowX risk-free with a <strong className="text-white">7-day no-questions refund</strong> on first-time VPS orders (excluding abuse/DDoS events) plus complimentary initial data transfer from your previous host.
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Try SparrowX risk-free with a <strong className="text-zinc-200">7-day no-questions refund</strong> on first-time VPS orders (excluding abuse/DDoS events) plus complimentary initial data transfer from your previous host.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-sky-400/30 bg-[#050505] p-6 space-y-3">
-              <div className="size-11 rounded-xl border border-sky-400/35 bg-sky-400/15 grid place-items-center text-sky-300">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-3">
+              <div className="size-10 rounded-lg border border-white/[0.08] bg-[#0A0A0A] grid place-items-center text-sky-400">
                 <Network className="size-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-white">
                 Soft-Cap Bandwidth (No Overage Bills)
               </h3>
-              <p className="text-sm text-zinc-300 leading-relaxed">
-                Exact monthly quotas (1 TB–12 TB) are stated clearly upfront. After quota exhaustion, your port softly throttles to <strong className="text-white">10 Mbps</strong> — never unexpected per-GB overage invoices.
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Exact monthly quotas (1 TB–12 TB) are stated clearly upfront. After quota exhaustion, your port softly throttles to <strong className="text-zinc-200">10 Mbps</strong> — never unexpected per-GB overage invoices.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-amber-400/30 bg-[#050505] p-6 space-y-3">
-              <div className="size-11 rounded-xl border border-amber-400/35 bg-amber-400/15 grid place-items-center text-amber-300">
-                <Sparkles className="size-5" aria-hidden="true" />
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-3">
+              <div className="size-10 rounded-lg border border-white/[0.08] bg-[#0A0A0A] grid place-items-center text-amber-400">
+                <Zap className="size-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-white">
                 15% Quarterly / 20% Annual Savings
               </h3>
-              <p className="text-sm text-zinc-300 leading-relaxed">
-                Lock in predictable APAC infrastructure pricing with <strong className="text-white">15% off quarterly</strong> and <strong className="text-white">20% off annual</strong> billing across both Singapore and Sydney, Australia.
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Lock in predictable APAC infrastructure pricing with <strong className="text-zinc-200">15% off quarterly</strong> and <strong className="text-zinc-200">20% off annual</strong> billing across both Singapore and Sydney, Australia.
               </p>
             </div>
           </div>

@@ -233,12 +233,12 @@ export function SoftwareStackMarquee() {
   return (
     <section
       aria-label="Core Software and Silicon Powering SparrowX"
-      className="relative overflow-hidden border-y border-white/[0.08] bg-[#06070B]/92 backdrop-blur-md"
+      className="relative overflow-hidden border-y border-white/[0.08] bg-[#050505]"
     >
-      {/* Traveling warm-to-sapphire laser hairline across top seam */}
+      {/* Subtle monochrome hairline across top seam */}
       <div
         aria-hidden="true"
-        className="spx-strip-beam pointer-events-none absolute top-0 left-0 h-px w-80 bg-gradient-to-r from-transparent via-[#F59E0B] via-45% to-transparent"
+        className="spx-strip-beam pointer-events-none absolute top-0 left-0 h-px w-80 bg-gradient-to-r from-transparent via-white/25 via-45% to-transparent"
       />
 
       <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] py-4 sm:py-5">
@@ -246,7 +246,7 @@ export function SoftwareStackMarquee() {
         <div className="px-4 sm:px-6 pb-3 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono">
           <div className="inline-flex items-center gap-2 text-zinc-400 uppercase tracking-[0.18em]">
             <span
-              className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)] spx-dot-breathe"
+              className="size-1.5 rounded-full bg-emerald-400/90"
               aria-hidden="true"
             />
             <span>Powered by Open-Source Software &amp; Enterprise Silicon</span>
@@ -254,22 +254,21 @@ export function SoftwareStackMarquee() {
 
           <div className="inline-flex items-center gap-2 text-zinc-400 min-h-[18px]">
             {hoveredItem ? (
-              <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#F4F6FA] transition-opacity">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium text-white transition-opacity">
                 <span
-                  className="size-2 rounded-full"
+                  className="size-1.5 rounded-full"
                   style={{
                     backgroundColor: hoveredItem.brandColor,
-                    boxShadow: `0 0 12px ${hoveredItem.brandColor}`,
                   }}
                   aria-hidden="true"
                 />
                 <span>{hoveredItem.name}</span>
                 <span className="text-zinc-600">·</span>
-                <span className="text-zinc-300 font-normal">{hoveredItem.role}</span>
+                <span className="text-zinc-400 font-normal">{hoveredItem.role}</span>
               </span>
             ) : (
               <span className="text-zinc-500 hidden sm:inline">
-                Hover any 3D emblem to inspect · Running in production
+                Hover any emblem to inspect · Running in production
               </span>
             )}
           </div>
@@ -300,21 +299,21 @@ export function SoftwareStackMarquee() {
                     className="spx-logo-3d-bob relative grid size-12 place-items-center shrink-0"
                     style={{ animationDelay: `${(idx % 7) * 0.45}s` }}
                   >
-                    {/* Soft volumetric brand light halo behind logo */}
+                    {/* Restrained brand halo behind logo */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-2 rounded-full blur-xl opacity-40 transition-opacity duration-300 group-hover:opacity-85"
+                      className="pointer-events-none absolute -inset-2 rounded-full blur-xl opacity-0 transition-opacity duration-300 group-hover:opacity-25"
                       style={{
                         background: `radial-gradient(circle, ${item.glowRgba} 0%, transparent 72%)`,
                       }}
                     />
 
-                    {/* Soft 3D ground shadow ellipse underneath floating logo */}
+                    {/* Subtle ground shadow ellipse underneath logo */}
                     <span
                       aria-hidden="true"
-                      className="spx-logo-3d-shadow pointer-events-none absolute bottom-0 inset-x-1 h-3 rounded-full blur-md opacity-70"
+                      className="spx-logo-3d-shadow pointer-events-none absolute bottom-0 inset-x-1 h-2.5 rounded-full blur-md opacity-30"
                       style={{
-                        background: `radial-gradient(ellipse at center, rgba(0,0,0,0.95) 0%, ${item.glowRgba} 55%, transparent 80%)`,
+                        background: `radial-gradient(ellipse at center, rgba(0,0,0,0.85) 0%, transparent 75%)`,
                       }}
                     />
 

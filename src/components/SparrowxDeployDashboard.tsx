@@ -201,7 +201,7 @@ export function SparrowxDeployDashboard() {
 
   if (checking || !user) {
     return (
-      <div className="min-h-screen bg-[#05060A] flex items-center justify-center">
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
         <div className="flex items-center gap-3 text-xs spx-mono text-zinc-400">
           <span className="size-2 rounded-full bg-zinc-300 animate-pulse" />
           <span>{networkError || "Verifying SparrowX session..."}</span>
@@ -258,7 +258,7 @@ export function SparrowxDeployDashboard() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Status Filter Pills */}
-            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#090B11] p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5 text-xs">
               {(["all", "live", "building", "failed"] as const).map((f) => (
                 <button
                   key={f}
@@ -276,7 +276,7 @@ export function SparrowxDeployDashboard() {
             </div>
 
             {/* Grid / List Toggle */}
-            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#090B11] p-0.5">
+            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5">
               <button
                 type="button"
                 aria-label="Grid view"
@@ -374,7 +374,7 @@ export function SparrowxDeployDashboard() {
               </div>
               <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400"
+                  className="h-full rounded-full bg-emerald-400"
                   style={{ width: `${Math.max(4, transferPct)}%` }}
                 />
               </div>
@@ -433,7 +433,7 @@ export function SparrowxDeployDashboard() {
                 </div>
 
                 {!githubConnected ? (
-                  <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-6 text-center space-y-4">
+                  <div className="rounded-xl border border-white/[0.07] bg-[#050505] p-6 text-center space-y-4">
                     <div className="mx-auto size-11 rounded-xl border border-white/10 bg-white/[0.04] grid place-items-center text-zinc-200">
                       <GitBranch className="size-5" />
                     </div>
@@ -472,7 +472,7 @@ export function SparrowxDeployDashboard() {
                         className="w-full h-9 rounded-lg spx-obsidian-input pl-8 pr-3 text-xs"
                       />
                     </div>
-                    <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#06080E] overflow-hidden">
+                    <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#050505] overflow-hidden">
                       {filteredGithubRepos.length === 0 ? (
                         <div className="p-6 text-center text-xs text-zinc-500">
                           No repositories found.{" "}
@@ -532,9 +532,9 @@ export function SparrowxDeployDashboard() {
                   <a
                     key={tpl.id}
                     href={`/deploy/new?template=${encodeURIComponent(tpl.id)}`}
-                    className="group rounded-xl border border-white/[0.07] bg-[#06080E] hover:bg-[#10131C] hover:border-white/[0.15] p-3.5 flex items-start gap-3 transition-all"
+                    className="group rounded-xl border border-white/[0.07] bg-[#050505] hover:bg-[#0D0D0D] hover:border-white/[0.15] p-3.5 flex items-start gap-3 transition-all"
                   >
-                    <div className="size-9 rounded-lg border border-white/10 bg-[#090B11] grid place-items-center shrink-0">
+                    <div className="size-9 rounded-lg border border-white/10 bg-[#0A0A0A] grid place-items-center shrink-0">
                       <FrameworkIcon framework={tpl.framework} className="size-5" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -579,7 +579,7 @@ export function SparrowxDeployDashboard() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="size-9 rounded-lg border border-white/10 bg-[#06080E] grid place-items-center shrink-0">
+                        <div className="size-9 rounded-lg border border-white/10 bg-[#050505] grid place-items-center shrink-0">
                           <FrameworkIcon framework={proj.framework} className="size-5" />
                         </div>
                         <div className="min-w-0">
@@ -601,7 +601,7 @@ export function SparrowxDeployDashboard() {
                       <StatusBadge status={proj.status} />
                     </div>
 
-                    <div className="rounded-lg border border-white/[0.06] bg-[#06080E] px-3 py-2 space-y-1">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#050505] px-3 py-2 space-y-1">
                       <div className="flex items-center gap-2 text-[11px] spx-mono text-zinc-300">
                         <GitBranch className="size-3 text-zinc-500 shrink-0" />
                         <span>{proj.branch}</span>

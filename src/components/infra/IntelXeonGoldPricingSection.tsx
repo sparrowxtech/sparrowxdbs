@@ -66,10 +66,10 @@ export function IntelXeonGoldPricingSection({
 
             {/* Tier Facts Strip */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#080808] px-3 py-1 font-mono text-zinc-200">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-200">
                 {regionMeta.flag} {regionMeta.name} ({regionMeta.code})
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#080808] px-3 py-1 font-mono text-zinc-400">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-400">
                 {activeTab === "vds"
                   ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
                   : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
@@ -80,7 +80,7 @@ export function IntelXeonGoldPricingSection({
               <div
                 role="tablist"
                 aria-label="Core Compute server isolation tier"
-                className="inline-flex flex-wrap rounded-xl border border-white/15 bg-[#080808] p-1"
+                className="inline-flex flex-wrap rounded-xl border border-white/[0.08] bg-[#050505] p-1"
               >
                 <button
                   type="button"

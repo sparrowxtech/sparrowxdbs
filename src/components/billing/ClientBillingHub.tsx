@@ -1026,7 +1026,7 @@ export function ClientBillingHub({
 
       {/* Native <dialog> — Cancel Service Confirmation */}
       <dialog ref={cancelDialogRef} className="spx-native-dialog" aria-labelledby="spx-cancel-svc-title">
-        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0D0A0A] p-6 space-y-4 shadow-2xl max-w-md mx-auto">
+        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0A0A0A] p-6 space-y-4 max-w-md mx-auto">
           <h1 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
             Cancel {cancelTarget?.productName}?
           </h1>

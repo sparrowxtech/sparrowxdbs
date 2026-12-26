@@ -17,7 +17,6 @@ import {
   RefreshCw,
   ExternalLink,
   ChevronRight,
-  Sparkles,
   Zap,
   Flame,
   HardDrive,
@@ -1095,7 +1094,7 @@ export function SparrowxDropEngine() {
           <div className="space-y-8 max-w-3xl mx-auto">
             {/* 1. Loading State for Persistent File */}
             {incomingPersistentId && persistentLoading && (
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-12 text-center space-y-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-12 text-center space-y-4 shadow-2xl">
                 <RefreshCw className="size-8 text-purple-400 animate-spin mx-auto" aria-hidden="true" />
                 <h1 className="text-xl font-semibold text-white tracking-tight">
                   Loading file...
@@ -1108,7 +1107,7 @@ export function SparrowxDropEngine() {
 
             {/* 2. File Not Found State for Persistent File */}
             {incomingPersistentId && !persistentLoading && !persistentFileInfo && (
-              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-10 text-center space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-10 text-center space-y-5 shadow-2xl">
                 <div className="size-12 rounded-xl bg-purple-500/12 border border-purple-500/25 text-purple-300 grid place-items-center mx-auto">
                   <AlertTriangle className="size-6" aria-hidden="true" />
                 </div>
@@ -1136,10 +1135,7 @@ export function SparrowxDropEngine() {
 
             {/* 3. Persistent File Welcoming Receiver Card */}
             {incomingPersistentId && !persistentLoading && persistentFileInfo && (
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-6 sm:p-10 shadow-[0_24px_80px_rgba(0,0,0,0.55)] space-y-7 relative overflow-hidden">
-                <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-36 bg-purple-500/10 blur-3xl pointer-events-none" aria-hidden="true" />
-
-                {/* Hero Greeting */}
+              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-6 sm:p-10 shadow-2xl space-y-7 relative overflow-hidden">
                 <div className="text-center space-y-2.5 relative z-10">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
                     Your file is ready
@@ -1279,7 +1275,7 @@ export function SparrowxDropEngine() {
 
             {/* 4. Ephemeral Drop Welcoming Receiver Card */}
             {incomingDrop && (
-              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 sm:p-10 shadow-[0_24px_80px_rgba(0,0,0,0.55)] space-y-7 text-center relative overflow-hidden">
+              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 sm:p-10 shadow-2xl space-y-7 text-center relative overflow-hidden">
                 <div className="space-y-2.5">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
                     Encrypted file ready
@@ -1370,7 +1366,7 @@ export function SparrowxDropEngine() {
           <div className="space-y-6">
             {!isVaultAuthenticated ? (
               /* 10 GB FREE VAULT UNLOCK (BALANCED 2-COLUMN SPLIT CARD) */
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.55)] grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr]">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr]">
                 {/* Left Column: Vault Overview, Quota & Capabilities */}
                 <div className="p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7 border-b lg:border-b-0 lg:border-r border-white/[0.08]">
                   <div className="space-y-3">
@@ -1453,10 +1449,6 @@ export function SparrowxDropEngine() {
 
                 {/* Right Column: Embedded Sign-In Panel */}
                 <div className="relative p-6 sm:p-8 lg:p-10 bg-[#000000] flex flex-col justify-center overflow-hidden">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.12),transparent_65%)]"
-                  />
                   <div className="relative space-y-5 max-w-sm mx-auto w-full">
                     <div className="space-y-1.5 text-center lg:text-left">
                       <h2
@@ -1847,7 +1839,7 @@ export function SparrowxDropEngine() {
 
             {!sessionActive ? (
               /* UNIFIED TRANSFER CONSOLE */
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] shadow-2xl overflow-hidden">
                 {/* 1. Integrated Control Bar */}
                 <div className="bg-[#0D0D0D] border-b border-white/[0.07] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -1931,14 +1923,10 @@ export function SparrowxDropEngine() {
                     }}
                     className={`relative rounded-xl border-2 border-dashed p-10 sm:p-14 text-center transition-all flex flex-col items-center justify-center gap-5 overflow-hidden ${
                       isDraggingEphemeral
-                        ? "border-purple-400 bg-purple-500/[0.08] shadow-[inset_0_0_48px_rgba(168,85,247,0.16)]"
+                        ? "border-purple-400 bg-purple-500/[0.08]"
                         : "border-white/[0.12] hover:border-purple-500/45 bg-[#000000]"
                     }`}
                   >
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.08),transparent_60%)]"
-                    />
                     <input
                       type="file"
                       ref={ephemeralInputRef}
@@ -1993,7 +1981,7 @@ export function SparrowxDropEngine() {
               </div>
             ) : (
               /* ACTIVE EPHEMERAL SESSION CARD */
-              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 space-y-6 shadow-2xl">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                   <div className="flex items-center gap-3">
                     <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
@@ -2239,11 +2227,7 @@ export function SparrowxDropEngine() {
               </button>
             </div>
 
-            <div className="rounded-2xl border border-purple-500/45 bg-[#0A0A0A] p-6 flex flex-col justify-between space-y-6 shadow-[0_16px_48px_rgba(168,85,247,0.12)] relative overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_top,rgba(168,85,247,0.16),transparent_75%)]"
-              />
+            <div className="rounded-2xl border border-purple-500/40 bg-[#0A0A0A] p-6 flex flex-col justify-between space-y-6 relative overflow-hidden">
               <div className="relative space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-purple-200">Pro Vault</span>
