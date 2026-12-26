@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from "react";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { FreeServiceAdSense } from "@/lib/adsense";
 import {
@@ -401,11 +402,18 @@ export function SparrowxDropEngine() {
     }
   };
 
+  const [deleteFileTarget, setDeleteFileTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deletingFile, setDeletingFile] = useState(false);
+
   // Delete persistent file
-  const handleDeletePersistentFile = async (id: string, name: string) => {
-    if (!confirm(`Permanently delete "${name}" from server NVMe disk? This action cannot be undone.`)) {
-      return;
-    }
+  const handleDeletePersistentFile = (id: string, name: string) => {
+    setDeleteFileTarget({ id, name });
+  };
+
+  const confirmDeletePersistentFile = async () => {
+    if (!deleteFileTarget) return;
+    const { id } = deleteFileTarget;
+    setDeletingFile(true);
     try {
       await fetch(`/api/storage/files/${id}`, { method: "DELETE" });
     } catch {
@@ -416,6 +424,8 @@ export function SparrowxDropEngine() {
       localStorage.setItem("sparrowx_persistent_files", JSON.stringify(updated));
       return updated;
     });
+    setDeletingFile(false);
+    setDeleteFileTarget(null);
   };
 
   const copyPersistentLink = (file: PersistentFile) => {
@@ -2367,6 +2377,24 @@ export function SparrowxDropEngine() {
         onPaymentConfirmed={() => {
           void refreshDropEntitlement();
         }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteFileTarget)}
+        title="Delete file permanently?"
+        description={
+          <>
+            This permanently deletes{" "}
+            <strong className="text-white">{deleteFileTarget?.name}</strong> from NVMe storage. This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete file"
+        tone="danger"
+        busy={deletingFile}
+        onCancel={() => {
+          if (!deletingFile) setDeleteFileTarget(null);
+        }}
+        onConfirm={() => void confirmDeletePersistentFile()}
       />
     </div>
   );

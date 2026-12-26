@@ -171,7 +171,16 @@ detect_public_ip() {
 }
 
 json_escape() {
-  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n\t' '   '
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s%s", (NR>1?"\\n":""), $0}'
+}
+
+format_bullet_list() {
+  local raw="${1:-None}"
+  if [ -z "${raw}" ] || [ "${raw}" = "None" ]; then
+    printf '• None'
+    return 0
+  fi
+  printf '%s' "${raw}" | sed 's/, /\n/g' | awk 'NF {print "• `" $0 "`"}' | head -n 12
 }
 
 send_discord_embed() {
@@ -199,22 +208,28 @@ send_discord_embed() {
     printf '%s|%s\n' "${dedupe_key}" "${now_epoch}" > "${STATE_FILE}" 2>/dev/null || true
   fi
 
-  local host_name wan_if pub_ip
+  local host_name wan_if pub_ip iso_ts logo_url
   host_name="$(hostname 2>/dev/null || echo 'ovh-host')"
   wan_if="$(detect_wan_if)"
   pub_ip="$(detect_public_ip "${wan_if}")"
+  iso_ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo '')"
+  logo_url="https://${SPARROWX_DOMAIN:-sparrowx.net}/sparrowx-logo.png"
+
+  local healed_bullets failed_bullets
+  healed_bullets="$(format_bullet_list "${healed_txt:-None}")"
+  failed_bullets="$(format_bullet_list "${failed_txt:-None}")"
 
   local s_title s_desc s_healed s_failed s_host s_ip
-  s_title="$(json_escape "${title}")"
-  s_desc="$(json_escape "${desc}")"
-  s_healed="$(json_escape "${healed_txt:-None}")"
-  s_failed="$(json_escape "${failed_txt:-None}")"
+  s_title="$(json_escape "${title:0:180}")"
+  s_desc="$(json_escape "${desc:0:1200}")"
+  s_healed="$(json_escape "${healed_bullets:0:950}")"
+  s_failed="$(json_escape "${failed_bullets:0:950}")"
   s_host="$(json_escape "${host_name}")"
   s_ip="$(json_escape "${pub_ip:-unknown}")"
 
   local payload
   payload=$(cat <<JSON
-{"username":"SparrowX 24/7 Keeper","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX Autonomous Keeper · ${s_host} (${s_ip})"},"title":"${s_title}","description":"${s_desc}","color":${color},"fields":[{"name":"Auto-Healed Actions","value":"\`${s_healed:0:950}\`","inline":false},{"name":"Active Errors / Down Services","value":"\`${s_failed:0:950}\`","inline":false},{"name":"Quick CLI Inspect","value":"\`sudo sparrowx-keeper --status\` · \`tail -n 50 /var/log/sparrowx-keeper.log\`","inline":false}],"footer":{"text":"SparrowX 24/7 Keeper · ${SPARROWX_DOMAIN}"}}]}
+{"username":"SparrowX 24/7 Keeper","avatar_url":"${logo_url}","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX · 24/7 Keeper (${s_host})","icon_url":"${logo_url}"},"title":"${s_title}","description":"Host: \`${s_host}\` (\`${s_ip}\`) · <t:${now_epoch}:R>\n\n${s_desc}","color":${color},"fields":[{"name":"Auto-Healed Actions","value":"${s_healed}","inline":false},{"name":"Active Errors / Down Services","value":"${s_failed}","inline":false},{"name":"Quick CLI Inspect","value":"\`sudo sparrowx-keeper --status\`\n\`tail -n 50 /var/log/sparrowx-keeper.log\`","inline":false}],"footer":{"text":"SparrowX 24/7 Keeper · ${SPARROWX_DOMAIN}"},"timestamp":"${iso_ts}"}]}
 JSON
 )
   curl -fsS -m 8 -H "Content-Type: application/json" -d "${payload}" "${DISCORD_WEBHOOK}" >/dev/null 2>&1 || true

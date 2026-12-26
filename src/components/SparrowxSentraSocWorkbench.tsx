@@ -1486,13 +1486,13 @@ export function SparrowxSentraSocWorkbench({
 
               <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
-                  <h2 className="text-sm sm:text-base font-semibold tracking-tight text-[#F3F6FB]">
+                  <h1 className="text-sm sm:text-base font-semibold tracking-tight text-[#F3F6FB]">
                     {allowDemoFallback
                       ? "All quiet. Perimeter armed."
                       : assets.length > 0
                         ? "Perimeter Clear · Zero Open Incidents"
                         : "Edge WAF Armed · Awaiting Live Traffic"}
-                  </h2>
+                  </h1>
                   <p className="text-[11px] text-[#9AA5B8] leading-relaxed">
                     {allowDemoFallback
                       ? `SparrowX closed 3,861 alerts as noise today. Trigger a Sandbox Attack Drill anytime to verify triage & containment.`
@@ -1688,6 +1688,9 @@ export function SparrowxSentraSocWorkbench({
                   </div>
                 </div>
 
+                <p className="sm:hidden text-[11px] font-mono text-zinc-400">
+                  Swipe horizontally to inspect full attack path &rarr;
+                </p>
                 <div className="spx-shield-scroll relative overflow-x-auto rounded-lg bg-[#05080F] border border-white/[0.06] p-2">
                   <svg
                     viewBox="0 0 700 220"

@@ -1194,6 +1194,40 @@ if (isDirectRun) {
     console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);
   });
 
+  let aiWorker: Worker | null = null;
+  let aiConn: IORedis | null = null;
+  const maintenanceTimers: NodeJS.Timeout[] = [];
+  let shuttingDown = false;
+
+  const gracefulShutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[sparrowx-deploy-worker] Received ${signal} — draining active jobs before exit...`);
+    for (const timer of maintenanceTimers) clearInterval(timer);
+    const forceTimer = setTimeout(() => {
+      console.error("[sparrowx-deploy-worker] Graceful drain timed out after 25s; exiting.");
+      process.exit(1);
+    }, 25_000);
+    if (typeof forceTimer.unref === "function") forceTimer.unref();
+    try {
+      await Promise.allSettled([
+        worker.close(),
+        aiWorker ? aiWorker.close() : Promise.resolve(),
+      ]);
+      await Promise.allSettled([
+        connection.quit(),
+        aiConn ? aiConn.quit() : Promise.resolve(),
+      ]);
+      console.log("[sparrowx-deploy-worker] Graceful shutdown complete.");
+      process.exit(0);
+    } catch (err) {
+      console.error("[sparrowx-deploy-worker] Error during shutdown:", err instanceof Error ? err.message : err);
+      process.exit(1);
+    }
+  };
+  process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
+
   // Register dedicated SparrowX AI Runtime BullMQ worker (real Docker containers + Auto-SSL)
   const startAiRuntimeWorker = async () => {
     try {
@@ -1201,11 +1235,11 @@ if (isDirectRun) {
       const { processAiRuntimeJob, syncAllRunningAiContainerStats } = await import(
         "./ai-runtime-worker"
       );
-      const aiConn = new IORedis(redisUrl, {
+      aiConn = new IORedis(redisUrl, {
         maxRetriesPerRequest: null,
         enableReadyCheck: false,
       });
-      const aiWorker = new Worker(
+      aiWorker = new Worker(
         AI_RUNTIME_QUEUE_NAME,
         async (job) => {
           await processAiRuntimeJob(job.data);
@@ -1223,9 +1257,11 @@ if (isDirectRun) {
       });
 
       // Sample real `docker stats` every 60 seconds for live AI containers
-      setInterval(() => {
+      const statsTimer = setInterval(() => {
         void syncAllRunningAiContainerStats().catch(() => {});
-      }, 60_000).unref();
+      }, 60_000);
+      statsTimer.unref();
+      maintenanceTimers.push(statsTimer);
     } catch (err) {
       console.error(
         "[sparrowx-ai-worker] Failed to initialize AI runtime worker:",
@@ -1242,10 +1278,12 @@ if (isDirectRun) {
       const { runFreeHostingLifecycleSweep } = await import("../src/lib/server/free-hosting.server");
       const { runPteroSecurityAuditScan } = await import("../src/lib/server/ptero-security-auditor.server");
 
-      // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep
-      setInterval(async () => {
+      // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep (fail-closed lock)
+      const freeTimer = setInterval(async () => {
         try {
-          const locked = await acquireRedisLock("spx:lock:free-lifecycle", 55 * 60);
+          const locked = await acquireRedisLock("spx:lock:free-lifecycle", 55 * 60, {
+            failClosed: true,
+          });
           if (!locked) return;
           const res = await runFreeHostingLifecycleSweep();
           if (res.suspendedExpired || res.suspendedDiscord || res.deletedPastGrace || res.discordFlagged) {
@@ -1254,12 +1292,16 @@ if (isDirectRun) {
         } catch (err) {
           console.error("[sparrowx-maintenance] Free hosting sweep error:", err instanceof Error ? err.message : err);
         }
-      }, 60 * 60 * 1000).unref();
+      }, 60 * 60 * 1000);
+      freeTimer.unref();
+      maintenanceTimers.push(freeTimer);
 
-      // 5-minute Pterodactyl real-time security audit scan
-      setInterval(async () => {
+      // 5-minute Pterodactyl real-time security audit scan (fail-closed lock)
+      const secTimer = setInterval(async () => {
         try {
-          const locked = await acquireRedisLock("spx:lock:ptero-sec-scan", 4 * 60);
+          const locked = await acquireRedisLock("spx:lock:ptero-sec-scan", 4 * 60, {
+            failClosed: true,
+          });
           if (!locked) return;
           const res = await runPteroSecurityAuditScan({ dryRun: false });
           if (res.findingsCount > 0) {
@@ -1270,7 +1312,9 @@ if (isDirectRun) {
         } catch (err) {
           console.error("[sparrowx-security-auditor] Scan error:", err instanceof Error ? err.message : err);
         }
-      }, 5 * 60 * 1000).unref();
+      }, 5 * 60 * 1000);
+      secTimer.unref();
+      maintenanceTimers.push(secTimer);
 
       console.log("[sparrowx-maintenance] Scheduled Free Hosting lifecycle (1h) & Ptero Security Audit (5m)");
     } catch (err) {

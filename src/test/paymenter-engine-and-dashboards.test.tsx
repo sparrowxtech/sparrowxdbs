@@ -283,9 +283,61 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
 
     const dash = await eng.getClientBillingDashboard(email);
     expect(dash.kpis.activeServices).toBe(1);
+    expect(dash.kpis.dueSoonCount).toBe(0);
+    expect(dash.kpis.nextRenewalAt).toBe(nextExpiry);
+    expect(dash.degraded).toBe(false);
     expect(dash.services).toHaveLength(1);
     expect(dash.services[0]?.provisionRef).toBe("ptero:42");
     expect(dash.invoices).toHaveLength(2);
+  });
+
+  it("aggregates unified client services with Paymenter invoice status, renewal countdown, and degraded-safe billing summary", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const { getUnifiedClientOverview } = await import("@/lib/server/unified-client-services.server");
+    const email = "unify@sparrowx.net";
+
+    const dueSoonIso = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const svc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "shield",
+      productName: "NetSec Edge Pro",
+      planId: "netsec-pro",
+      billingCycle: "monthly",
+      priceInr: 799,
+      durationDays: 3,
+      status: "active",
+    });
+    const inv = await eng.createInvoice({
+      email,
+      serviceId: svc.id,
+      dueDate: dueSoonIso,
+      items: [{ description: "NetSec Edge Pro renewal", unitPriceInr: 799, serviceId: svc.id }],
+    });
+
+    const overview = await getUnifiedClientOverview({
+      sub: "USR-UNIFY",
+      uid: "11223",
+      email,
+      fullName: "Unified Client",
+      role: "client",
+      tenantId: "TNT-UNIFY",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    expect(overview.ok).toBe(true);
+    expect(overview.billing?.connected).toBe(true);
+    expect(overview.billing?.unpaidInvoicesCount).toBe(1);
+    expect(overview.billing?.unpaidInvoicesTotalInr).toBe(799);
+    expect(overview.billing?.dueSoonCount).toBeGreaterThanOrEqual(1);
+
+    const linkedItem = overview.services.find((s) => s.paymenterServiceId === svc.id);
+    expect(linkedItem).toBeDefined();
+    expect(linkedItem?.kind).toBe("shield");
+    expect(linkedItem?.invoiceNumber).toBe(inv.invoiceNumber);
+    expect(linkedItem?.invoiceStatus).toBe("unpaid");
+    expect(linkedItem?.dueSoon).toBe(true);
+    expect(linkedItem?.healthState).toBe("warning");
   });
 });
 
@@ -347,6 +399,111 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
       expect(screen.getByText("Xeon Gold-2 VPS")).toBeDefined();
     });
     expect(screen.getByText("1,200")).toBeDefined();
+  });
+
+  it("uses h2 (not h1) in ClientBillingHub dialogs, shows degraded banner, renewal countdown, and INR/Coin preview", async () => {
+    const { ClientBillingHub } = await import("@/components/billing/ClientBillingHub");
+    const dueInThreeDays = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          email: "client@sparrowx.net",
+          userUid: "12345",
+          memberStatus: "active",
+          degraded: true,
+          degradedReason: "Wallet sync temporarily degraded; showing cached balance.",
+          kpis: {
+            activeServices: 1,
+            suspendedServices: 0,
+            unpaidInvoicesCount: 1,
+            unpaidInvoicesTotalInr: 839,
+            openTicketsCount: 0,
+            coinsBalance: 400,
+            dueSoonCount: 1,
+            nextRenewalAt: dueInThreeDays,
+          },
+          services: [
+            {
+              id: "SVC-DUE",
+              userEmail: "client@sparrowx.net",
+              userUid: "12345",
+              serviceKey: "infra",
+              productName: "Ryzen VDS-1",
+              planId: "ryzen-vds-1",
+              billingCycle: "monthly",
+              priceInr: 839,
+              currency: "INR",
+              status: "active",
+              autoRenew: true,
+              nextDueDate: dueInThreeDays,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          invoices: [
+            {
+              id: "INV-DUE",
+              invoiceNumber: "SPX-INV-2026-9901",
+              userEmail: "client@sparrowx.net",
+              userUid: "12345",
+              serviceId: "SVC-DUE",
+              status: "unpaid",
+              currency: "INR",
+              subtotalInr: 839,
+              discountInr: 0,
+              taxInr: 0,
+              totalInr: 839,
+              dueDate: dueInThreeDays,
+              items: [
+                {
+                  id: "ITM-1",
+                  invoiceId: "INV-DUE",
+                  description: "Ryzen VDS-1 renewal",
+                  quantity: 1,
+                  unitPriceInr: 839,
+                  totalInr: 839,
+                  serviceId: "SVC-DUE",
+                },
+              ],
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          tickets: [],
+          gateways: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const { container } = render(
+      <ClientBillingHub initialTab="services" customerEmail="client@sparrowx.net" />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Ryzen VDS-1")).toBeDefined();
+    });
+    expect(screen.getByText(/Wallet sync temporarily degraded/i)).toBeDefined();
+    expect(screen.getByText(/Due in [23]d/i)).toBeDefined();
+    expect(screen.getByText(/SPX-INV-2026-9901: unpaid/i)).toBeDefined();
+
+    // Verify no <h1> exists inside <dialog> elements
+    const dialogs = container.querySelectorAll("dialog");
+    expect(dialogs.length).toBeGreaterThanOrEqual(2);
+    dialogs.forEach((d) => {
+      expect(d.querySelectorAll("h1").length).toBe(0);
+      expect(d.querySelectorAll("h2").length).toBe(1);
+    });
+
+    // Toggle INR / Coin renewal preview
+    fireEvent.click(screen.getByRole("button", { name: /^Preview$/i }));
+    expect(screen.getByText(/INR \/ Coin Renewal Preview — Ryzen VDS-1/i)).toBeDefined();
+    expect(screen.getByText(/Shortfall: 439 Coins/i)).toBeDefined();
+
+    // Verify invoice copy button & ticket action exist on Invoices tab
+    fireEvent.click(screen.getByRole("button", { name: /Invoices/i }));
+    expect(screen.getByRole("button", { name: /Copy summary for SPX-INV-2026-9901/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Open support ticket for SPX-INV-2026-9901/i })).toBeDefined();
   });
 
   it("renders AdminBillingConsole members table and inspector", async () => {

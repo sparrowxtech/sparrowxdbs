@@ -6,6 +6,10 @@ import { AdminPromoManager } from "@/components/portals/AdminPromoManager";
 import { AdminPteroSecurityAuditor } from "@/components/portals/AdminPteroSecurityAuditor";
 import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
 import { AdminBillingConsole } from "@/components/billing/AdminBillingConsole";
+import {
+  ServiceBillingDrawer,
+  type BillingDrawerMode,
+} from "@/components/billing/ServiceBillingDrawer";
 import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
 import { useState, useEffect } from "react";
@@ -29,6 +33,7 @@ import {
   Globe2,
   KeyRound,
   Layers,
+  LifeBuoy,
   LockKeyhole,
   Mail,
   Menu,
@@ -441,6 +446,13 @@ export function ClientPortalView({
   );
   const [unifiedOverview, setUnifiedOverview] = useState<UnifiedClientOverview | null>(null);
   const [loadingUnifiedOverview, setLoadingUnifiedOverview] = useState(false);
+  const [overviewDegraded, setOverviewDegraded] = useState<string | null>(null);
+  const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
+  const [serviceCategoryFilter, setServiceCategoryFilter] = useState<
+    "all" | "infra" | "game" | "db" | "deploy" | "shield" | "gateway" | "drop"
+  >("all");
+  const [serviceSearchQuery, setServiceSearchQuery] = useState("");
+  const [copiedEndpointKey, setCopiedEndpointKey] = useState<string | null>(null);
 
   const loadUnifiedOverview = async () => {
     if (typeof window === "undefined" || !currentUser?.email) return;
@@ -451,18 +463,44 @@ export function ClientPortalView({
         credentials: "include",
         cache: "no-store",
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setOverviewDegraded(
+          "Live billing & service sync is temporarily degraded. Showing cached workspace state.",
+        );
+        return;
+      }
       const payload = (await res.json()) as UnifiedClientOverview;
       if (payload?.ok) {
         setUnifiedOverview(payload);
+        setOverviewDegraded(
+          payload.billing?.degraded
+            ? payload.billing.degradedReason ||
+                "Billing upstream is temporarily degraded. Your active services remain accessible."
+            : null,
+        );
         if (payload.wallet.connected) {
           setCreditBalance(payload.wallet.coins);
         }
       }
     } catch {
-      // Keep previous state on transient network failure
+      setOverviewDegraded(
+        "Unable to reach live billing status. Showing cached services — click Sync Services to retry.",
+      );
     } finally {
       setLoadingUnifiedOverview(false);
+    }
+  };
+
+  const handleCopyServiceEndpoint = async (key: string, value: string, label: string) => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(value);
+      }
+      setCopiedEndpointKey(key);
+      showToast(`Copied ${label}`);
+      window.setTimeout(() => setCopiedEndpointKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      showToast("Clipboard unavailable");
     }
   };
 
@@ -816,225 +854,686 @@ export function ClientPortalView({
               );
             })()}
 
-            {/* Live Cross-Service Connector Status Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/70 px-4 py-2.5 text-[11px]">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono uppercase tracking-wider text-muted-foreground">
-                  Connected Backends:
-                </span>
-                {(
-                  [
-                    { key: "game", label: "Game Hosting" },
-                    { key: "db", label: "Cloud DB" },
-                    { key: "deploy", label: "Deploy PaaS" },
-                    { key: "infra", label: "Cloud Infra" },
-                  ] as const
-                ).map((c) => {
-                  const status = unifiedOverview?.connectors[c.key];
-                  const isConnected = status === "connected";
-                  const count = unifiedServices.filter((s) => s.kind === c.key).length;
-                  return (
-                    <span
-                      key={c.key}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${
-                        isConnected
-                          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                          : "border-border bg-background/60 text-muted-foreground"
-                      }`}
+            {/* Unified Quick-Command & Health Strip */}
+            {(() => {
+              const billingKpi = unifiedOverview?.billing;
+              const normalizedQuery = serviceSearchQuery.trim().toLowerCase();
+              const dueSoonServicesCount =
+                billingKpi?.dueSoonCount ??
+                unifiedServices.filter((s) => s.dueSoon).length;
+              const nextRenewalIso =
+                billingKpi?.nextRenewalAt ??
+                unifiedServices
+                  .map((s) => s.expiresAt)
+                  .filter((d): d is string => Boolean(d))
+                  .sort()[0] ??
+                null;
+              const nextRenewalDays = nextRenewalIso
+                ? Math.ceil((Date.parse(nextRenewalIso) - Date.now()) / 86_400_000)
+                : null;
+              const nextRenewalLabel =
+                nextRenewalIso && nextRenewalDays !== null && Number.isFinite(nextRenewalDays)
+                  ? nextRenewalDays < 0
+                    ? `Overdue ${Math.abs(nextRenewalDays)}d`
+                    : nextRenewalDays === 0
+                      ? "Today"
+                      : nextRenewalDays <= 7
+                        ? `In ${nextRenewalDays}d`
+                        : formatRealDate(nextRenewalIso)
+                  : "—";
+
+              const matchesCategoryAndSearch = (
+                kind: string,
+                haystack: string,
+              ) => {
+                if (serviceCategoryFilter !== "all" && kind !== serviceCategoryFilter) return false;
+                if (normalizedQuery && !haystack.toLowerCase().includes(normalizedQuery)) return false;
+                return true;
+              };
+
+              const filteredUnified = unifiedServices.filter((item) =>
+                matchesCategoryAndSearch(
+                  item.kind,
+                  `${item.name} ${item.planName} ${item.platformLabel} ${item.endpoint} ${item.id} ${item.invoiceNumber ?? ""} ${item.paymenterServiceId ?? ""}`,
+                ),
+              );
+              const inferTenantKind = (srv: ClientTenant): string => {
+                const hay = `${srv.name} ${srv.primaryDomain} ${srv.enabledModules.join(" ")}`.toLowerCase();
+                if (hay.includes("game") || hay.includes("fivem") || hay.includes("minecraft") || hay.includes("samp")) return "game";
+                if (hay.includes("db") || hay.includes("postgres")) return "db";
+                if (hay.includes("deploy") || hay.includes("paas")) return "deploy";
+                if (hay.includes("gateway") || hay.includes("api.")) return "gateway";
+                if (hay.includes("drop") || hay.includes("file") || hay.includes("vault")) return "drop";
+                if (hay.includes("infra") || hay.includes("vps") || hay.includes("vds")) return "infra";
+                return "shield";
+              };
+              const filteredTenants = tenants.filter((srv) =>
+                matchesCategoryAndSearch(
+                  inferTenantKind(srv),
+                  `${srv.name} ${srv.primaryDomain} ${srv.id} ${srv.planTier} ${resolveServicePlatformLabel(srv)}`,
+                ),
+              );
+
+              const healthBadgeClass = (state?: UnifiedServiceItem["healthState"]) => {
+                switch (state) {
+                  case "suspended":
+                  case "offline":
+                    return "border-rose-500/35 bg-rose-500/10 text-rose-300";
+                  case "degraded":
+                    return "border-amber-500/40 bg-amber-500/15 text-amber-300";
+                  case "warning":
+                    return "border-amber-500/35 bg-amber-500/10 text-amber-200";
+                  default:
+                    return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+                }
+              };
+
+              const healthDotClass = (state?: UnifiedServiceItem["healthState"]) => {
+                switch (state) {
+                  case "suspended":
+                  case "offline":
+                    return "bg-rose-400";
+                  case "degraded":
+                  case "warning":
+                    return "bg-amber-400";
+                  default:
+                    return "bg-emerald-400";
+                }
+              };
+
+              const healthLabel = (state?: UnifiedServiceItem["healthState"]) => {
+                switch (state) {
+                  case "suspended":
+                    return "Suspended";
+                  case "offline":
+                    return "Offline";
+                  case "degraded":
+                    return "Action Needed";
+                  case "warning":
+                    return "Due Soon";
+                  default:
+                    return "Healthy";
+                }
+              };
+
+              const categories: Array<{ id: typeof serviceCategoryFilter; label: string }> = [
+                { id: "all", label: "All" },
+                { id: "infra", label: "Infra" },
+                { id: "game", label: "Game" },
+                { id: "db", label: "DB" },
+                { id: "deploy", label: "Deploy" },
+                { id: "shield", label: "NetSec" },
+                { id: "gateway", label: "API Gateway" },
+                { id: "drop", label: "Drop" },
+              ];
+
+              return (
+                <>
+                  {overviewDegraded && (
+                    <div
+                      role="status"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
                     >
+                      <span>{overviewDegraded}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-[11px] border-amber-400/40 text-amber-100"
+                        onClick={() => void loadUnifiedOverview()}
+                      >
+                        Retry Sync
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Quick-Command KPI Strip */}
+                  <section
+                    aria-label="Unified client account KPIs"
+                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setServiceCategoryFilter("all")}
+                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        Active Services
+                      </span>
+                      <span className="mt-1 text-xl font-bold text-white tabular-nums block">
+                        {totalActiveServicesCount}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBillingDrawer({ open: true, mode: "client", tab: "invoices" })
+                      }
+                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-amber-400/40 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        Unpaid Invoices
+                      </span>
+                      <span className="mt-1 text-xl font-bold text-amber-300 tabular-nums block">
+                        {billingKpi?.unpaidInvoicesCount ?? 0}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">
+                        ₹{(billingKpi?.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBillingDrawer({ open: true, mode: "client", tab: "services" })
+                      }
+                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        Next Renewal
+                      </span>
                       <span
-                        className={`size-1.5 rounded-full ${
-                          isConnected ? "bg-emerald-400" : "bg-zinc-500"
+                        className={`mt-1 text-base font-bold tabular-nums block ${
+                          dueSoonServicesCount > 0 ? "text-amber-300" : "text-white"
                         }`}
+                      >
+                        {nextRenewalLabel}
+                      </span>
+                      {dueSoonServicesCount > 0 && (
+                        <span className="text-[10px] font-mono text-amber-300">
+                          {dueSoonServicesCount} due ≤7d
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBillingDrawer({ open: true, mode: "client", tab: "tickets" })
+                      }
+                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-sky-400/40 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        Open Tickets
+                      </span>
+                      <span className="mt-1 text-xl font-bold text-sky-300 tabular-nums block">
+                        {billingKpi?.openTicketsCount ?? 0}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBillingDrawer({ open: true, mode: "client", tab: "credits" })
+                      }
+                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-emerald-400/40 transition-colors cursor-pointer col-span-2 sm:col-span-1"
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        Wallet Balance
+                      </span>
+                      <span className="mt-1 text-xl font-bold text-emerald-300 tabular-nums block">
+                        ₹{effectiveCreditBalance.toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">
+                        {effectiveCreditBalance.toLocaleString("en-IN")} Coins
+                      </span>
+                    </button>
+                  </section>
+
+                  {/* Category Filter & Quick Search */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-border bg-card/70 p-3">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      {categories.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          aria-pressed={serviceCategoryFilter === cat.id}
+                          onClick={() => setServiceCategoryFilter(cat.id)}
+                          className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                            serviceCategoryFilter === cat.id
+                              ? "bg-white text-black font-semibold"
+                              : "border border-white/[0.1] bg-[#080808] text-zinc-300 hover:text-white"
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative flex items-center gap-2">
+                      <Search
+                        className="size-3.5 text-zinc-400 absolute left-2.5 pointer-events-none"
+                        aria-hidden="true"
                       />
-                      <span>{c.label}</span>
-                      {count > 0 && <strong className="text-foreground">({count})</strong>}
-                    </span>
-                  );
-                })}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                  <span className="size-1.5 rounded-full bg-emerald-400" />
-                  <span>Shield</span>
-                  {tenants.length > 0 && <strong className="text-foreground">({tenants.length})</strong>}
-                </span>
-              </div>
-              {loadingUnifiedOverview && (
-                <span className="font-mono text-[10px] text-primary">Syncing live services…</span>
-              )}
-            </div>
+                      <input
+                        type="search"
+                        aria-label="Search services"
+                        value={serviceSearchQuery}
+                        onChange={(e) => setServiceSearchQuery(e.target.value)}
+                        placeholder="Search service, endpoint, invoice…"
+                        className="h-8 w-full md:w-64 rounded-lg border border-white/[0.12] bg-[#000000] pl-8 pr-8 text-xs text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+                      />
+                      {serviceSearchQuery && (
+                        <button
+                          type="button"
+                          aria-label="Clear service search"
+                          onClick={() => setServiceSearchQuery("")}
+                          className="absolute right-2 text-zinc-400 hover:text-white cursor-pointer"
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
-            {totalActiveServicesCount > 0 ? (
-              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {unifiedServices.map((item) => {
-                  const isActiveStatus =
-                    item.status.toLowerCase() === "active" ||
-                    item.status.toLowerCase() === "online" ||
-                    item.status.toLowerCase() === "running";
-                  return (
-                    <article
-                      className="group flex flex-col justify-between border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
-                      key={item.id}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">
-                            {item.platformLabel}
-                          </span>
+                  {/* Live Cross-Service Connector Status Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/70 px-4 py-2.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono uppercase tracking-wider text-muted-foreground">
+                        Connected Backends:
+                      </span>
+                      {(
+                        [
+                          { key: "game", label: "Game Hosting" },
+                          { key: "db", label: "Cloud DB" },
+                          { key: "deploy", label: "Deploy PaaS" },
+                          { key: "infra", label: "Cloud Infra" },
+                        ] as const
+                      ).map((c) => {
+                        const status = unifiedOverview?.connectors[c.key];
+                        const isConnected = status === "connected";
+                        const count = unifiedServices.filter((s) => s.kind === c.key).length;
+                        return (
                           <span
-                            className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                              isActiveStatus
-                                ? "border-success/30 bg-success/10 text-success"
-                                : "border-destructive/30 bg-destructive/10 text-destructive"
+                            key={c.key}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                              isConnected
+                                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                : "border-border bg-background/60 text-muted-foreground"
                             }`}
                           >
-                            {item.status}
-                          </span>
-                        </div>
-
-                        <h3 className="mt-2.5 text-base font-semibold group-hover:text-primary">
-                          {item.name}
-                        </h3>
-                        <p className="mt-0.5 font-mono text-xs text-muted-foreground truncate">
-                          {item.endpoint}
-                        </p>
-
-                        {item.specs.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {item.specs.map((spec) => (
-                              <span
-                                className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary"
-                                key={spec}
-                              >
-                                {spec}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="mt-5 border-t border-border pt-3 text-xs">
-                        <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                          <span className="truncate">
-                            Plan: <strong className="text-foreground">{item.planName}</strong>
-                            {item.priceCoins !== null ? ` · ${item.priceCoins} Coins` : ""}
-                          </span>
-                          {item.expiresAt && (
-                            <span className="shrink-0">Due: {formatRealDate(item.expiresAt)}</span>
-                          )}
-                        </div>
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          <Button
-                            className="h-7 px-3 text-xs"
-                            onClick={() => launchServiceDestination(item.dashboardUrl, item.name)}
-                            size="sm"
-                          >
-                            Open Dashboard <ArrowRight className="ml-1 size-3.5" />
-                          </Button>
-                          {item.secondaryActionLabel && item.secondaryActionUrl && (
-                            <Button asChild className="h-7 px-2.5 text-xs" size="sm" variant="outline">
-                              <a href={item.secondaryActionUrl} target="_blank" rel="noreferrer">
-                                {item.secondaryActionLabel} <ArrowUpRight className="ml-1 size-3" />
-                              </a>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-
-                {tenants.map((srv, idx) => {
-                  const srvModules = SERVICE_MODULES.filter((m) =>
-                    srv.enabledModules.includes(m.id),
-                  );
-                  const destUrl = resolveServiceDashboardUrl(srv);
-                  return (
-                    <article
-                      className="group flex flex-col justify-between border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
-                      key={srv.id}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] text-muted-foreground">
-                            {srv.id}
-                          </span>
-                          <span
-                            className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                              srv.status === "Active"
-                                ? "border-success/30 bg-success/10 text-success"
-                                : "border-destructive/30 bg-destructive/10 text-destructive"
-                            }`}
-                          >
-                            {srv.status}
-                          </span>
-                        </div>
-
-                        <h3 className="mt-2.5 text-base font-semibold group-hover:text-primary">
-                          {srv.name}
-                        </h3>
-                        <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                          {srv.primaryDomain}
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {srvModules.map((m) => (
                             <span
-                              className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                              key={m.id}
-                            >
-                              {m.shortLabel}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="mt-5 border-t border-border pt-3 text-xs">
-                        <div className="flex items-center justify-between text-muted-foreground">
-                          <span>
-                            Service: <strong className="text-foreground">{resolveServicePlatformLabel(srv)}</strong> · {srv.planTier}
+                              className={`size-1.5 rounded-full ${
+                                isConnected ? "bg-emerald-400" : "bg-zinc-500"
+                              }`}
+                            />
+                            <span>{c.label}</span>
+                            {count > 0 && <strong className="text-foreground">({count})</strong>}
                           </span>
-                          <span>Renewal: {getDueDateLabel(idx)}</span>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          <Button
-                            className="h-7 px-3 text-xs"
-                            onClick={() => launchServiceDestination(destUrl, srv.name)}
-                            size="sm"
-                          >
-                            Open Dashboard <ArrowRight className="ml-1 size-3.5" />
-                          </Button>
-                          <Button
-                            className="h-7 px-2.5 text-xs"
-                            onClick={() => {
-                              setClickedServiceId(srv.id);
-                              setManageSubView("manage");
-                              setRenameValue(srv.name);
-                              setDomainValue(srv.primaryDomain);
-                              setPlanValue(srv.planTier);
-                            }}
-                            size="sm"
-                            variant="outline"
-                          >
-                            Manage
-                          </Button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </section>
-            ) : (
-              <section className="border border-border bg-card px-6 py-8 text-center">
-                <Boxes className="mx-auto size-7 text-primary" />
-                <h2 className="mt-3 text-base font-semibold">No active services yet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Choose any SparrowX service below and click Continue to go directly to its dedicated website &amp; dashboard.
-                </p>
-                <Button className="mt-4" onClick={() => setShowAddServiceForm(true)} size="sm">
-                  <Plus className="size-4" /> Add Your First Service
-                </Button>
-              </section>
-            )}
+                        );
+                      })}
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                        <span>Shield</span>
+                        {tenants.length > 0 && <strong className="text-foreground">({tenants.length})</strong>}
+                      </span>
+                    </div>
+                    {loadingUnifiedOverview && (
+                      <span className="font-mono text-[10px] text-primary">Syncing live services…</span>
+                    )}
+                  </div>
+
+                  {totalActiveServicesCount > 0 ? (
+                    filteredUnified.length === 0 && filteredTenants.length === 0 ? (
+                      <section className="rounded-xl border border-border bg-card px-6 py-8 text-center space-y-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          No matching services found
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Try clearing your search or category filter.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setServiceCategoryFilter("all");
+                            setServiceSearchQuery("");
+                          }}
+                        >
+                          Clear Filters
+                        </Button>
+                      </section>
+                    ) : (
+                      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {filteredUnified.map((item) => {
+                          const isActiveStatus =
+                            item.status.toLowerCase() === "active" ||
+                            item.status.toLowerCase() === "online" ||
+                            item.status.toLowerCase() === "running";
+                          const computedDays =
+                            typeof item.daysUntilRenewal === "number"
+                              ? item.daysUntilRenewal
+                              : item.expiresAt
+                                ? Math.ceil((Date.parse(item.expiresAt) - Date.now()) / 86_400_000)
+                                : null;
+                          const isDueSoon =
+                            Boolean(item.dueSoon) ||
+                            (computedDays !== null && Number.isFinite(computedDays) && computedDays >= -3 && computedDays <= 7);
+                          const hasUnpaid =
+                            item.invoiceStatus === "unpaid" || item.invoiceStatus === "overdue";
+                          const copyId = `copy-${item.id}`;
+                          return (
+                            <article
+                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
+                              key={item.id}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-[10px] uppercase tracking-wider text-primary truncate">
+                                    {item.platformLabel}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${healthBadgeClass(
+                                        item.healthState,
+                                      )}`}
+                                    >
+                                      <span
+                                        className={`size-1.5 rounded-full ${healthDotClass(
+                                          item.healthState,
+                                        )}`}
+                                      />
+                                      {healthLabel(item.healthState)}
+                                    </span>
+                                    <span
+                                      className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
+                                        isActiveStatus
+                                          ? "border-success/30 bg-success/10 text-success"
+                                          : "border-destructive/30 bg-destructive/10 text-destructive"
+                                      }`}
+                                    >
+                                      {item.status}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <h3 className="mt-2.5 text-base font-semibold group-hover:text-primary">
+                                  {item.name}
+                                </h3>
+                                <p className="mt-0.5 font-mono text-xs text-muted-foreground truncate">
+                                  {item.endpoint}
+                                </p>
+
+                                {item.specs.length > 0 && (
+                                  <div className="mt-3 flex flex-wrap gap-1.5">
+                                    {item.specs.map((spec) => (
+                                      <span
+                                        className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary"
+                                        key={spec}
+                                      >
+                                        {spec}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {(isDueSoon || item.invoiceStatus) && (
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                                    {isDueSoon && computedDays !== null && (
+                                      <span
+                                        className={`rounded border px-1.5 py-0.5 font-semibold ${
+                                          computedDays < 0
+                                            ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                                            : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                        }`}
+                                      >
+                                        {computedDays < 0
+                                          ? `Overdue ${Math.abs(computedDays)}d`
+                                          : computedDays === 0
+                                            ? "Due today"
+                                            : `Due in ${computedDays}d`}
+                                      </span>
+                                    )}
+                                    {item.invoiceStatus && (
+                                      <span
+                                        className={`rounded border px-1.5 py-0.5 uppercase ${
+                                          hasUnpaid
+                                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                        }`}
+                                      >
+                                        {item.invoiceNumber ? `${item.invoiceNumber}: ` : "Invoice: "}
+                                        {item.invoiceStatus}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="mt-5 border-t border-border pt-3 text-xs">
+                                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                                  <span className="truncate">
+                                    Plan: <strong className="text-foreground">{item.planName}</strong>
+                                    {item.priceCoins !== null ? ` · ${item.priceCoins} Coins` : ""}
+                                  </span>
+                                  {item.expiresAt && (
+                                    <span className="shrink-0">Due: {formatRealDate(item.expiresAt)}</span>
+                                  )}
+                                </div>
+                                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                  <Button
+                                    className="h-7 px-3 text-xs"
+                                    onClick={() => launchServiceDestination(item.dashboardUrl, item.name)}
+                                    size="sm"
+                                  >
+                                    Open Dashboard <ArrowRight className="ml-1 size-3.5" />
+                                  </Button>
+                                  {item.secondaryActionLabel && item.secondaryActionUrl && (
+                                    <Button asChild className="h-7 px-2.5 text-xs" size="sm" variant="outline">
+                                      <a href={item.secondaryActionUrl} target="_blank" rel="noreferrer">
+                                        {item.secondaryActionLabel} <ArrowUpRight className="ml-1 size-3" />
+                                      </a>
+                                    </Button>
+                                  )}
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      setBillingDrawer({
+                                        open: true,
+                                        mode: "client",
+                                        tab: hasUnpaid ? "invoices" : "services",
+                                      })
+                                    }
+                                  >
+                                    {hasUnpaid ? "Pay Invoice" : "Billing"}
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Copy endpoint for ${item.name}`}
+                                    onClick={() =>
+                                      void handleCopyServiceEndpoint(
+                                        copyId,
+                                        item.endpoint || item.id,
+                                        item.name,
+                                      )
+                                    }
+                                  >
+                                    {copiedEndpointKey === copyId ? (
+                                      <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                                    ) : (
+                                      <Copy className="size-3.5" aria-hidden="true" />
+                                    )}
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Open support ticket for ${item.name}`}
+                                    onClick={() =>
+                                      setBillingDrawer({
+                                        open: true,
+                                        mode: "client",
+                                        tab: "tickets",
+                                        ticketContext: {
+                                          serviceId: item.paymenterServiceId || item.id,
+                                          invoiceId: item.invoiceNumber || item.invoiceId || undefined,
+                                          serviceName: item.name,
+                                          department: hasUnpaid ? "billing" : "technical",
+                                          subject: `Support for ${item.name} (${item.paymenterServiceId || item.id})`,
+                                          openNewTicket: true,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <LifeBuoy className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+
+                        {filteredTenants.map((srv, idx) => {
+                          const srvModules = SERVICE_MODULES.filter((m) =>
+                            srv.enabledModules.includes(m.id),
+                          );
+                          const destUrl = resolveServiceDashboardUrl(srv);
+                          const copyId = `copy-tnt-${srv.id}`;
+                          return (
+                            <article
+                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
+                              key={srv.id}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-[11px] text-muted-foreground">
+                                    {srv.id}
+                                  </span>
+                                  <span
+                                    className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
+                                      srv.status === "Active"
+                                        ? "border-success/30 bg-success/10 text-success"
+                                        : "border-destructive/30 bg-destructive/10 text-destructive"
+                                    }`}
+                                  >
+                                    {srv.status}
+                                  </span>
+                                </div>
+
+                                <h3 className="mt-2.5 text-base font-semibold group-hover:text-primary">
+                                  {srv.name}
+                                </h3>
+                                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                                  {srv.primaryDomain}
+                                </p>
+
+                                <div className="mt-3 flex flex-wrap gap-1.5">
+                                  {srvModules.map((m) => (
+                                    <span
+                                      className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                                      key={m.id}
+                                    >
+                                      {m.shortLabel}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="mt-5 border-t border-border pt-3 text-xs">
+                                <div className="flex items-center justify-between text-muted-foreground">
+                                  <span>
+                                    Service: <strong className="text-foreground">{resolveServicePlatformLabel(srv)}</strong> · {srv.planTier}
+                                  </span>
+                                  <span>Renewal: {getDueDateLabel(idx)}</span>
+                                </div>
+                                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                  <Button
+                                    className="h-7 px-3 text-xs"
+                                    onClick={() => launchServiceDestination(destUrl, srv.name)}
+                                    size="sm"
+                                  >
+                                    Open Dashboard <ArrowRight className="ml-1 size-3.5" />
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    onClick={() =>
+                                      setBillingDrawer({ open: true, mode: "client", tab: "services" })
+                                    }
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    Billing
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    onClick={() => {
+                                      setClickedServiceId(srv.id);
+                                      setManageSubView("manage");
+                                      setRenameValue(srv.name);
+                                      setDomainValue(srv.primaryDomain);
+                                      setPlanValue(srv.planTier);
+                                    }}
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    Manage
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Copy endpoint for ${srv.name}`}
+                                    onClick={() =>
+                                      void handleCopyServiceEndpoint(
+                                        copyId,
+                                        srv.primaryDomain || srv.id,
+                                        srv.name,
+                                      )
+                                    }
+                                  >
+                                    {copiedEndpointKey === copyId ? (
+                                      <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                                    ) : (
+                                      <Copy className="size-3.5" aria-hidden="true" />
+                                    )}
+                                  </Button>
+                                  <Button
+                                    className="h-7 px-2 text-[11px]"
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Open support ticket for ${srv.name}`}
+                                    onClick={() =>
+                                      setBillingDrawer({
+                                        open: true,
+                                        mode: "client",
+                                        tab: "tickets",
+                                        ticketContext: {
+                                          serviceId: srv.id,
+                                          serviceName: srv.name,
+                                          department: "technical",
+                                          subject: `Support for ${srv.name} (${srv.id})`,
+                                          openNewTicket: true,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <LifeBuoy className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </section>
+                    )
+                  ) : (
+                    <section className="border border-border bg-card px-6 py-8 text-center">
+                      <Boxes className="mx-auto size-7 text-primary" />
+                      <h2 className="mt-3 text-base font-semibold">No active services yet</h2>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Choose any SparrowX service below and click Continue to go directly to its dedicated website &amp; dashboard.
+                      </p>
+                      <Button className="mt-4" onClick={() => setShowAddServiceForm(true)} size="sm">
+                        <Plus className="size-4" /> Add Your First Service
+                      </Button>
+                    </section>
+                  )}
+                </>
+              );
+            })()}
 
             {/* Always-Visible SparrowX Services Routing Catalog */}
             <section className="space-y-3 pt-2">
@@ -1903,6 +2402,15 @@ export function ClientPortalView({
             }}
           />
         )}
+
+        <ServiceBillingDrawer
+          state={billingDrawer}
+          onClose={() => {
+            setBillingDrawer({ open: false });
+            void loadUnifiedOverview();
+          }}
+          customerEmail={currentUser?.email}
+        />
       </div>
     );
   }
@@ -4330,7 +4838,7 @@ export function PortalLoginScreen({
                     <Globe2 className="size-4 text-zinc-400" />
                     <span>What We Do</span>
                   </div>
-                  <ChevronRight className="size-3.5 text-zinc-600" />
+                  <ChevronRight className="size-3.5 text-zinc-400" />
                 </a>
 
                 <a
@@ -4345,7 +4853,7 @@ export function PortalLoginScreen({
                     <CreditCard className="size-4 text-zinc-400" />
                     <span>Pricing & Plans</span>
                   </div>
-                  <ChevronRight className="size-3.5 text-zinc-600" />
+                  <ChevronRight className="size-3.5 text-zinc-400" />
                 </a>
 
                 <a

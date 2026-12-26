@@ -19,7 +19,7 @@ export type SparrowxServiceKey =
 export interface SparrowxFooterProps {
   /**
    * When set to a specific service key (e.g. "infra", "db", "sec"), renders a focused
-   * service-only footer about that service without listing all 12 platform services.
+   * service-only footer about that service without listing all platform services.
    * Leave omitted (or "master") on the main sparrowx.net hub to show the full product directory.
    */
   service?: SparrowxServiceKey | "master" | undefined;
@@ -202,7 +202,7 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
 ];
 
 const LINK_CLASSES =
-  "min-h-9 sm:min-h-8 inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 rounded-sm cursor-pointer";
+  "min-h-9 sm:min-h-8 inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 rounded-sm cursor-pointer";
 
 export function SparrowxFooter({
   service,

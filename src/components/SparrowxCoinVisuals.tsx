@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SparrowxCoinIconProps {
@@ -140,17 +140,16 @@ export function SparrowxCoinsMarketingBanner({
       >
         {/* Left Copy & Value Proposition */}
         <div className={cn("space-y-4", isCompact ? "md:col-span-7" : "lg:col-span-7")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#9EB2FF]/35 bg-[#8B9CFF]/12 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#C7D2FE]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#C7D2FE]">
               <SparrowxCoinIcon className="size-4" />
               <span>SparrowX Coins</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-semibold text-emerald-300">
-              <Sparkles className="size-3" aria-hidden="true" />
+            <span className="text-[11px] font-mono font-medium text-emerald-300">
               1 Coin = ₹1.00 INR · Never Expires
             </span>
             {typeof balanceCoins === "number" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-mono font-semibold text-white tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-mono font-semibold text-white tabular-nums">
                 Balance: {balanceCoins.toLocaleString("en-IN")} Coins
               </span>
             )}

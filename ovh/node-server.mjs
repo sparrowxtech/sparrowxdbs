@@ -182,11 +182,11 @@ const SECURITY_HEADERS = {
   "X-XSS-Protection": "0",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
-  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
   "Cross-Origin-Resource-Policy": "same-site",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "Content-Security-Policy":
-    "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://*.adtrafficquality.google https://partner.googleadservices.com https://adservice.google.com https://www.googletagservices.com https://fundingchoicesmessages.google.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://tpc.googlesyndication.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://*.adtrafficquality.google https://fundingchoicesmessages.google.com https://www.google.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
+    "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://*.razorpay.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://*.adtrafficquality.google https://partner.googleadservices.com https://adservice.google.com https://www.googletagservices.com https://fundingchoicesmessages.google.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://tpc.googlesyndication.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://*.adtrafficquality.google https://fundingchoicesmessages.google.com https://www.google.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'",
 };
 
 const FIRST_PARTY_CORS_HOSTS = new Set([
@@ -474,13 +474,67 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // Fast-path <1ms health check (no version/service banner disclosure)
+    // Fast-path <1ms liveness check (no version/service banner disclosure)
     if (isHealthRoute && (req.method === "GET" || req.method === "HEAD")) {
       const payload = JSON.stringify({
         status: "healthy",
         timestamp: new Date().toISOString(),
       });
       res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(req.method === "HEAD" ? undefined : payload);
+      return;
+    }
+
+    // Readiness check: verifies core upstream dependencies without exposing credentials/versions
+    if (pathname === "/api/ready" && (req.method === "GET" || req.method === "HEAD")) {
+      const checkTcp = async (targetHost, targetPort, timeoutMs = 1500) => {
+        const { createConnection } = await import("node:net");
+        return new Promise((resolveReady) => {
+          const socket = createConnection({ host: targetHost, port: targetPort });
+          let settled = false;
+          const done = (ok) => {
+            if (settled) return;
+            settled = true;
+            socket.destroy();
+            resolveReady(ok);
+          };
+          socket.setTimeout(timeoutMs);
+          socket.once("connect", () => done(true));
+          socket.once("timeout", () => done(false));
+          socket.once("error", () => done(false));
+        });
+      };
+
+      const pgHost = process.env.POSTGRES_HOST || "postgres";
+      const pgPort = Number(process.env.POSTGRES_PORT || 5432);
+      const pgOk = await checkTcp(pgHost, pgPort);
+      const pgrstOk = await checkTcp(POSTGREST_HOST, POSTGREST_PORT);
+      let redisOk = true;
+      const rawRedisUrl = (process.env.REDIS_URL || "").trim();
+      if (rawRedisUrl) {
+        try {
+          const ru = new URL(rawRedisUrl);
+          redisOk = await checkTcp(ru.hostname, Number(ru.port || 6379));
+        } catch {
+          redisOk = false;
+        }
+      }
+      const ready = pgOk && pgrstOk && redisOk;
+      const payload = JSON.stringify({
+        status: ready ? "ready" : "degraded",
+        checks: {
+          postgres: pgOk ? "ok" : "unavailable",
+          postgrest: pgrstOk ? "ok" : "unavailable",
+          redis: rawRedisUrl ? (redisOk ? "ok" : "unavailable") : "disabled",
+        },
+        timestamp: new Date().toISOString(),
+      });
+      res.writeHead(ready ? 200 : 503, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
         ...corsHeaders,

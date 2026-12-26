@@ -64,7 +64,7 @@ describe("System Configuration Status & Not Configured UI", () => {
   it("reports unconfigured integrations honestly with exact envVars and never exposes secrets", () => {
     const status = getSystemConfigStatus();
     expect(status.ok).toBe(true);
-    expect(status.totalCount).toBe(14);
+    expect(status.totalCount).toBe(15);
     expect(status.integrations.proxmox.configured).toBe(false);
     expect(status.integrations.proxmox.envVars).toContain("PROXMOX_API_URL");
     expect(status.integrations.proxmox.configureHint).toContain("PROXMOX_API_URL");

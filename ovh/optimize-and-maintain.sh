@@ -85,12 +85,15 @@ notify_discord() {
   fi
   printf '%s|%s\n' "${sig}" "${now_epoch}" > "${DISCORD_STATE_FILE}" 2>/dev/null || true
 
-  local safe_title safe_summary host_name payload
+  local safe_title safe_summary host_name iso_ts logo_url payload bullets
   host_name="$(hostname 2>/dev/null || echo 'ovh-host')"
+  iso_ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo '')"
+  logo_url="https://${SPARROWX_DOMAIN:-sparrowx.net}/sparrowx-logo.png"
+  bullets="$(printf '%s' "${healed_summary}" | sed 's/, /\n/g' | awk 'NF {print "• `" $0 "`"}' | head -n 12)"
   safe_title="$(printf '%s' "${title}" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n' ' ')"
-  safe_summary="$(printf '%s' "${healed_summary}" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\r\n' ' ')"
+  safe_summary="$(printf '%s' "${bullets:-• \`${healed_summary}\`}" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s%s", (NR>1?"\\n":""), $0}')"
   payload=$(cat <<JSON
-{"username":"SparrowX Diagnostic & SOC Pipeline","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX Telemetry · System Self-Healer"},"title":"${safe_title}","description":"Autonomous 2-minute maintainer detected and recovered degraded service component(s).","color":${color},"fields":[{"name":"Recovered Components","value":"\`${safe_summary}\`","inline":false},{"name":"📍 Where It Happened","value":"Host \`${host_name}\` · \`ovh/optimize-and-maintain.sh\` (--maintain)","inline":false},{"name":"❓ Why You Are Seeing This","value":"One or more enabled containers, systemd units, or edge HTTP probes failed its health check and triggered automatic recovery.","inline":false},{"name":"📖 What It Means","value":"The self-healer restarted the affected component automatically. Duplicate alerts for the same signature are suppressed for 30 minutes.","inline":false},{"name":"🛠️ How To Fix","value":"If this alert repeats after 30m, SSH into \`${host_name}\` and inspect \`tail -n 60 /var/log/sparrowx-maintainer.log\` or run \`sudo sparrowx-doctor\`.","inline":false}],"footer":{"text":"OVH Self-Healer · ${SPARROWX_DOMAIN} · 30m Dedupe Active"}}]}
+{"username":"SparrowX Operations & SOC","avatar_url":"${logo_url}","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX · System Self-Healer","icon_url":"${logo_url}"},"title":"${safe_title}","description":"Host: \`${host_name}\` · <t:${now_epoch}:R>\n\nAutonomous 2-minute maintainer detected and recovered degraded service component(s).","color":${color},"fields":[{"name":"Recovered Components","value":"${safe_summary:0:950}","inline":false},{"name":"📍 Diagnosis","value":"**Where:** Host \`${host_name}\` · \`ovh/optimize-and-maintain.sh\`\n**Why:** An enabled container, systemd unit, or HTTP probe failed its health check.\n**Impact:** Affected component was restarted automatically. Duplicate alerts are suppressed for 30m.","inline":false},{"name":"🛠️ Recommended Action","value":"If this repeats after 30m, SSH into \`${host_name}\` and run \`tail -n 60 /var/log/sparrowx-maintainer.log\` or \`sudo sparrowx-doctor\`.","inline":false}],"footer":{"text":"OVH Self-Healer · ${SPARROWX_DOMAIN} · 30m Dedupe Active"},"timestamp":"${iso_ts}"}]}
 JSON
 )
   curl -fsS -m 6 -H "Content-Type: application/json" -d "${payload}" "${DISCORD_WEBHOOK}" >/dev/null 2>&1 || true

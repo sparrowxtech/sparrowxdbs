@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  buildDiscordTelemetryPayload,
   buildEventFingerprint,
+  enforceDiscordEmbedBudget,
   explainDiscordTelemetryEvent,
   isBenignTelemetryNoise,
   resetDiscordPipelineStateForTests,
@@ -109,6 +111,80 @@ describe("SparrowX Discord Diagnostic Pipeline, Proxmox Cloud-Init Templates & P
     expect(scrubbed[0]?.value).not.toContain("afdfa626");
     expect(scrubbed[0]?.value).not.toContain("ptla_AbCdEf1234567890");
     expect(scrubbed[0]?.value).toContain("[REDACTED_SECRET]");
+  });
+
+  it("builds adaptive, branded Discord embeds and strictly enforces the 6,000-char embed budget", () => {
+    const payload = buildDiscordTelemetryPayload(
+      {
+        category: "error",
+        severity: "high",
+        service: "SparrowX Auto-Deploy (Proxmox)",
+        title: "VPS Provisioning Failed — node1.sparrowx.net",
+        description: "Proxmox API HTTP 401: invalid PVEAPIToken",
+        ip: "203.0.113.5",
+        url: "https://infra.sparrowx.net/api/infra/servers/provision",
+        fields: {
+          Node: "spa",
+          Plan: "vps-starter",
+          Order: "SPX-TEST-01",
+        },
+      },
+      {
+        eventId: "SPX-LOG-TEST1",
+        suppressedPrior: 3,
+        hostTag: "vps-sg-01",
+        timestampIso: "2026-12-26T10:00:00.000Z",
+      },
+    );
+
+    expect(payload.username).toBe("SparrowX Operations & SOC");
+    expect(payload.avatar_url).toBe("https://sparrowx.net/sparrowx-logo.png");
+    expect(payload.allowed_mentions.parse).toEqual([]);
+    const embed = payload.embeds[0]!;
+    expect(embed.author?.icon_url).toBe("https://sparrowx.net/sparrowx-logo.png");
+    expect(embed.description).toContain("🟠 HIGH");
+    expect(embed.description).toContain("SPX_PROXMOX_AUTH");
+    expect(embed.description).toContain("+3");
+    expect(embed.description).toContain("<t:");
+
+    // All structured fields are full-width (no jagged inline collapse)
+    const fieldNames = (embed.fields ?? []).map((f) => f.name);
+    expect(fieldNames).toContain("Details");
+    expect(fieldNames).toContain("📍 Diagnosis");
+    expect(fieldNames).toContain("🛠️ Recommended Fix");
+    for (const f of embed.fields ?? []) {
+      expect(f.inline).toBe(false);
+    }
+
+    // Bare URL wrapped in angle brackets so Discord doesn't render giant link cards
+    const detailsField = embed.fields!.find((f) => f.name === "Details")!;
+    expect(detailsField.value).toContain("<https://infra.sparrowx.net/api/infra/servers/provision>");
+
+    // Oversized worst-case embed stays strictly <= 5400 chars (well under Discord's 6000 hard limit)
+    const oversized = enforceDiscordEmbedBudget({
+      author: { name: "A".repeat(400) },
+      title: "T".repeat(400),
+      description: `\`\`\`txt\n${"E".repeat(4500)}\n\`\`\``,
+      fields: Array.from({ length: 28 }, (_, i) => ({
+        name: `Field ${i}`,
+        value: "X".repeat(1200),
+        inline: false,
+      })),
+      footer: { text: "F".repeat(2500) },
+    });
+    expect(oversized.author!.name.length).toBeLessThanOrEqual(256);
+    expect(oversized.title!.length).toBeLessThanOrEqual(256);
+    expect(oversized.fields!.length).toBeLessThanOrEqual(25);
+    expect(oversized.footer!.text.length).toBeLessThanOrEqual(2048);
+    const totalLen =
+      (oversized.author?.name.length ?? 0) +
+      (oversized.title?.length ?? 0) +
+      (oversized.description?.length ?? 0) +
+      (oversized.footer?.text.length ?? 0) +
+      (oversized.fields ?? []).reduce((sum, f) => sum + f.name.length + f.value.length, 0);
+    expect(totalLen).toBeLessThanOrEqual(5400);
+    const fenceCount = (oversized.description?.match(/```/g) || []).length;
+    expect(fenceCount % 2).toBe(0);
   });
 
   it("accurately maps all Proxmox Cloud-Init templates (VMIDs 9001-9025) without distro version collisions", () => {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 import { Activity, HardDrive, Network, RefreshCw } from "lucide-react";
 import {
   Area,
@@ -131,13 +132,13 @@ export function InfraTelemetryCharts({
     void loadMetrics(timeframe, false);
   }, [timeframe, loadMetrics]);
 
-  useEffect(() => {
-    if (!serverId) return;
-    const timer = window.setInterval(() => {
+  useVisibilityAwareInterval(
+    () => {
       void loadMetrics(timeframe, true);
-    }, 15_000);
-    return () => window.clearInterval(timer);
-  }, [serverId, timeframe, loadMetrics]);
+    },
+    15_000,
+    { enabled: Boolean(serverId) },
+  );
 
   const isLive = current?.telemetryLive ?? serverStatus === "running";
   const agentOnline = current?.agentOnline ?? false;

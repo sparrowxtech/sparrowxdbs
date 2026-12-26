@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   Globe2,
   Cpu,
@@ -23,7 +23,6 @@ import {
   AlertTriangle,
   Play,
   FileCode,
-  Sparkles,
   Layers,
   X,
 } from "lucide-react";
@@ -233,28 +232,42 @@ export function ServiceOnboardingWizard({
     const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
     return `spx_live_${prefix}_${hex}`;
   };
+  const wizardTitleId = useId();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const generatedKey = existingTenant?.apiKey || generatePreviewKey(assetType);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={wizardTitleId}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto"
+    >
       <div className="relative w-full max-w-4xl rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto no-scrollbar">
         {/* Header Bar */}
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
-              <Sparkles className="size-3.5" />
-              <span>SparrowX Service Setup Wizard</span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+            <p className="text-[11px] font-mono font-medium uppercase tracking-[0.16em] text-zinc-400">
+              SparrowX Service Setup Wizard
+            </p>
+            <h2 id={wizardTitleId} className="text-lg sm:text-xl font-bold text-foreground mt-1">
               {existingTenant ? `Setup & Connection Guide: ${existingTenant.name}` : "Connect & Secure New Service"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+            aria-label="Close setup wizard"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
-            <X className="size-5" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -860,7 +873,7 @@ export function ServiceOnboardingWizard({
                 <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="size-4 text-violet-400" />
+                      <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
                       <span className="text-xs font-semibold text-foreground">Live Prompt Guardrail Verification Sandbox</span>
                     </div>
                     <span className="text-[10px] font-mono text-zinc-400">Test before deploying</span>

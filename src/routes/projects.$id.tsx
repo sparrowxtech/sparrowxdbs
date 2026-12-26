@@ -37,8 +37,87 @@ import {
   StatusBadge,
   useDeploySession,
 } from "@/components/deploy/deploy-ui";
+import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 
 import { buildNoIndexHead } from "@/lib/seo-profiles";
+
+function BuildElapsedTicker({
+  startRef,
+  durationMs,
+  estimatedTotalSec,
+  isBuildActive,
+  isFailed,
+  isReady,
+  sseConnected,
+}: {
+  startRef?: string | undefined;
+  durationMs?: number | null | undefined;
+  estimatedTotalSec: number;
+  isBuildActive: boolean;
+  isFailed: boolean;
+  isReady: boolean;
+  sseConnected: boolean;
+}) {
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useVisibilityAwareInterval(
+    () => {
+      setNowTs(Date.now());
+    },
+    1000,
+    { enabled: isBuildActive },
+  );
+
+  const startMs = startRef ? new Date(startRef).getTime() : nowTs;
+  const elapsedSec = durationMs
+    ? Math.max(0, Math.round(durationMs / 1000))
+    : Math.max(0, Math.floor((nowTs - startMs) / 1000));
+  const fmtClock = (s: number) =>
+    `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const remainingSec = Math.max(5, estimatedTotalSec - elapsedSec);
+  const etaLabel = isFailed
+    ? "Build failed"
+    : isReady
+      ? `Completed in ${durationMs ? `${(durationMs / 1000).toFixed(1)}s` : `${elapsedSec}s`}`
+      : elapsedSec > estimatedTotalSec
+        ? "Finalizing (~10–20s left)"
+        : `ETA ~${remainingSec}s remaining`;
+  const buildProgress = { elapsedLabel: fmtClock(elapsedSec), etaLabel };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-[11px] spx-mono">
+      <span className="inline-flex items-center gap-1.5 text-zinc-300 tabular-nums">
+        <Clock className="size-3 text-zinc-500" />
+        <span>Elapsed {buildProgress.elapsedLabel}</span>
+      </span>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 tabular-nums ${
+          isFailed
+            ? "border-red-500/35 bg-red-500/10 text-red-300"
+            : isReady
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              : "border-sky-400/35 bg-sky-500/10 text-sky-200"
+        }`}
+      >
+        <span>{buildProgress.etaLabel}</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-zinc-400">
+        <span
+          className={`size-1.5 rounded-full ${
+            sseConnected || isBuildActive ? "bg-sky-400 animate-pulse" : "bg-zinc-600"
+          }`}
+        />
+        <span>
+          {sseConnected
+            ? "SSE Stream Live"
+            : isBuildActive
+              ? "Auto-sync Live"
+              : "History Loaded"}
+        </span>
+      </span>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/projects/$id")({
   head: () =>
@@ -216,7 +295,8 @@ function ProjectControlPlanePage() {
   const [logLevel, setLogLevel] = useState<"all" | "info" | "warn" | "error" | "success">("all");
   const [autoScroll, setAutoScroll] = useState(true);
   const [sseConnected, setSseConnected] = useState(false);
-  const [nowTs, setNowTs] = useState(() => Date.now());
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
   const logBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Env Vars state
@@ -342,18 +422,9 @@ function ProjectControlPlanePage() {
         activeDeployment?.status === "Building"),
   );
 
-  // Live 1s elapsed/ETA ticker while a build is active
-  useEffect(() => {
-    if (!isBuildActive) return;
-    setNowTs(Date.now());
-    const t = setInterval(() => setNowTs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [isBuildActive]);
-
-  // Auto-sync polling (4s) while Queued or Building so status, commit SHA & missed logs stay fresh
-  useEffect(() => {
-    if (!user || !isBuildActive) return;
-    const poll = setInterval(() => {
+  // Auto-sync polling (4s) while Queued or Building — pauses automatically when tab is hidden
+  useVisibilityAwareInterval(
+    () => {
       void (async () => {
         try {
           const res = await fetch(`/api/deploy/projects/${encodeURIComponent(id)}`, {
@@ -379,9 +450,10 @@ function ProjectControlPlanePage() {
           // ignore transient polling failure
         }
       })();
-    }, 4000);
-    return () => clearInterval(poll);
-  }, [user, id, isBuildActive]);
+    },
+    4000,
+    { enabled: Boolean(user && isBuildActive) },
+  );
 
   const copyText = (key: string, value: string) => {
     navigator.clipboard?.writeText(value).catch(() => {});
@@ -422,10 +494,18 @@ function ProjectControlPlanePage() {
     }
   };
 
-  const handleDeleteProject = async () => {
-    if (!window.confirm(`Permanently delete "${data?.project.name}" and stop its container?`)) {
-      return;
+  useEffect(() => {
+    const dlg = deleteDialogRef.current;
+    if (!dlg) return;
+    if (confirmDeleteOpen && !dlg.open) {
+      dlg.showModal?.();
+    } else if (!confirmDeleteOpen && dlg.open) {
+      dlg.close?.();
     }
+  }, [confirmDeleteOpen]);
+
+  const handleDeleteProject = async () => {
+    setConfirmDeleteOpen(false);
     setBusyAction("delete");
     try {
       const res = await fetch(`/api/deploy/projects/${encodeURIComponent(id)}`, {
@@ -705,20 +785,6 @@ function ProjectControlPlanePage() {
     }
 
     const startRef = activeDeployment?.createdAt || streamLogs[0]?.createdAt;
-    const startMs = startRef ? new Date(startRef).getTime() : nowTs;
-    const elapsedSec = activeDeployment?.durationMs
-      ? Math.max(0, Math.round(activeDeployment.durationMs / 1000))
-      : Math.max(0, Math.floor((nowTs - startMs) / 1000));
-    const fmtClock = (s: number) =>
-      `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-    const remainingSec = Math.max(5, estimatedTotalSec - elapsedSec);
-    const etaLabel = isFailed
-      ? "Build failed"
-      : isReady
-        ? `Completed in ${activeDeployment?.durationMs ? `${(activeDeployment.durationMs / 1000).toFixed(1)}s` : `${elapsedSec}s`}`
-        : elapsedSec > estimatedTotalSec
-          ? "Finalizing (~10–20s left)"
-          : `ETA ~${remainingSec}s remaining`;
 
     return {
       currentStage,
@@ -727,8 +793,8 @@ function ProjectControlPlanePage() {
       isReady,
       progressPct,
       activeStepText,
-      elapsedLabel: fmtClock(elapsedSec),
-      etaLabel,
+      startRef,
+      estimatedTotalSec,
     };
   })();
 
@@ -1296,39 +1362,15 @@ function ProjectControlPlanePage() {
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] spx-mono">
-                    <span className="inline-flex items-center gap-1.5 text-zinc-300 tabular-nums">
-                      <Clock className="size-3 text-zinc-500" />
-                      <span>Elapsed {buildProgress.elapsedLabel}</span>
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 tabular-nums ${
-                        buildProgress.isFailed
-                          ? "border-red-500/35 bg-red-500/10 text-red-300"
-                          : buildProgress.isReady
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            : "border-sky-400/35 bg-sky-500/10 text-sky-200"
-                      }`}
-                    >
-                      <span>{buildProgress.etaLabel}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                      <span
-                        className={`size-1.5 rounded-full ${
-                          sseConnected || isBuildActive
-                            ? "bg-sky-400 animate-pulse"
-                            : "bg-zinc-600"
-                        }`}
-                      />
-                      <span>
-                        {sseConnected
-                          ? "SSE Stream Live"
-                          : isBuildActive
-                            ? "Auto-sync Live"
-                            : "History Loaded"}
-                      </span>
-                    </span>
-                  </div>
+                  <BuildElapsedTicker
+                    startRef={buildProgress.startRef}
+                    durationMs={activeDeployment?.durationMs}
+                    estimatedTotalSec={buildProgress.estimatedTotalSec}
+                    isBuildActive={isBuildActive}
+                    isFailed={buildProgress.isFailed}
+                    isReady={buildProgress.isReady}
+                    sseConnected={sseConnected}
+                  />
                 </div>
 
                 {/* Animated Progress Bar & Active Step */}
@@ -1986,7 +2028,7 @@ function ProjectControlPlanePage() {
                 <button
                   type="button"
                   disabled={busyAction === "delete"}
-                  onClick={() => void handleDeleteProject()}
+                  onClick={() => setConfirmDeleteOpen(true)}
                   className="h-9 rounded-lg border border-red-500/40 bg-red-500/15 hover:bg-red-500/25 px-4 text-xs font-semibold text-red-200 cursor-pointer"
                 >
                   Delete Project
@@ -1996,6 +2038,40 @@ function ProjectControlPlanePage() {
           )}
         </div>
       )}
+
+      <dialog
+        ref={deleteDialogRef}
+        className="spx-native-dialog"
+        aria-labelledby="confirm-delete-project-title"
+        onCancel={() => setConfirmDeleteOpen(false)}
+      >
+        <div className="w-full rounded-2xl border border-red-500/30 bg-[#080A0F] p-6 text-zinc-100 shadow-2xl">
+          <h2 id="confirm-delete-project-title" className="text-base font-semibold text-white">
+            Delete &ldquo;{data?.project.name}&rdquo;?
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            This permanently deletes the project, its encrypted environment variables, proxy
+            routes, and running container. This action cannot be undone.
+          </p>
+          <div className="mt-5 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="h-9 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] px-4 text-xs font-medium text-zinc-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busyAction === "delete"}
+              onClick={() => void handleDeleteProject()}
+              className="h-9 rounded-lg border border-red-500/45 bg-red-500/20 hover:bg-red-500/30 px-4 text-xs font-semibold text-red-100 cursor-pointer"
+            >
+              {busyAction === "delete" ? "Deleting..." : "Confirm Delete"}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </DeployAppShell>
   );
 }

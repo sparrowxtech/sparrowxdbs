@@ -132,7 +132,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "NetSec Guard",
     domain: "netsec.sparrowx.net",
     prodUrl: "https://netsec.sparrowx.net",
-    desc: "Linux firewall agent, WireGuard Guard tunnels, and real-time IP threat radar.",
+    desc: "Linux firewall agent, WireGuard tunnels, and real-time IP threat radar.",
     badge: "WIREGUARD",
     category: "security",
     logo: "/logos/sparrowx-netsec-3d.png",
@@ -639,14 +639,28 @@ export function SparrowxMasterLanding({
     let cleanupScrollProgress: (() => void) | undefined;
     if (!supportsScrollTimeline && !reduced && scrollProgressRef.current) {
       const bar = scrollProgressRef.current;
+      let rafId = 0;
+      let maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const updateBar = () => {
-        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-        const pct = scrollable > 0 ? Math.max(0, Math.min(1, window.scrollY / scrollable)) : 0;
+        rafId = 0;
+        const pct = maxScroll > 0 ? Math.max(0, Math.min(1, window.scrollY / maxScroll)) : 0;
         bar.style.transform = `scaleX(${pct.toFixed(4)})`;
       };
+      const scheduleBar = () => {
+        if (!rafId) rafId = window.requestAnimationFrame(updateBar);
+      };
+      const onResize = () => {
+        maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        scheduleBar();
+      };
       updateBar();
-      window.addEventListener("scroll", updateBar, { passive: true });
-      cleanupScrollProgress = () => window.removeEventListener("scroll", updateBar);
+      window.addEventListener("scroll", scheduleBar, { passive: true });
+      window.addEventListener("resize", onResize, { passive: true });
+      cleanupScrollProgress = () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        window.removeEventListener("scroll", scheduleBar);
+        window.removeEventListener("resize", onResize);
+      };
     }
 
     // 2. Entry reveal fallback (only when native `view()` + `animation-range: entry` is unsupported)
@@ -907,7 +921,7 @@ export function SparrowxMasterLanding({
                 {platformsPanelOpen && (
                   <div
                     id={platformsPanelId}
-                    className="absolute left-0 mt-3 w-[560px] rounded-xl border border-white/[0.1] bg-[#0A0A0A]/98 backdrop-blur-xl p-3 z-50 shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+                    className="absolute left-0 mt-3 w-[min(560px,calc(100vw-2rem))] rounded-xl border border-white/[0.1] bg-[#0A0A0A]/98 backdrop-blur-xl p-3 z-50 shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
                   >
                     <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-white/[0.07]">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
@@ -1670,7 +1684,7 @@ export function SparrowxMasterLanding({
                           })}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="hidden sm:inline text-[10px] font-mono text-zinc-600 truncate">
+                          <span className="hidden sm:inline text-[10px] font-mono text-zinc-400 truncate">
                             {CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.pathHint}
                           </span>
                           <button
@@ -1714,7 +1728,7 @@ export function SparrowxMasterLanding({
                               <div className="p-4 sm:p-5 overflow-x-auto font-mono text-[11px] sm:text-xs leading-[1.68]">
                                 {snippet.lines.map((row) => (
                                   <div key={row.ln} className="flex gap-4 whitespace-pre">
-                                    <span className="w-5 text-right select-none text-zinc-600 tabular-nums">
+                                    <span className="w-5 text-right select-none text-zinc-400 tabular-nums">
                                       {row.ln}
                                     </span>
                                     <span className={row.tone}>{row.code || " "}</span>
@@ -1969,7 +1983,7 @@ export function SparrowxMasterLanding({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-zinc-200">
-                          sparrowx/cloud-core <span className="text-zinc-600">·</span>{" "}
+                          sparrowx/cloud-core <span className="text-zinc-400">·</span>{" "}
                           <span className="text-rose-300">
                             {hoveredZoneIdx !== null
                               ? ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.name
@@ -2148,8 +2162,8 @@ export function SparrowxMasterLanding({
                     Support &amp; Policies
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed max-w-[28ch] pt-1">
-                    Documentation is being rewritten. Use the links below to reach support or read
-                    our policies.
+                    Access setup guides, security disclosures, service terms, and direct
+                    engineering support from one place.
                   </p>
                 </div>
 

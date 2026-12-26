@@ -170,11 +170,12 @@ export function SystemStatusSection({ showToast }: SystemStatusSectionProps) {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold uppercase tracking-wide">
-              LIVE TELEMETRY
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono">
+            <span className="uppercase tracking-[0.16em] font-semibold text-emerald-400">
+              Live Telemetry
             </span>
-            <span className="text-xs text-zinc-400 font-mono">Independent Probe Mesh</span>
+            <span className="text-zinc-500" aria-hidden="true">&middot;</span>
+            <span className="text-zinc-400">Independent Probe Mesh</span>
           </div>
           <h2
             id="system-status-heading"

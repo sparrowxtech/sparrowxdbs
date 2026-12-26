@@ -31,6 +31,7 @@ import {
   Trash2,
   Wifi,
   Wrench,
+  X,
 } from "lucide-react";
 import { INFRA_OS_IMAGES } from "@/lib/infra-plans";
 import { buildMasterHref } from "@/lib/routing";
@@ -47,6 +48,7 @@ import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
 import { InfraDiagnosticsPanel } from "@/components/InfraDiagnosticsPanel";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   clearMasterSsoSession,
   fetchMasterSsoUser,
@@ -105,6 +107,19 @@ const SIDEBAR_ITEMS: Array<{
   { id: "proxmox", label: "Infra Setup (Admin)", icon: Settings, adminOnly: true },
 ];
 
+type ResetPasswordCredentials = {
+  username: string;
+  password: string;
+  ipv4: string;
+  privateIp: string | null;
+  hostname: string;
+  sshPort: number;
+  sshCommand: string;
+  appliedVia: "guest_agent_and_cloud_init" | "cloud_init";
+  requiresReboot: boolean;
+  resetAt: string;
+};
+
 function formatUptime(seconds: number): string {
   if (!seconds || seconds <= 0) return "Offline";
   const d = Math.floor(seconds / 86400);
@@ -122,6 +137,7 @@ export function SparrowxInfraDashboard() {
   const [section, setSection] = useState<PanelSection>("overview");
   const [loading, setLoading] = useState<boolean>(true);
   const [actionBusy, setActionBusy] = useState<string>("");
+  const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
   const [pveVerifyBusy, setPveVerifyBusy] = useState(false);
   const [pveVerifyResult, setPveVerifyResult] = useState<{ ok: boolean; error?: string } | null>(null);
   const [fleetTuneBusy, setFleetTuneBusy] = useState(false);
@@ -155,9 +171,14 @@ export function SparrowxInfraDashboard() {
   const [sshKeyLabel, setSshKeyLabel] = useState("");
   const [sshKeyPub, setSshKeyPub] = useState("");
   const [rotatedPass, setRotatedPass] = useState("");
+  const [resetCredentials, setResetCredentials] = useState<ResetPasswordCredentials | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(true);
+  const [resetError, setResetError] = useState("");
   const [resetResult, setResetResult] = useState<{
     appliedLive?: boolean | undefined;
     rebootRequired?: boolean | undefined;
+    appliedVia?: "guest_agent_and_cloud_init" | "cloud_init" | undefined;
     message: string;
   } | null>(null);
   const [customResetPass, setCustomResetPass] = useState("");
@@ -389,6 +410,9 @@ export function SparrowxInfraDashboard() {
       setRdnsInput(activeServer.rdns);
       setSelectedOs(activeServer.os);
       setRotatedPass("");
+      setResetCredentials(null);
+      setResetModalOpen(false);
+      setResetError("");
       setResetResult(null);
       setCustomResetPass("");
       setShowInitialPassword(false);
@@ -415,16 +439,22 @@ export function SparrowxInfraDashboard() {
       | "add-ssh-key"
       | "set-rdns"
       | "toggle-wireguard"
+      | "reset_password"
       | "reset-password"
       | "dismiss-initial-password"
       | "terminate",
     extra?: Record<string, string>,
   ) => {
     if (!activeServer) return;
+    const isPasswordReset = action === "reset_password" || action === "reset-password";
+    if (isPasswordReset) {
+      setResetError("");
+    }
     setActionBusy(action);
     try {
       const res = await fetch("/api/infra/servers/action", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           serverId: activeServer.id,
@@ -435,10 +465,14 @@ export function SparrowxInfraDashboard() {
       const json = (await res.json()) as {
         ok?: boolean;
         message?: string;
+        error?: string;
         server?: ManagedInfraServer;
+        credentials?: ResetPasswordCredentials;
         generatedPassword?: string;
         appliedLive?: boolean;
         rebootRequired?: boolean;
+        appliedVia?: "guest_agent_and_cloud_init" | "cloud_init";
+        requiresReboot?: boolean;
       };
       if (json.ok && action === "terminate") {
         const removedId = activeServer.id;
@@ -450,33 +484,79 @@ export function SparrowxInfraDashboard() {
         );
         notify("ok", json.message || "Subscription terminated and server deleted.");
       } else if (json.ok && json.server) {
+        const updatedServer = json.server;
         setServers((prev) =>
-          prev.map((s) => (s.id === json.server!.id ? json.server! : s)),
+          prev.map((s) => (s.id === updatedServer.id ? updatedServer : s)),
         );
-        if (json.generatedPassword) {
+        if (isPasswordReset) {
+          const resolvedPassword =
+            json.credentials?.password ||
+            json.generatedPassword ||
+            updatedServer.initialRootPassword ||
+            "";
+          const resolvedUsername =
+            json.credentials?.username || updatedServer.sshUser || "root";
+          const resolvedIpv4 = json.credentials?.ipv4 || updatedServer.ipv4;
+          const resolvedPort = json.credentials?.sshPort ?? updatedServer.sshPort ?? 22;
+          const resolvedHostname = json.credentials?.hostname || updatedServer.hostname;
+          const resolvedSshCommand =
+            json.credentials?.sshCommand ||
+            `ssh ${resolvedUsername}@${resolvedIpv4}${resolvedPort !== 22 ? ` -p ${resolvedPort}` : ""}`;
+          const requiresReboot = Boolean(
+            json.credentials?.requiresReboot ?? json.requiresReboot ?? json.rebootRequired,
+          );
+          const appliedVia =
+            json.credentials?.appliedVia ||
+            json.appliedVia ||
+            (requiresReboot ? "cloud_init" : "guest_agent_and_cloud_init");
+
+          if (resolvedPassword) {
+            setRotatedPass(resolvedPassword);
+            setCustomResetPass("");
+            setResetCredentials({
+              username: resolvedUsername,
+              password: resolvedPassword,
+              ipv4: resolvedIpv4,
+              privateIp: json.credentials?.privateIp ?? updatedServer.tunnelPrivateIp ?? null,
+              hostname: resolvedHostname,
+              sshPort: resolvedPort,
+              sshCommand: resolvedSshCommand,
+              appliedVia,
+              requiresReboot,
+              resetAt: json.credentials?.resetAt || new Date().toISOString(),
+            });
+            setShowResetPassword(true);
+            setResetModalOpen(true);
+          }
+          setResetResult({
+            appliedLive: json.appliedLive ?? !requiresReboot,
+            rebootRequired: requiresReboot,
+            appliedVia,
+            message: json.message || "Server password updated.",
+          });
+        } else if (json.generatedPassword) {
           setRotatedPass(json.generatedPassword);
           setCustomResetPass("");
         }
-        if (action === "reset-password") {
-          setResetResult({
-            appliedLive: json.appliedLive,
-            rebootRequired: json.rebootRequired,
-            message: json.message || "Root password updated.",
-          });
-        }
         notify("ok", json.message || "Action executed.");
       } else {
-        if (action === "reset-password") {
+        const errText = json.error || json.message || "Server action failed.";
+        if (isPasswordReset) {
+          setResetError(errText);
           setResetResult({
             appliedLive: false,
             rebootRequired: false,
-            message: json.message || "Password reset failed.",
+            message: errText,
           });
         }
-        notify("err", json.message || "Server action failed.");
+        notify("err", errText);
       }
     } catch {
-      notify("err", "Network error communicating with SparrowX Infra control plane.");
+      const netErr = "Network error communicating with SparrowX Infra control plane.";
+      if (isPasswordReset) {
+        setResetError(netErr);
+      }
+      notify("err", netErr);
     } finally {
       setActionBusy("");
     }
@@ -964,6 +1044,20 @@ export function SparrowxInfraDashboard() {
 
                     <button
                       type="button"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => void runAction("reset_password")}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <KeyRound className="size-3.5 text-sky-400" aria-hidden="true" />
+                      <span>
+                        {actionBusy === "reset_password" || actionBusy === "reset-password"
+                          ? "Resetting…"
+                          : "Reset Password"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setSection("diagnostics")}
                       className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer"
                     >
@@ -987,12 +1081,7 @@ export function SparrowxInfraDashboard() {
                     <button
                       type="button"
                       disabled={Boolean(actionBusy)}
-                      onClick={() => {
-                        const confirmed = window.confirm(
-                          `Terminate the subscription and permanently delete ${activeServer.name}? This destroys the server and its data. This cannot be undone.`,
-                        );
-                        if (confirmed) void runAction("terminate");
-                      }}
+                      onClick={() => setTerminateConfirmOpen(true)}
                       className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/50 hover:bg-rose-900/70 px-3.5 text-xs font-semibold text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
@@ -1467,7 +1556,7 @@ export function SparrowxInfraDashboard() {
                         </div>
 
                         <p className="text-[11px] leading-relaxed text-amber-100/90">
-                          After a rebuild or IP reassignment, your SSH client may report that the host key changed. First confirm this server’s VMID and IP in Proxmox. If they match, compare the SSH fingerprint from the VM console, then remove the old client-side entry with{" "}
+                          After a rebuild or IP reassignment, your SSH client may report that the host key changed. First confirm this server’s ID and IP in your Infra dashboard. If they match, compare the SSH fingerprint from the VM console, then remove the old client-side entry with{" "}
                           <code className="font-mono text-amber-200">ssh-keygen -R {activeServer.ipv4}</code> and reconnect. Never bypass an unverified host-key warning.
                         </p>
 
@@ -1661,13 +1750,23 @@ export function SparrowxInfraDashboard() {
                         <h2 className="text-sm font-semibold text-white">
                           SSH &amp; IPv4 / IPv6 access
                         </h2>
-                        <button
-                          type="button"
-                          onClick={() => setSection("network")}
-                          className="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer"
-                        >
-                          Manage Networking
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => void runAction("reset_password")}
+                            className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer disabled:opacity-50"
+                          >
+                            {actionBusy === "reset_password" ? "Resetting…" : "Reset Password"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSection("network")}
+                            className="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer"
+                          >
+                            Manage Networking
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-3 text-xs">
@@ -1776,7 +1875,7 @@ export function SparrowxInfraDashboard() {
               {/* SECTION: SSH & WEB TERMINAL */}
               {activeServer && section === "ssh" && (
                 <div className="space-y-5">
-                  <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-4">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-semibold text-white">
@@ -1786,25 +1885,39 @@ export function SparrowxInfraDashboard() {
                           Interactive shell access to {activeServer.hostname} with persistent working directory and command history
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runAction(
-                            "reset-password",
-                            customResetPass.trim()
-                              ? { customPassword: customResetPass.trim() }
-                              : undefined,
-                          )
-                        }
-                        disabled={Boolean(actionBusy)}
-                        className="rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-                      >
-                        {actionBusy === "reset-password"
-                          ? "Resetting Password…"
-                          : customResetPass.trim()
-                            ? "Set Custom Password"
-                            : "Reset Root Password"}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {resetCredentials && (
+                          <button
+                            type="button"
+                            onClick={() => setResetModalOpen(true)}
+                            className="rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-3 py-2 text-xs font-medium text-zinc-200 cursor-pointer"
+                          >
+                            View Credentials
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runAction(
+                              "reset_password",
+                              customResetPass.trim()
+                                ? { customPassword: customResetPass.trim() }
+                                : undefined,
+                            )
+                          }
+                          disabled={Boolean(actionBusy)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-zinc-200 px-3.5 py-2 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <KeyRound className="size-3.5" aria-hidden="true" />
+                          <span>
+                            {actionBusy === "reset_password" || actionBusy === "reset-password"
+                              ? "Resetting Password…"
+                              : customResetPass.trim()
+                                ? "Set Custom Password"
+                                : "Reset Root Password"}
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     <InfraLiveTerminal
@@ -1815,7 +1928,7 @@ export function SparrowxInfraDashboard() {
                     />
 
                     {/* Optional Custom Root Password Input */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-3">
                       <label htmlFor="spx-custom-root-pw" className="text-[11px] font-medium text-zinc-400 shrink-0">
                         Custom password (optional, 10–72 chars):
                       </label>
@@ -1844,44 +1957,180 @@ export function SparrowxInfraDashboard() {
                       </div>
                     </div>
 
-                    {rotatedPass && (
+                    {resetError && (
                       <div
-                        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
-                          resetResult?.rebootRequired
-                            ? "border-amber-500/35 bg-amber-500/10 text-amber-100"
-                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-100"
-                        }`}
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
                       >
-                        <div className="space-y-1">
-                          <div className="font-semibold">
-                            {resetResult?.message || "New root password applied"}
-                          </div>
-                          <div>
-                            Password:{" "}
-                            <code className="font-mono font-bold text-white">{rotatedPass}</code>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => copyText(rotatedPass, "root-pw")}
-                            className="rounded-md border border-white/15 bg-black/30 px-2.5 py-1.5 text-white hover:bg-black/50 font-semibold cursor-pointer"
-                          >
-                            {copiedKey === "root-pw" ? "Copied" : "Copy Password"}
-                          </button>
-                          {resetResult?.rebootRequired && (
-                            <button
-                              type="button"
-                              onClick={() => runAction("reboot")}
-                              disabled={Boolean(actionBusy)}
-                              className="rounded-md bg-amber-400 hover:bg-amber-300 px-2.5 py-1.5 text-black font-semibold cursor-pointer"
-                            >
-                              Reboot VPS Now
-                            </button>
-                          )}
+                        <AlertTriangle className="size-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <div className="font-semibold text-rose-100">Password reset failed</div>
+                          <p className="mt-0.5 text-rose-200/90">{resetError}</p>
                         </div>
                       </div>
                     )}
+
+                    {(resetCredentials || activeServer.initialRootPassword) && (() => {
+                      const credUsername = resetCredentials?.username || activeServer.sshUser || "root";
+                      const credPassword = resetCredentials?.password || activeServer.initialRootPassword || rotatedPass;
+                      const credIpv4 = resetCredentials?.ipv4 || activeServer.ipv4;
+                      const credPrivateIp = resetCredentials?.privateIp ?? activeServer.tunnelPrivateIp ?? null;
+                      const credPort = resetCredentials?.sshPort ?? activeServer.sshPort ?? 22;
+                      const credHostname = resetCredentials?.hostname || activeServer.hostname;
+                      const isWindowsOs = activeServer.os.toLowerCase().includes("windows");
+                      const credConnectCmd = isWindowsOs
+                        ? `mstsc /v:${credIpv4}`
+                        : resetCredentials?.sshCommand ||
+                          `ssh ${credUsername}@${credIpv4}${credPort !== 22 ? ` -p ${credPort}` : ""}`;
+                      const needsReboot = Boolean(resetCredentials?.requiresReboot ?? resetResult?.rebootRequired);
+
+                      return (
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+                            <div>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400">
+                                Configured Server Access
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-white">
+                                  {resetCredentials ? "Updated Root Credentials" : "Saved Server Credentials"}
+                                </span>
+                                <span
+                                  className={`font-mono text-[11px] ${
+                                    needsReboot ? "text-amber-300" : "text-emerald-400"
+                                  }`}
+                                >
+                                  {needsReboot
+                                    ? "· Cloud-Init staged (reboot required)"
+                                    : resetCredentials
+                                      ? "· Applied live (ready now)"
+                                      : "· Active"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {needsReboot && (
+                                <button
+                                  type="button"
+                                  onClick={() => runAction("reboot")}
+                                  disabled={Boolean(actionBusy)}
+                                  className="rounded-md bg-amber-400 hover:bg-amber-300 px-2.5 py-1.5 text-black font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Reboot Server Now
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyText(
+                                    [
+                                      `Hostname: ${credHostname}`,
+                                      `IP Address: ${credIpv4}${credPrivateIp ? ` (Private: ${credPrivateIp})` : ""}`,
+                                      `${isWindowsOs ? "RDP Port: 3389" : `SSH Port: ${credPort}`}`,
+                                      `Username: ${credUsername}`,
+                                      `Password: ${credPassword}`,
+                                      `Connect: ${credConnectCmd}`,
+                                    ].join("\n"),
+                                    "ssh-all-creds",
+                                  )
+                                }
+                                className="rounded-md border border-white/10 bg-[#050505] hover:border-white/25 px-2.5 py-1.5 text-zinc-200 font-medium cursor-pointer"
+                              >
+                                {copiedKey === "ssh-all-creds" ? "Copied All" : "Copy All"}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            <div className="rounded-lg border border-white/[0.08] bg-[#050505] p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-zinc-400">IP Address</div>
+                                <div className="font-mono text-white truncate mt-0.5 tabular-nums">
+                                  {credIpv4}
+                                  <span className="text-zinc-500 ml-1.5">
+                                    :{isWindowsOs ? 3389 : credPort}
+                                  </span>
+                                </div>
+                                {credPrivateIp && (
+                                  <div className="font-mono text-[10px] text-zinc-500 mt-0.5">
+                                    Private: {credPrivateIp}
+                                  </div>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => copyText(credIpv4, "ssh-cred-ip")}
+                                className="shrink-0 rounded-md border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                              >
+                                {copiedKey === "ssh-cred-ip" ? "Copied" : "Copy"}
+                              </button>
+                            </div>
+
+                            <div className="rounded-lg border border-white/[0.08] bg-[#050505] p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-zinc-400">Username</div>
+                                <div className="font-mono text-white truncate mt-0.5">
+                                  {credUsername}
+                                </div>
+                                <div className="font-mono text-[10px] text-zinc-500 truncate mt-0.5">
+                                  {credHostname}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => copyText(credUsername, "ssh-cred-user")}
+                                className="shrink-0 rounded-md border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                              >
+                                {copiedKey === "ssh-cred-user" ? "Copied" : "Copy"}
+                              </button>
+                            </div>
+
+                            <div className="rounded-lg border border-white/[0.08] bg-[#050505] p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-zinc-400">Password</div>
+                                <div className="font-mono font-semibold text-white truncate mt-0.5 select-all">
+                                  {showResetPassword ? credPassword : "••••••••••••••••"}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowResetPassword((v) => !v)}
+                                  className="rounded-md border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                                >
+                                  {showResetPassword ? "Hide" : "Show"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(credPassword, "root-pw")}
+                                  className="rounded-md bg-white hover:bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-black cursor-pointer"
+                                >
+                                  {copiedKey === "root-pw" ? "Copied" : "Copy"}
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="rounded-lg border border-white/[0.08] bg-[#050505] p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-zinc-400">
+                                  {isWindowsOs ? "RDP Connection" : "Full SSH Command"}
+                                </div>
+                                <code className="block font-mono text-emerald-300 truncate mt-0.5">
+                                  {credConnectCmd}
+                                </code>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => copyText(credConnectCmd, "ssh-cred-cmd")}
+                                className="shrink-0 rounded-md border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                              >
+                                {copiedKey === "ssh-cred-cmd" ? "Copied" : "Copy"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Cloud-Init SSH Key Manager */}
@@ -2621,6 +2870,213 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         </main>
       </div>
 
+      {/* Server Credentials & Connection Modal (shown after password reset) */}
+      {resetModalOpen && resetCredentials && activeServer && (() => {
+        const isWindowsOs = activeServer.os.toLowerCase().includes("windows");
+        const connectCommand = isWindowsOs
+          ? `mstsc /v:${resetCredentials.ipv4}`
+          : resetCredentials.sshCommand;
+        const copyBundle = [
+          `Server: ${activeServer.name} (${resetCredentials.hostname})`,
+          `IP Address: ${resetCredentials.ipv4}${resetCredentials.privateIp ? ` (Private: ${resetCredentials.privateIp})` : ""}`,
+          `${isWindowsOs ? "RDP Port: 3389" : `SSH Port: ${resetCredentials.sshPort}`}`,
+          `Username: ${resetCredentials.username}`,
+          `Password: ${resetCredentials.password}`,
+          `Connect: ${connectCommand}`,
+        ].join("\n");
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="spx-reset-creds-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          >
+            <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#050505] overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="grid size-8 place-items-center rounded-lg border border-white/[0.08] bg-[#0A0A0A] text-emerald-400 shrink-0">
+                    <KeyRound className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id="spx-reset-creds-title" className="text-sm sm:text-base font-bold text-white truncate">
+                      Server Credentials &amp; Connection Details
+                    </h2>
+                    <p className="font-mono text-[11px] text-zinc-400 truncate">
+                      {resetCredentials.hostname}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close credentials modal"
+                  onClick={() => setResetModalOpen(false)}
+                  className="size-8 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 grid place-items-center text-zinc-400 hover:text-white cursor-pointer shrink-0"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                {/* Apply Status Banner */}
+                <div
+                  className={`rounded-xl border px-3.5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+                    resetCredentials.requiresReboot
+                      ? "border-amber-500/30 bg-amber-500/[0.07] text-amber-100"
+                      : "border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-100"
+                  }`}
+                >
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="font-semibold">
+                      {resetCredentials.requiresReboot
+                        ? "Saved to Cloud-Init — Reboot Required"
+                        : "Applied Live via Guest Agent & Cloud-Init"}
+                    </div>
+                    <p className="text-[11px] text-zinc-300">
+                      {resetCredentials.requiresReboot
+                        ? "Reboot the server so Cloud-Init applies the new password on boot."
+                        : "Your new password is active immediately. You can connect right now without rebooting."}
+                    </p>
+                  </div>
+                  {resetCredentials.requiresReboot && (
+                    <button
+                      type="button"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => void runAction("reboot")}
+                      className="rounded-lg bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-semibold text-black cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {actionBusy === "reboot" ? "Rebooting…" : "Reboot Now"}
+                    </button>
+                  )}
+                </div>
+
+                {/* Structured Credentials Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-zinc-400">IP Address</div>
+                      <div className="font-mono font-semibold text-white truncate mt-0.5 tabular-nums">
+                        {resetCredentials.ipv4}
+                      </div>
+                      <div className="font-mono text-[10px] text-zinc-500 mt-0.5">
+                        {isWindowsOs ? "RDP Port 3389" : `SSH Port ${resetCredentials.sshPort}`}
+                        {resetCredentials.privateIp ? ` · Private ${resetCredentials.privateIp}` : ""}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyText(resetCredentials.ipv4, "modal-ip")}
+                      className="shrink-0 rounded-md border border-white/10 bg-[#050505] hover:border-white/25 px-2.5 py-1.5 text-[11px] text-zinc-200 cursor-pointer"
+                    >
+                      {copiedKey === "modal-ip" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-zinc-400">Username</div>
+                      <div className="font-mono font-semibold text-white truncate mt-0.5">
+                        {resetCredentials.username}
+                      </div>
+                      <div className="font-mono text-[10px] text-zinc-500 truncate mt-0.5">
+                        {activeServer.os}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyText(resetCredentials.username, "modal-user")}
+                      className="shrink-0 rounded-md border border-white/10 bg-[#050505] hover:border-white/25 px-2.5 py-1.5 text-[11px] text-zinc-200 cursor-pointer"
+                    >
+                      {copiedKey === "modal-user" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-zinc-400">New Password</div>
+                      <div className="font-mono text-sm font-bold text-white truncate mt-0.5 select-all">
+                        {showResetPassword ? resetCredentials.password : "••••••••••••••••"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowResetPassword((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#050505] hover:border-white/25 px-2.5 py-1.5 text-[11px] text-zinc-200 cursor-pointer"
+                      >
+                        {showResetPassword ? (
+                          <EyeOff className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>{showResetPassword ? "Hide" : "Show"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(resetCredentials.password, "modal-pass")}
+                        className="inline-flex items-center gap-1 rounded-md bg-white hover:bg-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-black cursor-pointer"
+                      >
+                        {copiedKey === "modal-pass" ? (
+                          <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>{copiedKey === "modal-pass" ? "Copied" : "Copy Password"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-zinc-400">
+                        {isWindowsOs ? "Windows RDP Command" : "Full SSH Command"}
+                      </div>
+                      <code className="block font-mono text-emerald-300 truncate mt-0.5">
+                        {connectCommand}
+                      </code>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyText(connectCommand, "modal-ssh")}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#050505] hover:border-white/25 px-2.5 py-1.5 text-[11px] text-zinc-200 cursor-pointer"
+                    >
+                      {copiedKey === "modal-ssh" ? (
+                        <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-3.5" aria-hidden="true" />
+                      )}
+                      <span>{copiedKey === "modal-ssh" ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/[0.08] bg-[#0A0A0A] flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyText(copyBundle, "modal-all")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-white/25 px-3.5 py-2 text-xs font-medium text-zinc-200 cursor-pointer"
+                >
+                  {copiedKey === "modal-all" ? (
+                    <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Copy className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedKey === "modal-all" ? "All Details Copied" : "Copy All Credentials"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetModalOpen(false)}
+                  className="rounded-lg bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-semibold text-black cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Unified Sparrow Credits Top-Up Modal */}
       <UpiAutoPayModal
         open={upiModalOpen}
@@ -2633,6 +3089,28 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         onPaymentConfirmed={() => {
           void fetchServers();
           void fetchUpiOrders();
+        }}
+      />
+
+      <ConfirmDialog
+        open={terminateConfirmOpen && Boolean(activeServer)}
+        title="Terminate subscription & delete server?"
+        description={
+          <>
+            This permanently destroys <strong className="text-white">{activeServer?.name}</strong>{" "}
+            and all of its data. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Terminate & delete server"
+        tone="danger"
+        requireConfirmText={activeServer?.name}
+        busy={actionBusy === "terminate"}
+        onCancel={() => {
+          if (actionBusy !== "terminate") setTerminateConfirmOpen(false);
+        }}
+        onConfirm={async () => {
+          await runAction("terminate");
+          setTerminateConfirmOpen(false);
         }}
       />
 

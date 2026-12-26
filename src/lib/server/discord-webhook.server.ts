@@ -394,20 +394,251 @@ export function explainDiscordTelemetryEvent(
   };
 }
 
+export interface DiscordEmbedField {
+  name: string;
+  value: string;
+  inline?: boolean | undefined;
+}
+
+export interface DiscordEmbed {
+  author?: { name: string; icon_url?: string | undefined; url?: string | undefined } | undefined;
+  title?: string | undefined;
+  description?: string | undefined;
+  color?: number | undefined;
+  fields?: DiscordEmbedField[] | undefined;
+  footer?: { text: string; icon_url?: string | undefined } | undefined;
+  timestamp?: string | undefined;
+}
+
+export interface DiscordWebhookPayload {
+  username: string;
+  avatar_url: string;
+  allowed_mentions: { parse: string[] };
+  content?: string | undefined;
+  embeds: DiscordEmbed[];
+}
+
+export function resolveSparrowxLogoUrl(): string {
+  const explicit = env("SPARROWX_DISCORD_AVATAR_URL")?.trim();
+  if (explicit && explicit.startsWith("https://")) {
+    return explicit;
+  }
+  const domain = env("SPARROWX_DOMAIN")?.trim().toLowerCase();
+  if (
+    domain &&
+    domain !== "localhost" &&
+    domain !== "127.0.0.1" &&
+    domain !== "::1"
+  ) {
+    const cleanDomain = domain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (cleanDomain) {
+      return `https://${cleanDomain}/sparrowx-logo.png`;
+    }
+  }
+  return "https://sparrowx.net/sparrowx-logo.png";
+}
+
+function truncateClosingCodeFence(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  if (maxLen <= 1) return text.slice(0, maxLen);
+  const reserve = text.includes("```") ? 5 : 1;
+  let cut = text.slice(0, Math.max(0, maxLen - reserve)).trimEnd();
+  const fenceCount = (cut.match(/```/g) || []).length;
+  if (fenceCount % 2 === 1) {
+    cut = `${cut}\n\`\`\``;
+  }
+  return cut.length < maxLen ? `${cut}…` : `${cut.slice(0, maxLen - 1)}…`;
+}
+
+function computeEmbedLength(embed: DiscordEmbed): number {
+  let total = 0;
+  total += embed.author?.name?.length ?? 0;
+  total += embed.title?.length ?? 0;
+  total += embed.description?.length ?? 0;
+  total += embed.footer?.text?.length ?? 0;
+  for (const field of embed.fields ?? []) {
+    total += field.name.length + field.value.length;
+  }
+  return total;
+}
+
+/**
+ * Guarantees every Discord embed stays strictly within per-field limits and
+ * safely under Discord's 6,000-character total embed ceiling (default 5,400).
+ */
+export function enforceDiscordEmbedBudget<T extends DiscordEmbed>(
+  embed: T,
+  maxTotalChars = 5400,
+): T {
+  const safe: DiscordEmbed = {
+    ...embed,
+    ...(embed.author
+      ? {
+          author: {
+            ...embed.author,
+            name: String(embed.author.name || "SparrowX").slice(0, 256),
+          },
+        }
+      : {}),
+    ...(embed.title !== undefined
+      ? { title: String(embed.title).slice(0, 256) }
+      : {}),
+    ...(embed.description !== undefined
+      ? { description: truncateClosingCodeFence(String(embed.description), 4096) }
+      : {}),
+    ...(embed.footer
+      ? {
+          footer: {
+            ...embed.footer,
+            text: String(embed.footer.text || "SparrowX").slice(0, 2048),
+          },
+        }
+      : {}),
+    ...(embed.fields
+      ? {
+          fields: embed.fields.slice(0, 25).map((f) => ({
+            name: String(f.name || "Detail").slice(0, 256) || "Detail",
+            value: truncateClosingCodeFence(String(f.value || "—"), 1024) || "—",
+            ...(f.inline !== undefined ? { inline: Boolean(f.inline) } : {}),
+          })),
+        }
+      : {}),
+  };
+
+  let total = computeEmbedLength(safe);
+  if (total <= maxTotalChars) return safe as T;
+
+  // 1. Trim overflow tail fields first (preserve leading structured blocks)
+  if (safe.fields && safe.fields.length > 0) {
+    while (total > maxTotalChars && safe.fields.length > 2) {
+      const removed = safe.fields.pop();
+      if (!removed) break;
+      total -= removed.name.length + removed.value.length;
+    }
+  }
+
+  // 2. Trim description if still over budget
+  if (total > maxTotalChars && safe.description && safe.description.length > 200) {
+    const excess = total - maxTotalChars;
+    const nextLen = Math.max(200, safe.description.length - excess);
+    safe.description = truncateClosingCodeFence(safe.description, nextLen);
+    total = computeEmbedLength(safe);
+  }
+
+  // 3. Trim longest field values until strictly under maxTotalChars
+  if (safe.fields) {
+    let guard = 0;
+    while (total > maxTotalChars && guard < 16) {
+      guard += 1;
+      let longestIdx = -1;
+      let longestLen = 0;
+      for (let i = 0; i < safe.fields.length; i += 1) {
+        const len = safe.fields[i]!.value.length;
+        if (len > longestLen) {
+          longestLen = len;
+          longestIdx = i;
+        }
+      }
+      if (longestIdx === -1 || longestLen <= 60) break;
+      const excess = total - maxTotalChars;
+      const targetLen = Math.max(60, longestLen - excess);
+      safe.fields[longestIdx]!.value = truncateClosingCodeFence(
+        safe.fields[longestIdx]!.value,
+        targetLen,
+      );
+      total = computeEmbedLength(safe);
+    }
+  }
+
+  return safe as T;
+}
+
+function formatAdaptiveValue(rawVal: string): string {
+  const cleaned = rawVal.replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "—";
+  if (/^https?:\/\/\S+$/i.test(cleaned)) {
+    return `<${cleaned}>`;
+  }
+  if (cleaned.length <= 56 && !cleaned.includes("`")) {
+    return `\`${cleaned}\``;
+  }
+  return cleaned;
+}
+
+/**
+ * Groups key-value pairs into clean full-width Markdown bullet blocks (<= 980 chars each)
+ * so embeds adapt cleanly on both mobile phones and wide desktop monitors.
+ */
+export function formatAdaptiveKeyValueFields(
+  fields: Array<{ name: string; value: string }>,
+  heading = "Details",
+  maxBlocks = 2,
+): DiscordEmbedField[] {
+  const lines = fields
+    .map((f) => {
+      const k = f.name.replace(/\r?\n+/g, " ").trim();
+      const v = formatAdaptiveValue(f.value);
+      return `• **${k}:** ${v}`;
+    })
+    .filter(Boolean);
+
+  if (lines.length === 0) return [];
+
+  const chunks: string[] = [];
+  let current = "";
+  for (const line of lines) {
+    const safeLine = line.length > 940 ? `${line.slice(0, 939)}…` : line;
+    const candidate = current ? `${current}\n${safeLine}` : safeLine;
+    if (candidate.length <= 980) {
+      current = candidate;
+    } else {
+      if (current) chunks.push(current);
+      if (chunks.length >= maxBlocks) {
+        current = "";
+        break;
+      }
+      current = safeLine;
+    }
+  }
+  if (current && chunks.length < maxBlocks) {
+    chunks.push(current);
+  }
+
+  const droppedCount = (() => {
+    const keptText = chunks.join("\n");
+    const keptLines = keptText ? keptText.split("\n").length : 0;
+    return Math.max(0, lines.length - keptLines);
+  })();
+
+  if (droppedCount > 0 && chunks.length > 0) {
+    const lastIdx = chunks.length - 1;
+    const suffix = `\n• _…and ${droppedCount} more field(s)_`;
+    if (chunks[lastIdx]!.length + suffix.length <= 980) {
+      chunks[lastIdx] = `${chunks[lastIdx]}${suffix}`;
+    }
+  }
+
+  return chunks.map((value, idx) => ({
+    name: chunks.length > 1 ? `${heading} (${idx + 1}/${chunks.length})` : heading,
+    value,
+    inline: false,
+  }));
+}
+
 const CATEGORY_META: Record<
   DiscordTelemetryCategory,
-  { color: number; prefix: string; stageLabel: string }
+  { color: number; icon: string; prefix: string; stageLabel: string }
 > = {
-  emergency: { color: 0xef4444, prefix: "🚨 EMERGENCY · UNDER ATTACK", stageLabel: "SOC P0 Escalation" },
-  security: { color: 0xf97316, prefix: "🛡️ SECURITY DEFENSE", stageLabel: "Security & WAF Guard" },
-  error: { color: 0xdc2626, prefix: "💥 DIAGNOSTIC ERROR", stageLabel: "Error Triage Pipeline" },
-  system: { color: 0xf59e0b, prefix: "⚙️ INFRASTRUCTURE HEALTH", stageLabel: "System Watchdog" },
-  auth: { color: 0x3b82f6, prefix: "🔐 IDENTITY & SSO", stageLabel: "Auth Audit Stream" },
-  deploy: { color: 0x06b6d4, prefix: "🚀 PROVISIONING PIPELINE", stageLabel: "Cloud & Game Deploy" },
-  audit: { color: 0xa855f7, prefix: "📋 SOC AUDIT TRAIL", stageLabel: "Immutable Ledger" },
-  form: { color: 0x10b981, prefix: "📩 CLIENT INQUIRY", stageLabel: "Business Desk" },
-  account: { color: 0x22c55e, prefix: "🆕 ACCOUNT CREATED", stageLabel: "Customer Onboarding" },
-  billing: { color: 0xeab308, prefix: "💳 BILLING & LEDGER", stageLabel: "Revenue & Subscriptions" },
+  emergency: { color: 0xef4444, icon: "🚨", prefix: "EMERGENCY · UNDER ATTACK", stageLabel: "SOC P0 Escalation" },
+  security: { color: 0xf97316, icon: "🛡️", prefix: "SECURITY DEFENSE", stageLabel: "Security & WAF Guard" },
+  error: { color: 0xdc2626, icon: "💥", prefix: "DIAGNOSTIC ERROR", stageLabel: "Error Triage Pipeline" },
+  system: { color: 0xf59e0b, icon: "⚙️", prefix: "INFRASTRUCTURE HEALTH", stageLabel: "System Watchdog" },
+  auth: { color: 0x3b82f6, icon: "🔐", prefix: "IDENTITY & SSO", stageLabel: "Auth Audit Stream" },
+  deploy: { color: 0x06b6d4, icon: "🚀", prefix: "PROVISIONING PIPELINE", stageLabel: "Cloud & Game Deploy" },
+  audit: { color: 0xa855f7, icon: "📋", prefix: "SOC AUDIT TRAIL", stageLabel: "Immutable Ledger" },
+  form: { color: 0x10b981, icon: "📩", prefix: "CLIENT INQUIRY", stageLabel: "Business Desk" },
+  account: { color: 0x22c55e, icon: "🆕", prefix: "ACCOUNT CREATED", stageLabel: "Customer Onboarding" },
+  billing: { color: 0xeab308, icon: "💳", prefix: "BILLING & LEDGER", stageLabel: "Revenue & Subscriptions" },
 };
 
 const SEVERITY_BADGE: Record<DiscordTelemetrySeverity, string> = {
@@ -435,7 +666,11 @@ export function sanitizeTelemetryFields(
     const safeVal = REDACT_KEY_RE.test(safeKey)
       ? "[REDACTED]"
       : scrubInlineSecrets(serialized).slice(0, 900);
-    result.push({ name: safeKey, value: safeVal || "—", inline: safeVal.length <= 64 });
+    result.push({
+      name: safeKey,
+      value: safeVal || "—",
+      inline: safeVal.length <= 28 && !safeVal.includes("\n"),
+    });
   }
   return result;
 }
@@ -515,6 +750,147 @@ function evaluateRateAndDedupe(
   return { drop: false, suppressedPrior };
 }
 
+export function buildDiscordTelemetryPayload(
+  payload: DiscordTelemetryPayload,
+  opts?: {
+    channel?: DiscordChannel | undefined;
+    eventId?: string | undefined;
+    suppressedPrior?: number | undefined;
+    hostTag?: string | undefined;
+    timestampIso?: string | undefined;
+  },
+): DiscordWebhookPayload {
+  const channel = opts?.channel ?? resolveDiscordChannel(payload.category);
+  const eventId = opts?.eventId ?? `SPX-LOG-${Date.now().toString(36).toUpperCase()}`;
+  const suppressedPrior = opts?.suppressedPrior ?? 0;
+  const timestampIso = opts?.timestampIso ?? new Date().toISOString();
+  const parsedMs = Date.parse(timestampIso);
+  const unixSec = Math.floor((Number.isFinite(parsedMs) ? parsedMs : Date.now()) / 1000);
+  const hostTag =
+    opts?.hostTag ??
+    (() => {
+      try {
+        return os.hostname().slice(0, 40);
+      } catch {
+        return "sparrowx-edge";
+      }
+    })();
+
+  const severity: DiscordTelemetrySeverity =
+    payload.severity ??
+    (payload.category === "emergency"
+      ? "critical"
+      : payload.category === "error"
+        ? "high"
+        : "info");
+
+  const meta = CATEGORY_META[payload.category] ?? CATEGORY_META.audit;
+  const diagnosis = explainDiscordTelemetryEvent(payload);
+  const logoUrl = resolveSparrowxLogoUrl();
+
+  // Compact single-line status ribbon adapts cleanly across desktop & mobile
+  const ribbonParts: string[] = [SEVERITY_BADGE[severity]];
+  if (payload.service) {
+    ribbonParts.push(`\`${neutralizeMentions(payload.service.slice(0, 48))}\``);
+  }
+  if (diagnosis?.errorCode) {
+    ribbonParts.push(`\`${neutralizeMentions(diagnosis.errorCode.slice(0, 40))}\``);
+  }
+  ribbonParts.push(`<t:${unixSec}:R>`);
+  if (suppressedPrior > 0) {
+    ribbonParts.push(`🔁 \`+${suppressedPrior}\` merged`);
+  }
+
+  const descParts: string[] = [ribbonParts.join(" · ")];
+
+  if (payload.description) {
+    const rawDesc = neutralizeMentions(String(payload.description).trim());
+    const looksLikeStack = /\n\s*at\s+|\bError:|\bException:/.test(rawDesc);
+    if (looksLikeStack && !payload.stackTrace) {
+      const lines = rawDesc.split(/\r?\n/);
+      const headline = lines[0]?.slice(0, 260) || "";
+      if (headline) descParts.push(`**Summary:** ${headline}`);
+      const stackBody = lines.slice(0, 10).join("\n").slice(0, 800);
+      descParts.push(`\`\`\`txt\n${stackBody}\n\`\`\``);
+    } else {
+      descParts.push(rawDesc.slice(0, 1000));
+    }
+  }
+
+  if (payload.stackTrace) {
+    const cleanStack = neutralizeMentions(
+      payload.stackTrace.split(/\r?\n/).slice(0, 10).join("\n").slice(0, 800),
+    );
+    descParts.push(`\`\`\`txt\n${cleanStack}\n\`\`\``);
+  }
+
+  // Group context metadata into clean full-width Markdown bullet block(s)
+  const sanitizedContext = sanitizeTelemetryFields({
+    ...(payload.ip ? { "Client IP": payload.ip } : {}),
+    ...(payload.url ? { Endpoint: payload.url } : {}),
+    ...(payload.fields ?? {}),
+    ...(payload.userAgent ? { "User-Agent": payload.userAgent.slice(0, 120) } : {}),
+  }).map((f) => ({
+    name: neutralizeMentions(f.name),
+    value: neutralizeMentions(f.value),
+  }));
+
+  const structuredFields: DiscordEmbedField[] = formatAdaptiveKeyValueFields(
+    sanitizedContext,
+    "Details",
+    2,
+  );
+
+  // Consolidate diagnostic guidance into 2 crisp full-width fields (instead of 4 verbose blocks)
+  if (diagnosis) {
+    const diagBody = [
+      `**Where:** \`${neutralizeMentions(diagnosis.location).replace(/`/g, "'").slice(0, 220)}\``,
+      `**Why:** ${neutralizeMentions(diagnosis.whyShown).slice(0, 320)}`,
+      `**Impact:** ${neutralizeMentions(diagnosis.meaning).slice(0, 320)}`,
+    ].join("\n");
+    structuredFields.push(
+      {
+        name: "📍 Diagnosis",
+        value: diagBody.slice(0, 980),
+        inline: false,
+      },
+      {
+        name: "🛠️ Recommended Fix",
+        value: neutralizeMentions(diagnosis.howToFix).slice(0, 950),
+        inline: false,
+      },
+    );
+  }
+
+  const embed = enforceDiscordEmbedBudget({
+    author: {
+      name: `SparrowX · ${meta.stageLabel}`,
+      icon_url: logoUrl,
+    },
+    title: `${meta.icon} ${neutralizeMentions(String(payload.title || "Event")).slice(0, 140)}`,
+    description: descParts.join("\n\n"),
+    color: meta.color,
+    fields: structuredFields,
+    footer: {
+      text: `${eventId} · ${hostTag} · ${
+        channel === "business" ? "Business Desk" : "SOC & Diagnostics"
+      }`,
+    },
+    timestamp: timestampIso,
+  });
+
+  return {
+    username:
+      channel === "business" ? "SparrowX Business Desk" : "SparrowX Operations & SOC",
+    avatar_url: logoUrl,
+    allowed_mentions: { parse: [] },
+    ...(payload.category === "emergency"
+      ? { content: "**URGENT: UNDER ATTACK EMERGENCY REPORT**" }
+      : {}),
+    embeds: [embed],
+  };
+}
+
 export async function sendDiscordTelemetry(
   payload: DiscordTelemetryPayload,
 ): Promise<{
@@ -547,150 +923,11 @@ export async function sendDiscordTelemetry(
     return { ok: true, status: 202, channel, suppressed: true, eventId };
   }
 
-  const severity: DiscordTelemetrySeverity =
-    payload.severity ??
-    (payload.category === "emergency"
-      ? "critical"
-      : payload.category === "error"
-        ? "high"
-        : "info");
-
-  const meta = CATEGORY_META[payload.category] ?? CATEGORY_META.audit;
-  const diagnosis = explainDiscordTelemetryEvent(payload);
-
-  // Build clean, scannable description + optional fenced stack/error excerpt
-  const descParts: string[] = [];
-  if (payload.description) {
-    const rawDesc = neutralizeMentions(String(payload.description).trim());
-    const looksLikeStack = /\n\s*at\s+|\bError:|\bException:/.test(rawDesc);
-    if (looksLikeStack && !payload.stackTrace) {
-      const lines = rawDesc.split(/\r?\n/);
-      const headline = lines[0]?.slice(0, 300) || "";
-      if (headline) descParts.push(`**Summary:** ${headline}`);
-      descParts.push(`\`\`\`txt\n${lines.slice(0, 12).join("\n").slice(0, 1100)}\n\`\`\``);
-    } else {
-      descParts.push(rawDesc.slice(0, 1200));
-    }
-  }
-  if (payload.stackTrace) {
-    const cleanStack = neutralizeMentions(
-      payload.stackTrace.split(/\r?\n/).slice(0, 12).join("\n").slice(0, 1100),
-    );
-    descParts.push(`\`\`\`txt\n${cleanStack}\n\`\`\``);
-  }
-
-  const structuredFields: Array<{ name: string; value: string; inline: boolean }> = [];
-
-  // Top metadata row (compact 3-column inline badges)
-  structuredFields.push({
-    name: "Severity",
-    value: SEVERITY_BADGE[severity],
-    inline: true,
+  const body = buildDiscordTelemetryPayload(payload, {
+    channel,
+    eventId,
+    suppressedPrior: gate.suppressedPrior,
   });
-  if (payload.service) {
-    structuredFields.push({
-      name: "Subsystem",
-      value: neutralizeMentions(payload.service.slice(0, 80)),
-      inline: true,
-    });
-  }
-  if (diagnosis?.errorCode) {
-    structuredFields.push({
-      name: "Diagnostic Code",
-      value: `\`${neutralizeMentions(diagnosis.errorCode.slice(0, 48))}\``,
-      inline: true,
-    });
-  } else if (gate.suppressedPrior > 0) {
-    structuredFields.push({
-      name: "Coalesced Burst",
-      value: `+${gate.suppressedPrior} identical event(s) merged`,
-      inline: true,
-    });
-  }
-
-  if (gate.suppressedPrior > 0 && diagnosis?.errorCode) {
-    structuredFields.push({
-      name: "🔁 Coalesced Repeats",
-      value: `\`+${gate.suppressedPrior}\` identical occurrence(s) were suppressed during the previous cooldown window.`,
-      inline: false,
-    });
-  }
-
-  // Diagnostic Pipeline Explanation Blocks (Where · Why · Meaning · How to Fix)
-  if (diagnosis) {
-    structuredFields.push(
-      {
-        name: "📍 Where It Happened",
-        value: neutralizeMentions(diagnosis.location).slice(0, 900),
-        inline: false,
-      },
-      {
-        name: "❓ Why You Are Seeing This",
-        value: neutralizeMentions(diagnosis.whyShown).slice(0, 900),
-        inline: false,
-      },
-      {
-        name: "📖 What It Means",
-        value: neutralizeMentions(diagnosis.meaning).slice(0, 900),
-        inline: false,
-      },
-      {
-        name: "🛠️ How To Fix",
-        value: neutralizeMentions(diagnosis.howToFix).slice(0, 950),
-        inline: false,
-      },
-    );
-  }
-
-  // Context & caller fields (sanitized & mention-neutralized)
-  const contextFields = sanitizeTelemetryFields({
-    ...(payload.ip ? { "Client IP": payload.ip } : {}),
-    ...(payload.url ? { Endpoint: payload.url } : {}),
-    ...(payload.fields ?? {}),
-    ...(payload.userAgent ? { "User-Agent": payload.userAgent.slice(0, 120) } : {}),
-  }).map((f) => ({
-    ...f,
-    name: neutralizeMentions(f.name),
-    value: neutralizeMentions(f.value),
-  }));
-
-  const finalFields = [...structuredFields, ...contextFields].slice(0, 24);
-  const hostTag = (() => {
-    try {
-      return os.hostname().slice(0, 40);
-    } catch {
-      return "sparrowx-edge";
-    }
-  })();
-
-  const body = {
-    username:
-      channel === "business"
-        ? "SparrowX Business & Billing Pipeline"
-        : "SparrowX Diagnostic & SOC Pipeline",
-    allowed_mentions: { parse: [] as string[] },
-    content:
-      payload.category === "emergency" ? "**URGENT: UNDER ATTACK EMERGENCY REPORT**" : undefined,
-    embeds: [
-      {
-        author: {
-          name: `SparrowX Telemetry · ${meta.stageLabel}`,
-        },
-        title: `${meta.prefix} — ${neutralizeMentions(String(payload.title || "Event")).slice(0, 180)}`,
-        description: descParts.length > 0 ? descParts.join("\n\n").slice(0, 3800) : undefined,
-        color: meta.color,
-        fields: finalFields,
-        footer: {
-          text: `${eventId} · Host: ${hostTag} · ${
-            channel === "business"
-              ? "SparrowX Business Desk"
-              : "SparrowX Deduped Diagnostic Pipeline"
-          }`,
-        },
-        timestamp: new Date().toISOString(),
-      },
-    ],
-  };
 
   try {
     const res = await fetch(webhookUrl, {

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   CreditCard,
   Download,
   FileText,
@@ -29,6 +31,33 @@ import type {
 } from "@/lib/server/paymenter-engine.server";
 
 export type ClientBillingTab = "overview" | "services" | "invoices" | "tickets" | "credits";
+
+export interface BillingTicketContext {
+  serviceId?: string | undefined;
+  invoiceId?: string | undefined;
+  serviceName?: string | undefined;
+  subject?: string | undefined;
+  message?: string | undefined;
+  department?: PaymenterTicketDepartment | undefined;
+  openNewTicket?: boolean | undefined;
+}
+
+function getDaysUntil(iso?: string): number | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return Math.ceil((ms - Date.now()) / 86_400_000);
+}
+
+function formatRenewalCountdown(iso?: string, status?: string): { label: string; dueSoon: boolean; overdue: boolean } | null {
+  if (!iso || status === "cancelled" || status === "terminated") return null;
+  const days = getDaysUntil(iso);
+  if (days === null) return null;
+  if (days < 0) return { label: `Overdue ${Math.abs(days)}d`, dueSoon: true, overdue: true };
+  if (days === 0) return { label: "Due today", dueSoon: true, overdue: false };
+  if (days <= 7) return { label: `Due in ${days}d`, dueSoon: true, overdue: false };
+  return { label: `In ${days}d`, dueSoon: false, overdue: false };
+}
 
 function statusPillClass(status: string): string {
   switch (status) {
@@ -81,6 +110,7 @@ export interface ClientBillingHubProps {
   initialTab?: ClientBillingTab;
   customerEmail?: string | undefined;
   serviceFilter?: string | undefined;
+  initialTicketContext?: BillingTicketContext | undefined;
   compact?: boolean;
 }
 
@@ -88,14 +118,17 @@ export function ClientBillingHub({
   initialTab = "overview",
   customerEmail,
   serviceFilter,
+  initialTicketContext,
   compact = false,
 }: ClientBillingHubProps) {
   const [tab, setTab] = useState<ClientBillingTab>(initialTab);
   const [data, setData] = useState<ClientBillingDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [degradedBanner, setDegradedBanner] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedInvoiceId, setCopiedInvoiceId] = useState<string | null>(null);
 
   // Coupon state per invoice
   const [couponInputs, setCouponInputs] = useState<Record<string, string>>({});
@@ -105,14 +138,16 @@ export function ClientBillingHub({
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketDept, setTicketDept] = useState<PaymenterTicketDepartment>("technical");
   const [ticketPriority, setTicketPriority] = useState<PaymenterTicketPriority>("medium");
+  const [ticketServiceId, setTicketServiceId] = useState<string>("");
   const [ticketMessage, setTicketMessage] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
 
-  // Cancel confirmation dialog
+  // Cancel & Renewal preview state
   const cancelDialogRef = useRef<HTMLDialogElement | null>(null);
   const [cancelTarget, setCancelTarget] = useState<PaymenterService | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [previewServiceId, setPreviewServiceId] = useState<string | null>(null);
 
   // Razorpay & Sparrow Credits Checkout Modal
   const [payModal, setPayModal] = useState<{
@@ -137,16 +172,37 @@ export function ClientBillingHub({
       const res = await fetch("/api/billing/dashboard", { credentials: "include", cache: "no-store" });
       if (res.status === 401) {
         setData(null);
+        setDegradedBanner(null);
         setError("Sign in to view your services, invoices, credits, and support tickets.");
         return;
       }
+      if (!res.ok) {
+        setDegradedBanner(
+          "Billing service is temporarily unreachable. Showing your last synced data when available — please retry in a moment.",
+        );
+        setError("Billing service is temporarily unreachable. Please retry in a moment.");
+        return;
+      }
       const json = (await res.json()) as ClientBillingDashboardData & { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || "Unable to load billing workspace.");
+      if (!json.ok) {
+        setDegradedBanner(
+          "Billing service returned a partial response. Retry to refresh your latest account details.",
+        );
+        setError("Unable to load billing workspace right now.");
+        return;
       }
       setData(json);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load billing workspace.");
+      setDegradedBanner(
+        json.degraded
+          ? json.degradedReason ||
+              "Some billing subsystems are temporarily degraded. Showing cached account records."
+          : null,
+      );
+    } catch {
+      setDegradedBanner(
+        "Billing upstream could not be reached. Please check your connection and click Refresh.",
+      );
+      setError("Billing service is temporarily unreachable. Please retry in a moment.");
     } finally {
       setLoading(false);
     }
@@ -156,6 +212,37 @@ export function ClientBillingHub({
     void loadDashboard();
   }, [loadDashboard]);
 
+  const openPrefilledTicket = useCallback((ctx: BillingTicketContext) => {
+    setTicketServiceId(ctx.serviceId || "");
+    setTicketDept(ctx.department || (ctx.invoiceId ? "billing" : "technical"));
+    setTicketSubject(
+      ctx.subject ||
+        (ctx.invoiceId
+          ? `Billing inquiry for invoice ${ctx.invoiceId}`
+          : ctx.serviceName
+            ? `Support for ${ctx.serviceName}`
+            : ""),
+    );
+    const refLines = [
+      ctx.serviceId ? `Service ID: ${ctx.serviceId}` : "",
+      ctx.invoiceId ? `Invoice ID: ${ctx.invoiceId}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    setTicketMessage(
+      ctx.message || (refLines ? `${refLines}\n\nDetails:\n` : ""),
+    );
+    safeShowModal(newTicketDialogRef);
+  }, []);
+
+  useEffect(() => {
+    if (!initialTicketContext) return;
+    if (initialTicketContext.openNewTicket) {
+      setTab("tickets");
+      openPrefilledTicket(initialTicketContext);
+    }
+  }, [initialTicketContext, openPrefilledTicket]);
+
   const services = (data?.services ?? []).filter((s) =>
     !serviceFilter || serviceFilter === "all" ? true : s.serviceKey === serviceFilter,
   );
@@ -163,6 +250,42 @@ export function ClientBillingHub({
   const tickets = data?.tickets ?? [];
   const activeTicket: PaymenterTicket | null =
     tickets.find((t) => t.id === selectedTicketId) ?? tickets[0] ?? null;
+
+  const findLinkedInvoice = (serviceId: string): PaymenterInvoice | null => {
+    const linked = invoices.filter((i) => i.serviceId === serviceId);
+    if (linked.length === 0) return null;
+    return (
+      linked.find((i) => i.status === "overdue") ??
+      linked.find((i) => i.status === "unpaid") ??
+      linked[0] ??
+      null
+    );
+  };
+
+  const handleCopyInvoiceSummary = async (inv: PaymenterInvoice) => {
+    const lines = [
+      `SparrowX Invoice Summary — ${inv.invoiceNumber}`,
+      `Status: ${inv.status.toUpperCase()}`,
+      `Amount: ₹${inv.totalInr.toLocaleString("en-IN")} (${inv.totalInr.toLocaleString("en-IN")} SparrowX Coins)`,
+      `Due Date: ${formatDate(inv.dueDate)}`,
+      inv.paidAt ? `Paid At: ${formatDate(inv.paidAt)}` : "",
+      inv.serviceId ? `Service ID: ${inv.serviceId}` : "",
+      inv.couponCode ? `Coupon: ${inv.couponCode} (-₹${inv.discountInr})` : "",
+      `Items: ${inv.items.map((it) => `${it.description} × ${it.quantity} (₹${it.totalInr})`).join("; ")}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(lines);
+      }
+      setCopiedInvoiceId(inv.id);
+      showToast("ok", `Copied invoice summary for ${inv.invoiceNumber}.`);
+      window.setTimeout(() => setCopiedInvoiceId((prev) => (prev === inv.id ? null : prev)), 2000);
+    } catch {
+      showToast("err", "Clipboard unavailable. Use PDF/HTML export instead.");
+    }
+  };
 
   const handleToggleAutoRenew = async (svc: PaymenterService) => {
     setBusyId(svc.id);
@@ -315,6 +438,7 @@ export function ClientBillingHub({
           subject: ticketSubject,
           department: ticketDept,
           priority: ticketPriority,
+          ...(ticketServiceId.trim() ? { serviceId: ticketServiceId.trim() } : {}),
           message: ticketMessage,
         }),
       });
@@ -323,6 +447,7 @@ export function ClientBillingHub({
       safeCloseModal(newTicketDialogRef);
       setTicketSubject("");
       setTicketMessage("");
+      setTicketServiceId("");
       if (json.ticket) setSelectedTicketId(json.ticket.id);
       setTab("tickets");
       showToast("ok", `Support ticket #${json.ticket?.ticketNumber ?? ""} opened.`);
@@ -429,6 +554,25 @@ export function ClientBillingHub({
         </div>
       )}
 
+      {degradedBanner && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="size-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <span>{degradedBanner}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-100 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {data?.memberStatus && data.memberStatus !== "active" && (
         <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 flex items-start gap-3">
           <AlertTriangle className="size-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -525,17 +669,33 @@ export function ClientBillingHub({
               <p className="text-xs text-zinc-400 py-4">No active services yet. Any paid plan automatically appears here.</p>
             ) : (
               <div className="space-y-2">
-                {services.slice(0, 4).map((svc) => (
-                  <div key={svc.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-white truncate">{svc.productName}</p>
-                      <p className="text-[11px] text-zinc-400">Due {formatDate(svc.nextDueDate)} · ₹{svc.priceInr}/{svc.billingCycle}</p>
+                {services.slice(0, 4).map((svc) => {
+                  const countdown = formatRenewalCountdown(svc.nextDueDate || svc.expiresAt, svc.status);
+                  const linkedInv = findLinkedInvoice(svc.id);
+                  return (
+                    <div key={svc.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-white truncate">{svc.productName}</p>
+                        <p className="text-[11px] text-zinc-400 flex flex-wrap items-center gap-1.5">
+                          <span>Due {formatDate(svc.nextDueDate)} · ₹{svc.priceInr.toLocaleString("en-IN")}/{svc.billingCycle}</span>
+                          {countdown?.dueSoon && (
+                            <span className={`rounded border px-1.5 py-0.2 text-[10px] font-mono font-semibold ${countdown.overdue ? "border-rose-500/40 bg-rose-500/15 text-rose-300" : "border-amber-500/40 bg-amber-500/15 text-amber-300"}`}>
+                              {countdown.label}
+                            </span>
+                          )}
+                          {linkedInv && (
+                            <span className={`rounded border px-1.5 py-0.2 text-[10px] font-mono uppercase ${statusPillClass(linkedInv.status)}`}>
+                              {linkedInv.status}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
+                        {svc.status}
+                      </span>
                     </div>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
-                      {svc.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -587,63 +747,156 @@ export function ClientBillingHub({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {services.map((svc) => (
-                    <tr key={svc.id} className="hover:bg-white/[0.02]">
-                      <td data-label="Service" className="px-4 py-3">
-                        <div className="font-semibold text-white">{svc.productName}</div>
-                        <div className="text-[11px] font-mono text-zinc-500">{svc.id} · {svc.serviceKey.toUpperCase()}</div>
-                      </td>
-                      <td data-label="Status" className="px-4 py-3">
-                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
-                          {svc.status}
-                        </span>
-                      </td>
-                      <td data-label="Cycle" className="px-4 py-3 text-zinc-300">
-                        ₹{svc.priceInr.toLocaleString("en-IN")} / {svc.billingCycle}
-                      </td>
-                      <td data-label="Next Due" className="px-4 py-3 text-zinc-300">{formatDate(svc.nextDueDate)}</td>
-                      <td data-label="Auto-Renew" className="px-4 py-3">
-                        <button
-                          type="button"
-                          disabled={busyId === svc.id || svc.status === "cancelled" || svc.status === "terminated"}
-                          onClick={() => void handleToggleAutoRenew(svc)}
-                          className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                            svc.autoRenew
-                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                              : "border-white/15 bg-white/[0.04] text-zinc-400"
-                          }`}
-                        >
-                          {svc.autoRenew ? "ON" : "OFF"}
-                        </button>
-                      </td>
-                      <td data-label="Actions" className="px-4 py-3 text-right space-x-2">
-                        {(svc.status === "active" || svc.status === "suspended") && (
-                          <button
-                            type="button"
-                            disabled={busyId === svc.id}
-                            onClick={() => void handleRenewNow(svc)}
-                            className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                          >
-                            Renew
-                          </button>
+                  {services.map((svc) => {
+                    const countdown = formatRenewalCountdown(svc.nextDueDate || svc.expiresAt, svc.status);
+                    const linkedInv = findLinkedInvoice(svc.id);
+                    const coinsBalance = data.kpis.coinsBalance ?? 0;
+                    const shortfall = Math.max(0, svc.priceInr - coinsBalance);
+                    const isPreviewOpen = previewServiceId === svc.id;
+                    return (
+                      <React.Fragment key={svc.id}>
+                        <tr className="hover:bg-white/[0.02]">
+                          <td data-label="Service" className="px-4 py-3">
+                            <div className="font-semibold text-white">{svc.productName}</div>
+                            <div className="text-[11px] font-mono text-zinc-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span>{svc.id} · {svc.serviceKey.toUpperCase()}</span>
+                              {linkedInv && (
+                                <span className={`rounded border px-1.5 py-0.2 text-[10px] uppercase ${statusPillClass(linkedInv.status)}`}>
+                                  {linkedInv.invoiceNumber}: {linkedInv.status}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td data-label="Status" className="px-4 py-3">
+                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${statusPillClass(svc.status)}`}>
+                              {svc.status}
+                            </span>
+                          </td>
+                          <td data-label="Cycle" className="px-4 py-3 text-zinc-300 tabular-nums">
+                            <div>₹{svc.priceInr.toLocaleString("en-IN")} / {svc.billingCycle}</div>
+                            <div className="text-[10px] font-mono text-zinc-400">{svc.priceInr.toLocaleString("en-IN")} Coins</div>
+                          </td>
+                          <td data-label="Next Due" className="px-4 py-3 text-zinc-300">
+                            <div>{formatDate(svc.nextDueDate)}</div>
+                            {countdown && (
+                              <span className={`mt-0.5 inline-flex rounded border px-1.5 py-0.2 text-[10px] font-mono font-semibold ${countdown.overdue ? "border-rose-500/40 bg-rose-500/15 text-rose-300" : countdown.dueSoon ? "border-amber-500/40 bg-amber-500/15 text-amber-300" : "border-white/10 bg-white/[0.04] text-zinc-400"}`}>
+                                {countdown.label}
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Auto-Renew" className="px-4 py-3">
+                            <button
+                              type="button"
+                              disabled={busyId === svc.id || svc.status === "cancelled" || svc.status === "terminated"}
+                              onClick={() => void handleToggleAutoRenew(svc)}
+                              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                                svc.autoRenew
+                                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                  : "border-white/15 bg-white/[0.04] text-zinc-400"
+                              }`}
+                            >
+                              {svc.autoRenew ? "ON" : "OFF"}
+                            </button>
+                          </td>
+                          <td data-label="Actions" className="px-4 py-3 text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewServiceId(isPreviewOpen ? null : svc.id)}
+                                className="rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-zinc-200 cursor-pointer"
+                              >
+                                {isPreviewOpen ? "Hide Preview" : "Preview"}
+                              </button>
+                              {(svc.status === "active" || svc.status === "suspended") && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === svc.id}
+                                  onClick={() => void handleRenewNow(svc)}
+                                  className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                                >
+                                  Renew
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openPrefilledTicket({
+                                    serviceId: svc.id,
+                                    invoiceId: linkedInv?.id,
+                                    serviceName: svc.productName,
+                                    department: "technical",
+                                    subject: `Support for ${svc.productName} (${svc.id})`,
+                                  })
+                                }
+                                className="rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                              >
+                                Ticket
+                              </button>
+                              {svc.status !== "cancelled" && svc.status !== "terminated" && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === svc.id}
+                                  onClick={() => {
+                                    setCancelTarget(svc);
+                                    setCancelReason("");
+                                    safeShowModal(cancelDialogRef);
+                                  }}
+                                  className="rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-300 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isPreviewOpen && (
+                          <tr className="bg-[#050505]">
+                            <td colSpan={6} className="px-4 py-3">
+                              <div className="rounded-lg border border-white/[0.09] bg-[#0A0A0A] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                <div className="space-y-1">
+                                  <p className="font-semibold text-white">
+                                    INR / Coin Renewal Preview — {svc.productName}
+                                  </p>
+                                  <p className="text-[11px] text-zinc-400 tabular-nums">
+                                    Cycle Rate: <strong className="text-white">₹{svc.priceInr.toLocaleString("en-IN")}</strong> ({svc.priceInr.toLocaleString("en-IN")} Coins) ·
+                                    Wallet: <strong className={shortfall > 0 ? "text-amber-300" : "text-emerald-300"}>{coinsBalance.toLocaleString("en-IN")} Coins</strong>
+                                    {shortfall > 0 ? ` · Shortfall: ${shortfall.toLocaleString("en-IN")} Coins` : " · Ready for instant renewal"}
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {shortfall > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPayModal({
+                                          open: true,
+                                          service: "wallet",
+                                          planId: `wallet-topup-${shortfall}`,
+                                          planName: `Top-up for ${svc.productName}`,
+                                          amountInr: Math.max(10, shortfall),
+                                        })
+                                      }
+                                      className="rounded-md bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-[11px] font-semibold text-black cursor-pointer"
+                                    >
+                                      Top Up ₹{Math.max(10, shortfall).toLocaleString("en-IN")}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={busyId === svc.id}
+                                    onClick={() => void handleRenewNow(svc)}
+                                    className="rounded-md bg-[#5B87FF] hover:bg-[#4A76EE] px-3 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+                                  >
+                                    Generate Renewal Invoice
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
                         )}
-                        {svc.status !== "cancelled" && svc.status !== "terminated" && (
-                          <button
-                            type="button"
-                            disabled={busyId === svc.id}
-                            onClick={() => {
-                              setCancelTarget(svc);
-                              setCancelReason("");
-                              safeShowModal(cancelDialogRef);
-                            }}
-                            className="rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-300 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -742,6 +995,35 @@ export function ClientBillingHub({
                                 </button>
                               </>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyInvoiceSummary(inv)}
+                              aria-label={`Copy summary for ${inv.invoiceNumber}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                            >
+                              {copiedInvoiceId === inv.id ? (
+                                <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                              ) : (
+                                <Copy className="size-3" aria-hidden="true" />
+                              )}
+                              <span>{copiedInvoiceId === inv.id ? "Copied" : "Copy"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openPrefilledTicket({
+                                  serviceId: inv.serviceId,
+                                  invoiceId: inv.invoiceNumber,
+                                  department: "billing",
+                                  subject: `Billing question about ${inv.invoiceNumber}`,
+                                })
+                              }
+                              aria-label={`Open support ticket for ${inv.invoiceNumber}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                            >
+                              <LifeBuoy className="size-3" aria-hidden="true" />
+                              <span>Ticket</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleDownloadInvoice(inv)}
@@ -944,7 +1226,7 @@ export function ClientBillingHub({
       <dialog ref={newTicketDialogRef} className="spx-native-dialog" aria-labelledby="spx-new-ticket-title">
         <form onSubmit={handleCreateTicket} className="rounded-2xl border border-white/15 bg-[#080808] p-6 space-y-4 shadow-2xl">
           <div className="flex items-center justify-between">
-            <h1 id="spx-new-ticket-title" className="text-base font-semibold text-white">Open Support Ticket</h1>
+            <h2 id="spx-new-ticket-title" className="text-base font-semibold text-white">Open Support Ticket</h2>
             <button
               type="button"
               aria-label="Close"
@@ -994,6 +1276,18 @@ export function ClientBillingHub({
               </select>
             </label>
           </div>
+          {ticketServiceId && (
+            <div className="rounded-lg border border-[#5B87FF]/30 bg-[#5B87FF]/10 px-3 py-2 text-[11px] font-mono text-[#C7D2FE] flex items-center justify-between gap-2">
+              <span>Linked Service ID: {ticketServiceId}</span>
+              <button
+                type="button"
+                onClick={() => setTicketServiceId("")}
+                className="text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
           <label className="block space-y-1 text-xs">
             <span className="text-zinc-300">Message</span>
             <textarea
@@ -1027,9 +1321,9 @@ export function ClientBillingHub({
       {/* Native <dialog> — Cancel Service Confirmation */}
       <dialog ref={cancelDialogRef} className="spx-native-dialog" aria-labelledby="spx-cancel-svc-title">
         <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0A0A0A] p-6 space-y-4 max-w-md mx-auto">
-          <h1 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
+          <h2 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
             Cancel {cancelTarget?.productName}?
-          </h1>
+          </h2>
           <p className="text-xs text-zinc-400">
             Auto-renew will be disabled and the service will be marked cancelled. You can contact support anytime to restore it.
           </p>

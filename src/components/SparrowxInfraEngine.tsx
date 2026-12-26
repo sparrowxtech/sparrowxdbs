@@ -773,9 +773,18 @@ export function SparrowxInfraEngine() {
               >
                 {(
                   [
-                    { id: "vps", label: "Cloud VPS (8 Plans)" },
-                    { id: "vds", label: "Dedicated VDS (8 Plans)" },
-                    { id: "all", label: "Compare All 16 Plans" },
+                    {
+                      id: "vps",
+                      label: `Cloud VPS (${INFRA_PLANS.filter((p) => p.category === "vps").length} Plans)`,
+                    },
+                    {
+                      id: "vds",
+                      label: `Dedicated VDS (${INFRA_PLANS.filter((p) => p.category === "vds").length} Plans)`,
+                    },
+                    {
+                      id: "all",
+                      label: `Compare All ${INFRA_PLANS.length} Plans`,
+                    },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1037,7 +1046,7 @@ export function SparrowxInfraEngine() {
           />
         )}
 
-        {/* SECTION 4C: ACCESSIBLE RESPONSIVE COMPARISON TABLE (ALL 16 PLANS OR FILTERED) */}
+        {/* SECTION 4C: ACCESSIBLE RESPONSIVE COMPARISON TABLE (ALL PLANS OR FILTERED) */}
         {(catalogView === "table" || isolation === "all") && (
           <section
             id="compare"

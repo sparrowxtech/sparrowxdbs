@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import {
   ServiceDemoGate,
@@ -764,9 +765,9 @@ function TopologyClusterPanel({
 
           <div className="border-t border-[#262626] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-300">
             <span>{tableCount} table(s)</span>
-            <span className="text-zinc-600">•</span>
+            <span className="text-zinc-400">•</span>
             <span>{totalRows.toLocaleString()} row(s)</span>
-            <span className="text-zinc-600">•</span>
+            <span className="text-zinc-400">•</span>
             <span>{pingMs !== null ? `RTT ${pingMs}ms` : "Checking RTT"}</span>
           </div>
         </div>
@@ -1676,17 +1677,35 @@ export function SovereignDatabaseStudio({
     }
   };
 
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { kind: "deprovision"; dbName: string; dbUser: string }
+    | { kind: "delete_row"; table: string; col: string; val: unknown }
+    | { kind: "drop_table"; tableName: string; dbName: string }
+    | null
+  >(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
   const handleDbLifecycleAction = async (
     action: "suspend" | "resume" | "upgrade_plan" | "deprovision",
     planId?: string,
   ) => {
     if (!provisionedDb?.dbName || !sessionUser) return;
-    if (
-      action === "deprovision" &&
-      !confirm(`Permanently DROP PostgreSQL database "${provisionedDb.dbName}" and role "${provisionedDb.dbUser}"? This cannot be undone.`)
-    ) {
+    if (action === "deprovision") {
+      setPendingConfirm({
+        kind: "deprovision",
+        dbName: provisionedDb.dbName,
+        dbUser: provisionedDb.dbUser,
+      });
       return;
     }
+    await runDbLifecycleAction(action, planId);
+  };
+
+  const runDbLifecycleAction = async (
+    action: "suspend" | "resume" | "upgrade_plan" | "deprovision",
+    planId?: string,
+  ) => {
+    if (!provisionedDb?.dbName || !sessionUser) return;
     setLifecycleBusy(true);
     try {
       const res = await fetch("/api/db/lifecycle", {
@@ -2456,13 +2475,15 @@ export function SovereignDatabaseStudio({
   };
 
   // REAL Delete Row directly against PostgreSQL via /api/db/query
-  const handleDeleteRow = async (row: Record<string, unknown>) => {
+  const handleDeleteRow = (row: Record<string, unknown>) => {
     if (!selectedTable || !provisionedDb?.dbName) return;
     const col = activeTableMeta.primaryKey;
     const val = row[col];
-    if (!confirm(`Delete row from public.${selectedTable} where ${col} = ${String(val)}?`)) return;
+    setPendingConfirm({ kind: "delete_row", table: selectedTable, col, val });
+  };
 
-    const sql = buildDeleteRowSql(selectedTable, col, val);
+  const executeDeleteRow = async (table: string, col: string, val: unknown) => {
+    const sql = buildDeleteRowSql(table, col, val);
     const res = await runTenantSql(sql);
     if (!res.ok) {
       setStatusBanner({
@@ -2471,7 +2492,7 @@ export function SovereignDatabaseStudio({
       });
       return;
     }
-    await fetchTableRows(selectedTable);
+    await fetchTableRows(table);
     setStatusBanner({
       type: "success",
       message: `Deleted ${res.rowCount} row(s) from public.${selectedTable} (${res.durationMs}ms).`,
@@ -2530,11 +2551,12 @@ export function SovereignDatabaseStudio({
   };
 
   // REAL Drop Table via DROP TABLE against PostgreSQL
-  const handleDropTable = async (tableName: string) => {
+  const handleDropTable = (tableName: string) => {
     if (!provisionedDb?.dbName) return;
-    if (!confirm(`Permanently DROP table "public.${tableName}" and all its rows from ${provisionedDb.dbName}?`)) {
-      return;
-    }
+    setPendingConfirm({ kind: "drop_table", tableName, dbName: provisionedDb.dbName });
+  };
+
+  const executeDropTable = async (tableName: string, dbName: string) => {
     const res = await runTenantSql(buildDropTableSql(tableName));
     if (!res.ok) {
       setStatusBanner({ type: "error", message: `DROP TABLE failed: ${res.error}` });
@@ -2544,7 +2566,7 @@ export function SovereignDatabaseStudio({
     setSelectedTable(remaining[0]?.name ?? "");
     setStatusBanner({
       type: "success",
-      message: `Dropped table "public.${tableName}" from ${provisionedDb.dbName} (${res.durationMs}ms).`,
+      message: `Dropped table "public.${tableName}" from ${dbName} (${res.durationMs}ms).`,
     });
   };
 
@@ -3286,7 +3308,7 @@ export function SovereignDatabaseStudio({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 mt-5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
                   {["PNG", "SQL", "JSON", "BIN"].map((ext) => (
                     <div
                       key={ext}
@@ -3362,7 +3384,7 @@ export function SovereignDatabaseStudio({
                       <span className="px-2 py-1 rounded border border-[#262626] bg-[#19191C] text-zinc-400 truncate">
                         {r.tbl}
                       </span>
-                      <span className="text-zinc-600">•••</span>
+                      <span className="text-zinc-400">•••</span>
                       <span className="px-2 py-1 rounded border border-[#262626] bg-[#0A0A0A] text-[#A3E635] truncate">
                         {r.path}
                       </span>
@@ -3766,23 +3788,27 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       </div>
                     ) : (
                       <>
-                        <div className="grid grid-cols-4 gap-2 text-white font-semibold border-b border-[#242428] pb-1.5 mb-1.5">
-                          <span>id</span>
-                          <span>email</span>
-                          <span>full_name</span>
-                          <span>role</span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2 py-1">
-                          <span className="truncate">usr_018f_492a</span>
-                          <span className="truncate">founder@startup.io</span>
-                          <span className="truncate">Sarah Chen</span>
-                          <span className="text-[#A3E635]">admin</span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2 py-1">
-                          <span className="truncate">usr_019c_88b1</span>
-                          <span className="truncate">cto@fintech.co</span>
-                          <span className="truncate">David Kumar</span>
-                          <span className="text-[#A3E635]">operator</span>
+                        <div className="overflow-x-auto">
+                          <div className="min-w-[360px]">
+                            <div className="grid grid-cols-4 gap-2 text-white font-semibold border-b border-[#242428] pb-1.5 mb-1.5">
+                              <span>id</span>
+                              <span>email</span>
+                              <span>full_name</span>
+                              <span>role</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2 py-1">
+                              <span className="truncate">usr_018f_492a</span>
+                              <span className="truncate">founder@startup.io</span>
+                              <span className="truncate">Sarah Chen</span>
+                              <span className="text-[#A3E635]">admin</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2 py-1">
+                              <span className="truncate">usr_019c_88b1</span>
+                              <span className="truncate">cto@fintech.co</span>
+                              <span className="truncate">David Kumar</span>
+                              <span className="text-[#A3E635]">operator</span>
+                            </div>
+                          </div>
                         </div>
                       </>
                     )}
@@ -4069,13 +4095,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             <img src="/logos/sparrowx-db.png" alt="SparrowX Cloud DB — Managed PostgreSQL and pgvector Studio" width={30} height={30} className="size-7.5 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(62,207,142,0.3)]" />
           </button>
 
-          <span className="text-zinc-600 font-light hidden sm:inline">/</span>
+          <span className="text-zinc-400 font-light hidden sm:inline">/</span>
 
           <div className="hidden sm:flex items-center gap-1.5 text-xs">
             <span className="font-medium text-zinc-200">{activeProject.organization}</span>
           </div>
 
-          <span className="text-zinc-600 font-light hidden sm:inline">/</span>
+          <span className="text-zinc-400 font-light hidden sm:inline">/</span>
 
           {/* Active Real PostgreSQL Database Selector / Status */}
           {provisionedDbsList.length > 1 ? (
@@ -5144,7 +5170,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                               <td
                                 key={col.name}
                                 className={`px-3 py-2 border-r border-[#222222] max-w-[260px] truncate whitespace-nowrap ${
-                                  val === null || val === undefined ? "text-zinc-600 italic" : "text-zinc-200"
+                                  val === null || val === undefined ? "text-zinc-400 italic" : "text-zinc-200"
                                 }`}
                                 title={formatted}
                               >
@@ -5284,7 +5310,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Manual SQL Editor with Line Numbers (Zero AI Copilot) */}
                 <div className="h-[50%] min-h-[200px] flex border-b border-[#2E2E2E] bg-[#050505]">
-                  <div className="w-10 py-3 bg-[#141417] border-r border-[#222226] text-right pr-2 font-mono text-[11px] text-zinc-600 select-none overflow-hidden">
+                  <div className="w-10 py-3 bg-[#141417] border-r border-[#222226] text-right pr-2 font-mono text-[11px] text-zinc-400 select-none overflow-hidden">
                     {(activeSql || " ").split("\n").map((_, idx) => (
                       <div key={idx} className="leading-relaxed">
                         {idx + 1}
@@ -5308,7 +5334,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </span>
                   <div className="flex items-center gap-3 overflow-x-auto ml-3">
                     {sqlHistory.length === 0 ? (
-                      <span className="text-zinc-600">No queries executed yet in this session.</span>
+                      <span className="text-zinc-400">No queries executed yet in this session.</span>
                     ) : (
                       sqlHistory.slice(0, 4).map((h) => (
                         <button
@@ -5424,7 +5450,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           Click <strong className="text-zinc-300">Run (Ctrl+Enter)</strong> to execute SQL directly against{" "}
                           <span className="text-[#A3E635]">{provisionedDb?.dbName || "your PostgreSQL database"}</span>.
                         </span>
-                        <span className="text-[11px] text-zinc-600">
+                        <span className="text-[11px] text-zinc-400">
                           All statements execute live on PostgreSQL 16 via /api/db/query.
                         </span>
                       </div>
@@ -5478,7 +5504,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                           key={colName}
                                           title={formatted}
                                           className={`p-2 border-r border-[#222226] truncate max-w-[260px] ${
-                                            v === null || v === undefined ? "text-zinc-600 italic" : "text-zinc-300"
+                                            v === null || v === undefined ? "text-zinc-400 italic" : "text-zinc-300"
                                           }`}
                                         >
                                           {formatted}
@@ -5899,7 +5925,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                               {Object.values(row).map((v, cIdx) => (
                                 <td key={cIdx} className="p-3 text-zinc-200 max-w-md truncate" title={String(v ?? "NULL")}>
                                   {v === null || v === undefined ? (
-                                    <span className="text-zinc-600 italic">NULL</span>
+                                    <span className="text-zinc-400 italic">NULL</span>
                                   ) : (
                                     String(v)
                                   )}
@@ -7690,6 +7716,73 @@ PGUSER="${activeProject.dbUser}"`}
           </div>
         </div>
       </NativeDialog>
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={
+          pendingConfirm?.kind === "deprovision"
+            ? "Drop PostgreSQL database?"
+            : pendingConfirm?.kind === "drop_table"
+              ? "Drop table permanently?"
+              : "Delete row?"
+        }
+        description={
+          pendingConfirm?.kind === "deprovision" ? (
+            <>
+              Permanently DROP PostgreSQL database{" "}
+              <strong className="text-white">{pendingConfirm.dbName}</strong> and role{" "}
+              <strong className="text-white">{pendingConfirm.dbUser}</strong>? This cannot be
+              undone.
+            </>
+          ) : pendingConfirm?.kind === "drop_table" ? (
+            <>
+              Permanently DROP table{" "}
+              <strong className="text-white">public.{pendingConfirm.tableName}</strong> and all its
+              rows from <strong className="text-white">{pendingConfirm.dbName}</strong>?
+            </>
+          ) : pendingConfirm ? (
+            <>
+              Delete row from <strong className="text-white">public.{pendingConfirm.table}</strong>{" "}
+              where <code className="font-mono text-zinc-100">{pendingConfirm.col}</code> ={" "}
+              <code className="font-mono text-zinc-100">{String(pendingConfirm.val)}</code>?
+            </>
+          ) : null
+        }
+        confirmLabel={
+          pendingConfirm?.kind === "deprovision"
+            ? "Drop database"
+            : pendingConfirm?.kind === "drop_table"
+              ? "Drop table"
+              : "Delete row"
+        }
+        tone="danger"
+        requireConfirmText={
+          pendingConfirm?.kind === "deprovision"
+            ? pendingConfirm.dbName
+            : pendingConfirm?.kind === "drop_table"
+              ? pendingConfirm.tableName
+              : undefined
+        }
+        busy={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setPendingConfirm(null);
+        }}
+        onConfirm={async () => {
+          if (!pendingConfirm) return;
+          setConfirmBusy(true);
+          try {
+            if (pendingConfirm.kind === "deprovision") {
+              await runDbLifecycleAction("deprovision");
+            } else if (pendingConfirm.kind === "drop_table") {
+              await executeDropTable(pendingConfirm.tableName, pendingConfirm.dbName);
+            } else {
+              await executeDeleteRow(pendingConfirm.table, pendingConfirm.col, pendingConfirm.val);
+            }
+          } finally {
+            setConfirmBusy(false);
+            setPendingConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 }

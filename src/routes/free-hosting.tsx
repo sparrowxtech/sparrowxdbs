@@ -11,9 +11,9 @@ import {
   RefreshCw,
   Rocket,
   ShieldAlert,
-  Sparkles,
   Users,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -450,10 +450,10 @@ function FreeHostingPage() {
         <section className="rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                <Gamepad2 className="size-3.5" />
+              <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
+                <Gamepad2 className="size-3.5" aria-hidden="true" />
                 <span>{status?.batchLabel ?? "Batch #1"} · India Game Servers</span>
-              </div>
+              </p>
               <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                 Free Game Server Hosting
               </h1>
@@ -575,7 +575,7 @@ function FreeHostingPage() {
 
             <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-2.5 text-xs text-zinc-200">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-sky-300" />
+                <Zap className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden="true" />
                 <span>
                   {status?.upgradeBannerText ??
                     "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF."}

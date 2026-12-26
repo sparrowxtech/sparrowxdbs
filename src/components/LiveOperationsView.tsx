@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SparrowxSentraSocWorkbench } from "@/components/SparrowxSentraSocWorkbench";
+import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 import {
   type Incident,
   type ThreatIndicator,
@@ -79,9 +80,11 @@ export function LiveOperationsView({
 
   useEffect(() => {
     void checkLiveLatency();
-    const interval = setInterval(() => void checkLiveLatency(), 15000);
-    return () => clearInterval(interval);
   }, []);
+
+  useVisibilityAwareInterval(() => {
+    void checkLiveLatency();
+  }, 15_000);
 
   const openIncidents = incidents.filter((i) => i.status !== "Contained");
   const onDutyOfficers = teamMembers.filter((m) => m.onCall);

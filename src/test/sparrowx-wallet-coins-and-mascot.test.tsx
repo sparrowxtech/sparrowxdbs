@@ -203,6 +203,7 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
 
     const avatarImg = container.querySelector(`img[src="${SPARROWX_MASCOT_SRC}"]`);
     expect(avatarImg).not.toBeNull();
+    expect(SPARROWX_MASCOT_SRC).toBe("/mascot/rowie-hero.webp");
 
     const emojiEl = container.querySelector('[data-rowie-emoji="hero"]');
     expect(emojiEl).not.toBeNull();

@@ -1075,6 +1075,68 @@ def _neutralize_discord_mentions(text: str) -> str:
     return re.sub(r"<@!?\d+>|<@&\d+>", "[mention]", text)
 
 
+def _resolve_sparrowx_logo_url() -> str:
+    explicit = os.environ.get("SPARROWX_DISCORD_AVATAR_URL", "").strip()
+    if explicit.startswith("https://"):
+        return explicit
+    domain = os.environ.get("SPARROWX_DOMAIN", "").strip().lower()
+    if domain and domain not in ("localhost", "127.0.0.1", "::1"):
+        clean = re.sub(r"^https?://", "", domain).rstrip("/")
+        if clean:
+            return f"https://{clean}/sparrowx-logo.png"
+    return "https://sparrowx.net/sparrowx-logo.png"
+
+
+def _embed_char_total(embed: Dict[str, Any]) -> int:
+    total = len(str(embed.get("title", "")))
+    total += len(str(embed.get("description", "")))
+    author = embed.get("author")
+    if isinstance(author, dict):
+        total += len(str(author.get("name", "")))
+    footer = embed.get("footer")
+    if isinstance(footer, dict):
+        total += len(str(footer.get("text", "")))
+    for f in embed.get("fields", []) or []:
+        total += len(str(f.get("name", ""))) + len(str(f.get("value", "")))
+    return total
+
+
+def _enforce_embed_budget(embed: Dict[str, Any], max_total: int = 5400) -> Dict[str, Any]:
+    if "title" in embed:
+        embed["title"] = str(embed["title"])[:256]
+    if "description" in embed:
+        embed["description"] = str(embed["description"])[:4096]
+    if isinstance(embed.get("author"), dict):
+        embed["author"]["name"] = str(embed["author"].get("name", "SparrowX"))[:256]
+    if isinstance(embed.get("footer"), dict):
+        embed["footer"]["text"] = str(embed["footer"].get("text", "SparrowX"))[:2048]
+    fields = list(embed.get("fields", []) or [])[:25]
+    for f in fields:
+        f["name"] = str(f.get("name", "Detail"))[:256] or "Detail"
+        f["value"] = str(f.get("value", "—"))[:1024] or "—"
+    embed["fields"] = fields
+
+    while _embed_char_total(embed) > max_total and len(embed["fields"]) > 2:
+        embed["fields"].pop()
+
+    if _embed_char_total(embed) > max_total and embed.get("description"):
+        excess = _embed_char_total(embed) - max_total
+        target_len = max(200, len(embed["description"]) - excess - 1)
+        embed["description"] = embed["description"][:target_len].rstrip() + "…"
+
+    for _ in range(12):
+        total = _embed_char_total(embed)
+        if total <= max_total or not embed["fields"]:
+            break
+        longest_idx = max(range(len(embed["fields"])), key=lambda i: len(embed["fields"][i]["value"]))
+        cur_val = embed["fields"][longest_idx]["value"]
+        if len(cur_val) <= 60:
+            break
+        target_len = max(60, len(cur_val) - (total - max_total) - 1)
+        embed["fields"][longest_idx]["value"] = cur_val[:target_len].rstrip() + "…"
+    return embed
+
+
 class DiscordWebhookNotifier:
     """Non-blocking Discord embed dispatcher with cooldown deduplication."""
 
@@ -1161,9 +1223,10 @@ class DiscordWebhookNotifier:
         fields: Optional[List[Tuple[str, str, bool]]] = None,
         content: Optional[str] = None,
     ) -> Dict[str, Any]:
+        logo_url = _resolve_sparrowx_logo_url()
         embed_fields: List[Dict[str, Any]] = []
-        for name, val, inline in (fields or [])[:20]:
-            s_val = _neutralize_discord_mentions(str(val or "—"))[:950]
+        for name, val, inline in (fields or [])[:25]:
+            s_val = _neutralize_discord_mentions(str(val or "—"))[:1000]
             embed_fields.append(
                 {
                     "name": _neutralize_discord_mentions(str(name))[:120],
@@ -1172,6 +1235,10 @@ class DiscordWebhookNotifier:
                 }
             )
         embed: Dict[str, Any] = {
+            "author": {
+                "name": "SparrowX · Master Cybersecurity NOC",
+                "icon_url": logo_url,
+            },
             "title": _neutralize_discord_mentions(title)[:220],
             "color": color,
             "fields": embed_fields,
@@ -1180,8 +1247,10 @@ class DiscordWebhookNotifier:
         }
         if description:
             embed["description"] = _neutralize_discord_mentions(description)[:1900]
+        embed = _enforce_embed_budget(embed, max_total=5400)
         payload: Dict[str, Any] = {
             "username": "SparrowX Master NOC",
+            "avatar_url": logo_url,
             "allowed_mentions": {"parse": []},
             "embeds": [embed],
         }
@@ -1243,21 +1312,48 @@ class DiscordWebhookNotifier:
                 if f.threat_level == "UNDER ATTACK"
                 else (self.COLOR_AMBER if f.threat_level == "ELEVATED" else self.COLOR_GREEN)
             )
-        top_blk = ", ".join(b.ip for b in snap.blocked_ips[:5]) or "None"
+        top_blk = ", ".join(b.ip for b in snap.blocked_ips[:6]) or "None"
+        threat_dot = (
+            "🔴"
+            if f.threat_level == "UNDER ATTACK"
+            else ("🟡" if f.threat_level == "ELEVATED" else "🟢")
+        )
+        now_unix = int(time.time())
+        ribbon = (
+            f"{threat_dot} **{f.threat_level}** · Guard: `{f.autoguard_mode.upper()}` · "
+            f"`{host.hostname}` (`{nic.iface}`) · <t:{now_unix}:R>"
+        )
         fields: List[Tuple[str, str, bool]] = [
-            ("Host & NIC", f"`{host.hostname}` · `{nic.iface}` ({nic.ipv4})", True),
-            ("Threat Level", f"**{f.threat_level}** · Guard: `{f.autoguard_mode.upper()}`", True),
-            ("CPU / RAM / Uptime", f"{host.cpu_pct:.1f}% ({host.cpu_cores}c) · {host.mem_used_gb:.1f}/{host.mem_total_gb:.1f}GB · Up {host.uptime_str}", False),
-            ("Ingress (RX)", f"{fmt_bps(nic.rx_bps)} ({fmt_pps(nic.rx_pps)}) · Peak {fmt_bps(nic.peak_rx_bps)}", True),
-            ("Egress (TX)", f"{fmt_bps(nic.tx_bps)} ({fmt_pps(nic.tx_pps)}) · Peak {fmt_bps(nic.peak_tx_bps)}", True),
-            ("XDP / Firewall", f"{f.xdp_mode} · Drop `{fmt_pps(f.xdp_drop_pps)}` · Strict-SYN `{'ON' if f.strict_mode else 'STD'}` · UFW `{f.ufw_status}`", False),
-            ("Connections", f"{len(snap.talkers)} IPs / {f.total_sockets} sock · SYN `{f.syn_recv_count}` · EST `{f.established_count}` · TW `{f.time_wait_count}`", True),
-            ("Protected / Policy", f"{len(snap.backends)} services · ⛔ {len(snap.blocked_ips)} BLK · ✓ {len(snap.whitelisted_ips)} WL", True),
-            ("Recent Blocklist", f"`{top_blk}`", False),
+            (
+                "Traffic & XDP Filtration",
+                "\n".join([
+                    f"• **Ingress (RX):** `{fmt_bps(nic.rx_bps)}` ({fmt_pps(nic.rx_pps)}) · Peak `{fmt_bps(nic.peak_rx_bps)}`",
+                    f"• **Egress (TX):** `{fmt_bps(nic.tx_bps)}` ({fmt_pps(nic.tx_pps)}) · Peak `{fmt_bps(nic.peak_tx_bps)}`",
+                    f"• **XDP / Firewall:** `{f.xdp_mode}` · Drop `{fmt_pps(f.xdp_drop_pps)}` · Strict-SYN `{'ON' if f.strict_mode else 'STD'}` · UFW `{f.ufw_status}`",
+                ]),
+                False,
+            ),
+            (
+                "Host & Socket State",
+                "\n".join([
+                    f"• **NIC IP:** `{nic.ipv4}` · **CPU:** `{host.cpu_pct:.1f}%` ({host.cpu_cores}c)",
+                    f"• **RAM:** `{host.mem_used_gb:.1f}/{host.mem_total_gb:.1f}GB` · **Uptime:** `{host.uptime_str}`",
+                    f"• **Connections:** `{len(snap.talkers)}` IPs / `{f.total_sockets}` sock · SYN `{f.syn_recv_count}` · EST `{f.established_count}` · TW `{f.time_wait_count}`",
+                ]),
+                False,
+            ),
+            (
+                "Policy & Blocklist",
+                "\n".join([
+                    f"• **Protected:** `{len(snap.backends)}` services · **Blocked:** `{len(snap.blocked_ips)}` · **Whitelisted:** `{len(snap.whitelisted_ips)}`",
+                    f"• **Recent Blocklist:** `{top_blk}`",
+                ]),
+                False,
+            ),
         ]
         return self.send_embed(
             title=f"🛡️ {title}",
-            description=f"Real-time kernel, XDP/eBPF & firewall snapshot from `{host.hostname}`.",
+            description=ribbon,
             color=color,
             fields=fields,
             sync=sync,
@@ -3313,14 +3409,27 @@ class TelemetryCollector:
                 geo_loc = f"{geo_loc} ({entry.country_code})"
             isp_str = f"{entry.isp} ({entry.asn})" if entry.isp else (entry.asn or "Unknown")
             self.discord.send_embed(
-                title=f"🛡️ SECURITY DEFENSE — Blocked IP {ip} [{entry.source}]",
-                description=entry.reason or "Automated kernel/firewall containment rule triggered.",
+                title=f"🛡️ Blocked IP {ip} [{entry.source}]",
+                description=(
+                    f"🟠 **HIGH** · `{snap.host.hostname}` · `{entry.source}` · <t:{int(time.time())}:R>\n\n"
+                    f"{entry.reason or 'Automated kernel/firewall containment rule triggered.'}"
+                ),
                 color=DiscordWebhookNotifier.COLOR_ORANGE,
                 fields=[
-                    ("📍 Where It Happened", f"Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` · Layer `{entry.source}`", False),
-                    ("❓ Why You Are Seeing This", entry.attempted or entry.note or "IP exceeded connection/auth rate threshold and was added to active blocklist.", False),
-                    ("📖 What It Means", f"`{ip}` ({geo_loc} · {isp_str}) is now dropped before reaching application services.", False),
-                    ("🛠️ How To Fix", f"No action needed if hostile. To unban a false positive: run `sudo sparrowx-noc` -> select `{ip}` -> press `[u]`.", False),
+                    (
+                        "📍 Diagnosis",
+                        "\n".join([
+                            f"**Where:** Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` · Layer `{entry.source}`",
+                            f"**Why:** {entry.attempted or entry.note or 'IP exceeded connection/auth rate threshold and was added to active blocklist.'}",
+                            f"**Impact:** `{ip}` ({geo_loc} · {isp_str}) is now dropped before reaching application services.",
+                        ]),
+                        False,
+                    ),
+                    (
+                        "🛠️ Recommended Action",
+                        f"No action needed if hostile. To unban a false positive: run `sudo sparrowx-noc` → select `{ip}` → press `[u]`.",
+                        False,
+                    ),
                 ],
                 dedup_key=f"newblk:{ip}",
                 cooldown_sec=300.0,
@@ -3331,16 +3440,29 @@ class TelemetryCollector:
                 cc = f" ({entry.country_code})" if entry.country_code and entry.country_code != "??" else ""
                 preview_lines.append(f"• `{ip}`{cc} via `{entry.source}` — {(entry.reason or 'Filter hit')[:60]}")
             if len(newly_blocked) > 8:
-                preview_lines.append(f"…and `+{len(newly_blocked) - 8}` more IPs coalesced into this batch.")
+                preview_lines.append(f"• _…and `+{len(newly_blocked) - 8}` more IPs coalesced into this batch._")
             self.discord.send_embed(
-                title=f"🛡️ SECURITY DEFENSE — Coalesced Blocklist Batch ({len(newly_blocked)} IPs)",
-                description="\n".join(preview_lines),
+                title=f"🛡️ Coalesced Blocklist Batch ({len(newly_blocked)} IPs)",
+                description=(
+                    f"🟠 **HIGH** · `{snap.host.hostname}` · <t:{int(time.time())}:R>\n\n"
+                    + "\n".join(preview_lines)
+                ),
                 color=DiscordWebhookNotifier.COLOR_ORANGE,
                 fields=[
-                    ("📍 Where It Happened", f"Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` (XDP/nftables/UFW/Fail2Ban)", False),
-                    ("❓ Why You Are Seeing This", f"`{len(newly_blocked)}` new offending IPs were banned in a single telemetry window and merged into 1 digest to prevent Discord flood.", False),
-                    ("📖 What It Means", f"Total active blocklist size is now `{len(current_blocked)}` IPs. Malicious packets are dropped at the perimeter.", False),
-                    ("🛠️ How To Fix", "No action needed for hostile scan waves. Run `sudo sparrowx-noc` to inspect or unban any specific IP.", False),
+                    (
+                        "📍 Diagnosis",
+                        "\n".join([
+                            f"**Where:** Host `{snap.host.hostname}` · NIC `{snap.nic.iface}` (XDP/nftables/UFW/Fail2Ban)",
+                            f"**Why:** `{len(newly_blocked)}` new offending IPs were banned in a single telemetry window and merged into 1 digest.",
+                            f"**Impact:** Active blocklist size is now `{len(current_blocked)}` IPs. Malicious packets are dropped at the perimeter.",
+                        ]),
+                        False,
+                    ),
+                    (
+                        "🛠️ Recommended Action",
+                        "No action needed for hostile scan waves. Run `sudo sparrowx-noc` to inspect or unban any specific IP.",
+                        False,
+                    ),
                 ],
                 dedup_key="newblk:batch",
                 cooldown_sec=120.0,

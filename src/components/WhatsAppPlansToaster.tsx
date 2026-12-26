@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Phone, Sparkles, X } from "lucide-react";
+import { BookOpen, Phone, X } from "lucide-react";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -194,7 +194,10 @@ export function WhatsAppPlansToaster() {
           const added = mutations[i]?.addedNodes;
           if (!added || added.length === 0) continue;
           for (let j = 0; j < added.length; j++) {
-            if (added[j]?.nodeType === 1) {
+            const node = added[j];
+            if (!node || node.nodeType !== 1) continue;
+            const el = node as Element;
+            if (el.matches?.(PLAN_SELECTOR) || el.querySelector?.(PLAN_SELECTOR)) {
               scheduleAttach();
               return;
             }
@@ -325,7 +328,7 @@ export function WhatsAppPlansToaster() {
             className="w-full inline-flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 hover:bg-amber-400/18 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-amber-300" aria-hidden="true" />
+              <BookOpen className="size-3.5 text-amber-300" aria-hidden="true" />
               <span>{showGuide ? "Hide Service & Coin Guide" : "How This Works & Coins (1 Coin = ₹1)"}</span>
             </span>
             <SparrowxCoinIcon className="size-3.5" size={14} lowPriority />

@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import {
-  Sparkles,
   Terminal,
   ShieldAlert,
+  ShieldCheck,
   Check,
   RefreshCw,
   Send,
@@ -99,13 +99,13 @@ export function AiGuardrailSandbox({
     <section className="border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <Sparkles className="size-3.5" />
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
             </span>
-            <h2 className="text-base font-semibold">Interactive AI Guardrail & Threat Sandbox</h2>
-            <span className="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
-              SparrowX Core Engine Active
+            <h2 className="text-base font-semibold">Interactive AI Guardrail &amp; Threat Sandbox</h2>
+            <span className="text-[11px] font-mono font-medium text-emerald-400">
+              Core Engine Active
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">

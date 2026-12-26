@@ -38,8 +38,8 @@ describe("SparrowX Unified APAC Nodes & Pre-Sale Latency Probe Engine", () => {
     }
   });
 
-  it("verifies all 16 VPS and VDS plans are deployable in Singapore, Mumbai, and Sydney at unified parity pricing", () => {
-    expect(INFRA_PLANS).toHaveLength(16);
+  it("verifies all 19 VPS and VDS plans are deployable in Singapore, Mumbai, and Sydney at unified parity pricing", () => {
+    expect(INFRA_PLANS).toHaveLength(19);
     for (const plan of INFRA_PLANS) {
       expect(plan.regions).toContain("sg-sin");
       expect(plan.regions).toContain("in-mum");

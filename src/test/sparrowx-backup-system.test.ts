@@ -89,19 +89,71 @@ describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
     expect(bundle.script.length).toBeGreaterThan(500);
   });
 
-  it("serves executable shell script via /api/infra/servers/backup route handler", async () => {
+  it("serves executable shell script via /api/infra/servers/backup route handler with auth & ownership checks", async () => {
+    const { clearInfraServerStoreForTests, provisionServerFromPaidOrder } = await import(
+      "@/lib/server/proxmox.server"
+    );
     const { Route } = await import("@/routes/api/infra/servers/backup");
     const getHandler = (Route.options.server as any)?.handlers?.GET;
     expect(getHandler).toBeDefined();
 
-    const req = new Request(
+    // Unauthenticated callers must be rejected with 401
+    const unauthReq = new Request(
       "https://infra.sparrowx.net/api/infra/servers/backup?serverId=srv-mumbai-01&download=script",
+      { headers: { "x-real-ip": "198.51.100.77" } },
     );
-    const res = await getHandler({ request: req });
-    expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Type")).toContain("shellscript");
-    const text = await res.text();
-    expect(text).toContain("SPARROWX BACKUP SYSTEM");
-    expect(text).toContain("#!/usr/bin/env bash");
+    const unauthRes = await getHandler({ request: unauthReq });
+    expect(unauthRes.status).toBe(401);
+
+    // Authenticated admin requesting an existing server gets the executable restore script
+    const prevKey = process.env.SPARROWX_ADMIN_API_KEY;
+    process.env.SPARROWX_ADMIN_API_KEY = "test_backup_admin_key_2026";
+    clearInfraServerStoreForTests();
+    try {
+      const created = provisionServerFromPaidOrder({
+        orderId: "SPX-BACKUP-TEST-1",
+        ownerEmail: "owner@company.in",
+        planId: "vps-starter",
+        planName: "VPS Starter",
+        category: "vps",
+        hostname: "spx-ryzen9-mum01.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 849,
+      });
+
+      const missingRes = await getHandler({
+        request: new Request(
+          "https://infra.sparrowx.net/api/infra/servers/backup?serverId=does-not-exist&download=script",
+          {
+            headers: {
+              "x-sparrowx-admin-key": "test_backup_admin_key_2026",
+              "x-real-ip": "198.51.100.78",
+            },
+          },
+        ),
+      });
+      expect(missingRes.status).toBe(404);
+
+      const req = new Request(
+        `https://infra.sparrowx.net/api/infra/servers/backup?serverId=${encodeURIComponent(created.id)}&download=script`,
+        {
+          headers: {
+            "x-sparrowx-admin-key": "test_backup_admin_key_2026",
+            "x-real-ip": "198.51.100.79",
+          },
+        },
+      );
+      const res = await getHandler({ request: req });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toContain("shellscript");
+      const text = await res.text();
+      expect(text).toContain("SPARROWX BACKUP SYSTEM");
+      expect(text).toContain("#!/usr/bin/env bash");
+    } finally {
+      clearInfraServerStoreForTests();
+      if (prevKey === undefined) delete process.env.SPARROWX_ADMIN_API_KEY;
+      else process.env.SPARROWX_ADMIN_API_KEY = prevKey;
+    }
   });
 });

@@ -1,11 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Coins, FileText, LifeBuoy, Server, Shield, X } from "lucide-react";
-import { ClientBillingHub, type ClientBillingTab } from "@/components/billing/ClientBillingHub";
+import {
+  ClientBillingHub,
+  type BillingTicketContext,
+  type ClientBillingTab,
+} from "@/components/billing/ClientBillingHub";
 import { AdminBillingConsole } from "@/components/billing/AdminBillingConsole";
 
 export type BillingDrawerMode =
   | { open: false }
-  | { open: true; mode: "client"; tab: ClientBillingTab }
+  | {
+      open: true;
+      mode: "client";
+      tab: ClientBillingTab;
+      serviceFilter?: string | undefined;
+      ticketContext?: BillingTicketContext | undefined;
+    }
   | { open: true; mode: "admin" };
 
 export function PaymenterSidebarBillingLinks({
@@ -163,8 +173,9 @@ export function ServiceBillingDrawer({
           ) : (
             <ClientBillingHub
               initialTab={state.tab}
-              serviceFilter={serviceFilter}
+              serviceFilter={state.serviceFilter ?? serviceFilter}
               customerEmail={customerEmail}
+              initialTicketContext={state.ticketContext}
               compact
             />
           )}

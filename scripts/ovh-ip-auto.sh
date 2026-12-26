@@ -297,14 +297,25 @@ sql_escape() {
   printf '%s' "$1" | sed "s/'/''/g"
 }
 
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s%s", (NR>1?"\\n":""), $0}'
+}
+
 send_discord_ip_notice() {
   local pub_ip="$1" priv_ip="$2" source_label="$3"
   [ -n "${DISCORD_WEBHOOK:-}" ] || return 0
   command -v curl >/dev/null 2>&1 || return 0
-  local host_name payload
+  local host_name iso_ts now_epoch logo_url s_host s_pub s_priv s_src payload
   host_name="$(hostname 2>/dev/null || echo 'ovh-host')"
+  iso_ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo '')"
+  now_epoch="$(date +%s)"
+  logo_url="https://${SPARROWX_DOMAIN:-sparrowx.net}/sparrowx-logo.png"
+  s_host="$(json_escape "${host_name}")"
+  s_pub="$(json_escape "${pub_ip}")"
+  s_priv="$(json_escape "${priv_ip}")"
+  s_src="$(json_escape "${source_label}")"
   payload=$(cat <<JSON
-{"username":"SparrowX IP Auto-Pool","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX OVH Additional IP Detector · ${host_name}"},"title":"🌐 New OVH Additional IP Auto-Added to Pool","description":"Detected a new public IPv4 and automatically bound 1:1 NAT + registered it in \`infra_ip_pool\` as \`free\`.","color":3066993,"fields":[{"name":"Public IPv4","value":"\`${pub_ip}\`","inline":true},{"name":"Tunnel Private IP","value":"\`${priv_ip}\`","inline":true},{"name":"Source","value":"\`${source_label}\`","inline":true}],"footer":{"text":"Ready for instant VPS deploy on infra.${SPARROWX_DOMAIN:-sparrowx.net}"}}]}
+{"username":"SparrowX IP Auto-Pool","avatar_url":"${logo_url}","allowed_mentions":{"parse":[]},"embeds":[{"author":{"name":"SparrowX · OVH IP Auto-Pool (${s_host})","icon_url":"${logo_url}"},"title":"🌐 New OVH Additional IP Auto-Added to Pool","description":"Host: \`${s_host}\` · <t:${now_epoch}:R>\n\nDetected a new public IPv4, bound 1:1 NAT automatically, and registered it in \`infra_ip_pool\` as \`free\`.","color":3066993,"fields":[{"name":"Allocation Details","value":"• **Public IPv4:** \`${s_pub}\`\n• **Tunnel Private IP:** \`${s_priv}\`\n• **Source:** \`${s_src}\`","inline":false}],"footer":{"text":"Ready for instant VPS deploy · infra.${SPARROWX_DOMAIN:-sparrowx.net}"},"timestamp":"${iso_ts}"}]}
 JSON
 )
   curl -fsS -m 8 -H "Content-Type: application/json" -d "${payload}" "${DISCORD_WEBHOOK}" >/dev/null 2>&1 || true

@@ -14,9 +14,13 @@
 set -u
 export GIT_TERMINAL_PROMPT=0
 export GCM_INTERACTIVE=never
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
 UPSTREAM_APP_HOST="${UPSTREAM_APP_HOST:-sparrowx}"
 
 AUTO_MODE="false"
+FAST_MODE="false"
+ALLOW_STANDALONE_SSL="false"
 FORCE_DB_INSTALL="false"
 DELEGATE_FIX="false"
 XDP_SETUP_MODE="auto"
@@ -31,6 +35,8 @@ while [ "$#" -gt 0 ]; do
   arg="$1"
   case "${arg}" in
     --auto|-y|--yes|--non-interactive) AUTO_MODE="true" ;;
+    --fast|--quick|--zap) FAST_MODE="true" ;;
+    --allow-standalone-ssl) ALLOW_STANDALONE_SSL="true" ;;
     --export-bundle)
       if [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]]; then
         shift || true
@@ -71,6 +77,8 @@ Usage:
 
 Options:
   --auto, -y, --non-interactive  Non-interactive mode (used by systemd auto-updater)
+  --fast, --quick, --zap         Fast zero-downtime code update (skips slow egg/SSL/tune passes)
+  --allow-standalone-ssl         Allow stopping nginx briefly if webroot SSL renewal fails
   --reinstall-db                 Force re-sync of Local OVH PostgreSQL & per-user folders
   --ddos, --xdp                  Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
   --no-xdp                       Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
@@ -1733,34 +1741,38 @@ ensure_core_letsencrypt_ssl() {
       "${domain_args[@]}"; then
       log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via port 80 webroot"
     else
-      log_warn "Webroot challenge deferred; retrying ${root_domain} via standalone port 80 listener..."
-      docker stop sparrowx-nginx >/dev/null 2>&1 || true
-      systemctl stop nginx >/dev/null 2>&1 || true
-      if command -v fuser >/dev/null 2>&1; then
-        fuser -k 80/tcp >/dev/null 2>&1 || true
-      fi
-      sleep 1
-
-      if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (standalone)" certbot certonly \
-        --standalone --preferred-challenges http \
-        --non-interactive --agree-tos --expand \
-        -m "${ssl_email}" \
-        --cert-name "${root_domain}" \
-        "${domain_args[@]}"; then
-        log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via standalone port 80 challenge"
+      if [ -s "${live_dir}/fullchain.pem" ] && [ -s "${live_dir}/privkey.pem" ] && [ "${ALLOW_STANDALONE_SSL}" != "true" ]; then
+        log_warn "Webroot SSL expansion deferred for ${root_domain} — keeping live nginx ONLINE (pass --allow-standalone-ssl to force standalone port 80 challenge)"
       else
-        run_live_step "Issuing Let's Encrypt SSL for ${root_domain} (root fallback)" certbot certonly \
+        log_warn "Webroot challenge deferred; retrying ${root_domain} via standalone port 80 listener..."
+        docker stop sparrowx-nginx >/dev/null 2>&1 || true
+        systemctl stop nginx >/dev/null 2>&1 || true
+        if command -v fuser >/dev/null 2>&1; then
+          fuser -k 80/tcp >/dev/null 2>&1 || true
+        fi
+        sleep 1
+
+        if run_live_step "Issuing Let's Encrypt SAN SSL for ${root_domain} (standalone)" certbot certonly \
           --standalone --preferred-challenges http \
-          --non-interactive --agree-tos \
+          --non-interactive --agree-tos --expand \
           -m "${ssl_email}" \
           --cert-name "${root_domain}" \
-          -d "${root_domain}" || true
-      fi
+          "${domain_args[@]}"; then
+          log_ok "Issued Let's Encrypt SAN SSL for ${root_domain} via standalone port 80 challenge"
+        else
+          run_live_step "Issuing Let's Encrypt SSL for ${root_domain} (root fallback)" certbot certonly \
+            --standalone --preferred-challenges http \
+            --non-interactive --agree-tos \
+            -m "${ssl_email}" \
+            --cert-name "${root_domain}" \
+            -d "${root_domain}" || true
+        fi
 
-      if is_pterodactyl_installed; then
-        systemctl start nginx >/dev/null 2>&1 || true
+        if is_pterodactyl_installed; then
+          systemctl start nginx >/dev/null 2>&1 || true
+        fi
+        docker start sparrowx-nginx >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps nginx >/dev/null 2>&1 || true
       fi
-      docker start sparrowx-nginx >/dev/null 2>&1 || compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps nginx >/dev/null 2>&1 || true
     fi
   else
     certbot certonly \
@@ -1795,7 +1807,12 @@ compose_cmd() {
 reconcile_compose_containers() {
   local default_proj
   default_proj="$(basename "${INSTALL_DIR}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
-  [ -z "${default_proj}" ] && default_proj="sparrowx"
+  if [ -f "${INSTALL_DIR}/docker-compose.ovh.yml" ]; then
+    local _yaml_proj
+    _yaml_proj="$(awk '/^name:/{print $2; exit}' "${INSTALL_DIR}/docker-compose.ovh.yml" 2>/dev/null | sed -nE 's/.*:-([^}]+).*/\1/p' || true)"
+    [ -n "${_yaml_proj}" ] && default_proj="${_yaml_proj}"
+  fi
+  [ -z "${default_proj}" ] && default_proj="sparrowxdbs"
 
   # Preserve existing Compose project & data volume if sparrowx-postgres already belongs to service "postgres"
   if [ -z "${COMPOSE_PROJECT_NAME:-}" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-postgres"; then
@@ -2679,9 +2696,11 @@ render_sparrowx_nginx_conf() {
     }"
   fi
 
-  cat > "${INSTALL_DIR}/ovh/nginx.conf" <<EOF
+  local _ngx_out="${INSTALL_DIR}/ovh/nginx.generated.conf"
+  cat > "${_ngx_out}" <<EOF
 # ============================================================================
 # SPARROWX MULTI-SERVICE NGINX REVERSE PROXY (HTTP/2 + GZIP + L7 DDOS SHIELD)
+# Auto-generated by update.sh (keeps tracked ovh/nginx.conf clean)
 # ============================================================================
 http2 on;
 
@@ -2713,12 +2732,12 @@ map \$http_upgrade \$connection_upgrade {
 
 map \$http_origin \$spx_cors_origin {
     default "";
-    ~^https://([a-z0-9-]+\.)*sparrowx\.net$ \$http_origin;
+    ~^https://(www\.|db\.|sec\.|file\.|password\.|api\.|infra\.|deploy\.|ai\.|dpdp\.|dpd\.|netsec\.|game\.|game\.dash\.|game\.panel\.|console\.|admin\.)?sparrowx\.net$ \$http_origin;
     ~^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ \$http_origin;
 }
 
-limit_req_zone \$binary_remote_addr zone=spx_edge_req:20m rate=250r/s;
-limit_req_zone \$binary_remote_addr zone=spx_api_req:10m rate=120r/s;
+limit_req_zone \$binary_remote_addr zone=spx_edge_req:20m rate=45r/s;
+limit_req_zone \$binary_remote_addr zone=spx_api_req:10m rate=25r/s;
 limit_conn_zone \$binary_remote_addr zone=spx_conn_limit:10m;
 
 log_format spx_app_json escape=json '{"ts":"\$time_iso8601","ip":"\$remote_addr","method":"\$request_method","uri":"\$uri","status":\$status,"bytes":\$body_bytes_sent,"rt":\$request_time,"ref":"\$http_referer","ua":"\$http_user_agent"}';
@@ -2742,19 +2761,78 @@ server {
     server_tokens off;
     resolver 127.0.0.11 valid=5s ipv6=off;
 
-    limit_conn spx_conn_limit 200;
-    limit_req zone=spx_edge_req burst=500 nodelay;
+    limit_conn spx_conn_limit 40;
+    limit_req zone=spx_edge_req burst=90 nodelay;
     limit_req_status 429;
 
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "0" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
     add_header X-SparrowX-WAF "ACTIVE" always;
     add_header X-SparrowX-Shield "PROTECTED" always;
 
+    # Block internal / diagnostic / schema-doc endpoints publicly
+    location ~* ^/(debug|test|metrics|swagger|openapi|internal)(/|\$) {
+        return 404;
+    }
+
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
+    }
+
+    # Immutable cache for content-hashed Vite build assets
+    location ^~ /assets/ {
+        set \$upstream_app http://sparrowx:3000;
+        proxy_pass \$upstream_app;
+        proxy_http_version 1.1;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 60s;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @sparrowx_host_fallback;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-SparrowX-WAF "ACTIVE" always;
+        add_header X-SparrowX-Shield "PROTECTED" always;
+    }
+
+    # Long-lived SWR cache for static brand media, icons, 3D assets, and web fonts
+    location ~* ^/(images|logos|mascot|3d|fonts)/.*\.(png|jpe?g|webp|avif|svg|ico|woff2?)\$ {
+        set \$upstream_app http://sparrowx:3000;
+        proxy_pass \$upstream_app;
+        proxy_http_version 1.1;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 60s;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @sparrowx_host_fallback;
+        add_header Cache-Control "public, max-age=604800, stale-while-revalidate=86400" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-SparrowX-WAF "ACTIVE" always;
+        add_header X-SparrowX-Shield "PROTECTED" always;
     }
 
     location /rest/v1/ {
@@ -2762,12 +2840,21 @@ server {
         set \$upstream_app http://sparrowx:3000;
         proxy_pass \$upstream_app;
         proxy_http_version 1.1;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 60s;
         proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_intercept_errors on;
         error_page 502 503 504 = @sparrowx_host_fallback;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Access-Control-Allow-Origin \$spx_cors_origin always;
         add_header Vary "Origin" always;
         add_header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS" always;
@@ -2779,6 +2866,9 @@ server {
         set \$upstream_app http://sparrowx:3000;
         proxy_pass \$upstream_app;
         proxy_http_version 1.1;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 60s;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
@@ -3226,7 +3316,7 @@ EOF
       _sub_cert="/etc/nginx/ssl/${_sub}-fullchain.pem"
       _sub_key="/etc/nginx/ssl/${_sub}-privkey.pem"
     fi
-    cat >> "${INSTALL_DIR}/ovh/nginx.conf" <<EOF
+    cat >> "${_ngx_out}" <<EOF
 
 # 11.${_sub}. Platform Subdomain (${_sub_dom})
 server {
@@ -3292,11 +3382,13 @@ ${_sub_extra_headers}
 EOF
   done
   mkdir -p "${INSTALL_DIR}/ovh/deploy-apps" "${INSTALL_DIR}/ovh/deploy-logs"
-  cat >> "${INSTALL_DIR}/ovh/nginx.conf" <<EOF
+  cat >> "${_ngx_out}" <<EOF
 
 # Dynamic SparrowX Deploy PaaS Project Routes (*.deploy.${SPARROWX_DOMAIN:-sparrowx.net})
 include /etc/nginx/conf.d/apps/*.conf;
 EOF
+  ensure_env_key "SPARROWX_NGINX_CONF" "./ovh/nginx.generated.conf"
+  export SPARROWX_NGINX_CONF="./ovh/nginx.generated.conf"
 }
 
 render_sparrowx_nginx_conf
@@ -3503,21 +3595,72 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   BUILD_ARGS=("build")
   [ "${FORCE_REBUILD}" = "true" ] && BUILD_ARGS+=("--no-cache")
   BUILD_ARGS+=("${APP_SERVICE}")
+  NEED_WORKER_BUILD="false"
   if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
-    BUILD_ARGS+=("deploy-worker")
+    if [ "${FORCE_REBUILD}" = "true" ] || ! docker image inspect "$(basename "${COMPOSE_FILE%.*}" | tr '[:upper:]' '[:lower:]')" >/dev/null 2>&1; then
+      if [ "${FAST_MODE}" != "true" ]; then
+        if [ -n "${BEFORE_HASH:-}" ] && [ -n "${AFTER_HASH:-}" ] && [ "${BEFORE_HASH}" != "${AFTER_HASH}" ] && [ -d "${INSTALL_DIR}/.git" ]; then
+          if git -C "${INSTALL_DIR}" diff --name-only "${BEFORE_HASH}" "${AFTER_HASH}" 2>/dev/null | grep -qE '^(worker/|Dockerfile|package\.json|package-lock\.json|src/lib/server/)'; then
+            NEED_WORKER_BUILD="true"
+          fi
+        elif [ "${FORCE_REBUILD}" = "true" ]; then
+          NEED_WORKER_BUILD="true"
+        fi
+      fi
+    fi
+    if [ "${NEED_WORKER_BUILD}" = "true" ] || ! docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-deploy-worker"; then
+      BUILD_ARGS+=("deploy-worker")
+      NEED_WORKER_BUILD="true"
+    else
+      log_info "Skipping deploy-worker rebuild (unchanged — use --rebuild to force)"
+    fi
   fi
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
-    log_info "PostgreSQL & PostgREST running cleanly — zero-downtime rolling update for ${APP_SERVICE} only (client servers & DB untouched)..."
+    log_info "PostgreSQL & PostgREST running cleanly — zero-downtime update for ${APP_SERVICE} (old container stays LIVE during build & canary check)..."
     APP_UPDATE_SERVICES=("${APP_SERVICE}")
-    if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
+    if [ "${NEED_WORKER_BUILD}" = "true" ]; then
       APP_UPDATE_SERVICES+=("deploy-worker")
     fi
     UP_FLAGS=("up" "-d" "--no-deps" "--no-build")
     [ "${SPARROWX_VAULT_UPDATED:-no}" = "yes" ] && UP_FLAGS+=("--force-recreate")
     UP_FLAGS+=("${APP_UPDATE_SERVICES[@]}")
-    if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Rolling update of ${APP_UPDATE_SERVICES[*]} (zero-downtime, DB & client nodes untouched)" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
+    if run_live_step "Building ${BUILD_ARGS[*]} image (BuildKit cache enabled)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
+      # Tag previous live image as :prev so we can auto-rollback if post-swap health fails
+      PREV_APP_IMAGE="$(docker inspect -f '{{.Image}}' sparrowx-app 2>/dev/null || true)"
+      if [ -n "${PREV_APP_IMAGE}" ]; then
+        docker tag "${PREV_APP_IMAGE}" "sparrowx-app:prev" >/dev/null 2>&1 || true
+      fi
+
+      # Canary boot check: verify the new image starts and passes /api/v1/health BEFORE replacing live sparrowx-app
+      NEW_APP_IMAGE="$(compose_cmd -f "${COMPOSE_FILE}" images -q "${APP_SERVICE}" 2>/dev/null | head -n1 || true)"
+      CANARY_OK="true"
+      if [ -n "${NEW_APP_IMAGE}" ] && docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app"; then
+        log_info "Running canary health check on new ${APP_SERVICE} image (live traffic stays on current container)..."
+        docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+        if docker run -d --name sparrowx-app-canary --network sparrowx_net \
+          --env-file "${INSTALL_DIR}/.env" \
+          -e NODE_ENV=production -e PORT=3000 -e HOST=0.0.0.0 \
+          -e POSTGREST_INTERNAL_URL=http://postgrest:3001 \
+          -e SPARROWX_DB_REST_URL=http://postgrest:3001 \
+          -e SPARROWX_NETWORK_PULSE_ENABLED=false \
+          "${NEW_APP_IMAGE}" >/dev/null 2>&1; then
+          CANARY_OK="false"
+          for _cw in $(seq 1 15); do
+            if docker exec sparrowx-app-canary wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1; then
+              CANARY_OK="true"
+              break
+            fi
+            sleep 1
+          done
+          docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+        fi
+      fi
+
+      if [ "${CANARY_OK}" != "true" ]; then
+        log_err "Canary health check FAILED — keeping OLD live sparrowx-app running (zero downtime rollback)!"
+        BUILD_FAILED="true"
+      elif ! run_live_step "Swapping ${APP_UPDATE_SERVICES[*]} (zero-downtime for DB, nginx & client nodes)" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
         log_warn "Scoped recreate of ${APP_UPDATE_SERVICES[*]} hit a conflict — clearing only orphaned temp containers and retrying (preserving postgres, postgrest, nginx & all client servers)"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-(app|deploy-worker)$' | xargs -r docker rm -f >/dev/null 2>&1 || true
         if ! run_live_step "Retrying scoped startup of ${APP_UPDATE_SERVICES[*]}" compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build "${APP_UPDATE_SERVICES[@]}"; then
@@ -3526,13 +3669,32 @@ if [ "${HAS_DOCKER}" = "true" ]; then
         fi
       fi
       if [ "${BUILD_FAILED}" != "true" ]; then
-        render_sparrowx_nginx_conf
-        if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
-          docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+        # Post-swap health verification with automatic rollback to sparrowx-app:prev
+        POST_SWAP_OK="false"
+        for _psw in $(seq 1 15); do
+          if docker exec sparrowx-app wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1; then
+            POST_SWAP_OK="true"
+            break
+          fi
+          sleep 1
+        done
+        if [ "${POST_SWAP_OK}" != "true" ] && docker image inspect sparrowx-app:prev >/dev/null 2>&1; then
+          log_err "Post-swap health check FAILED — rolling back ${APP_SERVICE} to sparrowx-app:prev!"
+          if [ -n "${NEW_APP_IMAGE}" ]; then
+            _PREV_REPO_TAG="$(docker inspect -f '{{index .RepoTags 0}}' "${NEW_APP_IMAGE}" 2>/dev/null || true)"
+            [ -n "${_PREV_REPO_TAG}" ] && docker tag sparrowx-app:prev "${_PREV_REPO_TAG}" >/dev/null 2>&1 || true
+          fi
+          compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build --force-recreate "${APP_SERVICE}" >/dev/null 2>&1 || true
+          BUILD_FAILED="true"
         else
-          compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build nginx >/dev/null 2>&1 || docker start sparrowx-nginx >/dev/null 2>&1 || true
+          render_sparrowx_nginx_conf
+          if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
+            docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+          else
+            compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build nginx >/dev/null 2>&1 || docker start sparrowx-nginx >/dev/null 2>&1 || true
+          fi
+          log_ok "Updated ${APP_UPDATE_SERVICES[*]} and gracefully reloaded sparrowx-nginx (zero downtime for DB, nginx & client servers)"
         fi
-        log_ok "Updated ${APP_UPDATE_SERVICES[*]} and gracefully reloaded sparrowx-nginx (zero downtime for DB & client servers)"
       fi
     else
       BUILD_FAILED="true"
@@ -3586,8 +3748,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   ensure_core_letsencrypt_ssl
   render_sparrowx_nginx_conf
   docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
-  if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
     run_live_step "Refreshing Let's Encrypt SSL certificates" bash "${INSTALL_DIR}/deploy/ssl-renew.sh" || true
+  elif [ "${FAST_MODE}" = "true" ]; then
+    log_info "Fast mode: skipped ssl-renew.sh"
   fi
 
   if [ "${BUILD_FAILED}" = "true" ]; then
@@ -3654,7 +3818,8 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
     if [ -f "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" ]; then
       docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" < "${INSTALL_DIR}/database/migrations/2026-12-05-harden-postgrest-roles.sql" >/dev/null 2>&1 || true
     fi
-    docker restart sparrowx-postgrest >/dev/null 2>&1 || docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
+    # Zero-downtime PostgREST schema cache reload (SIGUSR1) instead of container restart
+    docker kill -s SIGUSR1 sparrowx-postgrest >/dev/null 2>&1 || true
     if docker exec -e PGPASSWORD="${POSTGRES_PASSWORD}" sparrowx-postgres psql -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc "SELECT 1 FROM public.clients LIMIT 0;" >/dev/null 2>&1; then
       log_ok "Synchronized sovereign PostgreSQL 16 password, schema, roles & Game Portal tables"
     else
@@ -3666,8 +3831,8 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
   else
     compose_cmd -f "${COMPOSE_FILE}" up -d redis >/dev/null 2>&1 && log_ok "Started sparrowx-redis" || log_warn "Could not start sparrowx-redis"
   fi
-  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-build deploy-worker >/dev/null 2>&1; then
-    log_ok "BullMQ deploy-worker recreated/active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
+  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build deploy-worker >/dev/null 2>&1; then
+    log_ok "BullMQ deploy-worker active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
   else
     log_warn "deploy-worker not started (check compose profile/logs)"
   fi
@@ -3733,11 +3898,13 @@ fi
 
 PGRST_STATUS="$(curl -fsS "http://127.0.0.1:${PGRST_HOST_PORT}/" >/dev/null 2>&1 && echo "ONLINE" || echo "STARTING")"
 EDGE_STATUS="$(curl -fsS -o /dev/null -w "%{http_code}" "http://127.0.0.1:${HTTP_PORT}/api/v1/health" 2>/dev/null | grep -qE "^(200|301|302)$" && echo "ONLINE" || echo "CHECK")"
-if [ -f "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" ]; then
+if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" ]; then
   run_live_step "Applying SparrowX performance tuning (BBR, PHP-FPM, OPcache, MariaDB)" \
     bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --optimize || log_warn "Optimizer completed with non-fatal warnings."
   run_live_step "Installing 2-minute autonomous maintainer daemon" \
     bash "${INSTALL_DIR}/ovh/optimize-and-maintain.sh" --install-daemon || log_warn "Maintainer timer install had warnings."
+elif [ "${FAST_MODE}" = "true" ]; then
+  log_info "Fast mode: skipped host optimizer & maintainer daemon reinstall"
 fi
 
 PTERO_STATUS="NOT INSTALLED"
@@ -3749,11 +3916,11 @@ if is_pterodactyl_installed; then
     id -u www-data >/dev/null 2>&1 && chown www-data:www-data /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
     log_ok "Synced Pterodactyl SSO bridge (/var/www/pterodactyl/public/sparrowx-sso.php)"
   fi
-  if [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" ]; then
     log_info "Syncing Lightweight Stellar Midnight Black & Red Palette + Curated Game/Bot Eggs into Pterodactyl..."
     bash "${INSTALL_DIR}/ovh/ptero-eggs-sync.sh" || log_warn "Pterodactyl eggs/theme sync had non-fatal warnings."
   fi
-  if [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
+  if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
     log_info "Checking & syncing ALL official Pterodactyl eggs, first-boot default gamemodes & server repairs..."
     bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
   fi
@@ -3801,16 +3968,13 @@ probe_platform_domain() {
   echo "${code}"
 }
 
+# Active production hosts only. Retired hosts (ai, dpdp, dpd, sec, password)
+# intentionally return HTTP 410 Gone per src/lib/seo-profiles.ts (RETIRED_SEO_HOSTS).
 PLATFORM_DOMAINS_ALL=(
   "${DOMAIN_INFRA}"
-  "${DOMAIN_AI}"
   "${DOMAIN_DEPLOY}"
-  "${DOMAIN_DPDP}"
-  "dpd.${SPARROWX_DOMAIN}"
   "db.${SPARROWX_DOMAIN}"
-  "sec.${SPARROWX_DOMAIN}"
   "file.${SPARROWX_DOMAIN}"
-  "password.${SPARROWX_DOMAIN}"
   "api.${SPARROWX_DOMAIN}"
   "${DOMAIN_GAME_WEB}"
   "${DOMAIN_GAME_DASH}"
@@ -3856,7 +4020,7 @@ if [ "${#FAILED_PLAT_DOMAINS[@]}" -gt 0 ]; then
     log_err "Subdomain(s) still returning errors after heal: ${STILL_FAILED_PLAT[*]}"
   fi
 else
-  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} platform subdomains verified ONLINE over HTTPS (infra, ai, deploy, dpdp, db, sec, file, password, api, game)"
+  log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} active platform subdomains verified ONLINE over HTTPS (infra, deploy, db, file, api, game)"
 fi
 
 INFRA_EDGE_CODE="$(probe_platform_domain "${DOMAIN_INFRA}")"
@@ -4087,7 +4251,7 @@ PY_INSPECTOR_REDACT
   fi
   if [ -n "${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}" ] && command -v python3 >/dev/null 2>&1; then
     if SPARROWX_INSPECTOR_WEBHOOK="${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-}}" python3 - "${_INSPECTOR_REPORT}" <<'PY_INSPECTOR_DISCORD'
-import json, os, re, sys, urllib.parse, urllib.request
+import datetime, json, os, re, sys, urllib.parse, urllib.request
 path = sys.argv[1]
 url = os.environ.get("SPARROWX_INSPECTOR_WEBHOOK", "")
 parsed = urllib.parse.urlparse(url)
@@ -4097,18 +4261,103 @@ with open(path, encoding="utf-8") as report_file:
     report = report_file.read()
 report = re.sub(r"(?im)(authorization|(?:api[_ -]?)?token(?:[_ -]?secret)?|password|secret|webhook)\s*[:=]\s*\S+", r"\1=[REDACTED]", report)
 report = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", report)
-chunks = [report[i:i+1700] for i in range(0, len(report), 1700)] or ["No inspector details."]
-for index, chunk in enumerate(chunks, 1):
-    payload = json.dumps({"content": f"SparrowX update inspector ({index}/{len(chunks)})\n```\n{chunk}\n```", "allowed_mentions": {"parse": []}}).encode()
-    request = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", "User-Agent": "SparrowX-Update-Inspector"}, method="POST")
-    try:
-        response_context = urllib.request.urlopen(request, timeout=12)
-    except Exception as error:
-        # Do not print urllib's exception: it may contain the secret webhook URL.
-        raise SystemExit(f"Discord delivery failed ({type(error).__name__})")
-    with response_context as response:
-        if response.status not in (200, 204):
-            raise SystemExit(f"Discord returned HTTP {response.status}")
+report = re.sub(r"@(everyone|here)", "@\u200b\\1", report, flags=re.IGNORECASE)
+report = re.sub(r"<@!?\d+>|<@&\d+>", "[mention]", report)
+
+meta = {}
+sections = {"checks": [], "findings": [], "repairs": []}
+cur_section = None
+for raw_line in report.splitlines():
+    line = raw_line.strip()
+    if not line:
+        continue
+    if line.startswith("Checks and results:"):
+        cur_section = "checks"; continue
+    if line.startswith("Findings requiring attention:"):
+        cur_section = "findings"; continue
+    if line.startswith("Repair events recorded by update.sh"):
+        cur_section = "repairs"; continue
+    if line.startswith("Why/how/where:") or line.startswith("Report contains no credential"):
+        cur_section = None; continue
+    if cur_section is None and ":" in line:
+        k, v = line.split(":", 1)
+        meta[k.strip().lower()] = v.strip()
+    elif cur_section and line.startswith("- "):
+        sections[cur_section].append(line[2:].strip())
+
+def _pack_bullets(items, max_chars=960):
+    if not items:
+        return "• None."
+    lines = []
+    used = 0
+    for idx, item in enumerate(items):
+        row = f"• {item[:280]}"
+        need = len(row) + (1 if lines else 0)
+        if used + need > max_chars:
+            left = len(items) - idx
+            lines.append(f"• _…and {left} more item(s)._")
+            break
+        lines.append(row)
+        used += need
+    return "\n".join(lines) or "• None."
+
+result_label = meta.get("result", "UNKNOWN").upper()
+has_blocker = any("BLOCKER" in x.upper() for x in sections["findings"])
+if result_label == "PASS":
+    title = "✅ Update Inspector — PASS"
+    color = 0x10B981
+elif has_blocker:
+    title = "🚨 Update Inspector — ATTENTION REQUIRED"
+    color = 0xEF4444
+else:
+    title = "⚠️ Update Inspector — ATTENTION REQUIRED"
+    color = 0xF59E0B
+
+host_val = meta.get("host", "unknown")[:48]
+rev_val = meta.get("revision", "unknown")[:12]
+path_val = meta.get("install path", "/opt/sparrowxdbs")[:80]
+logo_url = "https://sparrowx.net/sparrowx-logo.png"
+now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+now_unix = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
+
+desc = f"Host: `{host_val}` · Rev: `{rev_val}` · Path: `{path_val}` · <t:{now_unix}:R>\n\n**Result:** `{result_label}` · Checks: **{len(sections['checks'])}** · Findings: **{len(sections['findings'])}** · Repairs: **{len(sections['repairs'])}**"
+fields = [
+    {"name": "Checks", "value": _pack_bullets(sections["checks"], 960), "inline": False},
+    {"name": "Findings Requiring Attention", "value": _pack_bullets(sections["findings"], 960), "inline": False},
+    {"name": "Recorded Repair Events", "value": _pack_bullets(sections["repairs"], 960), "inline": False},
+]
+
+embed = {
+    "author": {"name": "SparrowX · Update Inspector", "icon_url": logo_url},
+    "title": title,
+    "description": desc[:1900],
+    "color": color,
+    "fields": fields,
+    "footer": {"text": "Secret-free report · Saved locally to /var/log/sparrowx/update-inspector-latest.md"},
+    "timestamp": now_iso,
+}
+
+# Strict Discord total embed budget guard (<= 5400 chars)
+def _total(e):
+    return len(e.get("title", "")) + len(e.get("description", "")) + len(e.get("author", {}).get("name", "")) + len(e.get("footer", {}).get("text", "")) + sum(len(f["name"]) + len(f["value"]) for f in e.get("fields", []))
+
+while _total(embed) > 5400 and embed["fields"]:
+    longest = max(embed["fields"], key=lambda f: len(f["value"]))
+    if len(longest["value"]) <= 120:
+        break
+    longest["value"] = longest["value"][:max(120, len(longest["value"]) - (_total(embed) - 5400) - 2)].rstrip() + "…"
+
+body_obj = {"username": "SparrowX Update Inspector", "avatar_url": logo_url, "embeds": [embed], "allowed_mentions": {"parse": []}}
+payload = json.dumps(body_obj).encode()
+request = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", "User-Agent": "SparrowX-Update-Inspector"}, method="POST")
+try:
+    response_context = urllib.request.urlopen(request, timeout=12)
+except Exception as error:
+    # Do not print urllib's exception: it may contain the secret webhook URL.
+    raise SystemExit(f"Discord delivery failed ({type(error).__name__})")
+with response_context as response:
+    if response.status not in (200, 204):
+        raise SystemExit(f"Discord returned HTTP {response.status}")
 PY_INSPECTOR_DISCORD
     then
       log_ok "Detailed inspector report sent to the configured Discord security/business webhook."

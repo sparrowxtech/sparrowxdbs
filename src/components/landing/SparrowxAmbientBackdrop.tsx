@@ -44,6 +44,8 @@ interface DataPacket {
 }
 
 const GRID_STEP = 44;
+const TARGET_FRAME_MS = 1000 / 28;
+const IDLE_PAUSE_MS = 1500;
 
 export function SparrowxAmbientBackdrop({
   activeChapter = "hero",
@@ -67,9 +69,32 @@ export function SparrowxAmbientBackdrop({
     let contentSkipped = false;
     let rafId = 0;
     let lastTs = 0;
+    let lastDrawTs = 0;
+    let lastActivityTs = performance.now();
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const computeDpr = (w: number) =>
+      w < 768 ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    let dpr = computeDpr(width);
+
+    // Offscreen canvas caching the static dot-matrix lattice (regenerated only on resize)
+    const latticeCanvas = document.createElement("canvas");
+    const latticeCtx = latticeCanvas.getContext("2d", { alpha: true });
+
+    const rebuildLattice = () => {
+      const tileH = height + GRID_STEP;
+      latticeCanvas.width = Math.max(1, Math.floor(width * dpr));
+      latticeCanvas.height = Math.max(1, Math.floor(tileH * dpr));
+      if (!latticeCtx) return;
+      latticeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      latticeCtx.clearRect(0, 0, width, tileH);
+      latticeCtx.fillStyle = "rgba(147, 180, 255, 0.12)";
+      for (let x = GRID_STEP * 0.5; x < width; x += GRID_STEP) {
+        for (let y = GRID_STEP * 0.5; y < tileH; y += GRID_STEP) {
+          latticeCtx.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
+        }
+      }
+    };
 
     // Smoothly interpolated scroll & pointer state
     let targetScrollY = window.scrollY;
@@ -109,13 +134,15 @@ export function SparrowxAmbientBackdrop({
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = computeDpr(width);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rebuildLattice();
       buildPackets();
+      lastActivityTs = performance.now();
     };
 
     const drawFrame = (dt: number, nowSec: number) => {
@@ -156,24 +183,39 @@ export function SparrowxAmbientBackdrop({
       ctx.fillStyle = gradTop;
       ctx.fillRect(0, 0, width, height);
 
-      // 2. Parallax Architectural Dot-Matrix Lattice
+      // 2. Parallax Architectural Dot-Matrix Lattice (blitted from offscreen cache)
       const gridOffsetY = -((smoothScrollY * 0.16) % GRID_STEP);
+      ctx.drawImage(
+        latticeCanvas,
+        0,
+        0,
+        latticeCanvas.width,
+        latticeCanvas.height,
+        0,
+        gridOffsetY,
+        width,
+        height + GRID_STEP,
+      );
+
+      // Subtle diagonal radar accent highlight band (sparse dots only)
       const sweepPhase = (nowSec * 0.18) % 1;
       const sweepCenter = sweepPhase * (width + height);
-
-      ctx.fillStyle = `rgba(147, 180, 255, 0.12)`;
       for (let x = GRID_STEP * 0.5; x < width; x += GRID_STEP) {
-        for (let y = gridOffsetY; y < height + GRID_STEP; y += GRID_STEP) {
+        const yMin = sweepCenter - 130 - x;
+        const yMax = sweepCenter + 130 - x;
+        const startRow = Math.max(0, Math.floor((yMin - gridOffsetY) / GRID_STEP));
+        const endRow = Math.min(
+          Math.ceil((height + GRID_STEP) / GRID_STEP),
+          Math.ceil((yMax - gridOffsetY) / GRID_STEP),
+        );
+        for (let row = startRow; row <= endRow; row++) {
+          const y = gridOffsetY + row * GRID_STEP;
           if (y < -4 || y > height + 4) continue;
-          // Diagonal subtle radar luminance band (slow, gentle, zero flashing)
-          const distDiag = Math.abs((x + y) - sweepCenter);
+          const distDiag = Math.abs(x + y - sweepCenter);
           if (distDiag < 130) {
             const boost = (1 - distDiag / 130) * 0.34;
             ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(0.12 + boost).toFixed(3)})`;
             ctx.fillRect(x - 1, y - 1, 2.2, 2.2);
-            ctx.fillStyle = `rgba(147, 180, 255, 0.12)`;
-          } else {
-            ctx.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
           }
         }
       }
@@ -269,34 +311,45 @@ export function SparrowxAmbientBackdrop({
         rafId = 0;
         return;
       }
+      // Pause automatically after idle period to keep CPU/GPU usage at 0%
+      if (ts - lastActivityTs > IDLE_PAUSE_MS && Math.abs(targetScrollY - smoothScrollY) < 0.5) {
+        rafId = 0;
+        return;
+      }
+      if (lastDrawTs && ts - lastDrawTs < TARGET_FRAME_MS) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
       if (!lastTs) lastTs = ts;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
+      lastDrawTs = ts;
       drawFrame(dt, ts / 1000);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const startLoop = () => {
+      lastActivityTs = performance.now();
       if (!canAnimate()) {
-        drawFrame(0.016, performance.now() / 1000);
+        drawFrame(0.016, lastActivityTs / 1000);
         return;
       }
       if (!rafId) {
         lastTs = 0;
+        lastDrawTs = 0;
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
     const onScroll = () => {
       targetScrollY = window.scrollY;
-      if (!canAnimate()) {
-        drawFrame(0.016, performance.now() / 1000);
-      }
+      startLoop();
     };
 
     const onPointerMove = (e: PointerEvent) => {
       pointerX = e.clientX;
       pointerY = e.clientY;
+      startLoop();
     };
 
     const onVisibility = () => {

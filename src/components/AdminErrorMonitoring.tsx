@@ -28,6 +28,7 @@ import {
   type ErrorMetricSummary,
 } from "@/lib/diagnostics";
 import { docsUrlFor } from "@/lib/error-registry";
+import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 
 interface AdminErrorMonitoringProps {
   onNavigateToDoc?: (code: string, refId?: string) => void;
@@ -54,9 +55,9 @@ export function AdminErrorMonitoring({ onNavigateToDoc, showToast }: AdminErrorM
 
   useEffect(() => {
     refreshMetrics();
-    const interval = setInterval(refreshMetrics, 8000);
-    return () => clearInterval(interval);
   }, []);
+
+  useVisibilityAwareInterval(refreshMetrics, 8000);
 
   const filteredEvents = useMemo(() => {
     const query = search.trim().toLowerCase();

@@ -6,65 +6,35 @@ function sanitizeServerId(raw: string | null | undefined): string {
 }
 
 async function resolveBackupServerForRequest(request: Request, rawServerId: string | null | undefined) {
-  const serverId = sanitizeServerId(rawServerId);
+  const cleanRawId = String(rawServerId || "").trim();
+  const serverId = sanitizeServerId(cleanRawId);
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
     "@/lib/server/master-sso.server"
   );
   const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
   const isAdminKey = hasValidAdminKey(request);
   const claims = isAdminKey ? null : await readMasterSsoFromRequest(request);
+  if (!isAdminKey && !claims) {
+    return { ok: false as const, status: 401, error: "Authentication required." };
+  }
+
   const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
   const callerEmail = claims?.email?.trim().toLowerCase() || "";
 
-  if (isAdmin || callerEmail) {
-    const { listManagedInfraServers } = await import("@/lib/server/proxmox.server");
-    const list = await listManagedInfraServers();
-    const scoped = isAdmin
-      ? list.servers
-      : list.servers.filter((s) => (s.ownerEmail || "").toLowerCase() === callerEmail);
-    const matched = scoped.find((s) => s.id === serverId) || scoped[0];
-    if (matched) return matched;
+  if (!cleanRawId || serverId === "default") {
+    return { ok: false as const, status: 400, error: "Valid serverId parameter is required." };
   }
 
-  // Unauthenticated callers only receive a sanitized template (never live fleet inventory)
-  const safeHostLabel =
-    serverId !== "default" && serverId !== "YOUR_SERVER_ID" ? serverId.toLowerCase() : "node-01";
-  return {
-    id: serverId,
-    vmid: 401,
-    node: "pve-in-mum",
-    name: "SparrowX Managed VPS",
-    hostname: `${safeHostLabel}.sparrowx.net`,
-    category: "vps" as const,
-    planId: "vps-ryzen-9950x-16gb",
-    planName: "Ryzen 9 9950X — 16GB",
-    region: "Tier IV Mumbai Node",
-    os: "Ubuntu 24.04 LTS (Hardened)",
-    status: "running" as const,
-    ipv4: "103.189.45.142",
-    extraIpv4s: [],
-    ipv6: "2401:4900:8a12:401::/64",
-    rdns: `${safeHostLabel}.sparrowx.net`,
-    sshUser: "root",
-    sshPort: 22,
-    sshKeys: [],
-    wireguardEnabled: true,
-    wireguardIp: "10.66.1.142/24",
-    ddosMode: "XDP/eBPF Always-On" as const,
-    cpuCores: 8,
-    cpuUsagePct: 18,
-    ramTotalGb: 16,
-    ramUsedGb: 4.2,
-    diskTotalGb: 250,
-    diskUsedGb: 34,
-    bandwidthUsedTb: 1.2,
-    bandwidthQuotaTb: 100,
-    uptimeSeconds: 123456,
-    monthlyPriceInr: 2599,
-    nextDueDate: "2026-12-22",
-    proxmoxBacked: true,
-    snapshots: [],
-  };
+  const { listManagedInfraServers } = await import("@/lib/server/proxmox.server");
+  const list = await listManagedInfraServers();
+  const scoped = isAdmin
+    ? list.servers
+    : list.servers.filter((s) => Boolean(callerEmail) && (s.ownerEmail || "").toLowerCase() === callerEmail);
+  const matched = scoped.find((s) => s.id === serverId);
+  if (!matched) {
+    return { ok: false as const, status: 404, error: "Server instance not found." };
+  }
+  return { ok: true as const, server: matched };
 }
 
 export const Route = createFileRoute("/api/infra/servers/backup")({
@@ -86,7 +56,14 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
           }
           const url = new URL(request.url);
           const download = url.searchParams.get("download") || "script";
-          const server = await resolveBackupServerForRequest(request, url.searchParams.get("serverId"));
+          const resolved = await resolveBackupServerForRequest(request, url.searchParams.get("serverId"));
+          if (!resolved.ok) {
+            return Response.json(
+              { ok: false, error: resolved.error },
+              { status: resolved.status, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const { server } = resolved;
           const { generateSparrowxBackupBundle, generateSparrowxBackupScript } = await import(
             "@/lib/server/sparrowx-backup.server"
           );
@@ -134,10 +111,17 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
           } catch {
             // allow empty body
           }
-          const server = await resolveBackupServerForRequest(
+          const resolved = await resolveBackupServerForRequest(
             request,
             body.serverId || url.searchParams.get("serverId"),
           );
+          if (!resolved.ok) {
+            return Response.json(
+              { ok: false, error: resolved.error },
+              { status: resolved.status, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const { server } = resolved;
           const { generateSparrowxBackupBundle } = await import(
             "@/lib/server/sparrowx-backup.server"
           );

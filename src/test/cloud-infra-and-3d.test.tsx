@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { matchProductSubdomain, resolveRootRedirectTarget } from "@/lib/routing";
@@ -16,6 +18,7 @@ import {
   findInfraPublicIpConflicts,
   listManagedInfraServers,
   provisionServerFromPaidOrder,
+  resolveRealProxmoxNode,
   verifyProxmoxCredentials,
 } from "@/lib/server/proxmox.server";
 import {
@@ -212,8 +215,10 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     expect(screen.getByRole("heading", { name: "Core VDS-1" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Perf VDS-4" })).toBeTruthy();
 
-    // Switch to Compare All 16 Plans table view
-    fireEvent.click(screen.getByRole("tab", { name: /Compare All 16 Plans/i }));
+    // Switch to Compare All Plans table view
+    fireEvent.click(
+      screen.getByRole("tab", { name: new RegExp(`Compare All ${INFRA_PLANS.length} Plans`, "i") }),
+    );
     expect(screen.getByText("Core VPS-4")).toBeTruthy();
     expect(screen.getByText("Perf VDS-2")).toBeTruthy();
 
@@ -383,6 +388,192 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       expect(ryzenVds.proxmoxBacked).toBe(false);
       expect(ryzenVds.provisioningState).toBe("pending_ryzen_delivery");
     } finally {
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("resolves UI region labels (sg-sin, in-mum, au-syd) to real Proxmox node 'spa' and rejects region labels in verifyProxmoxCredentials", async () => {
+    expect(resolveRealProxmoxNode("sg-sin", "spa")).toBe("spa");
+    expect(resolveRealProxmoxNode("in-mum", "spa")).toBe("spa");
+    expect(resolveRealProxmoxNode("au-syd", "spa")).toBe("spa");
+    expect(resolveRealProxmoxNode("spa", "spa")).toBe("spa");
+
+    await expect(
+      verifyProxmoxCredentials({
+        apiUrl: "https://pve.example:8006",
+        node: "sg-sin",
+        tokenId: "dashboard@pve!webapp",
+        tokenSecret: "secret-value",
+      }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining("real Proxmox host node name"),
+    });
+  });
+
+  it("resets VM password via real Proxmox node 'spa' (Guest Agent + Cloud-Init live apply and Cloud-Init fallback) and returns full credentials", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    const calls: Array<{ method: string; url: string; body: Record<string, string> }> = [];
+    let guestAgentAvailable = true;
+
+    const mockProxmox = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        const parsedBody = Object.fromEntries(new URLSearchParams(raw).entries());
+        const url = req.url || "";
+        const method = req.method || "GET";
+        calls.push({ method, url, body: parsedBody });
+
+        res.setHeader("Content-Type", "application/json");
+        if (method === "POST" && /\/qemu\/\d+\/config$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (method === "PUT" && /\/qemu\/\d+\/cloudinit$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (method === "GET" && /\/qemu\/\d+\/status\/current$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { status: "running" } }));
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/set-user-password$/.test(url)) {
+          if (guestAgentAvailable) {
+            res.statusCode = 200;
+            res.end(JSON.stringify({ data: { result: {} } }));
+          } else {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ message: "QEMU guest agent is not running" }));
+          }
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/exec$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { pid: 42 } }));
+          return;
+        }
+        if (method === "GET" && /\/qemu\/\d+\/agent\/exec-status\?pid=42$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { exited: 1, exitcode: 0, "out-data": "", "err-data": "" } }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end(JSON.stringify({ message: `Unhandled mock route: ${method} ${url}` }));
+      });
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      clearInfraServerStoreForTests();
+      const srv = provisionServerFromPaidOrder({
+        orderId: "ORD-PW-101",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-2",
+        planName: "Core VPS-2",
+        category: "vps",
+        hostname: "prod-sg-01.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 839,
+      });
+      // Deliberately assign a UI region label on server.node to verify real node resolution ('spa')
+      srv.node = "sg-sin";
+      srv.ipv4 = "51.79.190.180";
+      srv.tunnelPrivateIp = "10.10.10.21";
+
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      // 1. Live apply via Guest Agent + Cloud-Init
+      guestAgentAvailable = true;
+      const liveRes = await executeServerAction(
+        { serverId: srv.id, action: "reset_password" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(liveRes.ok).toBe(true);
+      expect(liveRes.appliedVia).toBe("guest_agent_and_cloud_init");
+      expect(liveRes.requiresReboot).toBe(false);
+      expect(liveRes.appliedLive).toBe(true);
+      expect(liveRes.rebootRequired).toBe(false);
+      expect(liveRes.credentials).toBeDefined();
+      expect(liveRes.credentials!.username).toBe("root");
+      expect(liveRes.credentials!.password.length).toBeGreaterThanOrEqual(16);
+      expect(liveRes.credentials!.ipv4).toBe("51.79.190.180");
+      expect(liveRes.credentials!.hostname).toBe("prod-sg-01.sparrowx.net");
+      expect(liveRes.credentials!.sshPort).toBe(22);
+      expect(liveRes.credentials!.sshCommand).toBe("ssh root@51.79.190.180");
+      expect(liveRes.credentials!.appliedVia).toBe("guest_agent_and_cloud_init");
+      expect(liveRes.credentials!.requiresReboot).toBe(false);
+      expect(liveRes.generatedPassword).toBe(liveRes.credentials!.password);
+      expect(liveRes.server?.initialRootPassword).toBe(liveRes.credentials!.password);
+
+      // Verify EVERY Proxmox call used real node 'spa', NEVER 'sg-sin'
+      expect(calls.length).toBeGreaterThanOrEqual(4);
+      for (const c of calls) {
+        expect(c.url).toContain(`/api2/json/nodes/spa/qemu/${srv.vmid}/`);
+        expect(c.url).not.toContain("/nodes/sg-sin/");
+      }
+      const cfgCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
+      expect(cfgCall?.body.cipassword).toBe(liveRes.credentials!.password);
+      expect(cfgCall?.body.ciuser).toBe("root");
+      const agentCall = calls.find(
+        (c) => c.method === "POST" && c.url.endsWith("/agent/set-user-password"),
+      );
+      expect(agentCall?.body.username).toBe("root");
+      expect(agentCall?.body.password).toBe(liveRes.credentials!.password);
+
+      // 2. Fallback to Cloud-Init when Guest Agent is unavailable
+      calls.length = 0;
+      guestAgentAvailable = false;
+      const customPass = "SpxCustomPass#2026!";
+      const fallbackRes = await executeServerAction(
+        { serverId: srv.id, action: "reset_password", customPassword: customPass },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(fallbackRes.ok).toBe(true);
+      expect(fallbackRes.appliedVia).toBe("cloud_init");
+      expect(fallbackRes.requiresReboot).toBe(true);
+      expect(fallbackRes.appliedLive).toBe(false);
+      expect(fallbackRes.rebootRequired).toBe(true);
+      expect(fallbackRes.credentials).toMatchObject({
+        username: "root",
+        password: customPass,
+        ipv4: "51.79.190.180",
+        hostname: "prod-sg-01.sparrowx.net",
+        sshPort: 22,
+        sshCommand: "ssh root@51.79.190.180",
+        appliedVia: "cloud_init",
+        requiresReboot: true,
+      });
+      expect(fallbackRes.server?.initialRootPassword).toBe(customPass);
+      const fallbackCfgCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
+      expect(fallbackCfgCall?.url).toBe(`/api2/json/nodes/spa/qemu/${srv.vmid}/config`);
+      expect(fallbackCfgCall?.body.cipassword).toBe(customPass);
+    } finally {
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
       for (const [k, v] of Object.entries(savedProxmoxEnv)) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;

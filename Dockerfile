@@ -81,4 +81,7 @@ COPY --from=builder /app/src/lib/migrated-seed.json ./src/lib/migrated-seed.json
 
 EXPOSE 3000
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1 || exit 1
+
 CMD ["node", "ovh/node-server.mjs"]

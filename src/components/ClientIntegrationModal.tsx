@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   Copy,
@@ -24,7 +24,6 @@ import {
   KeyRound,
   Code2,
   RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -427,11 +426,20 @@ export function ClientIntegrationModal({
     },
   ];
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div
       aria-label="Guided Product Integration Studio"
       className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4 sm:p-6 lg:p-8 backdrop-blur-md overflow-y-auto"
       role="dialog"
+      aria-modal="true"
     >
       <div className="relative w-full max-w-5xl rounded-3xl border border-white/15 bg-gradient-to-b from-[#121318] via-[#0c0d11] to-[#08080a] p-6 sm:p-8 lg:p-10 shadow-2xl space-y-8 my-6 max-h-[92vh] overflow-y-auto">
         {/* Top Header */}
@@ -769,7 +777,7 @@ export function ClientIntegrationModal({
             <div className="rounded-2xl border border-violet-500/30 bg-violet-500/5 p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-violet-400" />
+                  <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
                   <span className="text-xs font-mono font-bold text-violet-300 uppercase tracking-wider">
                     Live AI Prompt Guardrail Test Sandbox
                   </span>

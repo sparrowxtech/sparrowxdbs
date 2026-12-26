@@ -10,7 +10,14 @@ import { integrations, panelUrl } from "./config.server";
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import type { MasterSsoClaims } from "./master-sso.server";
 
-export type UnifiedServiceKind = "game" | "db" | "deploy" | "infra" | "shield";
+export type UnifiedServiceKind =
+  | "game"
+  | "db"
+  | "deploy"
+  | "infra"
+  | "shield"
+  | "gateway"
+  | "drop";
 
 export interface UnifiedServiceItem {
   id: string;
@@ -27,6 +34,18 @@ export interface UnifiedServiceItem {
   dashboardUrl: string;
   secondaryActionLabel?: string;
   secondaryActionUrl?: string;
+  // Paymenter subscription, invoice & health linkage (optional for backwards compatibility)
+  paymenterServiceId?: string | null;
+  subscriptionStatus?: string | null;
+  billingCycle?: string | null;
+  autoRenew?: boolean | null;
+  invoiceId?: string | null;
+  invoiceNumber?: string | null;
+  invoiceStatus?: "paid" | "unpaid" | "overdue" | "cancelled" | "refunded" | null;
+  invoiceAmountInr?: number | null;
+  daysUntilRenewal?: number | null;
+  dueSoon?: boolean;
+  healthState?: "healthy" | "warning" | "degraded" | "offline" | "suspended";
 }
 
 export interface UnifiedSubscriptionItem {
@@ -64,6 +83,68 @@ export interface UnifiedClientOverview {
   services: UnifiedServiceItem[];
   subscriptions: UnifiedSubscriptionItem[];
   connectors: Record<"game" | "db" | "deploy" | "infra", "connected" | "unavailable">;
+  billing?: {
+    connected: boolean;
+    degraded: boolean;
+    degradedReason?: string | undefined;
+    unpaidInvoicesCount: number;
+    unpaidInvoicesTotalInr: number;
+    openTicketsCount: number;
+    nextRenewalAt: string | null;
+    dueSoonCount: number;
+  };
+}
+
+function computeDaysUntilRenewal(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return Math.ceil((ms - Date.now()) / 86_400_000);
+}
+
+function deriveHealthState(
+  status: string,
+  invoiceStatus?: string | null,
+  dueSoon?: boolean,
+): NonNullable<UnifiedServiceItem["healthState"]> {
+  const s = status.trim().toLowerCase();
+  if (s === "suspended" || s === "banned" || s === "terminated") return "suspended";
+  if (s === "offline" || s === "error" || s === "failed" || s === "expired") return "offline";
+  if (invoiceStatus === "overdue") return "degraded";
+  if (invoiceStatus === "unpaid" || dueSoon || s === "installing" || s === "pending") {
+    return "warning";
+  }
+  return "healthy";
+}
+
+function mapPaymenterServiceKeyToKind(serviceKey: string): UnifiedServiceKind {
+  const k = serviceKey.trim().toLowerCase();
+  if (k === "game") return "game";
+  if (k === "db" || k === "postgres" || k === "database") return "db";
+  if (k === "deploy" || k === "paas") return "deploy";
+  if (k === "gateway" || k === "api") return "gateway";
+  if (k === "drop" || k === "file" || k === "vault") return "drop";
+  if (k === "shield" || k === "netsec" || k === "waf") return "shield";
+  return "infra";
+}
+
+function platformMetaForKind(kind: UnifiedServiceKind): { label: string; url: string } {
+  switch (kind) {
+    case "game":
+      return { label: "SparrowX Game Hosting", url: "/game/dashboard" };
+    case "db":
+      return { label: "SparrowX Cloud DB", url: "/db" };
+    case "deploy":
+      return { label: "SparrowX Deploy", url: "/deploy" };
+    case "gateway":
+      return { label: "SparrowX API Gateway", url: "/gateway" };
+    case "drop":
+      return { label: "SparrowX Drop", url: "/drop" };
+    case "shield":
+      return { label: "SparrowX NetSec Guard", url: "https://netsec.sparrowx.net/login?sso=master" };
+    default:
+      return { label: "SparrowX Cloud Infra", url: "/infra/dashboard" };
+  }
 }
 
 function formatBytes(bytes: number): string {
@@ -115,7 +196,7 @@ export async function getUnifiedClientOverview(
     panelUrl: panelUrl(),
   };
 
-  const [gameRes, dbRes, deployRes, infraRes] = await Promise.allSettled([
+  const [gameRes, dbRes, deployRes, infraRes, billingRes] = await Promise.allSettled([
     // 1. SparrowX Game Hosting (PostgreSQL clients + subscriptions + live Pterodactyl servers)
     (async () => {
       const client = ints.database ? await db.findClientByEmail(email) : null;
@@ -164,6 +245,12 @@ export async function getUnifiedClientOverview(
       return data.servers.filter(
         (s) => Boolean(s.ownerEmail) && s.ownerEmail!.trim().toLowerCase() === email,
       );
+    })(),
+
+    // 5. SparrowX Paymenter Billing Engine (subscriptions, invoices, tickets)
+    (async () => {
+      const { getClientBillingDashboard } = await import("./paymenter-engine.server");
+      return getClientBillingDashboard(email);
     })(),
   ]);
 
@@ -347,6 +434,175 @@ export async function getUnifiedClientOverview(
     }
   }
 
+  // 5. Link every service cleanly to Paymenter subscriptions, renewal countdowns, invoice status, and health
+  let billingSummary: UnifiedClientOverview["billing"] = {
+    connected: false,
+    degraded: true,
+    degradedReason:
+      "Billing status is temporarily unavailable. Your services remain accessible.",
+    unpaidInvoicesCount: 0,
+    unpaidInvoicesTotalInr: 0,
+    openTicketsCount: 0,
+    nextRenewalAt: null,
+    dueSoonCount: 0,
+  };
+
+  if (billingRes.status === "fulfilled") {
+    const payDash = billingRes.value;
+    const payServices = payDash.services ?? [];
+    const payInvoices = payDash.invoices ?? [];
+    const matchedPayIds = new Set<string>();
+
+    const pickInvoiceForService = (paySvcId: string) => {
+      const linked = payInvoices.filter((inv) => inv.serviceId === paySvcId);
+      if (linked.length === 0) return null;
+      return (
+        linked.find((inv) => inv.status === "overdue") ??
+        linked.find((inv) => inv.status === "unpaid") ??
+        linked[0] ??
+        null
+      );
+    };
+
+    for (const item of services) {
+      const matchedPay =
+        payServices.find((ps) => {
+          if (matchedPayIds.has(ps.id)) return false;
+          const pKind = mapPaymenterServiceKeyToKind(ps.serviceKey);
+          if (pKind !== item.kind) return false;
+          const ref = String(ps.provisionRef || "").toLowerCase();
+          const itemIdLower = item.id.toLowerCase();
+          if (ref && (itemIdLower.includes(ref) || item.endpoint.toLowerCase().includes(ref))) {
+            return true;
+          }
+          const psName = ps.productName.toLowerCase();
+          const itName = item.name.toLowerCase();
+          if (psName && itName && (psName.includes(itName) || itName.includes(psName))) {
+            return true;
+          }
+          return false;
+        }) ??
+        payServices.find(
+          (ps) =>
+            !matchedPayIds.has(ps.id) &&
+            mapPaymenterServiceKeyToKind(ps.serviceKey) === item.kind,
+        ) ??
+        null;
+
+      if (matchedPay) {
+        matchedPayIds.add(matchedPay.id);
+        const linkedInv = pickInvoiceForService(matchedPay.id);
+        const expiresAt = item.expiresAt || matchedPay.nextDueDate || matchedPay.expiresAt || null;
+        const days = computeDaysUntilRenewal(expiresAt);
+        const dueSoon =
+          matchedPay.status === "active" && days !== null && days >= -3 && days <= 7;
+        item.expiresAt = expiresAt;
+        item.priceCoins = item.priceCoins ?? matchedPay.priceInr;
+        item.paymenterServiceId = matchedPay.id;
+        item.subscriptionStatus = matchedPay.status;
+        item.billingCycle = matchedPay.billingCycle;
+        item.autoRenew = matchedPay.autoRenew;
+        item.invoiceId = linkedInv?.id ?? null;
+        item.invoiceNumber = linkedInv?.invoiceNumber ?? null;
+        item.invoiceStatus = linkedInv?.status ?? null;
+        item.invoiceAmountInr = linkedInv?.totalInr ?? null;
+        item.daysUntilRenewal = days;
+        item.dueSoon = dueSoon;
+        item.healthState = deriveHealthState(
+          matchedPay.status === "suspended" ? "suspended" : item.status,
+          linkedInv?.status ?? null,
+          dueSoon,
+        );
+      } else {
+        const days = computeDaysUntilRenewal(item.expiresAt);
+        const dueSoon = days !== null && days >= -3 && days <= 7;
+        item.daysUntilRenewal = days;
+        item.dueSoon = dueSoon;
+        item.healthState = deriveHealthState(item.status, null, dueSoon);
+      }
+    }
+
+    // Surface Paymenter-managed subscriptions (NetSec Guard, API Gateway, Drop Vault, etc.)
+    // that aren't already represented by a live backend connector record
+    for (const ps of payServices) {
+      if (matchedPayIds.has(ps.id)) continue;
+      if (ps.status === "terminated") continue;
+      const kind = mapPaymenterServiceKeyToKind(ps.serviceKey);
+      const meta = platformMetaForKind(kind);
+      const linkedInv = pickInvoiceForService(ps.id);
+      const expiresAt = ps.nextDueDate || ps.expiresAt || null;
+      const days = computeDaysUntilRenewal(expiresAt);
+      const dueSoon = ps.status === "active" && days !== null && days >= -3 && days <= 7;
+      const statusLabel =
+        ps.status === "active"
+          ? "Active"
+          : ps.status === "suspended"
+            ? "Suspended"
+            : ps.status === "pending"
+              ? "Pending"
+              : ps.status === "cancelled"
+                ? "Cancelled"
+                : ps.status;
+
+      services.push({
+        id: `pay-${ps.id}`,
+        kind,
+        platformLabel: meta.label,
+        name: ps.productName,
+        planName: ps.planId || ps.billingCycle,
+        status: statusLabel,
+        endpoint: ps.provisionRef || ps.id,
+        specs: [`₹${ps.priceInr.toLocaleString("en-IN")} / ${ps.billingCycle}`],
+        priceCoins: ps.priceInr,
+        expiresAt,
+        createdAt: ps.createdAt ?? null,
+        dashboardUrl: meta.url,
+        paymenterServiceId: ps.id,
+        subscriptionStatus: ps.status,
+        billingCycle: ps.billingCycle,
+        autoRenew: ps.autoRenew,
+        invoiceId: linkedInv?.id ?? null,
+        invoiceNumber: linkedInv?.invoiceNumber ?? null,
+        invoiceStatus: linkedInv?.status ?? null,
+        invoiceAmountInr: linkedInv?.totalInr ?? null,
+        daysUntilRenewal: days,
+        dueSoon,
+        healthState: deriveHealthState(statusLabel, linkedInv?.status ?? null, dueSoon),
+      });
+    }
+
+    if (!wallet.connected && payDash.kpis.coinsBalance > 0) {
+      wallet = { ...wallet, connected: true, coins: payDash.kpis.coinsBalance };
+    }
+
+    const activeRenewals = services
+      .map((s) => ({ iso: s.expiresAt, days: s.daysUntilRenewal }))
+      .filter((r): r is { iso: string; days: number } => Boolean(r.iso) && r.days !== null)
+      .sort((a, b) => a.days - b.days);
+
+    billingSummary = {
+      connected: true,
+      degraded: Boolean(payDash.degraded),
+      ...(payDash.degradedReason ? { degradedReason: payDash.degradedReason } : {}),
+      unpaidInvoicesCount: payDash.kpis.unpaidInvoicesCount,
+      unpaidInvoicesTotalInr: payDash.kpis.unpaidInvoicesTotalInr,
+      openTicketsCount: payDash.kpis.openTicketsCount,
+      nextRenewalAt: payDash.kpis.nextRenewalAt ?? activeRenewals[0]?.iso ?? null,
+      dueSoonCount:
+        typeof payDash.kpis.dueSoonCount === "number"
+          ? payDash.kpis.dueSoonCount
+          : services.filter((s) => s.dueSoon).length,
+    };
+  } else {
+    for (const item of services) {
+      const days = computeDaysUntilRenewal(item.expiresAt);
+      const dueSoon = days !== null && days >= -3 && days <= 7;
+      item.daysUntilRenewal = days;
+      item.dueSoon = dueSoon;
+      item.healthState = deriveHealthState(item.status, null, dueSoon);
+    }
+  }
+
   return {
     ok: true,
     fetchedAt: new Date().toISOString(),
@@ -362,5 +618,6 @@ export async function getUnifiedClientOverview(
     services,
     subscriptions,
     connectors,
+    billing: billingSummary,
   };
 }

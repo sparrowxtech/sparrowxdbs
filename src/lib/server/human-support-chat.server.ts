@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import { env } from "./config.server";
 import {
+  enforceDiscordEmbedBudget,
   isValidDiscordWebhookUrl,
   resolveDiscordWebhookUrl,
+  resolveSparrowxLogoUrl,
 } from "./discord-webhook.server";
 import { sendSmtpEmail } from "./email.server";
-import { resolveSparrowxLogoUrl } from "./network-telemetry-reporter.server";
 import { HUMAN_SUPPORT_COMMON_ISSUES } from "../human-support-issues";
 
 export { HUMAN_SUPPORT_COMMON_ISSUES };
@@ -408,73 +409,73 @@ export function formatHumanSupportDiscordPayload(
 ) {
   const logoUrl = resolveSparrowxLogoUrl();
   const isFollowup = meta.type === "followup";
+  const parsedMs = Date.parse(meta.createdAt);
+  const unixSec = Math.floor((Number.isFinite(parsedMs) ? parsedMs : Date.now()) / 1000);
+
+  const ribbonParts = [`Session: \`${meta.sessionId}\``];
+  if (meta.verified) {
+    ribbonParts.push("✅ **Email OTP Verified**");
+  }
+  ribbonParts.push(`<t:${unixSec}:R>`);
+
+  const safeMessageLines = neutralizeDiscordText(data.message)
+    .slice(0, 960)
+    .split(/\r?\n/)
+    .map((line) => `> ${line}`)
+    .join("\n");
+
+  const customerBlock = [
+    `• **Name:** ${neutralizeDiscordText(data.name).slice(0, 120)}`,
+    `• **Mobile:** \`${neutralizeDiscordText(data.mobile).slice(0, 64)}\``,
+    `• **Email:** \`${neutralizeDiscordText(data.contact).slice(0, 160)}\``,
+  ].join("\n");
+
+  const contextLines = [
+    `• **Issue:** ${neutralizeDiscordText(data.issue).slice(0, 200)}`,
+    `• **Service:** \`${neutralizeDiscordText(data.service).slice(0, 60)}\` (\`${neutralizeDiscordText(data.pagePath).slice(0, 120)}\`)`,
+  ];
+  if (meta.verified) {
+    contextLines.push("• **Verification:** ✅ Email OTP Verified · Anti-Fake Phone Check Passed");
+  }
+
+  const embed = enforceDiscordEmbedBudget({
+    author: {
+      name: "SparrowX Web Live Support",
+      icon_url: logoUrl,
+    },
+    title: isFollowup
+      ? "Live Chat Follow-up Message"
+      : "Live Human Support Request",
+    description: ribbonParts.join(" · "),
+    color: isFollowup ? 0x818cf8 : 0x38bdf8,
+    fields: [
+      {
+        name: "Customer",
+        value: customerBlock,
+        inline: false,
+      },
+      {
+        name: "Ticket Context",
+        value: contextLines.join("\n"),
+        inline: false,
+      },
+      {
+        name: "Message",
+        value: safeMessageLines || "> —",
+        inline: false,
+      },
+    ],
+    footer: {
+      text: `SparrowX Web Live Support · IP: ${meta.clientIp || "unknown"}`,
+    },
+    timestamp: meta.createdAt,
+  });
 
   return {
     username: "SparrowX Human Support Desk",
     avatar_url: logoUrl,
     allowed_mentions: { parse: [] as string[] },
-    embeds: [
-      {
-        author: {
-          name: "SparrowX Web Live Support",
-          icon_url: logoUrl,
-        },
-        title: isFollowup
-          ? "Live Chat Follow-up Message"
-          : "Live Human Support Request",
-        color: isFollowup ? 0x818cf8 : 0x38bdf8,
-        fields: [
-          {
-            name: "Session ID",
-            value: `\`${meta.sessionId}\``,
-            inline: true,
-          },
-          {
-            name: "Common Issue",
-            value: neutralizeDiscordText(data.issue).slice(0, 200),
-            inline: true,
-          },
-          {
-            name: "Customer Name",
-            value: neutralizeDiscordText(data.name).slice(0, 120),
-            inline: true,
-          },
-          {
-            name: "Mobile Number",
-            value: neutralizeDiscordText(data.mobile).slice(0, 64),
-            inline: true,
-          },
-          {
-            name: "Contact",
-            value: neutralizeDiscordText(data.contact).slice(0, 160),
-            inline: true,
-          },
-          {
-            name: "Service / Page",
-            value: neutralizeDiscordText(`${data.service} (${data.pagePath})`).slice(0, 220),
-            inline: true,
-          },
-          ...(meta.verified
-            ? [
-                {
-                  name: "Verification",
-                  value: "✅ Email OTP Verified · Anti-Fake Phone Check Passed",
-                  inline: false,
-                },
-              ]
-            : []),
-          {
-            name: "Message",
-            value: neutralizeDiscordText(data.message).slice(0, 1020),
-            inline: false,
-          },
-        ],
-        footer: {
-          text: `SparrowX Web Live Support · IP: ${meta.clientIp || "unknown"}`,
-        },
-        timestamp: meta.createdAt,
-      },
-    ],
+    embeds: [embed],
   };
 }
 

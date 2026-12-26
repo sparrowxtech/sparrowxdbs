@@ -39,6 +39,26 @@ export const Route = createFileRoute("/api/infra/servers/action")({
             isAdmin,
           });
           // Security (H-5): Strip internal hypervisor & tunnel fields from non-admin server payloads
+          const rawTunnelPrivateIp = result.server?.tunnelPrivateIp?.trim();
+          const sanitizedCredentials =
+            !isAdmin && result.credentials
+              ? {
+                  ...result.credentials,
+                  privateIp:
+                    result.credentials.privateIp &&
+                    rawTunnelPrivateIp &&
+                    result.credentials.privateIp === rawTunnelPrivateIp
+                      ? result.server?.wireguardEnabled
+                        ? "Private VLAN"
+                        : null
+                      : result.credentials.privateIp,
+                }
+              : result.credentials;
+          const baseResult = {
+            ...result,
+            ...(!result.ok && !result.error ? { error: result.message } : {}),
+            ...(sanitizedCredentials ? { credentials: sanitizedCredentials } : {}),
+          };
           const sanitizedResult =
             !isAdmin && result.server
               ? (() => {
@@ -52,7 +72,7 @@ export const Route = createFileRoute("/api/infra/servers/action")({
                     ...rest
                   } = result.server;
                   return {
-                    ...result,
+                    ...baseResult,
                     server: {
                       ...rest,
                       node: result.server.region || "cloud",
@@ -60,7 +80,7 @@ export const Route = createFileRoute("/api/infra/servers/action")({
                     },
                   };
                 })()
-              : result;
+              : baseResult;
           return Response.json(sanitizedResult, {
             status: result.ok ? 200 : result.statusCode || 400,
             headers: { "Cache-Control": "no-store" },

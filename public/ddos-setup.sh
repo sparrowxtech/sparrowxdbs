@@ -114,7 +114,18 @@ else
   INSTALL_DIR="/opt/sparrowx"
 fi
 
-[ -f "${INSTALL_DIR}/.env" ] && source "${INSTALL_DIR}/.env" 2>/dev/null || true
+if [ -f "${INSTALL_DIR}/.env" ]; then
+  while IFS='=' read -r _env_key _env_val; do
+    _env_key="$(printf '%s' "${_env_key}" | tr -d ' \t\r')"
+    case "${_env_key}" in
+      HTTP_PORT|HTTPS_PORT|SPARROWX_XDP_IFACE)
+        _env_val="$(printf '%s' "${_env_val}" | tr -d '\r' | sed -E "s/^[\"']|[\"']$//g")"
+        printf -v "${_env_key}" '%s' "${_env_val}"
+        ;;
+    esac
+  done < "${INSTALL_DIR}/.env"
+  [ -z "${IFACE}" ] && IFACE="${SPARROWX_XDP_IFACE:-}"
+fi
 
 if [ -z "${IFACE}" ] && command -v ip >/dev/null 2>&1; then
   IFACE="$(ip route show default 2>/dev/null | awk '/default/ {print $5; exit}' || true)"

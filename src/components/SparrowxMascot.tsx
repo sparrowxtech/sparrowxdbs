@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 export { RowieEmoji, RowieSticker } from "@/components/mascot/RowieMascot3D";
 
-export const SPARROWX_MASCOT_SRC = "/images/sparrowx-mascot.png";
+export const SPARROWX_MASCOT_SRC = "/mascot/rowie-hero.webp";
 
 export interface SparrowxMascotAvatarProps {
   size?: "sm" | "md" | "lg" | "xl";

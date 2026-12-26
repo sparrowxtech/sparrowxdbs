@@ -132,6 +132,10 @@ const redeemedOrderIds = new Set<string>();
 const provisioningInFlight = new Set<string>();
 const drainPendingIds = new Set<string>();
 let serverStoreLoadedFromDisk = false;
+let proxmoxInsecureTlsWarned = false;
+const INFRA_LIST_CACHE_TTL_MS = 10_000;
+let infraListCache: { expiresAt: number; value: { proxmox: ProxmoxConfigStatus; servers: ManagedInfraServer[] } } | null = null;
+let infraListInFlight: Promise<{ proxmox: ProxmoxConfigStatus; servers: ManagedInfraServer[] }> | null = null;
 
 function getServerRegistryPath(): string {
   const dir = process.env.SPARROWX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
@@ -316,6 +320,8 @@ export function saveVerifiedProxmoxCredentials(input: {
   fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmpPath, credsPath);
   savedProxmoxCredsCache = { apiUrl, node, tokenId, tokenSecret, tlsFingerprint, updatedAt };
+  infraListCache = null;
+  infraListInFlight = null;
   return {
     apiUrl,
     node,
@@ -373,6 +379,8 @@ export function clearInfraServerStoreForTests(): void {
   provisioningInFlight.clear();
   serverStoreLoadedFromDisk = true;
   savedProxmoxCredsCache = undefined;
+  infraListCache = null;
+  infraListInFlight = null;
 }
 
 function normalizeFingerprint(fp: string): string {
@@ -401,28 +409,38 @@ const DISPLAY_REGION_LABELS = new Set([
   "in-mum",
   "in-mum1",
   "in-maa",
+  "au-syd",
+  "au-syd1",
   "de-fra",
   "eu-fra",
   "us-east",
   "us-west",
   "ap-south",
+  "ap-south-1",
   "ap-southeast",
+  "ap-southeast-1",
+  "ap-sydney",
   "singapore",
   "singapore apac",
   "mumbai",
+  "mumbai apac",
+  "sydney",
+  "sydney apac",
   "chennai",
   "cloud",
   "ryzen-manual-queue",
 ]);
 
 /**
- * Separates UI display region labels (e.g. "sg-sin") from real Proxmox node hostnames (e.g. "spa")
- * so `/api2/json/nodes/{node}/qemu/{vmid}/...` always targets the actual hypervisor node.
+ * Separates UI display region labels (e.g. "sg-sin", "in-mum", "au-syd") from real Proxmox node
+ * hostnames (e.g. "spa") so `/api2/json/nodes/{node}/qemu/{vmid}/...` always targets the actual
+ * hypervisor node.
  */
 export function resolveRealProxmoxNode(candidateNode?: string, fallbackNode?: string): string {
   const cleanCandidate = (candidateNode || "").trim();
   const cleanFallback = (
     fallbackNode ||
+    savedProxmoxCredsCache?.node ||
     process.env.PROXMOX_NODE ||
     process.env.PVE_NODE ||
     "spa"
@@ -495,6 +513,12 @@ export async function verifyProxmoxCredentials(input: {
   }
   if (!/^[a-zA-Z0-9._-]{1,64}$/.test(node)) {
     return { ok: false, error: "Enter a valid Proxmox node name." };
+  }
+  if (DISPLAY_REGION_LABELS.has(node.toLowerCase())) {
+    return {
+      ok: false,
+      error: `Enter the real Proxmox host node name (for example 'spa'), not a UI region label like '${node}'.`,
+    };
   }
 
   const headers = {
@@ -676,6 +700,12 @@ async function callProxmoxApi(
     process.env.PROXMOX_TLS_INSECURE === "true" ||
     process.env.PVE_TLS_INSECURE === "true" ||
     process.env.PROXMOX_VERIFY_TLS === "false";
+  if (allowInsecureTls && !pinnedFingerprint && !proxmoxInsecureTlsWarned) {
+    proxmoxInsecureTlsWarned = true;
+    console.warn(
+      "[SparrowX Proxmox][SECURITY WARNING] PROXMOX_TLS_INSECURE=true is active without PROXMOX_TLS_FINGERPRINT pinning — TLS certificate verification is DISABLED for hypervisor API calls. Pin PROXMOX_TLS_FINGERPRINT immediately.",
+    );
+  }
   const target = `${active.url}/api2/json${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
   const headers: Record<string, string> = {
     Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`,
@@ -1070,13 +1100,14 @@ async function waitForProxmoxTask(
   onLogLines?: (lines: string[]) => void,
 ): Promise<{ ok: boolean; exitstatus?: string; error?: string }> {
   const started = Date.now();
-  const encNode = encodeURIComponent(node);
+  const realNode = resolveRealProxmoxNode(node);
+  const encNode = encodeURIComponent(realNode);
   const encUpid = encodeURIComponent(upid);
 
   while (Date.now() - started < timeoutMs) {
     const res = await callProxmoxApi("GET", `/nodes/${encNode}/tasks/${encUpid}/status`);
     if (onLogLines) {
-      const lines = await fetchProxmoxTaskLogLines(node, upid);
+      const lines = await fetchProxmoxTaskLogLines(realNode, upid);
       if (lines.length > 0) onLogLines(lines);
     }
     if (res.ok && res.data && typeof res.data === "object") {
@@ -1117,7 +1148,19 @@ export async function listManagedInfraServers(options?: {
   proxmox: ProxmoxConfigStatus;
   servers: ManagedInfraServer[];
 }> {
-  hydrateServerStoreFromDisk();
+  const bypassCache = Boolean(options?.reconcileIpAssignments) || Boolean(process.env.VITEST);
+  if (!bypassCache && infraListCache && Date.now() < infraListCache.expiresAt) {
+    return infraListCache.value;
+  }
+  if (!bypassCache && infraListInFlight) {
+    return infraListInFlight;
+  }
+
+  const runFetch = async (): Promise<{
+    proxmox: ProxmoxConfigStatus;
+    servers: ManagedInfraServer[];
+  }> => {
+    hydrateServerStoreFromDisk();
   const proxmox = getProxmoxConfigStatus();
   const configuredTemplateVmid = Number(
     (process.env.PROXMOX_TEMPLATE_VMID || process.env.PVE_TEMPLATE_VMID || "").trim() || 0,
@@ -1338,7 +1381,7 @@ export async function listManagedInfraServers(options?: {
           const stage: ProvisioningLogEntry["stage"] =
             updatedServer.provisioningState === "configuring" ? "configure" : "clone";
           taskLogRefreshJobs.push(
-            fetchProxmoxTaskLogLines(proxmox.node, activeUpid)
+            fetchProxmoxTaskLogLines(activeNode, activeUpid)
               .then((lines) => {
                 if (lines.length === 0) return;
                 const pct = extractPercentFromLogLines(lines);
@@ -1453,10 +1496,29 @@ export async function listManagedInfraServers(options?: {
     return { ...visibleServer, ipConflict };
   });
 
-  return {
-    proxmox: enrichedProxmox,
-    servers,
+    return {
+      proxmox: enrichedProxmox,
+      servers,
+    };
   };
+
+  if (bypassCache) {
+    return runFetch();
+  }
+
+  infraListInFlight = runFetch()
+    .then((result) => {
+      infraListCache = {
+        value: result,
+        expiresAt: Date.now() + INFRA_LIST_CACHE_TTL_MS,
+      };
+      return result;
+    })
+    .finally(() => {
+      infraListInFlight = null;
+    });
+
+  return infraListInFlight;
 }
 
 function detectPrimaryDiskFromConfig(vmCfg?: Record<string, unknown> | null): {
@@ -2434,6 +2496,19 @@ export async function provisionServerFromPaidOrderAsync(
   return serverStore.get(created.id) ?? created;
 }
 
+export interface ServerPasswordResetCredentials {
+  username: string;
+  password: string;
+  ipv4: string;
+  privateIp: string | null;
+  hostname: string;
+  sshPort: number;
+  sshCommand: string;
+  appliedVia: "guest_agent_and_cloud_init" | "cloud_init";
+  requiresReboot: boolean;
+  resetAt: string;
+}
+
 export async function executeServerAction(
   input: {
     serverId: string;
@@ -2443,12 +2518,14 @@ export async function executeServerAction(
       | "shutdown"
       | "reboot"
       | "rebuild"
+      | "reinstall"
       | "snapshot"
       | "delete-snapshot"
       | "add-ssh-key"
       | "set-rdns"
       | "toggle-wireguard"
       | "reset-password"
+      | "reset_password"
       | "dismiss-initial-password"
       | "terminate";
     os?: string;
@@ -2458,16 +2535,21 @@ export async function executeServerAction(
     sshPublicKey?: string;
     rdns?: string;
     customPassword?: string;
+    username?: string;
   },
   actor?: { email?: string | undefined; isAdmin?: boolean },
 ): Promise<{
   ok: boolean;
   message: string;
+  error?: string;
   statusCode?: number;
   server?: ManagedInfraServer;
+  credentials?: ServerPasswordResetCredentials;
   generatedPassword?: string;
   appliedLive?: boolean;
   rebootRequired?: boolean;
+  appliedVia?: "guest_agent_and_cloud_init" | "cloud_init";
+  requiresReboot?: boolean;
   proxmoxTask?: string;
 }> {
   hydrateServerStoreFromDisk();
@@ -2523,7 +2605,7 @@ export async function executeServerAction(
         };
       }
       if (typeof stopRes.data === "string" && stopRes.data.startsWith("UPID:")) {
-        const stopped = await waitForProxmoxTask(server.node, stopRes.data, 90_000);
+        const stopped = await waitForProxmoxTask(realNode, stopRes.data, 90_000);
         if (!stopped.ok) {
           return {
             ok: false,
@@ -2552,7 +2634,7 @@ export async function executeServerAction(
       };
     }
     if (typeof deleteRes.data === "string" && deleteRes.data.startsWith("UPID:")) {
-      const deleted = await waitForProxmoxTask(server.node, deleteRes.data, 90_000);
+      const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 90_000);
       if (!deleted.ok) {
         return {
           ok: false,
@@ -2650,16 +2732,23 @@ export async function executeServerAction(
     }
 
     if (!getProxmoxConfigStatus().configured) {
+      const msg =
+        "No live Proxmox VE hypervisor is connected. Configure PVE_URL and PVE_TOKEN_ID in server environment to execute physical power states.";
       return {
         ok: false,
-        message: "No live Proxmox VE hypervisor is connected. Configure PVE_URL and PVE_TOKEN_ID in server environment to execute physical power states.",
+        statusCode: 503,
+        message: msg,
+        error: msg,
       };
     }
     const pveRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/${input.action}`);
     if (!pveRes.ok) {
+      const msg = pveRes.error || `Failed to execute ${input.action} on Proxmox VE node.`;
       return {
         ok: false,
-        message: pveRes.error || `Failed to execute ${input.action} on Proxmox VE node.`,
+        statusCode: 502,
+        message: msg,
+        error: msg,
       };
     }
     if (typeof pveRes.data === "string") {
@@ -2687,16 +2776,42 @@ export async function executeServerAction(
     };
   }
 
-  if (input.action === "rebuild") {
+  if (input.action === "rebuild" || input.action === "reinstall") {
+    if (!getProxmoxConfigStatus().configured) {
+      const msg =
+        "No live Proxmox VE hypervisor is connected. Configure Proxmox credentials to reinstall this server.";
+      return {
+        ok: false,
+        statusCode: 503,
+        message: msg,
+        error: msg,
+      };
+    }
     const nextOs = (input.os || "Ubuntu 24.04 LTS (Hardened)").trim();
+    const regenRes = await regenerateProxmoxCloudInit(realNode, server.vmid);
+    if (!regenRes.ok) {
+      const msg = regenRes.error || "Failed to regenerate Cloud-Init configuration on Proxmox.";
+      return {
+        ok: false,
+        statusCode: 502,
+        message: msg,
+        error: msg,
+      };
+    }
+    const rebootRes = await rebootProxmoxVm(realNode, server.vmid);
+    if (!rebootRes.ok) {
+      const msg = rebootRes.error || "Failed to reboot VM for OS reinstall on Proxmox.";
+      return {
+        ok: false,
+        statusCode: 502,
+        message: msg,
+        error: msg,
+      };
+    }
     server.os = nextOs;
     server.status = "running";
     server.uptimeSeconds = 1;
     server.diskUsedGb = 6.8;
-    if (getProxmoxConfigStatus().configured) {
-      await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
-      await rebootProxmoxVm(realNode, server.vmid).catch(() => {});
-    }
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
     return {
@@ -2712,10 +2827,14 @@ export async function executeServerAction(
         .replace(/[^a-zA-Z0-9_-]/g, "-")
         .slice(0, 32);
     if (getProxmoxConfigStatus().configured) {
-      await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/snapshot`, {
+      const snapRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/snapshot`, {
         snapname: snapName,
         description: "Created via SparrowX Cloud Panel",
       });
+      if (!snapRes.ok) {
+        const msg = snapRes.error || `Failed to create snapshot '${snapName}' on Proxmox.`;
+        return { ok: false, statusCode: 502, message: msg, error: msg };
+      }
     }
     server.snapshots.unshift({
       id: `snap-${crypto.randomBytes(4).toString("hex")}`,
@@ -2731,10 +2850,14 @@ export async function executeServerAction(
   if (input.action === "delete-snapshot" && input.snapshotId) {
     const targetSnap = server.snapshots.find((s) => s.id === input.snapshotId);
     if (targetSnap && getProxmoxConfigStatus().configured) {
-      await callProxmoxApi(
+      const delRes = await callProxmoxApi(
         "DELETE",
         `/nodes/${node}/qemu/${vmid}/snapshot/${encodeURIComponent(targetSnap.name)}`,
-      ).catch(() => {});
+      );
+      if (!delRes.ok) {
+        const msg = delRes.error || `Failed to delete snapshot '${targetSnap.name}' on Proxmox.`;
+        return { ok: false, statusCode: 502, message: msg, error: msg };
+      }
     }
     server.snapshots = server.snapshots.filter((s) => s.id !== input.snapshotId);
     serverStore.set(server.id, server);
@@ -2780,9 +2903,13 @@ export async function executeServerAction(
         if (!keyLines.includes(rawKey)) keyLines.push(rawKey);
         mergedKeys = keyLines.join("\n");
       }
-      await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
+      const sshCfgRes = await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
         sshkeys: encodeURIComponent(mergedKeys),
       });
+      if (!sshCfgRes.ok) {
+        const msg = sshCfgRes.error || "Proxmox rejected SSH key update.";
+        return { ok: false, statusCode: 502, message: msg, error: msg };
+      }
       await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
       // Also inject the SSH key live into authorized_keys when the guest agent is reachable
       const agentAlive = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
@@ -2828,7 +2955,18 @@ export async function executeServerAction(
     };
   }
 
-  if (input.action === "reset-password") {
+  if (input.action === "reset-password" || input.action === "reset_password") {
+    const isUnprovisioned =
+      server.provisioningState === "awaiting_ip" ||
+      server.provisioningState === "cloning" ||
+      server.provisioningState === "configuring" ||
+      server.provisioningState === "pending_ryzen_delivery" ||
+      (server.provisioningState === "failed" && !hasRealIpv4(server.ipv4));
+    if (isUnprovisioned) {
+      const msg = "Server has not finished provisioning on the compute node yet.";
+      return { ok: false, statusCode: 409, message: msg, error: msg };
+    }
+
     const requestedCustom = typeof input.customPassword === "string" ? input.customPassword : "";
     let newPassword: string;
     if (requestedCustom.length > 0) {
@@ -2837,116 +2975,158 @@ export async function executeServerAction(
         requestedCustom.length > 72 ||
         /[\r\n\0]/.test(requestedCustom)
       ) {
+        const msg = "Custom password must be 10–72 characters with no line breaks.";
         return {
           ok: false,
           statusCode: 400,
-          message: "Custom password must be 10–72 characters with no line breaks.",
+          message: msg,
+          error: msg,
         };
       }
       newPassword = requestedCustom;
     } else {
-      newPassword = `Spx_${crypto.randomBytes(9).toString("base64url")}9`;
+      newPassword = `Spx!${crypto.randomBytes(12).toString("base64url")}9`;
     }
 
-    const sshUser = (server.sshUser || "root").trim() || "root";
-    let appliedLive = false;
-    let rebootRequired = false;
+    const requestedUser =
+      typeof input.username === "string" && input.username.trim()
+        ? input.username.trim()
+        : (server.sshUser || "root").trim() || "root";
+    if (!/^[a-z_][a-z0-9._-]{0,31}$/i.test(requestedUser)) {
+      const msg = "Invalid username format for password reset.";
+      return { ok: false, statusCode: 400, message: msg, error: msg };
+    }
+    const sshUser = requestedUser;
 
-    if (getProxmoxConfigStatus().configured) {
-      // 1. Update Cloud-Init config (persists across reboots & rebuilds)
-      const configRes = await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
-        cipassword: newPassword,
-        ciuser: sshUser,
-      });
-      if (!configRes.ok) {
+    if (!getProxmoxConfigStatus().configured) {
+      const msg =
+        "No live Proxmox VE hypervisor is connected. Configure Proxmox credentials before resetting VM passwords.";
+      return {
+        ok: false,
+        statusCode: 503,
+        message: msg,
+        error: msg,
+      };
+    }
+
+    // 1. Update Cloud-Init config on the real Proxmox node (persists across reboots & rebuilds)
+    const configRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/config`, {
+      cipassword: newPassword,
+      ciuser: sshUser,
+    });
+    if (!configRes.ok) {
+      const msg =
+        configRes.error ||
+        "Compute node rejected the Cloud-Init password update. Please verify the VM state and try again.";
+      return {
+        ok: false,
+        statusCode: 502,
+        message: msg,
+        error: msg,
+      };
+    }
+    if (typeof configRes.data === "string" && configRes.data.startsWith("UPID:")) {
+      const waited = await waitForProxmoxTask(realNode, configRes.data, 20_000);
+      if (!waited.ok) {
+        const msg = waited.error || "Proxmox Cloud-Init password update task failed.";
         return {
           ok: false,
           statusCode: 502,
-          message:
-            configRes.error ||
-            "Compute node rejected the password update. Please verify the VPS state and try again.",
+          message: msg,
+          error: msg,
         };
       }
-      await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
+    }
+    await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
 
-      // 2. Check live VM status & Guest Agent so we apply the password IMMEDIATELY without reboot
-      const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`).catch(
-        () => ({ ok: false, data: undefined }),
-      );
-      const vmRunning =
-        statusRes.ok &&
-        statusRes.data &&
-        typeof statusRes.data === "object" &&
-        String((statusRes.data as { status?: unknown }).status || "").toLowerCase() === "running";
+    // 2. Check live VM status & attempt live in-guest password reset via QEMU Guest Agent
+    let appliedVia: "guest_agent_and_cloud_init" | "cloud_init" = "cloud_init";
+    let requiresReboot = true;
 
-      if (vmRunning) {
-        const agentAlive = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
-        if (agentAlive) {
-          const targetUsers = Array.from(new Set(["root", sshUser]));
-          let nativeOk = false;
-          for (const u of targetUsers) {
-            const setRes = await setProxmoxGuestUserPassword(realNode, server.vmid, u, newPassword);
-            if (setRes.ok) nativeOk = true;
-          }
+    const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`).catch(
+      () => ({ ok: false, data: undefined }),
+    );
+    const vmRunning =
+      statusRes.ok &&
+      statusRes.data &&
+      typeof statusRes.data === "object" &&
+      String((statusRes.data as { status?: unknown }).status || "").toLowerCase() === "running";
 
-          // Pass credentials strictly via stdin (input-data) — never interpolated into shell args
-          const chpasswdPayload = targetUsers.map((u) => `${u}:${newPassword}`).join("\n") + "\n";
-          const sshFixScript = nativeOk
-            ? [
-                "set -e",
-                "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
-                "mkdir -p /etc/ssh/sshd_config.d",
-                "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
-                "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
-                "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
-              ].join("; ")
-            : [
-                "set -e",
-                "chpasswd",
-                "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
-                "mkdir -p /etc/ssh/sshd_config.d",
-                "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
-                "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
-                "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
-              ].join("; ");
+    if (vmRunning) {
+      const primaryRes = await setProxmoxGuestUserPassword(realNode, server.vmid, sshUser, newPassword);
+      let guestAgentOk = primaryRes.ok;
+      if (sshUser !== "root") {
+        const rootRes = await setProxmoxGuestUserPassword(realNode, server.vmid, "root", newPassword);
+        guestAgentOk = guestAgentOk || rootRes.ok;
+      }
 
-          const execRes = await execProxmoxGuestAgent(
-            realNode,
-            server.vmid,
-            ["/bin/sh", "-c", sshFixScript],
-            nativeOk ? undefined : chpasswdPayload,
-          ).catch(() => ({ ok: false }));
-
-          appliedLive = nativeOk || execRes.ok;
-          rebootRequired = !appliedLive;
-        } else {
-          appliedLive = false;
-          rebootRequired = true;
-        }
-      } else {
-        appliedLive = false;
-        rebootRequired = true;
+      if (guestAgentOk) {
+        appliedVia = "guest_agent_and_cloud_init";
+        requiresReboot = false;
+        // Best-effort SSH password auth enablement & account unlock (never fails the reset if exec is disabled)
+        const targetUsers = Array.from(new Set(["root", sshUser]));
+        const sshFixScript = [
+          "set -e",
+          "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
+          "mkdir -p /etc/ssh/sshd_config.d",
+          "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
+          "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
+          "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
+        ].join("; ");
+        await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", sshFixScript]).catch(
+          () => {},
+        );
       }
     }
 
+    const resetAt = new Date().toISOString();
+    server.sshUser = sshUser;
+    server.node = realNode;
     server.initialRootPassword = newPassword;
-    server.initialPasswordGeneratedAt = new Date().toISOString();
+    server.initialPasswordGeneratedAt = resetAt;
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
+    const sshPort = Number(server.sshPort || 22);
+    const connectHost = hasRealIpv4(server.ipv4) ? server.ipv4.trim() : server.hostname;
+    const sshCommand =
+      sshPort !== 22
+        ? `ssh -p ${sshPort} ${sshUser}@${connectHost}`
+        : `ssh ${sshUser}@${connectHost}`;
+    const privateIp =
+      server.tunnelPrivateIp?.trim() ||
+      (server.wireguardEnabled && server.wireguardIp ? server.wireguardIp.trim() : null);
+
+    const credentials: ServerPasswordResetCredentials = {
+      username: sshUser,
+      password: newPassword,
+      ipv4: server.ipv4,
+      privateIp,
+      hostname: server.hostname,
+      sshPort,
+      sshCommand,
+      appliedVia,
+      requiresReboot,
+      resetAt,
+    };
+
+    const appliedLive = appliedVia === "guest_agent_and_cloud_init";
     const message = appliedLive
-      ? "Root password reset live on your VPS — ready for SSH immediately."
-      : server.status === "running"
-        ? "Password updated in Cloud-Init, but the VM guest agent did not respond. Reboot your VPS once to apply it."
-        : "Password updated in Cloud-Init while server is stopped. Start your VPS to apply it.";
+      ? `Password reset live for '${sshUser}' via Guest Agent and Cloud-Init — ready for SSH immediately.`
+      : vmRunning
+        ? `Password updated in Cloud-Init for '${sshUser}', but the QEMU Guest Agent was unavailable. Reboot your server to apply it.`
+        : `Password updated in Cloud-Init for '${sshUser}' while the server is stopped. Start or reboot your server to apply it.`;
 
     return {
       ok: true,
       message,
       server,
+      credentials,
       generatedPassword: newPassword,
       appliedLive,
-      rebootRequired,
+      rebootRequired: requiresReboot,
+      appliedVia,
+      requiresReboot,
     };
   }
 
@@ -3397,17 +3577,34 @@ export async function getProxmoxVmRrdMetrics(
   const encVmid = encodeURIComponent(String(server.vmid));
   const safeTf = timeframe === "day" || timeframe === "week" ? timeframe : "hour";
 
-  const [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
-    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/rrddata?timeframe=${safeTf}&cf=AVERAGE`).catch(
-      () => ({ ok: false, data: undefined }),
-    ),
-    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/status/current`).catch(() => ({
+  if (!getProxmoxConfigStatus().configured) {
+    return {
       ok: false,
-      data: undefined,
-    })),
+      statusCode: 503,
+      error: "Proxmox VE credentials not configured.",
+      timeframe: safeTf,
+      current: null,
+      points: [],
+    };
+  }
+
+  const [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
+    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/rrddata?timeframe=${safeTf}&cf=AVERAGE`),
+    callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/status/current`),
     pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false),
     fetchGuestAgentRootDiskUsedGb(realNode, server.vmid).catch(() => null),
   ]);
+
+  if (!statusRes.ok && !rrdRes.ok) {
+    return {
+      ok: false,
+      statusCode: 502,
+      error: statusRes.error || rrdRes.error || "Failed to fetch live Proxmox metrics.",
+      timeframe: safeTf,
+      current: null,
+      points: [],
+    };
+  }
 
   const points: InfraTelemetryPoint[] = [];
   if (rrdRes.ok && Array.isArray(rrdRes.data)) {

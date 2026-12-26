@@ -76,7 +76,11 @@ export async function getDeployQueue(): Promise<Queue<DeployJobPayload> | null> 
     cachedQueue = new BullQueue<DeployJobPayload>(DEPLOY_QUEUE_NAME, {
       connection,
       defaultJobOptions: {
-        attempts: 1,
+        attempts: 3,
+        backoff: {
+          type: "exponential",
+          delay: 5000,
+        },
         removeOnComplete: { count: 200 },
         removeOnFail: { count: 200 },
       },

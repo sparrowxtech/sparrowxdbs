@@ -261,7 +261,7 @@ export function SparrowxInfraConfigurator({
 
   const handleOpenCheckout = () => {
     if (osAvailability?.[selectedOs.id] !== true) {
-      setOrderError("This operating system has no matching Proxmox image available, so checkout is disabled.");
+      setOrderError("This operating system has no matching Cloud Platform image available, so checkout is disabled.");
       return;
     }
     if (!contactEmail.trim() || !contactEmail.includes("@")) {
@@ -283,7 +283,7 @@ export function SparrowxInfraConfigurator({
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>All 16 Plans</span>
+              <span>All {INFRA_PLANS.length} Plans</span>
             </a>
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <img

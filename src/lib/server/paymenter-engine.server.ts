@@ -184,7 +184,11 @@ export interface ClientBillingDashboardData {
     unpaidInvoicesTotalInr: number;
     openTicketsCount: number;
     coinsBalance: number;
+    dueSoonCount?: number;
+    nextRenewalAt?: string | null;
   };
+  degraded?: boolean;
+  degradedReason?: string | undefined;
   services: PaymenterService[];
   invoices: PaymenterInvoice[];
   tickets: PaymenterTicket[];
@@ -2229,12 +2233,29 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
     }
   }
 
+  const degradedReasons: string[] = [];
+  const safeRead = async <T,>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn();
+    } catch {
+      degradedReasons.push(label);
+      return fallback;
+    }
+  };
+
   const [profile, services, invoices, tickets, gateways] = await Promise.all([
-    getMemberProfile(clean),
-    listServicesForEmail(clean),
-    listInvoicesForEmail(clean),
-    listTicketsForEmail(clean),
-    listPaymentGateways(),
+    safeRead("profile", () => getMemberProfile(clean), {
+      email: clean,
+      userUid: deriveFiveDigitUid(clean),
+      fullName: clean.split("@")[0] || "Client",
+      status: "active" as PaymenterMemberStatus,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    }),
+    safeRead("services", () => listServicesForEmail(clean), [] as PaymenterService[]),
+    safeRead("invoices", () => listInvoicesForEmail(clean), [] as PaymenterInvoice[]),
+    safeRead("tickets", () => listTicketsForEmail(clean), [] as PaymenterTicket[]),
+    safeRead("gateways", () => listPaymentGateways(), [] as PaymenterGatewayConfig[]),
   ]);
 
   let coinsBalance = 0;
@@ -2243,9 +2264,24 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
     coinsBalance = (await getUnifiedWalletForEmail(clean, 1)).coins;
   } catch {
     coinsBalance = 0;
+    degradedReasons.push("wallet");
   }
 
+  const nowMs = Date.now();
+  const renewalTimestamps = services
+    .filter((s) => s.status === "active" && s.billingCycle !== "one_time")
+    .map((s) => s.nextDueDate || s.expiresAt || "")
+    .map((iso) => ({ iso, ms: Date.parse(iso) }))
+    .filter((entry) => Number.isFinite(entry.ms))
+    .sort((a, b) => a.ms - b.ms);
+  const dueSoonCount = renewalTimestamps.filter((entry) => {
+    const days = (entry.ms - nowMs) / 86_400_000;
+    return days >= -3 && days <= 7;
+  }).length;
+  const nextRenewalAt = renewalTimestamps[0]?.iso ?? null;
+
   const unpaid = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue");
+  const isDegraded = degradedReasons.length > 0;
   return {
     email: clean,
     userUid: profile.userUid || deriveFiveDigitUid(clean),
@@ -2258,7 +2294,16 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
       unpaidInvoicesTotalInr: unpaid.reduce((sum, i) => sum + i.totalInr, 0),
       openTicketsCount: tickets.filter((t) => t.status !== "closed").length,
       coinsBalance,
+      dueSoonCount,
+      nextRenewalAt,
     },
+    degraded: isDegraded,
+    ...(isDegraded
+      ? {
+          degradedReason:
+            "Some billing services are temporarily unreachable. Showing the latest cached account data.",
+        }
+      : {}),
     services,
     invoices,
     tickets,

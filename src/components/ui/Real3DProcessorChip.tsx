@@ -184,6 +184,10 @@ function createMaterialMapsFromImage(img: HTMLImageElement): {
  * multi-layer beveled 3D silicon package with metallic IHS relief and gold LGA pads.
  * Automatically falls back to the transparent real-photo PNG during SSR or without WebGL.
  */
+// Module-level cap: at most ONE active WebGL processor chip renderer at a time
+// so multi-card Infra views never hit browser WebGL context limits or bloat GPU RAM.
+let releaseActiveWebglChip: (() => void) | null = null;
+
 export function Real3DProcessorChip({
   variant,
   alt,
@@ -194,6 +198,18 @@ export function Real3DProcessorChip({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const [webglReady, setWebglReady] = useState(false);
+  const [webglActive, setWebglActive] = useState(false);
+
+  const activateWebgl = () => {
+    if (typeof window === "undefined") return;
+    if (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    setWebglActive(true);
+  };
 
   const sizeClass =
     size === "sm"
@@ -203,19 +219,37 @@ export function Real3DProcessorChip({
         : "h-52 sm:h-60";
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!webglActive || typeof window === "undefined") return;
     const container = containerRef.current;
     const host = canvasHostRef.current;
     if (!container || !host) return;
 
     // Skip WebGL in headless test environments (jsdom) where getContext is unimplemented
     if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return;
+    const prefersReducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      setWebglActive(false);
+      return;
+    }
+
     const testCanvas = document.createElement("canvas");
     const gl =
       testCanvas.getContext("webgl2") ||
       testCanvas.getContext("webgl") ||
       testCanvas.getContext("experimental-webgl");
     if (!gl) return;
+
+    // Release any previously active chip so only 1 WebGL context stays alive at once
+    const deactivateSelf = () => {
+      setWebglReady(false);
+      setWebglActive(false);
+    };
+    if (releaseActiveWebglChip && releaseActiveWebglChip !== deactivateSelf) {
+      releaseActiveWebglChip();
+    }
+    releaseActiveWebglChip = deactivateSelf;
 
     let disposed = false;
     let initialized = false;
@@ -224,10 +258,6 @@ export function Real3DProcessorChip({
     let cleanupFn: (() => void) | null = null;
     let startRaf: (() => void) | null = null;
     let stopRaf: (() => void) | null = null;
-
-    const prefersReducedMotion =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const initWebglScene = async () => {
       if (initialized || disposed || !canvasHostRef.current) return;
@@ -680,13 +710,16 @@ export function Real3DProcessorChip({
 
     return () => {
       disposed = true;
+      if (releaseActiveWebglChip === deactivateSelf) {
+        releaseActiveWebglChip = null;
+      }
       document.removeEventListener("visibilitychange", onVisibilityChange);
       container.removeEventListener("contentvisibilityautostatechange", onContentVisibilityChange);
       io?.disconnect();
       cancelAnimationFrame(rafId);
       cleanupFn?.();
     };
-  }, [cfg.accentHex, cfg.height, cfg.ihsDepth, cfg.pcbColor, cfg.pcbDepth, cfg.rimHex, cfg.textureSrc, cfg.width, variant]);
+  }, [webglActive, cfg.accentHex, cfg.height, cfg.ihsDepth, cfg.pcbColor, cfg.pcbDepth, cfg.rimHex, cfg.textureSrc, cfg.width, variant]);
 
   const fallbackWebpSrc = cfg.textureSrc.replace(/\.png$/i, ".webp");
 
@@ -695,6 +728,8 @@ export function Real3DProcessorChip({
       ref={containerRef}
       role="img"
       aria-label={alt}
+      onPointerEnter={activateWebgl}
+      onFocus={activateWebgl}
       className={`spx-defer-stage relative select-none overflow-visible bg-transparent ${sizeClass} ${className}`}
     >
       {/* Ambient radial hardware glow behind floating 3D CPU */}

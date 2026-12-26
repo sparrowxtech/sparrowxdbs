@@ -5,9 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import { env } from "./config.server";
 import {
+  enforceDiscordEmbedBudget,
   isValidDiscordWebhookUrl,
   resolveDiscordWebhookUrl,
+  resolveSparrowxLogoUrl,
 } from "./discord-webhook.server";
+
+export { resolveSparrowxLogoUrl };
 import {
   getOvhIpPoolSummary,
   normalizeInfraRegion,
@@ -159,26 +163,6 @@ function classifyRegion(rawRegion: string | undefined | null): "singapore" | "in
   if (canonical === "sg-sin") return "singapore";
   if (canonical === "in-mum") return "india";
   return "other";
-}
-
-export function resolveSparrowxLogoUrl(): string {
-  const explicit = env("SPARROWX_DISCORD_AVATAR_URL")?.trim();
-  if (explicit && explicit.startsWith("https://")) {
-    return explicit;
-  }
-  const domain = env("SPARROWX_DOMAIN")?.trim().toLowerCase();
-  if (
-    domain &&
-    domain !== "localhost" &&
-    domain !== "127.0.0.1" &&
-    domain !== "::1"
-  ) {
-    const cleanDomain = domain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    if (cleanDomain) {
-      return `https://${cleanDomain}/sparrowx-logo.png`;
-    }
-  }
-  return "https://sparrowx.net/sparrowx-logo.png";
 }
 
 export function resolvePulseIntervalMs(): number {
@@ -426,15 +410,12 @@ function latencyDot(ms: number | null, ok: boolean): string {
 
 function formatZoneLines(items: IndiaStateLatencyResult[]): string {
   const lines = items.map((item) => {
-    const label = `${item.state} (${item.city})`.slice(0, 26).padEnd(26, " ");
     const metric =
-      item.ok && item.latencyMs !== null
-        ? `${String(item.latencyMs).padStart(3, " ")}ms`
-        : "TIMEOUT";
-    return `${latencyDot(item.latencyMs, item.ok)} ${label} ${metric}`;
+      item.ok && item.latencyMs !== null ? `${item.latencyMs}ms` : "TIMEOUT";
+    return `${latencyDot(item.latencyMs, item.ok)} **${item.state}** · ${item.city} — \`${metric}\``;
   });
-  const body = `\`\`\`\n${lines.join("\n")}\n\`\`\``;
-  return body.length <= 1020 ? body : `${body.slice(0, 1012)}\n\`\`\``;
+  const body = lines.join("\n");
+  return body.length <= 1020 ? body : `${body.slice(0, 1018)}…`;
 }
 
 export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
@@ -454,6 +435,12 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
     : hasDegraded
       ? 0xf59e0b
       : 0x10b981;
+
+  const statusPill = hasOffline
+    ? "🔴 **GATEWAY OFFLINE**"
+    : hasDegraded
+      ? "🟡 **PARTIAL DEGRADATION**"
+      : "🟢 **ALL SYSTEMS OPERATIONAL**";
 
   const gatewayLines = report.gateways.map((g) => {
     if (g.status === "active") {
@@ -488,60 +475,63 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
   const bestText = report.indiaStats.minMs !== null ? `${report.indiaStats.minMs}ms` : "n/a";
   const intervalMins = Math.max(1, Math.round(resolvePulseIntervalMs() / 60_000));
   const logoUrl = resolveSparrowxLogoUrl();
+  const parsedMs = Date.parse(report.generatedAt);
+  const unixSec = Math.floor((Number.isFinite(parsedMs) ? parsedMs : Date.now()) / 1000);
 
   const totalPoolValue =
-    `Free: **${report.ipPool.free}** · Assigned: **${report.ipPool.assigned}**\nTotal: **${report.ipPool.total}** · NAT Ready: **${report.ipPool.natReady}**` +
+    `Free: **${report.ipPool.free}**\nAssigned: **${report.ipPool.assigned}**\nTotal: **${report.ipPool.total}** · NAT: **${report.ipPool.natReady}**` +
     (report.ipPool.reserved > 0 ? `\nReserved: **${report.ipPool.reserved}**` : "");
 
   const sgPoolValue =
-    `Free: **${report.ipPool.singapore.free}** · Assigned: **${report.ipPool.singapore.assigned}**\nTotal: **${report.ipPool.singapore.total}** · NAT Ready: **${report.ipPool.singapore.natReady}**`;
+    `Free: **${report.ipPool.singapore.free}**\nAssigned: **${report.ipPool.singapore.assigned}**\nTotal: **${report.ipPool.singapore.total}** · NAT: **${report.ipPool.singapore.natReady}**`;
 
   const indiaPoolValue =
     report.ipPool.india.total === 0
-      ? "Free: **0** · Assigned: **0**\nTotal: **0** · _Standby_"
-      : `Free: **${report.ipPool.india.free}** · Assigned: **${report.ipPool.india.assigned}**\nTotal: **${report.ipPool.india.total}** · NAT Ready: **${report.ipPool.india.natReady}**`;
+      ? "Free: **0**\nAssigned: **0**\nTotal: **0** · _Standby_"
+      : `Free: **${report.ipPool.india.free}**\nAssigned: **${report.ipPool.india.assigned}**\nTotal: **${report.ipPool.india.total}** · NAT: **${report.ipPool.india.natReady}**`;
+
+  const embed = enforceDiscordEmbedBudget({
+    author: {
+      name: "SparrowX Infrastructure Telemetry",
+      icon_url: logoUrl,
+    },
+    title: "Live OVH Network, IP Pool & All-India Latency Pulse",
+    description: `${statusPill} · India Avg: \`${avgText}\` · Best: \`${bestText}\` · Reachable: **${report.indiaStats.reachable}/${report.indiaStats.total}** · Updated <t:${unixSec}:R>`,
+    color,
+    fields: [
+      {
+        name: "OVH & Proxmox Nodes",
+        value: gatewayLines.join("\n").slice(0, 1020),
+        inline: false,
+      },
+      {
+        name: "IP Pool · Total",
+        value: totalPoolValue,
+        inline: true,
+      },
+      {
+        name: "OVH Singapore (sg-sin)",
+        value: sgPoolValue,
+        inline: true,
+      },
+      {
+        name: "OVH India (in-mum)",
+        value: indiaPoolValue,
+        inline: true,
+      },
+      ...zoneFields,
+    ],
+    footer: {
+      text: `Live status · Auto-updated every ${intervalMins}m · Host: ${report.host}`,
+    },
+    timestamp: report.generatedAt,
+  });
 
   return {
     username: "SparrowX Network & Latency Pulse",
     avatar_url: logoUrl,
     allowed_mentions: { parse: [] as string[] },
-    embeds: [
-      {
-        author: {
-          name: "SparrowX Infrastructure Telemetry",
-          icon_url: logoUrl,
-        },
-        title: "Live OVH Network, IP Pool & All-India Latency Pulse",
-        color,
-        fields: [
-          {
-            name: "OVH & Proxmox Nodes",
-            value: gatewayLines.join("\n").slice(0, 1020),
-            inline: false,
-          },
-          {
-            name: "IP Pool · Total",
-            value: totalPoolValue,
-            inline: true,
-          },
-          {
-            name: "OVH Singapore (sg-sin)",
-            value: sgPoolValue,
-            inline: true,
-          },
-          {
-            name: "OVH India (in-mum)",
-            value: indiaPoolValue,
-            inline: true,
-          },
-          ...zoneFields,
-        ],
-        footer: {
-          text: `Live status · Auto-updated every ${intervalMins}m · India Avg: ${avgText} (Best: ${bestText}) · Reachable: ${report.indiaStats.reachable}/${report.indiaStats.total} · Host: ${report.host}`,
-        },
-        timestamp: report.generatedAt,
-      },
-    ],
+    embeds: [embed],
   };
 }
 

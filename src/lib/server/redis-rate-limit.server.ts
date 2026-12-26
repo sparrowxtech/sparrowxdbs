@@ -101,14 +101,19 @@ export async function delRedisKey(key: string): Promise<void> {
   }
 }
 
-export async function acquireRedisLock(key: string, ttlSeconds: number): Promise<boolean> {
+export async function acquireRedisLock(
+  key: string,
+  ttlSeconds: number,
+  options?: { failClosed?: boolean },
+): Promise<boolean> {
+  const failClosed = options?.failClosed === true;
   const redis = getRedisClient();
-  if (!redis) return true; // single-process dev mode
+  if (!redis) return !failClosed; // fail-open only for single-process dev unless failClosed requested
   try {
     if (redis.status === "wait") await redis.connect();
     const res = await redis.set(key, String(Date.now()), "EX", ttlSeconds, "NX");
     return res === "OK";
   } catch {
-    return true;
+    return !failClosed;
   }
 }

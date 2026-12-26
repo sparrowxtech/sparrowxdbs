@@ -71,6 +71,8 @@ const CHALLENGE_TTL_SEC = 180; // 3 minutes
 const policiesMap = new Map<string, DomainWafPolicy>();
 const recentEvents: LiveEdgeEvent[] = [];
 const ipHitWindows = new Map<string, { count: number; windowStart: number }>();
+const MAX_IP_HIT_WINDOWS = 10_000;
+const IP_HIT_WINDOW_MS = 15_000;
 const recentTimestamps: number[] = [];
 const uniqueIpSet = new Set<string>();
 
@@ -237,6 +239,12 @@ function loadPoliciesFromDisk(): void {
               wafMode: p.wafMode === "strict" || p.wafMode === "monitor" ? p.wafMode : "balanced",
               edgeCheckEnabled: Boolean(p.edgeCheckEnabled),
               sensorKey: p.sensorKey,
+              ...(typeof p.ownerEmail === "string" && p.ownerEmail.trim()
+                ? { ownerEmail: p.ownerEmail.trim().toLowerCase() }
+                : {}),
+              ...(typeof p.ownerTenantId === "string" && p.ownerTenantId.trim()
+                ? { ownerTenantId: p.ownerTenantId.trim() }
+                : {}),
               updatedAt: p.updatedAt || new Date().toISOString(),
             });
           }
@@ -251,11 +259,13 @@ function loadPoliciesFromDisk(): void {
 function savePoliciesToDisk(): void {
   try {
     fs.mkdirSync(path.dirname(POLICY_STORE_PATH), { recursive: true });
+    const tmpPath = `${POLICY_STORE_PATH}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(
-      POLICY_STORE_PATH,
+      tmpPath,
       JSON.stringify(Array.from(policiesMap.values()), null, 2),
-      "utf8",
+      { encoding: "utf8", mode: 0o600 },
     );
+    fs.renameSync(tmpPath, POLICY_STORE_PATH);
   } catch {
     // non-fatal if running on read-only FS
   }
@@ -1408,11 +1418,23 @@ export async function handleLiveEdgeWaf(request: Request): Promise<EdgeWafGateRe
   const fullTarget = `${pathname}${url.search}`;
   const rayId = makeRayId();
 
-  // 1. Per-IP burst rate limit check (120 req / 15s)
+  // 1. Per-IP burst rate limit check (120 req / 15s) with TTL pruning & hard cap
   const now = Date.now();
+  if (ipHitWindows.size > 2000) {
+    for (const [k, win] of ipHitWindows.entries()) {
+      if (now - win.windowStart > IP_HIT_WINDOW_MS) {
+        ipHitWindows.delete(k);
+      }
+    }
+    while (ipHitWindows.size >= MAX_IP_HIT_WINDOWS) {
+      const oldestKey = ipHitWindows.keys().next().value;
+      if (oldestKey === undefined) break;
+      ipHitWindows.delete(oldestKey);
+    }
+  }
   const rlKey = `${policy.domain}:${ip}`;
   const curWin = ipHitWindows.get(rlKey);
-  if (!curWin || now - curWin.windowStart > 15_000) {
+  if (!curWin || now - curWin.windowStart > IP_HIT_WINDOW_MS) {
     ipHitWindows.set(rlKey, { count: 1, windowStart: now });
   } else {
     curWin.count += 1;

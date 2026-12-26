@@ -398,7 +398,14 @@ export function UpiAutoPayModal({
         <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#080808] px-6 py-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="size-10 rounded-xl bg-white/[0.05] border border-white/[0.12] grid place-items-center shrink-0">
-              <SparrowxCoinIcon className="size-6" size={24} lowPriority />
+              <img
+                src="/sparrowx-logo.png"
+                alt="SparrowX"
+                width={24}
+                height={24}
+                decoding="async"
+                className="size-6 object-contain"
+              />
             </div>
             <div className="min-w-0">
               <h2 id={titleId} className="text-base font-semibold text-white tracking-tight truncate">
@@ -684,7 +691,7 @@ export function UpiAutoPayModal({
                 )}
                 <span>
                   {verifyingPayment
-                    ? "Verifying payment..."
+                    ? "Verifying Payment..."
                     : openingRazorpay
                       ? "Opening Pay..."
                       : `Pay ₹${order.amountInr.toLocaleString("en-IN")}`}

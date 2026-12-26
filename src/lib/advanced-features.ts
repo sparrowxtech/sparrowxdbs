@@ -106,18 +106,73 @@ export async function dispatchIncidentWebhook(
   for (const wh of targetWebhooks) {
     notifiedChannels.push(wh.name);
     try {
-      // Client-side fallback if offline, formulate payload
-      const payload = {
-        source: "SparrowX Unified SecOps",
-        event: "security_incident_alert",
-        incident_id: incident.id,
-        title: incident.title,
-        severity: incident.severity,
-        origin: incident.source,
-        assignee: incident.assignee,
-        summary: incident.summary,
-        timestamp: new Date().toISOString(),
-      };
+      const isDiscordTarget =
+        wh.channel === "discord" ||
+        /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\//i.test(wh.url);
+      const nowIso = new Date().toISOString();
+      const severityColor =
+        incident.severity === "Critical"
+          ? 0xef4444
+          : incident.severity === "High"
+            ? 0xf97316
+            : 0xf59e0b;
+      const severityBadge =
+        incident.severity === "Critical"
+          ? "🔴 CRITICAL"
+          : incident.severity === "High"
+            ? "🟠 HIGH"
+            : "🟡 MEDIUM";
+      const safeTitle = String(incident.title || "Security Incident")
+        .replace(/@(everyone|here)/gi, "@\u200b$1")
+        .slice(0, 180);
+      const safeSummary = String(incident.summary || "No summary provided.")
+        .replace(/@(everyone|here)/gi, "@\u200b$1")
+        .slice(0, 1000);
+
+      const payload = isDiscordTarget
+        ? {
+            username: "SparrowX Unified SecOps",
+            avatar_url: "https://sparrowx.net/sparrowx-logo.png",
+            allowed_mentions: { parse: [] },
+            embeds: [
+              {
+                author: {
+                  name: "SparrowX · SecOps Alert Dispatcher",
+                  icon_url: "https://sparrowx.net/sparrowx-logo.png",
+                },
+                title: `🛡️ ${safeTitle}`,
+                description: `${severityBadge} · \`${incident.id}\` · <t:${Math.floor(Date.now() / 1000)}:R>\n\n${safeSummary}`,
+                color: severityColor,
+                fields: [
+                  {
+                    name: "Details",
+                    value: [
+                      `• **Source:** \`${String(incident.source || "Unknown").slice(0, 80)}\``,
+                      `• **Status:** \`${String(incident.status || "Open").slice(0, 40)}\``,
+                      `• **Assignee:** ${String(incident.assignee || "Unassigned").slice(0, 80)}`,
+                      `• **Playbook:** ${String(incident.playbook || "Standard Triage").slice(0, 120)}`,
+                    ].join("\n"),
+                    inline: false,
+                  },
+                ],
+                footer: {
+                  text: `SparrowX Unified SecOps · Dispatcher: ${wh.name.slice(0, 60)}`,
+                },
+                timestamp: nowIso,
+              },
+            ],
+          }
+        : {
+            source: "SparrowX Unified SecOps",
+            event: "security_incident_alert",
+            incident_id: incident.id,
+            title: incident.title,
+            severity: incident.severity,
+            origin: incident.source,
+            assignee: incident.assignee,
+            summary: incident.summary,
+            timestamp: nowIso,
+          };
 
       // Only attempt real network request if not a template dummy URL
       if (!wh.url.includes("T00000000") && !wh.url.includes("example.com")) {
