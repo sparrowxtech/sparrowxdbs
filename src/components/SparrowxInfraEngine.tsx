@@ -79,7 +79,7 @@ const ISOLATION_CARDS: Array<{
     startingUsd: 8,
     startingInr: 699,
     specs: [
-      "Fair-share burst-friendly vCPUs (Xeon Gold or Ryzen 9 9950X)",
+      "Fair-share burst-friendly vCPUs (Core or High-Frequency)",
       "Up to 1 Gbps shared port · 1–5 TB quota (10 Mbps soft cap)",
       `Dedicated IPv6 + NAT IPv4 (Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo)`,
       "7-day first-order refund + free initial data migration",
@@ -115,11 +115,11 @@ const TRANSPARENCY_FAQS = [
   },
   {
     q: IAAS_ONLY_REVIEW_MODE
-      ? "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for infrastructure workloads?"
-      : "How do Intel Xeon Gold and AMD Ryzen 9 9950X compare for game servers and apps?",
+      ? "How do Core Compute and High-Frequency Compute compare for infrastructure workloads?"
+      : "How do Core Compute and High-Frequency Compute compare for game servers and apps?",
     a: IAAS_ONLY_REVIEW_MODE
-      ? "Choose Intel Xeon Gold for memory-dense databases, Docker/Kubernetes stacks, web apps, staging environments, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive workloads like real-time APIs, financial analytics, low-latency backends, and CI/CD build runners."
-      : "Choose Intel Xeon Gold for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to AMD Ryzen 9 9950X (up to 5.7 GHz Extreme Clock) for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
+      ? "Choose Core Compute for memory-dense databases, Docker/Kubernetes stacks, web apps, staging environments, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to High-Frequency Compute for single-thread intensive workloads like real-time APIs, financial analytics, low-latency backends, and CI/CD build runners."
+      : "Choose Core Compute for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to High-Frequency Compute for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
@@ -266,7 +266,7 @@ export function SparrowxInfraEngine() {
               href="#processors"
               className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] rounded-full transition-colors duration-150"
             >
-              Xeon vs Ryzen
+              Compute Tiers
             </a>
             <button
               type="button"
@@ -337,7 +337,7 @@ export function SparrowxInfraEngine() {
               onClick={() => setMobileMenuOpen(false)}
               className="block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
             >
-              Xeon Gold vs Ryzen 9 9950X
+              Core vs High-Frequency Compute
             </a>
             <button
               type="button"
@@ -423,17 +423,12 @@ export function SparrowxInfraEngine() {
                 </p>
 
                 <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance drop-shadow-[0_2px_24px_rgba(0,0,0,0.65)]">
-                  Honest APAC Cloud Compute. Matched to Your Exact Workload.
+                  Affordable Indian Cloud to Power Your Ideas.
                 </h1>
 
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  Deploy <strong className="text-white">Intel Xeon Gold</strong>{" "}
-                  {IAAS_ONLY_REVIEW_MODE
-                    ? "(Enterprise ECC IaaS Compute)"
-                    : "(Budget-Friendly Game Hosting & Enterprise Core)"}{" "}
-                  or{" "}
-                  <strong className="text-white">AMD Ryzen 9 9950X</strong> (up to 5.7 GHz Extreme Clock) across our{" "}
-                  <strong className="text-white">Singapore and Sydney APAC infrastructure nodes</strong> — with KVM hardware virtualization, enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
+                  Deploy fast, reliable KVM cloud servers across our{" "}
+                  <strong className="text-white">India, Singapore, and Sydney infrastructure nodes</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
                 </p>
 
                 {/* CTA Row */}
@@ -450,7 +445,7 @@ export function SparrowxInfraEngine() {
                     href="#processors"
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-black/50 backdrop-blur-md hover:bg-white/10 text-white font-semibold px-5 py-3 text-sm transition-colors"
                   >
-                    <span>Compare Xeon vs Ryzen</span>
+                    <span>Compare Compute Tiers</span>
                   </a>
                 </div>
 
@@ -458,10 +453,10 @@ export function SparrowxInfraEngine() {
                 <div className="max-w-xl grid grid-cols-3 gap-4 pt-6 mt-2 border-t border-white/[0.1]">
                   <div>
                     <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      5.7 GHz
+                      High-Speed
                     </div>
                     <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
-                      Ryzen 9 9950X Boost
+                      Dedicated Compute Power
                     </div>
                   </div>
                   <div>
@@ -474,7 +469,7 @@ export function SparrowxInfraEngine() {
                   </div>
                   <div>
                     <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      SG · SYD
+                      IN · SG · SYD
                     </div>
                     <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
                       Unified APAC Pricing
@@ -493,14 +488,15 @@ export function SparrowxInfraEngine() {
         >
           <div className="max-w-3xl space-y-2.5">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-sky-400">
-              Processors
+              Compute Tiers
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Two Processor Lines. Zero Guesswork.
+              Two Compute Lines. Zero Guesswork.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Match your silicon to how your software actually runs — both available in{" "}
-              <strong className="text-zinc-200">Singapore</strong> and{" "}
+              Match your resources to how your software actually runs — both available in{" "}
+              <strong className="text-zinc-200">India</strong>,{" "}
+              <strong className="text-zinc-200">Singapore</strong>, and{" "}
               <strong className="text-zinc-200">Sydney, Australia</strong> at identical prices.
             </p>
           </div>
@@ -518,7 +514,7 @@ export function SparrowxInfraEngine() {
                         Enterprise ECC Compute
                       </p>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
-                        Intel Xeon Gold Series
+                        Core Compute Series
                       </h3>
                     </div>
                   </div>
@@ -586,7 +582,7 @@ export function SparrowxInfraEngine() {
                   onClick={() => jumpToPlans(activeTierForCards, "xeon-gold", "cards", "xeon-gold-plans")}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0071C5] hover:bg-[#0284C7] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
                 >
-                  <span>View Xeon Gold Plans</span>
+                  <span>View Core Compute Plans</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
               </div>
@@ -601,10 +597,10 @@ export function SparrowxInfraEngine() {
                     <RyzenChipPinIcon className="size-16" />
                     <div>
                       <span className="inline-flex items-center rounded-md border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-red-300">
-                        Extreme Clock · Up to 5.7 GHz
+                        High-Frequency Compute
                       </span>
                       <h3 className="mt-1 text-2xl font-extrabold text-white">
-                        AMD Ryzen 9 9950X Series
+                        Performance Compute Series
                       </h3>
                     </div>
                   </div>
@@ -625,7 +621,7 @@ export function SparrowxInfraEngine() {
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
-                    <span>Up to 5.7 GHz boost clock silicon</span>
+                    <span>High-frequency single-thread performance</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
@@ -668,7 +664,7 @@ export function SparrowxInfraEngine() {
                   onClick={() => jumpToPlans(activeTierForCards, "ryzen-9950x", "cards", "ryzen-plans")}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#ED1C24] to-[#B91C1C] hover:from-red-500 hover:to-red-700 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
                 >
-                  <span>View Ryzen 9950X Plans</span>
+                  <span>View Performance Plans</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
               </div>
@@ -936,9 +932,9 @@ export function SparrowxInfraEngine() {
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: "all", label: "All Processors" },
-                    { id: "xeon-gold", label: "Intel Xeon Gold" },
-                    { id: "ryzen-9950x", label: "AMD Ryzen 9 9950X" },
+                    { id: "all", label: "All Tiers" },
+                    { id: "xeon-gold", label: "Core Compute" },
+                    { id: "ryzen-9950x", label: "Performance Compute" },
                   ] as const
                 ).map((pf) => (
                   <button
@@ -973,7 +969,7 @@ export function SparrowxInfraEngine() {
                   id="ryzen-plans-heading"
                   className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white"
                 >
-                  AMD Ryzen 9 9950X{" "}
+                  Performance Compute{" "}
                   <span className="text-red-400">
                     {activeTierForCards === "vds" ? "Dedicated VDS" : "Cloud VPS"}
                   </span>
@@ -982,11 +978,11 @@ export function SparrowxInfraEngine() {
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
                   {IAAS_ONLY_REVIEW_MODE ? (
                     <>
-                      High-clock <strong className="text-white">AMD Ryzen 9 9950X (up to 5.7 GHz)</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for real-time APIs, low-latency backends, databases, and CI/CD runners requiring peak single-thread throughput.
+                      High-frequency <strong className="text-white">Performance Compute</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for real-time APIs, low-latency backends, databases, and CI/CD runners requiring peak single-thread throughput.
                     </>
                   ) : (
                     <>
-                      High-clock <strong className="text-white">AMD Ryzen 9 9950X (up to 5.7 GHz)</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD runners where single-thread speed eliminates tick lag.
+                      High-frequency <strong className="text-white">Performance Compute</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD runners where single-thread speed eliminates tick lag.
                     </>
                   )}
                 </p>
@@ -1008,7 +1004,7 @@ export function SparrowxInfraEngine() {
                 <div className="relative w-full max-w-[260px] sm:max-w-[300px]">
                   <Real3DProcessorChip
                     variant="ryzen"
-                    alt="Interactive 3D AMD Ryzen 9 9950X Processor"
+                    alt="Interactive 3D Performance Compute Node"
                     size="md"
                   />
                 </div>
@@ -1319,7 +1315,7 @@ export function SparrowxInfraEngine() {
                     <span>Enterprise RAID &amp; Gen4 NVMe</span>
                   </div>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Redundant enterprise NVMe/RAID arrays on Xeon Gold nodes and blazing Gen4 NVMe on Ryzen 9 9950X nodes.
+                    Redundant enterprise NVMe/RAID arrays on Core Compute nodes and blazing Gen4 NVMe on Performance Compute nodes.
                   </p>
                 </div>
 

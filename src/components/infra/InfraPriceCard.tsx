@@ -40,7 +40,7 @@ export function InfraPriceCard({
               : "border-red-500/30 bg-red-500/10 text-red-400"
           }`}
         >
-          {isXeon ? "XEON GOLD" : "RYZEN 9 9950X"}
+          {isXeon ? "CORE COMPUTE" : "PERFORMANCE"}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-400">
           <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />

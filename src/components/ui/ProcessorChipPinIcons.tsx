@@ -25,7 +25,7 @@ export function RyzenChipPinIcon({ className = "size-14", size }: ProcessorChipP
         <source srcSet="/3d/amd-ryzen-processor.webp" type="image/webp" />
         <img
           src="/3d/amd-ryzen-processor.png"
-          alt="AMD Ryzen 9 9950X AM5 Zen 5 Processor"
+          alt="Performance Compute Module"
           width={96}
           height={96}
           loading="lazy"
@@ -57,7 +57,7 @@ export function IntelXeonChipPinIcon({ className = "size-14", size }: ProcessorC
         <source srcSet="/3d/intel-xeon-processor.webp" type="image/webp" />
         <img
           src="/3d/intel-xeon-processor.png"
-          alt="Intel Xeon Gold Dual-Socket Enterprise Processor"
+          alt="Core Compute Module"
           width={96}
           height={96}
           loading="lazy"

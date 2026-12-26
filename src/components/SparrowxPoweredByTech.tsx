@@ -28,10 +28,10 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
   },
   {
     id: "amd-ryzen",
-    name: "AMD Ryzen 9 9950X",
+    name: "NVMe KVM Compute",
     category: "Compute & Virtualization",
-    role: "Up to 5.7 GHz Single-Thread Compute & DDR5 Gen4 NVMe",
-    badge: "Extreme Clock Silicon",
+    role: "High-Frequency Compute & DDR5 Gen4 NVMe",
+    badge: "High-Frequency Compute",
     color: "#ED1C24",
     accentBg: "rgba(237, 28, 36, 0.12)",
     accentBorder: "rgba(237, 28, 36, 0.3)",

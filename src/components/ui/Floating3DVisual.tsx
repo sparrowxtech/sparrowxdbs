@@ -221,10 +221,10 @@ export function Floating3DVisual({
               <rect x="75" y="75" width="250" height="250" rx="14" fill="#151A23" stroke="#334155" strokeWidth="2" />
               <circle cx="200" cy="180" r="45" stroke={accent === "crimson" ? "#EF4444" : "#0284C7"} strokeWidth="6" strokeDasharray="60 20" />
               <text x="200" y="186" textAnchor="middle" fill="#FFFFFF" fontSize="18" fontWeight="800" fontFamily="system-ui">
-                {accent === "crimson" ? "RYZEN" : "XEON"}
+                {accent === "crimson" ? "PERF" : "CORE"}
               </text>
               <text x="200" y="250" textAnchor="middle" fill={accent === "crimson" ? "#FCA5A5" : "#7DD3FC"} fontSize="12" fontWeight="700" fontFamily="monospace" letterSpacing="2">
-                {accent === "crimson" ? "ZEN 5 ENTERPRISE" : "INTEL GOLD ENTERPRISE"}
+                {accent === "crimson" ? "HIGH-CLOCK COMPUTE" : "ENTERPRISE COMPUTE"}
               </text>
               <text x="200" y="275" textAnchor="middle" fill="#64748B" fontSize="9" fontFamily="monospace">
                 HIGH PERFORMANCE CLOUD COMPUTE

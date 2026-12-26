@@ -47,20 +47,20 @@ export const Route = createFileRoute("/infra/configure")({
       {
         name: "description",
         content:
-          "Configure your SparrowX Intel Xeon Gold or AMD Ryzen 9 9950X VPS or Dedicated VDS across Mumbai (India), Singapore, and Sydney with unified APAC pricing, per-region IPv4 allocation, soft-cap bandwidth, and full root SSH.",
+          "Configure your SparrowX VPS or Dedicated VDS across Mumbai (India), Singapore, and Sydney with unified APAC pricing, per-region IPv4 allocation, soft-cap bandwidth, and full root SSH.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       {
         name: "keywords",
         content:
-          "configure vps india, configure vps mumbai, configure vps singapore, configure vds sydney, ryzen 9 9950x server configurator, intel xeon gold vps configurator, sparrowx infra",
+          "configure vps india, configure vps mumbai, configure vps singapore, configure vds sydney, kvm vps configurator, cloud server configurator india, sparrowx infra",
       },
       { property: "og:site_name", content: "SparrowX Cloud Infra" },
       { property: "og:title", content: "Configure Your Mumbai, Singapore or Sydney VPS / VDS — SparrowX Cloud Infra" },
       {
         property: "og:description",
         content:
-          "Pick Intel Xeon Gold or AMD Ryzen 9 9950X, choose Mumbai (India), Singapore, or Sydney at identical APAC pricing, and deploy with dedicated IPv4 and zero surprise overage fees.",
+          "Choose your compute tier, pick Mumbai (India), Singapore, or Sydney at identical APAC pricing, and deploy with dedicated IPv4 and zero surprise overage fees.",
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
@@ -75,7 +75,7 @@ export const Route = createFileRoute("/infra/configure")({
       {
         name: "twitter:description",
         content:
-          "Custom Intel Xeon Gold & AMD Ryzen 9 9950X VPS and VDS configurator across Mumbai (India), Singapore, and Sydney with unified APAC pricing.",
+          "Custom VPS and VDS configurator across Mumbai (India), Singapore, and Sydney with unified APAC pricing.",
       },
       { name: "twitter:image", content: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg" },
       { name: "twitter:image:alt", content: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney Server Configurator" },
@@ -100,7 +100,7 @@ export const Route = createFileRoute("/infra/configure")({
               url: "https://infra.sparrowx.net/infra/configure",
               inLanguage: "en",
               description:
-                "Interactive server configurator for Intel Xeon Gold and AMD Ryzen 9 9950X VPS and Dedicated VDS plans across Mumbai (India), Singapore, and Sydney, Australia.",
+                "Interactive server configurator for VPS and Dedicated VDS plans across Mumbai (India), Singapore, and Sydney, Australia.",
             },
             {
               "@type": "BreadcrumbList",

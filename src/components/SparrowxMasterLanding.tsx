@@ -89,7 +89,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Cloud Infra",
     domain: "infra.sparrowx.net",
     prodUrl: "https://infra.sparrowx.net",
-    desc: "Single-tenant AMD Ryzen & EPYC bare metal, dedicated nodes, and NVMe KVM VPS.",
+    desc: "Affordable Indian cloud infrastructure: bare metal, dedicated nodes, and NVMe KVM VPS.",
     badge: "BARE METAL",
     category: "infrastructure",
     logo: "/logos/sparrowx-silver.png",
@@ -122,7 +122,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Game Hosting",
     domain: "game.sparrowx.net",
     prodUrl: "https://sparrowx.net/game",
-    desc: "High-clock Ryzen nodes for FiveM, Minecraft, SA-MP, and Discord bots in India.",
+    desc: "High-frequency nodes for FiveM, Minecraft, SA-MP, and Discord bots in India.",
     badge: "LOW PING",
     category: "infrastructure",
     logo: "/logos/sparrowx-main.png",
@@ -263,7 +263,7 @@ const WORKLOAD_CONSOLES = [
     instance: "mumbai-rp-01 · Paper / FiveM",
     metrics: "cpu 18%   mem 3.2 GB   players 64 / 128",
     logs: [
-      "[09:40:01] Starting Ryzen 9 9950X dedicated container",
+      "[09:40:01] Starting high-frequency dedicated container",
       "[09:40:03] Loading map & voice resources (NVMe Gen4)",
       "[09:40:06] Done (2.84s)! Tickrate locked at 20.0 TPS",
       "[09:40:14] Player connected via Mumbai edge (9ms RTT)",
@@ -1399,7 +1399,7 @@ export function SparrowxMasterLanding({
                     {IAAS_ONLY_REVIEW_MODE
                       ? "Every PostgreSQL cluster, deployed application, and edge proxy runs inside strict resource and "
                       : "Every PostgreSQL cluster, KVM VPS, and game node runs inside strict hardware and "}
-                    cgroups v2 limits: dedicated AMD Ryzen &amp; EPYC cores, hard memory ceilings,
+                    cgroups v2 limits: dedicated compute cores, hard memory ceilings,
                     and isolated NVMe I/O queues.
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">

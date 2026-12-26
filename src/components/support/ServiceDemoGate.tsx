@@ -22,7 +22,7 @@ const DIRECT_SUBSCRIBE_PLANS: Partial<
   >
 > = {
   shield: { planId: "plan-developer-starter", planName: "SparrowX Edge Core", amountInr: 430, payService: "shield" },
-  infra: { planId: "xeon-vps-1", planName: "Xeon Gold-1 VPS", amountInr: 420, payService: "infra", href: "/infra/configure" },
+  infra: { planId: "xeon-vps-1", planName: "Core VPS-1", amountInr: 420, payService: "infra", href: "/infra/configure" },
   db: { planId: "db-starter", planName: "Startup Postgres", amountInr: 399, payService: "db" },
   deploy: { planId: "deploy-pro", planName: "SparrowX Deploy PaaS — Pro", amountInr: 499, payService: "deploy" },
   gateway: { planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799, payService: "gateway" },

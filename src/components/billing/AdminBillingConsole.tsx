@@ -102,7 +102,7 @@ export function AdminBillingConsole({
   const [coinMode, setCoinMode] = useState<"add" | "subtract" | "set">("add");
   const [coinAmount, setCoinAmount] = useState("500");
   const [grantKey, setGrantKey] = useState("infra");
-  const [grantName, setGrantName] = useState("Xeon Gold-2 VPS");
+  const [grantName, setGrantName] = useState("Core VPS-2");
   const [grantPrice, setGrantPrice] = useState("839");
   const [grantDays, setGrantDays] = useState("30");
   const [grantCycle, setGrantCycle] = useState<PaymenterBillingCycle>("monthly");

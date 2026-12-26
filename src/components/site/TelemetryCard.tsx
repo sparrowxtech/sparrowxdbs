@@ -53,7 +53,7 @@ export function TelemetryCard({ service }: { service: Service }) {
 
         <div className="mt-5 grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
           {[
-            { icon: Cpu, label: "Ryzen 9" },
+            { icon: Cpu, label: "NVMe KVM" },
             { icon: HardDrive, label: "Gen4 NVMe" },
             { icon: Radio, label: "Anti-DDoS" },
           ].map(({ icon: Icon, label }) => (

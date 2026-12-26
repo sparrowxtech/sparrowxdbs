@@ -32,8 +32,8 @@ export function Css3DMetallicProcessor({
         e.stopPropagation();
         setSpinCount((c) => c + 1);
       }}
-      title={`Click to spin ${isXeon ? "Xeon Gold" : "Ryzen 9"} processor`}
-      aria-label={`Interactive 3D ${isXeon ? "Intel Xeon Gold" : "AMD Ryzen 9 5.7 GHz"} processor — click to spin`}
+      title={`Click to spin ${isXeon ? "Core Compute" : "Performance Compute"} module`}
+      aria-label={`Interactive 3D ${isXeon ? "Core Compute" : "Performance Compute"} module — click to spin`}
       className={`spx-cpu3d-stage shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${className}`}
     >
       <div
@@ -76,13 +76,13 @@ export function Css3DMetallicProcessor({
             <span className="spx-cpu3d-etch">
               {isXeon ? (
                 <>
-                  <span className="spx-cpu3d-etch-main">XEON</span>
-                  <span className="spx-cpu3d-etch-sub spx-cpu3d-etch-gold">GOLD</span>
+                  <span className="spx-cpu3d-etch-main">CORE</span>
+                  <span className="spx-cpu3d-etch-sub spx-cpu3d-etch-gold">ECC</span>
                 </>
               ) : (
                 <>
-                  <span className="spx-cpu3d-etch-main">RYZEN 9</span>
-                  <span className="spx-cpu3d-etch-sub spx-cpu3d-etch-red">5.7 GHz</span>
+                  <span className="spx-cpu3d-etch-main">PERF</span>
+                  <span className="spx-cpu3d-etch-sub spx-cpu3d-etch-red">HIGH-CLOCK</span>
                 </>
               )}
             </span>

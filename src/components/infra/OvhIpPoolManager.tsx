@@ -361,10 +361,10 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             <span>SparrowX Cloud IP Pool &amp; Auto-Deploy Templates</span>
           </h3>
           <p className="text-xs text-zinc-400 mt-1">
-            Paid <span className="text-sky-300 font-semibold">Intel Xeon</span> VPS orders route{" "}
+            Paid <span className="text-sky-300 font-semibold">Core Compute</span> VPS orders route{" "}
             <code className="text-sky-300">Singapore (sg-sin · vmbr1 · 10.10.10.x)</code> or{" "}
             <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.{" "}
-            <span className="text-amber-300">AMD Ryzen orders queue for 24h on-request delivery.</span>
+            <span className="text-amber-300">Performance Compute orders queue for 24h on-request delivery.</span>
           </p>
         </div>
         <div className="flex items-center gap-2">

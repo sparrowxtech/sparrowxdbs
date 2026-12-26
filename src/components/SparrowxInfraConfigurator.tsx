@@ -377,8 +377,8 @@ export function SparrowxInfraConfigurator({
                       { id: "all", label: "All (16)" },
                       { id: "vps", label: "VPS (8)" },
                       { id: "vds", label: "VDS (8)" },
-                      { id: "xeon-gold", label: "Xeon Gold" },
-                      { id: "ryzen-9950x", label: "Ryzen 9 9950X" },
+                      { id: "xeon-gold", label: "Core Compute" },
+                      { id: "ryzen-9950x", label: "Performance" },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -909,9 +909,9 @@ export function SparrowxInfraConfigurator({
               {selectedPlan.processorTier === "ryzen-9950x" && (
                 <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
                   <span className="font-bold text-amber-300 block mb-0.5">
-                    Ryzen On-Request Delivery (24 Hours)
+                    Performance Tier On-Request Delivery (24 Hours)
                   </span>
-                  Instant automated deployment is exclusively for Intel Xeon Gold servers. AMD Ryzen 9 9950X servers are provisioned on request and delivered within 24 hours after payment.
+                  Instant automated deployment is exclusively for Core Compute servers. Performance Compute servers are provisioned on request and delivered within 24 hours after payment.
                 </div>
               )}
 
@@ -926,7 +926,7 @@ export function SparrowxInfraConfigurator({
                     {osAvailability?.[selectedOs.id] !== true
                       ? "Select an available OS image"
                       : selectedPlan.processorTier === "ryzen-9950x"
-                      ? "Request Ryzen Server (24h Delivery)"
+                      ? "Request Performance Server (24h Delivery)"
                       : "Deploy Server (Razorpay / Credits)"}
                   </span>
                   <ArrowRight className="size-4" aria-hidden="true" />

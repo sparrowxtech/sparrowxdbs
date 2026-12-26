@@ -102,8 +102,8 @@ export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   },
   {
     id: "amd",
-    name: "AMD Ryzen",
-    role: "5.7 GHz Silicon",
+    name: "Core Compute",
+    role: "High-Frequency",
     brandColor: "#ED1C24",
     glowRgba: "rgba(237, 28, 36, 0.32)",
     kind: "img",
@@ -111,7 +111,7 @@ export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   },
   {
     id: "intel",
-    name: "Intel Xeon",
+    name: "Enterprise Compute",
     role: "Enterprise ECC",
     brandColor: "#0071C5",
     glowRgba: "rgba(0, 113, 197, 0.34)",

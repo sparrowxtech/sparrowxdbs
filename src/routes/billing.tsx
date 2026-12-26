@@ -62,7 +62,7 @@ const BILLING_CATALOG: BillingCatalogItem[] = [
     category: "infra",
     service: "infra",
     planId: "xeon-vps-1",
-    name: "Cloud VPS (Intel Xeon / Ryzen)",
+    name: "Cloud VPS (KVM NVMe)",
     description: "Pick OS, region, and hostname before checkout.",
     priceInr: 420,
     unitLabel: "from ₹420/mo",

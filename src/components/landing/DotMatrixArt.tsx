@@ -451,8 +451,8 @@ export function IsolationSchematicArt() {
       nvmeIops: "18.4k IOPS",
     },
     {
-      name: "ryzen-node-04",
-      role: "Ryzen 9 9950X · KVM",
+      name: "compute-node-04",
+      role: "High-Freq · KVM",
       state: burstSimulated ? "clamped at quota" : "nominal",
       atQuota: burstSimulated,
       filledCols: burstSimulated ? 24 : 9,

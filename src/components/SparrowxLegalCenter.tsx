@@ -279,7 +279,7 @@ export function SparrowxLegalCenter({
                       <span>Dedicated Silicon Allocation</span>
                     </div>
                     <p className="text-xs text-zinc-400">
-                      When your instance is provisioned, physical AMD Ryzen 9 9950X Zen 5 CPU cores and DDR5 ECC RAM channels are locked exclusively for your hypervisor container.
+                      When your instance is provisioned, dedicated physical CPU cores and DDR5 ECC RAM channels are locked exclusively for your hypervisor container.
                     </p>
                   </div>
 
@@ -516,7 +516,7 @@ export function SparrowxLegalCenter({
                     <strong>Deployment Terms:</strong> Nodes are provisioned with root access, automated Proxmox Linux bridge (<code className="font-mono text-white">vmbr0</code>), and Cloud-Init network configuration. Customers are the sole root administrators of their operating system.
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Refund Clause:</strong> Once the hypervisor reserves the AMD Ryzen 9 9950X compute threads, commits NVMe Gen5 storage, and assigns your static public IP, the server is deployed and <strong>strictly non-refundable</strong>.
+                    <strong>Refund Clause:</strong> Once the hypervisor reserves your dedicated compute threads, commits NVMe Gen5 storage, and assigns your static public IP, the server is deployed and <strong>strictly non-refundable</strong>.
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                     <strong>Data Security:</strong> Storage volumes are partitioned with strict hypervisor block-level isolation. Physical drives are cryptographically sanitized upon server termination.

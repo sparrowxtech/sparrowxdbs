@@ -186,37 +186,36 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
   it("renders SparrowxInfraEngine with all 3D processor components preserved, honest APAC terms, and zero upstream/hypervisor leaks", () => {
     const { container } = render(<SparrowxInfraEngine />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /Honest APAC Cloud Compute/i }),
+      screen.getByRole("heading", { level: 1, name: /Affordable Indian Cloud to Power Your Ideas/i }),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pause technology marquee|Play technology marquee/i })).toBeNull();
 
-    // Both interactive 3D WebGL processor chips must remain rendered!
+    // Both interactive 3D WebGL compute modules must remain rendered!
     expect(
-      screen.getAllByRole("img", { name: /Interactive 3D AMD Ryzen 9 9950X Processor/i }).length,
+      screen.getAllByRole("img", { name: /Interactive 3D Performance Compute Node/i }).length,
     ).toBeGreaterThan(0);
     expect(
-      screen.getAllByRole("img", { name: /Interactive 3D Intel Xeon Gold Enterprise Processor/i })
+      screen.getAllByRole("img", { name: /Interactive 3D Core Compute Node/i })
         .length,
     ).toBeGreaterThan(0);
 
-    // Both Xeon Gold & Ryzen 9 9950X VPS plans visible by default with INR primary & USD secondary pricing
-    expect(screen.getByRole("heading", { name: "Xeon Gold-1" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Ryzen VPS-1" })).toBeTruthy();
+    // Both Core & Performance VPS plans visible by default with INR primary & USD secondary pricing
+    expect(screen.getByRole("heading", { name: "Core VPS-1" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Perf VPS-1" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /INR/i }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getAllByText("₹699").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹949").length).toBeGreaterThan(0);
-    // Intel Xeon Gold must also be marketed as budget-friendly game hosting
-    expect(screen.getAllByText(/Enterprise ECC Compute|Intel Xeon Gold/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Enterprise ECC Compute|Core Compute/i).length).toBeGreaterThan(0);
 
     // Switch to Dedicated VDS tab and verify 1:1 pinned VDS plans appear
     fireEvent.click(screen.getByRole("tab", { name: /Dedicated VDS \(8 Plans\)/i }));
-    expect(screen.getByRole("heading", { name: "Xeon VDS-1" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Ryzen VDS-4" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Core VDS-1" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Perf VDS-4" })).toBeTruthy();
 
     // Switch to Compare All 16 Plans table view
     fireEvent.click(screen.getByRole("tab", { name: /Compare All 16 Plans/i }));
-    expect(screen.getByText("Xeon Gold-4")).toBeTruthy();
-    expect(screen.getByText("Ryzen VDS-2")).toBeTruthy();
+    expect(screen.getByText("Core VPS-4")).toBeTruthy();
+    expect(screen.getByText("Perf VDS-2")).toBeTruthy();
 
     // SparrowX Sec & NetSec logos must appear in Powered By
     expect(screen.getAllByText("SparrowX Sec").length).toBeGreaterThan(0);

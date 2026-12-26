@@ -155,7 +155,7 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
   {
     id: "infra",
     name: "SparrowX Cloud Infra (VPS & VDS)",
-    tagline: "Dual Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS, Dedicated VDS, and Bare Metal servers.",
+    tagline: "Affordable Indian cloud KVM VPS, Dedicated VDS, and Bare Metal servers.",
     domain: "infra.sparrowx.net",
     prodUrl: "https://infra.sparrowx.net/infra/dashboard",
     url: "/infra/dashboard",
@@ -1519,7 +1519,7 @@ export function ClientPortalView({
                   </div>
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">Cloud Infra</div>
-                    <div className="mt-1 font-mono text-xs font-bold text-orange-400">Ryzen 9 VPS / VDS</div>
+                    <div className="mt-1 font-mono text-xs font-bold text-orange-400">Cloud VPS / VDS</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Monthly billing via Coins</div>
                   </div>
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
@@ -1584,7 +1584,7 @@ export function ClientPortalView({
                       priceInr: 10000,
                       priceUsd: 120,
                       bonus: "+1,500 Bonus Coins",
-                      desc: "Dedicated Ryzen VDS, hyperscale defense & full cluster mesh.",
+                      desc: "Dedicated VDS, hyperscale defense & full cluster mesh.",
                     },
                   ].map((pkg) => (
                     <div

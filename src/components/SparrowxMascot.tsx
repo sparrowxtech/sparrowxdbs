@@ -70,7 +70,7 @@ export function resolveServiceExplanation(contextKey?: string): ServiceExplanati
       title: "SparrowX Cloud Infra Guide",
       badge: "Automated KVM · APAC",
       explanation:
-        "Pick Intel Xeon Gold or AMD Ryzen 9 9950X, choose your OS, and check out with Razorpay or Sparrow Credits — our hypervisor clones your template, assigns a dedicated public IPv4, resizes NVMe storage, and boots automatically.",
+        "Choose your compute tier and OS, then check out with Razorpay or Sparrow Credits — our hypervisor clones your template, assigns a dedicated public IPv4, resizes NVMe storage, and boots automatically.",
       coinsNote: "1 SparrowX Coin = ₹1 INR · Instant VPS & VDS checkout and renewals supported.",
       docsHref: "/docs/infra",
     };

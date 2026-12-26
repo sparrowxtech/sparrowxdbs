@@ -53,7 +53,7 @@ export function IntelXeonGoldPricingSection({
               id="xeon-gold-heading"
               className="text-3xl font-extrabold tracking-tight text-[#F4F6FA] sm:text-4xl lg:text-5xl"
             >
-              Intel Xeon Gold{" "}
+              Core Compute{" "}
               <span className="text-[#38BDF8]">
                 {activeTab === "vds" ? "Dedicated VDS" : "Cloud VPS"}
               </span>
@@ -79,7 +79,7 @@ export function IntelXeonGoldPricingSection({
             {!forcedTier && (
               <div
                 role="tablist"
-                aria-label="Intel Xeon Gold server isolation tier"
+                aria-label="Core Compute server isolation tier"
                 className="inline-flex flex-wrap rounded-xl border border-white/15 bg-[#080808] p-1"
               >
                 <button
@@ -118,7 +118,7 @@ export function IntelXeonGoldPricingSection({
             <div className="relative w-full max-w-[260px] sm:max-w-[300px]">
               <Real3DProcessorChip
                 variant="xeon"
-                alt="Interactive 3D Intel Xeon Gold Enterprise Processor"
+                alt="Interactive 3D Core Compute Node"
                 size="md"
               />
             </div>

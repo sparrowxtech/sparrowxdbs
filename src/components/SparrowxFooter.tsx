@@ -59,7 +59,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/sparrowx-logo.png",
     logoAlt: "SparrowX Cloud Infra — Sovereign KVM VPS and Dedicated VDS",
     description:
-      "Hardware-virtualized Intel Xeon Gold & AMD Ryzen 9 9950X VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with NVMe storage, per-region IPv4 allocation, and soft-cap bandwidth.",
+      "Hardware-virtualized VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with NVMe storage, per-region IPv4 allocation, and soft-cap bandwidth.",
     sectionTitle: "Cloud Infra",
     docsPath: "/docs",
     links: [

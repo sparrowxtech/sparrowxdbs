@@ -1403,7 +1403,7 @@ export default {
         const llmsBody = [
           "# SparrowX Technologies",
           "",
-          "> Independent cloud infrastructure: Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.",
+          "> Affordable Indian cloud infrastructure: KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.",
           "",
           "## Core Platforms",
           "- https://sparrowx.net/ — SparrowX Platform Hub, Support, Status & Client Area",

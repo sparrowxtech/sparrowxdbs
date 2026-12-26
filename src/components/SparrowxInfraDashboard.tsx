@@ -858,7 +858,7 @@ export function SparrowxInfraDashboard() {
             service="infra"
             serviceName="SparrowX Cloud Infra"
             embedded
-            description="Launch dedicated Ryzen 9 9950X & Intel Xeon Gold KVM VPS/VDS nodes across Singapore and Sydney. Contact our team on Discord or WhatsApp for a live demo and instant activation."
+            description="Launch dedicated Core & Performance KVM VPS/VDS nodes across India, Singapore, and Sydney. Contact our team on Discord or WhatsApp for a live demo and instant activation."
           >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
@@ -909,7 +909,7 @@ export function SparrowxInfraDashboard() {
                           : isEffectivelyRunning
                             ? "Running"
                             : activeServer.provisioningState === "pending_ryzen_delivery"
-                              ? "Ryzen Requested (24h)"
+                              ? "Performance Requested (24h)"
                               : activeServer.provisioningState === "awaiting_ip"
                                 ? "Awaiting IP"
                                 : isProvisioningPending
@@ -1325,7 +1325,7 @@ export function SparrowxInfraDashboard() {
                           <div className="space-y-1 text-xs min-w-0">
                             <div className="font-semibold">
                               {activeServer.provisioningState === "pending_ryzen_delivery"
-                                ? "AMD Ryzen Request Confirmed — 24-Hour Delivery"
+                                ? "Performance Tier Request Confirmed — 24-Hour Delivery"
                                 : activeServer.provisioningState === "awaiting_ip"
                                   ? "Waiting for SparrowX Cloud IPv4 Allocation"
                                   : activeServer.provisioningState === "failed"
