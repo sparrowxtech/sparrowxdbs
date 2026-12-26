@@ -164,7 +164,7 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     expect(legacyRes.status).toBe(400);
     const legacyJson = (await legacyRes.json()) as { ok: boolean; error: string };
     expect(legacyJson.ok).toBe(false);
-    expect(legacyJson.error).toContain("Razorpay");
+    expect(legacyJson.error).toContain("Pay");
 
     // Pro Vault (500 GB)
     const vaultRes = await makeReq({ planId: "drop-pro-vault", amountInr: 1 }, "198.51.100.61");

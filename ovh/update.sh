@@ -3508,61 +3508,52 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   fi
 
   if [ -n "${IS_PG_RUNNING}" ] && [ -n "${IS_PGRST_RUNNING}" ] && [ "${FORCE_DB_INSTALL}" = "false" ]; then
-    log_info "PostgreSQL & PostgREST running cleanly — rebuilding ${APP_SERVICE} container..."
-    UP_FLAGS=("up" "-d" "--no-build" "--remove-orphans")
+    log_info "PostgreSQL & PostgREST running cleanly — zero-downtime rolling update for ${APP_SERVICE} only (client servers & DB untouched)..."
+    APP_UPDATE_SERVICES=("${APP_SERVICE}")
+    if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
+      APP_UPDATE_SERVICES+=("deploy-worker")
+    fi
+    UP_FLAGS=("up" "-d" "--no-deps" "--no-build")
     [ "${SPARROWX_VAULT_UPDATED:-no}" = "yes" ] && UP_FLAGS+=("--force-recreate")
+    UP_FLAGS+=("${APP_UPDATE_SERVICES[@]}")
     if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Starting updated Docker container fleet" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
-        log_warn "Compose recreate hit stale container conflict — clearing stale containers & retrying without rebuilding"
-        docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
-        docker rm -f sparrowx-app sparrowx-phpmyadmin sparrowx-smtp sparrowx-traefik sparrowx-nginx >/dev/null 2>&1 || true
-        declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
-        if ! run_live_step "Retrying Docker container fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+      if ! run_live_step "Rolling update of ${APP_UPDATE_SERVICES[*]} (zero-downtime, DB & client nodes untouched)" compose_cmd -f "${COMPOSE_FILE}" "${UP_FLAGS[@]}"; then
+        log_warn "Scoped recreate of ${APP_UPDATE_SERVICES[*]} hit a conflict — clearing only orphaned temp containers and retrying (preserving postgres, postgrest, nginx & all client servers)"
+        docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-(app|deploy-worker)$' | xargs -r docker rm -f >/dev/null 2>&1 || true
+        if ! run_live_step "Retrying scoped startup of ${APP_UPDATE_SERVICES[*]}" compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build "${APP_UPDATE_SERVICES[@]}"; then
           BUILD_FAILED="true"
+          log_warn "Scoped update failed — existing live containers, database volumes, and client servers were NOT torn down."
         fi
       fi
       if [ "${BUILD_FAILED}" != "true" ]; then
-        docker start sparrowx-postgres sparrowx-postgrest sparrowx-app sparrowx-nginx >/dev/null 2>&1 || true
         render_sparrowx_nginx_conf
-        docker restart sparrowx-nginx >/dev/null 2>&1 || true
-        log_ok "Rebuilt and restarted ${APP_SERVICE} + sparrowx-nginx zero-downtime"
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
+          docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+        else
+          compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build nginx >/dev/null 2>&1 || docker start sparrowx-nginx >/dev/null 2>&1 || true
+        fi
+        log_ok "Updated ${APP_UPDATE_SERVICES[*]} and gracefully reloaded sparrowx-nginx (zero downtime for DB & client servers)"
       fi
     else
       BUILD_FAILED="true"
     fi
   else
     if port_held_by_other "${PG_HOST_PORT}" "sparrowx-postgres"; then
-      command -v fuser >/dev/null 2>&1 && fuser -k "${PG_HOST_PORT}/tcp" >/dev/null 2>&1 || true
-      sleep 1
-    fi
-    if port_held_by_other "${PG_HOST_PORT}" "sparrowx-postgres"; then
+      log_warn "Host port ${PG_HOST_PORT} is in use by another process — reassigning PG_HOST_PORT instead of killing it"
       PG_HOST_PORT="$(find_next_free_port 5433)"
       ensure_env_key "PG_HOST_PORT" "${PG_HOST_PORT}"
       export PG_HOST_PORT
-      log_warn "Host port 5432 in use — reassigned PG_HOST_PORT=${PG_HOST_PORT} in .env"
+      log_warn "Reassigned PG_HOST_PORT=${PG_HOST_PORT} in .env"
     fi
 
-    log_info "Building ${APP_SERVICE} image & launching Full-Stack Docker fleet via $(basename "${COMPOSE_FILE}")..."
+    log_info "Building ${APP_SERVICE} image & launching Full-Stack Docker fleet via $(basename "${COMPOSE_FILE}") (preserving existing DB volumes & client servers)..."
     if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Launching Full-Stack Docker fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
-        log_warn "Initial Compose startup hit conflict — cleaning bridge networks, stale containers & retrying (reusing built image)"
-        compose_cmd -f "${COMPOSE_FILE}" down --remove-orphans >/dev/null 2>&1 || true
+      if ! run_live_step "Launching Full-Stack Docker fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build; then
+        log_warn "Initial Compose startup hit a conflict — retrying safely without tearing down postgres, sparrowx_net, or client servers"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
-        docker rm -f sparrowx-postgres sparrowx-postgrest sparrowx-app sparrowx-smtp sparrowx-phpmyadmin sparrowx-traefik sparrowx-nginx sparrowx_postgres sparrowx_postgrest sparrowx_studio sparrowx_edge_proxy >/dev/null 2>&1 || true
-        docker network prune -f >/dev/null 2>&1 || true
-        declare -F ensure_docker_iptables_healthy >/dev/null 2>&1 && ensure_docker_iptables_healthy
-        free_docker_port_conflicts "${PG_HOST_PORT}" "sparrowx-postgres"
-        command -v fuser >/dev/null 2>&1 && fuser -k 5432/tcp >/dev/null 2>&1 || true
-        if is_port_busy "${PG_HOST_PORT}" || [ "${PG_HOST_PORT}" = "5432" ]; then
-          if is_port_busy 5432; then
-            PG_HOST_PORT="$(find_next_free_port 5433)"
-            ensure_env_key "PG_HOST_PORT" "${PG_HOST_PORT}"
-            export PG_HOST_PORT
-            log_warn "Assigned clean PG_HOST_PORT=${PG_HOST_PORT}"
-          fi
-        fi
-        if ! run_live_step "Retrying Full-Stack Docker fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build --remove-orphans; then
+        if ! run_live_step "Retrying safe Docker fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build; then
           BUILD_FAILED="true"
+          log_warn "Fleet startup failed — no volumes, networks, or running client servers were removed. Run 'docker ps' and check the failing container error above."
         fi
       fi
     else
@@ -3570,9 +3561,12 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     fi
     compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build postgres postgrest >/dev/null 2>&1 || true
     compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build nginx >/dev/null 2>&1 || true
-    docker start sparrowx-app sparrowx-nginx >/dev/null 2>&1 || true
     render_sparrowx_nginx_conf
-    docker restart sparrowx-nginx >/dev/null 2>&1 || true
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
+      docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+    else
+      docker start sparrowx-nginx >/dev/null 2>&1 || true
+    fi
   fi
 
   if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app"; then
@@ -3591,7 +3585,7 @@ if [ "${HAS_DOCKER}" = "true" ]; then
   ensure_game_letsencrypt_ssl
   ensure_core_letsencrypt_ssl
   render_sparrowx_nginx_conf
-  docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || docker restart sparrowx-nginx >/dev/null 2>&1 || true
+  docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
   if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
     run_live_step "Refreshing Let's Encrypt SSL certificates" bash "${INSTALL_DIR}/deploy/ssl-renew.sh" || true
   fi

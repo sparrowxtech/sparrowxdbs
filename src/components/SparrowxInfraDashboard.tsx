@@ -2276,10 +2276,10 @@ export function SparrowxInfraDashboard() {
                         <span>Universal SparrowX Coins · 1 Coin = ₹1 INR</span>
                       </div>
                       <h2 className="text-base font-semibold text-white">
-                        Sparrow Credits &amp; Razorpay Billing
+                        Sparrow Credits &amp; Pay Billing
                       </h2>
                       <p className="text-xs text-zinc-400 max-w-xl">
-                        Pay invoices or deploy new KVM servers using Razorpay or Sparrow Credits (1 Credit = ₹1). Servers renew and boot automatically on confirmation.
+                        Pay invoices or deploy new KVM servers using Pay or Sparrow Credits (1 Credit = ₹1). Servers renew and boot automatically on confirmation.
                       </p>
                     </div>
                     <button
@@ -2309,7 +2309,7 @@ export function SparrowxInfraDashboard() {
                     </div>
                     {recentOrders.length === 0 ? (
                       <p className="text-xs text-zinc-400">
-                        No transactions recorded in this session yet. Click the button above to top up or renew via Razorpay.
+                        No transactions recorded in this session yet. Click the button above to top up or renew.
                       </p>
                     ) : (
                       <div className="space-y-2">

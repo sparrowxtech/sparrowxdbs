@@ -293,7 +293,7 @@ function BillingPage() {
                 Billing &amp; Credits
               </h1>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                1 Credit = ₹1 · Paid via Razorpay
+                1 Credit = ₹1 · Instant Pay
               </p>
             </div>
 
@@ -312,7 +312,7 @@ function BillingPage() {
                 </div>
               </div>
               <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                Razorpay Live
+                Pay Live
               </span>
             </div>
           </div>
@@ -321,7 +321,7 @@ function BillingPage() {
             <div className="space-y-1">
               <h2 className="text-lg font-semibold text-white">Add Sparrow Credits</h2>
               <p className="text-xs text-zinc-400">
-                Top up once via Razorpay and pay instantly across every service.
+                Top up once and pay instantly across every service.
               </p>
             </div>
 
@@ -372,7 +372,7 @@ function BillingPage() {
                 className="h-11 px-6 rounded-xl bg-white hover:bg-zinc-200 text-black text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
               >
                 <CreditCard className="size-4" aria-hidden="true" />
-                <span>Top up ₹{safeTopup.toLocaleString("en-IN")} with Razorpay</span>
+                <span>Top up ₹{safeTopup.toLocaleString("en-IN")}</span>
               </button>
             </div>
           </div>

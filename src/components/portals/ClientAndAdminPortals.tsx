@@ -1539,7 +1539,7 @@ export function ClientPortalView({
                       <span>Purchase SparrowX Coins</span>
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      Fund your wallet instantly using Razorpay (UPI, Cards, NetBanking). Zero subscription lock-in.
+                      Fund your wallet instantly using UPI, Cards, or NetBanking. Zero subscription lock-in.
                     </p>
                   </div>
                   <div className="text-xs font-mono text-primary font-semibold">
@@ -1669,7 +1669,7 @@ export function ClientPortalView({
                   </div>
                   <div className="rounded-xl border border-border/60 bg-background/60 p-3">
                     <strong className="text-white block mb-0.5">3. Bank-Grade Security</strong>
-                    Encrypted storage with instant Razorpay verification.
+                    Encrypted storage with instant payment verification.
                   </div>
                 </div>
               </div>

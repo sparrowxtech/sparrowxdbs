@@ -92,17 +92,17 @@ function loadRazorpayCheckout(): Promise<RazorpayCheckoutCtor> {
     );
     if (existing) {
       existing.addEventListener("load", () =>
-        w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Razorpay failed to load")),
+        w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Checkout failed to load")),
       );
-      existing.addEventListener("error", () => reject(new Error("Razorpay failed to load")));
+      existing.addEventListener("error", () => reject(new Error("Checkout failed to load")));
       return;
     }
     const s = document.createElement("script");
     s.src = "https://checkout.razorpay.com/v1/checkout.js";
     s.async = true;
     s.onload = () =>
-      w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Razorpay failed to load"));
-    s.onerror = () => reject(new Error("Razorpay failed to load"));
+      w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Checkout failed to load"));
+    s.onerror = () => reject(new Error("Checkout failed to load"));
     document.body.appendChild(s);
   });
 }
@@ -295,7 +295,7 @@ export function UpiAutoPayModal({
   const handleOpenRazorpay = async () => {
     if (!order || openingRazorpay) return;
     if (!order.razorpayOrderId || !order.razorpayKeyId) {
-      setError("Razorpay order is not ready yet. Please reopen checkout.");
+      setError("Payment order is not ready yet. Please reopen checkout.");
       return;
     }
     setOpeningRazorpay(true);
@@ -354,7 +354,7 @@ export function UpiAutoPayModal({
                 }
               },
             )
-            .catch(() => setError("Network error verifying Razorpay payment."))
+            .catch(() => setError("Network error verifying payment."))
             .finally(() => {
               setVerifyingPayment(false);
               setOpeningRazorpay(false);
@@ -372,7 +372,7 @@ export function UpiAutoPayModal({
       });
       rz.open();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load Razorpay checkout.");
+      setError(err instanceof Error ? err.message : "Unable to load checkout.");
       setOpeningRazorpay(false);
     }
   };
@@ -405,7 +405,7 @@ export function UpiAutoPayModal({
                 SparrowX Checkout
               </h2>
               <p className="text-xs text-zinc-400 truncate">
-                Razorpay · UPI, Cards, NetBanking &amp; Wallets
+                Pay · UPI, Cards, NetBanking &amp; Wallets
               </p>
             </div>
           </div>
@@ -426,7 +426,7 @@ export function UpiAutoPayModal({
             <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#080808] p-1">
               {(
                 [
-                  { id: "razorpay", label: "Razorpay" },
+                  { id: "razorpay", label: "Pay" },
                   {
                     id: "sparrowx_coins",
                     label:
@@ -477,7 +477,7 @@ export function UpiAutoPayModal({
         {creating && (
           <div className="py-12 flex flex-col items-center gap-3 text-sm text-zinc-300">
             <Loader2 className="size-6 animate-spin text-white" aria-hidden="true" />
-            <span>Preparing Razorpay checkout...</span>
+            <span>Preparing checkout...</span>
           </div>
         )}
 
@@ -641,7 +641,7 @@ export function UpiAutoPayModal({
                     onClick={() => setPayMethod("razorpay")}
                     className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 px-4 py-2.5 text-sm font-bold text-black cursor-pointer transition-colors"
                   >
-                    <span>Pay ₹{order.amountInr.toLocaleString("en-IN")} with Razorpay</span>
+                    <span>Pay ₹{order.amountInr.toLocaleString("en-IN")}</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                 </div>
@@ -686,14 +686,14 @@ export function UpiAutoPayModal({
                   {verifyingPayment
                     ? "Verifying payment..."
                     : openingRazorpay
-                      ? "Opening Razorpay..."
-                      : `Pay ₹${order.amountInr.toLocaleString("en-IN")} with Razorpay`}
+                      ? "Opening Pay..."
+                      : `Pay ₹${order.amountInr.toLocaleString("en-IN")}`}
                 </span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </button>
 
               <p className="text-xs text-zinc-400 text-center">
-                UPI, Credit &amp; Debit Cards, NetBanking, and Wallets — verified automatically by Razorpay.
+                UPI, Credit &amp; Debit Cards, NetBanking, and Wallets — verified automatically.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">

@@ -2905,7 +2905,7 @@ export function ViralTrustBadgeAndOutreachSection({
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
-                <span>Instant Razorpay &amp; Sparrow Credits invoicing with downloadable receipts</span>
+                <span>Instant Pay &amp; Sparrow Credits invoicing with downloadable receipts</span>
               </div>
             </div>
           </div>

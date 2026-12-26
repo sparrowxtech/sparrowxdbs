@@ -188,7 +188,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
               </div>
             ) : (
               <p className="text-center text-[11px] text-muted-foreground">
-                Secured by Razorpay · UPI, cards, netbanking
+                Secured Pay · UPI, cards, netbanking
               </p>
             )}
             <div className={cn("grid grid-cols-1 gap-2", !IAAS_ONLY_REVIEW_MODE && "sm:grid-cols-2")}>

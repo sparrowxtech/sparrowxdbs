@@ -492,32 +492,49 @@ EOF_PVE
 
   # Prompt for Proxmox API credentials only if unreachable or forced
   if [ "${FORCE_WG_SETUP}" = "true" ] || [ "${pve_http}" != "200" ]; then
-    local _pve_prompt="  Enter or update Proxmox API credentials in .env? [Y/n]: "
-    [ "${pve_http}" = "200" ] && _pve_prompt="  Proxmox API is already reachable on ${pve_node}. Update Proxmox API credentials anyway? [y/N]: "
+    local _pve_prompt="  Enter or update Proxmox API credentials in .env? (Enter to skip & keep existing) [y/N]: "
+    [ "${pve_http}" = "200" ] && _pve_prompt="  Proxmox API is already reachable on ${pve_node}. Update Proxmox API credentials anyway? (Enter to skip) [y/N]: "
     read -r -p "${_pve_prompt}" _ans_pve
-    if { [ "${pve_http}" != "200" ] && [[ "${_ans_pve:-Y}" =~ ^[Yy]$ ]]; } || { [ "${pve_http}" = "200" ] && [[ "${_ans_pve:-N}" =~ ^[Yy]$ ]]; }; then
-      local in_url in_node in_tid in_tsec
-      read -r -p "  PROXMOX_API_URL [${pve_url:-https://10.99.0.2:8006}]: " in_url
-      in_url="${in_url:-${pve_url:-https://10.99.0.2:8006}}"
-      read -r -p "  PROXMOX_NODE [${pve_node:-spa}]: " in_node
-      in_node="${in_node:-${pve_node:-spa}}"
-      read -r -p "  PROXMOX_TOKEN_ID [${pve_tid:-dashboard@pve!webapp}]: " in_tid
-      in_tid="${in_tid:-${pve_tid:-dashboard@pve!webapp}}"
+    if [[ "${_ans_pve:-N}" =~ ^[Yy]$ ]]; then
+      local in_url in_node in_tid in_tsec any_pve_input=0
+      read -r -p "  PROXMOX_API_URL [keep ${pve_url:-existing}]: " in_url
+      read -r -p "  PROXMOX_NODE [keep ${pve_node:-existing}]: " in_node
+      read -r -p "  PROXMOX_TOKEN_ID [keep ${pve_tid:-existing}]: " in_tid
       read -r -p "  PROXMOX_TOKEN_SECRET [keep existing]: " in_tsec
-      in_tsec="${in_tsec:-${pve_tsec}}"
-      ensure_env_key "PROXMOX_API_URL" "${in_url}"
-      ensure_env_key "PROXMOX_NODE" "${in_node}"
-      ensure_env_key "PROXMOX_TOKEN_ID" "${in_tid}"
-      [ -n "${in_tsec}" ] && ensure_env_key "PROXMOX_TOKEN_SECRET" "${in_tsec}"
-      ensure_env_key "PROXMOX_TLS_INSECURE" "true"
-      env_changed=1
-      pve_url="${in_url}"; pve_node="${in_node}"; pve_tid="${in_tid}"; pve_tsec="${in_tsec}"
-      pve_http="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Authorization: PVEAPIToken=${pve_tid}=${pve_tsec}" "${pve_url%/}/api2/json/nodes/${pve_node}/qemu" 2>/dev/null || true)"
-      if [ "${pve_http}" = "200" ]; then
-        log_ok "Verified live Proxmox VE API connection to ${pve_node}!"
-      else
-        log_warn "Proxmox API still returned HTTP ${pve_http:-000}. Make sure the PVE script above has been run on Proxmox!"
+      if [ -n "${in_url}" ]; then
+        ensure_env_key "PROXMOX_API_URL" "${in_url%/}"
+        pve_url="${in_url%/}"
+        any_pve_input=1
       fi
+      if [ -n "${in_node}" ]; then
+        ensure_env_key "PROXMOX_NODE" "${in_node}"
+        pve_node="${in_node}"
+        any_pve_input=1
+      fi
+      if [ -n "${in_tid}" ]; then
+        ensure_env_key "PROXMOX_TOKEN_ID" "${in_tid}"
+        pve_tid="${in_tid}"
+        any_pve_input=1
+      fi
+      if [ -n "${in_tsec}" ]; then
+        ensure_env_key "PROXMOX_TOKEN_SECRET" "${in_tsec}"
+        pve_tsec="${in_tsec}"
+        any_pve_input=1
+      fi
+      if [ "${any_pve_input}" -eq 1 ]; then
+        ensure_env_key "PROXMOX_TLS_INSECURE" "true"
+        env_changed=1
+        pve_http="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 6 -H "Authorization: PVEAPIToken=${pve_tid}=${pve_tsec}" "${pve_url%/}/api2/json/nodes/${pve_node}/qemu" 2>/dev/null || true)"
+        if [ "${pve_http}" = "200" ]; then
+          log_ok "Verified live Proxmox VE API connection to ${pve_node}!"
+        else
+          log_warn "Proxmox API still returned HTTP ${pve_http:-000}. Make sure the PVE script above has been run on Proxmox!"
+        fi
+      else
+        log_ok "No new Proxmox credentials entered — skipped & kept existing .env values"
+      fi
+    else
+      log_ok "Skipped Proxmox credential update — kept existing .env values"
     fi
   else
     log_ok "Proxmox VE API already healthy — skipping Proxmox credential setup"

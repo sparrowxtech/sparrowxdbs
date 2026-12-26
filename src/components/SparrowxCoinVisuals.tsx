@@ -169,7 +169,7 @@ export function SparrowxCoinsMarketingBanner({
               </span>
             </h2>
             <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-zinc-300">
-              Fund your Sparrow Credits once via <strong>Razorpay</strong> and deploy across{" "}
+              Fund your Sparrow Credits once via <strong>Pay</strong> and deploy across{" "}
               {IAAS_ONLY_REVIEW_MODE
                 ? "Managed PostgreSQL, Deploy PaaS, Shield WAF, API Gateway, and encrypted tools"
                 : "Game Hosting, Ryzen NVMe VPS, Managed PostgreSQL, AI Agents, Shield WAF, and Deploy PaaS"}{" "}

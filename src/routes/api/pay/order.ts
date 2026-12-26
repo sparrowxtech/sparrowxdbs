@@ -118,7 +118,7 @@ export const Route = createFileRoute("/api/pay/order")({
           const rawMethod = typeof body.method === "string" ? body.method.trim().toLowerCase() : "razorpay";
           if (rawMethod !== "razorpay" && rawMethod !== "sparrowx_coins") {
             return Response.json(
-              { ok: false, error: "Only Razorpay and Sparrow Credits are supported." },
+              { ok: false, error: "Only Pay and Sparrow Credits are supported." },
               { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }

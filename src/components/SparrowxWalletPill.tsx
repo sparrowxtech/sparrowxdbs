@@ -202,7 +202,7 @@ export function SparrowxWalletPill({
             }}
             className="w-full rounded-xl bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] py-2 text-xs font-bold text-[#05060A] cursor-pointer"
           >
-            Top Up with Razorpay
+            Top Up &amp; Pay
           </button>
         </div>
       )}
