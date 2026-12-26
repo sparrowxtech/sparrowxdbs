@@ -23,7 +23,7 @@
 
  Usage:
    sudo sparrowx-noc                      # Launch live interactive Linux TUI
-   sudo sparrowx-noc --theme cyber        # Themes: cyber | emerald | crimson
+   sudo sparrowx-noc --theme btop         # Themes: btop | cyber | emerald | crimson
    sudo sparrowx-noc --iface enp1s0f0     # Pin specific network interface
    sparrowx-noc --once                    # Print single ANSI terminal snapshot
    sparrowx-noc --demo                    # Opt-in simulated telemetry preview
@@ -60,10 +60,10 @@ except ImportError:
     curses = None  # Handled gracefully for --once mode on non-curses systems
 
 
-VERSION = "2.8.0"
+VERSION = "2.9.0"
 SPARK_CHARS = " ▁▂▃▄▅▆▇█"
 IS_LINUX = sys.platform.startswith("linux")
-THEMES = ("cyber", "emerald", "crimson")
+THEMES = ("btop", "cyber", "emerald", "crimson")
 AUTOGUARD_MODES = ("monitor", "protect", "off")
 WHITELIST_FILE = Path("/opt/sparrowx/xdp/whitelist_ipv4.txt")
 BLOCKLIST_FILE = Path("/opt/sparrowx/xdp/blocked_ipv4.txt")
@@ -236,6 +236,77 @@ def make_block_bar(ratio: float, width: int) -> str:
     return "█" * filled + "░" * (width - filled)
 
 
+def make_braille_graph(
+    values: List[float], width: int, height: int = 2, inverted: bool = False
+) -> List[str]:
+    """Render a multi-row Unicode Braille graph (2 samples per column, 4 vertical dots per row)."""
+    width = max(4, width)
+    height = max(1, height)
+    total_samples = width * 2
+    if not values:
+        return ["⠀" * width for _ in range(height)]
+
+    slice_vals = list(values[-total_samples:])
+    if len(slice_vals) < total_samples:
+        slice_vals = [0.0] * (total_samples - len(slice_vals)) + slice_vals
+
+    peak = max(slice_vals) if slice_vals else 0.0
+    if peak <= 0.0:
+        if inverted:
+            baseline = chr(0x2800 | 0x01 | 0x08) * width
+            return [baseline] + ["⠀" * width for _ in range(height - 1)]
+        baseline = chr(0x2800 | 0x40 | 0x80) * width
+        return ["⠀" * width for _ in range(height - 1)] + [baseline]
+
+    total_dots = height * 4
+    left_bits = (0x40, 0x04, 0x02, 0x01)   # bottom -> top within a cell
+    right_bits = (0x80, 0x20, 0x10, 0x08)  # bottom -> top within a cell
+
+    # Compute dot heights [1..total_dots] (or 0 if value <= 0) for each sample
+    heights: List[int] = []
+    for v in slice_vals:
+        if v <= 0.0:
+            heights.append(0)
+        else:
+            d = int(round((v / peak) * total_dots))
+            heights.append(max(1, min(total_dots, d)))
+
+    rows: List[str] = []
+    for r in range(height):
+        # row 0 is top, row height-1 is bottom
+        chars: List[str] = []
+        for col in range(width):
+            lh = heights[col * 2]
+            rh = heights[col * 2 + 1]
+            bits = 0
+            if not inverted:
+                # bottom -> top fill
+                base_dot = (height - 1 - r) * 4
+                for d in range(4):
+                    level = base_dot + d + 1
+                    if lh >= level:
+                        bits |= left_bits[d]
+                    if rh >= level:
+                        bits |= right_bits[d]
+            else:
+                # top -> bottom mirrored fill (btop TX style)
+                base_dot = r * 4
+                for d in range(4):
+                    # d=0 is top dot of cell (bit index 3 in bottom->top tuple)
+                    level = base_dot + d + 1
+                    if lh >= level:
+                        bits |= left_bits[3 - d]
+                    if rh >= level:
+                        bits |= right_bits[3 - d]
+            chars.append(chr(0x2800 | bits))
+        rows.append("".join(chars))
+    return rows
+
+
+def make_braille_sparkline(values: List[float], width: int) -> str:
+    return make_braille_graph(values, width, height=1, inverted=False)[0]
+
+
 def run_cmd(cmd: List[str], timeout: float = 1.5) -> Tuple[int, str, str]:
     try:
         proc = subprocess.run(
@@ -305,9 +376,25 @@ class HostStats:
     is_root: bool = False
     cpu_pct: float = 0.0
     cpu_cores: int = 1
+    cpu_user_pct: float = 0.0
+    cpu_sys_pct: float = 0.0
+    cpu_iowait_pct: float = 0.0
+    cpu_per_core: List[float] = field(default_factory=list)
+    cpu_history: List[float] = field(default_factory=list)
     mem_used_gb: float = 0.0
     mem_total_gb: float = 0.0
+    mem_cached_gb: float = 0.0
     mem_pct: float = 0.0
+    swap_used_gb: float = 0.0
+    swap_total_gb: float = 0.0
+    swap_pct: float = 0.0
+    disk_used_gb: float = 0.0
+    disk_total_gb: float = 0.0
+    disk_pct: float = 0.0
+    procs_running: int = 0
+    procs_total: int = 0
+    cpu_freq_ghz: float = 0.0
+    cpu_temp_c: float = 0.0
     load_1m: float = 0.0
     load_5m: float = 0.0
     load_15m: float = 0.0
@@ -326,12 +413,18 @@ class NicStats:
     peak_tx_bps: float = 0.0
     rx_pps: float = 0.0
     tx_pps: float = 0.0
+    peak_rx_pps: float = 0.0
+    peak_tx_pps: float = 0.0
     rx_drop_ps: float = 0.0
     tx_drop_ps: float = 0.0
     rx_bytes_total: int = 0
     tx_bytes_total: int = 0
+    rx_pkts_total: int = 0
+    tx_pkts_total: int = 0
     rx_drops_total: int = 0
     tx_drops_total: int = 0
+    rx_errors_total: int = 0
+    tx_errors_total: int = 0
     rx_history: List[float] = field(default_factory=list)
     tx_history: List[float] = field(default_factory=list)
 
@@ -395,6 +488,8 @@ class RemoteTalker:
     risk: str  # WHITELIST | ADMIN | INTERNAL | SERVICE | BLOCKED | FLOOD | WARN | OK
     threat_score: int = 0
     safe_reason: str = ""
+    geo_compact: str = ""
+    isp: str = ""
 
 
 @dataclass
@@ -1391,12 +1486,16 @@ class TelemetryCollector:
         self._last_snapshot: Optional[DashboardSnapshot] = None
 
         self._prev_cpu: Optional[Tuple[int, int]] = None
+        self._prev_cpu_detail: Optional[Tuple[int, int, int, int, int]] = None
+        self._prev_per_core: Dict[str, Tuple[int, int]] = {}
         self._prev_net: Dict[str, Tuple[float, int, int, int, int, int, int]] = {}
         self._prev_xdp_drop: Optional[Tuple[float, int]] = None
         self._prev_snmp: Optional[Tuple[float, int, int, int, int]] = None
         self._prev_wg_bytes: Dict[str, Tuple[float, int, int]] = {}
         self._peak_rx_bps: float = 0.0
         self._peak_tx_bps: float = 0.0
+        self._peak_rx_pps: float = 0.0
+        self._peak_tx_pps: float = 0.0
 
         # Smart hysteresis & anti-flap state
         self._ip_strikes: Dict[str, int] = {}
@@ -1407,8 +1506,9 @@ class TelemetryCollector:
         self._strict_low_ticks: int = 0
         self._latest_whitelisted: Set[str] = set()
 
-        self.rx_history: Deque[float] = collections.deque(maxlen=72)
-        self.tx_history: Deque[float] = collections.deque(maxlen=72)
+        self.rx_history: Deque[float] = collections.deque(maxlen=160)
+        self.tx_history: Deque[float] = collections.deque(maxlen=160)
+        self.cpu_history: Deque[float] = collections.deque(maxlen=160)
 
         self.log_buffer: Deque[LogEvent] = collections.deque(maxlen=350)
         self._log_offsets: Dict[str, int] = {}
@@ -1555,6 +1655,8 @@ class TelemetryCollector:
         self.tx_history.clear()
         self._peak_rx_bps = 0.0
         self._peak_tx_bps = 0.0
+        self._peak_rx_pps = 0.0
+        self._peak_tx_pps = 0.0
         self.push_event("SYS", f"Switched primary telemetry interface to {self.active_iface}")
         return self.active_iface
 
@@ -1572,18 +1674,55 @@ class TelemetryCollector:
 
         try:
             with open("/proc/stat", "r", encoding="utf-8") as f:
-                parts = f.readline().split()
-            if len(parts) >= 5 and parts[0] == "cpu":
+                stat_lines = f.readlines()
+            per_core_vals: List[float] = []
+            for sline in stat_lines:
+                parts = sline.split()
+                if not parts or not parts[0].startswith("cpu"):
+                    continue
+                if len(parts) < 5:
+                    continue
+                name = parts[0]
                 nums = [int(x) for x in parts[1:9]]
-                idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+                user = nums[0] + (nums[1] if len(nums) > 1 else 0)
+                sys_t = nums[2] if len(nums) > 2 else 0
+                idle_only = nums[3] if len(nums) > 3 else 0
+                iowait = nums[4] if len(nums) > 4 else 0
+                idle = idle_only + iowait
                 total = sum(nums)
-                if self._prev_cpu is not None:
-                    d_idle = idle - self._prev_cpu[0]
-                    d_total = total - self._prev_cpu[1]
-                    if d_total > 0:
-                        hs.cpu_pct = max(0.0, min(100.0, (1.0 - d_idle / d_total) * 100.0))
-                self._prev_cpu = (idle, total)
-        except OSError:
+                if name == "cpu":
+                    if self._prev_cpu is not None:
+                        d_idle = idle - self._prev_cpu[0]
+                        d_total = total - self._prev_cpu[1]
+                        if d_total > 0:
+                            hs.cpu_pct = max(0.0, min(100.0, (1.0 - d_idle / d_total) * 100.0))
+                    if self._prev_cpu_detail is not None:
+                        du = user - self._prev_cpu_detail[0]
+                        ds = sys_t - self._prev_cpu_detail[1]
+                        dio = iowait - self._prev_cpu_detail[2]
+                        dt = total - self._prev_cpu_detail[4]
+                        if dt > 0:
+                            hs.cpu_user_pct = max(0.0, min(100.0, (du / dt) * 100.0))
+                            hs.cpu_sys_pct = max(0.0, min(100.0, (ds / dt) * 100.0))
+                            hs.cpu_iowait_pct = max(0.0, min(100.0, (dio / dt) * 100.0))
+                    self._prev_cpu = (idle, total)
+                    self._prev_cpu_detail = (user, sys_t, iowait, idle, total)
+                elif name[3:].isdigit():
+                    prev_c = self._prev_per_core.get(name)
+                    if prev_c is not None:
+                        dc_idle = idle - prev_c[0]
+                        dc_total = total - prev_c[1]
+                        if dc_total > 0:
+                            per_core_vals.append(max(0.0, min(100.0, (1.0 - dc_idle / dc_total) * 100.0)))
+                        else:
+                            per_core_vals.append(0.0)
+                    else:
+                        per_core_vals.append(0.0)
+                    self._prev_per_core[name] = (idle, total)
+            hs.cpu_per_core = per_core_vals
+            self.cpu_history.append(hs.cpu_pct)
+            hs.cpu_history = list(self.cpu_history)
+        except (OSError, ValueError):
             pass
 
         try:
@@ -1600,13 +1739,55 @@ class TelemetryCollector:
                 hs.mem_total_gb = total_kb / (1024 * 1024)
                 hs.mem_used_gb = used_kb / (1024 * 1024)
                 hs.mem_pct = (used_kb / total_kb) * 100.0
+            cached_kb = meminfo.get("Buffers", 0) + meminfo.get("Cached", 0)
+            hs.mem_cached_gb = cached_kb / (1024 * 1024)
+            swap_total_kb = meminfo.get("SwapTotal", 0)
+            swap_free_kb = meminfo.get("SwapFree", 0)
+            swap_used_kb = max(0, swap_total_kb - swap_free_kb)
+            if swap_total_kb > 0:
+                hs.swap_total_gb = swap_total_kb / (1024 * 1024)
+                hs.swap_used_gb = swap_used_kb / (1024 * 1024)
+                hs.swap_pct = (swap_used_kb / swap_total_kb) * 100.0
         except (OSError, ValueError):
+            pass
+
+        try:
+            du = shutil.disk_usage("/")
+            if du.total > 0:
+                hs.disk_total_gb = du.total / (1024 ** 3)
+                hs.disk_used_gb = du.used / (1024 ** 3)
+                hs.disk_pct = (du.used / du.total) * 100.0
+        except OSError:
             pass
 
         try:
             l1, l5, l15 = os.getloadavg()
             hs.load_1m, hs.load_5m, hs.load_15m = l1, l5, l15
         except OSError:
+            pass
+
+        try:
+            la_parts = Path("/proc/loadavg").read_text(encoding="utf-8").split()
+            if len(la_parts) >= 4 and "/" in la_parts[3]:
+                pr, pt = la_parts[3].split("/", 1)
+                hs.procs_running = int(pr)
+                hs.procs_total = int(pt)
+        except (OSError, ValueError):
+            pass
+
+        try:
+            freq_p = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+            if freq_p.exists():
+                hs.cpu_freq_ghz = int(freq_p.read_text(encoding="utf-8").strip()) / 1_000_000.0
+        except (OSError, ValueError):
+            pass
+
+        try:
+            temp_p = Path("/sys/class/thermal/thermal_zone0/temp")
+            if temp_p.exists():
+                raw_t = int(temp_p.read_text(encoding="utf-8").strip())
+                hs.cpu_temp_c = raw_t / 1000.0 if raw_t > 200 else float(raw_t)
+        except (OSError, ValueError):
             pass
 
         try:
@@ -1666,13 +1847,19 @@ class TelemetryCollector:
                         continue
                     rx_bytes = int(cols[0])
                     rx_pkts = int(cols[1])
+                    rx_err = int(cols[2])
                     rx_drop = int(cols[3])
                     tx_bytes = int(cols[8])
                     tx_pkts = int(cols[9])
+                    tx_err = int(cols[10])
                     tx_drop = int(cols[11])
 
                     ns.rx_bytes_total = rx_bytes
                     ns.tx_bytes_total = tx_bytes
+                    ns.rx_pkts_total = rx_pkts
+                    ns.tx_pkts_total = tx_pkts
+                    ns.rx_errors_total = rx_err
+                    ns.tx_errors_total = tx_err
                     ns.rx_drops_total = rx_drop
                     ns.tx_drops_total = tx_drop
 
@@ -1695,8 +1882,12 @@ class TelemetryCollector:
 
         self._peak_rx_bps = max(self._peak_rx_bps, ns.rx_bps)
         self._peak_tx_bps = max(self._peak_tx_bps, ns.tx_bps)
+        self._peak_rx_pps = max(self._peak_rx_pps, ns.rx_pps)
+        self._peak_tx_pps = max(self._peak_tx_pps, ns.tx_pps)
         ns.peak_rx_bps = self._peak_rx_bps
         ns.peak_tx_bps = self._peak_tx_bps
+        ns.peak_rx_pps = self._peak_rx_pps
+        ns.peak_tx_pps = self._peak_tx_pps
 
         self.rx_history.append(ns.rx_bps)
         self.tx_history.append(ns.tx_bps)
@@ -2568,6 +2759,8 @@ class TelemetryCollector:
                     risk=risk,
                     threat_score=score,
                     safe_reason=safe_reason,
+                    geo_compact=geo.compact_location_str() if geo else "",
+                    isp=geo.isp_str() if geo else "",
                 )
             )
 
@@ -3161,10 +3354,22 @@ class TelemetryCollector:
         wave = 0.65 + 0.35 * math.sin(t * 0.6)
         rx_bps = 380_000_000 + 240_000_000 * wave
         tx_bps = 110_000_000 + 45_000_000 * math.cos(t * 0.4)
+        cpu_pct = 18.4 + 4.2 * wave
+        rx_pps = 64200 + 18500 * wave
+        tx_pps = 21400 + 4100 * wave
         self._peak_rx_bps = max(self._peak_rx_bps, rx_bps)
         self._peak_tx_bps = max(self._peak_tx_bps, tx_bps)
+        self._peak_rx_pps = max(self._peak_rx_pps, rx_pps)
+        self._peak_tx_pps = max(self._peak_tx_pps, tx_pps)
         self.rx_history.append(rx_bps)
         self.tx_history.append(tx_bps)
+        self.cpu_history.append(cpu_pct)
+        if len(self.rx_history) < 40:
+            for k in range(40):
+                w0 = 0.55 + 0.45 * math.sin((t - 40 + k) * 0.45)
+                self.rx_history.appendleft(220_000_000 + 360_000_000 * w0)
+                self.tx_history.appendleft(65_000_000 + 110_000_000 * (0.5 + 0.5 * math.cos((t - 40 + k) * 0.35)))
+                self.cpu_history.appendleft(14.0 + 32.0 * (0.5 + 0.5 * math.sin((t - 40 + k) * 0.3)))
 
         if t % 3 == 0:
             self.push_event(
@@ -3175,15 +3380,35 @@ class TelemetryCollector:
         wl_set = {w.ip for w in self._demo_whitelisted}
         bl_set = {b.ip for b in self._demo_banned}
 
+        demo_cores = [
+            max(1.0, min(99.0, cpu_pct + 12.0 * math.sin(t * 0.5 + c * 0.9)))
+            for c in range(8)
+        ]
         host = HostStats(
             hostname="ovh-edge-01.sparrowx.net",
             kernel="6.8.0-49-generic",
             is_root=True,
-            cpu_pct=18.4 + 4.2 * wave,
+            cpu_pct=cpu_pct,
             cpu_cores=16,
+            cpu_user_pct=cpu_pct * 0.62,
+            cpu_sys_pct=cpu_pct * 0.28,
+            cpu_iowait_pct=cpu_pct * 0.10,
+            cpu_per_core=demo_cores,
+            cpu_history=list(self.cpu_history),
             mem_used_gb=6.8,
             mem_total_gb=32.0,
+            mem_cached_gb=9.4,
             mem_pct=21.2,
+            swap_used_gb=0.4,
+            swap_total_gb=8.0,
+            swap_pct=5.0,
+            disk_used_gb=84.2,
+            disk_total_gb=240.0,
+            disk_pct=35.1,
+            procs_running=3,
+            procs_total=284,
+            cpu_freq_ghz=3.42,
+            cpu_temp_c=46.0,
             load_1m=1.42,
             load_5m=1.18,
             load_15m=0.94,
@@ -3198,12 +3423,18 @@ class TelemetryCollector:
             tx_bps=tx_bps,
             peak_rx_bps=self._peak_rx_bps,
             peak_tx_bps=self._peak_tx_bps,
-            rx_pps=64200 + 18500 * wave,
-            tx_pps=21400 + 4100 * wave,
+            rx_pps=rx_pps,
+            tx_pps=tx_pps,
+            peak_rx_pps=self._peak_rx_pps,
+            peak_tx_pps=self._peak_tx_pps,
             rx_drop_ps=38400 + 9200 * wave,
             tx_drop_ps=0.0,
             rx_bytes_total=842_910_234_112 + t * 50_000_000,
             tx_bytes_total=319_482_118_904 + t * 18_000_000,
+            rx_pkts_total=1_284_910_000 + t * 64000,
+            tx_pkts_total=612_440_000 + t * 21000,
+            rx_errors_total=0,
+            tx_errors_total=0,
             rx_drops_total=14_820_441 + t * 38000,
             tx_drops_total=0,
             rx_history=list(self.rx_history),
@@ -3245,12 +3476,12 @@ class TelemetryCollector:
             ProtectedBackend("sparrowx-netsec", "DOCKER", "127.0.0.1", ":8090", "PROTECTED", handshake_age="14d"),
         ]
         raw_talkers = [
-            RemoteTalker("45.155.205.91", 74, 2, 34, 14, 38, "443,51820", "nginx", "FLOOD"),
-            RemoteTalker("185.220.101.42", 52, 0, 19, 8, 33, "53,28015", "kernel", "FLOOD"),
-            RemoteTalker("194.26.135.88", 29, 18, 4, 7, 0, "443,80", "nginx", "WARN"),
-            RemoteTalker("51.79.142.18", 12, 12, 0, 0, 1, "51820,443", "wg", "OK"),
-            RemoteTalker("139.99.84.201", 9, 9, 0, 0, 1, "51821,443", "wg", "OK"),
-            RemoteTalker("172.69.34.102", 6, 6, 0, 0, 0, "443", "nginx", "OK"),
+            RemoteTalker("45.155.205.91", 74, 2, 34, 14, 38, "443,51820", "nginx", "FLOOD", threat_score=88, geo_compact="RU/Moscow", isp="HOSTKEY B.V."),
+            RemoteTalker("185.220.101.42", 52, 0, 19, 8, 33, "53,28015", "kernel", "FLOOD", threat_score=82, geo_compact="DE/Hesse", isp="Zwiebelfreunde"),
+            RemoteTalker("194.26.135.88", 29, 18, 4, 7, 0, "443,80", "nginx", "WARN", threat_score=48, geo_compact="US/CA", isp="FiberState LLC"),
+            RemoteTalker("51.79.142.18", 12, 12, 0, 0, 1, "51820,443", "wg", "OK", safe_reason="Edge Peer #1", geo_compact="SG/SG", isp="OVH SAS"),
+            RemoteTalker("139.99.84.201", 9, 9, 0, 0, 1, "51821,443", "wg", "OK", safe_reason="Origin SG-01", geo_compact="SG/SG", isp="OVH SAS"),
+            RemoteTalker("172.69.34.102", 6, 6, 0, 0, 0, "443", "nginx", "OK", safe_reason="Cloudflare Edge", geo_compact="US/CA", isp="Cloudflare"),
         ]
         for tk in raw_talkers:
             if tk.ip in wl_set:
@@ -3514,8 +3745,14 @@ class SparrowxCursesApp:
     P_BADGE_AMBER = 12
     P_TITLE_PILL = 13
     P_WHITELIST = 14
+    P_TITLE_NUM = 15
+    P_GRAD_LOW = 16
+    P_GRAD_MID = 17
+    P_GRAD_HIGH = 18
+    P_NET_RX = 19
+    P_NET_TX = 20
 
-    def __init__(self, collector: TelemetryCollector, interval: float = 1.0, theme: str = "cyber"):
+    def __init__(self, collector: TelemetryCollector, interval: float = 1.0, theme: str = "btop"):
         self.collector = collector
         self.interval = max(0.3, interval)
         self.theme_idx = THEMES.index(theme) if theme in THEMES else 0
@@ -3546,10 +3783,34 @@ class SparrowxCursesApp:
             bg = curses.COLOR_BLACK
 
         hi = getattr(curses, "COLORS", 8) >= 256
+        can_ext = getattr(curses, "COLOR_PAIRS", 64) > 20
         t = self.theme_name
 
         if hi:
-            if t == "cyber":
+            if t == "btop":
+                # Authentic btop++ palette (charcoal borders, sky-blue accents, teal RX, orchid TX, gradient meters)
+                curses.init_pair(self.P_BORDER, 240, bg)        # Muted charcoal-slate
+                curses.init_pair(self.P_ACCENT, 75, bg)         # Sky blue
+                curses.init_pair(self.P_GOOD, 78, bg)           # Mint green
+                curses.init_pair(self.P_WARN, 220, bg)          # Warm gold
+                curses.init_pair(self.P_DANGER, 203, bg)        # Coral crimson
+                curses.init_pair(self.P_XDP, 141, bg)           # Soft violet
+                curses.init_pair(self.P_TEXT, 252, bg)          # Crisp light gray-white
+                curses.init_pair(self.P_MUTED, 244, bg)         # Slate gray
+                curses.init_pair(self.P_HEADER_BAR, 255, 235)   # White on dark graphite
+                curses.init_pair(self.P_BADGE_RED, 255, 196)    # Alert Red Pill
+                curses.init_pair(self.P_BADGE_GREEN, 16, 78)    # Healthy Mint Pill
+                curses.init_pair(self.P_BADGE_AMBER, 16, 220)   # Warning Amber Pill
+                curses.init_pair(self.P_TITLE_PILL, 16, 75)     # Dark on Sky Blue
+                curses.init_pair(self.P_WHITELIST, 114, bg)     # Soft sage green
+                if can_ext:
+                    curses.init_pair(self.P_TITLE_NUM, 203, bg) # Rose/coral pane number
+                    curses.init_pair(self.P_GRAD_LOW, 78, bg)   # Gradient low (mint)
+                    curses.init_pair(self.P_GRAD_MID, 220, bg)  # Gradient mid (gold)
+                    curses.init_pair(self.P_GRAD_HIGH, 196, bg) # Gradient high (crimson)
+                    curses.init_pair(self.P_NET_RX, 43, bg)     # btop teal/cyan-green RX
+                    curses.init_pair(self.P_NET_TX, 177, bg)    # btop orchid/violet TX
+            elif t == "cyber":
                 # Sleek Neon Cyan / Electric Violet / Emerald / Crimson SOC
                 curses.init_pair(self.P_BORDER, 39, bg)        # Electric Cyan
                 curses.init_pair(self.P_ACCENT, 51, bg)        # Neon Aqua
@@ -3565,6 +3826,13 @@ class SparrowxCursesApp:
                 curses.init_pair(self.P_BADGE_AMBER, 16, 214)  # Warning Amber Pill
                 curses.init_pair(self.P_TITLE_PILL, 16, 45)    # Dark on Bright Cyan
                 curses.init_pair(self.P_WHITELIST, 84, bg)     # Bright Seafoam Green
+                if can_ext:
+                    curses.init_pair(self.P_TITLE_NUM, 51, bg)
+                    curses.init_pair(self.P_GRAD_LOW, 48, bg)
+                    curses.init_pair(self.P_GRAD_MID, 214, bg)
+                    curses.init_pair(self.P_GRAD_HIGH, 197, bg)
+                    curses.init_pair(self.P_NET_RX, 48, bg)
+                    curses.init_pair(self.P_NET_TX, 214, bg)
             elif t == "emerald":
                 # Matrix / Stealth Phosphor NOC
                 curses.init_pair(self.P_BORDER, 35, bg)
@@ -3581,6 +3849,13 @@ class SparrowxCursesApp:
                 curses.init_pair(self.P_BADGE_AMBER, 16, 220)
                 curses.init_pair(self.P_TITLE_PILL, 16, 46)
                 curses.init_pair(self.P_WHITELIST, 120, bg)
+                if can_ext:
+                    curses.init_pair(self.P_TITLE_NUM, 82, bg)
+                    curses.init_pair(self.P_GRAD_LOW, 82, bg)
+                    curses.init_pair(self.P_GRAD_MID, 220, bg)
+                    curses.init_pair(self.P_GRAD_HIGH, 196, bg)
+                    curses.init_pair(self.P_NET_RX, 82, bg)
+                    curses.init_pair(self.P_NET_TX, 220, bg)
             else:
                 # Crimson Tactical Red-Team Ops
                 curses.init_pair(self.P_BORDER, 161, bg)
@@ -3597,6 +3872,13 @@ class SparrowxCursesApp:
                 curses.init_pair(self.P_BADGE_AMBER, 16, 214)
                 curses.init_pair(self.P_TITLE_PILL, 255, 161)
                 curses.init_pair(self.P_WHITELIST, 86, bg)
+                if can_ext:
+                    curses.init_pair(self.P_TITLE_NUM, 213, bg)
+                    curses.init_pair(self.P_GRAD_LOW, 80, bg)
+                    curses.init_pair(self.P_GRAD_MID, 214, bg)
+                    curses.init_pair(self.P_GRAD_HIGH, 196, bg)
+                    curses.init_pair(self.P_NET_RX, 80, bg)
+                    curses.init_pair(self.P_NET_TX, 204, bg)
         else:
             # Clean 16-color fallback
             curses.init_pair(self.P_BORDER, curses.COLOR_CYAN, bg)
@@ -3613,6 +3895,14 @@ class SparrowxCursesApp:
             curses.init_pair(self.P_BADGE_AMBER, curses.COLOR_BLACK, curses.COLOR_YELLOW)
             curses.init_pair(self.P_TITLE_PILL, curses.COLOR_BLACK, curses.COLOR_CYAN)
             curses.init_pair(self.P_WHITELIST, curses.COLOR_GREEN, bg)
+            if can_ext:
+                curses.init_pair(self.P_TITLE_NUM, curses.COLOR_RED, bg)
+                curses.init_pair(self.P_GRAD_LOW, curses.COLOR_GREEN, bg)
+                curses.init_pair(self.P_GRAD_MID, curses.COLOR_YELLOW, bg)
+                curses.init_pair(self.P_GRAD_HIGH, curses.COLOR_RED, bg)
+                curses.init_pair(self.P_NET_RX, curses.COLOR_CYAN, bg)
+                curses.init_pair(self.P_NET_TX, curses.COLOR_MAGENTA, bg)
+        self._has_ext_pairs = can_ext
 
     def _safe_addstr(self, win, y: int, x: int, text: str, attr: int = 0) -> None:
         max_y, max_x = win.getmaxyx()
@@ -3626,10 +3916,46 @@ class SparrowxCursesApp:
         except curses.error:
             pass
 
+    def _pair(self, pair_id: int, fallback_id: int) -> int:
+        if pair_id >= 15 and not getattr(self, "_has_ext_pairs", False):
+            return curses.color_pair(fallback_id)
+        return curses.color_pair(pair_id)
+
+    def _draw_gradient_bar(
+        self, win, y: int, x: int, ratio: float, width: int, char: str = "■", empty_char: str = "╌"
+    ) -> None:
+        """Draw a btop-style multi-color meter bar (low=mint, mid=gold, high=crimson)."""
+        width = max(4, width)
+        clamped = max(0.0, min(1.0, ratio))
+        filled = int(round(clamped * width))
+        for i in range(width):
+            pos = (i + 1) / float(width)
+            if i < filled:
+                if pos < 0.50:
+                    attr = self._pair(self.P_GRAD_LOW, self.P_GOOD)
+                elif pos <= 0.78:
+                    attr = self._pair(self.P_GRAD_MID, self.P_WARN)
+                else:
+                    attr = self._pair(self.P_GRAD_HIGH, self.P_DANGER)
+                self._safe_addstr(win, y, x + i, char, attr)
+            else:
+                self._safe_addstr(win, y, x + i, empty_char, curses.color_pair(self.P_MUTED))
+
+    def _draw_braille_rows(self, win, start_y: int, x: int, rows: List[str], attr: int) -> int:
+        h, _ = win.getmaxyx()
+        drawn = 0
+        for idx, line in enumerate(rows):
+            ry = start_y + idx
+            if ry >= h - 1:
+                break
+            self._safe_addstr(win, ry, x, line, attr)
+            drawn += 1
+        return drawn
+
     def _draw_rounded_box(
-        self, stdscr, y: int, x: int, h: int, w: int, title: str, active: bool = False
+        self, stdscr, y: int, x: int, h: int, w: int, title: str, active: bool = False, right_tag: str = ""
     ):
-        """Draw a sleek rounded Unicode pane card with a high-contrast title pill."""
+        """Draw a sleek rounded Unicode pane card with btop-style or pill title."""
         if h < 4 or w < 14:
             return None
         win = stdscr.derwin(h, w, y, x)
@@ -3645,18 +3971,52 @@ class SparrowxCursesApp:
         except curses.error:
             pass
 
-        pill_attr = curses.color_pair(self.P_TITLE_PILL if active else self.P_ACCENT) | curses.A_BOLD
-        self._safe_addstr(win, 0, 2, f" ◆ {title} ", pill_attr)
+        if self.theme_name == "btop":
+            m = re.match(r"^\[(\d+)\]\s*(.*)$", title)
+            if m:
+                num_tok = f"[{m.group(1)}]"
+                rest_tok = m.group(2)
+                self._safe_addstr(win, 0, 2, num_tok, self._pair(self.P_TITLE_NUM, self.P_DANGER) | curses.A_BOLD)
+                self._safe_addstr(win, 0, 2 + len(num_tok), "─", b_attr)
+                t_attr = (curses.color_pair(self.P_TITLE_PILL) if active else curses.color_pair(self.P_TEXT)) | curses.A_BOLD
+                self._safe_addstr(win, 0, 3 + len(num_tok), f" {rest_tok} ", t_attr)
+            else:
+                t_attr = (curses.color_pair(self.P_TITLE_PILL) if active else curses.color_pair(self.P_TEXT)) | curses.A_BOLD
+                self._safe_addstr(win, 0, 2, f" {title} ", t_attr)
+        else:
+            pill_attr = curses.color_pair(self.P_TITLE_PILL if active else self.P_ACCENT) | curses.A_BOLD
+            self._safe_addstr(win, 0, 2, f" ◆ {title} ", pill_attr)
+
+        if right_tag:
+            rt = f" {right_tag} "
+            rx = w - len(rt) - 2
+            min_x = min(w - 4, len(title) + 8)
+            if rx > min_x:
+                rt_attr = curses.color_pair(self.P_ACCENT if active else self.P_MUTED) | curses.A_BOLD
+                self._safe_addstr(win, 0, rx, rt, rt_attr)
         return win
 
-    # -- Top Master Telemetry Header (2-Line Aesthetic Strip) ------------------
+    def _log_counts_tag(self, snap: DashboardSnapshot) -> str:
+        counts: Dict[str, int] = {}
+        for ev in snap.logs[-120:]:
+            counts[ev.tag] = counts.get(ev.tag, 0) + 1
+        parts: List[str] = []
+        for k in ("BAN", "DROP", "XDP", "AUTH", "WAF", "WHT"):
+            if counts.get(k):
+                parts.append(f"{k}:{counts[k]}")
+        return " ".join(parts[:4])
 
-    def _render_header(self, stdscr, snap: DashboardSnapshot, w: int) -> None:
+    # -- Top Master Telemetry Header (2 or 3-Line Aesthetic Strip) -------------
+
+    def _render_header(self, stdscr, snap: DashboardSnapshot, w: int, compact: bool = False) -> None:
+        hs = snap.host
         mode_tag = " DEMO" if snap.demo_mode else " LIVE"
-        root_tag = "ROOT" if snap.host.is_root else "USER"
+        root_tag = "ROOT" if hs.is_root else "USER"
+        k_short = hs.kernel.split("-")[0] if hs.kernel else "linux"
         left = (
-            f" ◆ SPARROWX MASTER CYBERSECURITY NOC v{VERSION} [{mode_tag.strip()}]  │  "
-            f"{snap.host.hostname} ({root_tag})  │  NIC: {snap.nic.iface} ({snap.nic.ipv4} · {snap.nic.link_speed})  │  "
+            f" ◆ SPARROWX NOC v{VERSION} [{mode_tag.strip()}] │ "
+            f"{hs.hostname} ({k_short}/{root_tag}) │ "
+            f"NIC: {snap.nic.iface} ({snap.nic.ipv4} · {snap.nic.link_speed}) │ "
             f"THEME: {self.theme_name.upper()}"
         )
         self._safe_addstr(stdscr, 0, 0, left.ljust(max(1, w - 1)), curses.color_pair(self.P_HEADER_BAR) | curses.A_BOLD)
@@ -3670,21 +4030,85 @@ class SparrowxCursesApp:
         bx = max(0, w - len(badge) - 1)
         self._safe_addstr(stdscr, 0, bx, badge, curses.color_pair(t_pair) | curses.A_BOLD)
 
-        # Sub-header hardware & policy summary strip (line 1)
-        cpu_bar = make_bar(snap.host.cpu_pct / 100.0, 8)
-        ram_bar = make_bar(snap.host.mem_pct / 100.0, 8)
-        disc_s = f"DISCORD:ON({self.collector.discord.sent_count})" if self.collector.discord.enabled else "DISCORD:OFF"
-        sub = (
-            f" CPU [{cpu_bar}] {snap.host.cpu_pct:4.1f}% ({snap.host.cpu_cores}c)  │  "
-            f"RAM [{ram_bar}] {snap.host.mem_used_gb:.1f}/{snap.host.mem_total_gb:.1f}GB  │  "
-            f"UP {snap.host.uptime_str}  │  "
-            f"GUARD:{snap.filtration.autoguard_mode.upper()}  │  "
-            f"{disc_s}  │  "
-            f"⛔ {len(snap.blocked_ips)} BLK · ✓ {len(snap.whitelisted_ips)} WL · 🛡️ {snap.filtration.safeguard_protected} SAFE"
-        )
-        self._safe_addstr(stdscr, 1, 0, sub, curses.color_pair(self.P_MUTED))
+        # Line 1: Hardware & System telemetry with btop-style gradient bars
+        x = 1
+        cpu_lbl = "CPU "
+        self._safe_addstr(stdscr, 1, x, cpu_lbl, curses.color_pair(self.P_ACCENT) | curses.A_BOLD)
+        x += len(cpu_lbl)
+        self._draw_gradient_bar(stdscr, 1, x, hs.cpu_pct / 100.0, 8, char="■", empty_char="╌")
+        x += 8
+        cpu_info = f" {hs.cpu_pct:4.1f}%"
+        if w >= 118:
+            cpu_info += f" (u{hs.cpu_user_pct:.0f}/s{hs.cpu_sys_pct:.0f}/i{hs.cpu_iowait_pct:.0f})"
+        cpu_info += f" │ LOAD {hs.load_1m:.2f}/{hs.load_5m:.2f}/{hs.load_15m:.2f}"
+        if hs.procs_total > 0 and w >= 100:
+            cpu_info += f" │ PROC {hs.procs_running}/{hs.procs_total}"
+        cpu_info += " │ "
+        self._safe_addstr(stdscr, 1, x, cpu_info, curses.color_pair(self.P_TEXT))
+        x += len(cpu_info)
 
-    # -- Pane 1: Traffic, Sparklines, Kernel SNMP & XDP Filtration -------------
+        if x + 18 < w:
+            ram_lbl = "RAM "
+            self._safe_addstr(stdscr, 1, x, ram_lbl, curses.color_pair(self.P_ACCENT) | curses.A_BOLD)
+            x += len(ram_lbl)
+            self._draw_gradient_bar(stdscr, 1, x, hs.mem_pct / 100.0, 8, char="■", empty_char="╌")
+            x += 8
+            ram_info = f" {hs.mem_used_gb:.1f}/{hs.mem_total_gb:.1f}G"
+            if hs.mem_cached_gb > 0 and w >= 126:
+                ram_info += f" (c{hs.mem_cached_gb:.1f}G)"
+            self._safe_addstr(stdscr, 1, x, ram_info, curses.color_pair(self.P_TEXT))
+            x += len(ram_info)
+
+        extras: List[str] = []
+        if hs.swap_total_gb > 0:
+            extras.append(f"SWP {hs.swap_used_gb:.1f}/{hs.swap_total_gb:.1f}G")
+        if hs.disk_total_gb > 0:
+            extras.append(f"DSK {hs.disk_used_gb:.0f}/{hs.disk_total_gb:.0f}G ({hs.disk_pct:.0f}%)")
+        if extras and x + 4 < w:
+            ext_str = " │ " + " │ ".join(extras)
+            self._safe_addstr(stdscr, 1, x, ext_str, curses.color_pair(self.P_MUTED))
+
+        # Line 2 (when not compact): Per-core CPU mini-readout + uptime/freq/temp + policy counts
+        if not compact:
+            cx = 1
+            if hs.cpu_per_core:
+                cores_to_show = hs.cpu_per_core[:8]
+                for idx, val in enumerate(cores_to_show):
+                    tok = f"C{idx}:{val:2.0f}% "
+                    if cx + len(tok) > w - 58:
+                        break
+                    if val >= 80:
+                        c_attr = self._pair(self.P_GRAD_HIGH, self.P_DANGER)
+                    elif val >= 50:
+                        c_attr = self._pair(self.P_GRAD_MID, self.P_WARN)
+                    else:
+                        c_attr = self._pair(self.P_GRAD_LOW, self.P_GOOD)
+                    self._safe_addstr(stdscr, 2, cx, tok, c_attr)
+                    cx += len(tok)
+                if len(hs.cpu_per_core) > 8 and cx + 16 < w - 50:
+                    avg_c = sum(hs.cpu_per_core) / len(hs.cpu_per_core)
+                    max_c = max(hs.cpu_per_core)
+                    tail = f"+{len(hs.cpu_per_core) - 8}c(avg{avg_c:.0f}/mx{max_c:.0f}) "
+                    self._safe_addstr(stdscr, 2, cx, tail, curses.color_pair(self.P_MUTED))
+                    cx += len(tail)
+            else:
+                lbl = f"CORES:{hs.cpu_cores} "
+                self._safe_addstr(stdscr, 2, cx, lbl, curses.color_pair(self.P_MUTED))
+                cx += len(lbl)
+
+            disc_s = f"DISCORD:ON({self.collector.discord.sent_count})" if self.collector.discord.enabled else "DISCORD:OFF"
+            meta_parts: List[str] = [f"UP {hs.uptime_str}"]
+            if hs.cpu_freq_ghz > 0:
+                meta_parts.append(f"{hs.cpu_freq_ghz:.2f}GHz")
+            if hs.cpu_temp_c > 0:
+                meta_parts.append(f"{hs.cpu_temp_c:.0f}°C")
+            meta_parts.append(f"GUARD:{snap.filtration.autoguard_mode.upper()}")
+            meta_parts.append(disc_s)
+            meta_parts.append(f"⛔ {len(snap.blocked_ips)} BLK · ✓ {len(snap.whitelisted_ips)} WL · 🛡 {snap.filtration.safeguard_protected} SAFE")
+            meta_str = "│ " + " │ ".join(meta_parts)
+            self._safe_addstr(stdscr, 2, cx, meta_str, curses.color_pair(self.P_MUTED))
+
+    # -- Pane 1: Traffic, Braille/Sparklines, Kernel SNMP & XDP Filtration -----
 
     def _render_pane_traffic(self, win, snap: DashboardSnapshot) -> None:
         if win is None:
@@ -3693,28 +4117,57 @@ class SparrowxCursesApp:
         inner_w = max(10, w - 4)
         nic = snap.nic
         f = snap.filtration
+        is_btop = self.theme_name == "btop"
+        use_2row = (is_btop and h >= 14) or (self.focused_pane == 1 and h >= 16)
+        rx_attr = self._pair(self.P_NET_RX, self.P_GOOD)
+        tx_attr = self._pair(self.P_NET_TX, self.P_WARN)
+
+        avg_rx_pkt = int(nic.rx_bps / 8.0 / nic.rx_pps) if nic.rx_pps > 0 else 0
+        avg_tx_pkt = int(nic.tx_bps / 8.0 / nic.tx_pps) if nic.tx_pps > 0 else 0
+        graph_w = max(8, inner_w - 6)
 
         row = 1
+        pk_rx_s = f" (pk {fmt_pps(nic.peak_rx_pps)})" if nic.peak_rx_pps > 0 and w >= 78 else ""
+        avg_rx_s = f" │ Avg {avg_rx_pkt}B" if w >= 66 else ""
         self._safe_addstr(
             win, row, 2,
-            f"IN  (RX) {fmt_bps(nic.rx_bps):>10}  │ {fmt_pps(nic.rx_pps):>9}  │ Peak {fmt_bps(nic.peak_rx_bps):>10}  │ Drop {fmt_pps(nic.rx_drop_ps)}",
-            curses.color_pair(self.P_GOOD) | curses.A_BOLD,
+            f"IN  (RX) {fmt_bps(nic.rx_bps):>10} │ {fmt_pps(nic.rx_pps):>9}{pk_rx_s} │ Peak {fmt_bps(nic.peak_rx_bps):>10}{avg_rx_s} │ Drop {fmt_pps(nic.rx_drop_ps)}",
+            rx_attr | curses.A_BOLD,
         )
         row += 1
         if row < h - 1:
-            self._safe_addstr(win, row, 2, f"RX ▸ {make_sparkline(nic.rx_history, max(8, inner_w - 6))}", curses.color_pair(self.P_GOOD))
-            row += 1
+            if is_btop or self.focused_pane == 1:
+                g_rows = make_braille_graph(nic.rx_history, graph_w, height=2 if use_2row else 1, inverted=False)
+                for idx, gl in enumerate(g_rows):
+                    if row >= h - 1:
+                        break
+                    lbl = "RX ▸ " if idx == 0 else "     "
+                    self._safe_addstr(win, row, 2, f"{lbl}{gl}", rx_attr)
+                    row += 1
+            else:
+                self._safe_addstr(win, row, 2, f"RX ▸ {make_sparkline(nic.rx_history, graph_w)}", rx_attr)
+                row += 1
 
         if row < h - 1:
+            avg_tx_s = f" │ Avg {avg_tx_pkt}B" if w >= 66 else ""
             self._safe_addstr(
                 win, row, 2,
-                f"OUT (TX) {fmt_bps(nic.tx_bps):>10}  │ {fmt_pps(nic.tx_pps):>9}  │ Peak {fmt_bps(nic.peak_tx_bps):>10}  │ Tot {fmt_bytes(nic.rx_bytes_total)}/{fmt_bytes(nic.tx_bytes_total)}",
-                curses.color_pair(self.P_WARN) | curses.A_BOLD,
+                f"OUT (TX) {fmt_bps(nic.tx_bps):>10} │ {fmt_pps(nic.tx_pps):>9} │ Peak {fmt_bps(nic.peak_tx_bps):>10}{avg_tx_s} │ Tot {fmt_bytes(nic.rx_bytes_total)}/{fmt_bytes(nic.tx_bytes_total)}",
+                tx_attr | curses.A_BOLD,
             )
             row += 1
         if row < h - 1:
-            self._safe_addstr(win, row, 2, f"TX ▸ {make_sparkline(nic.tx_history, max(8, inner_w - 6))}", curses.color_pair(self.P_WARN))
-            row += 1
+            if is_btop or self.focused_pane == 1:
+                g_rows = make_braille_graph(nic.tx_history, graph_w, height=2 if use_2row else 1, inverted=use_2row)
+                for idx, gl in enumerate(g_rows):
+                    if row >= h - 1:
+                        break
+                    lbl = "TX ▸ " if idx == 0 else "     "
+                    self._safe_addstr(win, row, 2, f"{lbl}{gl}", tx_attr)
+                    row += 1
+            else:
+                self._safe_addstr(win, row, 2, f"TX ▸ {make_sparkline(nic.tx_history, graph_w)}", tx_attr)
+                row += 1
 
         if row < h - 1:
             self._safe_addstr(win, row, 2, "╌" * inner_w, curses.color_pair(self.P_MUTED))
@@ -3752,20 +4205,84 @@ class SparrowxCursesApp:
         if row < h - 1:
             self._safe_addstr(
                 win, row, 2,
-                f"L3/L4    UDP:{fmt_pps(f.udp_in_ps)} (err:{f.udp_err_ps:.0f}/s)  TCP-Retrans:{f.tcp_retrans_ps:.1f}/s  ICMP:{f.icmp_in_ps:.1f}/s",
+                f"L3/L4    UDP:{fmt_pps(f.udp_in_ps)} (err:{f.udp_err_ps:.0f}/s)  TCP-Retr:{f.tcp_retrans_ps:.1f}/s  ICMP:{f.icmp_in_ps:.1f}/s  Err({nic.rx_errors_total}/{nic.tx_errors_total})",
                 curses.color_pair(self.P_MUTED),
             )
             row += 1
 
         if row < h - 1:
             ct_ratio = (f.conntrack_count / f.conntrack_max) if f.conntrack_max > 0 else 0.0
-            bar = make_block_bar(ct_ratio, 10)
             syn_attr = curses.color_pair(self.P_DANGER) | curses.A_BOLD if f.syn_recv_count >= 15 else curses.color_pair(self.P_GOOD)
-            self._safe_addstr(
-                win, row, 2,
-                f"State    CT:{fmt_count(f.conntrack_count)}/{fmt_count(f.conntrack_max)} [{bar}]  SYN:{f.syn_recv_count}  TW:{f.time_wait_count}  EST:{f.established_count}",
-                syn_attr,
-            )
+            prefix = f"State    CT:{fmt_count(f.conntrack_count)}/{fmt_count(f.conntrack_max)} ({ct_ratio * 100.0:.1f}%) "
+            self._safe_addstr(win, row, 2, prefix, syn_attr)
+            bar_x = 2 + len(prefix)
+            if bar_x + 12 < w - 2:
+                self._draw_gradient_bar(win, row, bar_x, ct_ratio, 10, char="■", empty_char="╌")
+                tail = f"  SYN:{f.syn_recv_count}  TW:{f.time_wait_count}  EST:{f.established_count}"
+                self._safe_addstr(win, row, bar_x + 10, tail, syn_attr)
+            row += 1
+
+        # Zoomed deep-dive section: CPU history Braille, per-core bars, Mem/Swap/Disk, NICs
+        if self.focused_pane == 1 and row + 3 < h - 1:
+            hs = snap.host
+            row += 1
+            if row < h - 1:
+                self._safe_addstr(win, row, 2, "╌" * inner_w, curses.color_pair(self.P_MUTED))
+                row += 1
+            if row < h - 1:
+                cpu_hdr = (
+                    f"SYSTEM DEEP DIVE │ CPU {hs.cpu_pct:.1f}% "
+                    f"(user:{hs.cpu_user_pct:.1f}% sys:{hs.cpu_sys_pct:.1f}% iowait:{hs.cpu_iowait_pct:.1f}%) "
+                    f"│ Load {hs.load_1m:.2f}/{hs.load_5m:.2f}/{hs.load_15m:.2f}"
+                )
+                if hs.cpu_freq_ghz > 0:
+                    cpu_hdr += f" │ {hs.cpu_freq_ghz:.2f}GHz"
+                if hs.cpu_temp_c > 0:
+                    cpu_hdr += f" │ {hs.cpu_temp_c:.0f}°C"
+                self._safe_addstr(win, row, 2, cpu_hdr, curses.color_pair(self.P_ACCENT) | curses.A_BOLD)
+                row += 1
+            if row + 1 < h - 1:
+                cpu_rows = make_braille_graph(hs.cpu_history, graph_w, height=2, inverted=False)
+                for idx, gl in enumerate(cpu_rows):
+                    if row >= h - 1:
+                        break
+                    lbl = "CPU▸ " if idx == 0 else "     "
+                    self._safe_addstr(win, row, 2, f"{lbl}{gl}", self._pair(self.P_GRAD_LOW, self.P_GOOD))
+                    row += 1
+            if hs.cpu_per_core and row < h - 1:
+                cols_per_row = max(1, min(4, inner_w // 26))
+                col_w = inner_w // cols_per_row
+                for i in range(0, min(len(hs.cpu_per_core), 16), cols_per_row):
+                    if row >= h - 1:
+                        break
+                    for j in range(cols_per_row):
+                        ci = i + j
+                        if ci >= len(hs.cpu_per_core):
+                            break
+                        val = hs.cpu_per_core[ci]
+                        bx = 2 + j * col_w
+                        lbl = f"C{ci:<2} "
+                        self._safe_addstr(win, row, bx, lbl, curses.color_pair(self.P_MUTED))
+                        bw = max(6, col_w - 13)
+                        self._draw_gradient_bar(win, row, bx + len(lbl), val / 100.0, bw, char="■", empty_char="╌")
+                        self._safe_addstr(win, row, bx + len(lbl) + bw + 1, f"{val:4.1f}%", curses.color_pair(self.P_TEXT))
+                    row += 1
+            if row < h - 1:
+                mem_line = (
+                    f"RAM  {hs.mem_used_gb:.2f}/{hs.mem_total_gb:.2f}GB ({hs.mem_pct:.1f}%) "
+                    f"Cache:{hs.mem_cached_gb:.2f}GB  │  "
+                    f"SWAP {hs.swap_used_gb:.2f}/{hs.swap_total_gb:.2f}GB ({hs.swap_pct:.1f}%)  │  "
+                    f"DISK / {hs.disk_used_gb:.1f}/{hs.disk_total_gb:.1f}GB ({hs.disk_pct:.1f}%)"
+                )
+                self._safe_addstr(win, row, 2, mem_line, curses.color_pair(self.P_TEXT))
+                row += 1
+            if row < h - 1 and nic.available_ifaces:
+                nics_line = (
+                    f"NICs ({len(nic.available_ifaces)}): " + ", ".join(nic.available_ifaces)
+                    + f"  │  Totals: RX {fmt_count(nic.rx_pkts_total)} pkts ({fmt_bytes(nic.rx_bytes_total)}), "
+                    + f"TX {fmt_count(nic.tx_pkts_total)} pkts ({fmt_bytes(nic.tx_bytes_total)})"
+                )
+                self._safe_addstr(win, row, 2, nics_line, curses.color_pair(self.P_MUTED))
 
     # -- Pane 2: Protected Downstream Servers, Tunnels & Open Ports ------------
 
@@ -3773,12 +4290,30 @@ class SparrowxCursesApp:
         if win is None:
             return
         h, w = win.getmaxyx()
-        self._safe_addstr(
-            win, 1, 2,
-            f"{'TARGET':<14} {'TYPE':<9} {'TUNNEL IP':<15} {'STATUS':<10} {'FLOW / AGE'}",
-            curses.color_pair(self.P_ACCENT) | curses.A_BOLD,
+        show_totals = (w >= 72) or (self.focused_pane == 2)
+        hdr = (
+            f"{'TARGET':<14} {'TYPE':<9} {'TUNNEL IP':<15} {'STATUS':<10} {'FLOW / AGE':<20} {'TOTAL RX/TX'}"
+            if show_totals
+            else f"{'TARGET':<14} {'TYPE':<9} {'TUNNEL IP':<15} {'STATUS':<10} {'FLOW / AGE'}"
         )
-        max_row = h - 2 if snap.listening_ports else h - 1
+        self._safe_addstr(win, 1, 2, hdr, curses.color_pair(self.P_ACCENT) | curses.A_BOLD)
+        ports_lines: List[str] = []
+        if snap.listening_ports:
+            full_ports = "OPEN PORTS: " + "  ".join(snap.listening_ports)
+            avail_pw = max(16, w - 4)
+            if self.focused_pane == 2 and len(full_ports) > avail_pw:
+                cur = "OPEN PORTS:"
+                for p in snap.listening_ports:
+                    cand = f"{cur}  {p}" if cur != "OPEN PORTS:" else f"{cur} {p}"
+                    if len(cand) > avail_pw and len(ports_lines) < 1:
+                        ports_lines.append(cur)
+                        cur = f"            {p}"
+                    else:
+                        cur = cand
+                ports_lines.append(cur)
+            else:
+                ports_lines = [full_ports]
+        max_row = h - 1 - len(ports_lines)
 
         if not snap.backends:
             self._safe_addstr(win, 3, 2, "No WireGuard tunnels (spx_*/wg*) or Docker backends active.", curses.color_pair(self.P_WARN))
@@ -3798,13 +4333,19 @@ class SparrowxCursesApp:
                     if b.kind == "WG-TUNNEL" and (b.rx_bps > 0 or b.tx_bps > 0)
                     else f"{b.endpoint} ({b.handshake_age})"
                 )
-                line = f"{b.name[:14]:<14} {b.kind[:9]:<9} {b.tunnel_ip[:15]:<15} {b.status[:10]:<10} {flow}"
+                if show_totals:
+                    tot = f"{fmt_bytes(b.rx_bytes)}/{fmt_bytes(b.tx_bytes)}" if b.kind == "WG-TUNNEL" else "-"
+                    line = f"{b.name[:14]:<14} {b.kind[:9]:<9} {b.tunnel_ip[:15]:<15} {b.status[:10]:<10} {flow[:20]:<20} {tot}"
+                else:
+                    line = f"{b.name[:14]:<14} {b.kind[:9]:<9} {b.tunnel_ip[:15]:<15} {b.status[:10]:<10} {flow}"
                 self._safe_addstr(win, row, 2, line, st_attr)
                 row += 1
 
-        if snap.listening_ports and h >= 5:
-            ports_line = "OPEN PORTS: " + "  ".join(snap.listening_ports)
-            self._safe_addstr(win, h - 2, 2, ports_line, curses.color_pair(self.P_MUTED))
+        if ports_lines and h >= 5:
+            for idx, pl in enumerate(ports_lines):
+                ry = h - 1 - len(ports_lines) + idx
+                if ry >= 2:
+                    self._safe_addstr(win, ry, 2, pl, curses.color_pair(self.P_MUTED))
 
     # -- Pane 3: Live Active IP Connections & Top Talkers ----------------------
 
@@ -3814,18 +4355,25 @@ class SparrowxCursesApp:
         q = self.filter_text.lower()
         return [
             t for t in snap.talkers
-            if q in t.ip.lower() or q in t.ports.lower() or q in t.process.lower() or q in t.risk.lower()
+            if q in t.ip.lower()
+            or q in t.ports.lower()
+            or q in t.process.lower()
+            or q in t.risk.lower()
+            or q in t.geo_compact.lower()
+            or q in t.isp.lower()
         ]
 
     def _render_pane_connections(self, win, snap: DashboardSnapshot) -> None:
         if win is None:
             return
         h, w = win.getmaxyx()
-        self._safe_addstr(
-            win, 1, 2,
-            f"{'REMOTE IP':<16} {'TOT':>4} {'EST':>4} {'SYN':>4} {'TW':>3} {'UDP':>4} {'PORTS':<10} {'PROC':<8} {'STATE'}",
-            curses.color_pair(self.P_ACCENT) | curses.A_BOLD,
+        show_geo = w >= 86
+        hdr = (
+            f"{'REMOTE IP':<16} {'TOT':>4} {'EST':>4} {'SYN':>4} {'TW':>3} {'UDP':>4} {'PORTS':<10} {'PROC':<8} {'STATE':<10} {'GEO / ISP'}"
+            if show_geo
+            else f"{'REMOTE IP':<16} {'TOT':>4} {'EST':>4} {'SYN':>4} {'TW':>3} {'UDP':>4} {'PORTS':<10} {'PROC':<8} {'STATE'}"
         )
+        self._safe_addstr(win, 1, 2, hdr, curses.color_pair(self.P_ACCENT) | curses.A_BOLD)
         talkers = self._filtered_talkers(snap)
         if not talkers:
             msg = f"No connections matching '{self.filter_text}'." if self.filter_text else "No external remote connections currently active."
@@ -3833,12 +4381,14 @@ class SparrowxCursesApp:
             return
 
         self.selected_talker_idx = max(0, min(self.selected_talker_idx, len(talkers) - 1))
-        visible_rows = max(1, h - 3)
+        has_inspector = h >= 7
+        list_end_row = h - 2 if has_inspector else h - 1
+        visible_rows = max(1, list_end_row - 2)
         start_idx = max(0, self.selected_talker_idx - visible_rows + 1)
 
         row = 2
         for idx in range(start_idx, len(talkers)):
-            if row >= h - 1:
+            if row >= list_end_row:
                 break
             t = talkers[idx]
             if t.risk in ("WHITELIST", "ADMIN", "INTERNAL", "HOST", "SERVICE", "BACKEND"):
@@ -3865,12 +4415,27 @@ class SparrowxCursesApp:
                 badge = f"{t.risk}({t.threat_score})"
             else:
                 badge = t.risk
-            line = (
-                f"{t.ip[:16]:<16} {t.total_conns:>4} {t.established:>4} {t.syn_recv:>4} "
-                f"{t.time_wait:>3} {t.udp_conns:>4} {t.ports[:10]:<10} {t.process[:8]:<8} {badge}"
-            )
+            if show_geo:
+                geo_isp = " · ".join(p for p in (t.geo_compact, t.isp) if p) or "-"
+                line = (
+                    f"{t.ip[:16]:<16} {t.total_conns:>4} {t.established:>4} {t.syn_recv:>4} "
+                    f"{t.time_wait:>3} {t.udp_conns:>4} {t.ports[:10]:<10} {t.process[:8]:<8} {badge:<10} {geo_isp}"
+                )
+            else:
+                line = (
+                    f"{t.ip[:16]:<16} {t.total_conns:>4} {t.established:>4} {t.syn_recv:>4} "
+                    f"{t.time_wait:>3} {t.udp_conns:>4} {t.ports[:10]:<10} {t.process[:8]:<8} {badge}"
+                )
             self._safe_addstr(win, row, 2, line, attr)
             row += 1
+
+        if has_inspector:
+            sel = talkers[self.selected_talker_idx]
+            geo_s = sel.geo_compact or "-"
+            isp_s = sel.isp or "-"
+            risk_s = f"{sel.risk}" + (f" ({sel.safe_reason})" if sel.safe_reason else (f" score:{sel.threat_score}" if sel.threat_score > 0 else ""))
+            insp = f"SEL {sel.ip} │ {geo_s} · {isp_s} │ :{sel.ports} ({sel.process}) │ {risk_s} │ [b] Ban [w] WL"
+            self._safe_addstr(win, h - 2, 2, insp, curses.color_pair(self.P_ACCENT))
 
     # -- Pane 4: Dedicated Blocklist & Whitelist Manager -----------------------
 
@@ -4024,12 +4589,18 @@ class SparrowxCursesApp:
                 if row < h - 1:
                     self._safe_addstr(win, row, 2, "  0 IPs whitelisted (press [w] to trust an IP)", curses.color_pair(self.P_MUTED))
             else:
+                show_wl_geo = (w >= 68) or (self.policy_view == 2)
                 for x in whitelisted:
                     if row >= h - 1:
                         break
+                    geo_suffix = ""
+                    if show_wl_geo and not snap.demo_mode and is_valid_ipv4(x.ip):
+                        g = self.collector.geo_resolver.get_cached_or_queue(x.ip)
+                        if g.status in ("ok", "private"):
+                            geo_suffix = f" ({g.compact_location_str()}" + (f" · {g.isp_str()}" if g.status == "ok" else "") + ")"
                     self._safe_addstr(
                         win, row, 2,
-                        f"  {x.ip:<16} [{x.source:<4}] {x.note}",
+                        f"  {x.ip:<16} [{x.source:<4}] {x.note}{geo_suffix}",
                         curses.color_pair(self.P_WHITELIST),
                     )
                     row += 1
@@ -4056,7 +4627,12 @@ class SparrowxCursesApp:
             for x in whitelisted:
                 if row >= h - 1:
                     break
-                self._safe_addstr(win, row, 2, f"  {x.ip:<16} [{x.source:<4}] {x.note}", curses.color_pair(self.P_WHITELIST))
+                geo_suffix = ""
+                if not snap.demo_mode and is_valid_ipv4(x.ip):
+                    g = self.collector.geo_resolver.get_cached_or_queue(x.ip)
+                    if g.status in ("ok", "private"):
+                        geo_suffix = f" │ {g.compact_location_str()}" + (f" · {g.isp_str()}" if g.status == "ok" else "")
+                self._safe_addstr(win, row, 2, f"  {x.ip:<16} [{x.source:<4}] {x.note}{geo_suffix}", curses.color_pair(self.P_WHITELIST))
                 row += 1
 
     # -- Pane 5: Live Security & Filtration Event Stream -----------------------
@@ -4176,10 +4752,12 @@ class SparrowxCursesApp:
                     curses.color_pair(self.P_DANGER) | curses.A_BOLD,
                 )
             else:
-                self._render_header(stdscr, snap, w)
-                body_y = 2
-                body_h = h - 3
+                header_h = 3 if h >= 24 else 2
+                self._render_header(stdscr, snap, w, compact=(header_h == 2))
+                body_y = header_h
+                body_h = h - header_h - 1
                 view_names = ("SPLIT", "BLOCKLIST", "WHITELIST")
+                log_tag = self._log_counts_tag(snap)
 
                 if self.focused_pane in (1, 2, 3, 4, 5):
                     titles = {
@@ -4189,7 +4767,8 @@ class SparrowxCursesApp:
                         4: f"[4] WHITELIST & BLOCKLIST MANAGER [{view_names[self.policy_view]}] (ZOOMED — press 0)",
                         5: "[5] LIVE SECURITY & FILTRATION EVENT STREAM (ZOOMED — press 0)",
                     }
-                    win = self._draw_rounded_box(stdscr, body_y, 0, body_h, w, titles[self.focused_pane], active=True)
+                    rtag = log_tag if self.focused_pane == 5 else (snap.nic.link_speed if self.focused_pane == 1 and snap.nic.link_speed != "-" else "")
+                    win = self._draw_rounded_box(stdscr, body_y, 0, body_h, w, titles[self.focused_pane], active=True, right_tag=rtag)
                     if self.focused_pane == 1:
                         self._render_pane_traffic(win, snap)
                     elif self.focused_pane == 2:
@@ -4201,7 +4780,7 @@ class SparrowxCursesApp:
                     elif self.focused_pane == 5:
                         self._render_pane_logs(win, snap)
                 else:
-                    top_h = max(11, min(13, body_h // 3 + 1))
+                    top_h = max(12, min(15, body_h // 3 + 2)) if body_h >= 30 else max(11, min(12, body_h // 3 + 1))
                     bot_h = max(6, min(10, body_h // 3 - 1))
                     mid_h = max(7, body_h - top_h - bot_h)
                     left_w = int(w * 0.56)
@@ -4210,6 +4789,7 @@ class SparrowxCursesApp:
                     w1 = self._draw_rounded_box(
                         stdscr, body_y, 0, top_h, left_w,
                         f"[1] TRAFFIC & XDP FILTRATION ({snap.nic.iface})",
+                        right_tag=snap.nic.link_speed if snap.nic.link_speed != "-" else "",
                     )
                     w2 = self._draw_rounded_box(
                         stdscr, body_y, left_w, top_h, right_w,
@@ -4226,6 +4806,7 @@ class SparrowxCursesApp:
                     w5 = self._draw_rounded_box(
                         stdscr, body_y + top_h + mid_h, 0, bot_h, w,
                         f"[5] LIVE SECURITY & FILTRATION LOGS {'[PAUSED]' if self.paused else '[LIVE]'}",
+                        right_tag=log_tag,
                     )
 
                     self._render_pane_traffic(w1, snap)
@@ -4344,56 +4925,91 @@ class SparrowxCursesApp:
 # Non-Interactive Aesthetic ANSI Snapshot Renderer (--once)
 # ------------------------------------------------------------------------------
 
-def render_ansi_snapshot(snap: DashboardSnapshot, use_color: bool = True, theme: str = "cyber") -> str:
+def render_ansi_snapshot(snap: DashboardSnapshot, use_color: bool = True, theme: str = "btop") -> str:
     if not use_color:
-        C = {k: "" for k in ("rst", "bold", "accent", "good", "warn", "danger", "xdp", "wl", "dim")}
+        C = {k: "" for k in ("rst", "bold", "accent", "good", "warn", "danger", "xdp", "wl", "dim", "rx", "tx", "num")}
+    elif theme == "btop":
+        C = {
+            "rst": "\033[0m", "bold": "\033[1m",
+            "accent": "\033[38;5;75m", "good": "\033[38;5;78m", "warn": "\033[38;5;220m",
+            "danger": "\033[38;5;203m", "xdp": "\033[38;5;141m", "wl": "\033[38;5;114m",
+            "dim": "\033[38;5;244m", "rx": "\033[38;5;43m", "tx": "\033[38;5;177m", "num": "\033[38;5;203m",
+        }
     elif theme == "emerald":
         C = {
             "rst": "\033[0m", "bold": "\033[1m",
             "accent": "\033[38;5;46m", "good": "\033[38;5;82m", "warn": "\033[38;5;220m",
-            "danger": "\033[38;5;196m", "xdp": "\033[38;5;50m", "wl": "\033[38;5;120m", "dim": "\033[38;5;244m",
+            "danger": "\033[38;5;196m", "xdp": "\033[38;5;50m", "wl": "\033[38;5;120m",
+            "dim": "\033[38;5;244m", "rx": "\033[38;5;82m", "tx": "\033[38;5;220m", "num": "\033[38;5;82m",
         }
     elif theme == "crimson":
         C = {
             "rst": "\033[0m", "bold": "\033[1m",
             "accent": "\033[38;5;204m", "good": "\033[38;5;80m", "warn": "\033[38;5;214m",
-            "danger": "\033[38;5;196m", "xdp": "\033[38;5;213m", "wl": "\033[38;5;86m", "dim": "\033[38;5;245m",
+            "danger": "\033[38;5;196m", "xdp": "\033[38;5;213m", "wl": "\033[38;5;86m",
+            "dim": "\033[38;5;245m", "rx": "\033[38;5;80m", "tx": "\033[38;5;204m", "num": "\033[38;5;213m",
         }
     else:
         C = {
             "rst": "\033[0m", "bold": "\033[1m",
             "accent": "\033[38;5;45m", "good": "\033[38;5;48m", "warn": "\033[38;5;214m",
-            "danger": "\033[38;5;197m", "xdp": "\033[38;5;177m", "wl": "\033[38;5;84m", "dim": "\033[38;5;245m",
+            "danger": "\033[38;5;197m", "xdp": "\033[38;5;177m", "wl": "\033[38;5;84m",
+            "dim": "\033[38;5;245m", "rx": "\033[38;5;48m", "tx": "\033[38;5;214m", "num": "\033[38;5;51m",
         }
 
     f = snap.filtration
     nic = snap.nic
+    hs = snap.host
     t_col = C["danger"] if f.threat_level == "UNDER ATTACK" else (C["warn"] if f.threat_level == "ELEVATED" else C["good"])
     demo_badge = " [DEMO]" if snap.demo_mode else " [LIVE]"
     plain_title = f" ◆ SPARROWX MASTER CYBERSECURITY & DDoS FILTRATION NOC v{VERSION}{demo_badge} │ THREAT: {f.threat_level:<12} │ {snap.timestamp} "
     box_w = len(plain_title)
     color_title = f" ◆ SPARROWX MASTER CYBERSECURITY & DDoS FILTRATION NOC v{VERSION}{demo_badge} │ THREAT: {t_col}{f.threat_level:<12}{C['accent']} │ {snap.timestamp} "
 
-    cpu_bar = make_bar(snap.host.cpu_pct / 100.0, 8)
-    ram_bar = make_bar(snap.host.mem_pct / 100.0, 8)
+    cpu_bar = make_bar(hs.cpu_pct / 100.0, 8)
+    ram_bar = make_bar(hs.mem_pct / 100.0, 8)
     total_xdp = f.xdp_passed + f.xdp_dropped
     scrub_pct = (f.xdp_dropped / total_xdp * 100.0) if total_xdp > 0 else 0.0
+    avg_rx_pkt = int(nic.rx_bps / 8.0 / nic.rx_pps) if nic.rx_pps > 0 else 0
+    avg_tx_pkt = int(nic.tx_bps / 8.0 / nic.tx_pps) if nic.tx_pps > 0 else 0
+    rx_braille = make_braille_sparkline(nic.rx_history, 44)
+    tx_braille = make_braille_sparkline(nic.tx_history, 44)
+
+    hw_extras: List[str] = []
+    if hs.swap_total_gb > 0:
+        hw_extras.append(f"SWP: {hs.swap_used_gb:.1f}/{hs.swap_total_gb:.1f}GB ({hs.swap_pct:.0f}%)")
+    if hs.disk_total_gb > 0:
+        hw_extras.append(f"DSK /: {hs.disk_used_gb:.1f}/{hs.disk_total_gb:.1f}GB ({hs.disk_pct:.0f}%)")
+    if hs.procs_total > 0:
+        hw_extras.append(f"Procs: {hs.procs_running}/{hs.procs_total}")
+    if hs.cpu_freq_ghz > 0:
+        hw_extras.append(f"Freq: {hs.cpu_freq_ghz:.2f}GHz")
+    if hs.cpu_temp_c > 0:
+        hw_extras.append(f"Temp: {hs.cpu_temp_c:.0f}°C")
+    cores_summary = ""
+    if hs.cpu_per_core:
+        cores_summary = " ".join(f"C{i}:{v:.0f}%" for i, v in enumerate(hs.cpu_per_core[:8]))
+        if len(hs.cpu_per_core) > 8:
+            cores_summary += f" (+{len(hs.cpu_per_core) - 8}c)"
 
     lines = [
         f"{C['accent']}{C['bold']}╭{'─' * box_w}╮{C['rst']}",
         f"{C['accent']}{C['bold']}│{color_title}│{C['rst']}",
         f"{C['accent']}{C['bold']}╰{'─' * box_w}╯{C['rst']}",
-        f" Host: {C['bold']}{snap.host.hostname}{C['rst']} ({snap.host.kernel}) │ NIC: {C['accent']}{nic.iface}{C['rst']} ({nic.ipv4} · {nic.link_speed}) │ Up: {snap.host.uptime_str}",
-        f" CPU [{C['good']}{cpu_bar}{C['rst']}] {snap.host.cpu_pct:.1f}% ({snap.host.cpu_cores}c) │ RAM [{C['accent']}{ram_bar}{C['rst']}] {snap.host.mem_used_gb:.1f}/{snap.host.mem_total_gb:.1f}GB │ Load: {snap.host.load_1m:.2f}/{snap.host.load_5m:.2f}/{snap.host.load_15m:.2f} │ {C['danger']}⛔ {len(snap.blocked_ips)} Blocked{C['rst']} · {C['wl']}✓ {len(snap.whitelisted_ips)} Whitelisted{C['rst']}",
+        f" Host: {C['bold']}{hs.hostname}{C['rst']} ({hs.kernel}) │ NIC: {C['accent']}{nic.iface}{C['rst']} ({nic.ipv4} · {nic.link_speed}) │ Theme: {theme.upper()} │ Up: {hs.uptime_str}",
+        f" CPU [{C['good']}{cpu_bar}{C['rst']}] {hs.cpu_pct:.1f}% ({hs.cpu_cores}c u:{hs.cpu_user_pct:.0f}/s:{hs.cpu_sys_pct:.0f}/io:{hs.cpu_iowait_pct:.0f}) │ RAM [{C['accent']}{ram_bar}{C['rst']}] {hs.mem_used_gb:.1f}/{hs.mem_total_gb:.1f}GB (cache {hs.mem_cached_gb:.1f}GB) │ Load: {hs.load_1m:.2f}/{hs.load_5m:.2f}/{hs.load_15m:.2f}",
+        f" {C['dim']}{' │ '.join(hw_extras) if hw_extras else ''}{' │ ' + cores_summary if cores_summary else ''}{C['rst']} │ {C['danger']}⛔ {len(snap.blocked_ips)} Blocked{C['rst']} · {C['wl']}✓ {len(snap.whitelisted_ips)} Whitelisted{C['rst']}",
         "",
-        f"{C['accent']}{C['bold']}╭─ ◆ [1] REAL-TIME TRAFFIC, KERNEL SNMP & XDP FILTRATION{C['rst']}",
-        f"│  {C['good']}IN  (RX): {fmt_bps(nic.rx_bps):>10} │ {fmt_pps(nic.rx_pps):>9} │ Peak: {fmt_bps(nic.peak_rx_bps):>10} │ Drops: {fmt_pps(nic.rx_drop_ps)}{C['rst']}",
-        f"│  {C['warn']}OUT (TX): {fmt_bps(nic.tx_bps):>10} │ {fmt_pps(nic.tx_pps):>9} │ Peak: {fmt_bps(nic.peak_tx_bps):>10} │ Totals: {fmt_bytes(nic.rx_bytes_total)} / {fmt_bytes(nic.tx_bytes_total)}{C['rst']}",
+        f"{C['accent']}{C['bold']}╭─ {C['num']}[1]{C['accent']} REAL-TIME TRAFFIC, KERNEL SNMP & XDP FILTRATION{C['rst']}",
+        f"│  {C['rx']}IN  (RX): {fmt_bps(nic.rx_bps):>10} │ {fmt_pps(nic.rx_pps):>9} (pk {fmt_pps(nic.peak_rx_pps)}) │ Peak: {fmt_bps(nic.peak_rx_bps):>10} │ Avg:{avg_rx_pkt}B │ Drops: {fmt_pps(nic.rx_drop_ps)}{C['rst']}",
+        f"│  {C['rx']}RX ▸ {rx_braille}{C['rst']}",
+        f"│  {C['tx']}OUT (TX): {fmt_bps(nic.tx_bps):>10} │ {fmt_pps(nic.tx_pps):>9} (pk {fmt_pps(nic.peak_tx_pps)}) │ Peak: {fmt_bps(nic.peak_tx_bps):>10} │ Avg:{avg_tx_pkt}B │ Totals: {fmt_bytes(nic.rx_bytes_total)} / {fmt_bytes(nic.tx_bytes_total)}{C['rst']}",
+        f"│  {C['tx']}TX ▸ {tx_braille}{C['rst']}",
         f"│  {C['xdp']}XDP/eBPF: {f.xdp_mode:<9} (prog:{f.xdp_prog_id}) │ Pass:{fmt_count(f.xdp_passed)} Chal:{fmt_count(f.xdp_challenged)} Drop:{fmt_count(f.xdp_dropped)} ({scrub_pct:.1f}%) WL:{fmt_count(f.xdp_whitelisted)}{C['rst']}",
         f"│  Firewall: nftDrops={fmt_count(f.nft_drops)} │ iptDrops={fmt_count(f.iptables_drops)} │ UFW={'ON' if f.ufw_active else 'OFF'} │ Fail2Ban={f.fail2ban_banned} ({f.fail2ban_jails} jails) │ StrictSYN={'ON' if f.strict_mode else 'STD'}",
-        f"│  L3/L4   : UDP={fmt_pps(f.udp_in_ps)} (err {f.udp_err_ps:.0f}/s) │ TCP-Retrans={f.tcp_retrans_ps:.1f}/s │ ICMP={f.icmp_in_ps:.1f}/s │ CT={fmt_count(f.conntrack_count)}/{fmt_count(f.conntrack_max)} │ SYN={f.syn_recv_count} TW={f.time_wait_count} EST={f.established_count}",
+        f"│  L3/L4   : UDP={fmt_pps(f.udp_in_ps)} (err {f.udp_err_ps:.0f}/s) │ TCP-Retrans={f.tcp_retrans_ps:.1f}/s │ ICMP={f.icmp_in_ps:.1f}/s │ Err(rx/tx)={nic.rx_errors_total}/{nic.tx_errors_total} │ CT={fmt_count(f.conntrack_count)}/{fmt_count(f.conntrack_max)} │ SYN={f.syn_recv_count} TW={f.time_wait_count} EST={f.established_count}",
         "",
-        f"{C['accent']}{C['bold']}╭─ ◆ [2] PROTECTED DOWNSTREAM SERVERS, WIREGUARD TUNNELS ({len(snap.backends)}) & OPEN PORTS{C['rst']}",
+        f"{C['accent']}{C['bold']}╭─ {C['num']}[2]{C['accent']} PROTECTED DOWNSTREAM SERVERS, WIREGUARD TUNNELS ({len(snap.backends)}) & OPEN PORTS{C['rst']}",
     ]
     if snap.backends:
         lines.append(f"│  {'TARGET':<16} {'TYPE':<10} {'TUNNEL IP':<16} {'ENDPOINT':<22} {'STATUS':<10} {'AGE'}")
@@ -4406,18 +5022,19 @@ def render_ansi_snapshot(snap: DashboardSnapshot, use_color: bool = True, theme:
         lines.append(f"│  {C['dim']}Open Ports: {', '.join(snap.listening_ports)}{C['rst']}")
 
     lines.append("")
-    lines.append(f"{C['accent']}{C['bold']}╭─ ◆ [3] LIVE ACTIVE IP CONNECTIONS & TOP TALKERS ({len(snap.talkers)} remote){C['rst']}")
+    lines.append(f"{C['accent']}{C['bold']}╭─ {C['num']}[3]{C['accent']} LIVE ACTIVE IP CONNECTIONS & TOP TALKERS ({len(snap.talkers)} remote){C['rst']}")
     if snap.talkers:
-        lines.append(f"│  {'REMOTE IP':<17} {'TOT':>4} {'EST':>4} {'SYN':>4} {'TW':>3} {'UDP':>4} {'PORTS':<12} {'PROC':<10} {'STATE'}")
+        lines.append(f"│  {'REMOTE IP':<17} {'TOT':>4} {'EST':>4} {'SYN':>4} {'TW':>3} {'UDP':>4} {'PORTS':<12} {'PROC':<8} {'STATE':<11} {'GEO / ISP'}")
         for t in snap.talkers[:10]:
             rc = C["wl"] if t.risk == "WHITELIST" else (C["danger"] if t.risk in ("FLOOD", "BLOCKED") else (C["warn"] if t.risk == "WARN" else C["good"]))
             lbl = "✓ WHITELIST" if t.risk == "WHITELIST" else ("⛔ BLOCKED" if t.risk == "BLOCKED" else t.risk)
-            lines.append(f"│  {t.ip:<17} {t.total_conns:>4} {t.established:>4} {t.syn_recv:>4} {t.time_wait:>3} {t.udp_conns:>4} {t.ports:<12} {t.process:<10} {rc}{lbl}{C['rst']}")
+            geo_isp = " · ".join(p for p in (t.geo_compact, t.isp) if p) or "-"
+            lines.append(f"│  {t.ip:<17} {t.total_conns:>4} {t.established:>4} {t.syn_recv:>4} {t.time_wait:>3} {t.udp_conns:>4} {t.ports:<12} {t.process:<8} {rc}{lbl:<11}{C['rst']} {C['dim']}{geo_isp}{C['rst']}")
     else:
         lines.append("│  No external active IP connections.")
 
     lines.append("")
-    lines.append(f"{C['accent']}{C['bold']}╭─ ◆ [4] BLOCKLIST ({len(snap.blocked_ips)}) & WHITELIST ({len(snap.whitelisted_ips)}) POLICY MANAGER{C['rst']}")
+    lines.append(f"{C['accent']}{C['bold']}╭─ {C['num']}[4]{C['accent']} BLOCKLIST ({len(snap.blocked_ips)}) & WHITELIST ({len(snap.whitelisted_ips)}) POLICY MANAGER{C['rst']}")
     lines.append(f"│  {C['danger']}{C['bold']}⛔ BLOCKLISTED ({len(snap.blocked_ips)}):{C['rst']}")
     if snap.blocked_ips:
         for b in snap.blocked_ips[:12]:
@@ -4443,7 +5060,7 @@ def render_ansi_snapshot(snap: DashboardSnapshot, use_color: bool = True, theme:
         lines.append(f"│    {C['dim']}0 IPs currently whitelisted.{C['rst']}")
 
     lines.append("")
-    lines.append(f"{C['accent']}{C['bold']}╭─ ◆ [5] LIVE SECURITY & FILTRATION EVENT STREAM{C['rst']}")
+    lines.append(f"{C['accent']}{C['bold']}╭─ {C['num']}[5]{C['accent']} LIVE SECURITY & FILTRATION EVENT STREAM{C['rst']}")
     for ev in snap.logs[-8:]:
         tc = (
             C["danger"] if ev.tag in ("DROP", "BAN")
@@ -4465,7 +5082,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument("--iface", "-i", default=None, help="Network interface to monitor (default: auto-detect)")
     parser.add_argument("--interval", "-t", type=float, default=1.0, help="Refresh interval in seconds (default: 1.0)")
-    parser.add_argument("--theme", choices=THEMES, default="cyber", help="Aesthetic SOC color theme (cyber|emerald|crimson)")
+    parser.add_argument("--theme", choices=THEMES, default="btop", help="Aesthetic SOC color theme (btop|cyber|emerald|crimson)")
     parser.add_argument(
         "--autoguard",
         choices=AUTOGUARD_MODES,
