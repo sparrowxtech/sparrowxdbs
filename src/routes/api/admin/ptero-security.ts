@@ -2,16 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 async function requireAdmin(request: Request) {
-  const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-    "@/lib/server/db-auth.server"
-  );
+  const { extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
   const ip = extractClientIp(request);
-  const rate = checkDbRateLimit(`admin-ptero-sec:${ip}`, 30, 60_000);
+  const rate = await checkRedisRateLimit(`admin-ptero-sec:${ip}`, 30, 60_000);
   if (!rate.allowed) {
     return {
       ok: false as const,
       response: Response.json(
-        { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+        { ok: false, code: "RATE_LIMITED", error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
         {
           status: 429,
           headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
@@ -231,7 +230,7 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
           return Response.json({ ok: false, error: "Unsupported action." }, { status: 400 });
         } catch (err) {
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Security operation failed." },
+            { ok: false, error: sec.sanitizeSecurityError(err, "Security operation failed.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }

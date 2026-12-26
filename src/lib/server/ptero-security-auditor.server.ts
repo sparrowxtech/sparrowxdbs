@@ -66,35 +66,102 @@ export interface BannedClientRecord {
 }
 
 export const SUSPICIOUS_FILE_PATTERNS = [
+  // Crypto-miners
   /\bxmrig\b/i,
+  /\bxmr-?stak\b/i,
   /\bminerd\b/i,
   /\bcpuminer\b/i,
+  /\bethminer\b/i,
+  /\bnanominer\b/i,
+  /\bsrbminer\b/i,
+  /\bteamredminer\b/i,
+  /\bccminer\b/i,
+  /\bcgminer\b/i,
+  /\bbfgminer\b/i,
+  /\bbminer\b/i,
+  /\bexcavator\b/i,
+  /\brigel\b/i,
+  /\bbzminer\b/i,
+  /\bwildrig\b/i,
   /\bt-?rex\b/i,
   /\bgminer\b/i,
   /\blolminer\b/i,
   /\bnbminer\b/i,
   /\bphoenixminer\b/i,
+  // Reverse tunnels & proxies
   /\bfrpc\b/i,
+  /\bfrps\b/i,
   /\bngrok\b/i,
   /\bchisel\b/i,
   /\bgost\b/i,
+  /\bligolo\b/i,
+  /\blocaltunnel\b/i,
+  /\bpagekite\b/i,
+  /\bplayit\b/i,
+  // Port scanners & recon tools
   /\bmasscan\b/i,
   /\bzmap\b/i,
+  /\bnmap\b/i,
+  /\brustscan\b/i,
+  /\bnaabu\b/i,
+  /\bzgrab\b/i,
+  /\bunicornscan\b/i,
+  /\bnikto\b/i,
+  /\bgobuster\b/i,
+  /\bffuf\b/i,
+  /\bnuclei\b/i,
+  /\bhydra\b/i,
+  /\bsqlmap\b/i,
+  // DDoS / flood scripts
   /\bhping3\b/i,
   /\bmhddos\b/i,
   /\bslowloris\b/i,
+  /\bloic\b/i,
+  /\bhoic\b/i,
+  /\bxerxes\b/i,
+  /\bgoldeneye\b/i,
+  /\bhulk\.py\b/i,
+  /\btorshammer\b/i,
+  /\bufonet\b/i,
+  /\budpflood\b/i,
+  /\bsynflood\b/i,
+  /\bhttpflood\b/i,
+  /\bstress-ng\b/i,
 ];
 
 export const SUSPICIOUS_STARTUP_PATTERNS = [
-  /stratum\+tcp/i,
+  /stratum\+(tcp|ssl)/i,
+  /stratum2\+tcp/i,
   /curl\s+[^|]+\|\s*(ba)?sh/i,
   /wget\s+[^|]+\|\s*(ba)?sh/i,
   /\bxmrig\b/i,
+  /\bxmr-?stak\b/i,
+  /\bcpuminer\b/i,
+  /\bminerd\b/i,
+  /\brandomx\b/i,
+  /\b(nicehash|minexmr|supportxmr|herominers|2miners|f2pool)\b/i,
   /\bngrok\b/i,
-  /\bfrpc\b/i,
+  /\bfrp[cs]?\b/i,
+  /\blocaltunnel\b/i,
   /\bmasscan\b/i,
+  /\bzmap\b/i,
+  /\bnmap\b/i,
+  /\brustscan\b/i,
+  /\bnaabu\b/i,
   /\bhping3\b/i,
+  /\bmhddos\b/i,
+  /\bslowloris\b/i,
+  /\b(udpflood|synflood|httpflood)\b/i,
   /\bchisel\b/i,
+  /\bsocat\b/i,
+  /\bmkfifo\b/i,
+  /python[23]?\s+-c\s+.*socket/i,
+  /perl\s+-e\s+.*socket/i,
+  /php\s+-r\s+.*fsockopen/i,
+  /ruby\s+-rsocket/i,
+  /\bncat\b.*-e\b/i,
+  /\bssh\s+-[RD]\s+/i,
+  /\bautossh\b/i,
 ];
 
 export const GHOST_RUNNER_FILE_PATTERNS = [
@@ -119,6 +186,9 @@ export const GHOST_RUNNER_FILE_PATTERNS = [
   /\bwatchbog\b/i,
   /\b3proxy\b/i,
   /\bsockd\b/i,
+  /\btorsocks\b/i,
+  /\btorrc\b/i,
+  /\bproxychains\b/i,
 ];
 
 export const GHOST_RUNNER_STARTUP_PATTERNS = [
@@ -132,9 +202,36 @@ export const GHOST_RUNNER_STARTUP_PATTERNS = [
   /\btmate\b/i,
   /\/dev\/tcp\//i,
   /\bnc\s+-[a-z]*e\b/i,
+  /\bncat\s+-[a-z]*e\b/i,
   /\bbash\s+-i\b/i,
   /base64\s+-d\s*\|/i,
+  /\bsocat\b.*exec/i,
+  /\bmkfifo\b/i,
+  /\bssh\s+-[RD]\s+/i,
+  /\bautossh\b/i,
+  /python[23]?\s+-c\s+.*socket/i,
 ];
+
+/** Sanitizes error messages before returning them to HTTP clients so tokens/DB URLs/stack traces never leak. */
+export function sanitizeSecurityError(
+  err: unknown,
+  fallback = "Operation failed. Please check server logs.",
+): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (!raw) return fallback;
+  // Strip stack traces if accidentally embedded in message
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() || "";
+  if (!firstLine) return fallback;
+  // Redact sensitive tokens, credentials, connection strings, and internal paths
+  const redacted = firstLine
+    .replace(/\b(ptla|ptlc|sk|pk|ghp|gho|ghs|ghu)_[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_TOKEN]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b/gi, "Bearer [REDACTED]")
+    .replace(/\b(postgres(?:ql)?|redis|mysql|mongodb):\/\/[^\s"'`]+/gi, "$1://[REDACTED]")
+    .replace(/(password|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[REDACTED]")
+    .replace(/[A-Za-z]:\\[^\s]+|\/(?:opt|etc|var|home|root|usr)\/[^\s]+/g, "[REDACTED_PATH]");
+  if (redacted.length > 220) return `${redacted.slice(0, 217)}...`;
+  return redacted || fallback;
+}
 
 export const DEFAULT_SECURITY_POLICY: PteroSecurityPolicy = {
   enabled: true,
@@ -744,6 +841,22 @@ export function evaluateServerStaticAbuse(params: {
         ruleCode: "MINER_SIGNATURE",
         severity: "critical",
         evidence: { matchedFiles: matchedFiles.slice(0, 10) },
+      });
+    }
+  }
+
+  // Catch miner/DDoS/tunnel/scanner startup commands even on non-free-pool servers
+  if (
+    params.policy.detectMinerSignatures &&
+    params.startup &&
+    !hits.some((h) => h.ruleCode === "BLOCKED_EGG" || h.ruleCode === "MINER_SIGNATURE")
+  ) {
+    const matchedStartup = SUSPICIOUS_STARTUP_PATTERNS.find((rx) => rx.test(params.startup!));
+    if (matchedStartup) {
+      hits.push({
+        ruleCode: "MINER_SIGNATURE",
+        severity: "critical",
+        evidence: { reason: "Abusive startup command signature detected", pattern: matchedStartup.source },
       });
     }
   }

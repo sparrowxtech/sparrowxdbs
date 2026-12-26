@@ -1,6 +1,60 @@
-import { describe, expect, it } from "vitest";
+import { createHmac } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { redirect302, resolveRequestOrigin, sanitizeRelativePath } from "@/lib/server/http.server";
-import { createPteroSsoToken, verifyPteroSsoToken } from "@/lib/server/ptero-sso.server";
+import {
+  buildPteroSsoRedirectUrl,
+  createPteroSsoToken,
+  PTERO_SSO_TOKEN_TTL_SECONDS,
+  verifyPteroSsoToken,
+} from "@/lib/server/ptero-sso.server";
+
+const mockGetPanelSsoIdentity = vi.fn();
+const mockIsEffectiveGameAdmin = vi.fn();
+const mockListUserServers = vi.fn();
+const mockPullServerFileFromUrl = vi.fn();
+const mockIsPteroSsoReady = vi.fn();
+const mockCheckGameAccountStanding = vi.fn();
+const mockDiagnoseGameServer = vi.fn();
+const mockExecuteGameAutoFix = vi.fn();
+
+vi.mock("@/lib/server/portal.server", () => ({
+  getPanelSsoIdentity: (...args: unknown[]) => mockGetPanelSsoIdentity(...args),
+  isEffectiveGameAdmin: (...args: unknown[]) => mockIsEffectiveGameAdmin(...args),
+}));
+
+vi.mock("@/lib/server/ptero.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/ptero.server")>();
+  return {
+    ...actual,
+    listUserServers: (...args: unknown[]) => mockListUserServers(...args),
+    pullServerFileFromUrl: (...args: unknown[]) => mockPullServerFileFromUrl(...args),
+  };
+});
+
+vi.mock("@/lib/server/game-autofix.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/game-autofix.server")>();
+  return {
+    ...actual,
+    diagnoseGameServer: (...args: unknown[]) => mockDiagnoseGameServer(...args),
+    executeGameAutoFix: (...args: unknown[]) => mockExecuteGameAutoFix(...args),
+  };
+});
+
+vi.mock("@/lib/server/tenant-security.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/tenant-security.server")>();
+  return {
+    ...actual,
+    checkGameAccountStanding: (...args: unknown[]) => mockCheckGameAccountStanding(...args),
+  };
+});
+
+vi.mock("@/lib/server/ptero-sso.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/ptero-sso.server")>();
+  return {
+    ...actual,
+    isPteroSsoReady: (...args: unknown[]) => mockIsPteroSsoReady(...args),
+  };
+});
 
 describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
   it("redirect302 creates mutable headers compatible with H3 session Set-Cookie merging", () => {
@@ -39,7 +93,7 @@ describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
     expect(sanitizeRelativePath("/\\evil.com", "/game/dashboard")).toBe("/game/dashboard");
   });
 
-  it("createPteroSsoToken and verifyPteroSsoToken sign, validate, and reject tampering", () => {
+  it("createPteroSsoToken and verifyPteroSsoToken enforce short TTL, signatures, and safe paths", () => {
     const secret = "sparrowx-test-sso-secret-key-2026";
     const token = createPteroSsoToken(
       {
@@ -57,6 +111,8 @@ describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
     expect(decoded?.email).toBe("player@yourdomain.com");
     expect(decoded?.username).toBe("player42");
     expect(decoded?.next).toBe("/server/ab12cd34");
+    expect((decoded?.exp ?? 0) - (decoded?.iat ?? 0)).toBe(PTERO_SSO_TOKEN_TTL_SECONDS);
+    expect(PTERO_SSO_TOKEN_TTL_SECONDS).toBeLessThanOrEqual(60);
 
     // Wrong secret must fail
     expect(verifyPteroSsoToken(token, "wrong-secret-key-0000000000")).toBeNull();
@@ -70,28 +126,46 @@ describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
     ).toString("base64url");
     expect(verifyPteroSsoToken(`${tamperedPayload}.${sigB64}`, secret)).toBeNull();
 
-    // Expired token signed with valid secret must still fail
-    const expiredPayload = Buffer.from(
+    // Overly long-lived token (>60s TTL) must fail even when signed with the real secret
+    const now = Math.floor(Date.now() / 1000);
+    const longLivedPayload = Buffer.from(
       JSON.stringify({
         uid: 42,
         email: "player@yourdomain.com",
         username: "player42",
         next: "/",
-        iat: 1000,
-        exp: 1060,
-        nonce: "expired-nonce",
+        iat: now,
+        exp: now + 3600,
+        nonce: "0123456789abcdef0123456789abcdef",
       }),
       "utf8",
     ).toString("base64url");
-    expect(payloadB64.length).toBeGreaterThan(10);
-    expect(verifyPteroSsoToken(`${expiredPayload}.${sigB64}`, secret)).toBeNull();
+    const longLivedSig = createHmac("sha256", secret).update(longLivedPayload).digest("base64url");
+    expect(verifyPteroSsoToken(`${longLivedPayload}.${longLivedSig}`, secret)).toBeNull();
 
-    // Unsafe redirect target inside token payload sanitizes to "/"
+    // Unsafe redirect target & non-admin /admin path sanitize to "/"
     const unsafeNextToken = createPteroSsoToken(
       { userId: 7, email: "u@yourdomain.com", username: "u7", nextPath: "//evil.com" },
       secret,
     );
     expect(verifyPteroSsoToken(unsafeNextToken, secret)?.next).toBe("/");
+
+    const adminNextToken = createPteroSsoToken(
+      { userId: 7, email: "u@yourdomain.com", username: "u7", nextPath: "/admin/users" },
+      secret,
+    );
+    expect(verifyPteroSsoToken(adminNextToken, secret)?.next).toBe("/");
+  });
+
+  it("buildPteroSsoRedirectUrl enforces allowlisted panel origins and blocks open redirects", () => {
+    expect(buildPteroSsoRedirectUrl("abc.def", "https://game.panel.sparrowx.net")).toBe(
+      "https://game.panel.sparrowx.net/sparrowx-sso.php?token=abc.def",
+    );
+    expect(() => buildPteroSsoRedirectUrl("abc.def", "https://evil.example")).toThrow(/allowlisted/i);
+    expect(() => buildPteroSsoRedirectUrl("abc.def", "http://game.panel.sparrowx.net")).toThrow(/allowlisted/i);
+    expect(() => buildPteroSsoRedirectUrl("abc.def", "https://user:pass@game.panel.sparrowx.net")).toThrow(
+      /allowlisted/i,
+    );
   });
 
   it("buildUnifiedClientSessionCookieHeader issues a valid client-readable spx_unified_session cookie across .sparrowx.net", async () => {
@@ -109,5 +183,266 @@ describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
     expect(cookie).toContain("spx_unified_session=");
     expect(cookie).toContain("Domain=.sparrowx.net");
     expect(cookie).not.toContain("HttpOnly");
+  });
+});
+
+describe("hardened /api/game/panel-sso route security", () => {
+  const prevSsoSecret = process.env.PTERO_SSO_SECRET;
+  const prevPanelUrl = process.env.PTERO_URL;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.PTERO_SSO_SECRET = "sparrowx-test-sso-secret-key-2026";
+    process.env.PTERO_URL = "https://game.panel.sparrowx.net";
+    mockIsEffectiveGameAdmin.mockResolvedValue(false);
+    mockCheckGameAccountStanding.mockResolvedValue({ isBanned: false, banReason: null });
+    mockIsPteroSsoReady.mockResolvedValue(true);
+    mockListUserServers.mockResolvedValue([
+      { id: 101, identifier: "own12345", name: "Owned MC", status: "ONLINE" },
+    ]);
+  });
+
+  afterEach(() => {
+    if (prevSsoSecret === undefined) delete process.env.PTERO_SSO_SECRET;
+    else process.env.PTERO_SSO_SECRET = prevSsoSecret;
+    if (prevPanelUrl === undefined) delete process.env.PTERO_URL;
+    else process.env.PTERO_URL = prevPanelUrl;
+  });
+
+  it("enforces default-deny 401 for unauthenticated callers instead of redirecting", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue(null);
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2F", {
+      headers: { "x-real-ip": "198.51.100.10" },
+    });
+    const res = await handlePanelSsoGet(req);
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { ok: boolean; code: string };
+    expect(body.ok).toBe(false);
+    expect(body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("blocks banned accounts with 403 ACCOUNT_BANNED", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 77,
+      username: "banneduser",
+      email: "banned@example.com",
+    });
+    mockCheckGameAccountStanding.mockResolvedValue({ isBanned: true, banReason: "Abuse" });
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2F", {
+      headers: { "x-real-ip": "198.51.100.11" },
+    });
+    const res = await handlePanelSsoGet(req);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("ACCOUNT_BANNED");
+  });
+
+  it("blocks IDOR when user requests SSO for a server identifier they do not own", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 77,
+      username: "player77",
+      email: "idor-check@example.com",
+    });
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2Fserver%2Fvictim99", {
+      headers: { "x-real-ip": "198.51.100.12" },
+    });
+    const res = await handlePanelSsoGet(req);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("SERVER_FORBIDDEN");
+  });
+
+  it("issues 302 SSO redirect with Referrer-Policy: no-referrer for verified owner and blocks open redirects", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 77,
+      username: "player77",
+      email: "owner-ok@example.com",
+    });
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2Fserver%2Fown12345", {
+      headers: { "x-real-ip": "198.51.100.13" },
+    });
+    const res = await handlePanelSsoGet(req);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const loc = res.headers.get("location") ?? "";
+    expect(loc.startsWith("https://game.panel.sparrowx.net/sparrowx-sso.php?token=")).toBe(true);
+
+    // Open redirect attempt gets sanitized to "/"
+    const openRedirectReq = new Request("https://game.sparrowx.net/api/game/panel-sso?next=//evil.example/phish", {
+      headers: { "x-real-ip": "198.51.100.14" },
+    });
+    const openRes = await handlePanelSsoGet(openRedirectReq);
+    expect(openRes.status).toBe(302);
+    const tokenParam = new URL(openRes.headers.get("location")!).searchParams.get("token")!;
+    const verified = verifyPteroSsoToken(tokenParam, process.env.PTERO_SSO_SECRET);
+    expect(verified?.next).toBe("/");
+  });
+
+  it("enforces per-user rate limiting on /api/game/panel-sso", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 77,
+      username: "ratelimituser",
+      email: "sso-rate-limit@example.com",
+    });
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    let lastStatus = 200;
+    for (let i = 0; i < 14; i++) {
+      const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2F", {
+        headers: { "x-real-ip": `198.51.101.${i + 1}` },
+      });
+      const res = await handlePanelSsoGet(req);
+      lastStatus = res.status;
+    }
+    expect(lastStatus).toBe(429);
+  });
+});
+
+describe("hardened /api/game/diagnostics route security", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockIsEffectiveGameAdmin.mockResolvedValue(false);
+    mockCheckGameAccountStanding.mockResolvedValue({ isBanned: false, banReason: null });
+    mockListUserServers.mockResolvedValue([
+      { id: 101, identifier: "own12345", name: "Owned MC", status: "ONLINE" },
+      { id: 102, identifier: "susp1234", name: "Suspended MC", status: "SUSPENDED" },
+    ]);
+    mockDiagnoseGameServer.mockResolvedValue({ ok: true, serverId: 101, identifier: "own12345" });
+    mockExecuteGameAutoFix.mockResolvedValue({ ok: true, serverId: 101, identifier: "own12345", steps: [] });
+  });
+
+  it("rejects unauthenticated requests with 401 and banned accounts with 403", async () => {
+    const { handleDiagnosticsPost } = await import("@/routes/api/game/diagnostics");
+
+    mockGetPanelSsoIdentity.mockResolvedValue(null);
+    const unauthRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.10" },
+        body: JSON.stringify({ action: "diagnose", serverId: 101, identifier: "own12345" }),
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 50,
+      username: "banned",
+      email: "diag-banned@example.com",
+    });
+    mockCheckGameAccountStanding.mockResolvedValue({ isBanned: true, banReason: "Tos" });
+    const bannedRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.11" },
+        body: JSON.stringify({ action: "diagnose", serverId: 101, identifier: "own12345" }),
+      }),
+    );
+    expect(bannedRes.status).toBe(403);
+    expect(((await bannedRes.json()) as { code: string }).code).toBe("ACCOUNT_BANNED");
+  });
+
+  it("rejects path traversal serverId/identifier, IDOR, and mutations on suspended servers", async () => {
+    const { handleDiagnosticsPost } = await import("@/routes/api/game/diagnostics");
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 50,
+      username: "player50",
+      email: "diag-owner@example.com",
+    });
+
+    // Path traversal serverId / identifier
+    const traversalRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.12" },
+        body: JSON.stringify({ action: "diagnose", serverId: "1/../users", identifier: "../../etc" }),
+      }),
+    );
+    expect(traversalRes.status).toBe(400);
+
+    // IDOR: server not owned by user
+    const idorRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.13" },
+        body: JSON.stringify({ action: "diagnose", serverId: 999, identifier: "victim99" }),
+      }),
+    );
+    expect(idorRes.status).toBe(403);
+    expect(((await idorRes.json()) as { code: string }).code).toBe("SERVER_FORBIDDEN");
+
+    // Suspended server cannot run autofix
+    const suspRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.14" },
+        body: JSON.stringify({
+          action: "autofix",
+          serverId: 102,
+          identifier: "susp1234",
+          fixAction: "accept_eula",
+        }),
+      }),
+    );
+    expect(suspRes.status).toBe(403);
+    expect(((await suspRes.json()) as { code: string }).code).toBe("SERVER_SUSPENDED");
+  });
+
+  it("sanitizes internal URLs and API tokens from plugin install errors and enforces mutation rate limits", async () => {
+    const { handleDiagnosticsPost } = await import("@/routes/api/game/diagnostics");
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 50,
+      username: "player50",
+      email: "diag-sanitize@example.com",
+    });
+    mockPullServerFileFromUrl.mockRejectedValue(
+      new Error("fetch http://host.docker.internal:8090/api/client failed with Bearer ptlc_secret12345678"),
+    );
+
+    const errRes = await handleDiagnosticsPost(
+      new Request("https://game.sparrowx.net/api/game/diagnostics", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.15" },
+        body: JSON.stringify({
+          action: "install_plugin",
+          serverId: 101,
+          identifier: "own12345",
+          pluginId: "essentialsx",
+        }),
+      }),
+    );
+    expect(errRes.status).toBe(502);
+    const errBody = (await errRes.json()) as { detail: string };
+    expect(errBody.detail).not.toContain("host.docker.internal");
+    expect(errBody.detail).not.toContain("ptlc_");
+
+    // Mutation rate limit (6 per 60s; 1 already consumed above)
+    let lastStatus = 200;
+    for (let i = 0; i < 7; i++) {
+      const res = await handleDiagnosticsPost(
+        new Request("https://game.sparrowx.net/api/game/diagnostics", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": `203.0.114.${i + 1}` },
+          body: JSON.stringify({
+            action: "autofix",
+            serverId: 101,
+            identifier: "own12345",
+            fixAction: "accept_eula",
+          }),
+        }),
+      );
+      lastStatus = res.status;
+    }
+    expect(lastStatus).toBe(429);
   });
 });

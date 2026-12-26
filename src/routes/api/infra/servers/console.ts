@@ -3,6 +3,90 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/infra/servers/console")({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        try {
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
+            "@/lib/server/master-sso.server"
+          );
+          const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
+            "@/lib/server/db-auth.server"
+          );
+          const ip = extractClientIp(request);
+          const ipRate = checkDbRateLimit(`infra-console-probe:${ip}`, 90, 60_000);
+          if (!ipRate.allowed) {
+            return Response.json(
+              {
+                ok: false,
+                code: "RATE_LIMITED",
+                error: `Rate limit exceeded. Retry in ${ipRate.retryAfterSec}s.`,
+              },
+              {
+                status: 429,
+                headers: {
+                  "Retry-After": String(ipRate.retryAfterSec),
+                  "Cache-Control": "no-store",
+                },
+              },
+            );
+          }
+
+          const isAdminKey = hasValidAdminKey(request);
+          const claims = await readMasterSsoFromRequest(request);
+          if (!isAdminKey && !claims) {
+            return Response.json(
+              { ok: false, code: "UNAUTHENTICATED", error: "Authentication required." },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const userKey = claims?.email?.trim().toLowerCase();
+          if (userKey) {
+            const userRate = checkDbRateLimit(`infra-console-probe-user:${userKey}`, 60, 60_000);
+            if (!userRate.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "RATE_LIMITED",
+                  error: `Rate limit exceeded. Retry in ${userRate.retryAfterSec}s.`,
+                },
+                {
+                  status: 429,
+                  headers: {
+                    "Retry-After": String(userRate.retryAfterSec),
+                    "Cache-Control": "no-store",
+                  },
+                },
+              );
+            }
+          }
+
+          const url = new URL(request.url);
+          const serverId = url.searchParams.get("serverId")?.trim() || "";
+          if (!serverId) {
+            return Response.json(
+              { ok: false, code: "INVALID_REQUEST", error: "Missing serverId parameter." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
+          const { createServerConsoleSession } = await import("@/lib/server/proxmox.server");
+          const result = await createServerConsoleSession(
+            serverId,
+            { email: claims?.email, isAdmin },
+            { probeOnly: true },
+          );
+          return Response.json(result, {
+            status: result.ok ? 200 : result.statusCode || 400,
+            headers: { "Cache-Control": "no-store" },
+          });
+        } catch {
+          return Response.json(
+            { ok: false, code: "CONSOLE_ERROR", error: "Failed to probe console status." },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      },
       POST: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
@@ -12,11 +96,21 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             "@/lib/server/db-auth.server"
           );
           const ip = extractClientIp(request);
-          const rate = checkDbRateLimit(`infra-console:${ip}`, 60, 60_000);
-          if (!rate.allowed) {
+          const ipRate = checkDbRateLimit(`infra-console:${ip}`, 60, 60_000);
+          if (!ipRate.allowed) {
             return Response.json(
-              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-              { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+              {
+                ok: false,
+                code: "RATE_LIMITED",
+                error: `Rate limit exceeded. Retry in ${ipRate.retryAfterSec}s.`,
+              },
+              {
+                status: 429,
+                headers: {
+                  "Retry-After": String(ipRate.retryAfterSec),
+                  "Cache-Control": "no-store",
+                },
+              },
             );
           }
 
@@ -24,9 +118,30 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           const claims = await readMasterSsoFromRequest(request);
           if (!isAdminKey && !claims) {
             return Response.json(
-              { ok: false, error: "Authentication required." },
+              { ok: false, code: "UNAUTHENTICATED", error: "Authentication required." },
               { status: 401, headers: { "Cache-Control": "no-store" } },
             );
+          }
+
+          const userKey = claims?.email?.trim().toLowerCase();
+          if (userKey) {
+            const userRate = checkDbRateLimit(`infra-console-user:${userKey}`, 45, 60_000);
+            if (!userRate.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "RATE_LIMITED",
+                  error: `Rate limit exceeded. Retry in ${userRate.retryAfterSec}s.`,
+                },
+                {
+                  status: 429,
+                  headers: {
+                    "Retry-After": String(userRate.retryAfterSec),
+                    "Cache-Control": "no-store",
+                  },
+                },
+              );
+            }
           }
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
@@ -34,8 +149,18 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             serverId?: string;
             command?: string;
             cwd?: string;
+            action?: "session" | "status" | "ticket";
+            probeOnly?: boolean;
+            ticketType?: "vnc" | "term";
           };
           const serverId = String(body.serverId || "").trim();
+          if (!serverId) {
+            return Response.json(
+              { ok: false, code: "INVALID_REQUEST", error: "Missing serverId." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           if (typeof body.command === "string") {
             const { runServerGuestCommand } = await import("@/lib/server/proxmox.server");
             const execResult = await runServerGuestCommand(
@@ -54,20 +179,36 @@ export const Route = createFileRoute("/api/infra/servers/console")({
               headers: { "Cache-Control": "no-store" },
             });
           }
-          const { createServerConsoleSession } = await import(
-            "@/lib/server/proxmox.server"
+
+          if (body.action === "ticket") {
+            const { createProxmoxConsoleTicket } = await import("@/lib/server/proxmox.server");
+            const ticketType = body.ticketType === "term" ? "term" : "vnc";
+            const ticketRes = await createProxmoxConsoleTicket(serverId, ticketType, {
+              email: claims?.email,
+              isAdmin,
+            });
+            return Response.json(ticketRes, {
+              status: ticketRes.ok ? 200 : ticketRes.statusCode || 400,
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
+
+          const { createServerConsoleSession } = await import("@/lib/server/proxmox.server");
+          const result = await createServerConsoleSession(
+            serverId,
+            {
+              email: claims?.email,
+              isAdmin,
+            },
+            body.action === "status" || body.probeOnly === true ? { probeOnly: true } : undefined,
           );
-          const result = await createServerConsoleSession(serverId, {
-            email: claims?.email,
-            isAdmin,
-          });
           return Response.json(result, {
             status: result.ok ? 200 : result.statusCode || 404,
             headers: { "Cache-Control": "no-store" },
           });
         } catch {
           return Response.json(
-            { ok: false, error: "Invalid console payload" },
+            { ok: false, code: "INVALID_REQUEST", error: "Invalid console payload" },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }

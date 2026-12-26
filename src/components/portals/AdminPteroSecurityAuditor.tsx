@@ -149,14 +149,14 @@ export function AdminPteroSecurityAuditor() {
 
   if (loading && !policy) {
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#090B11] p-6 text-sm text-zinc-400">
-        <Loader2 className="size-4 animate-spin text-sky-400" /> Loading Ptero Security Auditor…
+      <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#050505] p-6 text-sm text-zinc-400">
+        <Loader2 className="size-4 animate-spin text-zinc-400" /> Loading Ptero Security Auditor…
       </div>
     );
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-5 text-zinc-100">
+    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#050505] p-5 text-zinc-100">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ShieldAlert className="size-5 text-amber-400" />
@@ -194,7 +194,7 @@ export function AdminPteroSecurityAuditor() {
 
       {policy && (
         <form
-          className="space-y-4 rounded-xl border border-white/10 bg-[#05060A] p-4"
+          className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4"
           onSubmit={(e) => {
             e.preventDefault();
             const whitelistedServerIds = whitelistText
@@ -212,7 +212,7 @@ export function AdminPteroSecurityAuditor() {
                 onChange={(e) =>
                   setPolicy({ ...policy, enforcementMode: e.target.value as SecurityPolicy["enforcementMode"] })
                 }
-                className="w-full rounded-md border border-white/10 bg-[#090B11] px-2.5 py-2 text-xs text-white"
+                className="w-full rounded-md border border-white/[0.08] bg-[#000000] px-2.5 py-2 text-xs text-white"
               >
                 <option value="audit_only">Audit Only (Log &amp; Alert)</option>
                 <option value="auto_suspend">Auto-Suspend Abusers</option>
@@ -226,7 +226,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.cpuAbuseThresholdPct}
                 onChange={(e) => setPolicy({ ...policy, cpuAbuseThresholdPct: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -235,7 +235,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.cpuAbuseStrikes}
                 onChange={(e) => setPolicy({ ...policy, cpuAbuseStrikes: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -244,7 +244,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.maxFreePerIp}
                 onChange={(e) => setPolicy({ ...policy, maxFreePerIp: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -253,7 +253,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.maxFreePerSubnet}
                 onChange={(e) => setPolicy({ ...policy, maxFreePerSubnet: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -264,7 +264,7 @@ export function AdminPteroSecurityAuditor() {
                 onChange={(e) =>
                   setPolicy({ ...policy, minDiscordAccountAgeDays: Number(e.target.value) })
                 }
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
           </div>
@@ -275,7 +275,7 @@ export function AdminPteroSecurityAuditor() {
               value={whitelistText}
               onChange={(e) => setWhitelistText(e.target.value)}
               placeholder="e.g. 1, 4, 12"
-              className="border-white/10 bg-[#090B11] text-xs font-mono"
+              className="border-white/[0.08] bg-[#000000] text-xs font-mono"
             />
           </label>
 
@@ -306,7 +306,7 @@ export function AdminPteroSecurityAuditor() {
             ))}
           </div>
 
-          <Button type="submit" disabled={busy === "save-policy"} className="bg-sky-500 text-zinc-950 font-semibold">
+          <Button type="submit" disabled={busy === "save-policy"} className="bg-white text-black font-semibold hover:bg-zinc-200">
             <Save className="size-3.5" /> Save Security Policy
           </Button>
         </form>
@@ -314,7 +314,7 @@ export function AdminPteroSecurityAuditor() {
 
       {/* Manual Ban */}
       <form
-        className="grid gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/5 p-4 sm:grid-cols-5"
+        className="grid gap-2.5 rounded-xl border border-rose-500/25 bg-[#0A0505] p-4 sm:grid-cols-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!banEmail.trim() || !banReason.trim()) return;
@@ -336,13 +336,13 @@ export function AdminPteroSecurityAuditor() {
           placeholder="Abuser email to ban"
           value={banEmail}
           onChange={(e) => setBanEmail(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs sm:col-span-2"
+          className="border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
         />
         <Input
           placeholder="Ban reason (e.g. XMRig miner)"
           value={banReason}
           onChange={(e) => setBanReason(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs sm:col-span-2"
+          className="border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
         />
         <Button type="submit" variant="destructive" size="sm" disabled={busy === "ban-client"}>
           <Ban className="size-3.5" /> Ban &amp; Suspend
@@ -351,7 +351,7 @@ export function AdminPteroSecurityAuditor() {
 
       {/* Active Ban List & Unban History */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2 rounded-xl border border-rose-500/25 bg-[#05060A] p-4">
+        <div className="space-y-2 rounded-xl border border-rose-500/25 bg-[#0A0A0A] p-4">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
             <Ban className="size-3.5" /> Active Ban List ({banned.length})
           </h3>
@@ -393,7 +393,7 @@ export function AdminPteroSecurityAuditor() {
           )}
         </div>
 
-        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-[#05060A] p-4">
+        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-[#0A0A0A] p-4">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
             <ShieldCheck className="size-3.5" /> Unban List / History ({unbannedHistory.length})
           </h3>
@@ -423,7 +423,7 @@ export function AdminPteroSecurityAuditor() {
       </div>
 
       {/* Audit Log Feed */}
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#05060A]">
+      <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A0A]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-zinc-400">
             <tr>

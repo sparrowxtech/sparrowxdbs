@@ -185,6 +185,30 @@ export const Route = createFileRoute("/api/game/eggs-catalog")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const ip = extractClientIp(request);
+        const rate = checkDbRateLimit(`game-eggs-catalog:${ip}`, 60, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            {
+              ok: false,
+              code: "RATE_LIMITED",
+              error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.`,
+              sections: [],
+              eggs: [],
+              totalEggs: 0,
+              installedEggs: 0,
+            },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(rate.retryAfterSec),
+                "Cache-Control": "no-store",
+              },
+            },
+          );
+        }
+
         const baseCatalog = loadEggCatalogFromDisk();
         if (!baseCatalog) {
           return Response.json(
@@ -214,7 +238,7 @@ export const Route = createFileRoute("/api/game/eggs-catalog")({
 
         const url = new URL(request.url);
         const section = (url.searchParams.get("section") || "").trim().toLowerCase();
-        const query = (url.searchParams.get("q") || "").trim().toLowerCase();
+        const query = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 100);
 
         let filtered = catalog.eggs;
         if (section === "games" || section === "applications" || section === "generic") {

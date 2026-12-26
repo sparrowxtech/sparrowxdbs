@@ -2504,9 +2504,27 @@ export interface ServerPasswordResetCredentials {
   hostname: string;
   sshPort: number;
   sshCommand: string;
+  rdpCommand: string | null;
   appliedVia: "guest_agent_and_cloud_init" | "cloud_init";
+  appliedUsers: string[];
   requiresReboot: boolean;
+  guestAgentOnline: boolean;
+  rebootTriggered?: boolean;
   resetAt: string;
+}
+
+function isWindowsInfraServer(server: Pick<ManagedInfraServer, "os" | "osId">): boolean {
+  return /windows/i.test(server.os || "") || /windows/i.test(server.osId || "");
+}
+
+function isServerUnprovisionedForRuntimeOps(server: ManagedInfraServer): boolean {
+  return (
+    server.provisioningState === "awaiting_ip" ||
+    server.provisioningState === "cloning" ||
+    server.provisioningState === "configuring" ||
+    server.provisioningState === "pending_ryzen_delivery" ||
+    (server.provisioningState === "failed" && !hasRealIpv4(server.ipv4))
+  );
 }
 
 export async function executeServerAction(
@@ -2536,6 +2554,7 @@ export async function executeServerAction(
     rdns?: string;
     customPassword?: string;
     username?: string;
+    rebootToApply?: boolean;
   },
   actor?: { email?: string | undefined; isAdmin?: boolean },
 ): Promise<{
@@ -2549,7 +2568,10 @@ export async function executeServerAction(
   appliedLive?: boolean;
   rebootRequired?: boolean;
   appliedVia?: "guest_agent_and_cloud_init" | "cloud_init";
+  appliedUsers?: string[];
   requiresReboot?: boolean;
+  guestAgentOnline?: boolean;
+  rebootTriggered?: boolean;
   proxmoxTask?: string;
 }> {
   hydrateServerStoreFromDisk();
@@ -2956,13 +2978,7 @@ export async function executeServerAction(
   }
 
   if (input.action === "reset-password" || input.action === "reset_password") {
-    const isUnprovisioned =
-      server.provisioningState === "awaiting_ip" ||
-      server.provisioningState === "cloning" ||
-      server.provisioningState === "configuring" ||
-      server.provisioningState === "pending_ryzen_delivery" ||
-      (server.provisioningState === "failed" && !hasRealIpv4(server.ipv4));
-    if (isUnprovisioned) {
+    if (isServerUnprovisionedForRuntimeOps(server)) {
       const msg = "Server has not finished provisioning on the compute node yet.";
       return { ok: false, statusCode: 409, message: msg, error: msg };
     }
@@ -2988,10 +3004,17 @@ export async function executeServerAction(
       newPassword = `Spx!${crypto.randomBytes(12).toString("base64url")}9`;
     }
 
+    const isWindows = isWindowsInfraServer(server);
+    const defaultUser = isWindows
+      ? server.sshUser && server.sshUser.trim() && server.sshUser.trim().toLowerCase() !== "root"
+        ? server.sshUser.trim()
+        : "Administrator"
+      : (server.sshUser || "root").trim() || "root";
+
     const requestedUser =
       typeof input.username === "string" && input.username.trim()
         ? input.username.trim()
-        : (server.sshUser || "root").trim() || "root";
+        : defaultUser;
     if (!/^[a-z_][a-z0-9._-]{0,31}$/i.test(requestedUser)) {
       const msg = "Invalid username format for password reset.";
       return { ok: false, statusCode: 400, message: msg, error: msg };
@@ -3039,9 +3062,13 @@ export async function executeServerAction(
     }
     await regenerateProxmoxCloudInit(realNode, server.vmid).catch(() => {});
 
-    // 2. Check live VM status & attempt live in-guest password reset via QEMU Guest Agent
+    // 2. Check live VM status & verify QEMU Guest Agent reachability via agent/ping BEFORE set-user-password
     let appliedVia: "guest_agent_and_cloud_init" | "cloud_init" = "cloud_init";
     let requiresReboot = true;
+    let appliedUsers: string[] = [];
+    let guestAgentOnline = false;
+    let rebootTriggered = false;
+    let rebootError: string | undefined;
 
     const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`).catch(
       () => ({ ok: false, data: undefined }),
@@ -3053,29 +3080,56 @@ export async function executeServerAction(
       String((statusRes.data as { status?: unknown }).status || "").toLowerCase() === "running";
 
     if (vmRunning) {
-      const primaryRes = await setProxmoxGuestUserPassword(realNode, server.vmid, sshUser, newPassword);
-      let guestAgentOk = primaryRes.ok;
-      if (sshUser !== "root") {
-        const rootRes = await setProxmoxGuestUserPassword(realNode, server.vmid, "root", newPassword);
-        guestAgentOk = guestAgentOk || rootRes.ok;
+      guestAgentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+    }
+
+    if (vmRunning && guestAgentOnline) {
+      const candidateUsers = isWindows
+        ? Array.from(new Set([sshUser, "Administrator"]))
+        : Array.from(new Set([sshUser, "root"]));
+
+      for (const targetUser of candidateUsers) {
+        const setRes = await setProxmoxGuestUserPassword(realNode, server.vmid, targetUser, newPassword);
+        if (setRes.ok) {
+          appliedUsers.push(targetUser);
+        }
       }
 
-      if (guestAgentOk) {
+      if (appliedUsers.length > 0) {
         appliedVia = "guest_agent_and_cloud_init";
         requiresReboot = false;
-        // Best-effort SSH password auth enablement & account unlock (never fails the reset if exec is disabled)
-        const targetUsers = Array.from(new Set(["root", sshUser]));
-        const sshFixScript = [
-          "set -e",
-          "for u in " + targetUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
-          "mkdir -p /etc/ssh/sshd_config.d",
-          "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
-          "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
-          "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
-        ].join("; ");
-        await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", sshFixScript]).catch(
-          () => {},
-        );
+        if (!isWindows) {
+          // Best-effort Linux SSH password auth enablement & account unlock (never fails the reset if exec is disabled)
+          const sshFixScript = [
+            "set -e",
+            "for u in " + appliedUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
+            "mkdir -p /etc/ssh/sshd_config.d",
+            "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
+            "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
+            "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
+          ].join("; ");
+          await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", sshFixScript]).catch(
+            () => {},
+          );
+        }
+      }
+    }
+
+    if (requiresReboot) {
+      appliedUsers = [sshUser];
+      if (input.rebootToApply === true) {
+        const powerRes = vmRunning
+          ? await rebootProxmoxVm(realNode, server.vmid)
+          : await startProxmoxVm(realNode, server.vmid);
+        if (powerRes.ok) {
+          rebootTriggered = true;
+          server.status = vmRunning ? "rebooting" : "running";
+          if (!vmRunning) {
+            server.uptimeSeconds = Math.max(server.uptimeSeconds, 1);
+          }
+        } else {
+          rebootError = powerRes.error || "Automatic reboot request was rejected by the compute node.";
+        }
       }
     }
 
@@ -3093,6 +3147,7 @@ export async function executeServerAction(
       sshPort !== 22
         ? `ssh -p ${sshPort} ${sshUser}@${connectHost}`
         : `ssh ${sshUser}@${connectHost}`;
+    const rdpCommand = isWindows ? `mstsc /v:${connectHost}` : null;
     const privateIp =
       server.tunnelPrivateIp?.trim() ||
       (server.wireguardEnabled && server.wireguardIp ? server.wireguardIp.trim() : null);
@@ -3105,17 +3160,29 @@ export async function executeServerAction(
       hostname: server.hostname,
       sshPort,
       sshCommand,
+      rdpCommand,
       appliedVia,
+      appliedUsers,
       requiresReboot,
+      guestAgentOnline,
+      ...(rebootTriggered ? { rebootTriggered: true } : {}),
       resetAt,
     };
 
     const appliedLive = appliedVia === "guest_agent_and_cloud_init";
+    const usersLabel = appliedUsers.join(", ");
+    const accessProto = isWindows ? "RDP" : "SSH";
     const message = appliedLive
-      ? `Password reset live for '${sshUser}' via Guest Agent and Cloud-Init — ready for SSH immediately.`
-      : vmRunning
-        ? `Password updated in Cloud-Init for '${sshUser}', but the QEMU Guest Agent was unavailable. Reboot your server to apply it.`
-        : `Password updated in Cloud-Init for '${sshUser}' while the server is stopped. Start or reboot your server to apply it.`;
+      ? `Password reset live for ${usersLabel} via Guest Agent and Cloud-Init — ready for ${accessProto} immediately.`
+      : rebootTriggered
+        ? vmRunning
+          ? `Password updated in Cloud-Init for '${sshUser}' and automatic reboot triggered to apply it immediately.`
+          : `Password updated in Cloud-Init for '${sshUser}' and server start triggered to apply it immediately.`
+        : rebootError
+          ? `Password updated in Cloud-Init for '${sshUser}', but automatic reboot failed (${rebootError}). Click Reboot to apply it.`
+          : vmRunning
+            ? `Password updated in Cloud-Init for '${sshUser}', but the QEMU Guest Agent was unavailable. Reboot your server to apply it.`
+            : `Password updated in Cloud-Init for '${sshUser}' while the server is stopped. Start or reboot your server to apply it.`;
 
     return {
       ok: true,
@@ -3126,7 +3193,10 @@ export async function executeServerAction(
       appliedLive,
       rebootRequired: requiresReboot,
       appliedVia,
+      appliedUsers,
       requiresReboot,
+      guestAgentOnline,
+      rebootTriggered,
     };
   }
 
@@ -3148,12 +3218,18 @@ export async function executeServerAction(
 export async function createServerConsoleSession(
   serverId: string,
   actor?: { email?: string | undefined; isAdmin?: boolean },
+  options?: { probeOnly?: boolean },
 ): Promise<{
   ok: boolean;
   statusCode?: number;
+  code?: string;
   sshCommand?: string;
+  rdpCommand?: string | null;
+  isWindows?: boolean;
   mode: "live" | "ssh-only" | "offline" | "unconfigured";
   agentOnline: boolean;
+  guestAgentOnline: boolean;
+  canResetPasswordLive: boolean;
   vmStatus?: string;
   hostname?: string;
   user?: string;
@@ -3171,8 +3247,11 @@ export async function createServerConsoleSession(
     return {
       ok: false,
       statusCode: 404,
+      code: "SERVER_NOT_FOUND",
       mode: "unconfigured",
       agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
       error: "Server instance not found.",
     };
   }
@@ -3183,22 +3262,63 @@ export async function createServerConsoleSession(
       return {
         ok: false,
         statusCode: 403,
+        code: "SERVER_FORBIDDEN",
         mode: "unconfigured",
         agentOnline: false,
+        guestAgentOnline: false,
+        canResetPasswordLive: false,
         error: "Forbidden: server belongs to another account.",
       };
     }
   }
+  if (server.subscriptionStatus === "terminated") {
+    return {
+      ok: false,
+      statusCode: 410,
+      code: "SERVER_TERMINATED",
+      mode: "offline",
+      agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
+      error: "This infrastructure subscription has already been terminated.",
+    };
+  }
+  if (isServerUnprovisionedForRuntimeOps(server)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: "SERVER_PROVISIONING",
+      mode: "offline",
+      agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
+      error: "Server has not finished provisioning on the compute node yet.",
+    };
+  }
+
   const cfg = getProxmoxConfigStatus();
-  const sshCommand = `ssh ${server.sshUser}@${server.ipv4}${server.sshPort !== 22 ? ` -p ${server.sshPort}` : ""}`;
+  const isWindows = isWindowsInfraServer(server);
+  const connectHost = hasRealIpv4(server.ipv4) ? server.ipv4.trim() : server.hostname;
+  const sshUser = isWindows
+    ? server.sshUser && server.sshUser.trim().toLowerCase() !== "root"
+      ? server.sshUser.trim()
+      : "Administrator"
+    : (server.sshUser || "root").trim() || "root";
+  const sshCommand = `ssh ${sshUser}@${connectHost}${server.sshPort !== 22 ? ` -p ${server.sshPort}` : ""}`;
+  const rdpCommand = isWindows ? `mstsc /v:${connectHost}` : null;
 
   if (!cfg.configured) {
     return {
       ok: false,
       statusCode: 503,
+      code: "PROXMOX_UNCONFIGURED",
       sshCommand,
+      rdpCommand,
+      isWindows,
       mode: "unconfigured",
       agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
       error: "Compute node control link is not configured.",
     };
   }
@@ -3216,10 +3336,15 @@ export async function createServerConsoleSession(
   if (vmStatus !== "running") {
     return {
       ok: true,
+      code: "VM_STOPPED",
       mode: "offline",
       agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
       vmStatus,
+      isWindows,
       sshCommand,
+      rdpCommand,
       hint: "Server is currently stopped. Start the server to open a live terminal.",
     };
   }
@@ -3227,11 +3352,80 @@ export async function createServerConsoleSession(
   if (!agentOnline) {
     return {
       ok: true,
+      code: "GUEST_AGENT_OFFLINE",
       mode: "ssh-only",
       agentOnline: false,
+      guestAgentOnline: false,
+      canResetPasswordLive: false,
       vmStatus: "running",
+      isWindows,
       sshCommand,
-      hint: "Live web terminal agent is not responding on this server yet. Connect over direct SSH or run 'apt install -y qemu-guest-agent && systemctl enable --now qemu-guest-agent' on your server, then click Reconnect.",
+      rdpCommand,
+      hint: isWindows
+        ? "Live web terminal agent is not responding on this Windows server yet. Connect over RDP or ensure the QEMU Guest Agent service is running, then click Reconnect."
+        : "Live web terminal agent is not responding on this server yet. Connect over direct SSH or run 'apt install -y qemu-guest-agent && systemctl enable --now qemu-guest-agent' on your server, then click Reconnect.",
+    };
+  }
+
+  const fallbackHost = server.hostname.split(".")[0] || "server";
+  if (options?.probeOnly) {
+    return {
+      ok: true,
+      mode: "live",
+      agentOnline: true,
+      guestAgentOnline: true,
+      canResetPasswordLive: true,
+      vmStatus: "running",
+      isWindows,
+      sshCommand,
+      rdpCommand,
+      hostname: fallbackHost,
+      user: sshUser,
+      cwd: isWindows ? "C:\\Users\\Administrator" : "/root",
+      osPretty: server.os || (isWindows ? "Windows Server" : "Linux"),
+    };
+  }
+
+  if (isWindows) {
+    const winProbe = await execProxmoxGuestAgent(
+      realNode,
+      server.vmid,
+      [
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Write-Output ('HOST=' + $env:COMPUTERNAME); Write-Output ('USER=' + $env:USERNAME); Write-Output ('CWD=' + (Get-Location).Path)",
+      ],
+      undefined,
+      8_000,
+    ).catch(() => ({ ok: false, stdout: "" }));
+    const parsedWin: Record<string, string> = {};
+    if (winProbe.stdout) {
+      for (const rawLine of winProbe.stdout.split(/\r?\n/)) {
+        const idx = rawLine.indexOf("=");
+        if (idx > 0) {
+          const key = rawLine.slice(0, idx).trim();
+          const val = rawLine.slice(idx + 1).trim();
+          if (val) parsedWin[key] = val;
+        }
+      }
+    }
+    return {
+      ok: true,
+      mode: "live",
+      agentOnline: true,
+      guestAgentOnline: true,
+      canResetPasswordLive: true,
+      vmStatus: "running",
+      isWindows: true,
+      sshCommand,
+      rdpCommand,
+      hostname: parsedWin.HOST || fallbackHost,
+      user: parsedWin.USER || sshUser,
+      cwd: parsedWin.CWD || "C:\\Users\\Administrator",
+      kernel: "Windows",
+      osPretty: server.os || "Windows Server",
     };
   }
 
@@ -3253,7 +3447,6 @@ export async function createServerConsoleSession(
     8_000,
   ).catch(() => ({ ok: false, stdout: "" }));
 
-  const fallbackHost = server.hostname.split(".")[0] || "server";
   const parsed: Record<string, string> = {};
   if (probe.stdout) {
     for (const rawLine of probe.stdout.split(/\r?\n/)) {
@@ -3271,15 +3464,209 @@ export async function createServerConsoleSession(
     ok: true,
     mode: "live",
     agentOnline: true,
+    guestAgentOnline: true,
+    canResetPasswordLive: true,
     vmStatus: "running",
+    isWindows: false,
     sshCommand,
+    rdpCommand: null,
     hostname: parsed.HOST || fallbackHost,
-    user: parsed.USER || server.sshUser || "root",
+    user: parsed.USER || sshUser,
     cwd: rawCwd,
     kernel: parsed.KERNEL || "Linux",
     ...(parsed.UPTIME ? { uptime: parsed.UPTIME } : {}),
     osPretty: parsed.OS || server.os || "Linux",
     ...(parsed.LOAD ? { loadAvg: parsed.LOAD } : {}),
+  };
+}
+
+export async function createProxmoxConsoleTicket(
+  serverId: string,
+  ticketType: "vnc" | "term" = "vnc",
+  actor?: { email?: string | undefined; isAdmin?: boolean },
+): Promise<{
+  ok: boolean;
+  statusCode?: number;
+  code?: string;
+  mode: "ticket" | "offline" | "unconfigured";
+  ticketType: "vnc" | "term";
+  vmStatus?: string;
+  agentOnline: boolean;
+  guestAgentOnline: boolean;
+  port?: number;
+  ticket?: string;
+  user?: string;
+  cert?: string;
+  expiresInSec?: number;
+  sshCommand?: string;
+  rdpCommand?: string | null;
+  error?: string;
+}> {
+  hydrateServerStoreFromDisk();
+  const server = serverStore.get(serverId);
+  if (!server) {
+    return {
+      ok: false,
+      statusCode: 404,
+      code: "SERVER_NOT_FOUND",
+      mode: "unconfigured",
+      ticketType,
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "Server instance not found.",
+    };
+  }
+  if (actor && !actor.isAdmin) {
+    const actorEmail = (actor.email || "").trim().toLowerCase();
+    const ownerEmail = (server.ownerEmail || "").trim().toLowerCase();
+    if (!actorEmail || !ownerEmail || ownerEmail !== actorEmail) {
+      return {
+        ok: false,
+        statusCode: 403,
+        code: "SERVER_FORBIDDEN",
+        mode: "unconfigured",
+        ticketType,
+        agentOnline: false,
+        guestAgentOnline: false,
+        error: "Forbidden: server belongs to another account.",
+      };
+    }
+  }
+  if (server.subscriptionStatus === "terminated") {
+    return {
+      ok: false,
+      statusCode: 410,
+      code: "SERVER_TERMINATED",
+      mode: "offline",
+      ticketType,
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "This infrastructure subscription has already been terminated.",
+    };
+  }
+  if (isServerUnprovisionedForRuntimeOps(server)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: "SERVER_PROVISIONING",
+      mode: "offline",
+      ticketType,
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "Server has not finished provisioning on the compute node yet.",
+    };
+  }
+
+  const isWindows = isWindowsInfraServer(server);
+  const connectHost = hasRealIpv4(server.ipv4) ? server.ipv4.trim() : server.hostname;
+  const sshUser = isWindows
+    ? server.sshUser && server.sshUser.trim().toLowerCase() !== "root"
+      ? server.sshUser.trim()
+      : "Administrator"
+    : (server.sshUser || "root").trim() || "root";
+  const sshCommand = `ssh ${sshUser}@${connectHost}${server.sshPort !== 22 ? ` -p ${server.sshPort}` : ""}`;
+  const rdpCommand = isWindows ? `mstsc /v:${connectHost}` : null;
+
+  if (!getProxmoxConfigStatus().configured) {
+    return {
+      ok: false,
+      statusCode: 503,
+      code: "PROXMOX_UNCONFIGURED",
+      mode: "unconfigured",
+      ticketType,
+      agentOnline: false,
+      guestAgentOnline: false,
+      sshCommand,
+      rdpCommand,
+      error: "Compute node control link is not configured.",
+    };
+  }
+
+  const realNode = resolveRealProxmoxNode(server.node);
+  const encNode = encodeURIComponent(realNode);
+  const encVmid = encodeURIComponent(String(server.vmid));
+
+  const [statusRes, agentOnline] = await Promise.all([
+    getProxmoxVmLiveStatus(realNode, server.vmid).catch(() => ({ ok: false, status: undefined })),
+    pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false),
+  ]);
+  const vmStatus = statusRes.ok && statusRes.status ? statusRes.status.status : server.status;
+  if (vmStatus !== "running") {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: "VM_STOPPED",
+      mode: "offline",
+      ticketType,
+      vmStatus,
+      agentOnline: false,
+      guestAgentOnline: false,
+      sshCommand,
+      rdpCommand,
+      error: `Server is currently ${vmStatus || "stopped"}. Start the server before requesting a console ticket.`,
+    };
+  }
+
+  const endpoint = ticketType === "term" ? "termproxy" : "vncproxy";
+  const proxyRes = await callProxmoxApi(
+    "POST",
+    `/nodes/${encNode}/qemu/${encVmid}/${endpoint}`,
+    ticketType === "vnc" ? { websocket: 1 } : undefined,
+  );
+  if (!proxyRes.ok || !proxyRes.data || typeof proxyRes.data !== "object") {
+    return {
+      ok: false,
+      statusCode: 502,
+      code: "CONSOLE_TICKET_FAILED",
+      mode: "offline",
+      ticketType,
+      vmStatus: "running",
+      agentOnline,
+      guestAgentOnline: agentOnline,
+      sshCommand,
+      rdpCommand,
+      error:
+        proxyRes.error ||
+        `Compute node could not issue a ${ticketType === "term" ? "serial terminal" : "VNC"} console ticket.`,
+    };
+  }
+
+  const data = proxyRes.data as Record<string, unknown>;
+  const port = Number(data.port || 0);
+  const ticket = typeof data.ticket === "string" ? data.ticket.trim() : "";
+  const user = typeof data.user === "string" ? data.user.trim() : undefined;
+  const cert = typeof data.cert === "string" ? data.cert.trim() : undefined;
+
+  if (!port || !ticket) {
+    return {
+      ok: false,
+      statusCode: 502,
+      code: "CONSOLE_TICKET_INCOMPLETE",
+      mode: "offline",
+      ticketType,
+      vmStatus: "running",
+      agentOnline,
+      guestAgentOnline: agentOnline,
+      sshCommand,
+      rdpCommand,
+      error: "Compute node returned an incomplete console ticket payload.",
+    };
+  }
+
+  return {
+    ok: true,
+    mode: "ticket",
+    ticketType,
+    vmStatus: "running",
+    agentOnline,
+    guestAgentOnline: agentOnline,
+    port,
+    ticket,
+    ...(user ? { user } : {}),
+    ...(cert ? { cert } : {}),
+    expiresInSec: 40,
+    sshCommand,
+    rdpCommand,
   };
 }
 
@@ -3699,7 +4086,20 @@ export async function getProxmoxVmRrdMetrics(
 const MAX_TERMINAL_OUTPUT_BYTES = 64 * 1024;
 const CWD_SENTINEL = "__SPX_CWD__:";
 
-function sanitizeTerminalCwd(raw?: string): string {
+function sanitizeTerminalCwd(raw?: string, isWindows = false): string {
+  if (isWindows) {
+    if (typeof raw !== "string") return "C:\\Users\\Administrator";
+    const trimmed = raw.trim();
+    if (
+      !trimmed ||
+      !/^[A-Za-z]:\\/.test(trimmed) ||
+      trimmed.length > 256 ||
+      /[\0\r\n"']/.test(trimmed)
+    ) {
+      return "C:\\Users\\Administrator";
+    }
+    return trimmed;
+  }
   if (typeof raw !== "string") return "/root";
   const trimmed = raw.trim();
   if (
@@ -3726,8 +4126,12 @@ export async function runServerGuestCommand(
 ): Promise<{
   ok: boolean;
   statusCode?: number;
+  code?: string;
   agentOnline: boolean;
+  guestAgentOnline: boolean;
+  vmStatus?: string;
   exitcode?: number;
+  exitCode?: number;
   stdout?: string;
   stderr?: string;
   cwd?: string;
@@ -3738,7 +4142,14 @@ export async function runServerGuestCommand(
   hydrateServerStoreFromDisk();
   const server = serverStore.get(serverId);
   if (!server) {
-    return { ok: false, statusCode: 404, agentOnline: false, error: "Server instance not found." };
+    return {
+      ok: false,
+      statusCode: 404,
+      code: "SERVER_NOT_FOUND",
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "Server instance not found.",
+    };
   }
   if (actor && !actor.isAdmin) {
     const actorEmail = (actor.email || "").trim().toLowerCase();
@@ -3747,51 +4158,127 @@ export async function runServerGuestCommand(
       return {
         ok: false,
         statusCode: 403,
+        code: "SERVER_FORBIDDEN",
         agentOnline: false,
+        guestAgentOnline: false,
         error: "Forbidden: server belongs to another account.",
       };
     }
   }
+  if (server.subscriptionStatus === "terminated") {
+    return {
+      ok: false,
+      statusCode: 410,
+      code: "SERVER_TERMINATED",
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "This infrastructure subscription has already been terminated.",
+    };
+  }
+  if (isServerUnprovisionedForRuntimeOps(server)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: "SERVER_PROVISIONING",
+      agentOnline: false,
+      guestAgentOnline: false,
+      error: "Server has not finished provisioning on the compute node yet.",
+    };
+  }
+
   const cleanCmd = command.trim();
   if (!cleanCmd || cleanCmd.length > 1000) {
     return {
       ok: false,
       statusCode: 400,
+      code: "INVALID_COMMAND",
       agentOnline: false,
+      guestAgentOnline: false,
       error: "Command must be between 1 and 1000 characters.",
     };
   }
 
-  const safeCwd = sanitizeTerminalCwd(options?.cwd);
-  const realNode = resolveRealProxmoxNode(server.node);
-  const agentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
-  if (!agentOnline) {
+  const isWindows = isWindowsInfraServer(server);
+  const safeCwd = sanitizeTerminalCwd(options?.cwd, isWindows);
+
+  if (!getProxmoxConfigStatus().configured) {
     return {
       ok: false,
       statusCode: 503,
+      code: "PROXMOX_UNCONFIGURED",
       agentOnline: false,
+      guestAgentOnline: false,
       cwd: safeCwd,
-      error: "Guest agent is not responding on this server. Connect via direct SSH instead.",
+      error: "Compute node control link is not configured.",
     };
   }
 
-  const wrapperScript =
-    'export TERM=xterm-256color HOME="${HOME:-/root}" PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"; cd -- "$1" 2>/dev/null || cd /root 2>/dev/null || true; eval "$2"; __spx_ec=$?; printf "\\n__SPX_CWD__:%s\\n" "$PWD"; exit "$__spx_ec"';
+  const realNode = resolveRealProxmoxNode(server.node);
+  const agentOnline = await pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false);
+  if (!agentOnline) {
+    const statusRes = await getProxmoxVmLiveStatus(realNode, server.vmid).catch(() => ({
+      ok: false,
+      status: undefined,
+    }));
+    const vmStatus = statusRes.ok && statusRes.status ? statusRes.status.status : server.status;
+    if (vmStatus !== "running") {
+      return {
+        ok: false,
+        statusCode: 409,
+        code: "VM_STOPPED",
+        vmStatus,
+        agentOnline: false,
+        guestAgentOnline: false,
+        cwd: safeCwd,
+        error: `Server is currently ${vmStatus || "stopped"}. Start the server before running shell commands.`,
+      };
+    }
+    return {
+      ok: false,
+      statusCode: 503,
+      code: "GUEST_AGENT_OFFLINE",
+      vmStatus: "running",
+      agentOnline: false,
+      guestAgentOnline: false,
+      cwd: safeCwd,
+      error: isWindows
+        ? "Guest agent is not responding on this Windows server. Connect via RDP or start the QEMU Guest Agent service."
+        : "Guest agent is not responding on this server. Connect via direct SSH or install/start qemu-guest-agent.",
+    };
+  }
 
   const startedAt = Date.now();
-  const execRes = await execProxmoxGuestAgent(
-    realNode,
-    server.vmid,
-    ["/bin/sh", "-c", wrapperScript, "spx-sh", safeCwd, cleanCmd],
-    undefined,
-    20_000,
-  );
+  let execRes: Awaited<ReturnType<typeof execProxmoxGuestAgent>>;
+  if (isWindows) {
+    const escapedCwd = safeCwd.replace(/'/g, "''");
+    const psScript = `try { Set-Location -LiteralPath '${escapedCwd}' -ErrorAction SilentlyContinue } catch {}; ${cleanCmd}; $ec = if ($LASTEXITCODE -ne $null) { $LASTEXITCODE } elseif ($?) { 0 } else { 1 }; Write-Output ('__SPX_CWD__:' + (Get-Location).Path); exit $ec`;
+    execRes = await execProxmoxGuestAgent(
+      realNode,
+      server.vmid,
+      ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript],
+      undefined,
+      20_000,
+    );
+  } else {
+    const wrapperScript =
+      'export TERM=xterm-256color HOME="${HOME:-/root}" PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"; cd -- "$1" 2>/dev/null || cd /root 2>/dev/null || true; eval "$2"; __spx_ec=$?; printf "\\n__SPX_CWD__:%s\\n" "$PWD"; exit "$__spx_ec"';
+    execRes = await execProxmoxGuestAgent(
+      realNode,
+      server.vmid,
+      ["/bin/sh", "-c", wrapperScript, "spx-sh", safeCwd, cleanCmd],
+      undefined,
+      20_000,
+    );
+  }
   const durationMs = Math.max(0, Date.now() - startedAt);
 
   if (execRes.timedOut) {
     return {
       ok: false,
+      code: "COMMAND_TIMEOUT",
+      vmStatus: "running",
       agentOnline: true,
+      guestAgentOnline: true,
       timedOut: true,
       cwd: safeCwd,
       durationMs,
@@ -3804,7 +4291,10 @@ export async function runServerGuestCommand(
   if (execRes.exitcode === undefined) {
     return {
       ok: false,
+      code: "EXEC_FAILED",
+      vmStatus: "running",
       agentOnline: true,
+      guestAgentOnline: true,
       cwd: safeCwd,
       durationMs,
       error: execRes.error || "Unable to execute command on server.",
@@ -3818,7 +4308,10 @@ export async function runServerGuestCommand(
     const after = stdout.slice(sentinelIdx + CWD_SENTINEL.length);
     const firstNewline = after.indexOf("\n");
     const extracted = (firstNewline >= 0 ? after.slice(0, firstNewline) : after).trim();
-    if (extracted.startsWith("/") && extracted.length <= 256 && !/[\0\r\n]/.test(extracted)) {
+    const validNextCwd = isWindows
+      ? /^[A-Za-z]:\\/.test(extracted) && extracted.length <= 256 && !/[\0\r\n"']/.test(extracted)
+      : extracted.startsWith("/") && extracted.length <= 256 && !/[\0\r\n]/.test(extracted);
+    if (validNextCwd) {
       nextCwd = extracted;
     }
     const before = stdout.slice(0, sentinelIdx);
@@ -3827,8 +4320,11 @@ export async function runServerGuestCommand(
 
   return {
     ok: true,
+    vmStatus: "running",
     agentOnline: true,
+    guestAgentOnline: true,
     exitcode: execRes.exitcode,
+    exitCode: execRes.exitcode,
     stdout: capTerminalOutput(stdout),
     stderr: capTerminalOutput(execRes.stderr ?? ""),
     cwd: nextCwd,

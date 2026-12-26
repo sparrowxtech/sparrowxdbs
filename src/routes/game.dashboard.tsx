@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ExternalLink,
   FileText,
   Gift,
@@ -13,6 +14,7 @@ import {
   Server,
   ShieldCheck,
   Wrench,
+  X,
 } from "lucide-react";
 import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
@@ -137,8 +139,38 @@ export const Route = createFileRoute("/game/dashboard")({
   component: GameDashboard,
 });
 
+function formatDashboardAuthNotice(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes("rate_limit") || lower.includes("rate limit") || lower.includes("too many")) {
+    return "Too many authentication requests. Please wait a minute and try again.";
+  }
+  if (lower.includes("disposable") || lower.includes("temp")) {
+    return "Disposable or temporary email addresses are not permitted.";
+  }
+  if (lower.includes("alt") || lower.includes("multi_account") || lower.includes("ip_limit")) {
+    return "Anti-abuse protection blocked this request. Only 1 free server per person/network is allowed.";
+  }
+  if (lower.includes("banned") || lower.includes("suspended")) {
+    return "Your account is currently restricted. Appeal on Discord if you need assistance.";
+  }
+  const clean = raw
+    .replace(/^[A-Z0-9_]+:\s*/i, "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .trim();
+  return clean || "Authentication or verification failed. Please try again.";
+}
+
 function GameDashboard() {
-  const { deploy, egg: initialEggQuery, section: initialSection, tab: initialTab } = Route.useSearch();
+  const {
+    deploy,
+    egg: initialEggQuery,
+    section: initialSection,
+    tab: initialTab,
+    auth_error: initialAuthError,
+  } = Route.useSearch();
+  const [authBanner, setAuthBanner] = useState<string | null>(
+    initialAuthError ? formatDashboardAuthNotice(initialAuthError) : null,
+  );
   const { data, isLoading, error } = useDashboard();
   const { data: servers } = useServers();
   const { data: billing } = usePaymenterBilling();
@@ -239,6 +271,12 @@ function GameDashboard() {
     if (sessionExpired) clearSessionToken();
   }, [sessionExpired]);
 
+  useEffect(() => {
+    if (initialAuthError) {
+      setAuthBanner(formatDashboardAuthNotice(initialAuthError));
+    }
+  }, [initialAuthError]);
+
   const onlineCount = servers?.filter((s) => s.status === "ONLINE").length ?? 0;
   const totalServers = servers?.length ?? 0;
   const activeServicesCount = billing?.kpis.activeServices ?? totalServers;
@@ -284,7 +322,7 @@ function GameDashboard() {
             <span className="hidden font-display text-sm font-bold tracking-[0.16em] text-white sm:block">
               SPARROWX
             </span>
-            <span className="rounded-md border border-white/10 bg-[#06070B] px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+            <span className="rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
               CLIENT AREA
             </span>
           </Link>
@@ -298,7 +336,7 @@ function GameDashboard() {
                 className={`h-9 rounded-lg px-3 text-xs border ${
                   showAdminPanel
                     ? "border-white/30 bg-white text-black font-semibold hover:bg-zinc-200"
-                    : "border-white/10 bg-[#06070B] text-emerald-300 hover:border-emerald-500/40"
+                    : "border-white/[0.08] bg-[#0A0A0A] text-emerald-300 hover:border-emerald-500/40"
                 }`}
                 onClick={() => setShowAdminPanel((v) => !v)}
               >
@@ -310,7 +348,7 @@ function GameDashboard() {
               asChild
               variant="secondary"
               size="sm"
-              className="hidden h-9 rounded-lg px-3 text-xs border border-white/10 bg-[#06070B] text-zinc-300 hover:text-white hover:border-white/25 md:inline-flex"
+              className="hidden h-9 rounded-lg px-3 text-xs border border-white/[0.08] bg-[#0A0A0A] text-zinc-300 hover:text-white hover:border-white/25 md:inline-flex"
             >
               <Link to="/free-hosting">
                 <Gift className="size-3.5 text-zinc-400" /> Free Hosting
@@ -320,7 +358,7 @@ function GameDashboard() {
               asChild
               variant="secondary"
               size="sm"
-              className="hidden h-9 rounded-lg px-3 text-xs border border-white/10 bg-[#06070B] text-zinc-300 hover:text-white hover:border-white/25 sm:inline-flex"
+              className="hidden h-9 rounded-lg px-3 text-xs border border-white/[0.08] bg-[#0A0A0A] text-zinc-300 hover:text-white hover:border-white/25 sm:inline-flex"
             >
               <a href="/api/game/panel-sso?next=%2F" target="_blank" rel="noreferrer">
                 <span>Panel SSO</span>
@@ -329,7 +367,7 @@ function GameDashboard() {
             </Button>
 
             {/* Wallet Pill */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#06070B] p-1 pl-2.5">
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-1 pl-2.5">
               <SparrowxCoinIcon className="size-4" />
               <span className="font-mono text-xs sm:text-sm font-semibold text-white tabular-nums">
                 {data ? data.coins.toLocaleString("en-IN") : "—"}
@@ -361,8 +399,28 @@ function GameDashboard() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 py-7">
+        {authBanner && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/40 bg-[#0A0805] p-4 text-xs text-amber-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
+              <span>{authBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthBanner(null)}
+              aria-label="Dismiss authentication notice"
+              className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
         {sessionExpired ? (
-          <section className="rounded-2xl border border-amber-500/35 bg-[#06070B] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <section className="rounded-2xl border border-amber-500/35 bg-[#050505] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1.5">
               <p className="font-mono text-xs uppercase tracking-wider text-amber-400">Session Expired</p>
               <h1 className="text-xl font-bold text-white">Sign in again to access your Client Area</h1>
@@ -376,8 +434,8 @@ function GameDashboard() {
           </section>
         ) : (
           error && (
-            <div className="rounded-xl border border-rose-500/35 bg-[#06070B] p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-300">
-              <span>{errorText(error)}</span>
+            <div className="rounded-xl border border-rose-500/35 bg-[#0A0505] p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-300">
+              <span>{formatDashboardAuthNotice(errorText(error))}</span>
               <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
                 Retry
               </Button>
@@ -386,7 +444,7 @@ function GameDashboard() {
         )}
 
         {banStatus?.user?.isBanned && (
-          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0506] p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0505] p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-400">
                 Account Banned / Restricted
@@ -417,7 +475,7 @@ function GameDashboard() {
         <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 
         {/* Sleek Midnight-Black Account & Paymenter KPI Header */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6">
           {isLoading || !data ? (
             <Skeleton className="h-36 rounded-xl bg-black" />
           ) : (
@@ -511,8 +569,8 @@ function GameDashboard() {
                   onClick={() => setWorkspaceTab("billing")}
                   className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                     unpaidCount > 0
-                      ? "border-amber-500/40 bg-[#0A0804] hover:border-amber-400/60"
-                      : "border-white/[0.07] bg-black hover:border-white/20"
+                      ? "border-amber-500/40 bg-[#0A0805] hover:border-amber-400/60"
+                      : "border-white/[0.08] bg-black hover:border-white/20"
                   }`}
                 >
                   <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Invoices Due</p>
@@ -584,7 +642,7 @@ function GameDashboard() {
         <div
           role="tablist"
           aria-label="Game Client Area workspace sections"
-          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-[#06070B] p-1"
+          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -633,8 +691,8 @@ function GameDashboard() {
                     onClick={() => setServerSubTab("servers")}
                     className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       serverSubTab === "servers"
-                        ? "border-white/25 bg-[#0A0C12] text-white"
-                        : "border-white/[0.08] bg-[#06070B] text-zinc-400 hover:text-white"
+                        ? "border-white/25 bg-[#0A0A0A] text-white"
+                        : "border-white/[0.08] bg-[#050505] text-zinc-400 hover:text-white"
                     }`}
                   >
                     <span>My Servers ({totalServers})</span>
@@ -645,7 +703,7 @@ function GameDashboard() {
                     className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       serverSubTab === "diagnostics"
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-white/[0.08] bg-[#06070B] text-zinc-400 hover:text-white"
+                        : "border-white/[0.08] bg-[#050505] text-zinc-400 hover:text-white"
                     }`}
                   >
                     <Wrench className="size-3.5" />
@@ -680,7 +738,7 @@ function GameDashboard() {
                 </DashboardSubscriptionLock>
               </div>
 
-              {data ? <PanelCredentials panel={data.panel} /> : <Skeleton className="h-72 rounded-2xl bg-[#06070B]" />}
+              {data ? <PanelCredentials panel={data.panel} /> : <Skeleton className="h-72 rounded-2xl bg-[#050505]" />}
             </div>
           </div>
         )}
@@ -722,7 +780,7 @@ function GameDashboard() {
                 onOpenCoinStore={() => setTopUp(true)}
               />
             )}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-4 sm:p-6">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6">
               <ClientBillingHub
                 initialTab="services"
                 serviceFilter="game"
@@ -733,6 +791,28 @@ function GameDashboard() {
         )}
 
         {workspaceTab === "ledger" && <Transactions />}
+
+        {/* Acceptable Use & Anti-Abuse Policy Strip */}
+        <section
+          aria-label="Acceptable Use and Anti-Abuse Policy"
+          className="rounded-2xl border border-white/[0.08] bg-[#050505] px-5 py-4"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-xs text-zinc-400">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+              <p className="leading-relaxed">
+                <strong className="text-zinc-200">Acceptable Use &amp; Anti-Abuse Policy:</strong>{" "}
+                1 free server per person/network; strictly no crypto-mining, DDoS/flooding, proxy/tunnel abuse, or alt-accounts. Automated real-time suspension and permanent bans are enforced.
+              </p>
+            </div>
+            <Link
+              to="/free-hosting"
+              className="shrink-0 font-mono text-[11px] text-zinc-400 hover:text-white underline underline-offset-2"
+            >
+              Free Tier Rules
+            </Link>
+          </div>
+        </section>
 
         <ServiceBillingDrawer
           state={billingDrawer}

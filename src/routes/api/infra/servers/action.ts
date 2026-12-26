@@ -15,8 +15,18 @@ export const Route = createFileRoute("/api/infra/servers/action")({
           const rate = checkDbRateLimit(`infra-action:${ip}`, 30, 60_000);
           if (!rate.allowed) {
             return Response.json(
-              { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-              { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+              {
+                ok: false,
+                code: "RATE_LIMITED",
+                error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.`,
+              },
+              {
+                status: 429,
+                headers: {
+                  "Retry-After": String(rate.retryAfterSec),
+                  "Cache-Control": "no-store",
+                },
+              },
             );
           }
 
@@ -24,9 +34,30 @@ export const Route = createFileRoute("/api/infra/servers/action")({
           const claims = await readMasterSsoFromRequest(request);
           if (!isAdminKey && !claims) {
             return Response.json(
-              { ok: false, error: "Authentication required." },
+              { ok: false, code: "UNAUTHENTICATED", error: "Authentication required." },
               { status: 401, headers: { "Cache-Control": "no-store" } },
             );
+          }
+
+          const userKey = claims?.email?.trim().toLowerCase();
+          if (userKey) {
+            const userRate = checkDbRateLimit(`infra-action-user:${userKey}`, 25, 60_000);
+            if (!userRate.allowed) {
+              return Response.json(
+                {
+                  ok: false,
+                  code: "RATE_LIMITED",
+                  error: `Rate limit exceeded. Retry in ${userRate.retryAfterSec}s.`,
+                },
+                {
+                  status: 429,
+                  headers: {
+                    "Retry-After": String(userRate.retryAfterSec),
+                    "Cache-Control": "no-store",
+                  },
+                },
+              );
+            }
           }
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));

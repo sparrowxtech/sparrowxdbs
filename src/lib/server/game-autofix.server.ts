@@ -13,6 +13,12 @@ import {
   type PteroClientResources,
   type PteroFileEntry,
 } from "./ptero.server";
+import {
+  assertValidPteroIdentifier,
+  assertValidPteroIntId,
+  sanitizeDiagnosticLogExcerpt,
+  sanitizePublicErrorMessage,
+} from "./tenant-security.server";
 import type { ServerConfigView } from "../portal-types";
 
 export type GameEggFamily =
@@ -615,13 +621,15 @@ export function analyzeGameDiagnosticSnapshot(
   }
   healthScore = Math.max(0, Math.min(100, healthScore));
 
-  const logExcerpt = log
-    ? log
-        .split(/\r?\n/)
-        .slice(-35)
-        .join("\n")
-        .trim() || null
-    : null;
+  const logExcerpt = sanitizeDiagnosticLogExcerpt(
+    log
+      ? log
+          .split(/\r?\n/)
+          .slice(-35)
+          .join("\n")
+          .trim() || null
+      : null,
+  );
 
   return {
     ok: true,
@@ -724,11 +732,16 @@ export async function diagnoseGameServer(
   serverId: number,
   identifier: string,
 ): Promise<GameDiagnosticReport> {
+  const validServerId = assertValidPteroIntId(serverId, "serverId");
+  const cleanIdentifier = assertValidPteroIdentifier(identifier);
   const clientApiConfigured = Boolean(env("PTERO_CLIENT_API_KEY"));
-  const config = await getServerConfig(serverId);
+  const config = await getServerConfig(validServerId);
+  if (config.identifier.toLowerCase() !== cleanIdentifier.toLowerCase()) {
+    throw new Error("Server identifier does not match target server.");
+  }
   const [resources, rootFiles] = await Promise.all([
-    getClientServerResources(identifier),
-    listServerFiles(identifier, "/"),
+    getClientServerResources(cleanIdentifier),
+    listServerFiles(cleanIdentifier, "/"),
   ]);
 
   const fileNames = new Set((rootFiles ?? []).map((f) => f.name.toLowerCase()));
@@ -743,21 +756,21 @@ export async function diagnoseGameServer(
     rootLatestLog,
     sampLog,
   ] = await Promise.all([
-    fileNames.has("eula.txt") ? readServerFile(identifier, "/eula.txt") : Promise.resolve(null),
+    fileNames.has("eula.txt") ? readServerFile(cleanIdentifier, "/eula.txt") : Promise.resolve(null),
     fileNames.has("server.properties")
-      ? readServerFile(identifier, "/server.properties")
+      ? readServerFile(cleanIdentifier, "/server.properties")
       : Promise.resolve(null),
-    fileNames.has("server.cfg") ? readServerFile(identifier, "/server.cfg") : Promise.resolve(null),
+    fileNames.has("server.cfg") ? readServerFile(cleanIdentifier, "/server.cfg") : Promise.resolve(null),
     fileNames.has("package.json")
-      ? readServerFile(identifier, "/package.json")
+      ? readServerFile(cleanIdentifier, "/package.json")
       : Promise.resolve(null),
     fileNames.has("requirements.txt")
-      ? readServerFile(identifier, "/requirements.txt")
+      ? readServerFile(cleanIdentifier, "/requirements.txt")
       : Promise.resolve(null),
-    readServerFile(identifier, "/logs/latest.log"),
-    fileNames.has("latest.log") ? readServerFile(identifier, "/latest.log") : Promise.resolve(null),
+    readServerFile(cleanIdentifier, "/logs/latest.log"),
+    fileNames.has("latest.log") ? readServerFile(cleanIdentifier, "/latest.log") : Promise.resolve(null),
     fileNames.has("server_log.txt")
-      ? readServerFile(identifier, "/server_log.txt")
+      ? readServerFile(cleanIdentifier, "/server_log.txt")
       : Promise.resolve(null),
   ]);
 
@@ -797,9 +810,10 @@ async function runSingleGameFix(
       }
 
       case "import_minecraft_jar": {
-        const jarName =
+        const rawJarName =
           config.variables.find((v) => v.envVariable === "SERVER_JARFILE")?.serverValue?.trim() ||
           "server.jar";
+        const jarName = /^[a-zA-Z0-9._-]{1,64}\.jar$/.test(rawJarName) ? rawJarName : "server.jar";
         const mcVersion =
           config.variables.find((v) => v.envVariable === "MINECRAFT_VERSION")?.serverValue?.trim() ||
           undefined;
@@ -915,7 +929,8 @@ async function runSingleGameFix(
 
       case "fix_python_deps": {
         const issue = report.issues.find((i) => i.fixAction === "fix_python_deps");
-        const mod = issue?.meta?.module;
+        const rawMod = issue?.meta?.module?.trim();
+        const mod = rawMod && /^[A-Za-z0-9._-]{1,64}$/.test(rawMod) ? rawMod : undefined;
         const existingReq = (await readServerFile(identifier, "/requirements.txt")) || "";
         const lines = existingReq
           .split(/\r?\n/)
@@ -1079,7 +1094,7 @@ async function runSingleGameFix(
     return {
       action,
       status: "failed",
-      detail: err instanceof Error ? err.message : "Auto-fix step failed",
+      detail: sanitizePublicErrorMessage(err, "Auto-fix step failed."),
     };
   }
 }
@@ -1089,8 +1104,10 @@ export async function executeGameAutoFix(
   identifier: string,
   action: GameFixAction,
 ): Promise<GameAutoFixResult> {
-  const report = await diagnoseGameServer(serverId, identifier);
-  const config = await getServerConfig(serverId);
+  const validServerId = assertValidPteroIntId(serverId, "serverId");
+  const cleanIdentifier = assertValidPteroIdentifier(identifier);
+  const report = await diagnoseGameServer(validServerId, cleanIdentifier);
+  const config = await getServerConfig(validServerId);
   const steps: GameAutoFixStepResult[] = [];
 
   if (action === "fix_all") {

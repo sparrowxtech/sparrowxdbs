@@ -1,7 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { env, panelUrl, sessionSecret } from "./config.server";
+import { env, panelUrl } from "./config.server";
 import { randomToken } from "./crypto.server";
-import { sanitizeRelativePath } from "./http.server";
+import {
+  assertValidPteroIntId,
+  resolveSafePanelOrigin,
+  sanitizePteroNextPath,
+} from "./tenant-security.server";
+
+export const PTERO_SSO_TOKEN_TTL_SECONDS = 45;
+const PTERO_SSO_MAX_TOKEN_TTL_SECONDS = 60;
 
 export type PteroSsoPayload = {
   uid: number;
@@ -18,19 +25,39 @@ export function pteroSsoSecret(): string | null {
   return configured && configured.length >= 16 ? configured : null;
 }
 
+function resolveSigningSecret(secretOverride?: string): string {
+  const secret = secretOverride ?? pteroSsoSecret();
+  if (!secret || secret.length < 16) {
+    throw new Error("Game Panel SSO signing key is not configured.");
+  }
+  return secret;
+}
+
 export function createPteroSsoToken(
-  input: { userId: number; email: string; username: string; nextPath?: string | null },
+  input: {
+    userId: number;
+    email: string;
+    username: string;
+    nextPath?: string | null;
+    allowAdminPath?: boolean;
+  },
   secretOverride?: string,
 ): string {
-  const secret = secretOverride ?? pteroSsoSecret() ?? sessionSecret();
+  const secret = resolveSigningSecret(secretOverride);
+  const uid = assertValidPteroIntId(input.userId, "pteroUserId");
+  const email = input.email.trim().toLowerCase();
+  const username = input.username.trim();
+  if (!email || !username) {
+    throw new Error("Valid user email and username are required for SSO.");
+  }
   const now = Math.floor(Date.now() / 1000);
   const payload: PteroSsoPayload = {
-    uid: input.userId,
-    email: input.email,
-    username: input.username,
-    next: sanitizeRelativePath(input.nextPath, "/"),
+    uid,
+    email,
+    username,
+    next: sanitizePteroNextPath(input.nextPath, { allowAdmin: Boolean(input.allowAdminPath) }),
     iat: now,
-    exp: now + 120,
+    exp: now + PTERO_SSO_TOKEN_TTL_SECONDS,
     nonce: randomToken(16),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -38,10 +65,20 @@ export function createPteroSsoToken(
   return `${encoded}.${sig}`;
 }
 
-export function verifyPteroSsoToken(token: string, secretOverride?: string): PteroSsoPayload | null {
-  const secret = secretOverride ?? pteroSsoSecret() ?? sessionSecret();
+export function verifyPteroSsoToken(
+  token: string,
+  secretOverride?: string,
+  options?: { allowAdminPath?: boolean },
+): PteroSsoPayload | null {
+  let secret: string;
+  try {
+    secret = resolveSigningSecret(secretOverride);
+  } catch {
+    return null;
+  }
+  if (typeof token !== "string" || token.length > 2048) return null;
   const dotIdx = token.indexOf(".");
-  if (dotIdx <= 0) return null;
+  if (dotIdx <= 0 || token.indexOf(".", dotIdx + 1) !== -1) return null;
   const encoded = token.slice(0, dotIdx);
   const providedSig = token.slice(dotIdx + 1);
   if (!encoded || !providedSig) return null;
@@ -56,22 +93,28 @@ export function verifyPteroSsoToken(token: string, secretOverride?: string): Pte
     const now = Math.floor(Date.now() / 1000);
     if (
       typeof parsed.uid !== "number" ||
+      !Number.isSafeInteger(parsed.uid) ||
       parsed.uid <= 0 ||
       typeof parsed.email !== "string" ||
+      !parsed.email.trim() ||
       typeof parsed.username !== "string" ||
+      !parsed.username.trim() ||
       typeof parsed.exp !== "number" ||
       typeof parsed.iat !== "number" ||
       typeof parsed.nonce !== "string" ||
-      parsed.exp < now ||
-      parsed.iat > now + 30
+      parsed.nonce.length < 16 ||
+      parsed.exp <= now ||
+      parsed.iat > now + 15 ||
+      parsed.exp - parsed.iat > PTERO_SSO_MAX_TOKEN_TTL_SECONDS ||
+      parsed.exp <= parsed.iat
     ) {
       return null;
     }
     return {
       uid: parsed.uid,
-      email: parsed.email,
-      username: parsed.username,
-      next: sanitizeRelativePath(parsed.next, "/"),
+      email: parsed.email.trim().toLowerCase(),
+      username: parsed.username.trim(),
+      next: sanitizePteroNextPath(parsed.next, { allowAdmin: Boolean(options?.allowAdminPath) }),
       iat: parsed.iat,
       exp: parsed.exp,
       nonce: parsed.nonce,
@@ -79,6 +122,18 @@ export function verifyPteroSsoToken(token: string, secretOverride?: string): Pte
   } catch {
     return null;
   }
+}
+
+/**
+ * Builds a validated SSO redirect URL strictly anchored to an allowlisted SparrowX Panel origin.
+ * Throws if `baseOverride` / `panelUrl()` is not an allowed first-party panel origin.
+ */
+export function buildPteroSsoRedirectUrl(token: string, baseOverride?: string): string {
+  const safeBase = resolveSafePanelOrigin(baseOverride ?? panelUrl());
+  if (!safeBase) {
+    throw new Error("Game Panel origin is not allowlisted.");
+  }
+  return `${safeBase}/sparrowx-sso.php?token=${encodeURIComponent(token)}`;
 }
 
 type ProbeCacheEntry = { ok: boolean; checkedAt: number };
@@ -97,6 +152,7 @@ async function probeSsoEndpoint(
         Accept: "application/json",
         ...(hostHeader ? { Host: hostHeader } : {}),
       },
+      redirect: "error",
       signal: AbortSignal.timeout(2500),
     });
     const ct = res.headers.get("content-type") ?? "";
@@ -110,8 +166,10 @@ async function probeSsoEndpoint(
 
 export async function isPteroSsoReady(baseOverride?: string): Promise<boolean> {
   if (!pteroSsoSecret()) return false;
-  const base = (baseOverride ?? panelUrl()).replace(/\/+$/, "");
-  const cached = probeCache.get(base);
+  const safeBase = resolveSafePanelOrigin(baseOverride ?? panelUrl());
+  if (!safeBase) return false;
+
+  const cached = probeCache.get(safeBase);
   if (cached) {
     const ttl = cached.ok ? PROBE_OK_TTL_MS : PROBE_FAIL_TTL_MS;
     if (Date.now() - cached.checkedAt < ttl) {
@@ -119,18 +177,14 @@ export async function isPteroSsoReady(baseOverride?: string): Promise<boolean> {
     }
   }
 
-  // 1. Try public panel URL first
-  let ready = await probeSsoEndpoint(`${base}/sparrowx-sso.php?health=1`);
+  // 1. Try public allowlisted panel URL first
+  let ready = await probeSsoEndpoint(`${safeBase}/sparrowx-sso.php?health=1`);
 
   // 2. Fallback for Docker hairpin NAT (container -> sparrowx-nginx or host gateway)
   if (!ready) {
-    let panelHost = "game.panel.sparrowx.net";
-    try {
-      panelHost = new URL(base).host;
-    } catch {
-      // keep default
-    }
-    const pteroPort = env("PTERO_PORT") || "8090";
+    const panelHost = new URL(safeBase).host;
+    const rawPort = env("PTERO_PORT") || "8090";
+    const pteroPort = /^\d{2,5}$/.test(rawPort) ? rawPort : "8090";
     for (const [internalUrl, hdr] of [
       ["http://sparrowx-nginx/sparrowx-sso.php?health=1", panelHost],
       [`http://host.docker.internal:${pteroPort}/sparrowx-sso.php?health=1`, panelHost],
@@ -143,6 +197,6 @@ export async function isPteroSsoReady(baseOverride?: string): Promise<boolean> {
     }
   }
 
-  probeCache.set(base, { ok: ready, checkedAt: Date.now() });
+  probeCache.set(safeBase, { ok: ready, checkedAt: Date.now() });
   return ready;
 }

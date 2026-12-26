@@ -187,3 +187,292 @@ export function buildCoolifyTenantTraefikLabels(
       "-1",
   };
 }
+
+// ---------------- Game Portal & Pterodactyl Security Guards ----------------
+
+const PTERO_IDENTIFIER_REGEX = /^[a-z0-9]{6,16}$/i;
+const MAX_PTERO_INT_ID = 2_147_483_647;
+
+/**
+ * Strictly validates a positive integer Pterodactyl resource ID (serverId, userId, nestId, eggId, nodeId).
+ * Prevents path traversal / SSRF when interpolating IDs into Pterodactyl API paths.
+ */
+export function assertValidPteroIntId(raw: unknown, label = "serverId"): number {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!/^\d{1,10}$/.test(trimmed)) {
+      throw new Error(`Invalid ${label}`);
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > MAX_PTERO_INT_ID) {
+      throw new Error(`Invalid ${label}`);
+    }
+    return parsed;
+  }
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw <= 0 || raw > MAX_PTERO_INT_ID) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return raw;
+}
+
+/**
+ * Strictly validates a Pterodactyl short server identifier (6–16 ASCII alphanumeric chars).
+ * Blocks slashes, dots, percent-encoding, null bytes, and path traversal payloads.
+ */
+export function assertValidPteroIdentifier(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new Error("Invalid server identifier");
+  }
+  const clean = raw.trim();
+  if (!PTERO_IDENTIFIER_REGEX.test(clean)) {
+    throw new Error("Invalid server identifier");
+  }
+  return clean;
+}
+
+/**
+ * Strictly validates a relative file or directory path inside a game server container.
+ * Blocks `..` traversal, backslashes, null bytes, control chars, and query/fragment injection.
+ */
+export function assertSafeServerFilePath(raw: unknown, label = "file path"): string {
+  if (typeof raw !== "string") {
+    throw new Error(`Invalid ${label}`);
+  }
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 256 ||
+    !trimmed.startsWith("/") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("\0") ||
+    /[\r\n?#]/.test(trimmed) ||
+    /(^|\/)\.\.(\/|$)/.test(trimmed) ||
+    /%2e|%2f|%5c|%00/i.test(trimmed)
+  ) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return trimmed;
+}
+
+/**
+ * Validates a single filename (no directory separators, traversal, or control chars).
+ */
+export function assertSafeServerFilename(raw: unknown, label = "filename"): string {
+  if (typeof raw !== "string") {
+    throw new Error(`Invalid ${label}`);
+  }
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 128 ||
+    trimmed === "." ||
+    trimmed === ".." ||
+    /[\\/\0\r\n?#]/.test(trimmed) ||
+    /%2e|%2f|%5c|%00/i.test(trimmed)
+  ) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return trimmed;
+}
+
+const ALLOWED_PANEL_HOSTS = new Set<string>([
+  "game.panel.sparrowx.net",
+  "panel.sparrowx.net",
+]);
+
+/**
+ * Validates that a Pterodactyl panel base URL points strictly to an allowlisted
+ * first-party SparrowX panel origin (or loopback in non-production).
+ * Prevents open redirects and SSRF via misconfigured or tampered panel URLs.
+ */
+export function resolveSafePanelOrigin(rawBase: string | null | undefined): string | null {
+  if (!rawBase || typeof rawBase !== "string") return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawBase.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.username || parsed.password) return null;
+  const hostname = parsed.hostname.toLowerCase();
+  const isLoopback = hostname === "localhost" || hostname === "127.0.0.1";
+
+  if (parsed.protocol === "https:" && ALLOWED_PANEL_HOSTS.has(hostname)) {
+    return parsed.origin;
+  }
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+    isLoopback
+  ) {
+    return parsed.origin;
+  }
+  return null;
+}
+
+/**
+ * Sanitizes a Pterodactyl panel `next` redirect path:
+ * - Only allows relative paths under `/`, `/account`, or `/server/<identifier>(/...)`
+ * - Blocks protocol-relative (`//`), schemes, backslashes, `@`, CRLF, null bytes, and `..`
+ * - Blocks `/admin` paths unless `allowAdmin` is explicitly true
+ */
+export function sanitizePteroNextPath(
+  rawNext: string | null | undefined,
+  options?: { allowAdmin?: boolean },
+): string {
+  if (!rawNext || typeof rawNext !== "string") return "/";
+  const trimmed = rawNext.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.length > 256 ||
+    trimmed.includes("\\") ||
+    trimmed.includes("@") ||
+    /[\0\r\n\t]/.test(trimmed) ||
+    /(^|\/)\.\.(\/|$)/.test(trimmed) ||
+    /%2e|%5c|%00|%0a|%0d/i.test(trimmed)
+  ) {
+    return "/";
+  }
+
+  // Strip query/hash to prevent open-redirect parameter smuggling inside panel routes
+  const pathOnly = trimmed.split(/[?#]/)[0] ?? "/";
+  if (pathOnly === "/") return "/";
+  if (/^\/account(\/[a-z0-9_-]+)*$/i.test(pathOnly)) return pathOnly;
+  if (/^\/server\/[a-z0-9]{6,16}(\/[a-z0-9_-]+)*$/i.test(pathOnly)) return pathOnly;
+  if (options?.allowAdmin && /^\/admin(\/[a-z0-9_-]+)*$/i.test(pathOnly)) return pathOnly;
+  return "/";
+}
+
+/**
+ * Extracts the Pterodactyl server identifier from a sanitized panel path like `/server/ab12cd34/console`.
+ * Returns `null` if the path does not target a specific server.
+ */
+export function extractServerIdentifierFromPanelPath(panelPath: string): string | null {
+  const m = panelPath.match(/^\/server\/([a-z0-9]{6,16})(?:\/|$)/i);
+  return m?.[1] ?? null;
+}
+
+const DANGEROUS_ENV_VAR_NAMES = new Set<string>([
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "JAVA_TOOL_OPTIONS",
+  "_JAVA_OPTIONS",
+  "JDK_JAVA_OPTIONS",
+  "NODE_OPTIONS",
+  "PYTHONSTARTUP",
+  "PYTHONPATH",
+  "BASH_ENV",
+  "ENV",
+  "PROMPT_COMMAND",
+  "PERL5OPT",
+  "RUBYOPT",
+]);
+
+const SHELL_INJECTION_PATTERN = /(\$\(|`|\|\||&&|[;|<>]|\$\{[^}]*\})/;
+
+/**
+ * Validates a user-supplied startup environment variable name and value against
+ * shell/command/runtime injection payloads.
+ */
+export function assertSafeStartupEnvValue(envName: string, rawValue: string): string {
+  const cleanName = envName.trim().toUpperCase();
+  if (!cleanName || DANGEROUS_ENV_VAR_NAMES.has(cleanName)) {
+    throw new Error(`Startup variable "${envName}" cannot be modified.`);
+  }
+  if (typeof rawValue !== "string") {
+    throw new Error(`Invalid value for startup variable "${envName}".`);
+  }
+  if (rawValue.length > 1024) {
+    throw new Error(`Startup variable "${envName}" exceeds maximum length.`);
+  }
+  if (/[\0\r\n]/.test(rawValue) || SHELL_INJECTION_PATTERN.test(rawValue)) {
+    throw new Error(`Startup variable "${envName}" contains disallowed control or shell characters.`);
+  }
+  return rawValue;
+}
+
+/**
+ * Validates a game server console command before sending to Pterodactyl Client API.
+ */
+export function assertSafeConsoleCommand(rawCommand: string): string {
+  if (typeof rawCommand !== "string") {
+    throw new Error("Invalid console command.");
+  }
+  const trimmed = rawCommand.trim();
+  if (!trimmed || trimmed.length > 512) {
+    throw new Error("Console command must be between 1 and 512 characters.");
+  }
+  if (/[\0\r\n]/.test(trimmed) || /(\$\(|`|\|\||&&)/.test(trimmed)) {
+    throw new Error("Console command contains disallowed control or shell sequences.");
+  }
+  return trimmed;
+}
+
+/**
+ * Sanitizes error messages returned to clients so internal URLs, Pterodactyl API keys,
+ * Bearer tokens, filesystem paths, and stack traces are never exposed.
+ */
+export function sanitizePublicErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (!raw) return fallback;
+
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? "";
+  if (!firstLine) return fallback;
+
+  // Never expose internal infrastructure, secrets, or stack traces
+  if (
+    /https?:\/\/|sparrowx-nginx|host\.docker\.internal|127\.0\.0\.1|localhost:\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+/i.test(
+      firstLine,
+    ) ||
+    /\b(ptla_|ptlc_|Bearer\s+[A-Za-z0-9._-]+|spx_[a-zA-Z0-9._-]+|PTERO_[A-Z_]+|SESSION_SECRET|DATABASE_URL)\b/i.test(
+      firstLine,
+    ) ||
+    /\bat\s+\S+\s+\([^)]+:\d+:\d+\)|\/opt\/|\/app\/|[A-Z]:\\/i.test(firstLine)
+  ) {
+    return fallback;
+  }
+
+  return firstLine.replace(/[\r\n\t]+/g, " ").slice(0, 200);
+}
+
+/**
+ * Redacts potential secrets, tokens, RCON passwords, and internal URLs from diagnostic log excerpts.
+ */
+export function sanitizeDiagnosticLogExcerpt(rawLog: string | null): string | null {
+  if (!rawLog) return null;
+  const redacted = rawLog
+    .replace(/\b(ptla|ptlc)_[A-Za-z0-9_-]{8,}\b/g, "$1_[REDACTED]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]{8,}/gi, "Bearer [REDACTED]")
+    .replace(/(rcon_password|sv_licenseKey|password|api[_-]?key|secret|token)(\s*[:=]\s*|\s+)([^\s"']+)/gi, "$1$2[REDACTED]")
+    .replace(/https?:\/\/(?:sparrowx-[a-z0-9-]+|host\.docker\.internal|127\.0\.0\.1|localhost)(?::\d+)?[^\s]*/gi, "[INTERNAL_URL]");
+  return redacted.trim() || null;
+}
+
+export interface GameAccountStanding {
+  isBanned: boolean;
+  banReason: string | null;
+}
+
+/**
+ * Checks whether a Game Hosting client account is banned in `public.clients`.
+ * Returns `{ isBanned: false, banReason: null }` if DB is unconfigured (e.g. unit tests)
+ * or if the client is in good standing.
+ */
+export async function checkGameAccountStanding(email: string): Promise<GameAccountStanding> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return { isBanned: false, banReason: null };
+  try {
+    const { findClientByEmail } = await import("./db.server");
+    const client = await findClientByEmail(cleanEmail);
+    if (!client?.id) return { isBanned: false, banReason: null };
+    const { getClientFreeTierProfile } = await import("./free-hosting.server");
+    const profile = await getClientFreeTierProfile(client.id);
+    return {
+      isBanned: Boolean(profile.isBanned),
+      banReason: profile.banReason ?? null,
+    };
+  } catch {
+    return { isBanned: false, banReason: null };
+  }
+}

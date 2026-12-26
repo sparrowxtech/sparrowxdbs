@@ -14,11 +14,14 @@ import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import {
   clearInfraServerStoreForTests,
   buildUniqueAssignedIpMap,
+  createProxmoxConsoleTicket,
+  createServerConsoleSession,
   executeServerAction,
   findInfraPublicIpConflicts,
   listManagedInfraServers,
   provisionServerFromPaidOrder,
   resolveRealProxmoxNode,
+  runServerGuestCommand,
   verifyProxmoxCredentials,
 } from "@/lib/server/proxmox.server";
 import {
@@ -456,6 +459,16 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
           res.end(JSON.stringify({ data: { status: "running" } }));
           return;
         }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/ping$/.test(url)) {
+          if (guestAgentAvailable) {
+            res.statusCode = 200;
+            res.end(JSON.stringify({ data: { result: {} } }));
+          } else {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ message: "QEMU guest agent is not running" }));
+          }
+          return;
+        }
         if (method === "POST" && /\/qemu\/\d+\/agent\/set-user-password$/.test(url)) {
           if (guestAgentAvailable) {
             res.statusCode = 200;
@@ -526,6 +539,9 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       expect(liveRes.credentials!.sshPort).toBe(22);
       expect(liveRes.credentials!.sshCommand).toBe("ssh root@51.79.190.180");
       expect(liveRes.credentials!.appliedVia).toBe("guest_agent_and_cloud_init");
+      expect(liveRes.credentials!.appliedUsers).toEqual(["root"]);
+      expect(liveRes.credentials!.guestAgentOnline).toBe(true);
+      expect(liveRes.credentials!.rdpCommand).toBeNull();
       expect(liveRes.credentials!.requiresReboot).toBe(false);
       expect(liveRes.generatedPassword).toBe(liveRes.credentials!.password);
       expect(liveRes.server?.initialRootPassword).toBe(liveRes.credentials!.password);
@@ -572,6 +588,362 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       const fallbackCfgCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
       expect(fallbackCfgCall?.url).toBe(`/api2/json/nodes/spa/qemu/${srv.vmid}/config`);
       expect(fallbackCfgCall?.body.cipassword).toBe(customPass);
+      expect(fallbackRes.credentials?.guestAgentOnline).toBe(false);
+      expect(fallbackRes.credentials?.appliedUsers).toEqual(["root"]);
+    } finally {
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("supports multi-user Linux reset, Windows Administrator RDP reset, and rebootToApply auto-reboot via real node 'spa'", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    const calls: Array<{ method: string; url: string; body: Record<string, string> }> = [];
+    let vmStatus = "running";
+    let guestAgentAvailable = true;
+
+    const mockProxmox = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        const parsedBody = Object.fromEntries(new URLSearchParams(raw).entries());
+        const url = req.url || "";
+        const method = req.method || "GET";
+        calls.push({ method, url, body: parsedBody });
+
+        res.setHeader("Content-Type", "application/json");
+        if (method === "POST" && /\/qemu\/\d+\/config$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (method === "PUT" && /\/qemu\/\d+\/cloudinit$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (method === "GET" && /\/qemu\/\d+\/status\/current$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { status: vmStatus } }));
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/status\/(reboot|start)$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: "UPID:spa:00000001:00000001:00000001:qmreboot:101:root@pam:" }));
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/ping$/.test(url)) {
+          res.statusCode = guestAgentAvailable ? 200 : 500;
+          res.end(JSON.stringify(guestAgentAvailable ? { data: { result: {} } } : { message: "Agent offline" }));
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/set-user-password$/.test(url)) {
+          res.statusCode = guestAgentAvailable ? 200 : 500;
+          res.end(JSON.stringify(guestAgentAvailable ? { data: { result: {} } } : { message: "Agent offline" }));
+          return;
+        }
+        if (method === "POST" && /\/qemu\/\d+\/agent\/exec$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { pid: 77 } }));
+          return;
+        }
+        if (method === "GET" && /\/qemu\/\d+\/agent\/exec-status\?pid=77$/.test(url)) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ data: { exited: 1, exitcode: 0, "out-data": "", "err-data": "" } }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end(JSON.stringify({ message: `Unhandled mock route: ${method} ${url}` }));
+      });
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      clearInfraServerStoreForTests();
+
+      // 1. Multi-user Linux reset (ubuntu + root)
+      const linuxSrv = provisionServerFromPaidOrder({
+        orderId: "ORD-PW-LINUX-2",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-2",
+        planName: "Core VPS-2",
+        category: "vps",
+        hostname: "ubuntu-sg.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 839,
+      });
+      linuxSrv.node = "sg-sin";
+      linuxSrv.sshUser = "ubuntu";
+      linuxSrv.ipv4 = "51.79.190.181";
+      linuxSrv.provisioningState = "ready";
+
+      const winSrv = provisionServerFromPaidOrder({
+        orderId: "ORD-PW-WIN-3",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-3",
+        planName: "Core VPS-3",
+        category: "vps",
+        hostname: "win-sg.sparrowx.net",
+        region: "sg-sin",
+        os: "Windows Server 2022",
+        osId: "windows-2022",
+        monthlyPriceInr: 1259,
+      });
+      winSrv.node = "sg-sin";
+      winSrv.ipv4 = "51.79.190.182";
+      winSrv.provisioningState = "ready";
+
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      const multiRes = await executeServerAction(
+        { serverId: linuxSrv.id, action: "reset_password" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(multiRes.ok).toBe(true);
+      expect(multiRes.appliedUsers).toEqual(["ubuntu", "root"]);
+      expect(multiRes.credentials?.appliedUsers).toEqual(["ubuntu", "root"]);
+      expect(multiRes.credentials?.username).toBe("ubuntu");
+      expect(multiRes.credentials?.guestAgentOnline).toBe(true);
+      const pwCalls = calls.filter((c) => c.url.endsWith("/agent/set-user-password"));
+      expect(pwCalls.map((c) => c.body.username)).toEqual(["ubuntu", "root"]);
+
+      // 2. Windows Server reset (Administrator + rdpCommand + no /bin/sh exec)
+      calls.length = 0;
+
+      const winRes = await executeServerAction(
+        { serverId: winSrv.id, action: "reset_password" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(winRes.ok).toBe(true);
+      expect(winRes.credentials?.username).toBe("Administrator");
+      expect(winRes.credentials?.appliedUsers).toEqual(["Administrator"]);
+      expect(winRes.credentials?.rdpCommand).toBe("mstsc /v:51.79.190.182");
+      expect(winRes.credentials?.appliedVia).toBe("guest_agent_and_cloud_init");
+      expect(calls.some((c) => c.url.endsWith("/agent/exec"))).toBe(false);
+
+      // 3. Guest Agent offline + rebootToApply: true triggers /status/reboot on 'spa'
+      calls.length = 0;
+      guestAgentAvailable = false;
+      vmStatus = "running";
+      const rebootRes = await executeServerAction(
+        { serverId: linuxSrv.id, action: "reset_password", rebootToApply: true },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(rebootRes.ok).toBe(true);
+      expect(rebootRes.appliedVia).toBe("cloud_init");
+      expect(rebootRes.guestAgentOnline).toBe(false);
+      expect(rebootRes.requiresReboot).toBe(true);
+      expect(rebootRes.rebootTriggered).toBe(true);
+      expect(rebootRes.credentials?.rebootTriggered).toBe(true);
+      expect(calls.some((c) => c.url === `/api2/json/nodes/spa/qemu/${linuxSrv.vmid}/status/reboot`)).toBe(true);
+      expect(calls.some((c) => c.url.endsWith("/agent/set-user-password"))).toBe(false);
+    } finally {
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("handles Web Shell probe, live guest-agent command exec, VNC/TermProxy tickets, ownership checks, and real node 'spa'", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    const calls: Array<{ method: string; url: string }> = [];
+    let vmStatus = "running";
+    let guestAgentAvailable = true;
+
+    const mockProxmox = http.createServer((req, res) => {
+      const url = req.url || "";
+      const method = req.method || "GET";
+      calls.push({ method, url });
+      res.setHeader("Content-Type", "application/json");
+
+      if (method === "GET" && /\/qemu\/\d+\/status\/current$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: { status: vmStatus, cpu: 0.12, mem: 1024 ** 3, maxmem: 4 * 1024 ** 3, uptime: 1200 } }));
+        return;
+      }
+      if (method === "POST" && /\/qemu\/\d+\/agent\/ping$/.test(url)) {
+        res.statusCode = guestAgentAvailable ? 200 : 500;
+        res.end(JSON.stringify(guestAgentAvailable ? { data: { result: {} } } : { message: "QEMU guest agent is not running" }));
+        return;
+      }
+      if (method === "POST" && /\/qemu\/\d+\/agent\/exec$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: { pid: 99 } }));
+        return;
+      }
+      if (method === "GET" && /\/qemu\/\d+\/agent\/exec-status\?pid=99$/.test(url)) {
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            data: {
+              exited: 1,
+              exitcode: 0,
+              "out-data": "up 2 days, 4 hours\n__SPX_CWD__:/var/log\n",
+              "err-data": "",
+            },
+          }),
+        );
+        return;
+      }
+      if (method === "POST" && /\/qemu\/\d+\/(vncproxy|termproxy)$/.test(url)) {
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            data: {
+              port: 5901,
+              ticket: "PVEVNC:test-ticket-123",
+              user: "dashboard@pve!webapp",
+            },
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ message: `Unhandled mock route: ${method} ${url}` }));
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      clearInfraServerStoreForTests();
+
+      const srv = provisionServerFromPaidOrder({
+        orderId: "ORD-SHELL-101",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-2",
+        planName: "Core VPS-2",
+        category: "vps",
+        hostname: "shell-sg.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 839,
+      });
+      srv.node = "sg-sin";
+      srv.ipv4 = "51.79.190.185";
+      srv.provisioningState = "ready";
+
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      // 1. Strict ownership enforcement (IDOR guard)
+      const forbiddenProbe = await createServerConsoleSession(srv.id, {
+        email: "attacker@example.com",
+        isAdmin: false,
+      });
+      expect(forbiddenProbe.ok).toBe(false);
+      expect(forbiddenProbe.statusCode).toBe(403);
+      expect(forbiddenProbe.code).toBe("SERVER_FORBIDDEN");
+
+      const forbiddenExec = await runServerGuestCommand(srv.id, "uptime", {
+        email: "attacker@example.com",
+        isAdmin: false,
+      });
+      expect(forbiddenExec.ok).toBe(false);
+      expect(forbiddenExec.statusCode).toBe(403);
+      expect(forbiddenExec.code).toBe("SERVER_FORBIDDEN");
+
+      // 2. Lightweight probeOnly health check
+      const probeRes = await createServerConsoleSession(
+        srv.id,
+        { email: "owner@sparrowx.net", isAdmin: false },
+        { probeOnly: true },
+      );
+      expect(probeRes.ok).toBe(true);
+      expect(probeRes.mode).toBe("live");
+      expect(probeRes.vmStatus).toBe("running");
+      expect(probeRes.agentOnline).toBe(true);
+      expect(probeRes.guestAgentOnline).toBe(true);
+      expect(probeRes.canResetPasswordLive).toBe(true);
+      expect(calls.some((c) => c.url.endsWith("/agent/exec"))).toBe(false);
+
+      // 3. Live Guest Agent command execution with cwd tracking
+      const execRes = await runServerGuestCommand(
+        srv.id,
+        "cd /var/log && uptime -p",
+        { email: "owner@sparrowx.net", isAdmin: false },
+        { cwd: "/root" },
+      );
+      expect(execRes.ok).toBe(true);
+      expect(execRes.guestAgentOnline).toBe(true);
+      expect(execRes.exitCode).toBe(0);
+      expect(execRes.exitcode).toBe(0);
+      expect(execRes.stdout).toBe("up 2 days, 4 hours");
+      expect(execRes.cwd).toBe("/var/log");
+
+      // 4. VNC ticket issuance on real node 'spa'
+      const ticketRes = await createProxmoxConsoleTicket(srv.id, "vnc", {
+        email: "owner@sparrowx.net",
+        isAdmin: false,
+      });
+      expect(ticketRes.ok).toBe(true);
+      expect(ticketRes.mode).toBe("ticket");
+      expect(ticketRes.port).toBe(5901);
+      expect(ticketRes.ticket).toBe("PVEVNC:test-ticket-123");
+      expect(ticketRes.guestAgentOnline).toBe(true);
+
+      // 5. Stopped VM surfaces actionable VM_STOPPED error (never fake output or broken ticket)
+      vmStatus = "stopped";
+      guestAgentAvailable = false;
+      const stoppedExec = await runServerGuestCommand(srv.id, "uptime", {
+        email: "owner@sparrowx.net",
+        isAdmin: false,
+      });
+      expect(stoppedExec.ok).toBe(false);
+      expect(stoppedExec.statusCode).toBe(409);
+      expect(stoppedExec.code).toBe("VM_STOPPED");
+      expect(stoppedExec.vmStatus).toBe("stopped");
+
+      const stoppedTicket = await createProxmoxConsoleTicket(srv.id, "term", {
+        email: "owner@sparrowx.net",
+        isAdmin: false,
+      });
+      expect(stoppedTicket.ok).toBe(false);
+      expect(stoppedTicket.statusCode).toBe(409);
+      expect(stoppedTicket.code).toBe("VM_STOPPED");
+
+      // Verify EVERY Proxmox call used real node 'spa', NEVER 'sg-sin'
+      expect(calls.length).toBeGreaterThan(0);
+      for (const c of calls) {
+        expect(c.url).toContain(`/api2/json/nodes/spa/qemu/${srv.vmid}/`);
+        expect(c.url).not.toContain("/nodes/sg-sin/");
+      }
     } finally {
       await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
       for (const [k, v] of Object.entries(savedProxmoxEnv)) {

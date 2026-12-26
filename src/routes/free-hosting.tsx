@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -11,7 +12,9 @@ import {
   RefreshCw,
   Rocket,
   ShieldAlert,
+  ShieldCheck,
   Users,
+  X,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -245,6 +248,123 @@ async function computeDeviceFingerprint(): Promise<string | undefined> {
   }
 }
 
+interface FreeHostingAlert {
+  title: string;
+  detail: string;
+  tone: "rose" | "amber";
+}
+
+function classifyFreeHostingError(
+  httpStatus: number,
+  code?: string,
+  rawMessage?: string,
+): FreeHostingAlert {
+  const normalizedCode = (code || "").toUpperCase();
+  const cleanMsg = (rawMessage || "")
+    .replace(/^[A-Z0-9_]+:\s*/i, "")
+    .replace(/https?:\/\/\S+/gi, "[panel]")
+    .trim();
+
+  if (httpStatus === 429 || normalizedCode.includes("RATE_LIMIT") || /rate.?limit|too many/i.test(cleanMsg)) {
+    return {
+      title: "Too Many Requests",
+      detail: cleanMsg || "You are making requests too quickly. Please wait a minute and try again.",
+      tone: "amber",
+    };
+  }
+  if (normalizedCode.includes("DISPOSABLE") || normalizedCode.includes("TEMP_EMAIL") || /disposable|temporary email|temp.?mail/i.test(cleanMsg)) {
+    return {
+      title: "Disposable Email Blocked",
+      detail:
+        cleanMsg ||
+        "Temporary or disposable email addresses are not allowed on Free Hosting. Please use a permanent, verified email account.",
+      tone: "rose",
+    };
+  }
+  if (
+    normalizedCode.includes("ALT") ||
+    normalizedCode.includes("MULTI_ACCOUNT") ||
+    normalizedCode.includes("IP_LIMIT") ||
+    normalizedCode.includes("SUBNET") ||
+    normalizedCode.includes("FINGERPRINT") ||
+    normalizedCode.includes("VPN") ||
+    normalizedCode.includes("PROXY") ||
+    /alt[- ]?account|same ip|subnet|fingerprint|vpn|proxy|already.*free server/i.test(cleanMsg)
+  ) {
+    return {
+      title: "Anti-Abuse & Alt-Account Check Triggered",
+      detail:
+        cleanMsg ||
+        "Only 1 free server is allowed per person, device, and network. VPNs, proxies, and alt-accounts are blocked.",
+      tone: "rose",
+    };
+  }
+  if (
+    normalizedCode.includes("BANNED") ||
+    normalizedCode.includes("SUSPENDED") ||
+    /banned|restricted|suspended/i.test(cleanMsg)
+  ) {
+    return {
+      title: "Account Restricted",
+      detail: cleanMsg || "Your account is currently restricted from Free Hosting. Appeal via Discord if you believe this is an error.",
+      tone: "rose",
+    };
+  }
+  if (
+    httpStatus === 401 ||
+    normalizedCode.includes("UNAUTH") ||
+    normalizedCode.includes("EMAIL_NOT_VERIFIED") ||
+    normalizedCode.includes("DISCORD") ||
+    /sign in|verify.*email|discord/i.test(cleanMsg)
+  ) {
+    return {
+      title: "Verification Required",
+      detail: cleanMsg || "Complete email verification and Discord linking before deploying a free server.",
+      tone: "amber",
+    };
+  }
+  if (normalizedCode === "ALREADY_CLAIMED") {
+    return {
+      title: "Free Server Already Claimed",
+      detail: cleanMsg || "You already have an active free server. Only 1 free server is allowed per account.",
+      tone: "amber",
+    };
+  }
+  if (normalizedCode === "INVALID_SERVER_NAME" || normalizedCode === "INVALID_SERVER_ID" || normalizedCode === "FORBIDDEN_OVERRIDE") {
+    return {
+      title: "Invalid Server Configuration",
+      detail: cleanMsg || "Use only letters, numbers, spaces, hyphens, or underscores for your server name.",
+      tone: "amber",
+    };
+  }
+  if (normalizedCode === "FORBIDDEN_SERVER_OWNERSHIP") {
+    return {
+      title: "Access Denied",
+      detail: cleanMsg || "You can only renew or manage your own free server.",
+      tone: "rose",
+    };
+  }
+  if (normalizedCode.includes("CONCURRENT") || normalizedCode.includes("IN_PROGRESS") || /in progress|already deploying/i.test(cleanMsg)) {
+    return {
+      title: "Deployment Already In Progress",
+      detail: cleanMsg || "A server deployment is already running for your account. Please wait a moment.",
+      tone: "amber",
+    };
+  }
+  if (normalizedCode.includes("SLOTS_FULL") || /slots? full/i.test(cleanMsg)) {
+    return {
+      title: "Batch Slots Full",
+      detail: cleanMsg || "All free slots for this plan are currently claimed. Join our Discord for the next batch drop.",
+      tone: "amber",
+    };
+  }
+  return {
+    title: "Unable to Complete Request",
+    detail: cleanMsg || "Could not deploy your free server right now. Please try again shortly.",
+    tone: "rose",
+  };
+}
+
 function FreeHostingPage() {
   const [status, setStatus] = useState<FreeStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -252,6 +372,8 @@ function FreeHostingPage() {
   const [serverNames, setServerNames] = useState<Record<string, string>>({});
   const [deployingPlan, setDeployingPlan] = useState<string | null>(null);
   const [renewing, setRenewing] = useState(false);
+  const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [actionAlert, setActionAlert] = useState<FreeHostingAlert | null>(null);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -260,6 +382,12 @@ function FreeHostingPage() {
         credentials: "include",
         cache: "no-store",
       });
+      if (res.status === 429) {
+        const alert = classifyFreeHostingError(429, "RATE_LIMITED");
+        setActionAlert(alert);
+        toast.error(alert.detail);
+        return;
+      }
       const json = (await res.json()) as FreeStatusPayload;
       if (json.ok) {
         setStatus(json);
@@ -287,12 +415,31 @@ function FreeHostingPage() {
       if (sp.get("discord_linked") === "1") {
         toast.success("Discord account linked successfully!");
       }
-      if (sp.get("discord_warning")) toast.warning(sp.get("discord_warning")!);
-      if (sp.get("discord_error")) toast.error(sp.get("discord_error")!);
+      if (sp.get("discord_warning")) {
+        const warn = sp.get("discord_warning")!.slice(0, 220);
+        toast.warning(warn);
+        setActionAlert({ title: "Discord Verification Notice", detail: warn, tone: "amber" });
+      }
+      if (sp.get("discord_error")) {
+        const err = sp.get("discord_error")!.slice(0, 220);
+        const alert = classifyFreeHostingError(400, "DISCORD_ERROR", err);
+        toast.error(alert.detail);
+        setActionAlert(alert);
+      }
     }
   }, [loadStatus]);
 
   const handleDeploy = async (plan: FreePlanView) => {
+    if (!policyAccepted) {
+      const alert: FreeHostingAlert = {
+        title: "Acceptable Use Policy Required",
+        detail: "Please acknowledge the Acceptable Use & Anti-Abuse Policy before deploying a free server.",
+        tone: "amber",
+      };
+      setActionAlert(alert);
+      toast.error(alert.detail);
+      return;
+    }
     const eggId = selectedEggs[plan.id] ?? plan.allowedEggs[0]?.eggId;
     if (!eggId) {
       toast.error(`No game eggs are currently configured for ${plan.name}.`);
@@ -300,6 +447,7 @@ function FreeHostingPage() {
     }
     const serverName = (serverNames[plan.id] || `${plan.name} Server`).trim();
     setDeployingPlan(plan.id);
+    setActionAlert(null);
     try {
       const deviceFp = await computeDeviceFingerprint();
       const res = await fetch("/api/free-hosting/provision", {
@@ -308,23 +456,32 @@ function FreeHostingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId: plan.id, eggId, serverName, ...(deviceFp ? { deviceFp } : {}) }),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
         code?: string;
         discordInviteUrl?: string;
       };
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Could not deploy free server.");
+        const alert = classifyFreeHostingError(res.status, json.code, json.error);
+        setActionAlert(alert);
+        toast.error(alert.detail);
         if (json.code === "SLOTS_FULL" || json.code === "PLAN_SLOTS_FULL") {
           await loadStatus();
         }
         return;
       }
+      setActionAlert(null);
       toast.success(`${plan.name} server deployed! Opening panel shortly…`);
       await loadStatus();
     } catch {
-      toast.error("Network error deploying server.");
+      const alert: FreeHostingAlert = {
+        title: "Network Error",
+        detail: "Unable to reach the deployment service. Please check your connection and try again.",
+        tone: "rose",
+      };
+      setActionAlert(alert);
+      toast.error(alert.detail);
     } finally {
       setDeployingPlan(null);
     }
@@ -332,21 +489,30 @@ function FreeHostingPage() {
 
   const handleRenew = async (server: ExistingServerView) => {
     setRenewing(true);
+    setActionAlert(null);
     try {
       const idOrSub = server.pteroServerId ?? server.subscriptionId;
       const res = await fetch(`/api/free-hosting/renew/${encodeURIComponent(String(idOrSub))}`, {
         method: "POST",
         credentials: "include",
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Could not renew free server.");
+        const alert = classifyFreeHostingError(res.status, json.code, json.error);
+        setActionAlert(alert);
+        toast.error(alert.detail);
         return;
       }
       toast.success(`Renewed for another ${status?.renewalDays ?? 5} days!`);
       await loadStatus();
     } catch {
-      toast.error("Failed to renew server.");
+      const alert: FreeHostingAlert = {
+        title: "Renewal Failed",
+        detail: "Network error while renewing your server. Please try again.",
+        tone: "rose",
+      };
+      setActionAlert(alert);
+      toast.error(alert.detail);
     } finally {
       setRenewing(false);
     }
@@ -359,12 +525,12 @@ function FreeHostingPage() {
   const isEligible = Boolean(u && !u.isBanned && emailOk && discordOk && guildOk);
 
   return (
-    <div className="min-h-screen bg-[#05060A] text-zinc-100">
+    <div className="min-h-screen bg-[#000000] text-zinc-100">
       <FreeServiceAdSense />
       <Toaster theme="dark" position="bottom-right" />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#05060A]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#000000]/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           <Link to="/" className="flex items-center gap-2.5">
             <img
@@ -377,7 +543,7 @@ function FreeHostingPage() {
             <span className="font-display text-sm font-bold tracking-[0.16em] text-white">
               SPARROWX
             </span>
-            <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+            <span className="rounded-md border border-white/[0.1] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
               Free Hosting
             </span>
           </Link>
@@ -385,19 +551,19 @@ function FreeHostingPage() {
             <Link
               to="/game"
               search={{}}
-              className="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
+              className="rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
             >
               Paid Plans
             </Link>
             {u ? (
               <>
-                <span className="hidden rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 sm:inline-block max-w-[180px] truncate">
+                <span className="hidden rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 sm:inline-block max-w-[180px] truncate">
                   {u.email}
                 </span>
                 <Link
                   to="/game/dashboard"
                   search={{}}
-                  className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                  className="rounded-lg border border-white/[0.12] bg-[#0A0A0A] px-3 py-1.5 text-xs font-semibold text-white hover:border-white/25"
                 >
                   Client Area
                 </Link>
@@ -405,7 +571,7 @@ function FreeHostingPage() {
             ) : (
               <a
                 href={`/login?next=${encodeURIComponent("/free-hosting")}`}
-                className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
               >
                 Sign In
               </a>
@@ -414,22 +580,54 @@ function FreeHostingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-5 py-10">
+      <main className="mx-auto max-w-6xl space-y-6 px-5 py-10">
+        {/* Action Error / Anti-Abuse / Rate-Limit Alert Banner */}
+        {actionAlert && (
+          <div
+            role="alert"
+            className={`flex items-start justify-between gap-3 rounded-2xl border p-4 ${
+              actionAlert.tone === "rose"
+                ? "border-rose-500/40 bg-[#0A0505] text-rose-100"
+                : "border-amber-500/40 bg-[#0A0805] text-amber-100"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                className={`mt-0.5 size-4 shrink-0 ${
+                  actionAlert.tone === "rose" ? "text-rose-400" : "text-amber-400"
+                }`}
+              />
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-white">{actionAlert.title}</p>
+                <p className="text-xs text-zinc-300 leading-relaxed">{actionAlert.detail}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionAlert(null)}
+              aria-label="Dismiss alert"
+              className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Prominent Ban Notice + Discord Appeal CTA */}
         {u?.isBanned && (
-          <section className="rounded-3xl border border-rose-500/50 bg-rose-950/35 p-6 space-y-4">
+          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0505] p-6 space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-200">
+                <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-400">
                   <ShieldAlert className="size-3.5" /> Account Banned / Restricted
-                </div>
+                </p>
                 <h2 className="font-display text-xl font-bold text-white">
                   Your Account Has Been Banned / Restricted
                 </h2>
-                <p className="text-sm text-rose-100/90">
-                  Reason: <strong>{u.banReason || "Policy or anti-abuse violation"}</strong>
+                <p className="text-sm text-zinc-300">
+                  Reason: <strong className="text-white">{u.banReason || "Policy or anti-abuse violation"}</strong>
                 </p>
-                <p className="font-mono text-[11px] text-rose-200/80">
+                <p className="font-mono text-[11px] text-zinc-400">
                   Account: {u.email}
                   {u.bannedAt ? ` · Banned on ${new Date(u.bannedAt).toLocaleString("en-IN")}` : ""}
                 </p>
@@ -447,11 +645,11 @@ function FreeHostingPage() {
         )}
 
         {/* Hero + Live Batch Counter */}
-        <section className="rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 sm:p-8">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-3 max-w-2xl">
-              <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
-                <Gamepad2 className="size-3.5" aria-hidden="true" />
+              <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                <Gamepad2 className="size-3.5 text-sky-400" aria-hidden="true" />
                 <span>{status?.batchLabel ?? "Batch #1"} · India Game Servers</span>
               </p>
               <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -464,7 +662,7 @@ function FreeHostingPage() {
               </p>
             </div>
 
-            <div className="w-full max-w-xs rounded-2xl border border-white/10 bg-[#05060A] p-5 space-y-3">
+            <div className="w-full max-w-xs rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400 font-medium">Live Slot Availability</span>
                 <button
@@ -485,7 +683,7 @@ function FreeHostingPage() {
               <div className="h-2 overflow-hidden rounded-full bg-white/10">
                 <div
                   className={`h-full transition-all ${
-                    status?.slotsFull ? "bg-rose-500" : "bg-sky-400"
+                    status?.slotsFull ? "bg-rose-500" : "bg-emerald-400"
                   }`}
                   style={{
                     width: status
@@ -499,7 +697,7 @@ function FreeHostingPage() {
                   href={status.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
                 >
                   <Users className="size-3.5" /> Join Waitlist on Discord
                 </a>
@@ -515,15 +713,15 @@ function FreeHostingPage() {
 
         {/* Existing Free Server Card & 5-Day Renewal Loop */}
         {u?.existingFreeServer && (
-          <section className="rounded-3xl border border-sky-400/35 bg-[#090B11] p-6 space-y-5">
+          <section className="rounded-2xl border border-white/[0.12] bg-[#050505] p-6 space-y-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                    className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                       u.existingFreeServer.status === "active"
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
-                        : "bg-amber-500/20 text-amber-300 border border-amber-400/35"
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
                     }`}
                   >
                     {u.existingFreeServer.status === "active" ? "Active Free Server" : "Suspended — Grace Period"}
@@ -538,7 +736,7 @@ function FreeHostingPage() {
                   {u.existingFreeServer.planName}
                 </h2>
                 <p className="flex items-center gap-1.5 text-xs text-zinc-300">
-                  <Clock className="size-3.5 text-sky-400" />
+                  <Clock className="size-3.5 text-zinc-400" />
                   <span className="tabular-nums">{formatCountdown(u.existingFreeServer.expiresAt)}</span>
                   {u.existingFreeServer.suspendedReason && (
                     <span className="text-amber-300">· {u.existingFreeServer.suspendedReason}</span>
@@ -550,7 +748,7 @@ function FreeHostingPage() {
                   type="button"
                   disabled={renewing}
                   onClick={() => void handleRenew(u.existingFreeServer!)}
-                  className="rounded-xl bg-sky-500 text-zinc-950 font-semibold hover:bg-sky-400"
+                  className="rounded-xl bg-white text-black font-semibold hover:bg-zinc-200"
                 >
                   {renewing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   Renew Free ({status?.renewalDays ?? 5} Days)
@@ -559,23 +757,23 @@ function FreeHostingPage() {
                   href="/api/game/panel-sso?next=%2F"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white hover:border-white/25"
                 >
                   Open Game Panel <ExternalLink className="size-3.5" />
                 </a>
                 <Link
                   to="/game/dashboard"
                   search={{}}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-white/25"
                 >
                   Panel Credentials
                 </Link>
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2.5 text-xs text-zinc-200">
-                <Zap className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden="true" />
+            <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-zinc-300">
+                <Zap className="mt-0.5 size-4 shrink-0 text-sky-400" aria-hidden="true" />
                 <span>
                   {status?.upgradeBannerText ??
                     "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF."}
@@ -585,7 +783,7 @@ function FreeHostingPage() {
                 <Link
                   to="/game/dashboard"
                   search={{}}
-                  className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                  className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
                 >
                   Upgrade Now (50% OFF)
                 </Link>
@@ -596,11 +794,11 @@ function FreeHostingPage() {
 
         {/* Verification Gate Checklist */}
         {!u?.existingFreeServer && (
-          <section className="rounded-2xl border border-white/[0.08] bg-[#090B11] p-5 space-y-4">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white">Unlock Checklist (Anti-Abuse Gate)</h2>
               {u?.isBanned && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-300">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-rose-400">
                   <ShieldAlert className="size-3.5" />
                   Account restricted{u.banReason ? `: ${u.banReason}` : ""}
                 </span>
@@ -608,20 +806,20 @@ function FreeHostingPage() {
             </div>
 
             {!u ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
                 <p className="text-xs text-zinc-300">
                   Sign in with your SparrowX account to verify email, link Discord, and claim a free server.
                 </p>
                 <a
                   href={`/login?next=${encodeURIComponent("/free-hosting")}`}
-                  className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                  className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
                 >
                   Sign In to Claim
                 </a>
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-3">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                   <div className="flex items-center gap-2.5 text-xs">
                     <Mail className={`size-4 ${emailOk ? "text-emerald-400" : "text-amber-400"}`} />
                     <div>
@@ -642,7 +840,7 @@ function FreeHostingPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                   <div className="flex items-center gap-2.5 text-xs">
                     <Users className={`size-4 ${discordOk ? "text-emerald-400" : "text-sky-400"}`} />
                     <div>
@@ -657,14 +855,14 @@ function FreeHostingPage() {
                   ) : (
                     <a
                       href="/api/auth/discord/login?next=/free-hosting"
-                      className="rounded-md bg-sky-500 px-2.5 py-1 text-[10px] font-semibold text-zinc-950 hover:bg-sky-400"
+                      className="rounded-md bg-white px-2.5 py-1 text-[10px] font-semibold text-black hover:bg-zinc-200"
                     >
                       Link
                     </a>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                   <div className="flex items-center gap-2.5 text-xs">
                     <ShieldAlert className={`size-4 ${guildOk ? "text-emerald-400" : "text-amber-400"}`} />
                     <div>
@@ -692,18 +890,72 @@ function FreeHostingPage() {
           </section>
         )}
 
+        {/* Concise Acceptable Use & Anti-Abuse Policy + Deployment Acknowledgement */}
+        <section
+          aria-label="Acceptable Use and Anti-Abuse Policy"
+          className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+              <h2 className="text-sm font-semibold text-white">Acceptable Use &amp; Anti-Abuse Policy</h2>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+              Automated Suspension Enforced
+            </span>
+          </div>
+
+          <ul className="grid gap-2 text-xs text-zinc-400 sm:grid-cols-2 lg:grid-cols-5">
+            <li className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] px-3 py-2">
+              <span className="font-semibold text-zinc-200">1 Server / Person</span> — Strictly 1 free server per person, device, and network.
+            </li>
+            <li className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] px-3 py-2">
+              <span className="font-semibold text-zinc-200">No Crypto-Mining</span> — Miners, stratum pools, and CPU pegging are auto-purged.
+            </li>
+            <li className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] px-3 py-2">
+              <span className="font-semibold text-zinc-200">No DDoS / Flooding</span> — Attack scripts, booters, and port scanners are banned.
+            </li>
+            <li className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] px-3 py-2">
+              <span className="font-semibold text-zinc-200">No Proxy / Tunnels</span> — No VPN relays, ngrok/frp tunnels, or reverse shells.
+            </li>
+            <li className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] px-3 py-2">
+              <span className="font-semibold text-zinc-200">No Alt-Accounts</span> — Temp emails and multi-account farming trigger permanent bans.
+            </li>
+          </ul>
+
+          {!u?.existingFreeServer && (
+            <label className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={policyAccepted}
+                onChange={(e) => {
+                  setPolicyAccepted(e.target.checked);
+                  if (e.target.checked && actionAlert?.title === "Acceptable Use Policy Required") {
+                    setActionAlert(null);
+                  }
+                }}
+                className="mt-0.5 size-4 rounded border-white/20 bg-black accent-white"
+              />
+              <span>
+                I acknowledge and agree to the <strong className="text-white">SparrowX Acceptable Use &amp; Anti-Abuse Policy</strong>{" "}
+                (1 free server per person/network; automated suspension and ban enforced for crypto-mining, DDoS, proxy/tunnel abuse, or alt-accounts).
+              </span>
+            </label>
+          )}
+        </section>
+
         {/* 3 Free Game Plan Cards */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-white">Approved Game-Only Free Plans</h2>
-            <span className="font-mono text-[11px] text-zinc-400">
+            <span className="font-mono text-[11px] text-zinc-500">
               Modded MC, FiveM, Rust, ARK, Palworld &amp; CS2 blocked on Free Tier
             </span>
           </div>
 
           {loading && !status ? (
-            <div className="flex items-center justify-center rounded-3xl border border-white/10 bg-[#090B11] py-16 text-sm text-zinc-400">
-              <Loader2 className="mr-2 size-4 animate-spin text-sky-400" /> Loading live free slots…
+            <div className="flex items-center justify-center rounded-2xl border border-white/[0.08] bg-[#050505] py-16 text-sm text-zinc-400">
+              <Loader2 className="mr-2 size-4 animate-spin text-zinc-400" /> Loading live free slots…
             </div>
           ) : (
             <div className="grid gap-5 md:grid-cols-3">
@@ -712,6 +964,7 @@ function FreeHostingPage() {
                 const hasEggs = plan.allowedEggs.length > 0;
                 const canDeploy =
                   isEligible &&
+                  policyAccepted &&
                   !u?.existingFreeServer &&
                   !plan.slotsFull &&
                   hasEggs &&
@@ -720,26 +973,26 @@ function FreeHostingPage() {
                 return (
                   <article
                     key={plan.id}
-                    className="flex flex-col justify-between rounded-3xl border border-white/[0.09] bg-[#090B11] p-6 space-y-5"
+                    className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-5"
                   >
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="font-display text-lg font-bold text-white">{plan.name}</h3>
-                          <p className="font-mono text-[11px] text-sky-300">₹0 / free · Renew every {status?.renewalDays ?? 5}d</p>
+                          <p className="font-mono text-[11px] text-zinc-400">₹0 / free · Renew every {status?.renewalDays ?? 5}d</p>
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                          className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                             plan.slotsFull
-                              ? "border border-rose-500/40 bg-rose-500/15 text-rose-300"
-                              : "border border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                              ? "border border-rose-500/35 bg-rose-500/10 text-rose-300"
+                              : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                           }`}
                         >
                           {plan.availableSlots} / {plan.slotCap}
                         </span>
                       </div>
 
-                      <dl className="grid grid-cols-2 gap-2 rounded-2xl border border-white/[0.07] bg-[#05060A] p-3.5 text-xs">
+                      <dl className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.07] bg-[#0A0A0A] p-3.5 text-xs">
                         <div>
                           <dt className="text-zinc-500">RAM</dt>
                           <dd className="font-mono font-semibold text-white">{plan.ramMb} MB</dd>
@@ -782,8 +1035,8 @@ function FreeHostingPage() {
                                   }
                                   className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                                     active
-                                      ? "border-sky-400 bg-sky-500/20 text-sky-200"
-                                      : "border-white/10 bg-[#05060A] text-zinc-300 hover:border-white/25"
+                                      ? "border-white/40 bg-white text-black font-semibold"
+                                      : "border-white/[0.08] bg-[#0A0A0A] text-zinc-300 hover:border-white/25"
                                   }`}
                                 >
                                   {egg.label}
@@ -810,7 +1063,7 @@ function FreeHostingPage() {
                             }
                             placeholder={`My ${plan.name} Server`}
                             maxLength={48}
-                            className="border-white/10 bg-[#05060A] text-xs text-white"
+                            className="border-white/[0.08] bg-[#0A0A0A] text-xs text-white"
                           />
                         </div>
                       )}
@@ -822,14 +1075,14 @@ function FreeHostingPage() {
                           href={status?.discordInviteUrl || "https://discord.gg/JutnArETVD"}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#0A0A0A] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-white/25"
                         >
                           <Lock className="size-3.5" /> Slots Full — Join Waitlist
                         </a>
                       ) : !u ? (
                         <a
                           href={`/login?next=${encodeURIComponent("/free-hosting")}`}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-black hover:bg-zinc-200"
                         >
                           <Rocket className="size-4" /> Sign In to Deploy
                         </a>
@@ -838,7 +1091,7 @@ function FreeHostingPage() {
                           type="button"
                           disabled={!canDeploy || deployingPlan !== null}
                           onClick={() => void handleDeploy(plan)}
-                          className="w-full rounded-xl bg-sky-500 font-semibold text-zinc-950 hover:bg-sky-400 disabled:bg-white/10 disabled:text-zinc-500"
+                          className="w-full rounded-xl bg-white font-semibold text-black hover:bg-zinc-200 disabled:bg-white/10 disabled:text-zinc-500"
                         >
                           {deployingPlan === plan.id ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -849,13 +1102,15 @@ function FreeHostingPage() {
                             ? "Already Claimed (1/User)"
                             : !isEligible
                               ? "Complete Checklist Above"
-                              : `Deploy ${plan.name}`}
+                              : !policyAccepted
+                                ? "Accept Policy Above to Deploy"
+                                : `Deploy ${plan.name}`}
                         </Button>
                       )}
 
                       <p className="text-[11px] leading-snug text-zinc-400">
                         Need Modpacks, Backups, NVMe &amp; SG/SYD nodes?{" "}
-                        <Link to="/game/dashboard" search={{}} className="text-sky-300 hover:underline">
+                        <Link to="/game/dashboard" search={{}} className="text-zinc-200 underline underline-offset-2 hover:text-white">
                           Upgrade with Sparrow Coins or 50% OFF
                         </Link>
                       </p>

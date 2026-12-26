@@ -55,7 +55,11 @@ function GameIndex() {
 
   useEffect(() => {
     if (search.auth_error) {
-      toast.error(search.auth_error);
+      const clean = search.auth_error
+        .replace(/^[A-Z0-9_]+:\s*/i, "")
+        .replace(/https?:\/\/\S+/gi, "")
+        .trim();
+      toast.error(clean || "Authentication error. Please sign in again.");
       navigate({
         search: (prev) => {
           const next = { ...prev };
@@ -69,14 +73,14 @@ function GameIndex() {
   }, [search.auth_error, navigate]);
 
   return (
-    <div data-service={service.id} className="theme-game min-h-screen bg-[#05060a] text-foreground">
+    <div data-service={service.id} className="theme-game min-h-screen bg-[#000000] text-foreground">
       <Navbar service={service.id} onService={setService} />
       <main>
         <Hero service={service} onService={setService} />
         <div className="mx-auto max-w-7xl px-5 pt-6">
-          <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/30 bg-[#090B11] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 Batch #1 Live · 60 Free Game Slots
               </p>
               <p className="text-sm font-semibold text-white">
@@ -85,7 +89,7 @@ function GameIndex() {
             </div>
             <a
               href="/free-hosting"
-              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
             >
               Claim Free Server →
             </a>

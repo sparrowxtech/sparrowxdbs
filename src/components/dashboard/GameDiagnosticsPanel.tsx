@@ -14,7 +14,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
 import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import type { ServerView } from "@/lib/portal-types";
 import type {
@@ -42,6 +41,36 @@ interface GameDiagnosticsPanelProps {
   servers: ServerView[];
   initialServerIdentifier?: string | null;
   onRefreshServers?: () => Promise<void> | void;
+}
+
+function formatDiagnosticError(status: number, code?: string, rawErr?: string): string {
+  const c = (code || "").toUpperCase();
+  if (status === 429 || c === "RATE_LIMITED") {
+    return "Too many diagnostic or auto-fix requests. Please wait a minute before trying again.";
+  }
+  if (c === "ACCOUNT_BANNED") {
+    return "Your account is currently restricted from running server diagnostics or repairs.";
+  }
+  if (c === "SERVER_SUSPENDED") {
+    return "This server is suspended. Renew or unsuspend it before running automated repairs.";
+  }
+  if (c === "PANEL_ACCOUNT_NOT_LINKED") {
+    return "Your Game Panel account is not linked yet. Open Panel Credentials to sync your account first.";
+  }
+  if (status === 403 || c === "SERVER_FORBIDDEN") {
+    return "You do not have permission to access diagnostics for this server.";
+  }
+  if (status === 401 || c === "UNAUTHENTICATED") {
+    return "Your session expired. Sign in again to run server diagnostics.";
+  }
+  if (c === "INVALID_FIX_ACTION" || c === "INVALID_REQUEST") {
+    return "Invalid diagnostic request. Refresh the page and try again.";
+  }
+  const clean = (rawErr || "")
+    .replace(/^[A-Z0-9_]+:\s*/i, "")
+    .replace(/https?:\/\/\S+/gi, "[panel]")
+    .trim();
+  return clean || `Request failed (HTTP ${status})`;
 }
 
 export function GameDiagnosticsPanel({
@@ -90,10 +119,14 @@ export function GameDiagnosticsPanel({
       });
       const json = (await res.json().catch(() => null)) as
         | GameDiagnosticReport
-        | { ok?: false; error?: string }
+        | { ok?: false; error?: string; code?: string }
         | null;
       if (!res.ok || !json || !json.ok) {
-        const msg = (json && "error" in json && json.error) || `Scan failed (HTTP ${res.status})`;
+        const msg = formatDiagnosticError(
+          res.status,
+          json && "code" in json ? json.code : undefined,
+          json && "error" in json ? json.error : undefined,
+        );
         setErrorMsg(msg);
         toast.error(msg);
         return;
@@ -133,10 +166,14 @@ export function GameDiagnosticsPanel({
       });
       const json = (await res.json().catch(() => null)) as
         | GameAutoFixResult
-        | { ok?: false; error?: string }
+        | { ok?: false; error?: string; code?: string }
         | null;
       if (!res.ok || !json) {
-        const msg = (json && "error" in json && json.error) || `Auto-fix failed (HTTP ${res.status})`;
+        const msg = formatDiagnosticError(
+          res.status,
+          json && "code" in json ? json.code : undefined,
+          json && "error" in json ? json.error : undefined,
+        );
         setErrorMsg(msg);
         toast.error(msg);
         return;
@@ -178,7 +215,7 @@ export function GameDiagnosticsPanel({
     <section
       id="game-diagnostics-panel"
       aria-label="SparrowX Game Diagnostics and Auto-Fix"
-      className="surface-3d rim-sheen rounded-3xl border border-border p-6 space-y-6"
+      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-6"
     >
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -210,7 +247,7 @@ export function GameDiagnosticsPanel({
                 setFixSteps([]);
                 setErrorMsg(null);
               }}
-              className="h-9 rounded-xl border border-border bg-[#060810] px-3 text-xs font-medium text-foreground focus:outline-none focus:border-sheen"
+              className="h-9 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-3 text-xs font-medium text-white focus:outline-none focus:border-white/30"
             >
               {servers.map((srv) => (
                 <option key={srv.identifier} value={srv.identifier}>
@@ -238,13 +275,13 @@ export function GameDiagnosticsPanel({
       </div>
 
       {servers.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-border bg-background/40 p-6 text-center text-xs text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-white/[0.1] bg-[#0A0A0A] p-6 text-center text-xs text-zinc-400">
           Deploy a game server first to run live diagnostics and one-click auto-repair across all 321+ eggs.
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200 flex items-start gap-2.5">
+        <div className="rounded-xl border border-rose-500/35 bg-[#0A0505] p-4 text-xs text-rose-200 flex items-start gap-2.5">
           <AlertTriangle className="size-4 shrink-0 mt-0.5 text-rose-400" />
           <span>{errorMsg}</span>
         </div>
@@ -253,7 +290,7 @@ export function GameDiagnosticsPanel({
       {report && !report.clientApiConfigured && (
         <div
           role="status"
-          className="rounded-xl border border-white/10 bg-[#0A0D14] px-4 py-3 text-xs text-zinc-300"
+          className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3 text-xs text-zinc-300"
         >
           Live log inspection and automated file repair are temporarily unavailable.
         </div>
@@ -263,8 +300,8 @@ export function GameDiagnosticsPanel({
         <div className="space-y-5">
           {/* Health Score + Live Resource Strip */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <div className="rounded-2xl border border-border bg-background/50 p-3.5">
-              <div className="text-[10px] font-mono uppercase text-muted-foreground">Health Score</div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+              <div className="text-[10px] font-mono uppercase text-zinc-500">Health Score</div>
               <div
                 className={`mt-1 font-display text-2xl font-bold tabular-nums ${
                   report.healthScore >= 85
@@ -276,59 +313,59 @@ export function GameDiagnosticsPanel({
               >
                 {report.healthScore} / 100
               </div>
-              <div className="text-[11px] font-mono text-muted-foreground truncate">
+              <div className="text-[11px] font-mono text-zinc-400 truncate">
                 {EGG_FAMILY_LABELS[report.eggFamily]}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-background/50 p-3.5">
-              <div className="text-[10px] font-mono uppercase text-muted-foreground">Runtime Status</div>
-              <div className="mt-1 text-sm font-bold uppercase text-foreground">{report.status}</div>
-              <div className="text-[11px] font-mono text-muted-foreground truncate">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+              <div className="text-[10px] font-mono uppercase text-zinc-500">Runtime Status</div>
+              <div className="mt-1 text-sm font-bold uppercase text-white">{report.status}</div>
+              <div className="text-[11px] font-mono text-zinc-400 truncate">
                 {report.eggName}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-background/50 p-3.5">
-              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-muted-foreground">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-500">
                 <span>CPU</span>
-                <Cpu className="size-3 text-sky-400" />
+                <Cpu className="size-3 text-zinc-400" />
               </div>
-              <div className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
                 {report.telemetry.cpuPct !== null
                   ? `${report.telemetry.cpuPct}% / ${report.telemetry.cpuLimit}%`
                   : `— / ${report.telemetry.cpuLimit}%`}
               </div>
-              <div className="text-[11px] text-muted-foreground">Live container CPU</div>
+              <div className="text-[11px] text-zinc-500">Live container CPU</div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-background/50 p-3.5">
-              <div className="text-[10px] font-mono uppercase text-muted-foreground">Memory</div>
-              <div className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+              <div className="text-[10px] font-mono uppercase text-zinc-500">Memory</div>
+              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
                 {report.telemetry.ramUsedMb !== null
                   ? `${report.telemetry.ramUsedMb} / ${report.telemetry.ramLimitMb} MB`
                   : `— / ${report.telemetry.ramLimitMb} MB`}
               </div>
-              <div className="text-[11px] text-muted-foreground">Heap &amp; process RAM</div>
+              <div className="text-[11px] text-zinc-500">Heap &amp; process RAM</div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-background/50 p-3.5">
-              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-muted-foreground">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-500">
                 <span>Disk</span>
-                <HardDrive className="size-3 text-amber-300" />
+                <HardDrive className="size-3 text-zinc-400" />
               </div>
-              <div className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
                 {report.telemetry.diskUsedMb !== null
                   ? `${report.telemetry.diskUsedMb} / ${report.telemetry.diskLimitMb} MB`
                   : `— / ${report.telemetry.diskLimitMb} MB`}
               </div>
-              <div className="text-[11px] text-muted-foreground">NVMe volume usage</div>
+              <div className="text-[11px] text-zinc-500">NVMe volume usage</div>
             </div>
           </div>
 
           {/* Master Auto-Fix Banner when issues exist */}
           {report.issues.length === 0 ? (
-            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-emerald-500/30 bg-[#050A07] p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="size-5 text-emerald-400 shrink-0" />
                 <div>
@@ -353,12 +390,12 @@ export function GameDiagnosticsPanel({
           ) : (
             <div className="space-y-3">
               {report.autoFixableCount > 0 && (
-                <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl border border-white/[0.12] bg-[#0A0A0A] p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="text-sm font-bold text-white">
                       {report.issues.length} Issue(s) Detected — Auto-Fix Ready ({report.autoFixableCount} automatic)
                     </div>
-                    <p className="text-xs text-sky-100/80">
+                    <p className="text-xs text-zinc-400">
                       Would you like SparrowX to automatically fix all detected errors, import any missing upstream runtime files from the internet, and start your server?
                     </p>
                   </div>
@@ -409,11 +446,11 @@ export function GameDiagnosticsPanel({
                           }`}
                         />
                         <span className="text-sm font-semibold text-white">{issue.title}</span>
-                        <span className="rounded-full border border-white/15 bg-black/40 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
+                        <span className="rounded-md border border-white/[0.1] bg-black px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
                           {issue.code}
                         </span>
                         {issue.importsFromInternet && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-200">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.12] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
                             <CloudDownload className="size-2.5" />
                             Auto-Import from Internet
                           </span>
@@ -452,7 +489,7 @@ export function GameDiagnosticsPanel({
 
           {/* Live Auto-Fix Execution Audit Log */}
           {fixSteps.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-[#05070D] p-4 space-y-2">
+            <div className="rounded-xl border border-white/[0.08] bg-[#000000] p-4 space-y-2">
               <div className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-300">
                 SparrowX Auto-Fix Execution Log
               </div>
@@ -460,7 +497,7 @@ export function GameDiagnosticsPanel({
                 {fixSteps.map((step, idx) => (
                   <div
                     key={`${step.action}-${idx}`}
-                    className="flex items-start gap-2 rounded-lg bg-white/[0.02] px-3 py-2"
+                    className="flex items-start gap-2 rounded-lg bg-[#0A0A0A] px-3 py-2"
                   >
                     <span
                       className={`shrink-0 uppercase font-bold ${
@@ -482,20 +519,20 @@ export function GameDiagnosticsPanel({
 
           {/* Optional Live Latest Log Viewer */}
           {report.logExcerpt && (
-            <div className="rounded-2xl border border-white/10 bg-[#05070D] overflow-hidden">
+            <div className="rounded-xl border border-white/[0.08] bg-[#000000] overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowLog((s) => !s)}
                 className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-mono text-zinc-300 hover:bg-white/[0.03] cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Terminal className="size-3.5 text-sky-400" />
+                  <Terminal className="size-3.5 text-zinc-400" />
                   <span>Live Server Crash / Console Log Excerpt</span>
                 </span>
                 <span className="text-zinc-500">{showLog ? "Hide" : "Inspect"}</span>
               </button>
               {showLog && (
-                <pre className="border-t border-white/10 p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-64 leading-relaxed">
+                <pre className="border-t border-white/[0.08] p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-64 leading-relaxed">
                   {report.logExcerpt}
                 </pre>
               )}

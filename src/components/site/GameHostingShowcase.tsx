@@ -299,7 +299,7 @@ export function GameHostingShowcase() {
           <h2 className="font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
             {totalCount} Ready-to-Deploy Servers Across Three Ecosystems
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-300">
+          <p className="mt-4 text-base leading-relaxed text-zinc-400">
             Click any game, application, or runtime below to open its tailored five-tier hardware options and guided setup in the Client Area.
           </p>
         </div>
@@ -308,7 +308,7 @@ export function GameHostingShowcase() {
         <div
           role="tablist"
           aria-label="Hosting ecosystems"
-          className="inline-flex rounded-2xl border border-white/10 bg-[#0b0e17] p-1.5 overflow-x-auto self-start lg:self-auto"
+          className="inline-flex rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-1.5 overflow-x-auto self-start lg:self-auto"
         >
           {(
             [
@@ -327,12 +327,12 @@ export function GameHostingShowcase() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors duration-200 ${
                   selected
-                    ? "bg-white text-zinc-950 font-semibold"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-white text-black font-semibold"
+                    : "text-zinc-400 hover:text-white"
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`ml-2 tabular-nums text-xs ${selected ? "text-zinc-600" : "text-slate-400"}`}>
+                <span className={`ml-2 tabular-nums text-xs ${selected ? "text-zinc-600" : "text-zinc-500"}`}>
                   {tab.count}
                 </span>
               </button>
@@ -348,7 +348,7 @@ export function GameHostingShowcase() {
             Search all {totalCount} games, applications, and runtimes
           </label>
           <Search
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 size-4 text-slate-400"
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 size-4 text-zinc-500"
             aria-hidden="true"
           />
           <input
@@ -357,7 +357,7 @@ export function GameHostingShowcase() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`Search all ${totalCount} titles (Paper, FiveM, SA-MP, Palworld, PostgreSQL, Python...)`}
-            className="h-12 w-full rounded-2xl border border-white/12 bg-[#0b0e17] pl-11 pr-4 text-sm text-white placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="h-12 w-full rounded-2xl border border-white/[0.1] bg-[#0A0A0A] pl-11 pr-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           />
         </div>
 
@@ -365,7 +365,7 @@ export function GameHostingShowcase() {
         {searchQuery.trim().length > 0 && (
           <div className="mt-4">
             {searchResults.length === 0 ? (
-              <p className="rounded-2xl border border-white/10 bg-[#0b0e17] p-6 text-sm text-slate-400">
+              <p className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-6 text-sm text-zinc-400">
                 No server packages matched &ldquo;{searchQuery}&rdquo;. Try Minecraft, Rust, FiveM, SA-MP, Redis, or Python.
               </p>
             ) : (
@@ -377,19 +377,19 @@ export function GameHostingShowcase() {
                     <a
                       key={egg.id}
                       href={href}
-                      className="group block rounded-2xl border border-white/10 bg-[#0b0e17] p-4 transition-colors duration-200 hover:border-emerald-400/60"
+                      className="group block rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 transition-colors duration-200 hover:border-white/25"
                     >
                       <article className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
                             {egg.name}
                           </h3>
-                          <p className="mt-1 text-sm text-slate-400 truncate">
+                          <p className="mt-1 text-sm text-zinc-400 truncate">
                             {egg.category} · {profile.ramRangeLabel}
                           </p>
                         </div>
                         <ArrowUpRight
-                          className="size-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-300"
+                          className="size-4 shrink-0 text-zinc-500 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-300"
                           aria-hidden="true"
                         />
                       </article>
@@ -410,7 +410,7 @@ export function GameHostingShowcase() {
             <a
               key={card.id}
               href={href}
-              className="group block rounded-2xl border border-white/10 bg-[#0b0e17] overflow-hidden transition-transform duration-200 ease-out hover:-translate-y-1 hover:border-emerald-400/60 focus-visible:outline-2 focus-visible:outline-emerald-400 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="group block rounded-2xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden transition-transform duration-200 ease-out hover:-translate-y-1 hover:border-white/25 focus-visible:outline-2 focus-visible:outline-white/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <article className="flex h-full flex-col">
                 <img
@@ -427,12 +427,12 @@ export function GameHostingShowcase() {
                     <h3 className="font-display text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">
                       {card.title}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">
                       {card.subtitle}
                     </p>
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-white/[0.08] pt-3.5 text-sm">
-                    <span className="tabular-nums text-slate-400">{card.ramRange}</span>
+                    <span className="tabular-nums text-zinc-500">{card.ramRange}</span>
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
                       <span>{isLoggedIn ? "Configure" : "Sign in"}</span>
                       <ArrowUpRight className="size-4" aria-hidden="true" />

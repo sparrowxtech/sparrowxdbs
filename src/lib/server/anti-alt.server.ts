@@ -65,6 +65,76 @@ export const DISPOSABLE_EMAIL_DOMAINS = new Set<string>([
   "internxt.com",
   "binkmail.com",
   "safetymail.info",
+  "guerrillamail.net",
+  "guerrillamail.org",
+  "guerrillamail.de",
+  "guerrillamail.biz",
+  "guerrillamail.info",
+  "10minutemail.net",
+  "10minutemail.org",
+  "temp-mail.io",
+  "temp-mail.com",
+  "minutemail.com",
+  "yopmail.fr",
+  "yopmail.net",
+  "jetable.org",
+  "mailtemp.info",
+  "tempmail.plus",
+  "tempmail.de",
+  "tempmail.net",
+  "emailtemp.org",
+  "mail.tm",
+  "mail.gw",
+  "mohmal.in",
+  "mohmal.im",
+  "mohmal.tech",
+  "getairmail.com",
+  "meltmail.com",
+  "spambox.us",
+  "trashmail.net",
+  "trashmail.org",
+  "trashmail.io",
+  "wegwerfmail.de",
+  "wegwerfmail.net",
+  "wegwerfmail.org",
+  "byom.de",
+  "tmail.ws",
+  "1secmail.com",
+  "1secmail.org",
+  "1secmail.net",
+  "esiix.com",
+  "wwjmp.com",
+  "kzccv.com",
+  "qiott.com",
+  "dcctb.com",
+  "txcct.com",
+  "laafd.com",
+  "vjuum.com",
+  "oosln.com",
+  "dpptd.com",
+  "ezztt.com",
+  "icznn.com",
+  "mailto.plus",
+  "fexpost.com",
+  "fexbox.org",
+  "disposablemail.com",
+  "mail-temp.com",
+  "tempinbox.com",
+  "tempinbox.xyz",
+  "luxusmail.org",
+  "emltmp.com",
+  "emailnax.com",
+  "tmailor.com",
+  "incognitomail.org",
+  "incognitomail.com",
+  "mytrashmail.com",
+  "trashymail.com",
+  "spambog.com",
+  "spambog.de",
+  "spambog.ru",
+  "tempemail.net",
+  "tempemail.co.za",
+  "tempemail.com",
 ]);
 
 function getDeviceCookieSecret(): string {
@@ -76,10 +146,13 @@ function getDeviceCookieSecret(): string {
   );
 }
 
-/** Normalizes emails to catch `+alias` tags and Gmail dot-trick alt accounts. */
+/** Normalizes emails to catch `+alias` tags, zero-width tricks, and Gmail dot-trick alt accounts. */
 export function normalizeCanonicalEmail(email: string): string {
-  const clean = email.trim().toLowerCase();
-  const atIdx = clean.indexOf("@");
+  const clean = email
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase();
+  const atIdx = clean.lastIndexOf("@");
   if (atIdx <= 0) return clean;
   let local = clean.slice(0, atIdx);
   let domain = clean.slice(atIdx + 1);
@@ -93,16 +166,20 @@ export function normalizeCanonicalEmail(email: string): string {
 }
 
 export function isDisposableEmailDomain(email: string): boolean {
-  const clean = email.trim().toLowerCase();
+  const clean = email
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase();
   const atIdx = clean.lastIndexOf("@");
   if (atIdx <= 0) return false;
-  const domain = clean.slice(atIdx + 1);
+  const domain = clean.slice(atIdx + 1).replace(/\.$/, "");
+  if (!domain) return false;
   if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) return true;
-  // Also catch subdomains of disposable domains (e.g. abc.mailinator.com)
+  // Also catch any subdomain depth of disposable domains (e.g. a.b.mailinator.com, x.tempemail.co.za)
   const parts = domain.split(".");
-  if (parts.length > 2) {
-    const parent = parts.slice(-2).join(".");
-    if (DISPOSABLE_EMAIL_DOMAINS.has(parent)) return true;
+  for (let i = 1; i < parts.length - 1; i++) {
+    const suffix = parts.slice(i).join(".");
+    if (DISPOSABLE_EMAIL_DOMAINS.has(suffix)) return true;
   }
   return false;
 }
@@ -158,6 +235,7 @@ export function detectProxyOrTorSignals(headers: Headers): string[] {
   const flags: string[] = [];
   const cfCountry = (headers.get("cf-ipcountry") || "").trim().toUpperCase();
   if (cfCountry === "T1") flags.push("TOR_EXIT_NODE");
+  if ((headers.get("x-tor-exit") || "").trim()) flags.push("TOR_EXIT_HEADER");
   if ((headers.get("via") || "").trim()) flags.push("PROXY_VIA_HEADER");
   if ((headers.get("x-proxy-id") || "").trim()) flags.push("PROXY_ID_HEADER");
   if ((headers.get("proxy-connection") || "").trim()) flags.push("PROXY_CONNECTION_HEADER");
@@ -482,20 +560,40 @@ export async function runAntiAltCheckAndRecord(params: {
     bannedMatchClientIds = bannedRes.rows.map((r) => r.client_id);
 
     // 2. Canonical email alias match against other clients holding free servers
+    //    Check both recorded fingerprints AND live client emails (catches pre-fingerprint accounts too).
     if (canonicalEmail) {
-      const emailRes = await pool
-        .query<{ client_id: string }>(
-          `SELECT DISTINCT f.client_id
-             FROM public.client_security_fingerprints f
-             JOIN public.subscriptions s ON s.client_id = f.client_id
-            WHERE f.client_id <> $1
-              AND f.canonical_email = $2
-              AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
-            LIMIT 10`,
-          [params.clientId, canonicalEmail],
-        )
-        .catch(() => ({ rows: [] as Array<{ client_id: string }> }));
-      canonicalEmailMatchClientIds = emailRes.rows.map((r) => r.client_id);
+      const [fpEmailRes, clientEmailRes] = await Promise.all([
+        pool
+          .query<{ client_id: string }>(
+            `SELECT DISTINCT f.client_id
+               FROM public.client_security_fingerprints f
+               JOIN public.subscriptions s ON s.client_id = f.client_id
+              WHERE f.client_id <> $1
+                AND f.canonical_email = $2
+                AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
+              LIMIT 10`,
+            [params.clientId, canonicalEmail],
+          )
+          .catch(() => ({ rows: [] as Array<{ client_id: string }> })),
+        pool
+          .query<{ client_id: string; email: string | null }>(
+            `SELECT DISTINCT s.client_id, c.email
+               FROM public.subscriptions s
+               JOIN public.clients c ON c.id = s.client_id
+              WHERE s.client_id <> $1
+                AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
+                AND c.email IS NOT NULL`,
+            [params.clientId],
+          )
+          .catch(() => ({ rows: [] as Array<{ client_id: string; email: string | null }> })),
+      ]);
+      const emailMatches = new Set<string>(fpEmailRes.rows.map((r) => r.client_id));
+      for (const r of clientEmailRes.rows) {
+        if (r.email && normalizeCanonicalEmail(r.email) === canonicalEmail) {
+          emailMatches.add(r.client_id);
+        }
+      }
+      canonicalEmailMatchClientIds = Array.from(emailMatches);
     }
 
     // 3. Same device fingerprint or signed HttpOnly cookie across other free-server owners
@@ -518,15 +616,19 @@ export async function runAntiAltCheckAndRecord(params: {
       deviceOrCookieMatchClientIds = devRes.rows.map((r) => r.client_id);
     }
 
-    // 4. Exact IP matches against active/expired free servers
+    // 4. Exact IP matches against active/expired free servers (both subscriptions.claimed_ip & fingerprints)
     if (!isLocalIp) {
       const ipRes = await pool
         .query<{ client_id: string }>(
-          `SELECT DISTINCT client_id
-             FROM public.subscriptions
-            WHERE client_id <> $1
-              AND is_free_tier = TRUE AND status IN ('active', 'expired')
-              AND claimed_ip = $2
+          `SELECT DISTINCT s.client_id
+             FROM public.subscriptions s
+             LEFT JOIN public.client_security_fingerprints f ON f.client_id = s.client_id
+            WHERE s.client_id <> $1
+              AND s.is_free_tier = TRUE AND s.status IN ('active', 'expired')
+              AND (
+                REPLACE(COALESCE(s.claimed_ip, ''), '::ffff:', '') = $2
+                OR f.ip_address = $2
+              )
             LIMIT 20`,
           [params.clientId, cleanIp],
         )

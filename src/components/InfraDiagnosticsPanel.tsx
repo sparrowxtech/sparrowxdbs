@@ -9,12 +9,10 @@ import {
   Monitor,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Terminal,
   Wifi,
   Wrench,
 } from "lucide-react";
-import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
 import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
 import type {
@@ -47,17 +45,20 @@ export function InfraDiagnosticsPanel({
   const [report, setReport] = useState<InfraDiagnosticReport | null>(null);
   const [fixSteps, setFixSteps] = useState<InfraAutoFixStepResult[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setIncludeRdpCheck(/windows|win|rdp|desktop/i.test(server.os));
     setReport(null);
     setFixSteps([]);
     setErrorMsg(null);
+    setSuccessMsg(null);
   }, [server.id, server.os]);
 
   const runScan = async () => {
     setScanning(true);
     setErrorMsg(null);
+    setSuccessMsg(null);
     setFixSteps([]);
     try {
       const res = await fetch("/api/infra/diagnostics", {
@@ -89,6 +90,7 @@ export function InfraDiagnosticsPanel({
   const runAutoFix = async (fixAction: InfraFixAction) => {
     setFixingAction(fixAction);
     setErrorMsg(null);
+    setSuccessMsg(null);
     try {
       const res = await fetch("/api/infra/diagnostics", {
         method: "POST",
@@ -111,6 +113,12 @@ export function InfraDiagnosticsPanel({
       }
       if ("steps" in json && Array.isArray(json.steps)) {
         setFixSteps(json.steps);
+        const fixedCount = json.steps.filter((s) => s.status === "fixed").length;
+        if (fixedCount > 0) {
+          setSuccessMsg(
+            `Auto-fix completed: ${fixedCount} remediation step${fixedCount === 1 ? "" : "s"} applied.`,
+          );
+        }
       }
       if ("report" in json && json.report) {
         setReport(json.report);
@@ -136,7 +144,7 @@ export function InfraDiagnosticsPanel({
   return (
     <div className="space-y-5">
       {/* Header Card */}
-      <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
           <div className="hidden sm:block shrink-0 -my-2">
             <RowieMascot3D pose={rowiePose} size="md" />
@@ -157,7 +165,7 @@ export function InfraDiagnosticsPanel({
               type="checkbox"
               checked={includeRdpCheck}
               onChange={(e) => setIncludeRdpCheck(e.target.checked)}
-              className="rounded border-white/20 bg-[#06080D] accent-sky-400"
+              className="rounded border-white/20 bg-black accent-sky-400"
             />
             <span>Check RDP (3389)</span>
           </label>
@@ -195,16 +203,23 @@ export function InfraDiagnosticsPanel({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-4 text-xs text-red-200 flex items-start gap-2.5">
-          <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-400" />
+        <div role="alert" className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200 flex items-start gap-2.5">
+          <AlertTriangle className="size-4 shrink-0 mt-0.5 text-rose-400" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {successMsg && !errorMsg && (
+        <div role="status" className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-200 flex items-start gap-2.5">
+          <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-emerald-400" />
+          <span>{successMsg}</span>
         </div>
       )}
 
       {report && !report.configured && (
         <div
           role="status"
-          className="rounded-xl border border-white/10 bg-[#0A0D14] px-4 py-3 text-xs text-zinc-300"
+          className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3 text-xs text-zinc-300"
         >
           Live hardware diagnostics are currently unavailable for this node. Contact{" "}
           <a href="mailto:support@sparrowx.net" className="text-white underline underline-offset-2">
@@ -215,7 +230,7 @@ export function InfraDiagnosticsPanel({
       )}
 
       {!report && !scanning && (
-        <div className="rounded-xl border border-dashed border-white/15 bg-[#0A0D14] p-8 text-center space-y-2">
+        <div className="rounded-2xl border border-dashed border-white/15 bg-[#050505] p-8 text-center space-y-2">
           <Wrench className="size-7 text-sky-400 mx-auto" />
           <div className="text-sm font-semibold text-white">
             Ready to inspect {server.name} ({server.category.toUpperCase()})
@@ -230,7 +245,7 @@ export function InfraDiagnosticsPanel({
         <div className="space-y-5">
           {/* Live Probe Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="rounded-xl border border-white/10 bg-[#0C1018] p-3.5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-400">Health Score</div>
               <div
                 className={`mt-1 text-2xl font-bold tabular-nums ${
@@ -246,7 +261,7 @@ export function InfraDiagnosticsPanel({
               <div className="text-[11px] text-zinc-500">{WORKLOAD_LABELS[report.workloadMode]}</div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0C1018] p-3.5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-400">Power &amp; Lock</div>
               <div className="mt-1 text-sm font-bold uppercase text-white">
                 {report.probes.powerState}
@@ -256,7 +271,7 @@ export function InfraDiagnosticsPanel({
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0C1018] p-3.5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>SSH :{report.probes.sshPort}</span>
                 <Terminal className="size-3 text-sky-400" />
@@ -279,7 +294,7 @@ export function InfraDiagnosticsPanel({
               <div className="text-[11px] text-zinc-500">Live TCP probe</div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0C1018] p-3.5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>RDP :3389</span>
                 <Monitor className="size-3 text-violet-400" />
@@ -302,7 +317,7 @@ export function InfraDiagnosticsPanel({
               <div className="text-[11px] text-zinc-500">Windows / XRDP</div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0C1018] p-3.5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>Guest Agent</span>
                 <Wifi className="size-3 text-emerald-400" />
@@ -322,19 +337,19 @@ export function InfraDiagnosticsPanel({
 
           {/* Resource Mini Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-            <div className="rounded-lg border border-white/10 bg-[#070A10] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-zinc-400">
                 <Cpu className="size-3.5 text-sky-400" /> CPU Load
               </span>
               <span className="text-white font-semibold">{report.telemetry.cpuPct}%</span>
             </div>
-            <div className="rounded-lg border border-white/10 bg-[#070A10] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
               <span className="text-zinc-400">Memory</span>
               <span className="text-white font-semibold">
                 {report.telemetry.ramUsedGb} / {report.telemetry.ramTotalGb} GB ({report.telemetry.ramPct}%)
               </span>
             </div>
-            <div className="rounded-lg border border-white/10 bg-[#070A10] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-zinc-400">
                 <HardDrive className="size-3.5 text-amber-300" /> Root Disk
               </span>
@@ -343,7 +358,7 @@ export function InfraDiagnosticsPanel({
           </div>
 
           {report.probes.lowLatency && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/10 rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-white/10 bg-[#070A10] text-xs font-mono tabular-nums">
+            <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-[#0A0A0A] text-xs font-mono tabular-nums">
               <div className="px-3.5 py-2.5">
                 <div className="text-[10px] text-zinc-400 uppercase">TCP Congestion</div>
                 <div
@@ -508,7 +523,7 @@ export function InfraDiagnosticsPanel({
 
           {/* Live Auto-Fix Execution Audit Log */}
           {fixSteps.length > 0 && (
-            <div className="rounded-xl border border-white/10 bg-[#05070D] p-4 space-y-2">
+            <div className="rounded-xl border border-white/[0.08] bg-black p-4 space-y-2">
               <div className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-300">
                 SparrowX Infra Auto-Fix Execution Log
               </div>
@@ -516,7 +531,7 @@ export function InfraDiagnosticsPanel({
                 {fixSteps.map((step, idx) => (
                   <div
                     key={`${step.action}-${idx}`}
-                    className="flex items-start gap-2 rounded-lg bg-white/[0.02] px-3 py-2"
+                    className="flex items-start gap-2 rounded-lg border border-white/[0.05] bg-[#0A0A0A] px-3 py-2"
                   >
                     <span
                       className={`shrink-0 uppercase font-bold ${

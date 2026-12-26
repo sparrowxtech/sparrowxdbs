@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
@@ -22,13 +23,82 @@ import { getPanelLaunchContext, resetPanelPassword, revealPanelPassword } from "
 const searchSchema = z.object({
   next: z.string().optional(),
   mode: z.string().optional(),
+  error: z.string().optional(),
+  auth_error: z.string().optional(),
 });
+
+const DEFAULT_PANEL_URL = "https://game.panel.sparrowx.net";
 
 function sanitizeNext(raw?: string): string {
   if (!raw) return "/";
   const t = raw.trim();
-  if (!t.startsWith("/") || t.startsWith("//") || t.includes("\\")) return "/";
+  if (
+    !t.startsWith("/") ||
+    t.startsWith("//") ||
+    t.includes("\\") ||
+    t.includes("..") ||
+    t.includes("@") ||
+    /[\r\n\t\0]/.test(t) ||
+    !/^\/[a-zA-Z0-9/_.-]*(?:\?[a-zA-Z0-9_=&%-]*)?$/.test(t)
+  ) {
+    return "/";
+  }
   return t;
+}
+
+function sanitizePanelBaseUrl(raw?: string): string {
+  if (!raw) return DEFAULT_PANEL_URL;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return DEFAULT_PANEL_URL;
+    if (parsed.hostname === "sparrowx.net" || parsed.hostname.endsWith(".sparrowx.net")) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+    return DEFAULT_PANEL_URL;
+  } catch {
+    return DEFAULT_PANEL_URL;
+  }
+}
+
+function formatPanelLaunchError(raw: unknown): string {
+  const text =
+    raw instanceof Error
+      ? raw.message
+      : typeof raw === "string"
+        ? raw
+        : "";
+  const lower = text.toLowerCase();
+  if (!text) return "Unable to complete panel authentication right now. Please try again.";
+  if (lower.includes("unauthenticated") || lower.includes("401")) {
+    return "Your session expired. Sign in again to access the Game Control Panel.";
+  }
+  if (lower.includes("rate_limit") || lower.includes("rate limit") || lower.includes("429") || lower.includes("too many")) {
+    return "Too many panel launch requests. Please wait a minute and try again.";
+  }
+  if (lower.includes("account_banned") || lower.includes("banned") || lower.includes("restricted") || lower.includes("suspended")) {
+    return "Your account is currently restricted from accessing the Game Control Panel.";
+  }
+  if (lower.includes("panel_account_not_linked")) {
+    return "Your Game Panel account is not linked yet. Sync or reset your password below to link it.";
+  }
+  if (lower.includes("sso_unavailable") || lower.includes("sso_error")) {
+    return "Automatic SSO login is temporarily unavailable. Use Direct Credential Assist below to sign in.";
+  }
+  if (lower.includes("server_forbidden") || lower.includes("forbidden") || lower.includes("403") || lower.includes("ownership")) {
+    return "You do not have permission to access that server route.";
+  }
+  if (lower.includes("redirect") || lower.includes("origin")) {
+    return "Invalid redirect destination blocked for security.";
+  }
+  const stripped = text
+    .replace(/^[A-Z0-9_]+:\s*/i, "")
+    .replace(/https?:\/\/\S+/gi, "[panel]")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!stripped || stripped.length > 180 || /stack|trace|select\s+|syntaxerror|typeerror/i.test(stripped)) {
+    return "Panel authentication encountered an error. Please retry or open the panel from Client Area.";
+  }
+  return stripped;
 }
 
 import { buildNoIndexHead } from "@/lib/seo-profiles";
@@ -45,7 +115,7 @@ export const Route = createFileRoute("/game/panel-launch")({
 });
 
 function PanelLaunchPage() {
-  const { next } = Route.useSearch();
+  const { next, error: queryError, auth_error: authError } = Route.useSearch();
   const safeNext = sanitizeNext(next);
   const navigate = useNavigate();
   const [revealedPass, setRevealedPass] = useState<string | null>(null);
@@ -67,7 +137,7 @@ function PanelLaunchPage() {
   const revealMut = useMutation({
     mutationFn: () => revealPanelPassword(),
     onSuccess: (pw) => setRevealedPass(pw),
-    onError: (e) => toast.error(e instanceof Error ? e.message.replace(/^[A-Z_]+:\s*/, "") : "Unable to reveal password"),
+    onError: (e) => toast.error(formatPanelLaunchError(e)),
   });
 
   const resetMut = useMutation({
@@ -79,13 +149,15 @@ function PanelLaunchPage() {
       if (nextUsername) setSyncedUsername(nextUsername);
       toast.success("Panel password reset & synced live");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message.replace(/^[A-Z_]+:\s*/, "") : "Unable to reset password"),
+    onError: (e) => toast.error(formatPanelLaunchError(e)),
   });
 
   const info = infoQ.data;
   const pteroLinked = info?.pteroLinked ?? Boolean(syncedUsername);
   const displayUsername = syncedUsername ?? info?.username ?? info?.email ?? "";
-  const targetPanelUrl = info ? `${info.panelUrl}${safeNext === "/" ? "" : safeNext}` : "https://game.panel.sparrowx.net";
+  const safeBaseUrl = sanitizePanelBaseUrl(info?.panelUrl);
+  const targetPanelUrl = `${safeBaseUrl}${safeNext === "/" ? "" : safeNext}`;
+  const bannerError = queryError || authError || (infoQ.error ? formatPanelLaunchError(infoQ.error) : null);
 
   const copyValue = async (key: string, value: string, label: string) => {
     try {
@@ -111,70 +183,111 @@ function PanelLaunchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07090F] text-white px-4 py-8 sm:py-12">
+    <div className="min-h-screen bg-[#000000] text-white px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between gap-3">
-          <Button asChild variant="outline" size="sm" className="border-white/15 bg-white/[0.03] text-white/80 hover:bg-white/[0.08]">
-            <Link to="/game/dashboard">
-              <ArrowLeft className="size-4" /> Back to Client Area
-            </Link>
-          </Button>
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-300">
-            <ShieldCheck className="size-3.5" /> Pterodactyl Panel Access
+          <div className="flex items-center gap-3">
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX logo"
+              width={28}
+              height={28}
+              className="size-7 object-contain shrink-0"
+            />
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-white/[0.1] bg-[#0A0A0A] text-zinc-200 hover:bg-white/[0.08] hover:text-white"
+            >
+              <Link to="/game/dashboard">
+                <ArrowLeft className="size-4" /> Back to Client Area
+              </Link>
+            </Button>
+          </div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-emerald-400">
+            <ShieldCheck className="size-3.5" /> Panel Access
           </span>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0D111A] p-6 sm:p-8 shadow-2xl">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-8">
           <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-indigo-400/30 bg-indigo-500/15 text-indigo-300">
-              <Terminal className="size-6" />
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-[#0A0A0A] text-zinc-200">
+              <Terminal className="size-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Game Control Panel Bridge</h1>
-              <p className="mt-1 text-sm text-white/65">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+                Game Control Panel Bridge
+              </h1>
+              <p className="mt-1 text-sm text-zinc-400">
                 {info?.ssoReady
-                  ? "Signed auto-login SSO bridge is online. Redirecting you directly into your panel session."
+                  ? "Signed auto-login SSO bridge is online. Continue directly into your panel session."
                   : "Direct Credential Assist is ready while the host SSO bridge initializes."}
               </p>
             </div>
           </div>
 
+          {bannerError && (
+            <div
+              role="alert"
+              className="mt-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-[#0A0505] p-4 text-xs text-rose-200"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                <span>{formatPanelLaunchError(bannerError)}</span>
+              </div>
+              {infoQ.error && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="h-7 rounded-lg border border-white/10 bg-[#0A0A0A] text-xs text-white"
+                  onClick={() => void infoQ.refetch()}
+                >
+                  Retry
+                </Button>
+              )}
+            </div>
+          )}
+
           {infoQ.isLoading ? (
-            <div className="mt-8 flex items-center justify-center gap-3 py-8 text-sm text-white/60">
-              <Loader2 className="size-5 animate-spin text-indigo-400" /> Loading your panel identity...
+            <div className="mt-8 flex items-center justify-center gap-3 py-8 text-sm text-zinc-400">
+              <Loader2 className="size-5 animate-spin text-zinc-400" /> Loading your panel identity...
             </div>
           ) : info ? (
             <div className="mt-6 space-y-4">
-              <div className="rounded-xl border border-white/10 bg-[#07090F]/70 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                  <span className="text-xs font-medium uppercase tracking-wider text-white/45">Target Panel Route</span>
-                  <span className="font-mono text-xs text-cyan-300 break-all">{targetPanelUrl}</span>
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+                    Target Panel Route
+                  </span>
+                  <span className="font-mono text-xs text-zinc-200 break-all">{targetPanelUrl}</span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-white/55">Panel Account Status</span>
+                  <span className="text-xs text-zinc-400">Panel Account Status</span>
                   {pteroLinked ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
                       <Check className="size-3" /> Linked in Game Panel
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] text-amber-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
                       Not Created in Panel Yet
                     </span>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-white/55">Panel Username / Email</span>
+                  <span className="text-xs text-zinc-400">Panel Username / Email</span>
                   <div className="flex items-center gap-2">
-                    <code className="rounded bg-white/[0.06] px-2.5 py-1 font-mono text-xs text-white select-all">
+                    <code className="rounded bg-black border border-white/[0.08] px-2.5 py-1 font-mono text-xs text-white select-all">
                       {displayUsername}
                     </code>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-white/65 hover:text-white"
+                      className="h-7 px-2 text-zinc-400 hover:text-white"
                       onClick={() => copyValue("user", displayUsername, "Username")}
                     >
                       {copiedKey === "user" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
@@ -183,18 +296,18 @@ function PanelLaunchPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs text-white/55">
+                  <span className="flex items-center gap-1.5 text-xs text-zinc-400">
                     <KeyRound className="size-3.5" /> Panel Password
                   </span>
                   <div className="flex items-center gap-2">
-                    <code className="rounded bg-white/[0.06] px-2.5 py-1 font-mono text-xs text-white break-all select-all">
+                    <code className="rounded bg-black border border-white/[0.08] px-2.5 py-1 font-mono text-xs text-white break-all select-all">
                       {revealedPass ?? (pteroLinked ? "••••••••••••••••" : "Pending panel sync")}
                     </code>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-white/65 hover:text-white"
+                      className="h-7 px-2 text-zinc-400 hover:text-white"
                       onClick={() => (revealedPass ? setRevealedPass(null) : revealMut.mutate())}
                       disabled={revealMut.isPending}
                       aria-label={revealedPass ? "Hide password" : "Reveal password"}
@@ -211,7 +324,7 @@ function PanelLaunchPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-white/65 hover:text-white"
+                      className="h-7 px-2 text-zinc-400 hover:text-white"
                       onClick={() => resetMut.mutate()}
                       disabled={resetMut.isPending}
                       title="Reset & sync new password"
@@ -223,7 +336,7 @@ function PanelLaunchPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-white/65 hover:text-white"
+                        className="h-7 px-2 text-zinc-400 hover:text-white"
                         onClick={() => copyValue("pass", revealedPass, "Password")}
                       >
                         {copiedKey === "pass" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
@@ -235,7 +348,11 @@ function PanelLaunchPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {info.ssoReady ? (
-                  <Button asChild size="lg" variant="discord" className="rounded-xl sm:col-span-2">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="rounded-xl bg-white text-black font-semibold hover:bg-zinc-200 sm:col-span-2"
+                  >
                     <a href={`/api/game/panel-sso?next=${encodeURIComponent(safeNext)}`}>
                       <ShieldCheck className="size-4" /> Auto-Login Into Game Panel <ExternalLink className="size-4" />
                     </a>
@@ -245,13 +362,17 @@ function PanelLaunchPage() {
                     <Button
                       type="button"
                       size="lg"
-                      variant="discord"
-                      className="rounded-xl"
+                      className="rounded-xl bg-white text-black font-semibold hover:bg-zinc-200"
                       onClick={copyPasswordAndLaunch}
                     >
-                      <Copy className="size-4" /> Copy Password & Open Panel
+                      <Copy className="size-4" /> Copy Password &amp; Open Panel
                     </Button>
-                    <Button asChild size="lg" variant="outline" className="rounded-xl border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.1]">
+                    <Button
+                      asChild
+                      size="lg"
+                      variant="outline"
+                      className="rounded-xl border-white/[0.12] bg-[#0A0A0A] text-white hover:bg-white/[0.08]"
+                    >
                       <a href={targetPanelUrl} target="_blank" rel="noreferrer">
                         Open Game Panel <ExternalLink className="size-4" />
                       </a>
@@ -261,15 +382,15 @@ function PanelLaunchPage() {
               </div>
 
               {!pteroLinked && info.syncError && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-200/95">
-                  <RefreshCw className="mt-0.5 size-4 shrink-0 text-red-300" />
-                  <span>{info.syncError}</span>
+                <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-[#0A0505] p-3.5 text-xs text-rose-200">
+                  <RefreshCw className="mt-0.5 size-4 shrink-0 text-rose-400" />
+                  <span>{formatPanelLaunchError(info.syncError)}</span>
                 </div>
               )}
 
               {!info.ssoReady && info.mode === "live" && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-200/90">
-                  <RefreshCw className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-[#0A0805] p-3.5 text-xs text-amber-200">
+                  <RefreshCw className="mt-0.5 size-4 shrink-0 text-amber-400" />
                   <span>
                     Use <strong>Copy Password &amp; Open Panel</strong> above to sign in to the panel.
                   </span>

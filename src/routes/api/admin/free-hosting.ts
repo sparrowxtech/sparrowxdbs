@@ -2,8 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 async function requireAdmin(request: Request) {
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+
+  const ip = extractClientIp(request);
+  const ipRate = await checkRedisRateLimit(`admin-free:ip:${ip}`, 45, 60_000);
+  if (!ipRate.allowed) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { ok: false, code: "RATE_LIMITED", error: `Rate limit exceeded. Retry in ${ipRate.retryAfterSec}s.` },
+        { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSec), "Cache-Control": "no-store" } },
+      ),
+    };
+  }
 
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
@@ -127,16 +140,17 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
         let liveNodes: Awaited<ReturnType<typeof ptero.listNodes>> = [];
         let liveEggs: Awaited<ReturnType<typeof ptero.listLiveEggsCached>> = [];
         let panelError: string | null = null;
+        const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
         if (integrations().pterodactyl) {
           const [nRes, eRes] = await Promise.allSettled([
             ptero.listNodes(),
             ptero.listLiveEggsCached(),
           ]);
           if (nRes.status === "fulfilled") liveNodes = nRes.value;
-          else panelError = ptero.formatPteroError(nRes.reason);
+          else panelError = sanitizeSecurityError(ptero.formatPteroError(nRes.reason), "Unable to query game panel nodes.");
           if (eRes.status === "fulfilled") liveEggs = eRes.value;
         } else {
-          panelError = "PTERO_APPLICATION_API_KEY is not configured.";
+          panelError = "Game panel integration is not configured.";
         }
 
         return Response.json(
@@ -210,8 +224,9 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           }
           return Response.json({ ok: false, error: "Unsupported action." }, { status: 400 });
         } catch (err) {
+          const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Operation failed." },
+            { ok: false, error: sanitizeSecurityError(err, "Operation failed.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -235,8 +250,9 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           const nodes = await deleteFreeHostingNode(nodeId);
           return Response.json({ ok: true, nodes }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
+          const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to remove node." },
+            { ok: false, error: sanitizeSecurityError(err, "Failed to remove node.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
