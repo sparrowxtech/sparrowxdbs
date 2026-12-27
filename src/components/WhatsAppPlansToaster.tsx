@@ -7,11 +7,71 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
-import {
-  resolveServiceExplanation,
-  SparrowxMascotAvatar,
-} from "@/components/SparrowxMascot";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+
+interface ServiceExplanationInfo {
+  title: string;
+  explanation: string;
+  docsHref: string;
+}
+
+function resolveServiceExplanation(contextKey?: string): ServiceExplanationInfo {
+  const key = (contextKey || "").toLowerCase();
+  if (key.includes("infra")) {
+    return {
+      title: "SparrowX Cloud Infra Guide",
+      explanation:
+        "Choose your compute tier and OS, then check out with Pay or Sparrow Credits — our hypervisor clones your template, assigns a dedicated public IPv4, resizes NVMe storage, and boots automatically.",
+      docsHref: "/docs/infra",
+    };
+  }
+  if (key.includes("db") || key.includes("database")) {
+    return {
+      title: "SparrowX Cloud DB Guide",
+      explanation:
+        "Provision isolated PostgreSQL 16 databases with pgvector AI search, instant PostgREST endpoints, live SQL Studio, and automated backups.",
+      docsHref: "/docs/db",
+    };
+  }
+  if (key.includes("shield") || key.includes("sec")) {
+    return {
+      title: "SparrowX Shield & SOC Guide",
+      explanation:
+        "Protect domains and APIs with Edge L7 WAF rules, AI prompt-injection guardrails, and live SOC incident triage.",
+      docsHref: "/docs/shield",
+    };
+  }
+  if (key.includes("game")) {
+    return {
+      title: "SparrowX Game Hosting Guide",
+      explanation:
+        "Deploy Minecraft, FiveM, Rust, CS2, Palworld, ARK, or Valheim servers in 60 seconds with 1-click Panel Auto-Login and L4 DDoS scrubbing.",
+      docsHref: "/docs/game",
+    };
+  }
+  if (key.includes("drop") || key.includes("file")) {
+    return {
+      title: "SparrowX Drop Vault Guide",
+      explanation:
+        "Upload and share encrypted files with password protection, expiry controls, and direct high-speed NVMe download links.",
+      docsHref: "/docs/drop",
+    };
+  }
+  if (key.includes("key") || key.includes("password")) {
+    return {
+      title: "SparrowX Keys Guide",
+      explanation:
+        "Generate high-entropy passwords, EFF Diceware passphrases, JWT secrets, and salts 100% client-side via WebCrypto.",
+      docsHref: "/docs/keys",
+    };
+  }
+  return {
+    title: "SparrowX Platform Guide",
+    explanation:
+      "One SparrowX account connects Cloud Infra VPS/VDS, Cloud DB, Deploy PaaS, Shield WAF, NetSec DDoS, Game Hosting, and AI Carbon.",
+    docsHref: "/docs",
+  };
+}
 
 export function WhatsAppLogo({ className }: { className?: string }) {
   return (
@@ -232,9 +292,9 @@ export function WhatsAppPlansToaster() {
   const whatsappUrl = buildWhatsAppSupportUrl(
     `Hi SparrowX Team! I'm checking out ${serviceLabel} plans on the website and would love help choosing the right plan.`,
   );
-  const mascotGuide = resolveServiceExplanation(serviceLabel);
+  const serviceGuide = resolveServiceExplanation(serviceLabel);
 
-  // If the user dismissed the card, leave compact Brand Mascot + Support Desk pills (Discord + WhatsApp)
+  // If the user dismissed the card, leave compact Service Guide + Support Desk pills (Discord + WhatsApp)
   if (!visible) {
     if (!dismissed) return null;
     return (
@@ -248,11 +308,11 @@ export function WhatsAppPlansToaster() {
             setVisible(true);
             setShowGuide(true);
           }}
-          aria-label={`Open SparrowX Mascot Guide for ${serviceLabel}`}
-          title="Ask SparrowX Mascot & Guide"
-          className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-[#0B0E18]/95 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors hover:border-amber-300 hover:bg-[#14192B] cursor-pointer"
+          aria-label={`Open SparrowX Service Guide for ${serviceLabel}`}
+          title="SparrowX Service & Coins Guide"
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-[#0B0E18]/95 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors hover:border-amber-300 hover:bg-[#14192B] cursor-pointer"
         >
-          <SparrowxMascotAvatar size="sm" className="!size-6" decorative />
+          <BookOpen className="size-3.5 text-amber-300" aria-hidden="true" />
           <span className="hidden sm:inline">Guide</span>
         </button>
         <a
@@ -294,7 +354,13 @@ export function WhatsAppPlansToaster() {
 
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <SparrowxMascotAvatar size="md" showOnlineDot />
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX"
+              width={36}
+              height={36}
+              className="size-9 rounded-lg object-contain shrink-0"
+            />
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
                 SparrowX Support &amp; Guide · Online
@@ -320,7 +386,7 @@ export function WhatsAppPlansToaster() {
           or call us directly on WhatsApp for instant setup, custom quotes, or quick help.
         </p>
 
-        {/* Interactive Mascot Explanation + Coins Valuation Toggle */}
+        {/* Interactive Service Explanation + Coins Valuation Toggle */}
         <div className="relative mt-2.5">
           <button
             type="button"
@@ -336,15 +402,15 @@ export function WhatsAppPlansToaster() {
 
           {showGuide && (
             <div className="mt-2 rounded-xl border border-white/12 bg-black/55 p-3 space-y-2 text-[11px] text-zinc-300">
-              <div className="font-semibold text-white">{mascotGuide.title}</div>
-              <p className="leading-relaxed text-zinc-300">{mascotGuide.explanation}</p>
+              <div className="font-semibold text-white">{serviceGuide.title}</div>
+              <p className="leading-relaxed text-zinc-300">{serviceGuide.explanation}</p>
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[10px] font-mono text-[#C7D2FE]">
                 <span className="inline-flex items-center gap-1">
                   <SparrowxCoinIcon className="size-3" size={12} lowPriority />
                   <span>1 Coin = ₹1 INR (All Services)</span>
                 </span>
                 <a
-                  href={mascotGuide.docsHref}
+                  href={serviceGuide.docsHref}
                   className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 underline underline-offset-2"
                 >
                   <BookOpen className="size-3" aria-hidden="true" />

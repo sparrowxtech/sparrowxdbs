@@ -4623,9 +4623,6 @@ export function PortalLoginScreen({
               <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
                 Welcome to SparrowX
               </h2>
-              <p className="mt-0.5 text-xs text-zinc-300">
-                Sign in with Google or GitHub to access your live SOC telemetry, SIEM rules, databases, and protected workspaces.
-              </p>
             </div>
           </div>
         </div>
@@ -4633,9 +4630,6 @@ export function PortalLoginScreen({
         {/* Google & GitHub OAuth Only */}
         <div className="mt-6 space-y-4">
           <OAuthSignInButtons nextPath="/?google_auth=1" />
-          <p className="text-[11px] text-center text-zinc-400 leading-relaxed">
-            Passwordless OAuth 2.0 Single Sign-On — manual email/password sign-in is disabled across all SparrowX services.
-          </p>
         </div>
       </div>
     </div>

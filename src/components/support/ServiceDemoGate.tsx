@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CalendarCheck, Loader2, Lock, LogIn, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarCheck, Loader2, Lock, LogIn, RefreshCw } from "lucide-react";
 import { emitDiscordTelemetry } from "@/lib/discord-telemetry";
 import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
-import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 
 const LazyUpiAutoPayModal = React.lazy(() =>
@@ -243,7 +242,6 @@ export function ServiceDemoContactCard({
       className="w-full max-w-xl mx-auto rounded-xl border border-white/15 bg-[#090C14]/95 p-6 sm:p-8 text-center space-y-5"
     >
       <div className="flex flex-col items-center gap-2">
-        <SparrowxMascotAvatar size="lg" showOnlineDot />
         <div className="inline-flex items-center gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">
           <Lock className="size-3.5" aria-hidden="true" />
           <span>No active {serviceName} subscription</span>
@@ -254,8 +252,7 @@ export function ServiceDemoContactCard({
           Contact us for a {serviceName} demo
         </h2>
         <p className="text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
-          {description ??
-            `Your account doesn't have an active ${serviceName} plan yet. Our engineers will walk you through a live demo, size the right plan, and activate your dashboard.`}
+          {description ?? `No active ${serviceName} plan. Subscribe or request a demo below.`}
         </p>
         {directPlan ? (
           <div className="pt-2">
@@ -371,17 +368,11 @@ export function ServiceDemoGate({
     };
     return wrap(
       <div data-testid="service-signin-gate" className="w-full max-w-md mx-auto rounded-2xl border border-white/15 bg-[#090C14]/95 p-7 text-center space-y-5">
-        <div className="mx-auto inline-flex">
-          <SparrowxMascotAvatar size="lg" showOnlineDot />
-        </div>
         <div className="space-y-1.5">
           <h2 className="text-xl font-bold text-white inline-flex items-center justify-center gap-2">
             <LogIn className="size-5 text-sky-300" aria-hidden="true" />
             <span>Sign in to open {serviceName}</span>
           </h2>
-          <p className="text-sm text-zinc-400">
-            Use your SparrowX account &amp; unified SparrowX Coins wallet across all 12 platforms.
-          </p>
         </div>
         <button
           type="button"
@@ -391,11 +382,7 @@ export function ServiceDemoGate({
           <span>Sign in</span>
           <ArrowRight className="size-4" aria-hidden="true" />
         </button>
-        <div className="pt-3 border-t border-white/10 space-y-2">
-          <p className="text-xs text-zinc-500 inline-flex items-center gap-1.5">
-            <Sparkles className="size-3.5 text-amber-300" aria-hidden="true" />
-            New to SparrowX? Ask for a demo.
-          </p>
+        <div className="pt-3 border-t border-white/10">
           <SupportChannelButtons size="sm" compact whatsappMessage={`Hi SparrowX, I'd like a demo of ${serviceName}.`} />
         </div>
       </div>,

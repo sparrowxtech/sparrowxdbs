@@ -958,6 +958,9 @@ function FreeHostingPage() {
               Modded MC, FiveM, Rust, ARK, Palworld &amp; CS2 blocked on Free Tier
             </span>
           </div>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            All free servers deploy under strict resource caps (up to 2 GB RAM, 100% CPU, 5 GB disk, 0 MB swap, OOM protection) and continuous automated abuse monitoring.
+          </p>
 
           {loading && !status ? (
             <div className="flex items-center justify-center rounded-2xl border border-white/[0.08] bg-[#050505] py-16 text-sm text-zinc-400">

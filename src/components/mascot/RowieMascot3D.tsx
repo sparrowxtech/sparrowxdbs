@@ -248,7 +248,7 @@ export function RowieEmoji({
   pose = "greeting",
   size = "md",
   prompt,
-  title = "Click to ask Rowie!",
+  title = "Contact SparrowX Support (WhatsApp & Discord)",
   decorative = false,
   className = "",
 }: RowieEmojiProps) {
@@ -323,7 +323,7 @@ export function RowieSticker({
   size = "lg",
   tilt = "right",
   prompt,
-  title = "Hi! Click to ask Rowie",
+  title = "Contact SparrowX Support (WhatsApp & Discord)",
   decorative = false,
   className = "-top-8 right-4",
 }: RowieStickerProps) {

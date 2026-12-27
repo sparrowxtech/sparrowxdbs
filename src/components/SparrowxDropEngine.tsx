@@ -47,7 +47,6 @@ import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
-import { RowieEmoji } from "@/components/SparrowxMascot";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import {
@@ -1477,7 +1476,7 @@ export function SparrowxDropEngine() {
                         Sign in to open your vault
                       </h2>
                       <p className="text-xs text-zinc-400 leading-relaxed">
-                        Use Google or GitHub to get 10 GB of free storage.
+                        10 GB encrypted vault.
                       </p>
                     </div>
 
@@ -1494,9 +1493,6 @@ export function SparrowxDropEngine() {
 
                     <div className="space-y-3">
                       <OAuthSignInButtons nextPath="/drop" />
-                      <p className="text-[11px] text-center lg:text-left text-zinc-500 leading-relaxed">
-                        No password needed — your vault is ready right away.
-                      </p>
                     </div>
                   </div>
                 </div>
@@ -2266,14 +2262,8 @@ export function SparrowxDropEngine() {
         <div id="drop-pricing" className="space-y-6 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white inline-flex flex-wrap items-center gap-2">
-                <span>Simple pricing.</span>
-                <RowieEmoji
-                  pose="victory"
-                  size="md"
-                  prompt="How do SparrowX Drop encryption and Pro Vault Coins upgrades work?"
-                  title="Ask Rowie about Drop Vault"
-                />
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                Simple pricing.
               </h2>
               <p className="text-sm text-zinc-400">
                 No hidden fees. Cancel anytime.

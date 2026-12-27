@@ -257,12 +257,8 @@ export function SparrowxLoginPage({
                   ? `Sign in to ${profile.shortLabel}`
                   : `Create your SparrowX account`}
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              {isNetsecAdminFlow
-                ? "Authenticate with your SparrowX Admin account to access netsec.sparrowx.net."
-                : effectiveMode === "signin"
-                  ? `Continue with GitHub, Google, or email to open ${profile.domain}.`
-                  : `One account grants access to ${profile.title} and all SparrowX Cloud services.`}
+            <p className="text-xs font-mono text-zinc-500">
+              {isNetsecAdminFlow ? "netsec.sparrowx.net" : profile.domain}
             </p>
           </div>
 
@@ -276,7 +272,7 @@ export function SparrowxLoginPage({
                 <span>Restricted · SparrowX Admin Only</span>
               </div>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Public sign-up is disabled for NetSec. Authorized SparrowX administrators only.
+                Authorized SparrowX administrators only.
               </p>
             </div>
           ) : (

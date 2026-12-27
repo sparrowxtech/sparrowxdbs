@@ -529,9 +529,32 @@ export async function getOvhIpPoolSummary(): Promise<{
   };
 }
 
+function isPublicIpv4(ip: string): boolean {
+  const clean = ip.trim();
+  if (!isValidIpv4(clean)) return false;
+  const [o1 = 0, o2 = 0] = clean.split(".").map((part) => Number(part));
+  if (o1 === 0 || o1 === 10 || o1 === 127 || o1 >= 224) return false;
+  if (o1 === 169 && o2 === 254) return false;
+  if (o1 === 192 && o2 === 168) return false;
+  if (o1 === 172 && o2 >= 16 && o2 <= 31) return false;
+  if (o1 === 100 && o2 >= 64 && o2 <= 127) return false;
+  return true;
+}
+
+export async function allocateNextTunnelPrivateIp(region?: string): Promise<string | null> {
+  const defaults = getRegionNetworkDefaults(region);
+  const entries = await listOvhTunnelIps();
+  const used = new Set(entries.map((e) => e.tunnelPrivateIp.trim()));
+  for (let octet = 10; octet <= 250; octet += 1) {
+    const candidate = `${defaults.subnetPrefix}.${octet}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return null;
+}
+
 export async function addOvhTunnelIp(input: {
   publicIpv4: string;
-  tunnelPrivateIp: string;
+  tunnelPrivateIp?: string;
   cidrPrefix?: number;
   gateway?: string;
   bridge?: string;
@@ -539,7 +562,6 @@ export async function addOvhTunnelIp(input: {
   notes?: string;
 }): Promise<{ ok: boolean; entry?: OvhTunnelIpEntry; error?: string }> {
   const publicIpv4 = input.publicIpv4.trim();
-  const tunnelPrivateIp = input.tunnelPrivateIp.trim();
   const region = normalizeInfraRegion(input.region);
   const defaults = getRegionNetworkDefaults(region);
   const gateway = (input.gateway?.trim() || defaults.gateway).trim();
@@ -552,9 +574,6 @@ export async function addOvhTunnelIp(input: {
   if (!isValidIpv4(publicIpv4)) {
     return { ok: false, error: `Invalid Public IPv4 address: ${publicIpv4}` };
   }
-  if (!isValidIpv4(tunnelPrivateIp)) {
-    return { ok: false, error: `Invalid Proxmox Tunnel Private IPv4 address: ${tunnelPrivateIp}` };
-  }
   if (!isValidIpv4(gateway)) {
     return { ok: false, error: `Invalid Tunnel Gateway IPv4 address: ${gateway}` };
   }
@@ -566,6 +585,27 @@ export async function addOvhTunnelIp(input: {
   if (entries.some((e) => e.publicIpv4 === publicIpv4)) {
     return { ok: false, error: `Public IPv4 ${publicIpv4} already exists in the SparrowX Cloud IP pool.` };
   }
+
+  let tunnelPrivateIp = (input.tunnelPrivateIp || "").trim();
+  if (!tunnelPrivateIp) {
+    const used = new Set(entries.map((e) => e.tunnelPrivateIp.trim()));
+    for (let octet = 10; octet <= 250; octet += 1) {
+      const candidate = `${defaults.subnetPrefix}.${octet}`;
+      if (!used.has(candidate)) {
+        tunnelPrivateIp = candidate;
+        break;
+      }
+    }
+    if (!tunnelPrivateIp) {
+      return {
+        ok: false,
+        error: `No free ${defaults.subnetPrefix}.10..250 tunnel private IPs left for ${region}.`,
+      };
+    }
+  } else if (!isValidIpv4(tunnelPrivateIp)) {
+    return { ok: false, error: `Invalid Proxmox Tunnel Private IPv4 address: ${tunnelPrivateIp}` };
+  }
+
   if (entries.some((e) => e.tunnelPrivateIp === tunnelPrivateIp)) {
     return {
       ok: false,
@@ -592,6 +632,201 @@ export async function addOvhTunnelIp(input: {
   writeDiskPool(entries);
   await syncEntryToPg(entry);
   return { ok: true, entry };
+}
+
+export async function markOvhTunnelIpNatBound(
+  publicIpv4: string,
+): Promise<OvhTunnelIpEntry | null> {
+  const cleanIp = publicIpv4.trim();
+  if (!isValidIpv4(cleanIp)) return null;
+  const entries = await listOvhTunnelIps();
+  const target = entries.find((e) => e.publicIpv4 === cleanIp);
+  if (!target) return null;
+
+  const now = new Date().toISOString();
+  target.natBound = true;
+  if (!target.natBoundAt) target.natBoundAt = now;
+  target.updatedAt = now;
+  writeDiskPool(entries);
+
+  const pool = getPgPool();
+  if (pool && (await ensurePgTable(pool))) {
+    await pool
+      .query(
+        `UPDATE public.infra_ip_pool
+         SET nat_bound = TRUE,
+             nat_bound_at = COALESCE(nat_bound_at, NOW()),
+             updated_at = NOW()
+         WHERE public_ipv4 = $1`,
+        [cleanIp],
+      )
+      .catch(() => {});
+  }
+  return target;
+}
+
+export async function syncOvhApiAdditionalIps(options?: {
+  region?: string;
+  primaryExcludeIps?: string[];
+}): Promise<{
+  ok: boolean;
+  configured: boolean;
+  discoveredCount: number;
+  added: OvhTunnelIpEntry[];
+  skipped: string[];
+  error?: string;
+}> {
+  const appKey = (env("OVH_APP_KEY") || "").trim();
+  const appSecret = (env("OVH_APP_SECRET") || "").trim();
+  const consumerKey = (env("OVH_CONSUMER_KEY") || "").trim();
+  if (!appKey || !appSecret || !consumerKey) {
+    return {
+      ok: false,
+      configured: false,
+      discoveredCount: 0,
+      added: [],
+      skipped: [],
+      error:
+        "OVH API credentials (OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY) are not configured on the server.",
+    };
+  }
+
+  const region = normalizeInfraRegion(options?.region || "in-mum");
+  const endpointKey = (env("OVH_ENDPOINT") || (region === "in-mum" ? "ca" : "eu"))
+    .trim()
+    .toLowerCase();
+  const endpointBases: Record<string, string> = {
+    eu: "https://eu.api.ovh.com/1.0",
+    ca: "https://ca.api.ovh.com/1.0",
+    ap: "https://ca.api.ovh.com/1.0",
+    in: "https://ca.api.ovh.com/1.0",
+    us: "https://api.us.ovhcloud.com/1.0",
+  };
+  const baseUrl = endpointBases[endpointKey] || endpointBases.ca!;
+
+  const fetchJson = async (url: string, headers?: Record<string, string>): Promise<unknown> => {
+    const res = await fetch(url, {
+      ...(headers ? { headers } : {}),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`OVH API HTTP ${res.status}`);
+    return res.json();
+  };
+
+  let deltaSec = 0;
+  try {
+    const ovhTime = Number(await fetchJson(`${baseUrl}/auth/time`));
+    if (Number.isFinite(ovhTime)) {
+      deltaSec = Math.round(ovhTime - Date.now() / 1000);
+    }
+  } catch {
+    deltaSec = 0;
+  }
+
+  const ovhGet = async (apiPath: string): Promise<unknown> => {
+    const ts = String(Math.floor(Date.now() / 1000) + deltaSec);
+    const url = `${baseUrl}${apiPath}`;
+    const sigRaw = `${appSecret}+${consumerKey}+GET+${url}++${ts}`;
+    const sig = `$1$${crypto.createHash("sha1").update(sigRaw, "utf8").digest("hex")}`;
+    return fetchJson(url, {
+      "X-Ovh-Application": appKey,
+      "X-Ovh-Timestamp": ts,
+      "X-Ovh-Signature": sig,
+      "X-Ovh-Consumer": consumerKey,
+    });
+  };
+
+  const discovered = new Set<string>();
+  const excluded = new Set(
+    [
+      env("SPARROWX_PUBLIC_IP"),
+      env("OVH_INDIA_GATEWAY_IP"),
+      env("OVH_IN_GATEWAY_IP"),
+      ...(options?.primaryExcludeIps ?? []),
+    ]
+      .map((s) => (s || "").trim())
+      .filter((s) => isValidIpv4(s)),
+  );
+
+  const configuredSvc =
+    region === "in-mum"
+      ? (env("OVH_INDIA_SERVICE_NAME") || env("OVH_SERVICE_NAME") || "").trim()
+      : (env("OVH_SERVICE_NAME") || "").trim();
+
+  let hadSuccess = false;
+  try {
+    const services = configuredSvc
+      ? [configuredSvc]
+      : ((await ovhGet("/vps").catch(() => [])) as unknown[]);
+    if (Array.isArray(services)) {
+      for (const svc of services) {
+        const svcName = String(svc || "").trim();
+        if (!svcName) continue;
+        try {
+          const ips = await ovhGet(`/vps/${encodeURIComponent(svcName)}/ips`);
+          hadSuccess = true;
+          if (Array.isArray(ips)) {
+            for (const entry of ips) {
+              const ip = String(entry || "").split("/")[0]?.trim() || "";
+              if (isPublicIpv4(ip) && !excluded.has(ip)) discovered.add(ip);
+            }
+          }
+        } catch {
+          // continue checking remaining services and /ip
+        }
+      }
+    }
+  } catch {
+    // continue to /ip
+  }
+
+  // Always query /ip as well so standalone Additional/Failover IPs are never skipped.
+  try {
+    const extraIps = await ovhGet("/ip");
+    hadSuccess = true;
+    if (Array.isArray(extraIps)) {
+      for (const entry of extraIps) {
+        const ip = String(entry || "").split("/")[0]?.trim() || "";
+        if (isPublicIpv4(ip) && !excluded.has(ip)) discovered.add(ip);
+      }
+    }
+  } catch {
+    // ignore if /ip scope wasn't granted
+  }
+
+  if (!hadSuccess) {
+    return {
+      ok: false,
+      configured: true,
+      discoveredCount: 0,
+      added: [],
+      skipped: [],
+      error: "Failed to query OVHcloud API. Verify API keys, endpoint, and read scopes (/vps, /ip).",
+    };
+  }
+
+  const added: OvhTunnelIpEntry[] = [];
+  const skipped: string[] = [];
+  for (const publicIpv4 of Array.from(discovered).sort()) {
+    const res = await addOvhTunnelIp({
+      publicIpv4,
+      region,
+      notes: "Synced via OVHcloud API",
+    });
+    if (res.ok && res.entry) {
+      added.push(res.entry);
+    } else {
+      skipped.push(`${publicIpv4} (${res.error || "skipped"})`);
+    }
+  }
+
+  return {
+    ok: true,
+    configured: true,
+    discoveredCount: discovered.size,
+    added,
+    skipped,
+  };
 }
 
 export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {

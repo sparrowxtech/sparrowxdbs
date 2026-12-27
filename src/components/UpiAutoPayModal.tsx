@@ -15,7 +15,6 @@ import {
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
-import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
 import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 
@@ -561,7 +560,7 @@ export function UpiAutoPayModal({
             <div className="rounded-2xl border border-white/10 bg-[#080808] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3.5">
-                  <SparrowxMascotAvatar size="lg" showOnlineDot />
+                  <SparrowxCoinIcon className="size-10 shrink-0" size={40} lowPriority />
                   <div>
                     <div className="text-xs font-mono uppercase tracking-wider text-[#A5B4FC]">
                       SparrowX Coins Instant Checkout · 1 Coin = ₹1.00

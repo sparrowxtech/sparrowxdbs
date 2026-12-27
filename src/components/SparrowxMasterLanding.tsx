@@ -54,8 +54,6 @@ import {
 } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-support";
-import { RowieEmoji, RowieMascot3D } from "@/components/mascot/RowieMascot3D";
-import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
@@ -332,8 +330,8 @@ function OperatorLoginDialog({
             <DialogTitle className="text-xl font-bold text-white tracking-tight font-display">
               Sign In to SparrowX
             </DialogTitle>
-            <DialogDescription className="text-[13px] text-zinc-400 leading-relaxed font-sans">
-              One passwordless sign-in for every SparrowX platform and your Coins wallet.
+            <DialogDescription className="sr-only">
+              Sign in with Google or GitHub to access SparrowX.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -348,9 +346,6 @@ function OperatorLoginDialog({
             </div>
           )}
           <OAuthSignInButtons nextPath="/" />
-          <p className="text-[11px] text-center text-zinc-500 leading-relaxed">
-            Your workspace, PostgreSQL database, and wallet provision on first sign-in.
-          </p>
         </div>
 
         <div className="bg-[#050505] border-t border-white/[0.08] px-6 py-3.5 flex items-center justify-end text-xs text-zinc-400">
@@ -1389,13 +1384,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Every cluster and app runs under strict cgroups v2 limits—dedicated cores, hard RAM caps, and isolated NVMe I/O."
-                      : "Every cluster, VPS, and game node runs under strict cgroups v2 limits—dedicated cores, hard RAM caps, and isolated NVMe I/O."}
-                  </p>
-                  <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    A tenant that hits its quota is throttled cleanly at that line. Everything else
-                    on the rack keeps its full share—with predictable flat monthly rates and zero
-                    surprise egress charges.
+                      ? "Dedicated cores, hard RAM caps, and isolated NVMe I/O under cgroups v2."
+                      : "Dedicated cores, hard RAM caps, and isolated NVMe I/O under cgroups v2—for every cluster, VPS, and game node."}
                   </p>
                   <div className="pt-2">
                     <a
@@ -1547,14 +1537,8 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">at every hop.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Every account is protected by passwordless OAuth 2.0 SSO, HttpOnly HMAC-signed
-                    session cookies, and scoped per-service API keys. No plaintext credentials ever
-                    touch your browser or our logs.
-                  </p>
-                  <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    Origin servers sit cloaked behind SparrowX edge WireGuard
-                    tunnels—blocking L3/L4 floods at the kernel with eBPF/XDP and scrubbing prompt
-                    injections at the AI edge.
+                    OAuth 2.0 SSO, HttpOnly sessions, WireGuard origin cloaking, and kernel eBPF/XDP
+                    filtering.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1581,15 +1565,11 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">without lock-in.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Push any Next.js, Node, FastAPI, or Dockerfile repo to{" "}
+                    Push Next.js, Node, FastAPI, or Dockerfile repos to{" "}
                     <code className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-zinc-200 text-[12px] font-mono">
                       deploy.sparrowx.net
-                    </code>
-                    . Auto-detected builds, wildcard SSL, and instant Postgres binding.
-                  </p>
-                  <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    Standard SQL, standard OCI containers, and instant PostgREST endpoints mean you
-                    can migrate in or export out anytime—zero proprietary vendor traps.
+                    </code>{" "}
+                    with automatic SSL and Postgres binding.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1888,10 +1868,6 @@ export function SparrowxMasterLanding({
                       ? "Web apps, pgvector databases, and edge security—one SSO and one wallet."
                       : "Web apps, pgvector databases, game servers, and encrypted drops—one SSO and one wallet."}
                   </p>
-                  <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    Live logs, instant rollbacks, backups, firewall controls, and billing live side
-                    by side without juggling six different cloud providers.
-                  </p>
                   <div className="pt-2">
                     <a
                       href="#products"
@@ -1917,13 +1893,8 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">priced honestly.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Built after too many surprise egress bills, pricey security add-ons, and login
-                    walls for basic tools.
-                  </p>
-                  <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    {IAAS_ONLY_REVIEW_MODE
-                      ? "Today SparrowX runs developer platforms — managed PostgreSQL databases, Deploy PaaS, edge WAF security, API Gateway, and encrypted tools on flat INR & USD pricing."
-                      : "Today SparrowX runs developer infrastructure and security services on flat INR & USD pricing."}
+                    Indian edge infrastructure with flat INR &amp; USD pricing—no surprise egress
+                    bills.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1964,7 +1935,7 @@ export function SparrowxMasterLanding({
                         <span className="text-zinc-400 text-[11px] tabular-nums">
                           {hoveredZoneIdx !== null
                             ? `${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.latency} · ${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.status}`
-                            : "Select or hover a hub to inspect"}
+                            : "BOM · MAA · BLR · DEL"}
                         </span>
                       </div>
 
@@ -2132,10 +2103,6 @@ export function SparrowxMasterLanding({
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                     Support &amp; Policies
                   </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed max-w-[28ch] pt-1">
-                    Access setup guides, security disclosures, service terms, and direct
-                    engineering support from one place.
-                  </p>
                 </div>
 
                 <ul className="relative z-10 list-none m-0 p-0 border-t border-white/[0.08] divide-y divide-white/[0.08] bg-[#050505]/90">
@@ -2177,10 +2144,6 @@ export function SparrowxMasterLanding({
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                     Platforms
                   </h3>
-                  <p className="text-xs sm:text-[13px] text-zinc-400 max-w-xl">
-                    Every SparrowX product runs on its own isolated subdomain—covering databases,
-                    compute, deployment, DDoS defense, and zero-login utilities.
-                  </p>
                 </div>
 
                 {/* Live Interactive Search Input */}
@@ -2336,17 +2299,9 @@ export function SparrowxMasterLanding({
                     <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                       SparrowX Coins
                     </h3>
-                    <RowieEmoji
-                      pose="victory"
-                      size="md"
-                      prompt="How do 1:1 SparrowX Coins work across services?"
-                      title="Ask Rowie about SparrowX Coins"
-                    />
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    {IAAS_ONLY_REVIEW_MODE
-                      ? "One balance across Cloud DB, Deploy PaaS, API Gateway, and Shield."
-                      : "One balance across Infra, Game Hosting, Cloud DB, and Shield."}
+                    One balance across every SparrowX service.
                   </p>
 
                   {/* Official Watermark-Free 3D Stacked Coins Visual */}
@@ -2397,27 +2352,11 @@ export function SparrowxMasterLanding({
                         Community &amp; Support
                       </h3>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openRowieSupportAssistant()}
-                      aria-label="Ask Rowie Support Assistant"
-                      title="Chat with Rowie, our SparrowX Support Engineer"
-                      className="-my-3 -mr-2 shrink-0 cursor-pointer focus:outline-none"
-                    >
-                      <RowieMascot3D pose="greeting" size="md" />
-                    </button>
                   </div>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Direct founder &amp; engineering support—Discord Support Desk, India WhatsApp
-                    support, architecture reviews, and rapid incident response.
-                  </p>
-                  <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-3.5 space-y-1.5 font-mono text-[11px]">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-3.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between text-zinc-300">
                       <span>Engineering Support Desk</span>
                       <span className="text-emerald-400">Online</span>
-                    </div>
-                    <div className="text-[10px] text-zinc-500">
-                      India 24/7 on-call coverage · instant auto-fix help
                     </div>
                   </div>
                 </div>
@@ -2542,9 +2481,6 @@ export function SparrowxMasterLanding({
                 <span className="block text-white">Start building</span>
                 <span className="block text-zinc-400">with SparrowX.</span>
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
-                One sign-in unlocks Cloud DB, Deploy PaaS, Shield WAF, and your Coins wallet.
-              </p>
               <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"

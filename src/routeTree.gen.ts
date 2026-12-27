@@ -84,7 +84,6 @@ import { Route as ApiPayUpiIngestRouteImport } from './routes/api/pay/upi-ingest
 import { Route as ApiPayVerifyRouteImport } from './routes/api/pay/verify'
 import { Route as ApiPayWalletRouteImport } from './routes/api/pay/wallet'
 import { Route as ApiSupportLiveChatRouteImport } from './routes/api/support/live-chat'
-import { Route as ApiSupportRowieRouteImport } from './routes/api/support/rowie'
 import { Route as ApiSystemBackboneRouteImport } from './routes/api/system/backbone'
 import { Route as ApiSystemConfigStatusRouteImport } from './routes/api/system/config-status'
 import { Route as ApiTelemetryDiscordRouteImport } from './routes/api/telemetry/discord'
@@ -486,11 +485,6 @@ const ApiSupportLiveChatRoute = ApiSupportLiveChatRouteImport.update({
   path: '/api/support/live-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSupportRowieRoute = ApiSupportRowieRouteImport.update({
-  id: '/api/support/rowie',
-  path: '/api/support/rowie',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiSystemBackboneRoute = ApiSystemBackboneRouteImport.update({
   id: '/api/system/backbone',
   path: '/api/system/backbone',
@@ -687,7 +681,6 @@ export interface FileRoutesByFullPath {
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/support/live-chat': typeof ApiSupportLiveChatRoute
-  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -788,7 +781,6 @@ export interface FileRoutesByTo {
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/support/live-chat': typeof ApiSupportLiveChatRoute
-  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -890,7 +882,6 @@ export interface FileRoutesById {
   '/api/pay/verify': typeof ApiPayVerifyRoute
   '/api/pay/wallet': typeof ApiPayWalletRoute
   '/api/support/live-chat': typeof ApiSupportLiveChatRoute
-  '/api/support/rowie': typeof ApiSupportRowieRoute
   '/api/system/backbone': typeof ApiSystemBackboneRoute
   '/api/system/config-status': typeof ApiSystemConfigStatusRoute
   '/api/telemetry/discord': typeof ApiTelemetryDiscordRoute
@@ -993,7 +984,6 @@ export interface FileRouteTypes {
     | '/api/pay/verify'
     | '/api/pay/wallet'
     | '/api/support/live-chat'
-    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -1094,7 +1084,6 @@ export interface FileRouteTypes {
     | '/api/pay/verify'
     | '/api/pay/wallet'
     | '/api/support/live-chat'
-    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -1195,7 +1184,6 @@ export interface FileRouteTypes {
     | '/api/pay/verify'
     | '/api/pay/wallet'
     | '/api/support/live-chat'
-    | '/api/support/rowie'
     | '/api/system/backbone'
     | '/api/system/config-status'
     | '/api/telemetry/discord'
@@ -1296,7 +1284,6 @@ export interface RootRouteChildren {
   ApiPayVerifyRoute: typeof ApiPayVerifyRoute
   ApiPayWalletRoute: typeof ApiPayWalletRoute
   ApiSupportLiveChatRoute: typeof ApiSupportLiveChatRoute
-  ApiSupportRowieRoute: typeof ApiSupportRowieRoute
   ApiSystemBackboneRoute: typeof ApiSystemBackboneRoute
   ApiSystemConfigStatusRoute: typeof ApiSystemConfigStatusRoute
   ApiTelemetryDiscordRoute: typeof ApiTelemetryDiscordRoute
@@ -1847,13 +1834,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSupportLiveChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/support/rowie': {
-      id: '/api/support/rowie'
-      path: '/api/support/rowie'
-      fullPath: '/api/support/rowie'
-      preLoaderRoute: typeof ApiSupportRowieRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/system/backbone': {
       id: '/api/system/backbone'
       path: '/api/system/backbone'
@@ -2126,7 +2106,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPayVerifyRoute: ApiPayVerifyRoute,
   ApiPayWalletRoute: ApiPayWalletRoute,
   ApiSupportLiveChatRoute: ApiSupportLiveChatRoute,
-  ApiSupportRowieRoute: ApiSupportRowieRoute,
   ApiSystemBackboneRoute: ApiSystemBackboneRoute,
   ApiSystemConfigStatusRoute: ApiSystemConfigStatusRoute,
   ApiTelemetryDiscordRoute: ApiTelemetryDiscordRoute,

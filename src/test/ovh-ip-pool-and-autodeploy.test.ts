@@ -5,6 +5,7 @@ import {
   bulkImportOvhTunnelIps,
   deleteOvhTunnelIp,
   getOvhIpPoolSummary,
+  markOvhTunnelIpNatBound,
   parseOvhIpPoolLines,
   releaseOvhTunnelIp,
   resetOvhIpPoolForTests,
@@ -218,6 +219,104 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
       if (prevUrl !== undefined) process.env.PROXMOX_API_URL = prevUrl;
       if (prevToken !== undefined) process.env.PROXMOX_TOKEN_ID = prevToken;
       if (prevSecret !== undefined) process.env.PROXMOX_TOKEN_SECRET = prevSecret;
+    }
+  });
+
+  it("auto-allocates sequential 10.10.20.x tunnel IPs for in-mum and marks NAT bound", async () => {
+    const first = await addOvhTunnelIp({
+      publicIpv4: "148.113.50.10",
+      region: "in-mum",
+    });
+    expect(first.ok).toBe(true);
+    expect(first.entry?.tunnelPrivateIp).toBe("10.10.20.10");
+    expect(first.entry?.bridge).toBe("vmbr2");
+    expect(first.entry?.gateway).toBe("10.10.20.1");
+
+    const second = await addOvhTunnelIp({
+      publicIpv4: "148.113.50.11",
+      region: "in-mum",
+    });
+    expect(second.ok).toBe(true);
+    expect(second.entry?.tunnelPrivateIp).toBe("10.10.20.11");
+
+    const marked = await markOvhTunnelIpNatBound("148.113.50.10");
+    expect(marked?.natBound).toBe(true);
+    expect(marked?.natBoundAt).toBeTruthy();
+
+    const summary = await getOvhIpPoolSummary();
+    expect(summary.natReady).toBe(1);
+    expect(summary.byRegion["in-mum"]?.natReady).toBe(1);
+  });
+
+  it("POST /api/infra/ip-pool handles sync_ovh cleanly when unconfigured and mark_nat_bound for remote gateways", async () => {
+    const prevKey = process.env.SPARROWX_ADMIN_API_KEY;
+    const prevAk = process.env.OVH_APP_KEY;
+    const prevAs = process.env.OVH_APP_SECRET;
+    const prevCk = process.env.OVH_CONSUMER_KEY;
+    process.env.SPARROWX_ADMIN_API_KEY = "test-admin-key-ip-pool";
+    delete process.env.OVH_APP_KEY;
+    delete process.env.OVH_APP_SECRET;
+    delete process.env.OVH_CONSUMER_KEY;
+
+    try {
+      await addOvhTunnelIp({
+        publicIpv4: "148.113.50.25",
+        region: "in-mum",
+      });
+
+      const { Route } = await import("@/routes/api/infra/ip-pool");
+      const handlers = Route.options.server?.handlers as {
+        POST: (ctx: { request: Request }) => Promise<Response>;
+      };
+
+      const syncRes = await handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-sparrowx-admin-key": "test-admin-key-ip-pool",
+          },
+          body: JSON.stringify({ action: "sync_ovh", region: "in-mum" }),
+        }),
+      });
+      const syncData = (await syncRes.json()) as {
+        ok: boolean;
+        configured: boolean;
+        error?: string;
+      };
+      expect(syncRes.status).toBe(400);
+      expect(syncData.ok).toBe(false);
+      expect(syncData.configured).toBe(false);
+      expect(syncData.error).toMatch(/OVH_APP_KEY/i);
+
+      const natRes = await handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-sparrowx-admin-key": "test-admin-key-ip-pool",
+          },
+          body: JSON.stringify({ action: "mark_nat_bound", publicIpv4: "148.113.50.25" }),
+        }),
+      });
+      const natData = (await natRes.json()) as {
+        ok: boolean;
+        natReady: number;
+        entry?: { natBound?: boolean };
+      };
+      expect(natRes.status).toBe(200);
+      expect(natData.ok).toBe(true);
+      expect(natData.entry?.natBound).toBe(true);
+      expect(natData.natReady).toBe(1);
+    } finally {
+      if (prevKey !== undefined) process.env.SPARROWX_ADMIN_API_KEY = prevKey;
+      else delete process.env.SPARROWX_ADMIN_API_KEY;
+      if (prevAk !== undefined) process.env.OVH_APP_KEY = prevAk;
+      else delete process.env.OVH_APP_KEY;
+      if (prevAs !== undefined) process.env.OVH_APP_SECRET = prevAs;
+      else delete process.env.OVH_APP_SECRET;
+      if (prevCk !== undefined) process.env.OVH_CONSUMER_KEY = prevCk;
+      else delete process.env.OVH_CONSUMER_KEY;
     }
   });
 });

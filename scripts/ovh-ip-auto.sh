@@ -27,6 +27,9 @@ ARG_OVH_APP_KEY=""
 ARG_OVH_APP_SECRET=""
 ARG_OVH_CONSUMER_KEY=""
 ARG_OVH_SERVICE=""
+ARG_REGION=""
+ARG_API_BASE=""
+ARG_ADMIN_KEY=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -54,6 +57,12 @@ while [ "$#" -gt 0 ]; do
     --ovh-consumer-key=*) ARG_OVH_CONSUMER_KEY="${1#*=}" ;;
     --ovh-service) shift || true; ARG_OVH_SERVICE="${1:-}" ;;
     --ovh-service=*) ARG_OVH_SERVICE="${1#*=}" ;;
+    --region) shift || true; ARG_REGION="${1:-}" ;;
+    --region=*) ARG_REGION="${1#*=}" ;;
+    --api-base) shift || true; ARG_API_BASE="${1:-}" ;;
+    --api-base=*) ARG_API_BASE="${1#*=}" ;;
+    --admin-key) shift || true; ARG_ADMIN_KEY="${1:-}" ;;
+    --admin-key=*) ARG_ADMIN_KEY="${1#*=}" ;;
     --help|-h)
       cat <<'HELP'
 SparrowX 24/7 OVH Additional IP Auto-Detector & Pool Sync Daemon
@@ -69,6 +78,9 @@ Options:
   --ovh-app-secret <SECRET>  Optional OVH Application Secret
   --ovh-consumer-key <CK>    Optional OVH Consumer Key
   --ovh-service <VPS_NAME>   Optional OVH VPS serviceName (e.g. vps-xxxxxxxx.vps.ovh.net)
+  --region <in-mum|sg-sin>   Region for this gateway host (auto-detected if omitted)
+  --api-base <URL>           Remote SparrowX API base URL (when Postgres is not local)
+  --admin-key <KEY>          SPARROWX_ADMIN_API_KEY for remote /api/infra/ip-pool sync
   --once                     Run a single detection + NAT bind + pool sync pass
   --daemon                   Run continuous 5-second loop (used by systemd)
   --status                   Show daemon status, bindings & infra_ip_pool rows
@@ -173,8 +185,22 @@ load_all_envs() {
   PG_CTR="${SPARROWX_PG_CONTAINER:-sparrowx-postgres}"
   PG_USER="${POSTGRES_USER:-${PG_USER:-sparrowx}}"
   PG_DB="${POSTGRES_DB:-${PG_DB:-sparrowx_db}}"
+  SPARROWX_API_BASE="${SPARROWX_API_BASE:-http://127.0.0.1:${APP_HOST_PORT:-3000}}"
+  SPARROWX_API_BASE="${SPARROWX_API_BASE%/}"
+  ADMIN_API_KEY="${SPARROWX_ADMIN_API_KEY:-${SPARROWX_SERVICE_KEY:-}}"
   DISCORD_WEBHOOK="${SPARROWX_KEEPER_DISCORD_WEBHOOK:-${SPARROWX_DISCORD_SECURITY_WEBHOOK_URL:-${SPARROWX_DISCORD_WEBHOOK_URL:-${DISCORD_ALERT_WEBHOOK:-}}}}"
-  LOCAL_REGION="${SPARROWX_IP_AUTO_REGION:-sg-sin}"
+  LOCAL_REGION="${SPARROWX_IP_AUTO_REGION:-}"
+  if [ -z "${LOCAL_REGION}" ]; then
+    if command -v ip >/dev/null 2>&1 && ip link show wg-in >/dev/null 2>&1; then
+      LOCAL_REGION="in-mum"
+    elif [ -n "${PROXMOX_INDIA_GATEWAY:-}" ] && { ! command -v ip >/dev/null 2>&1 || ! ip link show wg0 >/dev/null 2>&1; }; then
+      LOCAL_REGION="in-mum"
+    elif command -v ip >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1; then
+      LOCAL_REGION="sg-sin"
+    else
+      LOCAL_REGION="in-mum"
+    fi
+  fi
   case "$(printf '%s' "${LOCAL_REGION}" | tr '[:upper:]' '[:lower:]')" in
     in-mum|in-mum1|in-bom|in-bom1|india|mumbai|in)
       LOCAL_REGION="in-mum"
@@ -259,6 +285,78 @@ detect_primary_ip() {
     p="$(ip -4 -o addr show dev "${wan_if}" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n1 || true)"
   fi
   echo "${p}"
+}
+
+remote_api_ready() {
+  [ -n "${SPARROWX_API_BASE:-}" ] && [ -n "${ADMIN_API_KEY:-}" ] && command -v curl >/dev/null 2>&1
+}
+
+remote_mark_nat_bound() {
+  local pub_ip="$1"
+  remote_api_ready || return 0
+  curl -fsS -m 8 -X POST "${SPARROWX_API_BASE}/api/infra/ip-pool" \
+    -H "Content-Type: application/json" \
+    -H "x-sparrowx-admin-key: ${ADMIN_API_KEY}" \
+    -d "{\"action\":\"mark_nat_bound\",\"publicIpv4\":\"${pub_ip}\"}" >/dev/null 2>&1 || true
+}
+
+remote_register_ip() {
+  local pub_ip="$1" priv_ip="${2:-}" source_label="${3:-auto}"
+  remote_api_ready || return 1
+  local payload res
+  if [ -n "${priv_ip}" ]; then
+    payload="{\"publicIpv4\":\"${pub_ip}\",\"tunnelPrivateIp\":\"${priv_ip}\",\"region\":\"${LOCAL_REGION}\",\"gateway\":\"${LOCAL_GATEWAY}\",\"bridge\":\"${LOCAL_BRIDGE}\",\"notes\":\"Auto-detected (${source_label})\"}"
+  else
+    payload="{\"publicIpv4\":\"${pub_ip}\",\"region\":\"${LOCAL_REGION}\",\"gateway\":\"${LOCAL_GATEWAY}\",\"bridge\":\"${LOCAL_BRIDGE}\",\"notes\":\"Auto-detected (${source_label})\"}"
+  fi
+  res="$(curl -sS -m 10 -X POST "${SPARROWX_API_BASE}/api/infra/ip-pool" \
+    -H "Content-Type: application/json" \
+    -H "x-sparrowx-admin-key: ${ADMIN_API_KEY}" \
+    -d "${payload}" 2>/dev/null || true)"
+  [ -n "${res}" ] || return 1
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import json, sys
+try:
+    d = json.loads(sys.stdin.read())
+except Exception:
+    sys.exit(1)
+if d.get("ok") and d.get("entry", {}).get("tunnelPrivateIp"):
+    print(d["entry"]["tunnelPrivateIp"])
+    sys.exit(0)
+for e in d.get("entries") or []:
+    if e.get("publicIpv4") == sys.argv[1] and e.get("tunnelPrivateIp"):
+        print(e["tunnelPrivateIp"])
+        sys.exit(0)
+sys.exit(1)
+' "${pub_ip}" <<< "${res}" 2>/dev/null
+    return $?
+  fi
+  return 1
+}
+
+remote_list_region_ips() {
+  remote_api_ready || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  local res
+  res="$(curl -fsS -m 10 "${SPARROWX_API_BASE}/api/infra/ip-pool" \
+    -H "x-sparrowx-admin-key: ${ADMIN_API_KEY}" 2>/dev/null || true)"
+  [ -n "${res}" ] || return 0
+  python3 -c '
+import json, sys
+target = sys.argv[1].lower()
+aliases = {"in-mum","in-mum1","in-bom","in-bom1","india","mumbai","in"} if target == "in-mum" else {"sg-sin","sg-sin1","singapore","sg"}
+try:
+    d = json.loads(sys.stdin.read())
+except Exception:
+    sys.exit(0)
+for e in d.get("entries") or []:
+    reg = str(e.get("region") or "").strip().lower()
+    pub = str(e.get("publicIpv4") or "").strip()
+    priv = str(e.get("tunnelPrivateIp") or "").strip()
+    if reg in aliases and pub and priv:
+        print(f"{pub}|{priv}")
+' "${LOCAL_REGION}" <<< "${res}" 2>/dev/null || true
 }
 
 pg_ready() {
@@ -401,6 +499,8 @@ SET nat_bound = TRUE,
     updated_at = NOW()
 WHERE public_ipv4 = '${esc_pub}' AND (nat_bound IS NOT TRUE);
 SQL
+  elif remote_api_ready; then
+    remote_mark_nat_bound "${pub_ip}"
   fi
   return 0
 }
@@ -445,9 +545,11 @@ ep_key, ak, ack_sec, ck, svc = sys.argv[1:6]
 bases = {
     "eu": "https://eu.api.ovh.com/1.0",
     "ca": "https://ca.api.ovh.com/1.0",
+    "ap": "https://ca.api.ovh.com/1.0",
+    "in": "https://ca.api.ovh.com/1.0",
     "us": "https://api.us.ovhcloud.com/1.0",
 }
-base = bases.get(ep_key.lower(), bases["eu"])
+base = bases.get(ep_key.lower(), bases["ca"])
 
 def raw_get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or {})
@@ -490,14 +592,14 @@ for s in services:
     except Exception:
         pass
 
-if not services:
-    try:
-        for entry in (ovh_get("/ip") or []):
-            ip = entry.split("/")[0].strip()
-            if ip.count(".") == 3:
-                ips.add(ip)
-    except Exception:
-        pass
+# Always query /ip too so standalone Additional/Failover IPs attached to the VPS are discovered
+try:
+    for entry in (ovh_get("/ip") or []):
+        ip = entry.split("/")[0].strip()
+        if ip.count(".") == 3:
+            ips.add(ip)
+except Exception:
+    pass
 
 for ip in sorted(ips):
     print(ip)
@@ -510,6 +612,21 @@ register_new_ip_to_pool() {
   wan_if="$(detect_wan_if)"
   wg_if="$(detect_wg_if)"
 
+  if ! pg_ready; then
+    if remote_api_ready; then
+      local remote_priv
+      remote_priv="$(remote_register_ip "${pub_ip}" "${priv_ip}" "${source_label}" || true)"
+      if [ -n "${remote_priv}" ]; then
+        priv_ip="${remote_priv}"
+        log_msg "ADD" "Synced ${pub_ip} <-> ${priv_ip} to remote API ${SPARROWX_API_BASE} (source: ${source_label})"
+        bind_1to1_nat "${pub_ip}" "${priv_ip}" "${wan_if}" "${wg_if}" || true
+        remote_mark_nat_bound "${pub_ip}"
+        NEW_IPS_ADDED=1
+        return 0
+      fi
+    fi
+    return 1
+  fi
   ensure_ip_pool_table || return 1
 
   local existing_priv
@@ -645,6 +762,13 @@ run_sync_pass() {
       bind_1to1_nat "${db_pub}" "${db_priv}" "${wan_if}" "${wg_if}" || true
     done < <(docker exec -i "${PG_CTR}" psql -U "${PG_USER}" -d "${PG_DB}" -Atc \
       "SELECT public_ipv4 || '|' || tunnel_private_ip FROM public.infra_ip_pool WHERE ${REGION_SQL_FILTER} ORDER BY created_at ASC;" 2>/dev/null || true)
+  elif remote_api_ready; then
+    local rm_pub rm_priv
+    while IFS='|' read -r rm_pub rm_priv; do
+      [ -z "${rm_pub:-}" ] || [ -z "${rm_priv:-}" ] && continue
+      [ "${rm_pub}" = "${primary_ip}" ] && continue
+      bind_1to1_nat "${rm_pub}" "${rm_priv}" "${wan_if}" "${wg_if}" || true
+    done < <(remote_list_region_ips || true)
   fi
 
   # 6. Auto-drain any awaiting_ip VPS orders
@@ -710,6 +834,9 @@ install_daemon() {
   [ -n "${ARG_OVH_APP_SECRET}" ] && upsert_env_kv "${AUTO_ENV}" "OVH_APP_SECRET" "${ARG_OVH_APP_SECRET}"
   [ -n "${ARG_OVH_CONSUMER_KEY}" ] && upsert_env_kv "${AUTO_ENV}" "OVH_CONSUMER_KEY" "${ARG_OVH_CONSUMER_KEY}"
   [ -n "${ARG_OVH_SERVICE}" ] && upsert_env_kv "${AUTO_ENV}" "OVH_SERVICE_NAME" "${ARG_OVH_SERVICE}"
+  [ -n "${ARG_REGION}" ] && upsert_env_kv "${AUTO_ENV}" "SPARROWX_IP_AUTO_REGION" "${ARG_REGION}"
+  [ -n "${ARG_API_BASE}" ] && upsert_env_kv "${AUTO_ENV}" "SPARROWX_API_BASE" "${ARG_API_BASE}"
+  [ -n "${ARG_ADMIN_KEY}" ] && upsert_env_kv "${AUTO_ENV}" "SPARROWX_ADMIN_API_KEY" "${ARG_ADMIN_KEY}"
 
   cp -f "${SCRIPT_SOURCE}" /usr/local/sbin/sparrowx-ip-auto.sh
   sed -i 's/\r$//' /usr/local/sbin/sparrowx-ip-auto.sh 2>/dev/null || true

@@ -2060,10 +2060,6 @@ dialog.spx-ai-dialog::backdrop {
   .spx-laser-sweep {
     animation: spx-laser-sweep-kf 1.35s ease-in-out infinite;
   }
-
-  .spx-rowie-3d-float {
-    animation: spx-sparrow-float-kf 3.8s ease-in-out infinite;
-  }
 }
 
 /* ==========================================================================

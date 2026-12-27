@@ -1,24 +1,5 @@
 import React from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
-import { RowieSticker, type RowiePose } from "@/components/mascot/RowieMascot3D";
-
-function resolveLoginRowiePose(profileId: LoginServiceProfile["id"]): RowiePose {
-  switch (profileId) {
-    case "deploy":
-      return "deploy";
-    case "db":
-    case "gateway":
-      return "coding";
-    case "dpdp":
-    case "drop":
-      return "victory";
-    case "infra":
-    case "ai":
-      return "analyzing";
-    default:
-      return "greeting";
-  }
-}
 import { SparrowxAmbientBackdrop } from "@/components/landing/SparrowxAmbientBackdrop";
 import {
   DotMatrixSparrowBackdrop,
@@ -197,17 +178,9 @@ export function SparrowxLoginLayout({
             {leftFooterNote}
           </section>
 
-          {/* RIGHT COLUMN: Sign-In Card with Zero-Space Die-Cut Rowie Corner Sticker */}
+          {/* RIGHT COLUMN: Sign-In Card */}
           <div className="lg:col-span-6 min-w-0 w-full flex justify-center lg:justify-end">
             <div className="relative w-full max-w-md">
-              <RowieSticker
-                pose={resolveLoginRowiePose(profile.id)}
-                size="lg"
-                tilt="right"
-                prompt={`Tell me about ${profile.title}`}
-                title={`Ask Rowie about ${profile.shortLabel}`}
-                className="-top-11 right-3 hidden sm:block"
-              />
               {children}
             </div>
           </div>

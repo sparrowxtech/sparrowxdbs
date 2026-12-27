@@ -597,7 +597,7 @@ function GameDashboard() {
           </section>
         )}
 
-        {data?.isAdmin && showAdminPanel && <AdminControlPanel />}
+        {data?.isAdmin && showAdminPanel && <AdminControlPanel onClose={() => setShowAdminPanel(false)} />}
 
         <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 

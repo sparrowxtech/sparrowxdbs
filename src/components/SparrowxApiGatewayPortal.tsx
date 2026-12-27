@@ -46,7 +46,6 @@ import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
 import { LOGIN_SERVICE_PROFILES } from "@/lib/login-service-profiles";
-import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 
 const API_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -503,9 +502,6 @@ print(response.json())`;
                 height={28}
                 className="size-7 rounded object-contain shrink-0"
               />
-              <div className="ml-auto">
-                <SparrowxMascotAvatar size="sm" showOnlineDot />
-              </div>
             </div>
 
             <div className="space-y-1">
@@ -513,19 +509,13 @@ print(response.json())`;
                 Sign in to API Gateway
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                For your security, SparrowX does not expose database schemas, endpoints, or API
-                keys publicly. Sign in with your account to view and generate your personal API
-                credentials.
+                Sign in to manage your private API keys.
               </p>
             </div>
           </div>
 
           <div className="space-y-3">
             <OAuthSignInButtons nextPath="/gateway" />
-            <p className="text-[11px] text-center text-zinc-400 leading-relaxed">
-              Passwordless Google &amp; GitHub OAuth SSO — your isolated database API credentials
-              unlock automatically.
-            </p>
           </div>
 
           <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-zinc-400">

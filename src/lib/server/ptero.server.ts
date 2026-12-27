@@ -1445,6 +1445,7 @@ export interface PteroAuditServerSummary {
     disk: number;
     cpu: number;
     io: number;
+    swap?: number;
   };
 }
 
@@ -1490,6 +1491,7 @@ export async function listAllServers(maxPages = 20): Promise<PteroAuditServerSum
           disk: Number(a.limits?.disk ?? 0),
           cpu: Number(a.limits?.cpu ?? 0),
           io: Number(a.limits?.io ?? 500),
+          swap: Number(a.limits?.swap ?? 0),
         },
       });
     }
@@ -1517,6 +1519,8 @@ export async function createFreeServer(input: {
     databases: number;
     backups: number;
     allocations: number;
+    swapMb?: number;
+    oomDisabled?: boolean;
   };
   forcedEnv?: Record<string, string>;
   motdBranding?: string;
@@ -1543,6 +1547,10 @@ export async function createFreeServer(input: {
   }
 
   const freeAllocationId = await findFreeAllocationOnNode(input.nodeId).catch(() => null);
+  const strictMemory = Math.max(128, Math.min(2048, Math.floor(input.limits.ramMb || 512)));
+  const strictCpu = Math.max(25, Math.min(100, Math.floor(input.limits.cpuPercent || 75)));
+  const strictDisk = Math.max(512, Math.min(5120, Math.floor(input.limits.diskMb || 3072)));
+  const strictIo = Math.max(10, Math.min(200, Math.floor(input.limits.ioWeight || 100)));
   const payload: Record<string, unknown> = {
     name: input.name.slice(0, 64),
     user: input.userId,
@@ -1550,17 +1558,18 @@ export async function createFreeServer(input: {
     docker_image: eggInfo.dockerImage,
     startup: eggInfo.startup,
     environment,
+    oom_disabled: false,
     limits: {
-      memory: input.limits.ramMb,
+      memory: strictMemory,
       swap: 0,
-      disk: input.limits.diskMb,
-      io: input.limits.ioWeight || 100,
-      cpu: input.limits.cpuPercent,
+      disk: strictDisk,
+      io: strictIo,
+      cpu: strictCpu,
     },
     feature_limits: {
-      databases: input.limits.databases,
-      allocations: input.limits.allocations,
-      backups: input.limits.backups,
+      databases: Math.max(0, Math.min(1, Math.floor(input.limits.databases))),
+      allocations: 1,
+      backups: 0,
     },
     start_on_completion: true,
   };

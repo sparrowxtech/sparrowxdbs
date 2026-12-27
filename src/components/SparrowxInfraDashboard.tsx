@@ -57,13 +57,15 @@ import {
   type HydratedMasterSsoUser,
 } from "@/lib/developer-connection";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
-import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
+import type {
+  InfraTelemetrySnapshot,
+  ManagedInfraServer,
+  ProxmoxConfigStatus,
+} from "@/lib/server/proxmox.server";
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
 import { InfraTelemetryCharts } from "@/components/infra/InfraTelemetryCharts";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
-import { RowieEmoji } from "@/components/SparrowxMascot";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
@@ -990,6 +992,13 @@ export function SparrowxInfraDashboard() {
   const [deletingSnapshotId, setDeletingSnapshotId] = useState<string>("");
   const [refreshingMetrics, setRefreshingMetrics] = useState<boolean>(false);
   const [metricsRefreshTick, setMetricsRefreshTick] = useState<number>(0);
+  const [liveTelemetry, setLiveTelemetry] = useState<Record<string, InfraTelemetrySnapshot>>({});
+  const handleTelemetrySnapshot = useCallback(
+    (serverId: string, snapshot: InfraTelemetrySnapshot) => {
+      setLiveTelemetry((prev) => ({ ...prev, [serverId]: snapshot }));
+    },
+    [],
+  );
   const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false);
@@ -1636,15 +1645,43 @@ export function SparrowxInfraDashboard() {
     }
   };
 
-  const ramPct = activeServer
-    ? Math.min(100, Math.round((activeServer.ramUsedGb / activeServer.ramTotalGb) * 100))
+  const activeSnap = activeServer ? liveTelemetry[activeServer.id] : undefined;
+  const telemetryLive = activeSnap
+    ? activeSnap.telemetryLive
+    : Boolean(activeServer?.telemetryLive);
+  const displayCpuPct = activeSnap?.telemetryLive
+    ? activeSnap.cpuPct
+    : (activeServer?.cpuUsagePct ?? 0);
+  const displayRamUsedGb = activeSnap?.telemetryLive
+    ? activeSnap.ramUsedGb
+    : (activeServer?.ramUsedGb ?? 0);
+  const displayRamTotalGb = activeSnap?.telemetryLive && activeSnap.ramTotalGb > 0
+    ? activeSnap.ramTotalGb
+    : (activeServer?.ramTotalGb ?? 0);
+  const displayDiskUsedGb = activeSnap?.telemetryLive
+    ? activeSnap.diskUsedGb
+    : (activeServer?.diskUsedGb ?? 0);
+  const displayDiskTotalGb = activeSnap?.telemetryLive && activeSnap.diskTotalGb > 0
+    ? activeSnap.diskTotalGb
+    : (activeServer?.diskTotalGb ?? 0);
+  const displayBandwidthUsedTb = activeSnap?.telemetryLive
+    ? Math.max(
+        activeServer?.bandwidthUsedTb ?? 0,
+        Number(((activeSnap.netInTotalGb + activeSnap.netOutTotalGb) / 1024).toFixed(3)),
+      )
+    : (activeServer?.bandwidthUsedTb ?? 0);
+  const displayUptimeSeconds = activeSnap?.telemetryLive && activeSnap.uptimeSeconds > 0
+    ? activeSnap.uptimeSeconds
+    : (activeServer?.uptimeSeconds ?? 0);
+  const ramPct = displayRamTotalGb > 0
+    ? Math.min(100, Math.round((displayRamUsedGb / displayRamTotalGb) * 100))
     : 0;
-  const diskPct = activeServer
-    ? Math.min(100, Math.round((activeServer.diskUsedGb / activeServer.diskTotalGb) * 100))
+  const diskPct = displayDiskTotalGb > 0
+    ? Math.min(100, Math.round((displayDiskUsedGb / displayDiskTotalGb) * 100))
     : 0;
   const bandwidthPct =
     activeServer && activeServer.bandwidthQuotaTb > 0
-      ? Math.min(100, Math.round((activeServer.bandwidthUsedTb / activeServer.bandwidthQuotaTb) * 100))
+      ? Math.min(100, Math.round((displayBandwidthUsedTb / activeServer.bandwidthQuotaTb) * 100))
       : 0;
   const hasAssignedIpv4 = Boolean(
     activeServer && /^\d{1,3}(\.\d{1,3}){3}$/.test(activeServer.ipv4.trim()),
@@ -2268,54 +2305,12 @@ export function SparrowxInfraDashboard() {
                   <div className="px-4 py-2.5 col-span-2 sm:col-span-1">
                     <dt className="text-[11px] text-zinc-400">Uptime</dt>
                     <dd className="font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
-                      {formatUptime(activeServer.uptimeSeconds)}
+                      {displayUptimeSeconds <= 0 && !telemetryLive
+                        ? "—"
+                        : formatUptime(displayUptimeSeconds)}
                     </dd>
                   </div>
                 </dl>
-
-                {/* Compact Live Resource Summary Bars (always visible across all tabs) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-white/[0.08] bg-[#050505] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] text-[11px] tabular-nums">
-                  <div className="px-4 py-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-400">CPU ({activeServer.cpuCores} vCPU)</span>
-                      <span className="font-mono font-semibold text-white">{activeServer.cpuUsagePct}%</span>
-                    </div>
-                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-sky-400 transition-all"
-                        style={{ width: `${Math.min(100, Math.max(0, activeServer.cpuUsagePct))}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="px-4 py-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-400">RAM</span>
-                      <span className="font-mono font-semibold text-white">
-                        {activeServer.ramUsedGb} / {activeServer.ramTotalGb} GB ({ramPct}%)
-                      </span>
-                    </div>
-                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-400 transition-all"
-                        style={{ width: `${ramPct}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="px-4 py-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-400">NVMe Disk</span>
-                      <span className="font-mono font-semibold text-white">
-                        {activeServer.diskUsedGb} / {activeServer.diskTotalGb} GB ({diskPct}%)
-                      </span>
-                    </div>
-                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-violet-400 transition-all"
-                        style={{ width: `${diskPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
               </div>
                 );
               })()}
@@ -2849,64 +2844,39 @@ export function SparrowxInfraDashboard() {
                       </div>
                     )}
 
-                  {/* Compute Silicon & Hardware Profile */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 flex flex-col sm:flex-row items-center justify-between gap-5 overflow-hidden">
-                    <div className="space-y-2.5 min-w-0 flex-1 w-full">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-sky-400">
-                        Compute Silicon · Core Compute ECC
-                      </p>
-                      <h2 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-                        {activeServer.hostname} · {activeServer.planName}
-                      </h2>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono text-zinc-300">
-                        <span>{activeServer.cpuCores} vCPU</span>
-                        <span>{activeServer.ramTotalGb} GB ECC</span>
-                        <span>{activeServer.diskTotalGb} GB NVMe</span>
-                        <span>{activeServer.os}</span>
-                        <span>{activeServer.region}</span>
-                      </div>
-                      <p className="text-xs text-zinc-400">
-                        Interactive 3D processor preview — drag or hover to inspect hardware.
-                      </p>
-                    </div>
-                    <div className="w-full sm:w-[190px] md:w-[210px] shrink-0">
-                      <Real3DProcessorChip
-                        variant="xeon"
-                        alt="Interactive 3D Core Compute Node"
-                        size="sm"
-                      />
-                    </div>
-                  </div>
-
                   {/* Unified 4-Column Hairline Telemetry Strip */}
                   <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
                       <div className="p-5 space-y-3 tabular-nums">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
-                          <span>CPU utilization</span>
+                          <span>CPU</span>
                           <Cpu className="size-4 text-sky-400" aria-hidden="true" />
                         </div>
                         <div className="text-2xl font-bold tracking-tight text-white">
-                          {activeServer.cpuUsagePct}%
+                          {!telemetryLive && activeServer.status === "running" && displayCpuPct === 0
+                            ? "—"
+                            : `${displayCpuPct}%`}
                         </div>
                         <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                           <div
                             className="h-full bg-sky-400 rounded-full transition-all"
-                            style={{ width: `${activeServer.cpuUsagePct}%` }}
+                            style={{ width: `${Math.min(100, Math.max(0, displayCpuPct))}%` }}
                           />
                         </div>
                         <div className="text-xs text-zinc-400">
-                          {activeServer.cpuCores} dedicated vCPU threads
+                          {activeServer.cpuCores} vCPU
                         </div>
                       </div>
 
                       <div className="p-5 space-y-3 tabular-nums">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
-                          <span>Memory (DDR5 ECC)</span>
+                          <span>Memory</span>
                           <Server className="size-4 text-emerald-400" aria-hidden="true" />
                         </div>
                         <div className="text-2xl font-bold tracking-tight text-white">
-                          {activeServer.ramUsedGb} / {activeServer.ramTotalGb} GB
+                          {!telemetryLive && activeServer.status === "running" && displayRamUsedGb === 0
+                            ? `— / ${displayRamTotalGb} GB`
+                            : `${displayRamUsedGb} / ${displayRamTotalGb} GB`}
                         </div>
                         <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                           <div
@@ -2914,16 +2884,22 @@ export function SparrowxInfraDashboard() {
                             style={{ width: `${ramPct}%` }}
                           />
                         </div>
-                        <div className="text-xs text-zinc-400">{ramPct}% memory active</div>
+                        <div className="text-xs text-zinc-400">
+                          {!telemetryLive && activeServer.status === "running" && displayRamUsedGb === 0
+                            ? "Awaiting live sample"
+                            : `${ramPct}% used`}
+                        </div>
                       </div>
 
                       <div className="p-5 space-y-3 tabular-nums">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
-                          <span>NVMe Gen4 storage</span>
+                          <span>NVMe Storage</span>
                           <HardDrive className="size-4 text-violet-400" aria-hidden="true" />
                         </div>
                         <div className="text-2xl font-bold tracking-tight text-white">
-                          {activeServer.diskUsedGb} / {activeServer.diskTotalGb} GB
+                          {displayDiskUsedGb === 0 && activeServer.status === "running"
+                            ? `— / ${displayDiskTotalGb} GB`
+                            : `${displayDiskUsedGb} / ${displayDiskTotalGb} GB`}
                         </div>
                         <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                           <div
@@ -2931,16 +2907,22 @@ export function SparrowxInfraDashboard() {
                             style={{ width: `${diskPct}%` }}
                           />
                         </div>
-                        <div className="text-xs text-zinc-400">{diskPct}% used on RAID</div>
+                        <div className="text-xs text-zinc-400">
+                          {displayDiskUsedGb === 0 && telemetryLive
+                            ? "Guest agent offline"
+                            : displayDiskUsedGb === 0 && activeServer.status === "running"
+                              ? "Awaiting live sample"
+                              : `${diskPct}% used`}
+                        </div>
                       </div>
 
                       <div className="p-5 space-y-3 tabular-nums">
                         <div className="flex items-center justify-between text-xs text-zinc-400">
-                          <span>Monthly traffic</span>
+                          <span>Traffic</span>
                           <Globe className="size-4 text-amber-400" aria-hidden="true" />
                         </div>
                         <div className="text-2xl font-bold tracking-tight text-white">
-                          {activeServer.bandwidthUsedTb} TB
+                          {displayBandwidthUsedTb} TB
                         </div>
                         <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                           <div
@@ -2949,7 +2931,7 @@ export function SparrowxInfraDashboard() {
                           />
                         </div>
                         <div className="text-xs text-zinc-400">
-                          Quota: {activeServer.bandwidthQuotaTb} TB · Zero egress fees
+                          {activeServer.bandwidthQuotaTb} TB quota
                         </div>
                       </div>
                     </div>
@@ -2960,7 +2942,8 @@ export function SparrowxInfraDashboard() {
                     key={`${activeServer.id}-${metricsRefreshTick}`}
                     serverId={activeServer.id}
                     serverStatus={activeServer.status}
-                    ramTotalGb={activeServer.ramTotalGb}
+                    ramTotalGb={displayRamTotalGb || activeServer.ramTotalGb}
+                    onSnapshot={(snapshot) => handleTelemetrySnapshot(activeServer.id, snapshot)}
                   />
 
                   {/* Connection & Protection Grid */}
@@ -3981,15 +3964,7 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   <div className="rounded-xl border border-white/10 bg-[#050505] p-5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">Recent Infra Orders</h3>
-                      <RowieEmoji
-                        pose="victory"
-                        size="md"
-                        prompt="Help me manage renewals or troubleshoot my VPS"
-                        title="Ask Rowie about VPS renewals & Coins"
-                      />
-                    </div>
+                    <h3 className="text-sm font-semibold text-white">Recent Infra Orders</h3>
                     {recentOrders.length === 0 ? (
                       <p className="text-xs text-zinc-400">
                         No transactions recorded in this session yet. Click the button above to top up or renew.

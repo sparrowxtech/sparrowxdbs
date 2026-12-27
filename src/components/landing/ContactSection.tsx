@@ -15,7 +15,6 @@ import {
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
-import { RowieEmoji } from "@/components/mascot/RowieMascot3D";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -151,13 +150,9 @@ export function ContactSection() {
               <Mail className="size-3.5 text-white" aria-hidden="true" />
               <span>CONTACT</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans inline-flex flex-wrap items-center gap-2.5">
-              <span>Talk directly with our engineering team.</span>
-              <RowieEmoji pose="greeting" size="lg" title="Chat with Rowie Support" />
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans">
+              Talk directly with our engineering team.
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
-              Custom clusters, IP blocks, or architecture help—reach our engineers directly.
-            </p>
           </div>
         </div>
 

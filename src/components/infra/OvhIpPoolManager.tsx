@@ -119,7 +119,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         credentials: "include",
         body: JSON.stringify({
           publicIpv4: publicIpv4.trim(),
-          tunnelPrivateIp: tunnelPrivateIp.trim(),
+          ...(tunnelPrivateIp.trim() ? { tunnelPrivateIp: tunnelPrivateIp.trim() } : {}),
           gateway: gateway.trim() || "10.10.20.1",
           bridge: bridge.trim() || "vmbr2",
           region: region.trim() || "in-mum",
@@ -130,6 +130,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         ok?: boolean;
         error?: string;
         autoDeployTriggered?: number;
+        entry?: OvhTunnelIpEntry;
         total?: number;
         free?: number;
         natReady?: number;
@@ -143,11 +144,12 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         return;
       }
       applyPoolPayload(data);
+      const assignedTunnel = data.entry?.tunnelPrivateIp || tunnelPrivateIp.trim();
       const triggeredNote =
         data.autoDeployTriggered && data.autoDeployTriggered > 0
           ? ` Auto-deploying ${data.autoDeployTriggered} queued VM(s) by priority.`
           : "";
-      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${tunnelPrivateIp.trim()} (${region}).${triggeredNote}`);
+      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${assignedTunnel} (${region}).${triggeredNote}`);
       setPublicIpv4("");
       setTunnelPrivateIp("");
       setNotes("");
@@ -348,6 +350,54 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
     }
   };
 
+  const handleSyncOvh = async () => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "sync_ovh", region }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        addedCount?: number;
+        discoveredCount?: number;
+        autoDeployTriggered?: number;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
+        entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Failed to sync upstream Additional IPs.");
+        return;
+      }
+      applyPoolPayload(data);
+      const addedCount = data.addedCount ?? 0;
+      const discoveredCount = data.discoveredCount ?? 0;
+      const drainNote =
+        data.autoDeployTriggered && data.autoDeployTriggered > 0
+          ? ` · Auto-deploying ${data.autoDeployTriggered} queued VM(s).`
+          : "";
+      setNotice(
+        addedCount > 0
+          ? `Synced ${addedCount} new Cloud IP(s) (${discoveredCount} discovered for ${region})${drainNote}.`
+          : `Upstream IP check complete (${discoveredCount} IP(s) discovered) — pool is already up to date.`,
+      );
+    } catch {
+      setError("Network error while syncing Cloud Additional IPs.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (forbidden) return null;
 
   const filteredEntries = entries.filter(
@@ -384,6 +434,15 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           >
             <Upload className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{showBulk ? "Single Add" : "Bulk Import"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSyncOvh()}
+            disabled={busy || loading}
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-xs font-semibold text-violet-200 cursor-pointer disabled:opacity-50"
+          >
+            <Network className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Sync Cloud IPs</span>
           </button>
           <button
             type="button"
@@ -514,10 +573,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           />
           <input
             type="text"
-            required
             value={tunnelPrivateIp}
             onChange={(e) => setTunnelPrivateIp(e.target.value)}
-            placeholder={region === "in-mum" ? "Tunnel IP (10.10.20.10)" : "Tunnel IP (10.10.10.10)"}
+            placeholder={region === "in-mum" ? "Auto (10.10.20.x)" : "Auto (10.10.10.x)"}
             className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input

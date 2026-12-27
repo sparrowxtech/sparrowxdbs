@@ -9,7 +9,7 @@ import {
   type InfraRegionId,
   type InfraServerPlan,
 } from "@/lib/infra-plans";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
+import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { InfraPriceCard } from "@/components/infra/InfraPriceCard";
 
@@ -116,9 +116,10 @@ export function IntelXeonGoldPricingSection({
 
           <div className="lg:col-span-4 flex flex-col items-center lg:items-end overflow-hidden">
             <div className="relative w-full max-w-[220px] sm:max-w-[260px] lg:max-w-[300px]">
-              <Real3DProcessorChip
-                variant="xeon"
-                alt="Interactive 3D Core Compute Node"
+              <Floating3DVisual
+                src="/3d/intel-xeon-processor.svg"
+                alt="3D floating Intel Xeon Gold Enterprise Processor"
+                accent="cyan"
                 size="md"
               />
             </div>

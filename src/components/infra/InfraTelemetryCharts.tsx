@@ -94,6 +94,7 @@ export function InfraTelemetryCharts({
   const [current, setCurrent] = useState<InfraTelemetrySnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadMetrics = useCallback(
     async (tf: TelemetryTimeframe, silent = false) => {
@@ -105,21 +106,29 @@ export function InfraTelemetryCharts({
           `/api/infra/servers/metrics?serverId=${encodeURIComponent(serverId)}&timeframe=${encodeURIComponent(tf)}`,
           { credentials: "include", cache: "no-store" },
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+          setErrorMsg(errJson?.error || `Telemetry unavailable (HTTP ${res.status}).`);
+          return;
+        }
         const json = (await res.json()) as {
           ok?: boolean;
+          error?: string;
           current?: InfraTelemetrySnapshot | null;
           points?: InfraTelemetryPoint[];
         };
         if (json?.ok && Array.isArray(json.points)) {
+          setErrorMsg(null);
           setPoints(json.points);
           if (json.current) {
             setCurrent(json.current);
             onSnapshot?.(json.current);
           }
+        } else {
+          setErrorMsg(json?.error || "Live metrics unavailable.");
         }
       } catch {
-        // Non-fatal: keep last rendered state cleanly
+        setErrorMsg("Unable to reach telemetry endpoint.");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -236,14 +245,23 @@ export function InfraTelemetryCharts({
           <div className="h-44 rounded-lg bg-white/[0.03] animate-pulse" />
         </div>
       ) : points.length === 0 ? (
-        <div className="px-4 sm:px-6 py-10 sm:py-12 text-center space-y-2">
+        <div className="px-4 sm:px-6 py-10 sm:py-12 text-center space-y-3">
           <div className="text-sm font-medium text-zinc-300">
-            No telemetry samples yet for this timeframe
+            {errorMsg ? "Live telemetry unavailable" : "No telemetry samples yet"}
           </div>
-          <p className="text-xs text-zinc-500 max-w-md mx-auto">
-            Live CPU, memory, network throughput, and NVMe disk I/O graphs appear automatically
-            once your server has been running and reporting metrics.
-          </p>
+          {errorMsg ? (
+            <>
+              <p className="text-xs text-rose-300 max-w-md mx-auto">{errorMsg}</p>
+              <button
+                type="button"
+                onClick={() => void loadMetrics(timeframe, true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-3 py-1.5 text-xs font-medium text-white cursor-pointer transition-colors"
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
+            </>
+          ) : null}
         </div>
       ) : (
         <div className="p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">

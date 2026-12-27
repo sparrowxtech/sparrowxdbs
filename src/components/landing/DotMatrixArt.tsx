@@ -431,44 +431,131 @@ export function DotMatrixWash({
 }
 
 /**
- * Chapter 1 Visual: Bare-metal & container hardware isolation cluster schematic
- * with live dotted CPU/RAM quota ceiling bars beneath each node.
+ * Chapter 1 Visual: Interactive Hard-Ceiling Telemetry Lanes + Oversold VPS vs.
+ * SparrowX comparison with a live cgroup v2 kernel inspector footer.
  */
 export function IsolationSchematicArt() {
   const uid = useId().replace(/:/g, "");
   const [selectedIdx, setSelectedIdx] = useState<number>(1);
   const [burstSimulated, setBurstSimulated] = useState<boolean>(true);
+  const [isolationMode, setIsolationMode] = useState<"sparrowx" | "oversold">("sparrowx");
+
+  const isSparrowX = isolationMode === "sparrowx";
+  const isBurst = burstSimulated;
+  const isOversoldBurst = !isSparrowX && isBurst;
+
+  const ceilingPct = 74;
 
   const nodes = [
     {
       name: "pg-bom-01",
-      role: "PostgreSQL 16 · ECC",
-      state: burstSimulated ? "isolated · 0% steal" : "idle",
-      atQuota: false,
-      filledCols: 6,
-      totalCols: 24,
-      usageLabel: "24% of 200%",
-      nvmeIops: "18.4k IOPS",
+      role: "PostgreSQL 16",
+      isNoisy: false,
+      state: !isBurst
+        ? "nominal · 0% steal"
+        : isSparrowX
+          ? "isolated · 0% steal"
+          : "starved · +34% steal",
+      tone: isOversoldBurst ? "rose" : "emerald",
+      // Percentage of the track width (where ceilingPct = 74% is 100% quota)
+      barPct: isOversoldBurst ? 19 : 18,
+      quotaLabel: isOversoldBurst ? "24% req · delayed" : "24% of 200%",
+      p99: isOversoldBurst ? "142ms" : "1.8ms",
+      iops: isOversoldBurst ? "6.2k" : "18.4k",
+      steal: isOversoldBurst ? "34.2%" : "0.0%",
+      barColor: isOversoldBurst ? "bg-rose-500/80" : "bg-sky-400/90",
+      // Deterministic waveform paths (viewBox 0 0 400 32, y=28 is 0%, y=4 is max)
+      wavePath: isOversoldBurst
+        ? "M0,22 L28,22 L52,18 L76,25 L96,9 L118,23 L142,11 L168,24 L194,7 L218,21 L246,10 L272,22 L296,8 L322,20 L348,12 L374,23 L400,15"
+        : "M0,23 L40,22 L80,23 L120,22 L160,23 L200,22 L240,23 L280,22 L320,23 L360,22 L400,23",
+      waveStroke: isOversoldBurst ? "#FB7185" : "#34D399",
+      waveFill: isOversoldBurst ? "rgba(244,63,94,0.14)" : "rgba(52,211,153,0.10)",
+      cgroup: {
+        cpuMax: isSparrowX ? "200000 100000" : "max (shared)",
+        memoryMax: isSparrowX ? "16 GiB (hard)" : "max (balloon)",
+        ioMax: isSparrowX ? "rbps=420M wbps=280M" : "max (unfair)",
+        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
+        fourthValue: isSparrowX ? "0" : "34.2%",
+      },
+      oversoldLeak: isOversoldBurst ? { start: 19, width: 22 } : null,
     },
     {
       name: "compute-node-04",
-      role: "High-Freq · KVM",
-      state: burstSimulated ? "clamped at quota" : "nominal",
-      atQuota: burstSimulated,
-      filledCols: burstSimulated ? 24 : 9,
-      totalCols: 24,
-      usageLabel: burstSimulated ? "400% of 400%" : "148% of 400%",
-      nvmeIops: burstSimulated ? "64.0k IOPS (cap)" : "22.1k IOPS",
+      role: "High-Freq KVM",
+      isNoisy: true,
+      state: !isBurst
+        ? "nominal"
+        : isSparrowX
+          ? "clamped at quota"
+          : "unbounded burst",
+      tone: !isBurst ? "emerald" : isSparrowX ? "fuchsia" : "rose",
+      barPct: !isBurst ? 28 : isSparrowX ? ceilingPct : 96,
+      quotaLabel: !isBurst
+        ? "148% of 400%"
+        : isSparrowX
+          ? "400% of 400% (cap)"
+          : "612% · spilling",
+      p99: !isBurst ? "2.4ms" : isSparrowX ? "11.4ms" : "48.6ms",
+      iops: !isBurst ? "22.1k" : isSparrowX ? "64.0k cap" : "118.4k",
+      steal: "0.0%",
+      barColor: !isBurst
+        ? "bg-emerald-400/90"
+        : isSparrowX
+          ? "bg-gradient-to-r from-violet-500 via-fuchsia-400 to-fuchsia-500"
+          : "bg-gradient-to-r from-amber-500 via-rose-500 to-rose-400",
+      // In SparrowX burst: rises sharply, hits y=8 (ceiling) and flattens cleanly!
+      // In Oversold burst: breaches past ceiling (y=2) and stays erratic.
+      wavePath: !isBurst
+        ? "M0,21 L38,20 L78,22 L120,19 L164,21 L208,19 L252,20 L296,18 L340,20 L376,19 L400,20"
+        : isSparrowX
+          ? "M0,21 L44,20 L84,18 L112,9 L144,9 L188,9 L232,9 L276,9 L296,9 L336,9 L368,9 L400,9"
+          : "M0,21 L40,20 L76,17 L106,5 L138,3 L172,7 L204,2 L238,5 L270,3 L302,2 L334,4 L368,2 L400,3",
+      waveStroke: !isBurst ? "#34D399" : isSparrowX ? "#E879F9" : "#FB7185",
+      waveFill: !isBurst
+        ? "rgba(52,211,153,0.10)"
+        : isSparrowX
+          ? "rgba(217,70,239,0.16)"
+          : "rgba(244,63,94,0.20)",
+      cgroup: {
+        cpuMax: isSparrowX ? "400000 100000" : "max (shared)",
+        memoryMax: isSparrowX ? "32 GiB (hard)" : "max (balloon)",
+        ioMax: isSparrowX ? "riops=64k wiops=64k" : "max (unfair)",
+        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
+        fourthValue: !isBurst ? "0" : isSparrowX ? "1,482" : "0.0% (hog)",
+      },
+      // Hatched demand region shown past the 74% ceiling when clamped
+      throttledZone: isBurst && isSparrowX ? { start: ceilingPct, width: 22 } : null,
+      oversoldLeak: null,
     },
     {
       name: "deploy-maa-02",
-      role: "Docker OCI · Edge",
-      state: burstSimulated ? "isolated · 0% steal" : "idle",
-      atQuota: false,
-      filledCols: 4,
-      totalCols: 24,
-      usageLabel: "18% of 100%",
-      nvmeIops: "11.2k IOPS",
+      role: "Docker OCI",
+      isNoisy: false,
+      state: !isBurst
+        ? "nominal · 0% steal"
+        : isSparrowX
+          ? "isolated · 0% steal"
+          : "degraded · +30% steal",
+      tone: isOversoldBurst ? "amber" : "emerald",
+      barPct: isOversoldBurst ? 14 : 13,
+      quotaLabel: isOversoldBurst ? "18% req · stalled" : "18% of 100%",
+      p99: isOversoldBurst ? "198ms" : "4.1ms",
+      iops: isOversoldBurst ? "3.9k" : "11.2k",
+      steal: isOversoldBurst ? "29.8%" : "0.0%",
+      barColor: isOversoldBurst ? "bg-amber-500/80" : "bg-sky-400/90",
+      wavePath: isOversoldBurst
+        ? "M0,25 L34,24 L62,15 L90,26 L124,11 L156,24 L188,13 L216,25 L252,9 L282,22 L314,14 L346,24 L376,12 L400,20"
+        : "M0,25 L48,25 L96,24 L144,25 L192,25 L240,24 L288,25 L336,24 L372,25 L400,25",
+      waveStroke: isOversoldBurst ? "#FBBF24" : "#38BDF8",
+      waveFill: isOversoldBurst ? "rgba(245,158,11,0.14)" : "rgba(56,189,248,0.10)",
+      cgroup: {
+        cpuMax: isSparrowX ? "100000 100000" : "max (shared)",
+        memoryMax: isSparrowX ? "8 GiB (hard)" : "max (balloon)",
+        ioMax: isSparrowX ? "rbps=260M wbps=180M" : "max (unfair)",
+        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
+        fourthValue: isSparrowX ? "0" : "29.8%",
+      },
+      oversoldLeak: isOversoldBurst ? { start: 14, width: 18 } : null,
     },
   ];
 
@@ -476,25 +563,47 @@ export function IsolationSchematicArt() {
 
   return (
     <div className="spx-dot-canvas flex flex-col h-full justify-between bg-[#07080D] min-w-0 overflow-hidden">
-      {/* Interactive Stage Control Bar */}
-      <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#06070B]/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-        <div className="flex items-center gap-2 text-zinc-300">
-          <span
-            className={`size-2 rounded-full ${
-              burstSimulated ? "bg-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.8)]" : "bg-emerald-400"
+      {/* Top Interactive Comparison & Stress-Test Control Bar */}
+      <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#06070B]/95 flex flex-wrap items-center justify-between gap-2.5 font-mono text-[11px]">
+        <div
+          role="group"
+          aria-label="Isolation comparison mode"
+          className="inline-flex items-center rounded-md border border-white/[0.1] bg-[#0A0B12] p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={isSparrowX}
+            onClick={() => setIsolationMode("sparrowx")}
+            className={`px-2.5 py-1 rounded-[5px] text-[10px] font-semibold transition-colors cursor-pointer ${
+              isSparrowX
+                ? "bg-violet-500/20 text-violet-100 border border-violet-400/40"
+                : "text-zinc-400 hover:text-zinc-200 border border-transparent"
             }`}
-            aria-hidden="true"
-          />
-          <span className="text-white font-semibold">{activeNode.name}</span>
-          <span className="text-zinc-500 hidden sm:inline">· {activeNode.role}</span>
-          <span className="text-violet-300 text-[10px]">{activeNode.nvmeIops}</span>
+          >
+            SparrowX cgroups v2
+          </button>
+          <button
+            type="button"
+            aria-pressed={!isSparrowX}
+            onClick={() => setIsolationMode("oversold")}
+            className={`px-2.5 py-1 rounded-[5px] text-[10px] font-semibold transition-colors cursor-pointer ${
+              !isSparrowX
+                ? "bg-rose-500/20 text-rose-100 border border-rose-400/40"
+                : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+            }`}
+          >
+            Oversold VPS
+          </button>
         </div>
+
         <button
           type="button"
           onClick={() => setBurstSimulated((prev) => !prev)}
           className={`px-2.5 py-1 rounded-md border text-[10px] font-semibold transition-all cursor-pointer ${
             burstSimulated
-              ? "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500/25"
+              ? isSparrowX
+                ? "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500/25"
+                : "border-rose-400/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
               : "border-emerald-400/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
           }`}
         >
@@ -502,269 +611,333 @@ export function IsolationSchematicArt() {
         </button>
       </div>
 
-      {/* Isometric Bare-Metal Isolation Stage */}
-      <div className="relative flex-1 min-h-[260px] sm:min-h-[320px] overflow-hidden">
-        <svg
-          viewBox="0 0 640 360"
-          fill="none"
-          aria-hidden="true"
-          className="w-full h-full object-cover"
-        >
-          <defs>
-            <pattern
-              id={`iso-bg-dots-${uid}`}
-              width="10"
-              height="10"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx="2" cy="2" r="0.85" fill="#94A3B8" fillOpacity="0.24" />
-            </pattern>
-            <pattern
-              id={`iso-burst-dots-${uid}`}
-              width="5"
-              height="5"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx="2" cy="2" r="1.05" fill={burstSimulated ? "#A855F7" : "#10B981"} />
-            </pattern>
-            <radialGradient id={`iso-burst-glow-${uid}`} cx="52%" cy="42%" r="34%">
-              <stop offset="0%" stopColor={burstSimulated ? "#8B5CF6" : "#10B981"} stopOpacity={burstSimulated ? "0.45" : "0.26"} />
-              <stop offset="52%" stopColor="#38BDF8" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#07080D" stopOpacity="0" />
-            </radialGradient>
-            <mask id={`iso-burst-mask-${uid}`}>
-              <circle cx="332" cy="146" r="138" fill={`url(#iso-burst-glow-${uid})`} />
-            </mask>
-          </defs>
-
-          {/* Contained telemetry burst behind the center high-load node */}
-          <rect width="640" height="360" fill={`url(#iso-burst-glow-${uid})`} />
-          <rect
-            width="640"
-            height="360"
-            fill={`url(#iso-burst-dots-${uid})`}
-            mask={`url(#iso-burst-mask-${uid})`}
-            opacity="0.85"
-          />
-
-          {/* Isometric bare-metal rack bus platform */}
-          <polygon
-            points="72,216 320,332 568,216 320,104"
-            fill="#0D1018"
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth="1"
-          />
-          <polygon
-            points="72,216 320,332 320,348 72,232"
-            fill="#090B12"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="1"
-          />
-          <polygon
-            points="568,216 320,332 320,348 568,232"
-            fill="#0B0E17"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="1"
-          />
-          {/* Dashed interconnect lane */}
-          <line
-            x1="126"
-            y1="214"
-            x2="340"
-            y2="314"
-            stroke="rgba(255,255,255,0.16)"
-            strokeWidth="1"
-            strokeDasharray="6 8"
-          />
-
-          {/* Isolation boundary walls between tenants */}
-          <line
-            x1="240"
-            y1="142"
-            x2="322"
-            y2="180"
-            stroke="#8B5CF6"
-            strokeOpacity="0.55"
-            strokeWidth="1.2"
-            strokeDasharray="3 3"
-          />
-          <line
-            x1="408"
-            y1="176"
-            x2="486"
-            y2="212"
-            stroke="#8B5CF6"
-            strokeOpacity="0.55"
-            strokeWidth="1.2"
-            strokeDasharray="3 3"
-          />
-
-          {/* Node 1 (Left — Quiet PostgreSQL tenant) */}
-          <g
-            transform={selectedIdx === 0 ? "translate(152, 106)" : "translate(152, 114)"}
-            className="cursor-pointer transition-transform duration-200"
-            onClick={() => setSelectedIdx(0)}
-          >
-            <polygon
-              points="0,34 52,10 104,34 52,58"
-              fill={selectedIdx === 0 ? "#242D46" : "#1C2233"}
-              stroke={selectedIdx === 0 ? "#38BDF8" : "rgba(255,255,255,0.16)"}
-              strokeWidth={selectedIdx === 0 ? "1.6" : "1"}
-            />
-            <polygon points="0,34 52,58 52,110 0,86" fill="#121622" stroke="rgba(255,255,255,0.1)" />
-            <polygon points="104,34 52,58 52,110 104,86" fill="#161B2A" stroke="rgba(255,255,255,0.1)" />
-            <rect x="16" y="56" width="12" height="5" rx="1" fill="#10B981" fillOpacity="0.85" transform="skewY(24)" />
-            <rect x="34" y="64" width="8" height="5" rx="1" fill="#38BDF8" fillOpacity="0.65" transform="skewY(24)" />
-            <rect x="66" y="92" width="14" height="5" rx="1" fill="#F59E0B" fillOpacity="0.6" transform="skewY(-24)" />
-          </g>
-
-          {/* Node 2 (Center — Bursting Tenant Clamped at Hard cgroups Quota) */}
-          <g
-            transform={selectedIdx === 1 ? "translate(268, 112)" : "translate(268, 120)"}
-            className="cursor-pointer transition-transform duration-200"
-            onClick={() => setSelectedIdx(1)}
-          >
-            <polygon
-              points="-8,42 74,4 156,42 74,80"
-              fill="none"
-              stroke={burstSimulated ? "#A855F7" : "#10B981"}
-              strokeOpacity="0.65"
-              strokeWidth="1.2"
-              strokeDasharray="4 4"
-            />
-            <polygon
-              points="0,42 74,8 148,42 74,76"
-              fill={selectedIdx === 1 ? "#2A3250" : "#232940"}
-              stroke={burstSimulated ? "rgba(196,181,253,0.65)" : "rgba(52,211,153,0.6)"}
-              strokeWidth={selectedIdx === 1 ? "1.6" : "1"}
-            />
-            <polygon points="0,42 74,76 74,146 0,112" fill="#151928" stroke="rgba(168,85,247,0.35)" />
-            <polygon points="148,42 74,76 74,146 148,112" fill="#1A2033" stroke="rgba(168,85,247,0.35)" />
-            <rect x="14" y="64" width="16" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#10B981"} transform="skewY(24)" />
-            <rect x="38" y="75" width="16" height="10" rx="1.5" fill={burstSimulated ? "#F59E0B" : "#38BDF8"} transform="skewY(24)" />
-            <rect x="14" y="84" width="16" height="10" rx="1.5" fill={burstSimulated ? "#A855F7" : "#10B981"} fillOpacity={burstSimulated ? "1" : "0.45"} transform="skewY(24)" />
-            <rect x="38" y="95" width="16" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#38BDF8"} fillOpacity={burstSimulated ? "1" : "0.4"} transform="skewY(24)" />
-            <rect x="92" y="138" width="18" height="10" rx="1.5" fill={burstSimulated ? "#FBBF24" : "#10B981"} transform="skewY(-24)" />
-            <rect x="116" y="127" width="16" height="10" rx="1.5" fill={burstSimulated ? "#C084FC" : "#38BDF8"} transform="skewY(-24)" />
-            <g transform="translate(22, -18)">
-              <rect
-                width="104"
-                height="20"
-                rx="4"
-                fill="#0B0D14"
-                stroke={burstSimulated ? "#A855F7" : "#10B981"}
-                strokeOpacity="0.7"
-              />
-              <text
-                x="52"
-                y="13"
-                textAnchor="middle"
-                fill={burstSimulated ? "#E9D5FF" : "#A7F3D0"}
-                fontSize="8.5"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                {burstSimulated ? "CGROUPS CLAMPED" : "NOMINAL LOAD"}
-              </text>
-            </g>
-          </g>
-
-          {/* Node 3 (Right — Quiet Edge App tenant) */}
-          <g
-            transform={selectedIdx === 2 ? "translate(426, 168)" : "translate(426, 176)"}
-            className="cursor-pointer transition-transform duration-200"
-            onClick={() => setSelectedIdx(2)}
-          >
-            <polygon
-              points="0,28 44,8 88,28 44,48"
-              fill={selectedIdx === 2 ? "#242D46" : "#1C2233"}
-              stroke={selectedIdx === 2 ? "#38BDF8" : "rgba(255,255,255,0.16)"}
-              strokeWidth={selectedIdx === 2 ? "1.6" : "1"}
-            />
-            <polygon points="0,28 44,48 44,96 0,76" fill="#121622" stroke="rgba(255,255,255,0.1)" />
-            <polygon points="88,28 44,48 44,96 88,76" fill="#161B2A" stroke="rgba(255,255,255,0.1)" />
-            <rect x="14" y="48" width="10" height="5" rx="1" fill="#10B981" fillOpacity="0.8" transform="skewY(24)" />
-            <rect x="56" y="76" width="12" height="5" rx="1" fill="#F59E0B" fillOpacity="0.55" transform="skewY(-24)" />
-          </g>
-
-          <text
-            x="616"
-            y="28"
-            textAnchor="end"
-            fill="#64748B"
-            fontSize="9"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            PROXMOX KVM + CGROUPS V2 · CLICK NODE
-          </text>
-        </svg>
-      </div>
-
-      {/* Interactive Clickable Quota Readout Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-white/[0.08] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06070B]">
-        {nodes.map((node, nodeIdx) => {
-          const isSelected = selectedIdx === nodeIdx;
-          return (
-            <button
-              key={node.name}
-              type="button"
-              onClick={() => setSelectedIdx(nodeIdx)}
-              aria-pressed={isSelected}
-              className={`p-3.5 space-y-2.5 font-mono text-left transition-colors cursor-pointer ${
-                isSelected ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
+      {/* Main Stage: 3 Hard-Ceiling Telemetry Lanes */}
+      <div
+        className="relative flex-1 flex flex-col justify-center p-4 sm:p-6 gap-3 min-h-[290px] sm:min-h-[330px]"
+        style={{
+          backgroundImage:
+            "radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+        }}
+      >
+        {/* Subtle ceiling caption row aligned to track column */}
+        <div className="hidden lg:grid lg:grid-cols-[1fr_148px] gap-4 items-center px-3.5 text-[9.5px] font-mono tracking-wider uppercase">
+          <div className="relative h-4">
+            <span className="text-zinc-500">0%</span>
+            <span
+              className={`absolute top-0 -translate-x-1/2 whitespace-nowrap font-semibold ${
+                isSparrowX ? "text-fuchsia-300/90" : "text-rose-300/90"
               }`}
+              style={{ left: `${ceilingPct}%` }}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className={isSelected ? "text-white font-semibold truncate" : "text-zinc-300 truncate"}>
-                  {node.name}
-                </span>
-                <span
-                  className={
-                    node.atQuota
-                      ? "text-fuchsia-400 font-semibold shrink-0"
-                      : "text-emerald-400/90 shrink-0"
-                  }
-                >
-                  {node.state}
-                </span>
-              </div>
+              {isSparrowX ? "cgroups v2 ceiling" : "shared pool · no hard cap"}
+            </span>
+            <span className="absolute right-0 top-0 text-zinc-500">
+              {isSparrowX ? "throttled" : "spillover"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-zinc-500 tabular-nums">
+            <span>p99</span>
+            <span>iops</span>
+            <span>steal</span>
+          </div>
+        </div>
 
-              {/* 3-row dotted utilization matrix */}
+        {/* Stacked Lane Container with Continuous Vertical Ceiling Line */}
+        <div className="relative flex flex-col gap-2.5">
+          {/* Shared continuous vertical ceiling guide across all 3 lanes (desktop track column) */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:grid lg:grid-cols-[1fr_148px] gap-4 pointer-events-none absolute inset-0 z-10 px-3.5"
+          >
+            <div className="relative h-full">
               <div
-                className="grid gap-[3px] py-1"
-                style={{ gridTemplateColumns: `repeat(${node.totalCols}, minmax(0, 1fr))` }}
-                aria-hidden="true"
+                className={`absolute top-0 bottom-0 w-px border-l border-dashed ${
+                  isSparrowX
+                    ? "border-fuchsia-400/75 shadow-[0_0_10px_rgba(232,121,249,0.5)]"
+                    : "border-rose-400/70"
+                }`}
+                style={{ left: `${ceilingPct}%` }}
+              />
+            </div>
+            <div />
+          </div>
+
+          {nodes.map((node, nodeIdx) => {
+            const isSelected = selectedIdx === nodeIdx;
+            const statusClass =
+              node.tone === "fuchsia"
+                ? "text-fuchsia-300 border-fuchsia-400/35 bg-fuchsia-500/10"
+                : node.tone === "rose"
+                  ? "text-rose-300 border-rose-400/35 bg-rose-500/10"
+                  : node.tone === "amber"
+                    ? "text-amber-300 border-amber-400/35 bg-amber-500/10"
+                    : "text-emerald-300 border-emerald-400/30 bg-emerald-500/10";
+
+            return (
+              <button
+                key={node.name}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedIdx(nodeIdx)}
+                className={`group relative z-0 w-full text-left rounded-lg border px-3.5 py-3 transition-colors cursor-pointer ${
+                  isSelected
+                    ? isOversoldBurst && !node.isNoisy
+                      ? "border-rose-400/40 bg-[#120A0E]/90"
+                      : node.isNoisy && isBurst
+                        ? isSparrowX
+                          ? "border-fuchsia-400/45 bg-[#120B18]/90"
+                          : "border-rose-400/45 bg-[#160B10]/90"
+                        : "border-sky-400/40 bg-[#0C121D]/90"
+                    : "border-white/[0.08] bg-[#0A0C13]/85 hover:border-white/[0.16] hover:bg-[#0D1019]/90"
+                }`}
               >
-                {Array.from({ length: node.totalCols * 3 }).map((_, idx) => {
-                  const col = idx % node.totalCols;
-                  const row = Math.floor(idx / node.totalCols);
-                  const isActive = node.atQuota
-                    ? true
-                    : col >= node.totalCols - node.filledCols && row >= 1;
-                  const isClampedZone = node.atQuota && col >= 13;
-                  return (
+                {/* Header row: full node name, role, status */}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 font-mono">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      key={idx}
-                      className={`size-[3px] rounded-full transition-colors duration-200 ${
-                        isClampedZone
-                          ? "bg-fuchsia-500"
-                          : isActive
-                            ? node.atQuota
-                              ? "bg-zinc-200"
-                              : "bg-sky-400"
-                            : "bg-white/10"
+                      aria-hidden="true"
+                      className={`size-1.5 rounded-full shrink-0 ${
+                        node.tone === "fuchsia"
+                          ? "bg-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.9)]"
+                          : node.tone === "rose"
+                            ? "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)]"
+                            : node.tone === "amber"
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
                       }`}
                     />
-                  );
-                })}
-              </div>
+                    <span className="text-[12px] font-semibold text-white whitespace-nowrap">
+                      {node.name}
+                    </span>
+                    <span className="text-[10.5px] text-zinc-500 whitespace-nowrap">
+                      {node.role}
+                    </span>
+                  </div>
 
-              <div className="flex items-center justify-between text-[10px] text-zinc-500 tabular-nums">
-                <span>{node.usageLabel}</span>
-                <span>{node.atQuota ? "throttled" : "protected"}</span>
-              </div>
-            </button>
-          );
-        })}
+                  <div className="flex items-center gap-2">
+                    <span className="hidden sm:inline text-[10px] text-zinc-500 tabular-nums whitespace-nowrap">
+                      {node.quotaLabel}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${statusClass}`}
+                    >
+                      {node.state}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Telemetry Track + Right-side Metrics */}
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_148px] gap-3 lg:gap-4 items-center">
+                  {/* Track container */}
+                  <div className="space-y-1.5 min-w-0">
+                    {/* Deterministic Waveform */}
+                    <div className="relative h-8 w-full rounded bg-[#05060A] border border-white/[0.06] overflow-hidden">
+                      {/* Per-lane mobile ceiling marker */}
+                      <span
+                        aria-hidden="true"
+                        className={`lg:hidden absolute top-0 bottom-0 w-px border-l border-dashed z-10 ${
+                          isSparrowX ? "border-fuchsia-400/70" : "border-rose-400/70"
+                        }`}
+                        style={{ left: `${ceilingPct}%` }}
+                      />
+                      {/* Hatched throttled region when clamped in SparrowX */}
+                      {node.throttledZone && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute top-0 bottom-0 border-l border-fuchsia-400/40"
+                          style={{
+                            left: `${node.throttledZone.start}%`,
+                            width: `${node.throttledZone.width}%`,
+                            backgroundImage:
+                              "repeating-linear-gradient(-45deg, rgba(217,70,239,0.16) 0px, rgba(217,70,239,0.16) 3px, transparent 3px, transparent 7px)",
+                          }}
+                        />
+                      )}
+                      {/* Oversold contention bleed overlay on affected neighbours */}
+                      {node.oversoldLeak && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute top-0 bottom-0 opacity-70"
+                          style={{
+                            left: `${node.oversoldLeak.start}%`,
+                            width: `${node.oversoldLeak.width}%`,
+                            background:
+                              "linear-gradient(90deg, rgba(244,63,94,0.24), rgba(244,63,94,0))",
+                          }}
+                        />
+                      )}
+
+                      <svg
+                        viewBox="0 0 400 32"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full"
+                      >
+                        <defs>
+                          <linearGradient
+                            id={`iso-wave-fill-${uid}-${nodeIdx}`}
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop offset="0%" stopColor={node.waveFill} stopOpacity="1" />
+                            <stop offset="100%" stopColor={node.waveFill} stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        {/* Horizontal quota cap guideline inside waveform for the bursting node */}
+                        {isSparrowX && node.isNoisy && isBurst && (
+                          <line
+                            x1="0"
+                            y1="9"
+                            x2="400"
+                            y2="9"
+                            stroke="#E879F9"
+                            strokeOpacity="0.45"
+                            strokeDasharray="4 4"
+                            strokeWidth="1"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        )}
+                        <path
+                          d={`${node.wavePath} L400,32 L0,32 Z`}
+                          fill={`url(#iso-wave-fill-${uid}-${nodeIdx})`}
+                        />
+                        <path
+                          d={node.wavePath}
+                          fill="none"
+                          stroke={node.waveStroke}
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                    </div>
+
+                    {/* Horizontal Utilization Bar against the 74% ceiling wall */}
+                    <div className="relative h-2 w-full rounded-sm bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${node.barColor}`}
+                        style={{ width: `${Math.min(node.barPct, 100)}%` }}
+                      />
+                      {node.throttledZone && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute top-0 bottom-0"
+                          style={{
+                            left: `${node.throttledZone.start}%`,
+                            width: `${node.throttledZone.width}%`,
+                            backgroundImage:
+                              "repeating-linear-gradient(-45deg, rgba(232,121,249,0.5) 0px, rgba(232,121,249,0.5) 3px, rgba(168,85,247,0.12) 3px, rgba(168,85,247,0.12) 6px)",
+                          }}
+                        />
+                      )}
+                      {/* Mobile ceiling notch */}
+                      <span
+                        aria-hidden="true"
+                        className={`lg:hidden absolute top-0 bottom-0 w-px ${
+                          isSparrowX ? "bg-fuchsia-400" : "bg-rose-400"
+                        }`}
+                        style={{ left: `${ceilingPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Right-side live metrics */}
+                  <div className="grid grid-cols-3 gap-2 font-mono text-[10.5px] tabular-nums lg:text-right">
+                    <div>
+                      <span className="lg:hidden block text-[9px] uppercase text-zinc-500">p99</span>
+                      <span
+                        className={
+                          isOversoldBurst && !node.isNoisy
+                            ? "text-rose-300 font-semibold"
+                            : "text-zinc-200"
+                        }
+                      >
+                        {node.p99}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="lg:hidden block text-[9px] uppercase text-zinc-500">iops</span>
+                      <span className="text-zinc-300 whitespace-nowrap">{node.iops}</span>
+                    </div>
+                    <div>
+                      <span className="lg:hidden block text-[9px] uppercase text-zinc-500">steal</span>
+                      <span
+                        className={
+                          node.steal !== "0.0%"
+                            ? "text-rose-400 font-semibold"
+                            : "text-emerald-400"
+                        }
+                      >
+                        {node.steal}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Concise caption explaining what happened */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px] font-mono text-zinc-400">
+          <span>
+            {!isBurst
+              ? "All 3 tenants operating below allocated limits. Trigger burst to test isolation."
+              : isSparrowX
+                ? "Burst is capped cleanly at compute-node-04's wall — neighbour p99 stays locked."
+                : "No hard cap: compute-node-04 starves shared cores and spikes neighbour latency."}
+          </span>
+          <span className="text-zinc-500">Click any lane to inspect limits</span>
+        </div>
+      </div>
+
+      {/* Bottom Live cgroup v2 Kernel Inspector Strip */}
+      <div className="border-t border-white/[0.08] bg-[#06070B] font-mono">
+        <div className="px-4 py-2 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+          <span className="text-zinc-400 break-all">
+            {isSparrowX
+              ? `/sys/fs/cgroup/sparrowx/${activeNode.name}/`
+              : "/proc/schedstat · shared-host-pool (unisolated)"}
+          </span>
+          <span
+            className={`text-[10px] font-semibold ${
+              isSparrowX ? "text-violet-300" : "text-rose-300"
+            }`}
+          >
+            {isSparrowX ? "ENFORCED BY KERNEL" : "CONTENTION DETECTED"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-white/[0.06] text-[10.5px] tabular-nums">
+          <div className="px-3.5 py-2.5">
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">cpu.max</div>
+            <div className="text-zinc-200 font-medium">{activeNode.cgroup.cpuMax}</div>
+          </div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">memory.max</div>
+            <div className="text-zinc-200 font-medium">{activeNode.cgroup.memoryMax}</div>
+          </div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">io.max</div>
+            <div className="text-zinc-200 font-medium">{activeNode.cgroup.ioMax}</div>
+          </div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">{activeNode.cgroup.fourthLabel}</div>
+            <div
+              className={`font-semibold ${
+                isOversoldBurst
+                  ? "text-rose-300"
+                  : activeNode.cgroup.fourthValue === "0"
+                    ? "text-emerald-300"
+                    : "text-fuchsia-300"
+              }`}
+            >
+              {activeNode.cgroup.fourthValue}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

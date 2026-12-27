@@ -19,7 +19,6 @@ import {
   resolveAutoCorrectedPath,
   resolveCanonicalSubdomainRedirect,
 } from "../lib/route-autocorrect";
-import { RowieMascot3D } from "../components/mascot/RowieMascot3D";
 
 const GlobalEmailVerificationHost = lazy(() =>
   import("../components/EmailVerificationModal").then((m) => ({
@@ -62,9 +61,6 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-dvh items-center justify-center overflow-x-clip bg-background px-4 py-8">
       <div className="w-full max-w-md min-w-0 text-center space-y-4">
-        <div className="mx-auto flex justify-center">
-          <RowieMascot3D pose="running" size="lg" priority />
-        </div>
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
           SparrowX Smart Route Recovery
         </p>
@@ -97,9 +93,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-dvh items-center justify-center overflow-x-clip bg-background px-4 py-8">
       <div className="max-w-lg w-full min-w-0 text-center space-y-4">
-        <div className="mx-auto flex justify-center">
-          <RowieMascot3D pose="error" size="lg" priority />
-        </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Platform Service Initializing
         </h1>

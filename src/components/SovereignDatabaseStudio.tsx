@@ -3173,9 +3173,6 @@ export function SovereignDatabaseStudio({
               <div className="relative z-10 flex items-center justify-between border-b border-[#262626] pb-3">
                 <div className="space-y-0.5">
                   <h3 className="text-sm font-semibold text-white">Studio Single Sign-On</h3>
-                  <p className="text-[11px] text-zinc-400">
-                    Sign in with Google or GitHub to launch your isolated PostgreSQL workspace.
-                  </p>
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#A3E635]/10 border border-[#A3E635]/30 text-[#A3E635] shrink-0">
                   {selectedPricingPlan}
@@ -3190,9 +3187,6 @@ export function SovereignDatabaseStudio({
 
               <div className="space-y-4 pt-1">
                 <OAuthSignInButtons nextPath="/db" />
-                <p className="text-[11px] text-center text-zinc-400 leading-relaxed">
-                  Passwordless OAuth 2.0 authentication — your isolated PostgreSQL 16 database, REST API, and connection string provision automatically on first sign-in.
-                </p>
               </div>
             </div>
           </section>

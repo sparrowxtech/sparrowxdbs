@@ -13,7 +13,6 @@ import {
   Wifi,
   Wrench,
 } from "lucide-react";
-import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
 import type {
   InfraAutoFixResult,
@@ -131,24 +130,11 @@ export function InfraDiagnosticsPanel({
     }
   };
 
-  const rowiePose: RowiePose = fixingAction
-    ? "building"
-    : scanning
-      ? "analyzing"
-      : report
-        ? report.issues.length === 0
-          ? "victory"
-          : "error"
-        : "analyzing";
-
   return (
     <div className="min-w-0 space-y-5">
       {/* Header Card */}
       <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-4 min-w-0">
-          <div className="hidden sm:block shrink-0 -my-2">
-            <RowieMascot3D pose={rowiePose} size="md" />
-          </div>
           <div className="space-y-1.5 min-w-0">
             <h2 className="text-lg font-bold text-white">
               Server Diagnostics &amp; Auto-Fix

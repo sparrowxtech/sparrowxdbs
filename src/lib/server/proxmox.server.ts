@@ -2852,7 +2852,6 @@ export async function executeServerAction(
     if (input.action === "start") {
       server.status = "running";
       server.uptimeSeconds = Math.max(server.uptimeSeconds, 1);
-      server.cpuUsagePct = Math.max(8, server.cpuUsagePct || 12);
     } else if (input.action === "stop" || input.action === "shutdown") {
       server.status = "stopped";
       server.cpuUsagePct = 0;
@@ -4070,8 +4069,8 @@ export async function getProxmoxVmRrdMetrics(
     }
   }
 
-  const realNode = resolveRealProxmoxNode(server.node);
-  const encNode = encodeURIComponent(realNode);
+  let activeNode = resolveRealProxmoxNode(server.node);
+  let encNode = encodeURIComponent(activeNode);
   const encVmid = encodeURIComponent(String(server.vmid));
   const safeTf = timeframe === "day" || timeframe === "week" ? timeframe : "hour";
 
@@ -4086,12 +4085,32 @@ export async function getProxmoxVmRrdMetrics(
     };
   }
 
-  const [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
+  let [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
     callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/rrddata?timeframe=${safeTf}&cf=AVERAGE`),
     callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/status/current`),
-    pingProxmoxGuestAgent(realNode, server.vmid).catch(() => false),
-    fetchGuestAgentRootDiskUsedGb(realNode, server.vmid).catch(() => null),
+    pingProxmoxGuestAgent(activeNode, server.vmid).catch(() => false),
+    fetchGuestAgentRootDiskUsedGb(activeNode, server.vmid).catch(() => null),
   ]);
+
+  if (!statusRes.ok && !rrdRes.ok) {
+    const health = await probeProxmoxClusterHealth().catch(() => null);
+    const discoveredNode = health
+      ? resolveRealProxmoxNode(health.proxmox.node, activeNode)
+      : activeNode;
+    if (discoveredNode && discoveredNode !== activeNode) {
+      activeNode = discoveredNode;
+      encNode = encodeURIComponent(activeNode);
+      [rrdRes, statusRes, agentOnline, diskUsedFromAgent] = await Promise.all([
+        callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/rrddata?timeframe=${safeTf}&cf=AVERAGE`),
+        callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/status/current`),
+        pingProxmoxGuestAgent(activeNode, server.vmid).catch(() => false),
+        fetchGuestAgentRootDiskUsedGb(activeNode, server.vmid).catch(() => null),
+      ]);
+      if (statusRes.ok || rrdRes.ok) {
+        server.node = activeNode;
+      }
+    }
+  }
 
   if (!statusRes.ok && !rrdRes.ok) {
     return {
@@ -4142,7 +4161,10 @@ export async function getProxmoxVmRrdMetrics(
     const maxmem = Number(d.maxmem || server.ramTotalGb * 1024 ** 3);
     const diskBytes = Number(d.disk || 0);
     const maxdisk = Number(d.maxdisk || server.diskTotalGb * 1024 ** 3);
-    const ramUsedGb = Number((mem / 1024 ** 3).toFixed(2));
+    const lastPoint = points.length > 0 ? points[points.length - 1] : undefined;
+    const rawRamUsedGb = Number((mem / 1024 ** 3).toFixed(2));
+    const ramUsedGb =
+      rawRamUsedGb > 0 ? rawRamUsedGb : lastPoint && lastPoint.ramUsedGb > 0 ? lastPoint.ramUsedGb : 0;
     const ramTotalGb = Number((maxmem / 1024 ** 3).toFixed(2)) || server.ramTotalGb;
     const diskTotalGb = Number((maxdisk / 1024 ** 3).toFixed(2)) || server.diskTotalGb;
     const diskUsedGb =
@@ -4151,18 +4173,36 @@ export async function getProxmoxVmRrdMetrics(
         : diskBytes > 0
           ? Number((diskBytes / 1024 ** 3).toFixed(2))
           : server.diskUsedGb;
+    const rawCpuPct = Math.min(100, Math.max(0, Number((Number(d.cpu || 0) * 100).toFixed(1))));
+    const cpuPct =
+      rawCpuPct > 0 ? rawCpuPct : lastPoint && lastPoint.cpuPct > 0 ? lastPoint.cpuPct : 0;
+    const netInTotalGb = Number((Number(d.netin || 0) / 1024 ** 3).toFixed(2));
+    const netOutTotalGb = Number((Number(d.netout || 0) / 1024 ** 3).toFixed(2));
+    const uptimeSeconds = Number(d.uptime || 0);
+
+    // Keep in-memory server record synchronized with live Proxmox telemetry
+    server.cpuUsagePct = cpuPct;
+    server.ramUsedGb = ramUsedGb;
+    if (diskUsedGb > 0) server.diskUsedGb = diskUsedGb;
+    if (uptimeSeconds > 0) server.uptimeSeconds = uptimeSeconds;
+    server.bandwidthUsedTb = Math.max(
+      server.bandwidthUsedTb,
+      Number(((netInTotalGb + netOutTotalGb) / 1024).toFixed(3)),
+    );
+    server.telemetryLive = true;
+
     current = {
       status: String(d.status || server.status || "unknown"),
-      cpuPct: Math.min(100, Math.max(0, Number((Number(d.cpu || 0) * 100).toFixed(1)))),
+      cpuPct,
       ramUsedGb,
       ramTotalGb,
       ramPct: ramTotalGb > 0 ? Math.min(100, Math.round((ramUsedGb / ramTotalGb) * 100)) : 0,
       diskUsedGb,
       diskTotalGb,
       diskPct: diskTotalGb > 0 ? Math.min(100, Math.round((diskUsedGb / diskTotalGb) * 100)) : 0,
-      netInTotalGb: Number((Number(d.netin || 0) / 1024 ** 3).toFixed(2)),
-      netOutTotalGb: Number((Number(d.netout || 0) / 1024 ** 3).toFixed(2)),
-      uptimeSeconds: Number(d.uptime || 0),
+      netInTotalGb,
+      netOutTotalGb,
+      uptimeSeconds,
       agentOnline: Boolean(agentOnline),
       telemetryLive: true,
       sampledAt: new Date().toISOString(),

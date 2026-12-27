@@ -7,7 +7,6 @@ import { Hero } from "@/components/site/Hero";
 import { GameHostingShowcase } from "@/components/site/GameHostingShowcase";
 import { PlatformFeatures } from "@/components/site/PlatformFeatures";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
-import { RowieSticker } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
@@ -104,14 +103,6 @@ function GameIndex() {
         <GameHostingShowcase />
         <div className="mx-auto max-w-7xl px-4 sm:px-5 py-8 sm:py-12">
           <div className="relative">
-            <RowieSticker
-              pose="deploy"
-              size="lg"
-              tilt="right"
-              prompt="Help me pick a Game Server egg & pay with SparrowX Coins"
-              title="Ask Rowie about Game Hosting & Coins"
-              className="-top-9 right-5 hidden sm:block"
-            />
             <SparrowxCoinsMarketingBanner
               variant="hero"
               ctaLabel="Top Up & Deploy with SparrowX Coins"

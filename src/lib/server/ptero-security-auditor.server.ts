@@ -13,6 +13,7 @@ import * as ptero from "./ptero.server";
 import { env, integrations } from "./config.server";
 import { getBootstrapAdminEmails, listAppointedAdminEmailsInDb } from "./master-sso.server";
 import {
+  HARD_FREE_TIER_RESOURCE_CAPS,
   getFreeHostingPgPool,
   isHardBlockedFreeEggName,
   listFreeHostingNodes,
@@ -239,9 +240,9 @@ export const DEFAULT_SECURITY_POLICY: PteroSecurityPolicy = {
   enabled: true,
   scanIntervalMinutes: 5,
   enforcementMode: "auto_suspend",
-  cpuAbuseThresholdPct: 95,
-  cpuAbuseStrikes: 3,
-  diskAbuseThresholdPct: 98,
+  cpuAbuseThresholdPct: 90,
+  cpuAbuseStrikes: 2,
+  diskAbuseThresholdPct: 95,
   blockDisallowedEggs: true,
   detectMinerSignatures: true,
   detectGhostRunners: true,
@@ -259,6 +260,7 @@ export const DEFAULT_SECURITY_POLICY: PteroSecurityPolicy = {
 };
 
 const memCpuStrikes = new Map<number, number>();
+const memRamStrikes = new Map<number, number>();
 let secSchemaReady = false;
 
 async function ensureSecurityPool() {
@@ -748,6 +750,66 @@ export async function purgeSuspiciousServer(params: {
   return { ok: true, actionTaken };
 }
 
+export function evaluateFreeServerResourceCapViolation(limits: {
+  memory: number;
+  cpu: number;
+  disk: number;
+  io: number;
+  swap?: number;
+}): { violations: string[] } | null {
+  const violations: string[] = [];
+  if (limits.memory <= 0 || limits.memory > HARD_FREE_TIER_RESOURCE_CAPS.maxRamMb) {
+    violations.push(`memory=${limits.memory}MB (cap ${HARD_FREE_TIER_RESOURCE_CAPS.maxRamMb}MB)`);
+  }
+  if (limits.cpu <= 0 || limits.cpu > HARD_FREE_TIER_RESOURCE_CAPS.maxCpuPercent) {
+    violations.push(`cpu=${limits.cpu}% (cap ${HARD_FREE_TIER_RESOURCE_CAPS.maxCpuPercent}%)`);
+  }
+  if (limits.disk <= 0 || limits.disk > HARD_FREE_TIER_RESOURCE_CAPS.maxDiskMb) {
+    violations.push(`disk=${limits.disk}MB (cap ${HARD_FREE_TIER_RESOURCE_CAPS.maxDiskMb}MB)`);
+  }
+  if (limits.io <= 0 || limits.io > HARD_FREE_TIER_RESOURCE_CAPS.maxIoWeight) {
+    violations.push(`io=${limits.io} (cap ${HARD_FREE_TIER_RESOURCE_CAPS.maxIoWeight})`);
+  }
+  if (limits.swap !== undefined && limits.swap !== HARD_FREE_TIER_RESOURCE_CAPS.swapMb) {
+    violations.push(`swap=${limits.swap}MB (must be ${HARD_FREE_TIER_RESOURCE_CAPS.swapMb}MB)`);
+  }
+  return violations.length > 0 ? { violations } : null;
+}
+
+export async function logStrictFreeServerMonitoringStart(params: {
+  pteroServerId: number;
+  serverIdent: string;
+  clientId: string;
+  clientEmail: string;
+  limits: {
+    ramMb: number;
+    cpuPercent: number;
+    diskMb: number;
+    ioWeight: number;
+    swapMb: number;
+    oomDisabled: boolean;
+  };
+}): Promise<void> {
+  await logAuditFinding({
+    pteroServerId: params.pteroServerId,
+    serverIdent: params.serverIdent,
+    clientId: params.clientId,
+    clientEmail: params.clientEmail,
+    ruleCode: "STRICT_MONITORING_ACTIVE",
+    severity: "low",
+    actionTaken: "logged",
+    evidence: {
+      mode: "strict",
+      ramMb: params.limits.ramMb,
+      cpuPercent: params.limits.cpuPercent,
+      diskMb: params.limits.diskMb,
+      ioWeight: params.limits.ioWeight,
+      swapMb: params.limits.swapMb,
+      oomDisabled: params.limits.oomDisabled,
+    },
+  });
+}
+
 /** Pure rule detector for a single server (used by live scanner + unit tests). */
 export function evaluateServerStaticAbuse(params: {
   isFreePoolServer: boolean;
@@ -1109,7 +1171,23 @@ export async function runPteroSecurityAuditScan(options: {
       policy,
     });
 
-    // Live resource check (CPU peg strikes & disk saturation)
+    // Strict free-tier resource cap drift check (no unlimited or over-cap free containers)
+    if (isFreePoolServer && !isOrphanFreeServer) {
+      const capViolation = evaluateFreeServerResourceCapViolation(srv.limits);
+      if (capViolation) {
+        staticHits.push({
+          ruleCode: "RESOURCE_CAP_EXCEEDED",
+          severity: "high",
+          evidence: {
+            reason: "Free-tier server exceeds strict resource ceiling",
+            violations: capViolation.violations,
+            limits: srv.limits,
+          },
+        });
+      }
+    }
+
+    // Live resource check (CPU peg strikes, RAM ceiling abuse & disk saturation)
     if (integrations().pteroLiveUsage && srv.limits.cpu > 0) {
       const live = await ptero.getClientServerResources(srv.identifier).catch(() => null);
       if (live && live.state === "running") {
@@ -1136,6 +1214,32 @@ export async function runPteroSecurityAuditScan(options: {
         } else {
           memCpuStrikes.delete(srv.id);
           void delRedisKey(`spx:sec:cpu_strikes:${srv.id}`);
+        }
+
+        if (srv.limits.memory > 0) {
+          const memPct = (live.memoryMb / srv.limits.memory) * 100;
+          if (memPct >= 95) {
+            const ramStrikeKey = `spx:sec:ram_strikes:${srv.id}`;
+            const ramStrikes =
+              (await incrRedisCounter(ramStrikeKey, 3600)) ??
+              ((memRamStrikes.get(srv.id) ?? 0) + 1);
+            memRamStrikes.set(srv.id, ramStrikes);
+            if (ramStrikes >= policy.cpuAbuseStrikes) {
+              staticHits.push({
+                ruleCode: "MEMORY_ABUSE",
+                severity: "high",
+                evidence: {
+                  memoryMb: live.memoryMb,
+                  memoryLimitMb: srv.limits.memory,
+                  pct: Math.round(memPct),
+                  strikes: ramStrikes,
+                },
+              });
+            }
+          } else {
+            memRamStrikes.delete(srv.id);
+            void delRedisKey(`spx:sec:ram_strikes:${srv.id}`);
+          }
         }
 
         if (srv.limits.disk > 0) {

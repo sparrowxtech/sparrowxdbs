@@ -206,9 +206,68 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             );
           }
 
+          if (body.action === "mark_nat_bound") {
+            const publicIpv4 = String(body.publicIpv4 || "").trim();
+            if (!publicIpv4) {
+              return Response.json(
+                { ok: false, error: "Missing publicIpv4." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const entry = await mod.markOvhTunnelIpNatBound(publicIpv4);
+            if (!entry) {
+              return Response.json(
+                { ok: false, error: "IP entry not found." },
+                { status: 404, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              { ok: true, entry, queuedServers: listQueuedAwaitingIpServers(), ...summary },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "sync_ovh") {
+            const regionFilter =
+              typeof body.region === "string" && body.region.trim()
+                ? body.region.trim()
+                : "in-mum";
+            const syncRes = await mod.syncOvhApiAdditionalIps({ region: regionFilter });
+            let autoDeployTriggered = 0;
+            let triggeredServerIds: string[] = [];
+            const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            if (syncRes.added.length > 0) {
+              const drain = await drainAwaitingIpServers({ region: regionFilter });
+              autoDeployTriggered = drain.triggeredIds.length;
+              triggeredServerIds = drain.triggeredIds;
+            }
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ok: syncRes.ok,
+                configured: syncRes.configured,
+                discoveredCount: syncRes.discoveredCount,
+                addedCount: syncRes.added.length,
+                skipped: syncRes.skipped,
+                autoDeployTriggered,
+                triggeredServerIds,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+                ...(syncRes.error ? { error: syncRes.error } : {}),
+              },
+              { status: syncRes.ok ? 200 : 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           const added = await mod.addOvhTunnelIp({
             publicIpv4: String(body.publicIpv4 || ""),
-            tunnelPrivateIp: String(body.tunnelPrivateIp || ""),
+            ...(typeof body.tunnelPrivateIp === "string" && body.tunnelPrivateIp.trim()
+              ? { tunnelPrivateIp: body.tunnelPrivateIp.trim() }
+              : {}),
             ...(body.cidrPrefix !== undefined ? { cidrPrefix: Number(body.cidrPrefix) } : {}),
             ...(typeof body.gateway === "string" && body.gateway.trim()
               ? { gateway: body.gateway.trim() }

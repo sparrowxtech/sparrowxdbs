@@ -55,7 +55,6 @@ import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { RowieEmoji } from "@/components/SparrowxMascot";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -974,13 +973,6 @@ export function SparrowxInfraConfigurator({
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="size-3.5 text-sky-400" /> {selectedPlan.deployTime} deploy
                 </span>
-                <RowieEmoji
-                  pose="building"
-                  size="md"
-                  prompt="How does automated Cloud Infra deployment work?"
-                  title="Ask Rowie about automated VPS deployment"
-                  className="ml-auto"
-                />
               </div>
             </div>
           </aside>

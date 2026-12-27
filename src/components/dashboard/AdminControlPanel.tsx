@@ -121,7 +121,7 @@ function AdminNativeDialog({
   );
 }
 
-export function AdminControlPanel() {
+export function AdminControlPanel({ onClose }: { onClose?: () => void } = {}) {
   const qc = useQueryClient();
   const refreshAll = useRefreshAll();
   const baseId = useId();
@@ -291,9 +291,17 @@ export function AdminControlPanel() {
 
   if (isLoading) {
     return (
-      <section className="surface-3d rounded-3xl p-8 flex items-center justify-center gap-3 text-sm text-muted-foreground">
-        <Loader2 className="size-5 animate-spin text-emerald-400" />
-        <span>Loading SparrowX Admin Control Panel…</span>
+      <section className="surface-3d rounded-3xl p-6 sm:p-8 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+        <div className="flex items-center gap-3">
+          <Loader2 className="size-5 animate-spin text-emerald-400" />
+          <span>Loading SparrowX Admin Control Panel…</span>
+        </div>
+        {onClose && (
+          <Button type="button" size="sm" variant="secondary" onClick={onClose} aria-label="Close admin panel" className="min-h-[40px] rounded-xl">
+            <X className="size-4" aria-hidden="true" />
+            <span>Close</span>
+          </Button>
+        )}
       </section>
     );
   }
@@ -301,7 +309,15 @@ export function AdminControlPanel() {
   if (error || !data) {
     return (
       <section className="surface-3d rounded-3xl border border-rose-500/40 p-6 space-y-3">
-        <p className="text-sm font-semibold text-rose-300">Unable to load Admin Console</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-sm font-semibold text-rose-300">Unable to load Admin Console</p>
+          {onClose && (
+            <Button type="button" size="sm" variant="secondary" onClick={onClose} aria-label="Close admin panel" className="min-h-[40px] rounded-xl shrink-0">
+              <X className="size-4" aria-hidden="true" />
+              <span>Close</span>
+            </Button>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">{error ? errorText(error) : "No data returned."}</p>
         <Button type="button" size="sm" variant="secondary" onClick={() => void refetch()}>
           <RefreshCw className="size-3.5" /> Retry
@@ -326,17 +342,32 @@ export function AdminControlPanel() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl sm:self-auto"
-          disabled={isFetching}
-          onClick={() => void refetch()}
-        >
-          <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
-          <span>{isFetching ? "Refreshing…" : "Refresh Live Data"}</span>
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none rounded-xl"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{isFetching ? "Refreshing…" : "Refresh Live Data"}</span>
+          </Button>
+          {onClose && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-label="Close admin panel"
+              className="min-h-[44px] sm:min-h-0 rounded-xl shrink-0"
+              onClick={onClose}
+            >
+              <X className="size-4" aria-hidden="true" />
+              <span>Close</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Live Admin KPI Strip */}

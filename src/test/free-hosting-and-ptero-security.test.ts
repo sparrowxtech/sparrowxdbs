@@ -18,6 +18,7 @@ import {
 import { evaluatePromoEligibility } from "@/lib/server/promo-codes.server";
 import {
   DEFAULT_SECURITY_POLICY,
+  evaluateFreeServerResourceCapViolation,
   evaluateServerStaticAbuse,
   runPteroSecurityAuditScan,
   sanitizeSecurityError,
@@ -179,7 +180,48 @@ describe("Free Game Hosting Tier — Allowlist & Caps", () => {
       databases: HARD_FREE_TIER_RESOURCE_CAPS.maxDatabases,
       backups: HARD_FREE_TIER_RESOURCE_CAPS.maxBackups,
       allocations: HARD_FREE_TIER_RESOURCE_CAPS.maxAllocations,
+      swapMb: HARD_FREE_TIER_RESOURCE_CAPS.swapMb,
+      oomDisabled: HARD_FREE_TIER_RESOURCE_CAPS.oomDisabled,
     });
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.maxRamMb).toBe(2048);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.maxCpuPercent).toBe(100);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.maxDiskMb).toBe(5120);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.maxIoWeight).toBe(200);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.maxBackups).toBe(0);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.swapMb).toBe(0);
+    expect(HARD_FREE_TIER_RESOURCE_CAPS.oomDisabled).toBe(false);
+  });
+
+  it("flags unlimited or over-cap free-tier server resource limits", () => {
+    expect(
+      evaluateFreeServerResourceCapViolation({
+        memory: 1024,
+        cpu: 100,
+        disk: 4096,
+        io: 100,
+        swap: 0,
+      }),
+    ).toBeNull();
+
+    const unlimited = evaluateFreeServerResourceCapViolation({
+      memory: 0,
+      cpu: 0,
+      disk: 0,
+      io: 500,
+      swap: 512,
+    });
+    expect(unlimited).not.toBeNull();
+    expect(unlimited?.violations.length).toBe(5);
+
+    const overCap = evaluateFreeServerResourceCapViolation({
+      memory: 4096,
+      cpu: 200,
+      disk: 10240,
+      io: 250,
+      swap: 128,
+    });
+    expect(overCap).not.toBeNull();
+    expect(overCap?.violations.length).toBe(5);
   });
 
   it("prevents concurrent double-provisioning via per-user and per-IP in-flight locks", () => {

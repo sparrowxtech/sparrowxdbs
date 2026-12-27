@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Coins, FileText, LifeBuoy, Server, Shield, X } from "lucide-react";
 import {
   ClientBillingHub,
@@ -6,6 +7,8 @@ import {
   type ClientBillingTab,
 } from "@/components/billing/ClientBillingHub";
 import { AdminBillingConsole } from "@/components/billing/AdminBillingConsole";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export type BillingDrawerMode =
   | { open: false }
@@ -127,6 +130,7 @@ export function ServiceBillingDrawer({
   customerEmail?: string | undefined;
 }) {
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const { resolvedTheme } = useDashboardTheme(false);
 
   useEffect(() => {
     if (!state.open) return;
@@ -137,21 +141,31 @@ export function ServiceBillingDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [state.open, onClose]);
 
+  useEffect(() => {
+    if (!state.open || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [state.open]);
+
   if (!state.open) return null;
 
-  return (
+  const drawerNode = (
     <div
       ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={state.mode === "admin" ? "Admin Console" : "Billing & Support"}
+      data-dash-theme={resolvedTheme}
       onClick={(e) => {
         if (e.target === backdropRef.current) onClose();
       }}
-      className="fixed inset-0 z-40 flex justify-end bg-black/80 backdrop-blur-xs"
+      className="spx-dash-root fixed inset-0 z-[120] flex justify-end bg-black/75 backdrop-blur-sm"
     >
-      <div className="h-full w-[min(96vw,64rem)] bg-[#000000] border-l border-white/[0.08] flex flex-col overflow-hidden">
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.08] bg-[#050505]">
+      <div className="h-[100dvh] max-h-[100dvh] w-full sm:w-[min(96vw,72rem)] bg-background text-foreground border-l border-border shadow-2xl flex flex-col overflow-hidden">
+        <div className="shrink-0 pt-safe flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border bg-card">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/sparrowx-logo.png"
@@ -160,21 +174,25 @@ export function ServiceBillingDrawer({
               height={20}
               className="size-5 object-contain shrink-0"
             />
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200 truncate">
+            <span className="text-xs font-semibold uppercase tracking-wider text-foreground truncate">
               {state.mode === "admin" ? "SparrowX Admin Console" : "Client Area · Billing, Invoices & Support"}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close billing panel"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] hover:border-white/25 hover:text-white px-2.5 py-1.5 text-xs text-zinc-300 cursor-pointer"
-          >
-            <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">ESC</span>
-            <X className="size-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <DashboardThemeToggle compact />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close billing panel"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-muted/60 hover:bg-muted px-3 py-1.5 text-xs font-semibold text-foreground transition-colors cursor-pointer"
+            >
+              <X className="size-4 shrink-0" aria-hidden="true" />
+              <span>Close</span>
+              <span className="hidden sm:inline font-mono text-[10px] text-muted-foreground ml-0.5">ESC</span>
+            </button>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto bg-[#000000] p-4 sm:p-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-background p-4 sm:p-6">
           {state.mode === "admin" ? (
             <AdminBillingConsole initialSection="members" />
           ) : (
@@ -187,7 +205,22 @@ export function ServiceBillingDrawer({
             />
           )}
         </div>
+        <div className="sm:hidden shrink-0 border-t border-border bg-card px-4 py-2.5 pb-safe">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-muted/70 hover:bg-muted text-xs font-semibold text-foreground cursor-pointer"
+          >
+            <X className="size-4" aria-hidden="true" />
+            <span>Close Panel</span>
+          </button>
+        </div>
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(drawerNode, document.body);
+  }
+  return drawerNode;
 }

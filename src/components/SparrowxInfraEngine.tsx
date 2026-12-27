@@ -24,7 +24,7 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
+import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -34,7 +34,6 @@ import { SparrowxCoinIcon, SparrowxCoinsMarketingBanner } from "@/components/Spa
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { RowieSticker } from "@/components/SparrowxMascot";
 import {
   computePlanPrice,
   DEDICATED_IPV4_ADDON_INR,
@@ -481,9 +480,10 @@ export function SparrowxInfraEngine() {
               {/* Right Column: Interactive 3D Core Compute Node */}
               <div className="lg:col-span-4 flex flex-col items-center lg:items-end justify-center">
                 <div className="w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[340px]">
-                  <Real3DProcessorChip
-                    variant="xeon"
-                    alt="Interactive 3D Core Compute Node"
+                  <Floating3DVisual
+                    src="/3d/intel-xeon-processor.svg"
+                    alt="3D floating Intel Xeon Gold Enterprise Processor"
+                    accent="cyan"
                     size="lg"
                   />
                 </div>
@@ -1025,17 +1025,9 @@ export function SparrowxInfraEngine() {
           </section>
         )}
 
-        {/* SPARROWX COINS BANNER WITH ZERO-SPACE ROWIE STICKER */}
+        {/* SPARROWX COINS BANNER */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
           <div className="relative">
-            <RowieSticker
-              pose="analyzing"
-              size="lg"
-              tilt="right"
-              prompt="Help me size a Cloud Infra VPS or pay with SparrowX Coins"
-              title="Ask Rowie about Cloud Infra & Coins"
-              className="-top-9 right-5 hidden sm:block"
-            />
             <SparrowxCoinsMarketingBanner
               variant="compact"
               ctaLabel="Configure & Pay with Coins"

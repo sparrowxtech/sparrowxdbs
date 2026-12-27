@@ -214,7 +214,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             <SparrowxCoinIcon className="size-6 shrink-0" size={24} lowPriority /> Top Up SparrowCoins
           </DialogTitle>
           <DialogDescription className="text-zinc-400">
-            1 Coin = ₹1. Coins never expire and pay for any SparrowX plan.
+            1 Coin = ₹1 INR
           </DialogDescription>
         </DialogHeader>
         <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0A0A0A] flex items-center gap-3 p-2.5 sm:p-3">
@@ -233,7 +233,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-semibold text-white">SparrowX Wallet</p>
             <p className="text-[11px] text-zinc-400 leading-snug">
-              Instant UPI / Card top-up. Spend SparrowCoins on game servers, renewals, and upgrades.
+              Instant UPI &amp; card top-up.
             </p>
           </div>
         </div>

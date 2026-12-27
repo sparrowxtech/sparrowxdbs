@@ -20,13 +20,15 @@ export const HARD_BLOCKED_FREE_EGG_REGEX =
 
 /** Hard server-side ceilings for any free-tier server regardless of request body or DB drift. */
 export const HARD_FREE_TIER_RESOURCE_CAPS = {
-  maxRamMb: 4096,
-  maxCpuPercent: 200,
-  maxDiskMb: 10240,
-  maxDatabases: 2,
-  maxBackups: 1,
+  maxRamMb: 2048,
+  maxCpuPercent: 100,
+  maxDiskMb: 5120,
+  maxDatabases: 1,
+  maxBackups: 0,
   maxAllocations: 1,
-  maxIoWeight: 500,
+  maxIoWeight: 200,
+  swapMb: 0,
+  oomDisabled: false,
 } as const;
 
 /** Strict allowlist for user-supplied free server names (no shell metacharacters or control bytes). */
@@ -96,6 +98,8 @@ export function enforceHardFreeTierResourceCaps(
     databases: Math.max(0, Math.min(HARD_FREE_TIER_RESOURCE_CAPS.maxDatabases, Math.floor(plan.databasesLimit))),
     backups: Math.max(0, Math.min(HARD_FREE_TIER_RESOURCE_CAPS.maxBackups, Math.floor(plan.backupsLimit))),
     allocations: Math.max(1, Math.min(HARD_FREE_TIER_RESOURCE_CAPS.maxAllocations, Math.floor(plan.allocationsLimit))),
+    swapMb: HARD_FREE_TIER_RESOURCE_CAPS.swapMb,
+    oomDisabled: HARD_FREE_TIER_RESOURCE_CAPS.oomDisabled,
   };
 }
 
@@ -771,6 +775,7 @@ export async function upsertFreeHostingPlan(
     if (!Number.isInteger(e.nestId) || !Number.isInteger(e.eggId)) return false;
     return !isHardBlockedFreeEggName(e.label || "");
   });
+  const capped = enforceHardFreeTierResourceCaps(plan);
 
   await pool.query(
     `INSERT INTO public.free_hosting_plans (
@@ -796,13 +801,13 @@ export async function upsertFreeHostingPlan(
       plan.id.trim().toLowerCase().slice(0, 40),
       plan.name.trim().slice(0, 80),
       Boolean(plan.enabled),
-      Math.max(128, Math.min(8192, Math.floor(plan.ramMb))),
-      Math.max(25, Math.min(400, Math.floor(plan.cpuPercent))),
-      Math.max(512, Math.min(51200, Math.floor(plan.diskMb))),
-      Math.max(0, Math.min(10, Math.floor(plan.databasesLimit))),
-      Math.max(0, Math.min(10, Math.floor(plan.backupsLimit))),
-      Math.max(1, Math.min(5, Math.floor(plan.allocationsLimit))),
-      Math.max(10, Math.min(1000, Math.floor(plan.ioWeight))),
+      capped.ramMb,
+      capped.cpuPercent,
+      capped.diskMb,
+      capped.databases,
+      capped.backups,
+      capped.allocations,
+      capped.ioWeight,
       Math.max(0, Math.min(2000, Math.floor(plan.slotCap))),
       JSON.stringify(safeEggs),
       JSON.stringify(plan.startupEnv ?? {}),
@@ -1408,6 +1413,18 @@ export async function provisionFreeServerForUser(params: {
         [reservedSubId, created.id],
       );
 
+      void import("./ptero-security-auditor.server")
+        .then(({ logStrictFreeServerMonitoringStart }) =>
+          logStrictFreeServerMonitoringStart({
+            pteroServerId: created.id,
+            serverIdent: created.identifier,
+            clientId: client.id,
+            clientEmail: params.claims.email,
+            limits: cappedLimits,
+          }),
+        )
+        .catch(() => {});
+
       void import("./discord-webhook.server")
         .then(({ emitServerTelemetry }) =>
           emitServerTelemetry({
@@ -1421,6 +1438,8 @@ export async function provisionFreeServerForUser(params: {
               Node: chosenNode!.name,
               ServerID: created.id,
               Batch: config.batchLabel,
+              Limits: `${cappedLimits.ramMb}MB RAM · ${cappedLimits.cpuPercent}% CPU · ${cappedLimits.diskMb}MB Disk · IO ${cappedLimits.ioWeight} · Swap 0MB · OOM Enforced`,
+              Monitoring: "Strict (Active)",
             },
           }),
         )

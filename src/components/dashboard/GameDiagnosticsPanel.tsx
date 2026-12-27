@@ -14,7 +14,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
 import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import type { ServerView } from "@/lib/portal-types";
 import type {
@@ -202,16 +201,6 @@ export function GameDiagnosticsPanel({
     }
   };
 
-  const rowiePose: RowiePose = fixingAction
-    ? "building"
-    : scanning
-      ? "analyzing"
-      : report
-        ? report.issues.length === 0
-          ? "victory"
-          : "error"
-        : "analyzing";
-
   return (
     <section
       id="game-diagnostics-panel"
@@ -221,9 +210,6 @@ export function GameDiagnosticsPanel({
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-4 min-w-0">
-          <div className="hidden sm:block shrink-0 -my-2">
-            <RowieMascot3D pose={rowiePose} size="md" />
-          </div>
           <div className="space-y-1 min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
               Game Auto-Heal · All 321+ Eggs

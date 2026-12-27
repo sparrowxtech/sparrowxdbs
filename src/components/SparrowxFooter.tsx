@@ -5,7 +5,6 @@ import {
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/lib/whatsapp-support";
-import { RowieEmoji } from "@/components/mascot/RowieMascot3D";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export type SparrowxServiceKey =
@@ -499,7 +498,6 @@ export function SparrowxFooter({
             developers, startups, and privacy-conscious builders.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0">
-            <RowieEmoji pose="greeting" size="md" title="Ask Rowie Support" />
             <a
               href={buildMasterHref("/terms")}
               className="min-h-10 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
