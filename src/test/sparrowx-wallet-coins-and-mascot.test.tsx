@@ -126,8 +126,8 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
     const email = "infra-buyer@sparrowx.net";
     const order = createSparrowxPayOrder({
       service: "infra",
-      planId: "sparrow-ryzen-1",
-      planName: "SparrowX Ryzen NVMe Starter",
+      planId: "xeon-vps-2",
+      planName: "SparrowX Core NVMe VPS",
       amountInr: 799,
       method: "sparrowx_coins",
       customerEmail: email,

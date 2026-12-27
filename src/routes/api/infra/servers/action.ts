@@ -62,6 +62,18 @@ export const Route = createFileRoute("/api/infra/servers/action")({
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
           const body = await request.json();
+          if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body) ||
+            typeof (body as { serverId?: unknown }).serverId !== "string" ||
+            typeof (body as { action?: unknown }).action !== "string"
+          ) {
+            return Response.json(
+              { ok: false, error: "serverId and action are required." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           const { executeServerAction } = await import(
             "@/lib/server/proxmox.server"
           );

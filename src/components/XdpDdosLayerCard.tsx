@@ -98,26 +98,26 @@ export function XdpDdosLayerCard({
   };
 
   return (
-    <section className="border border-border bg-card p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-md bg-primary/15 text-primary">
+    <section className="min-w-0 overflow-hidden border border-border bg-card p-3.5 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
               <Shield className="size-3.5" />
             </span>
-            <h3 className="text-base font-semibold">
+            <h3 className="text-sm sm:text-base font-semibold">
               Layer 3/4 XDP / eBPF Kernel Anti-DDoS Scrubber
             </h3>
-            <span className="rounded-sm border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-success">
+            <span className="rounded-sm border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-success break-all">
               sparrowx_xdp_ddos.c
             </span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
             Wire-speed NIC XDP filter with UDP 5s cookie challenge (<code className="text-foreground">XDP_TX</code>),
             180s per-CPU LRU whitelist, L4 payload signature validation, and TCP game SYN fast-path.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             type="button"
             onClick={() =>
@@ -129,7 +129,7 @@ export function XdpDdosLayerCard({
             }
             size="sm"
             variant="outline"
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
           >
             {copiedId === "main-code" ? (
               <Check className="size-3.5 text-success" />
@@ -145,7 +145,7 @@ export function XdpDdosLayerCard({
             type="button"
             onClick={handleDownload}
             size="sm"
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
           >
             <Download className="size-3.5" />
             Download .c
@@ -153,26 +153,26 @@ export function XdpDdosLayerCard({
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
         {XDP_SETUP_SCRIPTS.map((script) => (
           <div
             key={script.id}
-            className="flex items-center justify-between gap-2 border border-border bg-background px-3 py-2"
+            className="min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-border bg-background px-3 py-2.5 sm:py-2"
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="text-[11px] font-semibold text-foreground">{script.label}</span>
                 <a
                   href={script.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 font-mono text-[10px] text-primary hover:underline"
+                  className="inline-flex items-center gap-0.5 font-mono text-[10px] text-primary hover:underline break-all"
                 >
                   {script.href}
-                  <ExternalLink className="size-2.5" />
+                  <ExternalLink className="size-2.5 shrink-0" />
                 </a>
               </div>
-              <code className="block truncate font-mono text-[10px] text-muted-foreground">
+              <code className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground">
                 {script.command}
               </code>
             </div>
@@ -180,7 +180,7 @@ export function XdpDdosLayerCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-[10px] shrink-0"
+              className="min-h-[44px] sm:min-h-0 sm:h-7 px-3 sm:px-2 text-[11px] sm:text-[10px] w-full sm:w-auto shrink-0"
               onClick={() => copyText(script.command, script.label, script.id)}
             >
               {copiedId === script.id ? (
@@ -194,13 +194,13 @@ export function XdpDdosLayerCard({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground font-mono">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground font-mono">
         <span>Direct XDP Files:</span>
         <a
           href="/xdp/sparrowx_xdp_ddos.c"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline"
+          className="text-primary hover:underline break-all py-1"
         >
           /xdp/sparrowx_xdp_ddos.c
         </a>
@@ -208,7 +208,7 @@ export function XdpDdosLayerCard({
           href="/xdp/attach-xdp.sh"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline"
+          className="text-primary hover:underline break-all py-1"
         >
           /xdp/attach-xdp.sh
         </a>
@@ -216,22 +216,22 @@ export function XdpDdosLayerCard({
           href="/setup-manifest.json"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline"
+          className="text-primary hover:underline break-all py-1"
         >
           /setup-manifest.json
         </a>
       </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {SPARROWX_XDP_PROTECTED_PROFILES.map((profile) => (
-          <div key={profile.name} className="border border-border bg-background p-3 space-y-1">
-            <div className="flex items-center justify-between gap-2">
+          <div key={profile.name} className="min-w-0 border border-border bg-background p-3 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-foreground">{profile.name}</span>
-              <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0">
                 {profile.protocol}
               </span>
             </div>
-            <div className="font-mono text-[11px] text-primary">Ports: {profile.ports}</div>
+            <div className="font-mono text-[11px] text-primary break-words">Ports: {profile.ports}</div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
               {profile.inspection}
             </p>
@@ -239,14 +239,14 @@ export function XdpDdosLayerCard({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-background">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] font-mono">
-          <div className="flex items-center gap-1.5">
+      <div className="min-w-0 overflow-hidden rounded-md border border-border bg-background">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-3 py-2 sm:py-1.5 text-[11px] font-mono">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
               size="sm"
               variant={viewMode === "source" ? "secondary" : "ghost"}
-              className="h-6 px-2 text-[11px]"
+              className="min-h-[44px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 text-[11px]"
               onClick={() => setViewMode("source")}
             >
               sparrowx_xdp_ddos.c
@@ -255,7 +255,7 @@ export function XdpDdosLayerCard({
               type="button"
               size="sm"
               variant={viewMode === "deploy" ? "secondary" : "ghost"}
-              className="h-6 px-2 text-[11px] gap-1"
+              className="min-h-[44px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 text-[11px] gap-1"
               onClick={() => setViewMode("deploy")}
             >
               <Terminal className="size-3" /> clang / iproute2 Attach
@@ -265,7 +265,7 @@ export function XdpDdosLayerCard({
             {xdpBundle.validIpv4s.length} IPv4 IOC(s) queued for blocked_ipv4 map
           </span>
         </div>
-        <pre className="max-h-56 overflow-auto p-3 font-mono text-[11px] text-foreground leading-relaxed">
+        <pre className="max-h-56 overflow-x-auto overflow-y-auto p-3 font-mono text-[11px] text-foreground leading-relaxed">
           {displayedText}
         </pre>
       </div>

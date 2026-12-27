@@ -29,7 +29,7 @@ export function Pricing({ service }: { service: Service }) {
     <section
       id="pricing"
       aria-labelledby="pricing-heading"
-      className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24 bg-black"
+      className="relative mx-auto max-w-7xl scroll-mt-24 overflow-x-clip px-4 sm:px-5 py-16 sm:py-24 bg-black"
     >
       <div className="text-center">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-svc">{service.name} plans</p>
@@ -37,7 +37,7 @@ export function Pricing({ service }: { service: Service }) {
           Pick your node. Deploy in seconds.
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-zinc-300">
-          Billed monthly in INR. Pay with SparrowCoins — <span className="font-mono text-white">1 Coin = ₹1</span>.
+          Monthly in INR. <span className="font-mono text-white">1 Coin = ₹1</span>.
         </p>
 
         {/* Core Server Regions */}
@@ -62,7 +62,7 @@ export function Pricing({ service }: { service: Service }) {
                 aria-pressed={isSelected}
                 onClick={() => setSelectedRegion(r.id)}
                 className={cn(
-                  "cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-svc/70",
+                  "min-h-[40px] cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-svc/70",
                   isSelected
                     ? "border-svc bg-svc/15 text-white"
                     : "border-white/10 bg-[#080808] text-zinc-300 hover:border-white/25 hover:text-white",
@@ -88,7 +88,7 @@ export function Pricing({ service }: { service: Service }) {
             <div
               key={p.id}
               className={cn(
-                "relative flex flex-col rounded-2xl border bg-[#050505] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25",
+                "relative min-w-0 flex flex-col rounded-2xl border bg-[#050505] p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25",
                 p.popular
                   ? "border-svc/60 shadow-[0_0_40px_-18px_rgba(255,255,255,0.22)]"
                   : "border-white/10",

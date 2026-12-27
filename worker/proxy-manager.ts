@@ -393,6 +393,7 @@ export async function removeProjectProxyRoute(projectId: string, slug: string): 
   const nginxDir = process.env.SPARROWX_NGINX_APPS_DIR?.trim();
   if (nginxDir) {
     const safeSlug = slug.replace(/[^a-z0-9-]/g, "");
+    if (!safeSlug) return;
     const targetPath = path.join(nginxDir, `app-${safeSlug}.conf`);
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);

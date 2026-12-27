@@ -68,7 +68,7 @@ const PROMISES = [
     accentText: "text-[#FDE68A]",
     accentBorder: "hover:border-amber-400/40",
     spotColor: "rgba(245, 158, 11, 0.14)",
-    body: "If a plan uses fair-share vCPUs, we tell you. If a plan gives you 1:1 pinned dedicated cores, we guarantee it. If bandwidth has a monthly limit, we state it upfront with soft throttling—never surprise overage bills that drain your account overnight.",
+    body: "Fair-share vCPU or 1:1 pinned cores—labeled clearly. Fixed monthly transfer with soft throttling, never surprise overages.",
   },
   {
     title: "Strategic Footprint Across India, Singapore & Sydney",
@@ -77,7 +77,7 @@ const PROMISES = [
     accentText: "text-[#93B4FF]",
     accentBorder: "hover:border-[#5B87FF]/45",
     spotColor: "rgba(91, 135, 255, 0.16)",
-    body: "Whether your users need ultra-low-latency domestic routing in India, a central Southeast Asian hub in Singapore, or fast Oceania connectivity in Sydney, we place your workloads close to the people who actually use them.",
+    body: "Low-latency routing in India, Singapore, and Sydney—close to your real users.",
   },
   {
     title: "Security Baked Into the Network",
@@ -86,7 +86,7 @@ const PROMISES = [
     accentText: "text-emerald-300",
     accentBorder: "hover:border-emerald-400/40",
     spotColor: "rgba(16, 185, 129, 0.15)",
-    body: "We live and breathe cybersecurity. Your servers aren’t just thrown onto the open internet and left to fend for themselves; we engineer our network layers to shield your workloads from common attacks before they ever reach your application.",
+    body: "Network-layer DDoS shielding and hardened defaults stop attacks before they hit your app.",
   },
   {
     title: "Support From Humans Who Actually Care",
@@ -95,7 +95,7 @@ const PROMISES = [
     accentText: "text-rose-300",
     accentBorder: "hover:border-rose-400/45",
     spotColor: "rgba(244, 63, 94, 0.16)",
-    body: "When you message SparrowX, you aren’t talking to a script. You are talking to the people who built the network—people who know what it feels like to stay up all night making a project work, and who treat your uptime like our own reputation depends on it. Because it does.",
+    body: "No scripts. Talk directly to the engineers who built and run the network.",
   },
 ] as const;
 
@@ -238,7 +238,7 @@ export function SparrowxStoryPage() {
     <div
       ref={rootRef}
       data-spx-motion="active"
-      className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+      className="min-h-dvh bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
     >
       {/* Matching Master Landing Sovereign Ambient Canvas Backdrop */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
@@ -253,7 +253,7 @@ export function SparrowxStoryPage() {
       {/* =====================================================================
           CLEAN ARCHITECTURAL TOP NAVBAR (Matches SparrowxMasterLanding)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/85 backdrop-blur-md pt-safe">
         <div
           ref={scrollProgressRef}
           aria-hidden="true"
@@ -328,7 +328,7 @@ export function SparrowxStoryPage() {
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}
               aria-controls="story-mobile-drawer"
-              className="md:hidden size-9 rounded-md bg-[#0B0D14] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
+              className="md:hidden size-11 rounded-md bg-[#0B0D14] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
             >
               {mobileMenuOpen ? (
                 <X className="size-4" aria-hidden="true" />
@@ -349,7 +349,7 @@ export function SparrowxStoryPage() {
             <a
               href={masterHomeHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+              className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Home</span>
               <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
@@ -357,7 +357,7 @@ export function SparrowxStoryPage() {
             <a
               href={platformsHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+              className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>All Platforms</span>
               <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
@@ -365,7 +365,7 @@ export function SparrowxStoryPage() {
             <a
               href="/docs"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+              className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Documentation</span>
               <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
@@ -373,7 +373,7 @@ export function SparrowxStoryPage() {
             <a
               href={contactHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="p-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+              className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0C12] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
             >
               <span>Contact Engineering</span>
               <ArrowRight className="size-3.5 text-zinc-400" aria-hidden="true" />
@@ -439,12 +439,12 @@ export function SparrowxStoryPage() {
             >
               <div className="max-w-[65ch] mx-auto space-y-5 text-base sm:text-[1.0625rem] leading-[1.75] text-zinc-300 text-pretty break-words">
                 <p className="text-zinc-100 font-medium">
-                  It was 3:14 AM. The room was dead quiet except for the steady hum of cooling fans and the glow of a terminal screen reflecting off tired eyes.
+                  3:14 AM. Cooling fans humming, one terminal glowing.
                 </p>
                 <p>
-                  Outside, everyone else was asleep. Inside, another configuration had just failed, another packet route was dropping under load, and there was no multi-million-dollar engineering team to call for backup. No venture capital cushion. No corporate safety net. Just one stubborn belief:{" "}
+                  No VC cushion. No corporate safety net. Just one stubborn belief:{" "}
                   <strong className="text-white font-semibold">
-                    reliable, secure infrastructure shouldn&apos;t belong only to people with massive budgets.
+                    fast, secure infrastructure shouldn&apos;t cost an enterprise budget.
                   </strong>
                 </p>
                 <p className="text-zinc-100">
@@ -546,7 +546,7 @@ export function SparrowxStoryPage() {
             </nav>
 
             {/* Right Story Content Column */}
-            <div className="divide-y divide-white/[0.08]">
+            <div className="divide-y divide-white/[0.08] min-w-0">
               {/* CHAPTER 1: THE FRUSTRATION THAT STARTED EVERYTHING */}
               <article
                 id="frustration"

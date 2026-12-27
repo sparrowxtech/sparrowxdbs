@@ -24,7 +24,7 @@ export function GoogleGIcon({ className = "size-4" }: { className?: string }) {
 
 export function Brand() {
   return (
-    <span className="inline-flex items-center gap-2.5 shrink-0">
+    <span className="inline-flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
       <img
         src="/logos/sparrowx-main.png"
         alt="SparrowX Game Hosting logo"
@@ -32,12 +32,12 @@ export function Brand() {
         height={34}
         fetchPriority="high"
         decoding="async"
-        className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)] transition-transform duration-200 group-hover:scale-105"
+        className="size-7.5 sm:size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)] transition-transform duration-200 group-hover:scale-105"
       />
-      <span className="font-sans text-base font-bold tracking-tight text-white">
+      <span className="font-sans text-sm sm:text-base font-bold tracking-tight text-white">
         SparrowX
       </span>
-      <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300">
+      <span className="hidden xs:inline-block sm:inline-block px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300">
         GAME
       </span>
     </span>
@@ -102,8 +102,8 @@ export function Navbar({
     "hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded-sm";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#05060a]/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#05060a]/85 backdrop-blur-xl pt-safe">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-5 py-2.5 sm:py-3">
         <Link
           to="/game"
           search={{}}
@@ -133,7 +133,7 @@ export function Navbar({
 
         <div className="flex items-center gap-2 shrink-0">
           {me ? (
-            <Button asChild variant="ivory" size="sm" className="h-9 rounded-xl px-4 text-sm font-semibold">
+            <Button asChild variant="ivory" size="sm" className="min-h-[40px] sm:h-9 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-semibold">
               <Link to="/game/dashboard" search={{}}>
                 <span className="inline-flex size-5 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">
                   {me.username.slice(0, 1).toUpperCase()}
@@ -143,7 +143,7 @@ export function Navbar({
               </Link>
             </Button>
           ) : (
-            <Button asChild variant="ivory" size="sm" className="h-9 rounded-xl px-4 text-sm font-semibold">
+            <Button asChild variant="ivory" size="sm" className="min-h-[40px] sm:h-9 rounded-xl px-3.5 sm:px-4 text-xs sm:text-sm font-semibold">
               <a href={LOGIN_HREF}>
                 <LogIn className="size-4" aria-hidden="true" />
                 <span>Sign In</span>
@@ -156,7 +156,7 @@ export function Navbar({
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
             aria-controls="game-mobile-nav"
-            className="md:hidden inline-flex size-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+            className="md:hidden inline-flex size-11 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
           >
             {mobileOpen ? (
               <X className="size-4" aria-hidden="true" />
@@ -171,40 +171,40 @@ export function Navbar({
         <nav
           id="game-mobile-nav"
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-white/[0.08] bg-[#05060a]/98 backdrop-blur-xl px-5 py-4 space-y-1.5 text-sm font-medium text-slate-200"
+          className="md:hidden border-t border-white/[0.08] bg-[#05060a]/98 backdrop-blur-xl px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-1 text-sm font-medium text-slate-200 max-h-[calc(100dvh-60px)] overflow-y-auto"
         >
           <a
             href="#catalog"
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             Games &amp; Apps
           </a>
           <a
             href="#features"
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             Features
           </a>
           <a
             href="#performance"
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             Benchmarks
           </a>
           <a
             href={buildProductHref("netsec")}
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             DDoS Protection
           </a>
           <a
             href={buildMasterHref("/")}
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-10 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             SparrowX Cloud
           </a>

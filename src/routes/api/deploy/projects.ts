@@ -89,7 +89,22 @@ export const Route = createFileRoute("/api/deploy/projects")({
             );
           }
 
-          const body = (await request.json()) as Record<string, unknown>;
+          let body: Record<string, unknown>;
+          try {
+            const rawBody = await request.json();
+            if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+              return Response.json(
+                { ok: false, error: "Request body must be a JSON object." },
+                { status: 400, headers: secHeaders },
+              );
+            }
+            body = rawBody as Record<string, unknown>;
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: secHeaders },
+            );
+          }
           const store = await import("@/lib/server/deploy-store.server");
 
           if (body.action === "redeploy" && typeof body.id === "string") {
@@ -177,10 +192,28 @@ export const Route = createFileRoute("/api/deploy/projects")({
             }
           }
 
-          const body = (await request.json()) as Record<string, unknown>;
-          const id = typeof body.id === "string" ? body.id : "";
+          let body: Record<string, unknown>;
+          try {
+            const rawBody = await request.json();
+            if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+              return Response.json(
+                { ok: false, error: "Request body must be a JSON object." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            body = rawBody as Record<string, unknown>;
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const id = typeof body.id === "string" ? body.id.trim() : "";
           if (!id) {
-            return Response.json({ ok: false, error: "Project id is required" }, { status: 400 });
+            return Response.json(
+              { ok: false, error: "Project id is required" },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
           }
           const store = await import("@/lib/server/deploy-store.server");
 
@@ -215,21 +248,38 @@ export const Route = createFileRoute("/api/deploy/projects")({
             return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
           }
 
-          return Response.json({ ok: false, error: "Unsupported patch action" }, { status: 400 });
+          return Response.json(
+            { ok: false, error: "Unsupported patch action" },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
         } catch (err) {
+          if (err instanceof ZodError) {
+            return Response.json(
+              { ok: false, error: err.issues[0]?.message || "Invalid project update." },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           const message = err instanceof Error ? err.message : "Failed to update project";
-          if (
-            err &&
-            typeof err === "object" &&
-            "code" in err &&
-            (err as { code?: string }).code === "CUSTOM_DOMAIN_PAID_ONLY"
-          ) {
+          const code =
+            err && typeof err === "object" && "code" in err
+              ? String((err as { code?: unknown }).code || "")
+              : "";
+          if (code === "CUSTOM_DOMAIN_PAID_ONLY") {
             return Response.json(
               { ok: false, code: "CUSTOM_DOMAIN_PAID_ONLY", error: message },
               { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
-          return Response.json({ ok: false, error: message }, { status: 400 });
+          if (code === "DOMAIN_ALREADY_EXISTS") {
+            return Response.json(
+              { ok: false, code: "DOMAIN_ALREADY_EXISTS", error: message },
+              { status: 409, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          return Response.json(
+            { ok: false, error: message },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
         }
       },
 
@@ -245,9 +295,12 @@ export const Route = createFileRoute("/api/deploy/projects")({
           }
 
           const url = new URL(request.url);
-          const id = url.searchParams.get("id") || "";
+          const id = (url.searchParams.get("id") || "").trim();
           if (!id) {
-            return Response.json({ ok: false, error: "Project id is required" }, { status: 400 });
+            return Response.json(
+              { ok: false, error: "Project id is required" },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
           }
           const { deleteProjectForActor } = await import("@/lib/server/deploy-store.server");
           const result = await deleteProjectForActor(id, auth.actor);
@@ -256,7 +309,10 @@ export const Route = createFileRoute("/api/deploy/projects")({
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {
-          return Response.json({ ok: false, error: "Failed to delete project" }, { status: 500 });
+          return Response.json(
+            { ok: false, error: "Failed to delete project" },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+          );
         }
       },
     },

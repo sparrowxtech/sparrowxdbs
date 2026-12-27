@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Archive,
   CheckCircle2,
   Cpu,
   HardDrive,
   Layers,
   Rocket,
+  Users,
   X,
 } from "lucide-react";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
@@ -60,16 +62,19 @@ export function DeployPlans({
   }, [selectedEgg]);
 
   return (
-    <section data-service={service} className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6 space-y-5">
+    <section
+      data-service={service}
+      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 mb-1">
             {activeProfile.themeLabel ?? activeProfile.label} · {activeProfile.ramRangeLabel}
           </p>
-          <h2 className="font-display text-lg font-semibold">
+          <h2 className="font-display text-lg font-semibold text-white">
             {selectedEgg ? `Smart Plans for ${selectedEgg.name}` : "Deploy & Configure a New Server"}
           </h2>
-          <p className="text-xs text-muted-foreground max-w-2xl mt-0.5">
+          <p className="text-xs text-zinc-400 max-w-2xl mt-0.5">
             {activeProfile.reasoning}
           </p>
         </div>
@@ -83,11 +88,11 @@ export function DeployPlans({
         />
       </div>
 
-      {/* Active Egg Selected Banner (Green Highlighted State) */}
+      {/* Active Egg Selected Banner */}
       {selectedEgg && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/60 bg-emerald-500/10 px-4 py-3 text-xs shadow-[0_0_24px_-8px_rgba(16,185,129,0.45)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-[#0A0A0A] px-4 py-3 text-xs">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-400/50 bg-[#05060a] text-emerald-300">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-500/35 bg-[#000000] text-emerald-300">
               <Layers className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -103,12 +108,12 @@ export function DeployPlans({
                   </span>
                 ) : (
                   <span className="font-mono text-[11px] text-amber-300">
-                    Run sudo sparrowx-eggs sync on VPS
+                    Sync egg on Panel before deploy
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                Nest: {selectedEgg.nestName} · Pick any plan below to open the guided setup wizard (required RCON/tokens/settings asked before launch).
+              <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                Nest: {selectedEgg.nestName} · Pick any tier below to open the guided setup wizard.
               </p>
             </div>
           </div>
@@ -116,7 +121,7 @@ export function DeployPlans({
             <button
               type="button"
               onClick={onClearEgg}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-[#05060a] px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-white shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#000000] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white shrink-0 cursor-pointer"
             >
               <X className="size-3.5" aria-hidden="true" /> Clear Egg
             </button>
@@ -132,49 +137,63 @@ export function DeployPlans({
             <div
               key={p.id}
               className={cn(
-                "relative flex flex-col justify-between rounded-xl border bg-black p-4 transition-colors hover:border-white/25",
+                "relative flex flex-col justify-between rounded-xl border bg-[#0A0A0A] p-4 transition-colors hover:border-white/25",
                 p.popular
-                  ? "border-emerald-500/60 bg-[#050806]"
+                  ? "border-emerald-500/50 bg-[#0A0A0A]"
                   : "border-white/[0.08]",
               )}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                     {p.tierLabel}
                   </span>
                   {p.popular && (
-                    <span className="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-200">
+                    <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
                       Recommended
                     </span>
                   )}
                 </div>
 
-                <h3 className="mt-1.5 font-display text-sm font-bold text-foreground">{p.name}</h3>
-                <p className="text-[11px] text-muted-foreground">{p.capacityHint}</p>
+                <h3 className="mt-1.5 font-display text-sm font-bold text-white">{p.name}</h3>
+                <p className="text-[11px] text-zinc-400">{p.capacityHint}</p>
 
-                <p className="mt-3 flex items-baseline gap-1.5 font-display text-2xl font-bold text-foreground">
+                <p className="mt-3 flex items-baseline gap-1.5 font-display text-2xl font-bold text-white tabular-nums">
                   <SparrowxCoinIcon className="size-5 self-center shrink-0" />
-                  <span>{cost}</span>
-                  <span className="font-mono text-[10px] font-normal text-muted-foreground">/30d</span>
+                  <span>{cost.toLocaleString("en-IN")}</span>
+                  <span className="font-mono text-[10px] font-normal text-zinc-400">/30d</span>
                 </p>
 
-                <ul className="mt-3 space-y-1.5 border-t border-border/70 pt-3 font-mono text-[11px] text-secondary-foreground">
+                <ul className="mt-3 space-y-1.5 border-t border-white/[0.08] pt-3 font-mono text-[11px] text-zinc-300 tabular-nums">
                   <li className="flex items-center justify-between">
-                    <span className="text-muted-foreground">RAM</span>
+                    <span className="text-zinc-400">RAM</span>
                     <span className="font-semibold text-white">{formatRam(p.ramMb)}</span>
                   </li>
                   <li className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 text-zinc-400">
                       <Cpu className="size-3" aria-hidden="true" /> vCPU
                     </span>
                     <span>{p.vcpu} Cores</span>
                   </li>
                   <li className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 text-zinc-400">
                       <HardDrive className="size-3" aria-hidden="true" /> NVMe
                     </span>
                     <span>{p.diskGb} GB</span>
+                  </li>
+                  <li className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1 text-zinc-400">
+                      {p.slots ? (
+                        <>
+                          <Users className="size-3" aria-hidden="true" /> Slots
+                        </>
+                      ) : (
+                        <>
+                          <Archive className="size-3" aria-hidden="true" /> Backups
+                        </>
+                      )}
+                    </span>
+                    <span>{p.slots ? `${p.slots} Max` : "Included"}</span>
                   </li>
                 </ul>
               </div>
@@ -185,7 +204,7 @@ export function DeployPlans({
                 className="mt-4 w-full rounded-xl text-xs"
                 onClick={() => setWizardPlan(p)}
               >
-                <Rocket className="size-3.5" />
+                <Rocket className="size-3.5" aria-hidden="true" />
                 <span>Configure &amp; Deploy</span>
               </Button>
             </div>

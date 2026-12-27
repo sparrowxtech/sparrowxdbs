@@ -44,7 +44,7 @@ export const SERVICES: Record<ServiceId, Service> = {
     name: "FiveM",
     short: "FiveM",
     headline: "Build Your Dream RP City Without Texture Loss.",
-    sub: "Ryzen-class cores, NVMe Gen4 streaming and txAdmin pre-installed — your MLOs, vehicles and EUP load like they were meant to.",
+    sub: "High-clock enterprise cores, NVMe Gen4 streaming and txAdmin pre-installed — your MLOs, vehicles and EUP load like they were meant to.",
     badge: "txAdmin Ready • OneSync Infinity",
     image: resolveAssetUrl(fivemImg),
     telemetry: { tick: 99.4, tickLabel: "Tick Stability", latencyMs: 12, uptime: 99.99 },

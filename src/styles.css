@@ -189,13 +189,22 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
     --scrollbar-thumb: oklch(0.42 0 0);
     --scrollbar-track: oklch(0.08 0 0);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     scrollbar-width: thin;
+  }
+
+  body {
+    min-height: 100dvh;
   }
 
   @supports not (scrollbar-color: auto) {
@@ -724,7 +733,7 @@ html {
 .spx-admin-table-wrap {
   overflow: auto;
   max-inline-size: 100%;
-  max-block-size: min(560px, 72vh);
+  max-block-size: min(560px, 72dvh);
   container-type: inline-size;
   border-radius: 1rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -798,6 +807,19 @@ html {
 }
 @utility glow-svc { box-shadow: var(--shadow-svc); }
 @utility glow-discord { box-shadow: var(--shadow-discord); }
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
 @utility bg-gradient-discord { background-image: var(--gradient-discord); }
 @utility text-svc-gradient {
   background-image: linear-gradient(100deg, var(--color-foreground) 20%, var(--svc) 100%);
@@ -2082,28 +2104,12 @@ dialog.spx-ai-dialog::backdrop {
     0 18px 46px -14px rgba(29, 78, 216, 0.42);
 }
 
-.spx-infra-metal-ryzen:hover {
-  border-color: rgba(239, 68, 68, 0.55);
-  box-shadow:
-    inset 0 1px 0 rgba(252, 165, 165, 0.2),
-    inset 0 -20px 44px rgba(15, 29, 58, 0.45),
-    0 18px 46px -14px rgba(237, 28, 36, 0.36);
-}
-
 .spx-infra-metal-featured.spx-infra-metal-xeon {
   border-color: rgba(56, 189, 248, 0.65);
   box-shadow:
     inset 0 1px 0 rgba(125, 211, 252, 0.28),
     inset 0 -20px 44px rgba(29, 78, 216, 0.28),
     0 16px 48px -12px rgba(2, 132, 199, 0.44);
-}
-
-.spx-infra-metal-featured.spx-infra-metal-ryzen {
-  border-color: rgba(239, 68, 68, 0.68);
-  box-shadow:
-    inset 0 1px 0 rgba(252, 165, 165, 0.24),
-    inset 0 -20px 44px rgba(15, 29, 58, 0.45),
-    0 16px 48px -12px rgba(237, 28, 36, 0.42);
 }
 
 .spx-infra-metal-sheen {
@@ -2184,10 +2190,6 @@ dialog.spx-ai-dialog::backdrop {
   background: linear-gradient(145deg, #0b1c3c 0%, #050c1d 100%);
 }
 
-.spx-cpu3d-ryzen .spx-cpu3d-pcb {
-  background: linear-gradient(145deg, #10162b 0%, #1c0c14 100%);
-}
-
 .spx-cpu3d-back {
   transform: rotateY(180deg) translateZ(3px);
   background:
@@ -2253,17 +2255,6 @@ dialog.spx-ai-dialog::backdrop {
   background: linear-gradient(135deg, #d6dde8 0%, #94a3b8 38%, #e2e8f0 58%, #64748b 100%);
 }
 
-.spx-cpu3d-ihs-ryzen {
-  border-radius: 4px;
-  clip-path: polygon(
-    18% 0%, 30% 0%, 30% 10%, 70% 10%, 70% 0%, 82% 0%,
-    100% 18%, 100% 30%, 90% 30%, 90% 70%, 100% 70%, 100% 82%,
-    82% 100%, 70% 100%, 70% 90%, 30% 90%, 30% 100%, 18% 100%,
-    0% 82%, 0% 70%, 10% 70%, 10% 30%, 0% 30%, 0% 18%
-  );
-  background: linear-gradient(135deg, #e5e7eb 0%, #9ca3af 36%, #f3f4f6 55%, #4b5563 100%);
-}
-
 .spx-cpu3d-sheen {
   position: absolute;
   inset: -40%;
@@ -2308,10 +2299,6 @@ dialog.spx-ai-dialog::backdrop {
   color: #92400e;
 }
 
-.spx-cpu3d-etch-red {
-  color: #b91c1c;
-}
-
 /* Xeon gold corner trim */
 .spx-cpu3d-gold-corner {
   position: absolute;
@@ -2323,16 +2310,6 @@ dialog.spx-ai-dialog::backdrop {
 .spx-cpu3d-gc-tr { top: 2px; right: 2px; border-left: 0; border-bottom: 0; border-top-right-radius: 3px; }
 .spx-cpu3d-gc-bl { bottom: 2px; left: 2px; border-right: 0; border-top: 0; border-bottom-left-radius: 3px; }
 .spx-cpu3d-gc-br { bottom: 2px; right: 2px; border-left: 0; border-top: 0; border-bottom-right-radius: 3px; }
-
-/* Ryzen accent PCB traces */
-.spx-cpu3d-trace {
-  position: absolute;
-  border-radius: 99px;
-}
-.spx-cpu3d-tr-1 { top: 3px; left: 10px; right: 10px; height: 2px; background: rgba(239, 68, 68, 0.72); }
-.spx-cpu3d-tr-2 { bottom: 3px; left: 10px; right: 10px; height: 2px; background: rgba(56, 189, 248, 0.65); }
-.spx-cpu3d-tr-3 { left: 3px; top: 12px; bottom: 12px; width: 2px; background: rgba(56, 189, 248, 0.65); }
-.spx-cpu3d-tr-4 { right: 3px; top: 12px; bottom: 12px; width: 2px; background: rgba(239, 68, 68, 0.72); }
 
 @media (prefers-reduced-motion: reduce) {
   .spx-infra-metal-card,
@@ -2418,8 +2395,8 @@ dialog.spx-native-dialog {
   background: transparent;
   border: 0;
   padding: 0;
-  max-width: min(96vw, 48rem);
-  max-height: min(92dvh, 880px);
+  max-width: min(calc(100vw - 1.5rem), 48rem);
+  max-height: min(90dvh, 880px);
   width: 100%;
   margin: auto;
   border-radius: 1.25rem;
@@ -2445,7 +2422,7 @@ dialog.spx-native-dialog::backdrop {
 
 dialog.spx-native-dialog.spx-drawer-dialog {
   margin: 0 0 0 auto;
-  max-width: min(96vw, 64rem);
+  max-width: min(100vw, 64rem);
   height: 100dvh;
   max-height: 100dvh;
 }

@@ -73,7 +73,7 @@ const BILLING_CATALOG: BillingCatalogItem[] = [
     id: "infra-vds",
     category: "infra",
     service: "infra",
-    planId: "ryzen-vds-1",
+    planId: "xeon-vds-1",
     name: "Dedicated VDS (Pinned Cores)",
     description: "Unshared cores and memory for sustained load.",
     priceInr: 1999,
@@ -238,21 +238,21 @@ function BillingPage() {
 
   return (
     <div
-      className="spx-dash-root min-h-screen bg-[#000000] text-white flex flex-col font-sans"
+      className="spx-dash-root min-h-screen bg-[#07090d] text-white flex flex-col font-sans overflow-x-clip"
       data-dash-theme={dashTheme}
     >
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto h-15 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <a href="/" className="flex items-center gap-2.5 shrink-0">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#07090d]/95 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto min-h-15 py-2 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <a href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX"
               width={28}
               height={28}
-              className="size-7 object-contain"
+              className="size-7 object-contain shrink-0"
             />
             <span className="font-semibold text-sm tracking-tight text-white">SparrowX</span>
-            <span className="px-2 py-0.5 rounded-full border border-white/[0.12] bg-white/[0.05] text-[11px] font-medium text-zinc-300">
+            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-white/[0.12] bg-white/[0.05] text-[11px] font-medium text-zinc-300">
               Billing
             </span>
           </a>
@@ -265,16 +265,16 @@ function BillingPage() {
             <a href="https://file.sparrowx.net" className="hover:text-white transition-colors">Drop</a>
           </nav>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0">
             <DashboardThemeToggle compact />
             {authenticated && userEmail ? (
-              <span className="px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#080808] font-mono text-[11px] text-zinc-300 max-w-[180px] truncate">
+              <span className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#080808] font-mono text-[11px] text-zinc-300 max-w-[120px] sm:max-w-[180px] truncate">
                 {userEmail}
               </span>
             ) : (
               <a
                 href="/login?next=/billing"
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-3 sm:px-3.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold transition-colors shrink-0"
               >
                 <Lock className="size-3.5" aria-hidden="true" />
                 <span>Sign In</span>
@@ -284,12 +284,12 @@ function BillingPage() {
         </div>
       </header>
 
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
+      <main id="main-content" className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-6 py-6 sm:py-12 space-y-8 sm:space-y-12">
         {/* Asymmetric Top Overview & Sparrow Credits Top-Up */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-5 rounded-2xl border border-white/[0.1] bg-[#080808] p-6 sm:p-7 flex flex-col justify-between gap-6">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+          <div className="lg:col-span-5 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-7 flex flex-col justify-between gap-5 sm:gap-6">
             <div className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight text-white">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                 Billing &amp; Credits
               </h1>
               <p className="text-sm text-zinc-400 leading-relaxed">
@@ -297,12 +297,12 @@ function BillingPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.09] bg-[#000000] p-4 flex items-center justify-between gap-3">
+            <div className="rounded-xl border border-white/[0.08] bg-[#07090d] p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <SparrowxCoinIcon className="size-7 shrink-0" size={28} lowPriority />
                 <div className="min-w-0 tabular-nums">
                   <div className="text-[11px] text-zinc-400">Available balance</div>
-                  <div className="text-2xl font-semibold text-white font-mono truncate">
+                  <div className="text-xl sm:text-2xl font-semibold text-white font-mono truncate">
                     {loadingWallet
                       ? "…"
                       : authenticated
@@ -317,7 +317,7 @@ function BillingPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-2xl border border-white/[0.1] bg-[#080808] p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div className="lg:col-span-7 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-7 flex flex-col justify-between gap-5">
             <div className="space-y-1">
               <h2 className="text-lg font-semibold text-white">Add Sparrow Credits</h2>
               <p className="text-xs text-zinc-400">
@@ -325,14 +325,14 @@ function BillingPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {CREDIT_PRESETS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   aria-pressed={safeTopup === preset}
                   onClick={() => setTopupAmount(preset)}
-                  className={`h-10 rounded-lg border text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+                  className={`min-h-[44px] sm:h-10 rounded-lg border text-xs font-mono tabular-nums cursor-pointer transition-colors ${
                     safeTopup === preset
                       ? "border-white bg-white text-black font-semibold"
                       : "border-white/[0.12] bg-[#000000] text-zinc-300 hover:border-white/30"
@@ -379,17 +379,17 @@ function BillingPage() {
         </section>
 
         {/* Section 2: All Services Catalog */}
-        <section className="space-y-5">
+        <section className="space-y-5 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-xl font-semibold text-white tracking-tight">Plans &amp; Services</h2>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
               {CATEGORY_TABS.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   aria-pressed={activeCategory === cat.id}
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     activeCategory === cat.id
                       ? "bg-white text-black font-semibold"
                       : "border border-white/[0.1] bg-[#080808] text-zinc-400 hover:text-white"
@@ -405,7 +405,7 @@ function BillingPage() {
             {visiblePlans.map((plan) => (
               <div
                 key={plan.id}
-                className="rounded-2xl border border-white/[0.09] bg-[#080808] p-5 flex flex-col justify-between gap-5"
+                className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-5 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -423,7 +423,7 @@ function BillingPage() {
                 {plan.href ? (
                   <a
                     href={plan.href}
-                    className="h-10 rounded-lg border border-white/[0.14] bg-[#000000] hover:bg-white/[0.08] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="min-h-[44px] sm:h-10 rounded-lg border border-white/[0.14] bg-[#000000] hover:bg-white/[0.08] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <span>{plan.ctaLabel || "Configure"}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -439,7 +439,7 @@ function BillingPage() {
                         amountInr: plan.priceInr,
                       })
                     }
-                    className="h-10 rounded-lg bg-white hover:bg-zinc-200 text-xs font-semibold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="min-h-[44px] sm:h-10 rounded-lg bg-white hover:bg-zinc-200 text-xs font-semibold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <span>Pay ₹{plan.priceInr.toLocaleString("en-IN")}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -453,20 +453,20 @@ function BillingPage() {
         </section>
 
         {/* Section 3: Active Services, Invoices & Support Tickets */}
-        <section className="space-y-4 pt-2 border-t border-white/[0.08]">
+        <section className="space-y-4 pt-2 border-t border-white/[0.08] min-w-0">
           <h2 className="text-xl font-semibold text-white tracking-tight">
             Services, Invoices &amp; Support
           </h2>
           {authenticated && userEmail ? (
             <ClientBillingHub initialTab="overview" customerEmail={userEmail} />
           ) : (
-            <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-8 text-center space-y-3">
+            <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-6 sm:p-8 text-center space-y-3">
               <p className="text-sm text-zinc-300">
                 Sign in to view your active services, download invoices, and manage support tickets.
               </p>
               <a
                 href="/login?next=/billing"
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-white hover:bg-zinc-200 text-black text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-2 min-h-[44px] sm:h-10 px-5 rounded-lg bg-white hover:bg-zinc-200 text-black text-xs font-semibold transition-colors"
               >
                 <Lock className="size-3.5" aria-hidden="true" />
                 <span>Sign in to view billing</span>

@@ -1,0 +1,101 @@
+# ==============================================================================
+# OFFICIAL PAYMENTER (PHP/Laravel + Filament) STACK FOR SPARROWX
+# ==============================================================================
+# Isolated MariaDB + Redis + Official ghcr.io/paymenter/paymenter:latest
+# SAFE: Uses its own volumes & never touches sparrowx_postgres / sparrowx_pgdata.
+# Joins the existing external `sparrowx_net` network so SparrowX can reach it
+# internally at http://sparrowx-paymenter:80 and NPM can proxy billing.sparrowx.net.
+# ==============================================================================
+
+networks:
+  sparrowx_net:
+    external: true
+    name: sparrowx_net
+  paymenter_internal:
+    driver: bridge
+
+volumes:
+  paymenter_db_data:
+    driver: local
+  paymenter_redis_data:
+    driver: local
+  paymenter_storage:
+    driver: local
+  paymenter_extensions:
+    driver: local
+  paymenter_themes:
+    driver: local
+
+services:
+  paymenter-db:
+    image: mariadb:10.11
+    container_name: sparrowx_paymenter_db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: ${PAYMENTER_DB_DATABASE:-paymenter}
+      MYSQL_USER: ${PAYMENTER_DB_USERNAME:-paymenter}
+      MYSQL_PASSWORD: ${PAYMENTER_DB_PASSWORD:?PAYMENTER_DB_PASSWORD must be set}
+      MYSQL_ROOT_PASSWORD: ${PAYMENTER_DB_ROOT_PASSWORD:?PAYMENTER_DB_ROOT_PASSWORD must be set}
+    volumes:
+      - paymenter_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - paymenter_internal
+
+  paymenter-redis:
+    image: redis:7-alpine
+    container_name: sparrowx_paymenter_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${PAYMENTER_REDIS_PASSWORD:?PAYMENTER_REDIS_PASSWORD must be set}
+    volumes:
+      - paymenter_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${PAYMENTER_REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - paymenter_internal
+
+  paymenter:
+    image: ghcr.io/paymenter/paymenter:latest
+    container_name: sparrowx-paymenter
+    restart: unless-stopped
+    depends_on:
+      paymenter-db:
+        condition: service_healthy
+      paymenter-redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PAYMENTER_HOST_PORT:-8085}:80"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${PAYMENTER_APP_URL:-https://billing.sparrowx.net}
+      APP_KEY: ${PAYMENTER_APP_KEY:?PAYMENTER_APP_KEY must be set}
+      APP_TIMEZONE: ${PAYMENTER_TIMEZONE:-UTC}
+      DB_CONNECTION: mariadb
+      DB_HOST: paymenter-db
+      DB_PORT: 3306
+      DB_DATABASE: ${PAYMENTER_DB_DATABASE:-paymenter}
+      DB_USERNAME: ${PAYMENTER_DB_USERNAME:-paymenter}
+      DB_PASSWORD: ${PAYMENTER_DB_PASSWORD:?PAYMENTER_DB_PASSWORD must be set}
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: paymenter-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${PAYMENTER_REDIS_PASSWORD:?PAYMENTER_REDIS_PASSWORD must be set}
+      TRUSTED_PROXIES: "*"
+    volumes:
+      - paymenter_storage:/app/storage
+      - paymenter_extensions:/app/extensions
+      - paymenter_themes:/app/themes
+    networks:
+      - paymenter_internal
+      - sparrowx_net

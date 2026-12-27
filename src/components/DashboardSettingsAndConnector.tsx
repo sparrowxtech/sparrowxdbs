@@ -452,47 +452,73 @@ print(r.json())`;
   const vpsConnectorCommand = `curl -sSL https://sparrowx.net/install-connector.sh | SPX_KEY="${dbConfig.dashboardApiKey}" SPX_TENANT="${tenantId}" SPX_CLIENT_ID="${dbConfig.apiClientId}" bash`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 min-w-0 max-w-full">
       {/* 1. Header & Sovereign Tenant Isolation Identity */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end min-w-0">
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-primary">
-            <Lock className="size-3.5" />
+            <Lock className="size-3.5 shrink-0" />
             <span>Sovereign Tenant Environment & Database</span>
           </div>
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+          <h1 className="text-xl font-bold text-foreground sm:text-3xl break-words">
             Settings, Dashboard API & Connectors
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm max-w-3xl">
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm max-w-3xl leading-relaxed">
             Each dashboard has a 100% physically isolated database, separate IP records table, and resettable API credentials.
             Manage your server IPs and connect your website or server using our drop-in connector files below.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-xs font-semibold text-primary flex items-center gap-1.5">
-            <Database className="size-3.5" />
-            <span>{dbConfig.databaseName}</span>
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 sm:px-3 py-1 font-mono text-[11px] sm:text-xs font-semibold text-primary flex items-center gap-1.5 max-w-full">
+            <Database className="size-3.5 shrink-0" />
+            <span className="break-all">{dbConfig.databaseName}</span>
           </span>
-          <span className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-semibold text-cyan-400 flex items-center gap-1.5">
-            <Table className="size-3.5" />
-            <span>Table: {dbConfig.ipTableName}</span>
+          <span className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 sm:px-3 py-1 font-mono text-[11px] sm:text-xs font-semibold text-cyan-400 flex items-center gap-1.5 max-w-full">
+            <Table className="size-3.5 shrink-0" />
+            <span className="break-all">Table: {dbConfig.ipTableName}</span>
           </span>
-          <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5" />
+          <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 sm:px-3 py-1 font-mono text-[11px] sm:text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+            <ShieldCheck className="size-3.5 shrink-0" />
             <span>Partition {dbConfig.partitionStatus}</span>
           </span>
         </div>
       </section>
 
+      {/* Mobile & Tablet Horizontal Section Jump Rail (< lg) */}
+      <nav
+        aria-label="Settings sections"
+        className="flex lg:hidden items-center gap-2 overflow-x-auto pb-2 border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {[
+          { href: "#settings-credentials", label: "API Credentials" },
+          { href: "#settings-hosted-db", label: "Hosted DB API" },
+          { href: "#settings-tenant-ips", label: "IP Table" },
+          { href: "#settings-web-connector", label: "Website Connector" },
+          { href: "#settings-vps-connector", label: "VPS Connector" },
+          { href: "#settings-policies", label: "Security Policies" },
+        ].map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            className="shrink-0 whitespace-nowrap inline-flex items-center min-h-[44px] rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground transition-colors"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
       {/* 2. DASHBOARD API CREDENTIALS & EASY CREDENTIAL RESET */}
-      <section className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3.5">
-          <div className="flex items-center gap-2">
-            <div className="grid size-8 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
+      <section
+        id="settings-credentials"
+        className="min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-5 lg:p-6 space-y-4 shadow-sm scroll-mt-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3.5">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
               <KeyRound className="size-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-bold text-foreground">API Credentials & ID Management</h2>
               <p className="text-[11px] text-muted-foreground">
                 Dedicated Client API ID and private Secret Key for your isolated database partition. Reset credentials anytime with 1 click.
@@ -500,15 +526,15 @@ print(r.json())`;
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setShowResetConfirm(!showResetConfirm)}
-              className="h-8 gap-1.5 text-xs font-semibold border-amber-500/40 text-amber-400 hover:bg-amber-500/10 hover:text-amber-300"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto gap-1.5 text-xs font-semibold border-amber-500/40 text-amber-400 hover:bg-amber-500/10 hover:text-amber-300"
             >
-              <RotateCcw className="size-3" />
+              <RotateCcw className="size-3.5 sm:size-3" />
               <span>Reset API IDs & Keys</span>
             </Button>
           </div>
@@ -516,25 +542,25 @@ print(r.json())`;
 
         {/* Quick Reset Confirmation Panel */}
         {showResetConfirm && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-4 space-y-3 animate-in fade-in-50 duration-150">
+          <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-3.5 sm:p-4 space-y-3 animate-in fade-in-50 duration-150">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-1 text-xs">
-                <div className="font-bold text-amber-300">Reset API Credentials for {tenantName}</div>
+              <div className="space-y-1 text-xs min-w-0">
+                <div className="font-bold text-amber-300 break-words">Reset API Credentials for {tenantName}</div>
                 <p className="text-zinc-300 leading-relaxed">
                   Resetting credentials will immediately revoke existing tokens and issue fresh cryptographically signed keys. Connectors running previous credentials will need to be updated.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-500/20">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-2 border-t border-amber-500/20">
               <span className="text-xs text-zinc-300">Choose action:</span>
               <Button
                 type="button"
                 size="sm"
                 disabled={isResetting}
                 onClick={() => handleResetCredentials("all")}
-                className="h-7 text-xs font-semibold bg-amber-500 text-black hover:bg-amber-400"
+                className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs font-semibold bg-amber-500 text-black hover:bg-amber-400"
               >
                 {isResetting && resetSelection === "all" ? "Resetting..." : "Reset Both (API ID + Secret Key)"}
               </Button>
@@ -544,7 +570,7 @@ print(r.json())`;
                 variant="outline"
                 disabled={isResetting}
                 onClick={() => handleResetCredentials("key_only")}
-                className="h-7 text-xs border-zinc-700 hover:text-white"
+                className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs border-zinc-700 hover:text-white"
               >
                 Reset API Key Only
               </Button>
@@ -554,7 +580,7 @@ print(r.json())`;
                 variant="outline"
                 disabled={isResetting}
                 onClick={() => handleResetCredentials("id_only")}
-                className="h-7 text-xs border-zinc-700 hover:text-white"
+                className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs border-zinc-700 hover:text-white"
               >
                 Reset Client ID Only
               </Button>
@@ -563,7 +589,7 @@ print(r.json())`;
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowResetConfirm(false)}
-                className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto"
+                className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs text-muted-foreground hover:text-foreground sm:ml-auto"
               >
                 Cancel
               </Button>
@@ -572,110 +598,110 @@ print(r.json())`;
         )}
 
         {lastResetFeedback && (
-          <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
-              <span>{lastResetFeedback} Connectors have been updated with your new credentials.</span>
+          <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+              <span className="break-words">{lastResetFeedback} Connectors have been updated with your new credentials.</span>
             </div>
             <button
               type="button"
               onClick={() => setLastResetFeedback(null)}
-              className="text-xs text-emerald-400 hover:text-white font-mono"
+              className="min-h-[44px] sm:min-h-0 px-2 text-xs text-emerald-400 hover:text-white font-mono cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {/* Card 1: Client API ID */}
-          <div className="rounded-lg border border-border bg-background p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs font-semibold text-foreground">Client API ID</span>
               <span className="text-[10px] font-mono text-cyan-400 font-bold uppercase">Application ID</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <input
                 type="text"
                 readOnly
                 value={dbConfig.apiClientId}
-                className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none select-all"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full min-w-0 rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none select-all"
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={() => handleCopy(dbConfig.apiClientId, "clientId")}
-                className="h-9 gap-1 text-xs shrink-0"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1 text-xs shrink-0"
               >
                 {copiedClientId ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedClientId ? "Copied" : "Copy"}</span>
               </Button>
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              Pass as <code className="text-primary font-mono">x-sparrowx-client-id</code> header or <code className="text-primary font-mono">data-spx-client-id</code> attribute.
+            <p className="text-[10px] text-muted-foreground break-words">
+              Pass as <code className="text-primary font-mono break-all">x-sparrowx-client-id</code> header or <code className="text-primary font-mono break-all">data-spx-client-id</code> attribute.
             </p>
           </div>
 
           {/* Card 2: Dashboard API Key */}
-          <div className="rounded-lg border border-border bg-background p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs font-semibold text-foreground">Dashboard API Key</span>
               <button
                 type="button"
                 onClick={() => setShowApiKey(!showApiKey)}
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 px-1 text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
               >
                 {showApiKey ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
                 <span>{showApiKey ? "Hide" : "Reveal"}</span>
               </button>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <input
                 type={showApiKey ? "text" : "password"}
                 readOnly
                 value={dbConfig.dashboardApiKey}
-                className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none select-all"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full min-w-0 rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none select-all"
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={() => handleCopy(dbConfig.dashboardApiKey, "key")}
-                className="h-9 gap-1 text-xs shrink-0"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1 text-xs shrink-0"
               >
                 {copiedKey ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedKey ? "Copied" : "Copy"}</span>
               </Button>
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              Pass as <code className="text-primary font-mono">x-sparrowx-key</code> header or <code className="text-primary font-mono">data-spx-key</code> attribute.
+            <p className="text-[10px] text-muted-foreground break-words">
+              Pass as <code className="text-primary font-mono break-all">x-sparrowx-key</code> header or <code className="text-primary font-mono break-all">data-spx-key</code> attribute.
             </p>
           </div>
 
           {/* Card 3: Database Partition Architecture */}
-          <div className="rounded-lg border border-border bg-background p-3.5 space-y-2 sm:col-span-2 lg:col-span-1">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 space-y-2 md:col-span-2 lg:col-span-1">
             <span className="text-xs font-semibold text-foreground">Database Partition Details</span>
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-              <div className="rounded border border-border/60 bg-card p-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+              <div className="min-w-0 rounded border border-border/60 bg-card p-2">
                 <div className="text-[10px] text-muted-foreground font-sans uppercase">Dedicated Database</div>
-                <div className="mt-0.5 font-bold text-primary truncate" title={dbConfig.databaseName}>
+                <div className="mt-0.5 font-bold text-primary break-all" title={dbConfig.databaseName}>
                   {dbConfig.databaseName}
                 </div>
               </div>
-              <div className="rounded border border-border/60 bg-card p-2">
+              <div className="min-w-0 rounded border border-border/60 bg-card p-2">
                 <div className="text-[10px] text-muted-foreground font-sans uppercase">Dedicated IP Table</div>
-                <div className="mt-0.5 font-bold text-cyan-400 truncate" title={dbConfig.ipTableName}>
+                <div className="mt-0.5 font-bold text-cyan-400 break-all" title={dbConfig.ipTableName}>
                   {dbConfig.ipTableName}
                 </div>
               </div>
-              <div className="rounded border border-border/60 bg-card p-2">
+              <div className="min-w-0 rounded border border-border/60 bg-card p-2">
                 <div className="text-[10px] text-muted-foreground font-sans uppercase">Encryption</div>
-                <div className="mt-0.5 font-bold text-emerald-400 truncate">
+                <div className="mt-0.5 font-bold text-emerald-400 break-words">
                   AES-256 Hardware KMS
                 </div>
               </div>
-              <div className="rounded border border-border/60 bg-card p-2">
+              <div className="min-w-0 rounded border border-border/60 bg-card p-2">
                 <div className="text-[10px] text-muted-foreground font-sans uppercase">Ingress Endpoint</div>
-                <div className="mt-0.5 font-bold text-foreground truncate">
+                <div className="mt-0.5 font-bold text-foreground break-all">
                   {dbConfig.apiIngestEndpoint}/verify
                 </div>
               </div>
@@ -685,14 +711,17 @@ print(r.json())`;
       </section>
 
       {/* 2B. HOSTED DATABASE REST API & PERSONAL KEY GENERATOR (PRIVATE TO ACCOUNT) */}
-      <section className="rounded-xl border border-emerald-500/30 bg-card p-5 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="grid size-8 place-items-center rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+      <section
+        id="settings-hosted-db"
+        className="min-w-0 rounded-xl border border-emerald-500/30 bg-card p-3.5 sm:p-5 lg:p-6 space-y-4 shadow-sm scroll-mt-4"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border pb-3.5">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
               <Database className="size-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-foreground">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground break-words">
                 Hosted Database REST API &amp; SDK Connection (Private to Your Account)
               </h2>
               <p className="text-[11px] text-muted-foreground">
@@ -701,15 +730,15 @@ print(r.json())`;
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleGenerateNewDbApiKey}
-              className="h-8 gap-1.5 text-xs font-semibold border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto gap-1.5 text-xs font-semibold border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
             >
-              <RotateCcw className="size-3" />
+              <RotateCcw className="size-3.5 sm:size-3" />
               <span>Generate New API Key</span>
             </Button>
             <Button
@@ -717,7 +746,7 @@ print(r.json())`;
               size="sm"
               disabled={isTestingDbApi}
               onClick={handleTestDbApiConnection}
-              className="h-8 gap-1.5 text-xs font-semibold bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto gap-1.5 text-xs font-semibold bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
             >
               <Zap className={`size-3.5 ${isTestingDbApi ? "animate-pulse" : ""}`} />
               <span>{isTestingDbApi ? "Testing..." : "Test Database API Connection"}</span>
@@ -725,25 +754,25 @@ print(r.json())`;
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {/* Private Hosted REST Base URL */}
-          <div className="rounded-lg border border-border bg-background p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs font-semibold text-foreground">Private Hosted REST API Base URL</span>
               <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Authenticated Only</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <input
                 type="text"
                 readOnly
                 value={hostedDbBaseUrl}
-                className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-emerald-400 outline-none select-all"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full min-w-0 rounded-md border border-border bg-card px-3 font-mono text-xs text-emerald-400 outline-none select-all"
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={() => handleCopyDbField(hostedDbBaseUrl, "url")}
-                className="h-9 gap-1 text-xs shrink-0"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1 text-xs shrink-0"
               >
                 {copiedDbUrl ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedDbUrl ? "Copied" : "Copy"}</span>
@@ -752,23 +781,23 @@ print(r.json())`;
           </div>
 
           {/* Tenant-Scoped Endpoint */}
-          <div className="rounded-lg border border-border bg-background p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs font-semibold text-foreground">Your Scoped Database Endpoint</span>
-              <span className="text-[10px] font-mono text-cyan-400 font-bold uppercase">{dbConfig.ipTableName}</span>
+              <span className="text-[10px] font-mono text-cyan-400 font-bold uppercase break-all">{dbConfig.ipTableName}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <input
                 type="text"
                 readOnly
                 value={tenantScopedEndpoint}
-                className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-cyan-300 outline-none select-all"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full min-w-0 rounded-md border border-border bg-card px-3 font-mono text-xs text-cyan-300 outline-none select-all"
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={() => handleCopyDbField(tenantScopedEndpoint, "endpoint")}
-                className="h-9 gap-1 text-xs shrink-0"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1 text-xs shrink-0"
               >
                 {copiedDbEndpoint ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedDbEndpoint ? "Copied" : "Copy"}</span>
@@ -778,18 +807,18 @@ print(r.json())`;
         </div>
 
         {/* Active Key Summary & Connection Test Feedback */}
-        <div className="rounded-lg border border-border bg-background p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="rounded-lg border border-border bg-background p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Lock className="size-3.5 text-emerald-400 shrink-0" />
             <span className="text-muted-foreground">Active Personal Key:</span>
-            <code className="text-foreground truncate">
+            <code className="text-foreground break-all">
               {showApiKey ? dbConfig.dashboardApiKey : `${dbConfig.dashboardApiKey.slice(0, 10)}••••••••••••${dbConfig.dashboardApiKey.slice(-4)}`}
             </code>
           </div>
           <button
             type="button"
             onClick={() => setShowApiKey(!showApiKey)}
-            className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 px-1 text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             {showApiKey ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
             <span>{showApiKey ? "Hide Key" : "Reveal Key"}</span>
@@ -798,29 +827,29 @@ print(r.json())`;
 
         {dbApiTestResult && (
           <div
-            className={`rounded-lg border p-3 text-xs flex items-center gap-2 ${
+            className={`rounded-lg border p-3 text-xs flex items-start sm:items-center gap-2 ${
               dbApiTestResult.success
                 ? "border-emerald-500/40 bg-emerald-950/20 text-emerald-300"
                 : "border-amber-500/40 bg-amber-950/20 text-amber-300"
             }`}
           >
             {dbApiTestResult.success ? (
-              <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
             ) : (
-              <AlertTriangle className="size-4 text-amber-400 shrink-0" />
+              <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
             )}
-            <span>{dbApiTestResult.message}</span>
+            <span className="break-words">{dbApiTestResult.message}</span>
           </div>
         )}
 
         {/* Code Snippet Generator Tabs */}
-        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 bg-card p-1 rounded-md border border-border text-xs font-mono">
+        <div className="min-w-0 rounded-lg border border-border bg-background p-3 sm:p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-1 bg-card p-1 rounded-md border border-border text-xs font-mono overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setDbApiCodeTab("curl")}
-                className={`px-2.5 py-1 rounded transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded transition-colors cursor-pointer ${
                   dbApiCodeTab === "curl" ? "bg-emerald-500 text-zinc-950 font-bold" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -829,7 +858,7 @@ print(r.json())`;
               <button
                 type="button"
                 onClick={() => setDbApiCodeTab("js")}
-                className={`px-2.5 py-1 rounded transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded transition-colors cursor-pointer ${
                   dbApiCodeTab === "js" ? "bg-emerald-500 text-zinc-950 font-bold" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -838,7 +867,7 @@ print(r.json())`;
               <button
                 type="button"
                 onClick={() => setDbApiCodeTab("python")}
-                className={`px-2.5 py-1 rounded transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded transition-colors cursor-pointer ${
                   dbApiCodeTab === "python" ? "bg-emerald-500 text-zinc-950 font-bold" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -851,30 +880,35 @@ print(r.json())`;
               variant="outline"
               size="sm"
               onClick={() => handleCopyDbField(dbApiSnippet, "snippet")}
-              className="h-7 gap-1 text-xs"
+              className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto gap-1 text-xs"
             >
               {copiedDbSnippet ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
               <span>{copiedDbSnippet ? "Copied" : "Copy Snippet"}</span>
             </Button>
           </div>
 
-          <pre className="rounded-md border border-border bg-card p-3 font-mono text-[11px] text-emerald-400 overflow-x-auto leading-relaxed">
-            {dbApiSnippet}
-          </pre>
+          <div className="overflow-x-auto max-w-full">
+            <pre className="rounded-md border border-border bg-card p-3 font-mono text-[11px] text-emerald-400 overflow-x-auto leading-relaxed">
+              {dbApiSnippet}
+            </pre>
+          </div>
         </div>
       </section>
 
       {/* 3. DEDICATED SEPARATE DATABASE TABLE FOR CLIENT TENANT IPS */}
-      <section className="rounded-xl border border-cyan-500/30 bg-card p-5 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3.5">
-          <div className="flex items-center gap-2">
-            <div className="grid size-8 place-items-center rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
+      <section
+        id="settings-tenant-ips"
+        className="min-w-0 rounded-xl border border-cyan-500/30 bg-card p-3.5 sm:p-5 lg:p-6 space-y-4 shadow-sm scroll-mt-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-border pb-3.5">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
               <Network className="size-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground flex flex-wrap items-center gap-2">
                 <span>Dedicated Tenant IP Database Table</span>
-                <span className="rounded bg-cyan-500/20 px-2 py-0.5 font-mono text-[11px] text-cyan-300 font-bold">
+                <span className="rounded bg-cyan-500/20 px-2 py-0.5 font-mono text-[11px] text-cyan-300 font-bold break-all">
                   {dbConfig.ipTableName}
                 </span>
               </h2>
@@ -884,7 +918,7 @@ print(r.json())`;
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="rounded-md border border-cyan-500/30 bg-cyan-950/30 px-2.5 py-1 text-xs font-mono font-semibold text-cyan-300">
               {tenantIps.length} IP Record{tenantIps.length === 1 ? "" : "s"} in Table
             </span>
@@ -892,19 +926,19 @@ print(r.json())`;
         </div>
 
         {/* Add IP Form */}
-        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
-          <div className="font-semibold text-xs text-foreground flex items-center justify-between">
+        <div className="rounded-lg border border-border bg-background p-3.5 sm:p-4 space-y-3 min-w-0">
+          <div className="font-semibold text-xs text-foreground flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5">
-              <Plus className="size-3.5 text-cyan-400" />
+              <Plus className="size-3.5 text-cyan-400 shrink-0" />
               <span>Add IP Address to Database Table</span>
             </span>
-            <span className="text-[10px] font-mono text-muted-foreground">
+            <span className="text-[10px] font-mono text-muted-foreground break-all">
               Target Table: <code className="text-cyan-400">{dbConfig.ipTableName}</code>
             </span>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0">
               <label className="text-[10px] uppercase font-semibold text-muted-foreground">IP Address or CIDR *</label>
               <input
                 type="text"
@@ -914,27 +948,27 @@ print(r.json())`;
                   setIpFormError(null);
                 }}
                 placeholder="e.g. 76.76.21.30 or 198.51.100.0/24"
-                className="mt-1 h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-cyan-400"
+                className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-cyan-400"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-[10px] uppercase font-semibold text-muted-foreground">Host Label / Name</label>
               <input
                 type="text"
                 value={newIpLabel}
                 onChange={(e) => setNewIpLabel(e.target.value)}
                 placeholder="e.g. Primary Production Server"
-                className="mt-1 h-9 w-full rounded-md border border-border bg-card px-3 text-xs text-foreground outline-none focus:border-cyan-400"
+                className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-card px-3 text-xs text-foreground outline-none focus:border-cyan-400"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-[10px] uppercase font-semibold text-muted-foreground">IP Purpose / Type</label>
               <select
                 value={newIpType}
                 onChange={(e) => setNewIpType(e.target.value as TenantDatabaseIpRecord["type"])}
-                className="mt-1 h-9 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-cyan-400"
+                className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-cyan-400"
               >
                 <option value="server_wan">Server Origin (WAN Public IP)</option>
                 <option value="waf_origin">WAF Protected Web Host</option>
@@ -943,12 +977,12 @@ print(r.json())`;
               </select>
             </div>
 
-            <div className="flex flex-col justify-end">
+            <div className="flex flex-col justify-end min-w-0">
               <Button
                 type="button"
                 onClick={handleAddIp}
                 disabled={isAddingIp || !newIpAddress.trim()}
-                className="h-9 gap-1.5 text-xs font-semibold bg-cyan-500 text-black hover:bg-cyan-400"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full gap-1.5 text-xs font-semibold bg-cyan-500 text-black hover:bg-cyan-400"
               >
                 {isAddingIp ? (
                   <>
@@ -967,33 +1001,33 @@ print(r.json())`;
 
           {/* Error & Success Feedback */}
           {ipFormError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
-              <AlertTriangle className="size-4 shrink-0 text-destructive" />
-              <span>{ipFormError}</span>
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-start sm:items-center gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-destructive mt-0.5 sm:mt-0" />
+              <span className="break-words">{ipFormError}</span>
             </div>
           )}
 
           {ipFormSuccess && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 flex items-center gap-2">
-              <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
-              <span>{ipFormSuccess}</span>
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 flex items-start sm:items-center gap-2">
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-400 mt-0.5 sm:mt-0" />
+              <span className="break-words">{ipFormSuccess}</span>
             </div>
           )}
         </div>
 
         {/* Database IP Records Table */}
-        <div className="rounded-lg border border-border bg-background overflow-hidden">
+        <div className="rounded-lg border border-border bg-background overflow-hidden min-w-0">
           {tenantIps.length === 0 ? (
-            <div className="p-8 text-center space-y-2">
+            <div className="p-6 sm:p-8 text-center space-y-2">
               <Network className="size-8 mx-auto text-muted-foreground/50" />
               <div className="text-xs font-bold text-foreground">No IP addresses registered in table yet</div>
-              <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
-                Add your website or server public IP above. It will be stored in your dedicated database table <code className="text-cyan-400">{dbConfig.ipTableName}</code> and protected by SparrowX.
+              <p className="text-[11px] text-muted-foreground max-w-md mx-auto break-words">
+                Add your website or server public IP above. It will be stored in your dedicated database table <code className="text-cyan-400 break-all">{dbConfig.ipTableName}</code> and protected by SparrowX.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto max-w-full">
+              <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="border-b border-border bg-card/60 text-[10px] uppercase font-semibold text-muted-foreground">
                   <tr>
                     <th className="py-2.5 px-3">IP Address</th>
@@ -1008,24 +1042,24 @@ print(r.json())`;
                     <tr key={ipRec.id} className="hover:bg-card/40 transition-colors">
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-foreground text-xs">{ipRec.ipAddress}</span>
+                          <span className="font-mono font-bold text-foreground text-xs break-all">{ipRec.ipAddress}</span>
                           <button
                             type="button"
                             onClick={() => handleCopyIp(ipRec.ipAddress, ipRec.id)}
-                            className="text-muted-foreground hover:text-foreground cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
                             title="Copy IP"
                           >
                             {copiedIpId === ipRec.id ? (
-                              <Check className="size-3 text-emerald-400" />
+                              <Check className="size-3.5 sm:size-3 text-emerald-400" />
                             ) : (
-                              <Copy className="size-3" />
+                              <Copy className="size-3.5 sm:size-3" />
                             )}
                           </button>
                         </div>
                       </td>
 
                       <td className="py-3 px-3">
-                        <div className="font-medium text-foreground">{ipRec.label}</div>
+                        <div className="font-medium text-foreground break-words">{ipRec.label}</div>
                         <span className="mt-0.5 inline-block rounded bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-mono text-cyan-400 font-semibold">
                           {ipRec.type === "server_wan"
                             ? "Server Origin (WAN)"
@@ -1038,12 +1072,12 @@ print(r.json())`;
                       </td>
 
                       <td className="py-3 px-3 hidden md:table-cell">
-                        <code className="text-[10px] text-muted-foreground font-mono bg-card px-1.5 py-0.5 rounded border border-border/40">
+                        <code className="text-[10px] text-muted-foreground font-mono bg-card px-1.5 py-0.5 rounded border border-border/40 break-all">
                           {ipRec.tableName}
                         </code>
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {ipRec.lastProbeStatus === "Reachable" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
                             <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -1062,7 +1096,7 @@ print(r.json())`;
                         )}
                       </td>
 
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             type="button"
@@ -1070,7 +1104,7 @@ print(r.json())`;
                             variant="outline"
                             disabled={probingIpId === ipRec.id}
                             onClick={() => handleProbeIp(ipRec.id)}
-                            className="h-7 px-2 text-[11px] gap-1 border-border/80"
+                            className="min-h-[44px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 text-[11px] gap-1 border-border/80"
                             title="Run live connectivity probe on this IP"
                           >
                             <RefreshCw className={`size-3 ${probingIpId === ipRec.id ? "animate-spin text-cyan-400" : ""}`} />
@@ -1085,7 +1119,7 @@ print(r.json())`;
                               setServerHostInput(ipRec.ipAddress);
                               showToast(`Active server IP set to ${ipRec.ipAddress}`);
                             }}
-                            className="h-7 px-2 text-[11px] text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10"
+                            className="min-h-[44px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 text-[11px] text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10"
                             title="Set as target host in VPS connector form below"
                           >
                             <span>Use in VPS</span>
@@ -1096,7 +1130,7 @@ print(r.json())`;
                             size="sm"
                             variant="ghost"
                             onClick={() => handleRemoveIp(ipRec.id)}
-                            className="h-7 px-1.5 text-destructive hover:bg-destructive/10"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 px-2 sm:px-1.5 text-destructive hover:bg-destructive/10"
                             title="Delete IP record from database"
                           >
                             <Trash2 className="size-3.5" />
@@ -1113,12 +1147,15 @@ print(r.json())`;
       </section>
 
       {/* 4. WEBSITE CONNECTOR (HTML DROP-IN SCRIPT) */}
-      <section className="rounded-xl border border-primary/30 bg-card p-5 space-y-4 shadow-sm">
-        <div className="flex items-center gap-2.5 border-b border-border pb-3.5">
-          <div className="grid size-8 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
+      <section
+        id="settings-web-connector"
+        className="min-w-0 rounded-xl border border-primary/30 bg-card p-3.5 sm:p-5 lg:p-6 space-y-4 shadow-sm scroll-mt-4"
+      >
+        <div className="flex items-start sm:items-center gap-2.5 border-b border-border pb-3.5">
+          <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
             <Globe2 className="size-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-foreground">Website HTML Profile Connector</h2>
             <p className="text-[11px] text-muted-foreground">
               Copy and paste this single script into your website&apos;s HTML profile (<code className="text-foreground">&lt;head&gt;</code> or <code className="text-foreground">&lt;body&gt;</code>) to activate defense.
@@ -1127,8 +1164,8 @@ print(r.json())`;
         </div>
 
         {/* Code Snippet Box */}
-        <div className="rounded-lg border border-border bg-black/90 p-4 font-mono text-xs text-zinc-300 space-y-3">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="min-w-0 rounded-lg border border-border bg-black/90 p-3 sm:p-4 font-mono text-xs text-zinc-300 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
             <span className="text-[11px] text-zinc-400 font-sans font-semibold">
               Drop-In Script Tag (HTML / WordPress / Next.js / PHP / React / Webflow)
             </span>
@@ -1137,37 +1174,39 @@ print(r.json())`;
               size="sm"
               variant="outline"
               onClick={() => handleCopy(htmlConnectorSnippet, "html")}
-              className="h-7 gap-1 text-[11px] font-sans border-zinc-700 bg-zinc-900 text-zinc-200 hover:text-white"
+              className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto gap-1 text-[11px] font-sans border-zinc-700 bg-zinc-900 text-zinc-200 hover:text-white"
             >
               {copiedHtmlCode ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
               <span>{copiedHtmlCode ? "Copied" : "Copy Code"}</span>
             </Button>
           </div>
-          <pre className="overflow-x-auto text-emerald-300 leading-relaxed text-[11px]">
-            {htmlConnectorSnippet}
-          </pre>
+          <div className="overflow-x-auto max-w-full">
+            <pre className="overflow-x-auto text-emerald-300 leading-relaxed text-[11px]">
+              {htmlConnectorSnippet}
+            </pre>
+          </div>
         </div>
 
         {/* Real Live Website Test Form */}
-        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
+        <div className="rounded-lg border border-border bg-background p-3.5 sm:p-4 space-y-3 min-w-0">
           <div className="font-semibold text-xs text-foreground">
             Test & Confirm Your Website Connection
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-2">
-            <div className="relative w-full">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="relative w-full min-w-0">
               <input
                 type="text"
                 value={websiteTestUrl}
                 onChange={(e) => setWebsiteTestUrl(e.target.value)}
                 placeholder="https://yourdomain.com"
-                className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
               />
             </div>
             <Button
               type="button"
               onClick={handleRunWebsiteTest}
               disabled={isTestingWebsite}
-              className="h-9 gap-1.5 text-xs font-semibold shrink-0 w-full sm:w-auto"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1.5 text-xs font-semibold shrink-0 w-full sm:w-auto"
             >
               {isTestingWebsite ? (
                 <>
@@ -1192,13 +1231,13 @@ print(r.json())`;
                   : "border-destructive/40 bg-destructive/10 text-destructive"
               }`}
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 {websiteResult.success ? (
                   <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5" />
                 ) : (
                   <XCircle className="size-4 text-destructive shrink-0 mt-0.5" />
                 )}
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0 break-words">
                   <div className="font-bold">
                     {websiteResult.success ? "Website Connected Successfully" : "Website Connection Failed"}
                     {websiteResult.latencyMs ? ` (${websiteResult.latencyMs}ms RTT)` : ""}
@@ -1222,12 +1261,15 @@ print(r.json())`;
       </section>
 
       {/* 5. VPS & DEDICATED SERVER CONNECTOR */}
-      <section className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
-        <div className="flex items-center gap-2.5 border-b border-border pb-3.5">
-          <div className="grid size-8 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
+      <section
+        id="settings-vps-connector"
+        className="min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-5 lg:p-6 space-y-4 shadow-sm scroll-mt-4"
+      >
+        <div className="flex items-start sm:items-center gap-2.5 border-b border-border pb-3.5">
+          <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
             <Server className="size-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-foreground">VPS & Dedicated Server Connector</h2>
             <p className="text-[11px] text-muted-foreground">
               Run this 1-line shell script on your Linux VPS (Ubuntu, Debian, RHEL, Alpine) to install the autonomous security agent and bind to your database.
@@ -1236,8 +1278,8 @@ print(r.json())`;
         </div>
 
         {/* Command Box */}
-        <div className="rounded-lg border border-border bg-black/90 p-4 font-mono text-xs text-zinc-300 space-y-3">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="min-w-0 rounded-lg border border-border bg-black/90 p-3 sm:p-4 font-mono text-xs text-zinc-300 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
             <span className="text-[11px] text-zinc-400 font-sans font-semibold">
               Linux Server 1-Command Installer
             </span>
@@ -1246,21 +1288,23 @@ print(r.json())`;
               size="sm"
               variant="outline"
               onClick={() => handleCopy(vpsConnectorCommand, "vps")}
-              className="h-7 gap-1 text-[11px] font-sans border-zinc-700 bg-zinc-900 text-zinc-200 hover:text-white"
+              className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto gap-1 text-[11px] font-sans border-zinc-700 bg-zinc-900 text-zinc-200 hover:text-white"
             >
               {copiedVpsCommand ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
               <span>{copiedVpsCommand ? "Copied" : "Copy Command"}</span>
             </Button>
           </div>
-          <pre className="overflow-x-auto text-amber-300 leading-relaxed text-[11px]">
-            {vpsConnectorCommand}
-          </pre>
+          <div className="overflow-x-auto max-w-full">
+            <pre className="overflow-x-auto text-amber-300 leading-relaxed text-[11px]">
+              {vpsConnectorCommand}
+            </pre>
+          </div>
         </div>
 
         {/* All Setup & L3/L4 DDoS XDP Script Links */}
-        <div className="rounded-lg border border-border bg-background p-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div className="min-w-0 rounded-lg border border-border bg-background p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+            <div className="min-w-0">
               <div className="font-semibold text-xs text-foreground">
                 SparrowX Single-File DDoS / XDP Setup &amp; Server Links
               </div>
@@ -1273,60 +1317,62 @@ print(r.json())`;
               size="sm"
               variant="outline"
               onClick={() => handleCopy("curl -sSL https://sparrowx.net/ddos-setup.sh | sudo bash", "vps")}
-              className="h-7 gap-1 text-[11px]"
+              className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto gap-1 text-[11px] shrink-0"
             >
               <Copy className="size-3" /> Copy DDoS Setup
             </Button>
           </div>
-          <code className="block overflow-x-auto rounded border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] text-emerald-400">
-            curl -sSL https://sparrowx.net/ddos-setup.sh | sudo bash
-          </code>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono">
-            <a href="/setup.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+          <div className="overflow-x-auto max-w-full">
+            <code className="block overflow-x-auto whitespace-nowrap rounded border border-border bg-card px-2.5 py-2 font-mono text-[11px] text-emerald-400">
+              curl -sSL https://sparrowx.net/ddos-setup.sh | sudo bash
+            </code>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-mono">
+            <a href="/setup.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /setup.sh
             </a>
-            <a href="/ddos-setup.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/ddos-setup.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /ddos-setup.sh
             </a>
-            <a href="/xdp/sparrowx_xdp_ddos.c" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/xdp/sparrowx_xdp_ddos.c" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /xdp/sparrowx_xdp_ddos.c
             </a>
-            <a href="/xdp/attach-xdp.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/xdp/attach-xdp.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /xdp/attach-xdp.sh
             </a>
-            <a href="/update.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/update.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /update.sh
             </a>
-            <a href="/fix.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/fix.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /fix.sh
             </a>
-            <a href="/verification.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/verification.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /verification.sh
             </a>
-            <a href="/install-connector.sh" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            <a href="/install-connector.sh" target="_blank" rel="noopener noreferrer" className="py-1 sm:py-0 text-primary hover:underline">
               /install-connector.sh
             </a>
           </div>
         </div>
 
         {/* Server Probe Form */}
-        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
+        <div className="rounded-lg border border-border bg-background p-3.5 sm:p-4 space-y-3 min-w-0">
           <div className="font-semibold text-xs text-foreground">
             Verify VPS Server Agent Handshake
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <input
               type="text"
               value={serverHostInput}
               onChange={(e) => setServerHostInput(e.target.value)}
               placeholder="e.g. 198.51.100.42 or api.myserver.com"
-              className="h-9 w-full rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 w-full min-w-0 rounded-md border border-border bg-card px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
             />
             <Button
               type="button"
               onClick={handleRunServerTest}
               disabled={isTestingServer}
-              className="h-9 gap-1.5 text-xs font-semibold shrink-0 w-full sm:w-auto"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1.5 text-xs font-semibold shrink-0 w-full sm:w-auto"
             >
               {isTestingServer ? (
                 <>
@@ -1351,13 +1397,13 @@ print(r.json())`;
                   : "border-destructive/40 bg-destructive/10 text-destructive"
               }`}
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 {serverResult.success ? (
                   <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5" />
                 ) : (
                   <XCircle className="size-4 text-destructive shrink-0 mt-0.5" />
                 )}
-                <div>
+                <div className="min-w-0 break-words">
                   <div className="font-bold">
                     {serverResult.success ? "Server Agent Connected" : "Server Agent Not Detected"}
                   </div>
@@ -1370,16 +1416,19 @@ print(r.json())`;
       </section>
 
       {/* 6. WORKSPACE SECURITY POLICIES */}
-      <section className="rounded-xl border border-border bg-card divide-y divide-border shadow-sm">
-        <div className="p-4 sm:p-5">
+      <section
+        id="settings-policies"
+        className="min-w-0 rounded-xl border border-border bg-card divide-y divide-border shadow-sm scroll-mt-4"
+      >
+        <div className="p-3.5 sm:p-5">
           <h2 className="text-sm font-bold text-foreground">Workspace Security Policies</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Configure automated containment, escalation triggers, and authentication enforcement.
           </p>
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4 sm:p-5">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+          <div className="min-w-0">
             <h3 className="text-xs font-semibold text-foreground">
               Autonomous containment for Critical EDR detections
             </h3>
@@ -1395,15 +1444,15 @@ print(r.json())`;
               }}
               size="sm"
               variant={autoContainCritical ? "default" : "outline"}
-              className="text-xs"
+              className="min-h-[44px] sm:min-h-0 w-full sm:w-auto shrink-0 text-xs"
             >
               {autoContainCritical ? "Enabled" : "Disabled"}
             </Button>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4 sm:p-5">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+          <div className="min-w-0">
             <h3 className="text-xs font-semibold text-foreground">
               Realtime PagerDuty & Webhook escalation on Critical incidents
             </h3>
@@ -1419,15 +1468,15 @@ print(r.json())`;
               }}
               size="sm"
               variant={realtimePagerDuty ? "default" : "outline"}
-              className="text-xs"
+              className="min-h-[44px] sm:min-h-0 w-full sm:w-auto shrink-0 text-xs"
             >
               {realtimePagerDuty ? "Enabled" : "Disabled"}
             </Button>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4 sm:p-5">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+          <div className="min-w-0">
             <h3 className="text-xs font-semibold text-foreground">
               Hardware WebAuthn / FIDO2 MFA enforcement
             </h3>
@@ -1443,7 +1492,7 @@ print(r.json())`;
               }}
               size="sm"
               variant={enforceStrictMfa ? "default" : "outline"}
-              className="text-xs"
+              className="min-h-[44px] sm:min-h-0 w-full sm:w-auto shrink-0 text-xs"
             >
               {enforceStrictMfa ? "Enforced" : "Optional"}
             </Button>

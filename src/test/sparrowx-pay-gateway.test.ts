@@ -93,8 +93,8 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     const order = createSparrowxPayOrder({
       method: "binance_usdt_trc20",
       service: "infra",
-      planId: "vps-ryzen-9950x-8gb",
-      planName: "Ryzen 9 9950X — 8GB",
+      planId: "xeon-vps-2",
+      planName: "Core VPS-2 — 8GB",
       amountInr: 1499,
       customerEmail: "client@sparrowx.net",
     });
@@ -224,8 +224,8 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     const order = createSparrowxPayOrder({
       method: "razorpay",
       service: "infra",
-      planId: "vps-ryzen-9950x-8gb",
-      planName: "Ryzen 9 9950X — 8GB",
+      planId: "xeon-vps-2",
+      planName: "Core VPS-2 — 8GB",
       amountInr: 1499,
       customerEmail: "rzp@sparrowx.net",
     });

@@ -132,16 +132,16 @@ export function CheckpointsAndProbesView({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Top Header */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-primary tracking-wider">
-            <CheckCircle2 className="size-4" />
+            <CheckCircle2 className="size-4 shrink-0" />
             Automated Security Boundary Probes
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">
-            Security Health & Ingestion Probes
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl lg:text-[28px]">
+            Security Health &amp; Ingestion Probes
           </h1>
           <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
             Continuous synthetic telemetry probes and health verification running across your
@@ -149,11 +149,11 @@ export function CheckpointsAndProbesView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             size="sm"
             variant="outline"
-            className="h-8 gap-1.5 text-xs font-medium"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto gap-1.5 text-xs font-medium"
             onClick={() => {
               if (tenants[0]) {
                 void handleRunProbe(tenants[0]);
@@ -168,19 +168,19 @@ export function CheckpointsAndProbesView({
       </section>
 
       {/* 4 Checkpoint Stages Overview */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {checkpointsList.map((chk) => {
           const Icon = chk.icon;
           return (
             <div
               key={chk.id}
-              className="border border-border bg-card p-4 transition-all hover:border-primary/40 shadow-xs"
+              className="min-w-0 border border-border bg-card p-3.5 sm:p-4 transition-all hover:border-primary/40 shadow-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="grid size-8 place-items-center rounded bg-primary/10 text-primary border border-primary/20">
+                <span className="grid size-8 shrink-0 place-items-center rounded bg-primary/10 text-primary border border-primary/20">
                   <Icon className="size-4" />
                 </span>
-                <span className="rounded bg-success/10 border border-success/30 px-1.5 py-0.5 text-[10px] font-semibold text-success font-mono">
+                <span className="rounded bg-success/10 border border-success/30 px-1.5 py-0.5 text-[10px] font-semibold text-success font-mono shrink-0">
                   ACTIVE
                 </span>
               </div>
@@ -188,7 +188,7 @@ export function CheckpointsAndProbesView({
                 {chk.name}
               </h3>
               <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">{chk.desc}</p>
-              <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[10px] font-mono text-muted-foreground">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[10px] font-mono text-muted-foreground">
                 <span>{chk.target}</span>
                 <span>{chk.frequency}</span>
               </div>
@@ -198,9 +198,9 @@ export function CheckpointsAndProbesView({
       </section>
 
       {/* Monitored Endpoints & Diagnostic Probes Table */}
-      <section className="border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div>
+      <section className="min-w-0 overflow-hidden border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3.5 sm:px-5 py-3.5">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">
               Registered Service Checkpoint Roster
             </h2>
@@ -208,7 +208,7 @@ export function CheckpointsAndProbesView({
               Direct telemetry probes against live production endpoints
             </p>
           </div>
-          <span className="font-mono text-xs text-muted-foreground">
+          <span className="font-mono text-xs text-muted-foreground shrink-0">
             {tenants.length} Target(s) Registered
           </span>
         </div>
@@ -223,36 +223,36 @@ export function CheckpointsAndProbesView({
               return (
                 <div
                   key={srv.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 text-xs hover:bg-secondary/20 transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3.5 sm:px-5 py-4 text-xs hover:bg-secondary/20 transition-colors"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <span
                       className={`mt-1 size-2.5 rounded-full shrink-0 ${
                         isVerified ? "bg-success" : "bg-warning"
                       }`}
                     />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground text-sm">{srv.name}</span>
-                        <span className="rounded bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-mono text-primary font-semibold">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground text-sm break-words">{srv.name}</span>
+                        <span className="rounded bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-mono text-primary font-semibold shrink-0">
                           {srv.planTier}
                         </span>
-                        <span className="font-mono text-[11px] text-muted-foreground">
+                        <span className="font-mono text-[11px] text-muted-foreground break-all">
                           {srv.id}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-muted-foreground text-[11px]">
-                        <span className="font-mono text-foreground">{srv.primaryDomain}</span>
-                        <span>·</span>
-                        <span>Modules: {srv.enabledModules.join(", ")}</span>
-                        <span>·</span>
-                        <span className="font-mono">API Key: {maskSecretKey(srv.apiKey)}</span>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground text-[11px]">
+                        <span className="font-mono text-foreground break-all">{srv.primaryDomain}</span>
+                        <span className="hidden sm:inline">·</span>
+                        <span className="break-words">Modules: {srv.enabledModules.join(", ")}</span>
+                        <span className="hidden sm:inline">·</span>
+                        <span className="font-mono break-all">API Key: {maskSecretKey(srv.apiKey)}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    <div className="text-right text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/50">
+                    <div className="text-left sm:text-right text-[11px]">
                       <div className="font-mono font-semibold text-foreground">
                         {res ? `${res.latency}ms latency` : `${srv.avgLatencyMs || 12}ms avg`}
                       </div>
@@ -269,7 +269,7 @@ export function CheckpointsAndProbesView({
                       size="sm"
                       disabled={isRunning}
                       onClick={() => handleRunProbe(srv)}
-                      className="h-8 px-3 text-xs gap-1.5"
+                      className="min-h-[44px] sm:min-h-0 sm:h-8 px-3.5 sm:px-3 text-xs gap-1.5"
                     >
                       <RefreshCw className={`size-3.5 ${isRunning ? "animate-spin" : ""}`} />
                       <span>{isRunning ? "Testing..." : "Dispatch Probe"}</span>
@@ -279,7 +279,7 @@ export function CheckpointsAndProbesView({
               );
             })
           ) : (
-            <div className="p-8 text-center text-xs text-muted-foreground">
+            <div className="p-6 sm:p-8 text-center text-xs text-muted-foreground">
               No registered endpoints available for checkpoint probing. Add a service in My
               Services.
             </div>

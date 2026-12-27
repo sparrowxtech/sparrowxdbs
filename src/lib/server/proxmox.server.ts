@@ -2565,6 +2565,7 @@ export async function executeServerAction(
   server?: ManagedInfraServer;
   credentials?: ServerPasswordResetCredentials;
   generatedPassword?: string;
+  sshUser?: string;
   appliedLive?: boolean;
   rebootRequired?: boolean;
   appliedVia?: "guest_agent_and_cloud_init" | "cloud_init";
@@ -2799,6 +2800,10 @@ export async function executeServerAction(
   }
 
   if (input.action === "rebuild" || input.action === "reinstall") {
+    if (isServerUnprovisionedForRuntimeOps(server)) {
+      const msg = "Server has not finished provisioning on the compute node yet.";
+      return { ok: false, statusCode: 409, message: msg, error: msg };
+    }
     if (!getProxmoxConfigStatus().configured) {
       const msg =
         "No live Proxmox VE hypervisor is connected. Configure Proxmox credentials to reinstall this server.";
@@ -2820,9 +2825,19 @@ export async function executeServerAction(
         error: msg,
       };
     }
-    const rebootRes = await rebootProxmoxVm(realNode, server.vmid);
-    if (!rebootRes.ok) {
-      const msg = rebootRes.error || "Failed to reboot VM for OS reinstall on Proxmox.";
+    const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`).catch(
+      () => ({ ok: false, data: undefined }),
+    );
+    const vmRunning =
+      statusRes.ok &&
+      statusRes.data &&
+      typeof statusRes.data === "object" &&
+      String((statusRes.data as { status?: unknown }).status || "").toLowerCase() === "running";
+    const powerRes = vmRunning
+      ? await rebootProxmoxVm(realNode, server.vmid)
+      : await startProxmoxVm(realNode, server.vmid);
+    if (!powerRes.ok) {
+      const msg = powerRes.error || "Failed to boot VM for OS reinstall on Proxmox.";
       return {
         ok: false,
         statusCode: 502,
@@ -2844,10 +2859,12 @@ export async function executeServerAction(
   }
 
   if (input.action === "snapshot") {
-    const snapName =
-      (input.snapshotName || `snap-${Date.now().toString(36)}`)
-        .replace(/[^a-zA-Z0-9_-]/g, "-")
-        .slice(0, 32);
+    const rawSnapName = (input.snapshotName || `snap-${Date.now().toString(36)}`)
+      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .slice(0, 32);
+    const snapName = /^[a-zA-Z]/.test(rawSnapName)
+      ? rawSnapName
+      : `snap-${rawSnapName}`.slice(0, 32);
     if (getProxmoxConfigStatus().configured) {
       const snapRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/snapshot`, {
         snapname: snapName,
@@ -2869,7 +2886,11 @@ export async function executeServerAction(
     return { ok: true, message: `Snapshot '${snapName}' created cleanly.`, server };
   }
 
-  if (input.action === "delete-snapshot" && input.snapshotId) {
+  if (input.action === "delete-snapshot") {
+    if (!input.snapshotId) {
+      const msg = "Snapshot ID is required.";
+      return { ok: false, statusCode: 400, message: msg, error: msg };
+    }
     const targetSnap = server.snapshots.find((s) => s.id === input.snapshotId);
     if (targetSnap && getProxmoxConfigStatus().configured) {
       const delRes = await callProxmoxApi(
@@ -2890,16 +2911,10 @@ export async function executeServerAction(
   if (input.action === "add-ssh-key") {
     const rawKey = (input.sshPublicKey || "").trim();
     if (!rawKey || (!rawKey.startsWith("ssh-") && !rawKey.startsWith("ecdsa-"))) {
-      return { ok: false, message: "Provide a valid OpenSSH public key (ssh-ed25519 or ssh-rsa)." };
+      return { ok: false, statusCode: 400, message: "Provide a valid OpenSSH public key (ssh-ed25519 or ssh-rsa)." };
     }
     const digest = crypto.createHash("sha256").update(rawKey).digest("base64").replace(/=+$/, "");
     const label = (input.sshKeyLabel || rawKey.split(/\s+/)[2] || "operator-key").slice(0, 40);
-    server.sshKeys.unshift({
-      id: `key-${crypto.randomBytes(4).toString("hex")}`,
-      label,
-      fingerprint: `SHA256:${digest}`,
-      addedAt: new Date().toISOString(),
-    });
     if (getProxmoxConfigStatus().configured) {
       // Preserve existing SSH keys in Proxmox Cloud-Init config rather than wiping prior keys
       let mergedKeys = rawKey;
@@ -2948,6 +2963,12 @@ export async function executeServerAction(
         ).catch(() => {});
       }
     }
+    server.sshKeys.unshift({
+      id: `key-${crypto.randomBytes(4).toString("hex")}`,
+      label,
+      fingerprint: `SHA256:${digest}`,
+      addedAt: new Date().toISOString(),
+    });
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
     return { ok: true, message: `SSH public key '${label}' added via Cloud-Init.`, server };
@@ -3033,7 +3054,7 @@ export async function executeServerAction(
     }
 
     // 1. Update Cloud-Init config on the real Proxmox node (persists across reboots & rebuilds)
-    const configRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/config`, {
+    const configRes = await callProxmoxApi("PUT", `/nodes/${node}/qemu/${vmid}/config`, {
       cipassword: newPassword,
       ciuser: sshUser,
     });
@@ -3092,6 +3113,20 @@ export async function executeServerAction(
         const setRes = await setProxmoxGuestUserPassword(realNode, server.vmid, targetUser, newPassword);
         if (setRes.ok) {
           appliedUsers.push(targetUser);
+          continue;
+        }
+        // Fallback for Linux VMs where guest-set-user-password is disabled/unsupported in qemu-ga
+        if (!isWindows) {
+          const chpasswdRes = await execProxmoxGuestAgent(
+            realNode,
+            server.vmid,
+            ["/bin/sh", "-c", "chpasswd"],
+            `${targetUser}:${newPassword}\n`,
+            10_000,
+          ).catch(() => ({ ok: false, exitcode: 1 }));
+          if (chpasswdRes.ok && chpasswdRes.exitcode === 0) {
+            appliedUsers.push(targetUser);
+          }
         }
       }
 
@@ -3099,13 +3134,14 @@ export async function executeServerAction(
         appliedVia = "guest_agent_and_cloud_init";
         requiresReboot = false;
         if (!isWindows) {
-          // Best-effort Linux SSH password auth enablement & account unlock (never fails the reset if exec is disabled)
+          // Best-effort Linux SSH password auth enablement & account unlock (never fails the reset if exec is disabled).
+          // Use 00-sparrowx-password.conf so OpenSSH first-match-wins overrides 50-cloud-init.conf / 60-cloudimg-settings.conf.
           const sshFixScript = [
             "set -e",
             "for u in " + appliedUsers.join(" ") + "; do passwd -u \"$u\" 2>/dev/null || true; done",
             "mkdir -p /etc/ssh/sshd_config.d",
-            "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/99-sparrowx-password.conf",
-            "if [ -f /etc/ssh/sshd_config.d/50-cloud-init.conf ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' /etc/ssh/sshd_config.d/50-cloud-init.conf; fi",
+            "printf 'PasswordAuthentication yes\\nPermitRootLogin yes\\nKbdInteractiveAuthentication yes\\n' > /etc/ssh/sshd_config.d/00-sparrowx-password.conf",
+            "for f in /etc/ssh/sshd_config.d/50-cloud-init.conf /etc/ssh/sshd_config.d/60-cloudimg-settings.conf; do if [ -f \"$f\" ]; then sed -i 's/^PasswordAuthentication[[:space:]]*no/PasswordAuthentication yes/i' \"$f\"; fi; done",
             "systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload 2>/dev/null || true",
           ].join("; ");
           await execProxmoxGuestAgent(realNode, server.vmid, ["/bin/sh", "-c", sshFixScript]).catch(
@@ -3181,7 +3217,9 @@ export async function executeServerAction(
         : rebootError
           ? `Password updated in Cloud-Init for '${sshUser}', but automatic reboot failed (${rebootError}). Click Reboot to apply it.`
           : vmRunning
-            ? `Password updated in Cloud-Init for '${sshUser}', but the QEMU Guest Agent was unavailable. Reboot your server to apply it.`
+            ? guestAgentOnline
+              ? `Password updated in Cloud-Init for '${sshUser}', but the live Guest Agent password call failed. Reboot your server to apply it.`
+              : `Password updated in Cloud-Init for '${sshUser}', but the QEMU Guest Agent was unavailable. Reboot your server to apply it.`
             : `Password updated in Cloud-Init for '${sshUser}' while the server is stopped. Start or reboot your server to apply it.`;
 
     return {
@@ -3190,6 +3228,7 @@ export async function executeServerAction(
       server,
       credentials,
       generatedPassword: newPassword,
+      sshUser,
       appliedLive,
       rebootRequired: requiresReboot,
       appliedVia,

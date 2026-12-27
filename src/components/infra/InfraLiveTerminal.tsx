@@ -473,13 +473,13 @@ export function InfraLiveTerminal({
     <div
       className={
         expanded
-          ? "fixed inset-4 z-50 flex flex-col rounded-xl border border-white/15 bg-[#05070B] shadow-2xl"
-          : "flex flex-col rounded-xl border border-white/12 bg-[#05070B] overflow-hidden"
+          ? "fixed inset-2 sm:inset-4 z-50 flex flex-col rounded-xl border border-white/15 bg-[#05070B] shadow-2xl overflow-hidden"
+          : "flex min-w-0 flex-col rounded-xl border border-white/12 bg-[#05070B] overflow-hidden"
       }
     >
       {/* Top Terminal Chrome Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0A0E16] px-4 py-2.5">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 bg-[#0A0E16] px-3 sm:px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
             <TerminalIcon className="size-4 text-sky-400" aria-hidden="true" />
             <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusMeta.text}`}>
@@ -488,22 +488,22 @@ export function InfraLiveTerminal({
             </span>
           </div>
           <span className="hidden sm:inline text-white/15" aria-hidden="true">|</span>
-          <span className="font-mono text-xs text-zinc-300 truncate">
+          <span className="font-mono text-xs text-zinc-300 truncate max-w-full">
             {userLabel}@{hostLabel}
             {hasAssignedIpv4 ? ` · ${server.ipv4}` : ""}
             {osPretty ? ` · ${osPretty}` : ""}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => void connect()}
             disabled={sessionMode === "connecting" || busy}
-            className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw
-              className={`size-3 ${sessionMode === "connecting" ? "animate-spin" : ""}`}
+              className={`size-3.5 sm:size-3 ${sessionMode === "connecting" ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
             <span>Reconnect</span>
@@ -511,21 +511,21 @@ export function InfraLiveTerminal({
           <button
             type="button"
             onClick={copyTranscript}
-            className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
           >
             {isCopied("terminal-log") ? (
-              <Check className="size-3 text-emerald-400" aria-hidden="true" />
+              <Check className="size-3.5 sm:size-3 text-emerald-400" aria-hidden="true" />
             ) : (
-              <Copy className="size-3" aria-hidden="true" />
+              <Copy className="size-3.5 sm:size-3" aria-hidden="true" />
             )}
             <span>{isCopied("terminal-log") ? "Copied" : "Copy Log"}</span>
           </button>
           <button
             type="button"
             onClick={() => setEntries([])}
-            className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
           >
-            <Eraser className="size-3" aria-hidden="true" />
+            <Eraser className="size-3.5 sm:size-3" aria-hidden="true" />
             <span>Clear</span>
           </button>
           <button
@@ -533,27 +533,27 @@ export function InfraLiveTerminal({
             onClick={() => setExpanded((v) => !v)}
             aria-label={expanded ? "Exit fullscreen terminal" : "Expand terminal"}
             title={expanded ? "Exit fullscreen (Esc)" : "Expand terminal"}
-            className="h-7 inline-flex items-center gap-1 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-2 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] inline-flex items-center justify-center gap-1 rounded-md border border-white/12 bg-[#0E131D] hover:bg-white/[0.08] px-2 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
           >
             {expanded ? (
-              <Minimize2 className="size-3" aria-hidden="true" />
+              <Minimize2 className="size-3.5 sm:size-3" aria-hidden="true" />
             ) : (
-              <Maximize2 className="size-3" aria-hidden="true" />
+              <Maximize2 className="size-3.5 sm:size-3" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
       {/* Quick Diagnostic Command Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.07] bg-[#070A10] px-4 py-2">
-        <span className="text-[11px] font-medium text-zinc-500 mr-1">Quick run:</span>
+      <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap sm:flex-wrap border-b border-white/[0.07] bg-[#070A10] px-3 sm:px-4 py-2">
+        <span className="text-[11px] font-medium text-zinc-500 mr-1 shrink-0">Quick run:</span>
         {QUICK_COMMANDS.map((quick) => (
           <button
             key={quick}
             type="button"
             disabled={busy || sessionMode === "connecting" || !agentOnline}
             onClick={() => void executeCommand(quick)}
-            className="rounded border border-white/10 bg-[#0B0F17] hover:border-sky-400/50 hover:text-white px-2 py-0.5 font-mono text-[11px] text-zinc-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            className="min-h-[40px] sm:min-h-[28px] shrink-0 rounded border border-white/10 bg-[#0B0F17] hover:border-sky-400/50 hover:text-white px-2.5 sm:px-2 py-1 sm:py-0.5 font-mono text-[11px] text-zinc-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
             {quick}
           </button>
@@ -562,8 +562,8 @@ export function InfraLiveTerminal({
 
       {/* Offline / SSH Fallback Notice */}
       {!agentOnline && sessionMode !== "connecting" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-100">
-          <div className="space-y-0.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 bg-amber-500/[0.08] px-3 sm:px-4 py-3 text-xs text-amber-100">
+          <div className="space-y-0.5 min-w-0 flex-1">
             <div className="font-medium text-amber-200">
               {fallbackHint || "Live web terminal is not responding on this server."}
             </div>
@@ -571,25 +571,25 @@ export function InfraLiveTerminal({
               {sshCommand}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => handleCopy(sshCommand, "terminal-ssh-fallback")}
-              className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-black/30 hover:bg-black/50 px-2.5 text-[11px] font-medium text-white cursor-pointer"
+              className="min-h-[44px] sm:min-h-[32px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-black/30 hover:bg-black/50 px-3 text-xs sm:text-[11px] font-medium text-white cursor-pointer"
             >
               {isCopied("terminal-ssh-fallback") ? (
-                <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                <Check className="size-3.5 sm:size-3 text-emerald-400" aria-hidden="true" />
               ) : (
-                <Copy className="size-3" aria-hidden="true" />
+                <Copy className="size-3.5 sm:size-3" aria-hidden="true" />
               )}
               <span>{isCopied("terminal-ssh-fallback") ? "Copied" : "Copy SSH"}</span>
             </button>
             <button
               type="button"
               onClick={() => void connect()}
-              className="h-7 inline-flex items-center gap-1.5 rounded-md bg-amber-400 hover:bg-amber-300 px-2.5 text-[11px] font-semibold text-black cursor-pointer"
+              className="min-h-[44px] sm:min-h-[32px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 rounded-md bg-amber-400 hover:bg-amber-300 px-3 text-xs sm:text-[11px] font-semibold text-black cursor-pointer"
             >
-              <RefreshCw className="size-3" aria-hidden="true" />
+              <RefreshCw className="size-3.5 sm:size-3" aria-hidden="true" />
               <span>Retry Live Connection</span>
             </button>
           </div>
@@ -603,8 +603,8 @@ export function InfraLiveTerminal({
           const sel = typeof window !== "undefined" ? window.getSelection()?.toString() : "";
           if (!sel) inputRef.current?.focus();
         }}
-        className={`flex-1 overflow-y-auto px-4 py-3 font-mono text-xs leading-relaxed cursor-text ${
-          expanded ? "min-h-0" : "min-h-[340px] max-h-[460px]"
+        className={`flex-1 overflow-y-auto overflow-x-auto px-3 sm:px-4 py-3 font-mono text-xs leading-relaxed cursor-text ${
+          expanded ? "min-h-0" : "min-h-[260px] sm:min-h-[340px] max-h-[60vh] sm:max-h-[460px]"
         }`}
       >
         <div className="space-y-3">
@@ -679,11 +679,11 @@ export function InfraLiveTerminal({
               e.preventDefault();
               void executeCommand(input);
             }}
-            className="flex items-center gap-2 pt-1"
+            className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 pt-1"
           >
             <label
               htmlFor={`spx-live-term-input-${server.id}`}
-              className="text-emerald-400 font-semibold shrink-0 select-none"
+              className="text-emerald-400 font-semibold shrink-0 select-none max-w-full truncate"
             >
               {promptText}
             </label>
@@ -707,7 +707,7 @@ export function InfraLiveTerminal({
                   ? "Enter command (e.g. ls -la, cd /var/www, docker ps)"
                   : "Retry connection to run live commands"
               }
-              className="w-full min-w-0 bg-transparent text-white placeholder:text-zinc-600 focus:outline-none disabled:opacity-50"
+              className="w-full min-w-[140px] flex-1 min-h-[36px] bg-transparent text-white placeholder:text-zinc-600 focus:outline-none disabled:opacity-50"
             />
           </form>
         </div>

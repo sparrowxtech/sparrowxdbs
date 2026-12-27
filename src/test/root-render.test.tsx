@@ -182,7 +182,6 @@ describe("Test Full Index Rendering", () => {
     expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Nginx").length).toBeGreaterThan(0);
     expect(screen.getAllByText("WireGuard").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Core Compute").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Enterprise Compute").length).toBeGreaterThan(0);
     expect(screen.queryByText(/Zero-Login AES-256 Drop/i)).toBeNull();
 

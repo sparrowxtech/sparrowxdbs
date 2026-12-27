@@ -215,19 +215,19 @@ export function GameDiagnosticsPanel({
     <section
       id="game-diagnostics-panel"
       aria-label="SparrowX Game Diagnostics and Auto-Fix"
-      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-6"
+      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6 space-y-5 sm:space-y-6 min-w-0"
     >
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-4 min-w-0">
           <div className="hidden sm:block shrink-0 -my-2">
             <RowieMascot3D pose={rowiePose} size="md" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
               Game Auto-Heal · All 321+ Eggs
             </p>
-            <h2 className="font-display text-xl font-bold text-foreground">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
               Diagnostics &amp; Master Auto-Fix
             </h2>
             <p className="text-xs text-muted-foreground max-w-2xl">
@@ -236,7 +236,7 @@ export function GameDiagnosticsPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center w-full lg:w-auto">
           {servers.length > 0 && (
             <select
               aria-label="Select game server to diagnose"
@@ -247,7 +247,7 @@ export function GameDiagnosticsPanel({
                 setFixSteps([]);
                 setErrorMsg(null);
               }}
-              className="h-9 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-3 text-xs font-medium text-white focus:outline-none focus:border-white/30"
+              className="h-11 sm:h-9 w-full sm:w-auto sm:max-w-xs min-w-0 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-3 text-xs font-medium text-white focus:outline-none focus:border-white/30"
             >
               {servers.map((srv) => (
                 <option key={srv.identifier} value={srv.identifier}>
@@ -262,7 +262,7 @@ export function GameDiagnosticsPanel({
             size="sm"
             disabled={!activeServer || scanning || Boolean(fixingAction)}
             onClick={() => void runDiagnosis()}
-            className="rounded-xl"
+            className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl"
           >
             {scanning ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -283,7 +283,7 @@ export function GameDiagnosticsPanel({
       {errorMsg && (
         <div className="rounded-xl border border-rose-500/35 bg-[#0A0505] p-4 text-xs text-rose-200 flex items-start gap-2.5">
           <AlertTriangle className="size-4 shrink-0 mt-0.5 text-rose-400" />
-          <span>{errorMsg}</span>
+          <span className="break-words">{errorMsg}</span>
         </div>
       )}
 
@@ -297,10 +297,10 @@ export function GameDiagnosticsPanel({
       )}
 
       {report && (
-        <div className="space-y-5">
+        <div className="space-y-5 min-w-0">
           {/* Health Score + Live Resource Strip */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+            <div className="col-span-2 lg:col-span-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 sm:p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Health Score</div>
               <div
                 className={`mt-1 font-display text-2xl font-bold tabular-nums ${
@@ -318,57 +318,57 @@ export function GameDiagnosticsPanel({
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 sm:p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Runtime Status</div>
-              <div className="mt-1 text-sm font-bold uppercase text-white">{report.status}</div>
+              <div className="mt-1 text-sm font-bold uppercase text-white truncate">{report.status}</div>
               <div className="text-[11px] font-mono text-zinc-400 truncate">
                 {report.eggName}
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 sm:p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-500">
                 <span>CPU</span>
                 <Cpu className="size-3 text-zinc-400" />
               </div>
-              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+              <div className="mt-1 font-mono text-xs sm:text-sm font-bold text-white tabular-nums truncate">
                 {report.telemetry.cpuPct !== null
                   ? `${report.telemetry.cpuPct}% / ${report.telemetry.cpuLimit}%`
                   : `— / ${report.telemetry.cpuLimit}%`}
               </div>
-              <div className="text-[11px] text-zinc-500">Live container CPU</div>
+              <div className="text-[11px] text-zinc-500 truncate">Live container CPU</div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 sm:p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Memory</div>
-              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+              <div className="mt-1 font-mono text-xs sm:text-sm font-bold text-white tabular-nums truncate">
                 {report.telemetry.ramUsedMb !== null
                   ? `${report.telemetry.ramUsedMb} / ${report.telemetry.ramLimitMb} MB`
                   : `— / ${report.telemetry.ramLimitMb} MB`}
               </div>
-              <div className="text-[11px] text-zinc-500">Heap &amp; process RAM</div>
+              <div className="text-[11px] text-zinc-500 truncate">Heap &amp; process RAM</div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 sm:p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-500">
                 <span>Disk</span>
                 <HardDrive className="size-3 text-zinc-400" />
               </div>
-              <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+              <div className="mt-1 font-mono text-xs sm:text-sm font-bold text-white tabular-nums truncate">
                 {report.telemetry.diskUsedMb !== null
                   ? `${report.telemetry.diskUsedMb} / ${report.telemetry.diskLimitMb} MB`
                   : `— / ${report.telemetry.diskLimitMb} MB`}
               </div>
-              <div className="text-[11px] text-zinc-500">NVMe volume usage</div>
+              <div className="text-[11px] text-zinc-500 truncate">NVMe volume usage</div>
             </div>
           </div>
 
           {/* Master Auto-Fix Banner when issues exist */}
           {report.issues.length === 0 ? (
-            <div className="rounded-xl border border-emerald-500/30 bg-[#050A07] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="size-5 text-emerald-400 shrink-0" />
-                <div>
+            <div className="rounded-xl border border-emerald-500/30 bg-[#050A07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0">
                   <div className="text-sm font-semibold text-white">
                     All Checks Passed — No Errors Detected
                   </div>
@@ -382,7 +382,7 @@ export function GameDiagnosticsPanel({
                 size="sm"
                 variant="secondary"
                 onClick={() => void runDiagnosis()}
-                className="rounded-xl"
+                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto shrink-0 rounded-xl"
               >
                 <RefreshCw className="size-3.5" /> Re-Scan
               </Button>
@@ -390,8 +390,8 @@ export function GameDiagnosticsPanel({
           ) : (
             <div className="space-y-3">
               {report.autoFixableCount > 0 && (
-                <div className="rounded-xl border border-white/[0.12] bg-[#0A0A0A] p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
+                <div className="rounded-xl border border-white/[0.12] bg-[#0A0A0A] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-0.5 min-w-0">
                     <div className="text-sm font-bold text-white">
                       {report.issues.length} Issue(s) Detected — Auto-Fix Ready ({report.autoFixableCount} automatic)
                     </div>
@@ -405,7 +405,7 @@ export function GameDiagnosticsPanel({
                     size="sm"
                     disabled={Boolean(fixingAction) || scanning}
                     onClick={() => void runAutoFix("fix_all")}
-                    className="rounded-xl shrink-0"
+                    className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl shrink-0"
                   >
                     {fixingAction === "fix_all" ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -426,7 +426,7 @@ export function GameDiagnosticsPanel({
                 {report.issues.map((issue) => (
                   <div
                     key={issue.id}
-                    className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+                    className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 min-w-0 ${
                       issue.severity === "critical"
                         ? "border-rose-500/35 bg-rose-500/[0.06]"
                         : issue.severity === "warning"
@@ -456,9 +456,9 @@ export function GameDiagnosticsPanel({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-zinc-300 leading-relaxed">{issue.detail}</p>
+                      <p className="text-xs text-zinc-300 leading-relaxed break-words">{issue.detail}</p>
                       {issue.evidence && (
-                        <code className="inline-block rounded bg-black/50 border border-white/10 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                        <code className="block max-w-full overflow-x-auto break-all whitespace-pre-wrap rounded bg-black/50 border border-white/10 px-2 py-1 font-mono text-[11px] text-zinc-400">
                           {issue.evidence}
                         </code>
                       )}
@@ -471,7 +471,7 @@ export function GameDiagnosticsPanel({
                         variant="secondary"
                         disabled={Boolean(fixingAction) || scanning}
                         onClick={() => void runAutoFix(issue.fixAction!)}
-                        className="rounded-xl shrink-0 border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                        className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl shrink-0 border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
                       >
                         {fixingAction === issue.fixAction ? (
                           <Loader2 className="size-3.5 animate-spin" />
@@ -489,7 +489,7 @@ export function GameDiagnosticsPanel({
 
           {/* Live Auto-Fix Execution Audit Log */}
           {fixSteps.length > 0 && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#000000] p-4 space-y-2">
+            <div className="rounded-xl border border-white/[0.08] bg-[#000000] p-4 space-y-2 min-w-0">
               <div className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-300">
                 SparrowX Auto-Fix Execution Log
               </div>
@@ -497,7 +497,7 @@ export function GameDiagnosticsPanel({
                 {fixSteps.map((step, idx) => (
                   <div
                     key={`${step.action}-${idx}`}
-                    className="flex items-start gap-2 rounded-lg bg-[#0A0A0A] px-3 py-2"
+                    className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2 rounded-lg bg-[#0A0A0A] px-3 py-2 min-w-0"
                   >
                     <span
                       className={`shrink-0 uppercase font-bold ${
@@ -510,7 +510,7 @@ export function GameDiagnosticsPanel({
                     >
                       [{step.status}]
                     </span>
-                    <span className="text-zinc-200">{step.detail}</span>
+                    <span className="text-zinc-200 break-words min-w-0">{step.detail}</span>
                   </div>
                 ))}
               </div>
@@ -519,20 +519,20 @@ export function GameDiagnosticsPanel({
 
           {/* Optional Live Latest Log Viewer */}
           {report.logExcerpt && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#000000] overflow-hidden">
+            <div className="rounded-xl border border-white/[0.08] bg-[#000000] overflow-hidden min-w-0">
               <button
                 type="button"
                 onClick={() => setShowLog((s) => !s)}
-                className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-mono text-zinc-300 hover:bg-white/[0.03] cursor-pointer"
+                className="min-h-[44px] w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-mono text-zinc-300 hover:bg-white/[0.03] cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Terminal className="size-3.5 text-zinc-400" />
-                  <span>Live Server Crash / Console Log Excerpt</span>
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Terminal className="size-3.5 shrink-0 text-zinc-400" />
+                  <span className="truncate">Live Server Crash / Console Log Excerpt</span>
                 </span>
-                <span className="text-zinc-500">{showLog ? "Hide" : "Inspect"}</span>
+                <span className="shrink-0 text-zinc-500">{showLog ? "Hide" : "Inspect"}</span>
               </button>
               {showLog && (
-                <pre className="border-t border-white/[0.08] p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-64 leading-relaxed">
+                <pre className="max-w-full border-t border-white/[0.08] p-3 sm:p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre max-h-64 leading-relaxed">
                   {report.logExcerpt}
                 </pre>
               )}

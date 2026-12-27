@@ -436,7 +436,7 @@ export function ServerConfigModal({
       {...closedByProps}
     >
       {/* Header + Panel Deep-Link SSO Bar */}
-      <header className="shrink-0 border-b border-border bg-[#05060a] px-6 py-4 space-y-3">
+      <header className="shrink-0 border-b border-white/[0.08] bg-[#050505] px-6 py-4 space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-zinc-400">
@@ -502,7 +502,7 @@ export function ServerConfigModal({
                 href={buildPanelSsoHref(server.identifier, link.subpath)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#0b0e17] px-2.5 py-1 text-[11px] font-medium text-secondary-foreground hover:border-sky-400/60 hover:text-white transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white transition-colors shrink-0"
               >
                 <Icon className="size-3 text-sky-400" aria-hidden="true" />
                 <span>{link.label}</span>
@@ -622,7 +622,7 @@ export function ServerConfigModal({
                   className="space-y-5"
                 >
                   {/* Docker Runtime Selector */}
-                  <div className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-2.5">
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label htmlFor={`${tabBaseId}-docker-img`} className="text-xs font-semibold text-foreground">
                         Container Runtime / Docker Image
@@ -636,7 +636,7 @@ export function ServerConfigModal({
                       name="dockerImage"
                       value={dockerImageDraft}
                       onChange={(e) => setDockerImageDraft(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-border bg-[#05060a] px-3 font-mono text-xs text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                      className="h-11 w-full rounded-xl border border-white/[0.08] bg-black px-3 font-mono text-xs text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                     >
                       {Object.entries(liveConfig.dockerImages).map(([label, img]) => (
                         <option key={img} value={img}>
@@ -669,7 +669,7 @@ export function ServerConfigModal({
                           return (
                             <div
                               key={v.envVariable}
-                              className="flex flex-col gap-1.5 rounded-2xl border border-border bg-[#0b0e17] p-3.5"
+                              className="flex flex-col gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-3.5"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <label htmlFor={inputId} className="text-xs font-semibold text-foreground">
@@ -700,7 +700,7 @@ export function ServerConfigModal({
                                   onChange={(e) =>
                                     setEnvDraft((prev) => ({ ...prev, [v.envVariable]: e.target.value }))
                                   }
-                                  className="spx-field-input h-10 w-full rounded-xl border border-border bg-[#05060a] px-3 pr-9 font-mono text-xs text-foreground placeholder:text-muted-foreground disabled:opacity-60"
+                                  className="spx-field-input h-10 w-full rounded-xl border border-white/[0.08] bg-black px-3 pr-9 font-mono text-xs text-foreground placeholder:text-muted-foreground disabled:opacity-60"
                                 />
                                 {sensitive && (
                                   <button
@@ -738,7 +738,7 @@ export function ServerConfigModal({
                   </fieldset>
 
                   {/* Effective Startup Command Preview */}
-                  <div className="rounded-2xl border border-border bg-[#05060a] p-3.5 space-y-1.5">
+                  <div className="rounded-2xl border border-white/[0.08] bg-black p-3.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span className="font-semibold text-foreground">Resolved Startup Command Preview</span>
                       <span className="font-mono">{liveConfig.limits.memory}MB RAM</span>
@@ -834,7 +834,7 @@ export function ServerConfigModal({
                     value={eggSearch}
                     onChange={(e) => setEggSearch(e.target.value)}
                     placeholder="Search Paper, Purpur, FiveM, Rust, Palworld, Node.js, Python, Uptime Kuma..."
-                    className="h-10 w-full rounded-xl border border-border bg-[#05060a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
+                    className="h-10 w-full rounded-xl border border-white/[0.08] bg-black pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
 
@@ -917,8 +917,8 @@ export function ServerConfigModal({
                             : isPicked
                               ? "border-sky-400 bg-sky-500/15"
                               : egg.installed
-                                ? "border-border bg-[#0b0e17] hover:border-sky-400/50"
-                                : "border-border/60 bg-[#070910] opacity-60 cursor-not-allowed"
+                                ? "border-white/[0.08] bg-[#0A0A0A] hover:border-white/25"
+                                : "border-white/[0.06] bg-[#050505] opacity-60 cursor-not-allowed"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -957,7 +957,7 @@ export function ServerConfigModal({
                       e.preventDefault();
                       if (nameDraft.trim()) saveProfileMutation.mutate();
                     }}
-                    className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-3"
+                    className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3"
                   >
                     <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Server Identity (Synced to Panel)
@@ -1018,7 +1018,7 @@ export function ServerConfigModal({
                       { label: "Backups", value: String(liveConfig.featureLimits.backups), icon: Archive },
                       { label: "Ports", value: String(liveConfig.featureLimits.allocations), icon: Network },
                     ].map((q) => (
-                      <div key={q.label} className="rounded-xl border border-border bg-[#0b0e17] p-3">
+                      <div key={q.label} className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3">
                         <p className="font-mono text-sm font-bold text-foreground">{q.value}</p>
                         <p className="text-[10px] text-muted-foreground">{q.label}</p>
                       </div>
@@ -1100,7 +1100,7 @@ export function ServerConfigModal({
                         href={buildPanelSsoHref(server.identifier, link.subpath)}
                         target="_blank"
                         rel="noreferrer"
-                        className="group flex items-start justify-between gap-3 rounded-2xl border border-border bg-[#0b0e17] p-4 hover:border-sky-400/60 transition-colors"
+                        className="group flex items-start justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 hover:border-white/25 transition-colors"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-[#05060a] text-sky-400">

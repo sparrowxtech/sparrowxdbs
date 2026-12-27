@@ -148,6 +148,8 @@ type PUser = {
   };
 };
 
+export type PteroUserAttributes = PUser["attributes"];
+
 export async function getUserById(userId: number) {
   const validUserId = assertValidPteroIntId(userId, "userId");
   try {
@@ -166,7 +168,13 @@ export async function findUserByEmail(email: string) {
   return exact?.attributes ?? null;
 }
 
-export async function createUser(input: { email: string; username: string; firstName: string; password: string }) {
+export async function createUser(input: {
+  email: string;
+  username: string;
+  firstName: string;
+  password: string;
+  rootAdmin?: boolean;
+}) {
   const cleanEmail = input.email.trim().toLowerCase();
   const cleanFirst = input.firstName.trim().replace(/[^a-zA-Z0-9 ._-]/g, "").slice(0, 50) || "Sparrow";
   let candidateUsername = input.username
@@ -186,6 +194,7 @@ export async function createUser(input: { email: string; username: string; first
           first_name: cleanFirst,
           last_name: "Client",
           password: input.password,
+          root_admin: Boolean(input.rootAdmin),
         }),
       });
       return r.attributes;
@@ -194,7 +203,17 @@ export async function createUser(input: { email: string; username: string; first
         // If email already exists in Pterodactyl, return the existing account cleanly
         if (/email/i.test(err.body) && /taken|already|exists/i.test(err.body)) {
           const existing = await findUserByEmail(cleanEmail).catch(() => null);
-          if (existing) return existing;
+          if (existing) {
+            if (
+              input.rootAdmin !== undefined &&
+              Boolean(existing.root_admin) !== Boolean(input.rootAdmin)
+            ) {
+              return await setUserRootAdmin(existing.id, Boolean(input.rootAdmin), existing).catch(
+                () => existing,
+              );
+            }
+            return existing;
+          }
         }
         // If username collided or failed format, retry with a unique suffix
         const randHex = Array.from(crypto.getRandomValues(new Uint8Array(2)), (b) =>
@@ -225,6 +244,31 @@ export async function setUserPassword(userId: number, password: string) {
     }),
   });
   return updated?.attributes ?? u;
+}
+
+export async function setUserRootAdmin(
+  userId: number,
+  rootAdmin: boolean,
+  existingUser?: PteroUserAttributes | null,
+): Promise<PteroUserAttributes> {
+  const validUserId = assertValidPteroIntId(userId, "userId");
+  const u = existingUser ?? (await app<PUser>(`/users/${validUserId}`)).attributes;
+  const desired = Boolean(rootAdmin);
+  if (Boolean(u.root_admin) === desired) {
+    return u;
+  }
+  const updated = await app<PUser>(`/users/${validUserId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      email: u.email,
+      username: u.username,
+      first_name: u.first_name?.trim() || "Sparrow",
+      last_name: u.last_name?.trim() || "Client",
+      language: u.language || "en",
+      root_admin: desired,
+    }),
+  });
+  return updated?.attributes ?? { ...u, root_admin: desired };
 }
 
 export async function deleteServer(serverId: number): Promise<void> {
@@ -586,7 +630,7 @@ type PServer = {
       environment?: Record<string, string | number | boolean | null>;
     };
     relationships?: {
-      allocations?: { data: { attributes: { ip: string; ip_alias: string | null; port: number; assigned: boolean } }[] };
+      allocations?: { data: { attributes: { id?: number; ip: string; ip_alias: string | null; port: number; assigned: boolean } }[] };
       egg?: { attributes: { id: number; nest: number; name: string; docker_image?: string; docker_images?: Record<string, string>; startup?: string } };
       nest?: { attributes: { id: number; name: string } };
     };
@@ -609,17 +653,49 @@ export type LiveServer = {
   diskLimitGb: number;
   ramUsedMb: number | null;
   cpuUsed: number | null;
+  diskUsedMb: number | null;
+  uptimeMs: number | null;
+  isSuspended: boolean;
+  isInstalling: boolean;
+  telemetryDegraded: boolean;
 };
 
-async function resources(identifier: string): Promise<{ state: string; mem: number; cpu: number } | null> {
+async function resources(identifier: string): Promise<{
+  state: string;
+  isSuspended: boolean;
+  mem: number;
+  cpu: number;
+  diskMb: number;
+  uptimeMs: number;
+} | null> {
   const key = env("PTERO_CLIENT_API_KEY");
   if (!key) return null;
   try {
     const cleanId = assertValidPteroIdentifier(identifier);
     const res = await fetchPteroEndpoint(`/servers/${cleanId}/resources`, { method: "GET" }, key, "/api/client");
     if (!res.ok) return null;
-    const j = (await res.json()) as { attributes: { current_state: string; resources: { memory_bytes: number; cpu_absolute: number } } };
-    return { state: j.attributes.current_state, mem: j.attributes.resources.memory_bytes / 1048576, cpu: j.attributes.resources.cpu_absolute };
+    const j = (await res.json()) as {
+      attributes?: {
+        current_state?: string;
+        is_suspended?: boolean;
+        resources?: {
+          memory_bytes?: number;
+          cpu_absolute?: number;
+          disk_bytes?: number;
+          uptime?: number;
+        };
+      };
+    };
+    const attr = j.attributes;
+    if (!attr?.resources) return null;
+    return {
+      state: String(attr.current_state || "offline"),
+      isSuspended: Boolean(attr.is_suspended),
+      mem: Number(attr.resources.memory_bytes ?? 0) / 1048576,
+      cpu: Number(attr.resources.cpu_absolute ?? 0),
+      diskMb: Math.round(Number(attr.resources.disk_bytes ?? 0) / 1048576),
+      uptimeMs: Number(attr.resources.uptime ?? 0),
+    };
   } catch {
     return null;
   }
@@ -650,6 +726,7 @@ export async function listUserServers(userId: number): Promise<LiveServer[]> {
   if (!Array.isArray(servers)) {
     throw new PteroError(502, "Panel user response was missing its server list.");
   }
+  const hasClientKey = Boolean(env("PTERO_CLIENT_API_KEY"));
   return mapWithConcurrency(servers, 4, async (s) => {
     const fallback = s.attributes;
     if (!fallback || !Number.isInteger(fallback.id)) {
@@ -658,6 +735,8 @@ export async function listUserServers(userId: number): Promise<LiveServer[]> {
     const full = await app<PServer>(`/servers/${fallback.id}?include=allocations,egg`).catch(() => s);
     const a = full.attributes;
     if (!a || !a.limits) {
+      const isSuspended = Boolean(fallback.suspended || fallback.status === "suspended");
+      const isInstalling = fallback.status === "installing" || fallback.status === "install_failed";
       return {
         id: fallback.id,
         identifier: fallback.identifier,
@@ -667,21 +746,38 @@ export async function listUserServers(userId: number): Promise<LiveServer[]> {
         eggId: fallback.egg ?? null,
         eggName: null,
         dockerImage: null,
-        status: "OFFLINE" as const,
+        status: isSuspended ? ("SUSPENDED" as const) : isInstalling ? ("INSTALLING" as const) : ("OFFLINE" as const),
         address: null,
         ramLimitMb: 0,
         cpuLimit: 0,
         diskLimitGb: 0,
         ramUsedMb: null,
         cpuUsed: null,
+        diskUsedMb: null,
+        uptimeMs: null,
+        isSuspended,
+        isInstalling,
+        telemetryDegraded: true,
       };
     }
-    const alloc = a.relationships?.allocations?.data.find((x) => x.attributes.assigned)?.attributes;
+    const allocList = Array.isArray(a.relationships?.allocations?.data)
+      ? a.relationships.allocations.data
+      : [];
+    const primaryAlloc =
+      (a.allocation != null
+        ? allocList.find((x) => x.attributes?.id === a.allocation)?.attributes
+        : undefined) ??
+      allocList.find((x) => x.attributes?.assigned)?.attributes ??
+      allocList[0]?.attributes;
     const live = await resources(a.identifier);
+    const isSuspended = Boolean(a.suspended || a.status === "suspended" || live?.isSuspended);
+    const isInstalling = a.status === "installing" || a.status === "install_failed";
+    const telemetryDegraded = Boolean(hasClientKey && !live && !isSuspended && !isInstalling);
     let status: ServerStatus = "ONLINE";
-    if (a.suspended || a.status === "suspended") status = "SUSPENDED";
-    else if (a.status === "installing" || a.status === "install_failed") status = "INSTALLING";
+    if (isSuspended) status = "SUSPENDED";
+    else if (isInstalling) status = "INSTALLING";
     else if (live) status = live.state === "running" ? "ONLINE" : "OFFLINE";
+    else if (hasClientKey) status = "OFFLINE";
     return {
       id: a.id,
       identifier: a.identifier,
@@ -692,12 +788,17 @@ export async function listUserServers(userId: number): Promise<LiveServer[]> {
       eggName: a.relationships?.egg?.attributes.name ?? null,
       dockerImage: a.container?.image ?? a.relationships?.egg?.attributes.docker_image ?? null,
       status,
-      address: alloc ? `${alloc.ip_alias || alloc.ip}:${alloc.port}` : null,
+      address: primaryAlloc ? `${primaryAlloc.ip_alias || primaryAlloc.ip}:${primaryAlloc.port}` : null,
       ramLimitMb: a.limits.memory,
       cpuLimit: a.limits.cpu,
       diskLimitGb: Math.round(a.limits.disk / 1024),
       ramUsedMb: live ? Math.round(live.mem) : null,
       cpuUsed: live ? Math.round(live.cpu) : null,
+      diskUsedMb: live ? live.diskMb : null,
+      uptimeMs: live ? live.uptimeMs : null,
+      isSuspended,
+      isInstalling,
+      telemetryDegraded,
     };
   });
 }

@@ -38,7 +38,6 @@ import {
   HelpCircle,
   AlertCircle,
   Workflow,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { emitEngineActivity, emitEngineToast } from "@/components/BackgroundEngineToaster";
@@ -635,33 +634,33 @@ export function ProtectionVerificationCenter({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6 min-w-0 max-w-full">
       {/* Top Header */}
-      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-5 sm:flex-row sm:items-center">
-        <div>
+      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-3.5 sm:p-5 lg:p-6 sm:flex-row sm:items-center min-w-0">
+        <div className="min-w-0">
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-            <ShieldCheck className="size-4 text-emerald-400" /> Protection Status & Verification
-            Center
+            <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+            <span>Protection Status & Verification Center</span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl break-words">
             Live Connection Proof & Coverage Center
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm leading-relaxed">
             Auditable, timestamped evidence that customer websites, APIs, AI agents, and servers are
             genuinely connected and streaming telemetry to our SOC.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
           <Button
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
             onClick={() => setShowRegisterModal(true)}
             size="sm"
           >
             <Plus className="size-3.5" /> Register New Asset
           </Button>
           <Button
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
             onClick={() => onNavigate("Checkpoints & Probes")}
             size="sm"
             variant="outline"
@@ -671,12 +670,12 @@ export function ProtectionVerificationCenter({
         </div>
       </section>
 
-      {/* Navigation Sub-Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+      {/* Navigation Sub-Tabs — horizontally scrollable rail on < lg viewports */}
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-border pb-3 lg:flex-wrap lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setActiveTab("overview")}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
             activeTab === "overview"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
@@ -687,95 +686,95 @@ export function ProtectionVerificationCenter({
         <button
           type="button"
           onClick={() => setActiveTab("coverage")}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
             activeTab === "coverage"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
           }`}
         >
-          <Sparkles className="size-3" /> Your Security Coverage ({coverageScore}%)
+          <ShieldCheck className="size-3.5" /> Your Security Coverage ({coverageScore}%)
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("delivery_proof")}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
             activeTab === "delivery_proof"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
           }`}
         >
-          <Workflow className="size-3" /> End-to-End SOC Delivery Proof
+          <Workflow className="size-3.5" /> End-to-End SOC Delivery Proof
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("virus_scan")}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
             activeTab === "virus_scan"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
           }`}
         >
-          <Shield className="size-3 text-cyan-400" /> SparrowX Shield Virus Scan
+          <Shield className="size-3.5 text-cyan-400" /> SparrowX Shield Virus Scan
         </button>
         {(currentUserRole === "admin" || currentUserRole === "SOC Operator") && (
           <button
             type="button"
             onClick={() => setActiveTab("soc_admin")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+            className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
               activeTab === "soc_admin"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             }`}
           >
-            <Server className="size-3" /> SOC Operator Oversight
+            <Server className="size-3.5" /> SOC Operator Oversight
           </button>
         )}
       </div>
 
       {/* SECTION 1: 8 Real KPI Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Total Assets
           </span>
           <div className="mt-1 text-2xl font-bold text-foreground">{totalRegistered}</div>
           <span className="text-[10px] text-muted-foreground">Registered in SOC</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Ownership Verified
           </span>
           <div className="mt-1 text-2xl font-bold text-emerald-400">{verifiedCount}</div>
           <span className="text-[10px] text-emerald-400/80">DNS / HTTP proven</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Connected
           </span>
           <div className="mt-1 text-2xl font-bold text-blue-400">{connectedCount}</div>
           <span className="text-[10px] text-muted-foreground">Active handshakes</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Actively Monitored
           </span>
           <div className="mt-1 text-2xl font-bold text-cyan-400">{activelyMonitoredCount}</div>
           <span className="text-[10px] text-cyan-400/80">Live stream flowing</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Controls Verified
           </span>
           <div className="mt-1 text-2xl font-bold text-emerald-400">{controlsVerifiedCount}</div>
           <span className="text-[10px] text-emerald-400/80">WAF & Shields active</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Connection Issues
           </span>
           <div
@@ -788,16 +787,16 @@ export function ProtectionVerificationCenter({
           <span className="text-[10px] text-muted-foreground">Offline or timeout</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Partial Scope
           </span>
           <div className="mt-1 text-2xl font-bold text-amber-400">{incompleteMonitoringCount}</div>
           <span className="text-[10px] text-amber-400/80">Gaps identified</span>
         </div>
 
-        <div className="border border-border bg-card p-3">
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="min-w-0 border border-border bg-card p-3 sm:p-3.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
             Attention Needed
           </span>
           <div
@@ -813,11 +812,11 @@ export function ProtectionVerificationCenter({
 
       {/* TAB 1: PROTECTION OVERVIEW */}
       {activeTab === "overview" && (
-        <section className="border border-border bg-card">
-          <div className="flex flex-col justify-between gap-3 border-b border-border p-4 sm:flex-row sm:items-center">
-            <div>
+        <section className="min-w-0 border border-border bg-card">
+          <div className="flex flex-col justify-between gap-3 border-b border-border p-3.5 sm:p-4 lg:p-5 lg:flex-row lg:items-center">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <FileCheck className="size-4 text-emerald-400" /> Verified Asset Roster
+                <FileCheck className="size-4 text-emerald-400 shrink-0" /> Verified Asset Roster
               </h2>
               <p className="text-xs text-muted-foreground">
                 Click any asset to inspect cryptographic ownership proof, live telemetry arrival,
@@ -825,57 +824,59 @@ export function ProtectionVerificationCenter({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
+              <div className="relative w-full sm:w-44">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                 <input
-                  className="h-8 w-44 rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground outline-none"
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter assets..."
                   value={searchQuery}
                 />
               </div>
 
-              <select
-                className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none"
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                value={categoryFilter}
-              >
-                <option value="All">All Categories</option>
-                <option value="Website / Domain">Websites / Domains</option>
-                <option value="Web Application">Web Applications</option>
-                <option value="API & Microservice">APIs & Microservices</option>
-                <option value="AI Agent (LLM / MCP)">AI Agents</option>
-                <option value="Server & VM">Servers & VMs</option>
-                <option value="Cloud Environment (AWS/GCP/Azure)">Cloud Environments</option>
-              </select>
+              <div className="grid grid-cols-1 sm:flex items-center gap-2">
+                <select
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto rounded-md border border-border bg-background px-2.5 sm:px-2 text-xs text-foreground outline-none"
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  value={categoryFilter}
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Website / Domain">Websites / Domains</option>
+                  <option value="Web Application">Web Applications</option>
+                  <option value="API & Microservice">APIs & Microservices</option>
+                  <option value="AI Agent (LLM / MCP)">AI Agents</option>
+                  <option value="Server & VM">Servers & VMs</option>
+                  <option value="Cloud Environment (AWS/GCP/Azure)">Cloud Environments</option>
+                </select>
 
-              <select
-                className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none"
-                onChange={(e) => setStatusFilter(e.target.value)}
-                value={statusFilter}
-              >
-                <option value="All">All Statuses</option>
-                <option value="Protection Controls Verified">Controls Verified</option>
-                <option value="Monitoring Active">Monitoring Active</option>
-                <option value="Connected">Connected</option>
-                <option value="Ownership Verified">Ownership Verified</option>
-                <option value="Setup Required">Setup Required</option>
-                <option value="Connection Lost">Connection Lost</option>
-              </select>
+                <select
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto rounded-md border border-border bg-background px-2.5 sm:px-2 text-xs text-foreground outline-none"
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  value={statusFilter}
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Protection Controls Verified">Controls Verified</option>
+                  <option value="Monitoring Active">Monitoring Active</option>
+                  <option value="Connected">Connected</option>
+                  <option value="Ownership Verified">Ownership Verified</option>
+                  <option value="Setup Required">Setup Required</option>
+                  <option value="Connection Lost">Connection Lost</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto max-w-full">
+            <table className="w-full min-w-[780px] text-left text-xs">
               <thead className="border-b border-border bg-secondary/40 text-[11px] uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-2.5 font-semibold">Asset Target & Category</th>
-                  <th className="px-5 py-2.5 font-semibold">Ownership Verification</th>
-                  <th className="px-5 py-2.5 font-semibold">Protection Status</th>
-                  <th className="px-5 py-2.5 font-semibold">Last Telemetry Receipt</th>
-                  <th className="px-5 py-2.5 font-semibold">Verified Controls</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">Verification Action</th>
+                  <th className="px-3 sm:px-5 py-2.5 font-semibold">Asset Target & Category</th>
+                  <th className="px-3 sm:px-5 py-2.5 font-semibold">Ownership Verification</th>
+                  <th className="px-3 sm:px-5 py-2.5 font-semibold">Protection Status</th>
+                  <th className="px-3 sm:px-5 py-2.5 font-semibold">Last Telemetry Receipt</th>
+                  <th className="px-3 sm:px-5 py-2.5 font-semibold">Verified Controls</th>
+                  <th className="px-3 sm:px-5 py-2.5 text-right font-semibold">Verification Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -892,45 +893,45 @@ export function ProtectionVerificationCenter({
                       className="hover:bg-secondary/30 transition-colors cursor-pointer"
                       onClick={() => setSelectedProof(proof)}
                     >
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="rounded border border-border bg-secondary/50 p-1.5">
+                      <td className="px-3 sm:px-5 py-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="rounded border border-border bg-secondary/50 p-1.5 shrink-0">
                             {getCategoryIcon(proof.category)}
                           </div>
-                          <div>
-                            <span className="font-semibold text-foreground block">
+                          <div className="min-w-0">
+                            <span className="font-semibold text-foreground block break-words">
                               {proof.name}
                             </span>
-                            <span className="font-mono text-[11px] text-muted-foreground">
+                            <span className="font-mono text-[11px] text-muted-foreground break-all block">
                               {proof.targetIdentifier}
                             </span>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-5 py-3">
+                      <td className="px-3 sm:px-5 py-3">
                         {proof.ownershipStatus === "Verified" ? (
                           <div className="flex items-center gap-1.5 text-emerald-400 font-medium text-[11px]">
-                            <CheckCircle2 className="size-3.5" />
+                            <CheckCircle2 className="size-3.5 shrink-0" />
                             <span>Verified via {proof.ownershipMethod}</span>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5 text-yellow-400 font-medium text-[11px]">
-                            <Clock className="size-3.5" />
+                            <Clock className="size-3.5 shrink-0" />
                             <span>Pending {proof.ownershipMethod}</span>
                           </div>
                         )}
-                        <span className="text-[10px] text-muted-foreground block font-mono mt-0.5">
+                        <span className="text-[10px] text-muted-foreground block font-mono mt-0.5 break-all">
                           Token: {proof.verificationToken.slice(0, 18)}...
                         </span>
                       </td>
 
-                      <td className="px-5 py-3">{getStatusBadge(proof.protectionStatus)}</td>
+                      <td className="px-3 sm:px-5 py-3">{getStatusBadge(proof.protectionStatus)}</td>
 
-                      <td className="px-5 py-3">
+                      <td className="px-3 sm:px-5 py-3">
                         {proof.lastIngestedEventId ? (
                           <div>
-                            <span className="font-mono text-cyan-300 font-semibold block text-[11px]">
+                            <span className="font-mono text-cyan-300 font-semibold block text-[11px] break-all">
                               {proof.lastIngestedEventId}
                             </span>
                             <span className="text-muted-foreground text-[10px]">
@@ -944,8 +945,8 @@ export function ProtectionVerificationCenter({
                         )}
                       </td>
 
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-1">
+                      <td className="px-3 sm:px-5 py-3">
+                        <div className="flex flex-wrap items-center gap-1">
                           {proof.activeControls.edgeWaf && (
                             <span
                               className="rounded bg-secondary px-1.5 py-0.5 text-[9px] font-mono text-cyan-300 border border-border"
@@ -986,11 +987,11 @@ export function ProtectionVerificationCenter({
                         </div>
                       </td>
 
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-3 sm:px-5 py-3 text-right whitespace-nowrap">
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 text-xs px-2.5 gap-1"
+                          className="min-h-[44px] sm:min-h-0 sm:h-7 text-xs px-3 sm:px-2.5 gap-1"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedProof(proof);
@@ -1010,14 +1011,14 @@ export function ProtectionVerificationCenter({
 
       {/* TAB 2: SECTION 8 YOUR SECURITY COVERAGE (TRUST & TRANSPARENCY) */}
       {activeTab === "coverage" && (
-        <section className="space-y-6">
-          <div className="border border-border bg-card p-5">
+        <section className="space-y-6 min-w-0">
+          <div className="border border-border bg-card p-3.5 sm:p-5 lg:p-6 min-w-0">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center border-b border-border pb-4">
-              <div>
+              <div className="min-w-0">
                 <span className="text-xs font-semibold text-primary uppercase tracking-wider">
                   Auditable Transparency Formula
                 </span>
-                <h2 className="text-xl font-bold text-foreground">
+                <h2 className="text-lg sm:text-xl font-bold text-foreground break-words">
                   Your Overall Security Coverage: {coverageScore}%
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1026,15 +1027,15 @@ export function ProtectionVerificationCenter({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <span className="text-3xl font-display font-bold text-foreground">
                   {coverageScore}%
                 </span>
               </div>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="border border-border bg-background p-3.5">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="min-w-0 border border-border bg-background p-3.5">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase">
                   1. Asset Ownership Weight (40%)
                 </span>
@@ -1046,7 +1047,7 @@ export function ProtectionVerificationCenter({
                 </p>
               </div>
 
-              <div className="border border-border bg-background p-3.5">
+              <div className="min-w-0 border border-border bg-background p-3.5">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase">
                   2. Protection Controls Weight (40%)
                 </span>
@@ -1059,7 +1060,7 @@ export function ProtectionVerificationCenter({
                 </p>
               </div>
 
-              <div className="border border-border bg-background p-3.5">
+              <div className="min-w-0 border border-border bg-background p-3.5">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase">
                   3. Ingestion Stream Weight (20%)
                 </span>
@@ -1076,7 +1077,7 @@ export function ProtectionVerificationCenter({
             {/* Explicit Out-Of-Scope Breakdown */}
             <div className="mt-6 border-t border-border pt-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                <AlertCircle className="size-4 text-amber-400" /> Explicit Monitoring Boundaries &
+                <AlertCircle className="size-4 text-amber-400 shrink-0" /> Explicit Monitoring Boundaries &
                 Known Gaps
               </h3>
               <p className="text-xs text-muted-foreground mb-3">
@@ -1084,10 +1085,10 @@ export function ProtectionVerificationCenter({
                 protected versus what remains outside active monitoring scope:
               </p>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="border border-border bg-background/50 p-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="min-w-0 border border-border bg-background/50 p-3.5">
                   <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5 mb-1">
-                    <CheckCircle2 className="size-3.5" /> What Is Protected & Confirmed
+                    <CheckCircle2 className="size-3.5 shrink-0" /> What Is Protected & Confirmed
                   </span>
                   <ul className="text-xs text-muted-foreground space-y-1 list-disc pl-4">
                     <li>Public Ingress WAF on verified root and subdomains.</li>
@@ -1097,9 +1098,9 @@ export function ProtectionVerificationCenter({
                   </ul>
                 </div>
 
-                <div className="border border-border bg-background/50 p-3">
+                <div className="min-w-0 border border-border bg-background/50 p-3.5">
                   <span className="text-xs font-semibold text-amber-400 flex items-center gap-1.5 mb-1">
-                    <AlertTriangle className="size-3.5" /> Outside Current Monitoring Scope
+                    <AlertTriangle className="size-3.5 shrink-0" /> Outside Current Monitoring Scope
                   </span>
                   <ul className="text-xs text-muted-foreground space-y-1 list-disc pl-4">
                     <li>Internal corporate VPCs without installed eBPF probes.</li>
@@ -1116,10 +1117,10 @@ export function ProtectionVerificationCenter({
 
       {/* TAB 3: SECTION 4 END-TO-END SOC DELIVERY PROOF */}
       {activeTab === "delivery_proof" && (
-        <section className="border border-border bg-card p-5 space-y-6">
+        <section className="min-w-0 border border-border bg-card p-3.5 sm:p-5 lg:p-6 space-y-6">
           <div>
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Workflow className="size-4 text-primary" /> Verified SOC Telemetry Flow
+              <Workflow className="size-4 text-primary shrink-0" /> Verified SOC Telemetry Flow
             </h2>
             <p className="text-xs text-muted-foreground">
               Direct evidence tracing telemetry packets through every architecture hop from client
@@ -1127,10 +1128,10 @@ export function ProtectionVerificationCenter({
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-5 text-center">
-            <div className="border border-border bg-background p-3.5 rounded-sm">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 text-center">
+            <div className="min-w-0 border border-border bg-background p-3.5 rounded-sm">
               <div className="text-xs font-semibold text-foreground flex items-center justify-center gap-1 mb-1">
-                <Globe className="size-3.5 text-cyan-400" /> Hop 1: Client Asset
+                <Globe className="size-3.5 text-cyan-400 shrink-0" /> Hop 1: Client Asset
               </div>
               <p className="text-[11px] text-muted-foreground">Edge origin, DNS, or AI Agent API</p>
               <span className="mt-2 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
@@ -1138,9 +1139,9 @@ export function ProtectionVerificationCenter({
               </span>
             </div>
 
-            <div className="border border-border bg-background p-3.5 rounded-sm">
+            <div className="min-w-0 border border-border bg-background p-3.5 rounded-sm">
               <div className="text-xs font-semibold text-foreground flex items-center justify-center gap-1 mb-1">
-                <Key className="size-3.5 text-purple-400" /> Hop 2: Authentication
+                <Key className="size-3.5 text-purple-400 shrink-0" /> Hop 2: Authentication
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Bearer API Key & HMAC Verification
@@ -1150,9 +1151,9 @@ export function ProtectionVerificationCenter({
               </span>
             </div>
 
-            <div className="border border-border bg-background p-3.5 rounded-sm">
+            <div className="min-w-0 border border-border bg-background p-3.5 rounded-sm">
               <div className="text-xs font-semibold text-foreground flex items-center justify-center gap-1 mb-1">
-                <Cpu className="size-3.5 text-blue-400" /> Hop 3: Edge Ingestion
+                <Cpu className="size-3.5 text-blue-400 shrink-0" /> Hop 3: Edge Ingestion
               </div>
               <p className="text-[11px] text-muted-foreground">SparrowX Ingress Gateway & WAF</p>
               <span className="mt-2 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
@@ -1160,9 +1161,9 @@ export function ProtectionVerificationCenter({
               </span>
             </div>
 
-            <div className="border border-border bg-background p-3.5 rounded-sm">
+            <div className="min-w-0 border border-border bg-background p-3.5 rounded-sm">
               <div className="text-xs font-semibold text-foreground flex items-center justify-center gap-1 mb-1">
-                <Database className="size-3.5 text-amber-400" /> Hop 4: SparrowX Core Vault
+                <Database className="size-3.5 text-amber-400 shrink-0" /> Hop 4: SparrowX Core Vault
               </div>
               <p className="text-[11px] text-muted-foreground">Encrypted SOC Telemetry Ledger</p>
               <span className="mt-2 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
@@ -1170,9 +1171,9 @@ export function ProtectionVerificationCenter({
               </span>
             </div>
 
-            <div className="border border-border bg-background p-3.5 rounded-sm">
+            <div className="min-w-0 border border-border bg-background p-3.5 rounded-sm sm:col-span-2 lg:col-span-1">
               <div className="text-xs font-semibold text-foreground flex items-center justify-center gap-1 mb-1">
-                <ShieldCheck className="size-3.5 text-emerald-400" /> Hop 5: SOC Live View
+                <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" /> Hop 5: SOC Live View
               </div>
               <p className="text-[11px] text-muted-foreground">SIEM correlation & triage</p>
               <span className="mt-2 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
@@ -1181,26 +1182,33 @@ export function ProtectionVerificationCenter({
             </div>
           </div>
 
-          <div className="border-t border-border pt-4">
+          <div className="border-t border-border pt-4 min-w-0">
             <h3 className="text-xs font-semibold uppercase text-muted-foreground mb-3 tracking-wider">
               Recent End-to-End Delivery Audit Log (Real Ingested Telemetry)
             </h3>
-            <div className="divide-y divide-border border border-border bg-background font-mono text-xs">
-              {auditLogs.slice(0, 6).map((log) => (
-                <div key={log.id} className="flex flex-wrap items-center justify-between p-3 gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-cyan-300">{log.id}</span>
-                    <span className="text-muted-foreground">·</span>
-                    <span className="text-foreground">{log.action}</span>
-                    <span className="text-muted-foreground text-[11px]">({log.target})</span>
+            <div className="overflow-x-auto max-w-full">
+              <div className="divide-y divide-border border border-border bg-background font-mono text-xs min-w-0">
+                {auditLogs.slice(0, 6).map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between p-3 gap-2 min-w-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                      <span className="font-bold text-cyan-300 shrink-0">{log.id}</span>
+                      <span className="text-muted-foreground">·</span>
+                      <span className="text-foreground break-words">{log.action}</span>
+                      <span className="text-muted-foreground text-[11px] break-all">
+                        ({log.target})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-muted-foreground text-[11px] shrink-0">
+                      <span className="break-words">Actor: {log.actor}</span>
+                      <span className="text-muted-foreground/60">·</span>
+                      <span>{new Date(log.timestamp).toLocaleTimeString()}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 text-muted-foreground text-[11px]">
-                    <span>Actor: {log.actor}</span>
-                    <span className="text-muted-foreground/60">·</span>
-                    <span>{new Date(log.timestamp).toLocaleTimeString()}</span>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -1208,18 +1216,18 @@ export function ProtectionVerificationCenter({
 
       {/* TAB: SPARROWX SHIELD FILE & VIRUS MALWARE SCANNER */}
       {activeTab === "virus_scan" && (
-        <section className="mt-4">
+        <section className="mt-4 min-w-0">
           <SparrowXVirusFileScanner />
         </section>
       )}
 
       {/* TAB 4: SECTION 10 SOC OPERATOR MULTI-TENANT OVERSIGHT */}
       {activeTab === "soc_admin" && (
-        <section className="border border-border bg-card p-5 space-y-5">
+        <section className="min-w-0 border border-border bg-card p-3.5 sm:p-5 lg:p-6 space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Server className="size-4 text-primary" /> Multi-Tenant Client Verification Master
+                <Server className="size-4 text-primary shrink-0" /> Multi-Tenant Client Verification Master
               </h2>
               <p className="text-xs text-muted-foreground">
                 Centralized SOC view of client onboarding verifications, stale telemetry streams,
@@ -1229,7 +1237,7 @@ export function ProtectionVerificationCenter({
 
             <Button
               size="sm"
-              className="h-8 gap-1.5 text-xs"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto gap-1.5 text-xs shrink-0"
               onClick={() => {
                 proofs.forEach((p) => void handleDispatchDiagnosticProbe(p));
                 showToast("Dispatched diagnostic batch probe to all registered pipelines");
@@ -1239,8 +1247,8 @@ export function ProtectionVerificationCenter({
             </Button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="border border-border bg-background p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="min-w-0 border border-border bg-background p-4">
               <span className="text-xs font-semibold text-muted-foreground uppercase">
                 Clients With Verified Connections
               </span>
@@ -1252,7 +1260,7 @@ export function ProtectionVerificationCenter({
               </p>
             </div>
 
-            <div className="border border-border bg-background p-4">
+            <div className="min-w-0 border border-border bg-background p-4">
               <span className="text-xs font-semibold text-muted-foreground uppercase">
                 Awaiting Onboarding Verification
               </span>
@@ -1264,7 +1272,7 @@ export function ProtectionVerificationCenter({
               </p>
             </div>
 
-            <div className="border border-border bg-background p-4">
+            <div className="min-w-0 border border-border bg-background p-4">
               <span className="text-xs font-semibold text-muted-foreground uppercase">
                 Active Pipeline Ingestion Streams
               </span>
@@ -1281,59 +1289,62 @@ export function ProtectionVerificationCenter({
 
       {/* SECTION 6: DETAILED ASSET VERIFICATION SLIDE-OVER DRAWER */}
       {selectedProof && (
-        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/80 backdrop-blur-xs p-0">
-          <div className="flex h-full w-full max-w-2xl flex-col border-l border-border bg-card p-6 overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end bg-black/80 backdrop-blur-xs p-0">
+          <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-full sm:max-w-2xl flex-col border-l border-border bg-card p-4 sm:p-6 overflow-y-auto shadow-2xl min-w-0">
             {/* Drawer Header */}
-            <div className="flex items-start justify-between border-b border-border pb-4">
-              <div>
-                <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-4 min-w-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-muted-foreground font-bold">
                     {selectedProof.id}
                   </span>
                   {getStatusBadge(selectedProof.protectionStatus)}
                 </div>
-                <h2 className="mt-1 text-xl font-bold text-foreground">{selectedProof.name}</h2>
-                <p className="font-mono text-xs text-muted-foreground">
+                <h2 className="mt-1 text-lg sm:text-xl font-bold text-foreground break-words">
+                  {selectedProof.name}
+                </h2>
+                <p className="font-mono text-xs text-muted-foreground break-all">
                   {selectedProof.targetIdentifier}
                 </p>
               </div>
 
               <button
                 type="button"
+                aria-label="Close asset proof drawer"
                 onClick={() => setSelectedProof(null)}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-md p-2 sm:p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground shrink-0 cursor-pointer"
               >
                 <X className="size-5" />
               </button>
             </div>
 
             {/* Drawer Content */}
-            <div className="mt-5 space-y-6 text-xs">
+            <div className="mt-5 space-y-6 text-xs min-w-0">
               {/* Asset Information */}
               <div>
                 <h3 className="font-semibold text-foreground uppercase tracking-wider text-[11px] mb-2">
                   Asset Information
                 </h3>
-                <div className="grid grid-cols-2 gap-2 border border-border bg-background p-3">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border border-border bg-background p-3">
+                  <div className="break-words">
                     <span className="text-muted-foreground">Category:</span>
                     <span className="font-semibold text-foreground ml-1.5">
                       {selectedProof.category}
                     </span>
                   </div>
-                  <div>
+                  <div className="break-words">
                     <span className="text-muted-foreground">Client Owner:</span>
                     <span className="font-semibold text-foreground ml-1.5">
                       {selectedProof.clientName}
                     </span>
                   </div>
-                  <div>
+                  <div className="break-words">
                     <span className="text-muted-foreground">Registered:</span>
                     <span className="font-mono text-foreground ml-1.5">
                       {selectedProof.registeredAt}
                     </span>
                   </div>
-                  <div>
+                  <div className="break-words">
                     <span className="text-muted-foreground">Monitoring Scope:</span>
                     <span className="font-medium text-foreground ml-1.5">
                       {selectedProof.monitoringScope}
@@ -1344,7 +1355,7 @@ export function ProtectionVerificationCenter({
 
               {/* Ownership Verification Challenge */}
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <h3 className="font-semibold text-foreground uppercase tracking-wider text-[11px]">
                     Ownership Verification Proof
                   </h3>
@@ -1359,8 +1370,8 @@ export function ProtectionVerificationCenter({
                   </span>
                 </div>
 
-                <div className="border border-border bg-background p-3.5 space-y-3">
-                  <div className="flex items-center justify-between text-muted-foreground">
+                <div className="border border-border bg-background p-3.5 space-y-3 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
                     <span>Verification Method:</span>
                     <span className="font-mono font-semibold text-foreground">
                       {selectedProof.ownershipMethod}
@@ -1368,31 +1379,32 @@ export function ProtectionVerificationCenter({
                   </div>
 
                   {selectedProof.ownershipMethod === "DNS_TXT" && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] text-muted-foreground">
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="text-[11px] text-muted-foreground break-words">
                         Add this TXT record to your DNS configuration for{" "}
-                        <span className="font-mono text-foreground">
+                        <span className="font-mono text-foreground break-all">
                           {selectedProof.targetIdentifier}
                         </span>
                         :
                       </p>
-                      <div className="flex items-center justify-between rounded bg-secondary/80 p-2 font-mono text-[11px]">
-                        <span className="text-cyan-300 truncate">
+                      <div className="flex items-center justify-between gap-2 rounded bg-secondary/80 p-2 font-mono text-[11px] overflow-x-auto max-w-full">
+                        <span className="text-cyan-300 break-all min-w-0">
                           {selectedProof.verificationToken}
                         </span>
                         <button
                           type="button"
+                          aria-label="Copy verification token"
                           onClick={() => {
                             navigator.clipboard?.writeText(selectedProof.verificationToken);
                             setCopiedToken(true);
                             setTimeout(() => setCopiedToken(false), 2000);
                           }}
-                          className="ml-2 text-muted-foreground hover:text-foreground"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
                           {copiedToken ? (
-                            <Check className="size-3.5 text-emerald-400" />
+                            <Check className="size-4 sm:size-3.5 text-emerald-400" />
                           ) : (
-                            <Copy className="size-3.5" />
+                            <Copy className="size-4 sm:size-3.5" />
                           )}
                         </button>
                       </div>
@@ -1400,15 +1412,15 @@ export function ProtectionVerificationCenter({
                   )}
 
                   {selectedProof.ownershipMethod === "HTTP_FILE" && (
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <p className="text-[11px] text-muted-foreground">
                         Place a plain-text file at:
                       </p>
-                      <div className="rounded bg-secondary/80 p-2 font-mono text-[11px] text-cyan-300 truncate">
+                      <div className="overflow-x-auto max-w-full rounded bg-secondary/80 p-2 font-mono text-[11px] text-cyan-300 break-all">
                         https://{selectedProof.targetIdentifier}
                         /.well-known/sparrowx-security-proof.txt
                       </div>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[10px] text-muted-foreground break-all">
                         Content must match:{" "}
                         <span className="font-mono text-foreground">
                           {selectedProof.verificationToken}
@@ -1417,15 +1429,15 @@ export function ProtectionVerificationCenter({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2 border-t border-border">
-                    <span className="text-[11px] text-muted-foreground">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-border">
+                    <span className="text-[11px] text-muted-foreground break-words">
                       {selectedProof.verifiedAt
                         ? `Verified at: ${selectedProof.verifiedAt}`
                         : "Awaiting challenge validation"}
                     </span>
                     <Button
                       size="sm"
-                      className="h-7 text-xs px-2.5 gap-1.5"
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto text-xs px-3 sm:px-2.5 gap-1.5 shrink-0"
                       disabled={isVerifyingOwnership}
                       onClick={() => void handleVerifyOwnership(selectedProof)}
                     >
@@ -1443,52 +1455,52 @@ export function ProtectionVerificationCenter({
                 <h3 className="font-semibold text-foreground uppercase tracking-wider text-[11px] mb-2">
                   7-Point Connection Health & Audit
                 </h3>
-                <div className="grid grid-cols-2 gap-2 border border-border bg-background p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border border-border bg-background p-3">
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.authValid ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>Authentication & API Key</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.apiReachable ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>Probe Reachability</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.permissionsOk ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>Ingestion Scope Permissions</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.agentHeartbeat ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>Agent / Gateway Heartbeat</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.ingestionPipeline ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>SparrowX Ingestion Pipeline</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.healthChecks.tlsValid ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-400" />
+                      <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-destructive" />
+                      <XCircle className="size-3.5 text-destructive shrink-0" />
                     )}
                     <span>TLS 1.3 Strict Encryption</span>
                   </div>
@@ -1501,19 +1513,19 @@ export function ProtectionVerificationCenter({
                   SOC Telemetry Ingestion Proof
                 </h3>
                 <div className="border border-border bg-background p-3 space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Latest Received Event:</span>
-                    <span className="font-mono font-bold text-cyan-300">
+                    <span className="font-mono font-bold text-cyan-300 break-all">
                       {selectedProof.lastIngestedEventId || "None"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Ingested Timestamp:</span>
                     <span className="font-mono text-foreground">
                       {selectedProof.lastIngestedAt || "N/A"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Pipeline Roundtrip Latency:</span>
                     <span className="font-mono text-foreground">
                       {selectedProof.lastProbeLatencyMs
@@ -1521,7 +1533,7 @@ export function ProtectionVerificationCenter({
                         : "N/A"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Total Ingested Events:</span>
                     <span className="font-mono text-foreground">
                       {selectedProof.telemetryEventsCount.toLocaleString()}
@@ -1532,11 +1544,11 @@ export function ProtectionVerificationCenter({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs px-2.5 gap-1.5"
+                      className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto text-xs px-3 sm:px-2.5 gap-1.5"
                       disabled={isDispatchingProbe}
                       onClick={() => void handleDispatchDiagnosticProbe(selectedProof)}
                     >
-                      <Play className="size-3" />
+                      <Play className="size-3 shrink-0" />
                       <span>Test Connection & Dispatch Diagnostic Probe</span>
                     </Button>
                   </div>
@@ -1548,36 +1560,36 @@ export function ProtectionVerificationCenter({
                 <h3 className="font-semibold text-foreground uppercase tracking-wider text-[11px] mb-2">
                   Active Protection Controls
                 </h3>
-                <div className="grid grid-cols-2 gap-2 border border-border bg-background p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border border-border bg-background p-3">
                   <div className="flex items-center gap-2">
                     {selectedProof.activeControls.edgeWaf ? (
-                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                      <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-muted-foreground" />
+                      <XCircle className="size-3.5 text-muted-foreground shrink-0" />
                     )}
                     <span>Public Edge WAF (SQLi/XSS)</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.activeControls.promptShield ? (
-                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                      <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-muted-foreground" />
+                      <XCircle className="size-3.5 text-muted-foreground shrink-0" />
                     )}
                     <span>LLM Prompt Injection Shield</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.activeControls.piiRedaction ? (
-                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                      <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-muted-foreground" />
+                      <XCircle className="size-3.5 text-muted-foreground shrink-0" />
                     )}
                     <span>Automated PII Masking</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {selectedProof.activeControls.ebpfProbe ? (
-                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                      <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
                     ) : (
-                      <XCircle className="size-3.5 text-muted-foreground" />
+                      <XCircle className="size-3.5 text-muted-foreground shrink-0" />
                     )}
                     <span>eBPF Kernel Execution Filter</span>
                   </div>
@@ -1586,11 +1598,11 @@ export function ProtectionVerificationCenter({
                 {selectedProof.knownGaps.length > 0 && (
                   <div className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300 space-y-1">
                     <span className="font-semibold flex items-center gap-1">
-                      <AlertTriangle className="size-3.5" /> Identified Monitoring Gaps:
+                      <AlertTriangle className="size-3.5 shrink-0" /> Identified Monitoring Gaps:
                     </span>
                     <ul className="list-disc pl-4 space-y-0.5">
                       {selectedProof.knownGaps.map((gap, i) => (
-                        <li key={i}>{gap}</li>
+                        <li key={i} className="break-words">{gap}</li>
                       ))}
                     </ul>
                   </div>
@@ -1599,11 +1611,11 @@ export function ProtectionVerificationCenter({
             </div>
 
             {/* Drawer Footer Actions */}
-            <div className="mt-6 border-t border-border pt-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-6 border-t border-border pt-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs gap-1.5"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto text-xs gap-1.5"
                 onClick={() => handleDownloadProofCertificate(selectedProof)}
               >
                 <Download className="size-3.5" /> Download Cryptographic Proof (.json)
@@ -1611,7 +1623,7 @@ export function ProtectionVerificationCenter({
 
               <Button
                 size="sm"
-                className="h-8 text-xs gap-1.5"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto text-xs gap-1.5"
                 onClick={() => handlePrintCertificate(selectedProof)}
               >
                 <Printer className="size-3.5" /> Print Audit Certificate
@@ -1623,16 +1635,17 @@ export function ProtectionVerificationCenter({
 
       {/* REGISTER NEW ASSET MODAL */}
       {showRegisterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md border border-border bg-card p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4">
+          <div className="w-full max-w-full sm:max-w-md max-h-[90dvh] overflow-y-auto border border-border bg-card p-4 sm:p-5 shadow-2xl min-w-0">
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
               <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Plus className="size-4 text-primary" /> Register Asset for Verification
+                <Plus className="size-4 text-primary shrink-0" /> Register Asset for Verification
               </h2>
               <button
                 type="button"
+                aria-label="Close register asset modal"
                 onClick={() => setShowRegisterModal(false)}
-                className="text-muted-foreground hover:text-foreground"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -1647,7 +1660,7 @@ export function ProtectionVerificationCenter({
                   placeholder="e.g. Production Web Portal"
                   value={newAssetName}
                   onChange={(e) => setNewAssetName(e.target.value)}
-                  className="mt-1 h-8 w-full rounded border border-border bg-background px-2.5 text-foreground outline-none"
+                  className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded border border-border bg-background px-2.5 text-foreground outline-none"
                 />
               </div>
 
@@ -1656,7 +1669,7 @@ export function ProtectionVerificationCenter({
                 <select
                   value={newAssetCategory}
                   onChange={(e) => setNewAssetCategory(e.target.value as AssetCategory)}
-                  className="mt-1 h-8 w-full rounded border border-border bg-background px-2 text-foreground outline-none"
+                  className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded border border-border bg-background px-2 text-foreground outline-none"
                 >
                   <option value="Website / Domain">Website / Domain</option>
                   <option value="Web Application">Web Application</option>
@@ -1680,7 +1693,7 @@ export function ProtectionVerificationCenter({
                   placeholder="e.g. api.clientcompany.com or app.example.com"
                   value={newAssetTarget}
                   onChange={(e) => setNewAssetTarget(e.target.value)}
-                  className="mt-1 h-8 w-full rounded border border-border bg-background px-2.5 text-foreground outline-none"
+                  className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded border border-border bg-background px-2.5 text-foreground outline-none"
                 />
               </div>
 
@@ -1691,7 +1704,7 @@ export function ProtectionVerificationCenter({
                 <select
                   value={newAssetMethod}
                   onChange={(e) => setNewAssetMethod(e.target.value as OwnershipVerificationMethod)}
-                  className="mt-1 h-8 w-full rounded border border-border bg-background px-2 text-foreground outline-none"
+                  className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded border border-border bg-background px-2 text-foreground outline-none"
                 >
                   <option value="DNS_TXT">DNS TXT Record (Recommended for Domains)</option>
                   <option value="HTTP_FILE">HTTP Well-Known File (Websites & Apps)</option>
@@ -1701,16 +1714,21 @@ export function ProtectionVerificationCenter({
                 </select>
               </div>
 
-              <div className="mt-4 flex justify-end gap-2 pt-3 border-t border-border">
+              <div className="mt-4 flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t border-border">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="min-h-[44px] sm:min-h-0 w-full sm:w-auto"
                   onClick={() => setShowRegisterModal(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" size="sm">
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="min-h-[44px] sm:min-h-0 w-full sm:w-auto"
+                >
                   Register Asset
                 </Button>
               </div>

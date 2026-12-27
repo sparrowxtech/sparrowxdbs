@@ -172,20 +172,109 @@ export interface BillingAutomationReport {
   details: string[];
 }
 
+export interface PaymenterRemoteStatus {
+  configured: boolean;
+  url: string | null;
+  healthy: boolean;
+  mode: "remote" | "native";
+  error?: string | undefined;
+}
+
+/**
+ * Optional upstream Paymenter REST API adapter configuration.
+ * Guarded by `PAYMENTER_URL` and `PAYMENTER_API_KEY` env vars — never hardcoded,
+ * never throws when unset, and seamlessly falls back to the native persistent store.
+ */
+export function getPaymenterRemoteConfig(): { url: string; apiKey: string } | null {
+  const rawUrl = (process.env.PAYMENTER_URL || "").trim().replace(/\/+$/, "");
+  const apiKey = (process.env.PAYMENTER_API_KEY || "").trim();
+  if (!rawUrl || !apiKey) return null;
+  if (!/^https?:\/\//i.test(rawUrl)) return null;
+  return { url: rawUrl, apiKey };
+}
+
+export async function paymenterRemoteFetch<T = unknown>(
+  endpoint: string,
+  init: RequestInit = {},
+): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+  const cfg = getPaymenterRemoteConfig();
+  if (!cfg) {
+    return { ok: false, status: 0, error: "PAYMENTER_URL/PAYMENTER_API_KEY not configured." };
+  }
+  const cleanPath = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  try {
+    const res = await fetch(`${cfg.url}${cleanPath}`, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+        ...(init.headers || {}),
+      },
+    });
+    const text = await res.text();
+    let parsed: unknown = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      parsed = text;
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: `Upstream Paymenter returned HTTP ${res.status}.`,
+      };
+    }
+    return { ok: true, data: parsed as T };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: err instanceof Error ? err.message : "Upstream Paymenter unreachable.",
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function getPaymenterRemoteStatus(): Promise<PaymenterRemoteStatus> {
+  const cfg = getPaymenterRemoteConfig();
+  if (!cfg) {
+    return { configured: false, url: null, healthy: false, mode: "native" };
+  }
+  const probe = await paymenterRemoteFetch("/api/v1/admin/services?per_page=1", { method: "GET" });
+  return {
+    configured: true,
+    url: cfg.url,
+    healthy: probe.ok,
+    mode: probe.ok ? "remote" : "native",
+    ...(probe.ok ? {} : { error: probe.error }),
+  };
+}
+
 export interface ClientBillingDashboardData {
   email: string;
   userUid: string;
   memberStatus: PaymenterMemberStatus;
   suspendedReason?: string | undefined;
+  source?: "remote" | "native";
+  remoteConfigured?: boolean;
   kpis: {
     activeServices: number;
     suspendedServices: number;
     unpaidInvoicesCount: number;
+    unpaidInvoices: number;
     unpaidInvoicesTotalInr: number;
     openTicketsCount: number;
+    openTickets: number;
     coinsBalance: number;
     dueSoonCount?: number;
     nextRenewalAt?: string | null;
+    nextDueDate?: string | null;
   };
   degraded?: boolean;
   degradedReason?: string | undefined;
@@ -1016,6 +1105,9 @@ export async function toggleServiceAutoRenew(
     const svc = store.services.find((s) => s.id === id);
     if (!svc) throw new Error("Service not found.");
     if (normalizeEmail(svc.userEmail) !== clean) throw new Error("Forbidden: service belongs to another account.");
+    if (svc.status === "cancelled" || svc.status === "terminated") {
+      throw new Error(`Cannot change auto-renew on a ${svc.status} service.`);
+    }
     svc.autoRenew = Boolean(autoRenew);
     svc.updatedAt = nowIso();
     writeDiskStore(store);
@@ -1035,12 +1127,16 @@ export async function requestServiceCancellation(
     const svc = store.services.find((s) => s.id === id);
     if (!svc) throw new Error("Service not found.");
     if (normalizeEmail(svc.userEmail) !== clean) throw new Error("Forbidden: service belongs to another account.");
+    if (svc.status === "terminated") {
+      throw new Error("Service is already terminated.");
+    }
     svc.status = "cancelled";
     svc.autoRenew = false;
     svc.cancellationReason = reason.trim().slice(0, 300) || "Requested by client";
     svc.updatedAt = nowIso();
     writeDiskStore(store);
     await upsertServicePg(svc);
+    void syncPaymenterGameLifecycleSideEffects(svc, "cancelled");
     return svc;
   });
 }
@@ -1158,27 +1254,54 @@ export async function createRenewalInvoiceForService(
   serviceId: string,
   callerEmail?: string,
 ): Promise<PaymenterInvoice> {
-  const svc = await getServiceById(serviceId);
-  if (!svc) throw new Error("Service not found.");
-  if (callerEmail && normalizeEmail(svc.userEmail) !== normalizeEmail(callerEmail)) {
-    throw new Error("Forbidden: service belongs to another account.");
-  }
-  const existing = readDiskStore().invoices.find(
-    (inv) => inv.serviceId === svc.id && (inv.status === "unpaid" || inv.status === "overdue"),
-  );
-  if (existing) return existing;
-  return createInvoice({
-    email: svc.userEmail,
-    serviceId: svc.id,
-    dueDate: svc.nextDueDate || addDaysIso(nowIso(), 7),
-    items: [
-      {
-        description: `${svc.productName} (${svc.billingCycle} renewal)`,
-        quantity: 1,
-        unitPriceInr: Math.max(0, svc.priceInr),
-        serviceId: svc.id,
-      },
-    ],
+  return withStoreLock(async () => {
+    const store = readDiskStore();
+    const svc = store.services.find((s) => s.id === serviceId);
+    if (!svc) throw new Error("Service not found.");
+    if (callerEmail && normalizeEmail(svc.userEmail) !== normalizeEmail(callerEmail)) {
+      throw new Error("Forbidden: service belongs to another account.");
+    }
+    if (svc.status === "cancelled" || svc.status === "terminated") {
+      throw new Error(`Cannot create a renewal invoice for a ${svc.status} service.`);
+    }
+    const existing = store.invoices.find(
+      (inv) => inv.serviceId === svc.id && (inv.status === "unpaid" || inv.status === "overdue"),
+    );
+    if (existing) return existing;
+
+    const ts = nowIso();
+    const invoiceId = generateId("INV");
+    const unit = Math.max(0, Math.round(Number(svc.priceInr) || 0));
+    const item: PaymenterInvoiceItem = {
+      id: generateId("ITM"),
+      invoiceId,
+      description: `${svc.productName} (${svc.billingCycle} renewal)`,
+      quantity: 1,
+      unitPriceInr: unit,
+      totalInr: unit,
+      serviceId: svc.id,
+    };
+    const inv: PaymenterInvoice = {
+      id: invoiceId,
+      invoiceNumber: formatInvoiceNumber(store.nextInvoiceSeq++),
+      userEmail: normalizeEmail(svc.userEmail),
+      userUid: deriveFiveDigitUid(svc.userEmail),
+      serviceId: svc.id,
+      status: "unpaid",
+      currency: "INR",
+      subtotalInr: unit,
+      discountInr: 0,
+      taxInr: 0,
+      totalInr: unit,
+      dueDate: svc.nextDueDate || addDaysIso(ts, 7),
+      items: [item],
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    store.invoices.unshift(inv);
+    writeDiskStore(store);
+    await upsertInvoicePg(inv);
+    return inv;
   });
 }
 
@@ -1283,6 +1406,11 @@ async function syncPaymenterGameLifecycleSideEffects(
       if (subId && integrations().database) {
         const db = await import("./db.server");
         await db.updateSubscription(subId, { status: "expired" }).catch(() => {});
+      }
+    } else if (targetStatus === "cancelled" || targetStatus === "terminated") {
+      if (subId && integrations().database) {
+        const db = await import("./db.server");
+        await db.updateSubscription(subId, { status: "cancelled" }).catch(() => {});
       }
     }
   } catch {
@@ -1605,62 +1733,81 @@ export async function payInvoiceWithCoins(
   | { ok: false; status: number; error: string; balance?: number; shortfall?: number }
 > {
   const clean = normalizeEmail(callerEmail);
-  const existing = await getInvoiceById(invoiceId);
-  if (!existing) return { ok: false, status: 404, error: "Invoice not found." };
-  if (normalizeEmail(existing.userEmail) !== clean) {
-    return { ok: false, status: 403, error: "Forbidden: invoice belongs to another account." };
-  }
-  if (existing.status === "paid") {
-    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
-    const w = await getUnifiedWalletForEmail(clean, 1);
-    return { ok: true, invoice: existing, service: null, balance: w.coins };
-  }
-  if (existing.status === "cancelled" || existing.status === "refunded") {
-    return { ok: false, status: 400, error: `Invoice is already ${existing.status}.` };
-  }
-
-  let balanceAfter = 0;
-  if (existing.totalInr > 0) {
-    const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
-    const spend = await spendUnifiedWalletCoins({
-      email: clean,
-      coins: existing.totalInr,
-      description: `Invoice ${existing.invoiceNumber} (${existing.items[0]?.description || "SparrowX Service"})`,
-    });
-    if (!spend.ok) {
-      return {
-        ok: false,
-        status: 402,
-        error: spend.error,
-        balance: spend.balance,
-        shortfall: spend.shortfall,
-      };
-    }
-    balanceAfter = spend.balance;
-  } else {
-    const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
-    balanceAfter = (await getUnifiedWalletForEmail(clean, 1)).coins;
-  }
-
-  const ref = `COIN-${existing.invoiceNumber}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
   return withStoreLock(async () => {
     const store = readDiskStore();
-    const inv = store.invoices.find((i) => i.id === existing.id);
+    const inv = store.invoices.find((i) => i.id === invoiceId || i.invoiceNumber === invoiceId);
     if (!inv) return { ok: false, status: 404, error: "Invoice not found." };
-    const ts = nowIso();
-    inv.status = "paid";
-    inv.paidAt = ts;
-    inv.paymentGateway = "sparrowx_coins";
-    inv.paymentRef = ref;
-    inv.updatedAt = ts;
-    const svc = activateLinkedServiceInStore(store, inv, ts);
-    writeDiskStore(store);
-    await upsertInvoicePg(inv);
-    if (svc) {
-      await upsertServicePg(svc);
-      void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+    if (normalizeEmail(inv.userEmail) !== clean) {
+      return { ok: false, status: 403, error: "Forbidden: invoice belongs to another account." };
     }
-    return { ok: true, invoice: inv, service: svc, balance: balanceAfter };
+    const member = store.members[clean];
+    if (member?.status === "banned") {
+      return { ok: false, status: 403, error: "Account is banned from billing operations." };
+    }
+    if (inv.status === "paid") {
+      const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+      const w = await getUnifiedWalletForEmail(clean, 1);
+      const linkedSvc = inv.serviceId ? store.services.find((s) => s.id === inv.serviceId) ?? null : null;
+      return { ok: true, invoice: inv, service: linkedSvc, balance: w.coins };
+    }
+    if (inv.status === "cancelled" || inv.status === "refunded") {
+      return { ok: false, status: 400, error: `Invoice is already ${inv.status}.` };
+    }
+
+    let balanceAfter = 0;
+    let debitedAmount = 0;
+    if (inv.totalInr > 0) {
+      const { spendUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+      const spend = await spendUnifiedWalletCoins({
+        email: clean,
+        coins: inv.totalInr,
+        description: `Invoice ${inv.invoiceNumber} (${inv.items[0]?.description || "SparrowX Service"})`,
+      });
+      if (!spend.ok) {
+        return {
+          ok: false,
+          status: 402,
+          error: spend.error,
+          balance: spend.balance,
+          shortfall: spend.shortfall,
+        };
+      }
+      balanceAfter = spend.balance;
+      debitedAmount = inv.totalInr;
+    } else {
+      const { getUnifiedWalletForEmail } = await import("./sparrowx-wallet.server");
+      balanceAfter = (await getUnifiedWalletForEmail(clean, 1)).coins;
+    }
+
+    const ref = `COIN-${inv.invoiceNumber}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const ts = nowIso();
+    try {
+      inv.status = "paid";
+      inv.paidAt = ts;
+      inv.paymentGateway = "sparrowx_coins";
+      inv.paymentRef = ref;
+      inv.updatedAt = ts;
+      const svc = activateLinkedServiceInStore(store, inv, ts);
+      writeDiskStore(store);
+      await upsertInvoicePg(inv);
+      if (svc) {
+        await upsertServicePg(svc);
+        void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+      }
+      return { ok: true, invoice: inv, service: svc, balance: balanceAfter };
+    } catch {
+      if (debitedAmount > 0) {
+        const { creditUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
+        await creditUnifiedWalletCoins({
+          email: clean,
+          coins: debitedAmount,
+          type: "refund",
+          description: `Auto-refund: failed to settle ${inv.invoiceNumber}`,
+          reference: `inv-rollback:${inv.id}:${Date.now()}`,
+        }).catch(() => {});
+      }
+      return { ok: false, status: 500, error: "Unable to complete invoice settlement. Credits were refunded." };
+    }
   });
 }
 
@@ -1898,6 +2045,12 @@ export async function createTicket(input: {
 
   return withStoreLock(async () => {
     const store = readDiskStore();
+    if (input.serviceId) {
+      const linkedSvc = store.services.find((s) => s.id === input.serviceId);
+      if (!linkedSvc || normalizeEmail(linkedSvc.userEmail) !== clean) {
+        throw new Error("Forbidden: referenced service does not belong to your account.");
+      }
+    }
     const ts = nowIso();
     const id = generateId("TKT");
     const senderName = input.userName?.trim() || clean.split("@")[0] || "Client";
@@ -2282,20 +2435,26 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
 
   const unpaid = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue");
   const isDegraded = degradedReasons.length > 0;
+  const remoteConfigured = getPaymenterRemoteConfig() !== null;
   return {
     email: clean,
     userUid: profile.userUid || deriveFiveDigitUid(clean),
     memberStatus: profile.status,
+    source: "native",
+    remoteConfigured,
     ...(profile.suspendedReason ? { suspendedReason: profile.suspendedReason } : {}),
     kpis: {
       activeServices: services.filter((s) => s.status === "active").length,
       suspendedServices: services.filter((s) => s.status === "suspended").length,
       unpaidInvoicesCount: unpaid.length,
+      unpaidInvoices: unpaid.length,
       unpaidInvoicesTotalInr: unpaid.reduce((sum, i) => sum + i.totalInr, 0),
       openTicketsCount: tickets.filter((t) => t.status !== "closed").length,
+      openTickets: tickets.filter((t) => t.status !== "closed").length,
       coinsBalance,
       dueSoonCount,
       nextRenewalAt,
+      nextDueDate: nextRenewalAt,
     },
     degraded: isDegraded,
     ...(isDegraded

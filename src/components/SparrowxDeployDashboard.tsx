@@ -201,9 +201,9 @@ export function SparrowxDeployDashboard() {
 
   if (checking || !user) {
     return (
-      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#000000] flex items-center justify-center px-4">
         <div className="flex items-center gap-3 text-xs spx-mono text-zinc-400">
-          <span className="size-2 rounded-full bg-zinc-300 animate-pulse" />
+          <span className="size-2 rounded-full bg-zinc-300 animate-pulse shrink-0" />
           <span>{networkError || "Verifying SparrowX session..."}</span>
         </div>
       </div>
@@ -230,15 +230,15 @@ export function SparrowxDeployDashboard() {
       }))}
       onQuickRedeploy={handleQuickRedeploy}
     >
-      <div className="space-y-6">
+      <div className="space-y-6 min-w-0">
         {/* Non-destructive network / 503 status bar */}
         {(apiWarning || networkError) && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-3">
-            <span>{apiWarning || networkError}</span>
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 sm:px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
+            <span className="min-w-0 break-words">{apiWarning || networkError}</span>
             <button
               type="button"
               onClick={() => void loadWorkspace()}
-              className="rounded-md border border-amber-400/30 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/15 cursor-pointer"
+              className="min-h-[36px] sm:min-h-0 rounded-md border border-amber-400/30 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/15 cursor-pointer shrink-0"
             >
               Retry
             </button>
@@ -246,25 +246,30 @@ export function SparrowxDeployDashboard() {
         )}
 
         {/* Top Action Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
               Overview
             </h1>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Git-to-live web applications &amp; containers on SparrowX Cloud Edge.
+              Push code. Ship live on SparrowX Edge.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* Status Filter Pills */}
-            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5 text-xs">
+            <div
+              role="group"
+              aria-label="Filter projects by status"
+              className="inline-flex max-w-full overflow-x-auto rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5 text-xs"
+            >
               {(["all", "live", "building", "failed"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
+                  aria-pressed={statusFilter === f}
                   onClick={() => setStatusFilter(f)}
-                  className={`px-2.5 py-1.5 rounded-md capitalize font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-md capitalize font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
                     statusFilter === f
                       ? "bg-white/[0.1] text-white"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -276,12 +281,13 @@ export function SparrowxDeployDashboard() {
             </div>
 
             {/* Grid / List Toggle */}
-            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5">
+            <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#0A0A0A] p-0.5 shrink-0">
               <button
                 type="button"
                 aria-label="Grid view"
+                aria-pressed={viewMode === "grid"}
                 onClick={() => setViewMode("grid")}
-                className={`size-8 rounded-md grid place-items-center transition-colors cursor-pointer ${
+                className={`size-9 sm:size-8 rounded-md grid place-items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
                   viewMode === "grid"
                     ? "bg-white/[0.1] text-white"
                     : "text-zinc-500 hover:text-zinc-300"
@@ -292,8 +298,9 @@ export function SparrowxDeployDashboard() {
               <button
                 type="button"
                 aria-label="List view"
+                aria-pressed={viewMode === "list"}
                 onClick={() => setViewMode("list")}
-                className={`size-8 rounded-md grid place-items-center transition-colors cursor-pointer ${
+                className={`size-9 sm:size-8 rounded-md grid place-items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
                   viewMode === "list"
                     ? "bg-white/[0.1] text-white"
                     : "text-zinc-500 hover:text-zinc-300"
@@ -305,7 +312,7 @@ export function SparrowxDeployDashboard() {
 
             <a
               href="/deploy/new"
-              className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 w-full sm:w-auto rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             >
               <Plus className="size-3.5" />
               <span>New Project</span>
@@ -315,12 +322,12 @@ export function SparrowxDeployDashboard() {
 
         {/* 4 Compact Inline Telemetry KPI Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2">
+          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Active Deployments</span>
-              <Rocket className="size-3.5 text-zinc-500" />
+              <Rocket className="size-3.5 text-zinc-500 shrink-0" />
             </div>
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-semibold tracking-tight text-white tabular-nums">
                 {projects.length}
                 <span className="text-xs font-normal text-zinc-500 ml-1">
@@ -333,12 +340,12 @@ export function SparrowxDeployDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2">
+          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Auto-SSL Namespace</span>
-              <Globe className="size-3.5 text-zinc-500" />
+              <Globe className="size-3.5 text-zinc-500 shrink-0" />
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="text-sm font-semibold spx-mono text-zinc-100 truncate">
                 *.deploy.{hostDomain}
               </span>
@@ -349,18 +356,18 @@ export function SparrowxDeployDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2">
+          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>DDoS Shield</span>
-              <ShieldCheck className="size-3.5 text-emerald-400" />
+              <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-white">SparrowX NetSec</span>
               <span className="text-[10px] spx-mono text-sky-400">SparrowX APAC Edge</span>
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2">
+          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Monthly Bandwidth</span>
               <Activity className="size-3.5 text-sky-400" />
@@ -412,49 +419,48 @@ export function SparrowxDeployDashboard() {
           </div>
         ) : projects.length === 0 ? (
           /* High-Craft Empty State Onboarding Workspace */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
             {/* Left: GitHub Repo Importer */}
-            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-6 flex flex-col justify-between space-y-5">
+            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-4 sm:p-6 flex flex-col justify-between space-y-5 min-w-0">
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <h2 className="text-base font-semibold tracking-tight text-white">
                       Import Git Repository
                     </h2>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Connect GitHub for 1-click deploys and automatic push webhooks.
+                      Connect GitHub for 1-click deploys and push webhooks.
                     </p>
                   </div>
                   {githubConnected && githubUsername && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] spx-mono text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] spx-mono text-emerald-300 shrink-0">
                       @{githubUsername}
                     </span>
                   )}
                 </div>
 
                 {!githubConnected ? (
-                  <div className="rounded-xl border border-white/[0.07] bg-[#050505] p-6 text-center space-y-4">
+                  <div className="rounded-xl border border-white/[0.07] bg-[#050505] p-4 sm:p-6 text-center space-y-4">
                     <div className="mx-auto size-11 rounded-xl border border-white/10 bg-white/[0.04] grid place-items-center text-zinc-200">
                       <GitBranch className="size-5" />
                     </div>
                     <div className="space-y-1 max-w-xs mx-auto">
                       <div className="text-sm font-semibold text-white">Connect your GitHub</div>
                       <p className="text-xs text-zinc-400">
-                        Import public or private repositories with automatic framework detection and
-                        zero-downtime blue-green rollouts.
+                        Public or private repos. Zero-config builds and instant rollouts.
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5 pt-1">
                       <a
                         href={buildGithubLoginHref("/deploy", { scope: "repo" })}
-                        className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-2 px-4 text-xs font-semibold"
+                        className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-2 px-4 text-xs font-semibold"
                       >
                         <span>Connect GitHub</span>
                         <ArrowRight className="size-3.5" />
                       </a>
                       <a
                         href="/deploy/new"
-                        className="h-9 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3.5 text-xs font-medium"
+                        className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-medium"
                       >
                         <span>Paste Public Git URL</span>
                       </a>
@@ -469,7 +475,7 @@ export function SparrowxDeployDashboard() {
                         value={repoSearch}
                         onChange={(e) => setRepoSearch(e.target.value)}
                         placeholder="Search your GitHub repositories..."
-                        className="w-full h-9 rounded-lg spx-obsidian-input pl-8 pr-3 text-xs"
+                        className="w-full h-10 sm:h-9 rounded-lg spx-obsidian-input pl-8 pr-3 text-xs"
                       />
                     </div>
                     <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#050505] overflow-hidden">
@@ -490,13 +496,13 @@ export function SparrowxDeployDashboard() {
                               <div className="text-xs font-medium text-white truncate">
                                 {repo.fullName}
                               </div>
-                              <div className="text-[10px] spx-mono text-zinc-500">
+                              <div className="text-[10px] spx-mono text-zinc-500 truncate">
                                 {repo.defaultBranch} · {repo.language || "Git"}
                               </div>
                             </div>
                             <a
                               href={`/deploy/new?repo=${encodeURIComponent(repo.htmlUrl)}&branch=${encodeURIComponent(repo.defaultBranch)}`}
-                              className="h-7 rounded-md spx-silver-btn inline-flex items-center px-2.5 text-[11px] font-semibold shrink-0"
+                              className="min-h-[36px] sm:min-h-0 sm:h-7 rounded-md spx-silver-btn inline-flex items-center px-3 sm:px-2.5 text-[11px] font-semibold shrink-0"
                             >
                               Import
                             </a>
@@ -508,22 +514,22 @@ export function SparrowxDeployDashboard() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-white/[0.07] flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="pt-3 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                 <span>Free Starter Tier includes up to 3 projects</span>
-                <a href="/deploy/new" className="text-zinc-200 hover:text-white spx-mono">
+                <a href="/deploy/new" className="text-zinc-200 hover:text-white spx-mono shrink-0">
                   Custom Git URL →
                 </a>
               </div>
             </div>
 
             {/* Right: 1-Click Starter Templates with real SVG icons */}
-            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-6 space-y-4">
+            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-4 sm:p-6 space-y-4 min-w-0">
               <div>
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   1-Click Starter Templates
                 </h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Launch a pre-configured Railpack or BuildKit stack in seconds.
+                  Launch a pre-wired stack in seconds.
                 </p>
               </div>
 
@@ -557,33 +563,61 @@ export function SparrowxDeployDashboard() {
           </div>
         ) : (
           /* Populated Projects Grid / List */
-          <div
-            className={
-              viewMode === "grid"
-                ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-                : "space-y-3"
-            }
-          >
-            {filteredProjects.map((proj) => {
-              const liveUrl = proj.customDomain
-                ? `https://${proj.customDomain}`
-                : `https://${proj.slug}.deploy.${hostDomain}`;
-              return (
-                <article
-                  key={proj.id}
-                  onClick={() => {
-                    window.location.href = `/projects/${proj.id}`;
-                  }}
-                  className="rounded-xl spx-obsidian-card spx-obsidian-card-hover p-5 cursor-pointer flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
+          filteredProjects.length === 0 ? (
+            <div className="rounded-2xl spx-obsidian-card p-10 text-center space-y-3">
+              <div className="text-sm font-semibold text-white">No matching projects</div>
+              <p className="text-xs text-zinc-400">
+                Try another search or clear your status filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                }}
+                className="h-8 rounded-lg spx-ghost-btn px-3.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div
+              className={
+                viewMode === "grid"
+                  ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+                  : "space-y-2.5"
+              }
+            >
+              {filteredProjects.map((proj) => {
+                const liveUrl = proj.customDomain
+                  ? `https://${proj.customDomain}`
+                  : `https://${proj.slug}.deploy.${hostDomain}`;
+                if (viewMode === "list") {
+                  return (
+                    <article
+                      key={proj.id}
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => {
+                        window.location.href = `/projects/${proj.id}`;
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          window.location.href = `/projects/${proj.id}`;
+                        }
+                      }}
+                      className="rounded-xl spx-obsidian-card spx-obsidian-card-hover px-4 py-3.5 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="size-9 rounded-lg border border-white/10 bg-[#050505] grid place-items-center shrink-0">
                           <FrameworkIcon framework={proj.framework} className="size-5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-white truncate">{proj.name}</h3>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <h3 className="text-sm font-semibold text-white truncate">{proj.name}</h3>
+                            <StatusBadge status={proj.status} />
+                          </div>
                           <a
                             href={liveUrl}
                             target="_blank"
@@ -598,70 +632,140 @@ export function SparrowxDeployDashboard() {
                           </a>
                         </div>
                       </div>
-                      <StatusBadge status={proj.status} />
-                    </div>
-
-                    <div className="rounded-lg border border-white/[0.06] bg-[#050505] px-3 py-2 space-y-1">
-                      <div className="flex items-center gap-2 text-[11px] spx-mono text-zinc-300">
-                        <GitBranch className="size-3 text-zinc-500 shrink-0" />
-                        <span>{proj.branch}</span>
-                        {proj.commitSha && (
-                          <span className="text-sky-400">{proj.commitSha.slice(0, 7)}</span>
-                        )}
+                      <div className="flex flex-wrap items-center gap-3 shrink-0 text-[11px] spx-mono text-zinc-400 tabular-nums">
+                        <span className="hidden md:inline text-zinc-300">{proj.branch}</span>
+                        <span>{proj.latestCpuPct ?? 0}% CPU</span>
+                        <span>{proj.latestMemoryMb ?? 0} MB</span>
+                        <span className="text-zinc-500">{formatRelativeTime(proj.lastDeployedAt)}</span>
+                        <button
+                          type="button"
+                          disabled={redeployingId === proj.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleQuickRedeploy(proj.id);
+                          }}
+                          className="h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          <RefreshCw
+                            className={`size-3 ${redeployingId === proj.id ? "animate-spin" : ""}`}
+                          />
+                          <span>Redeploy</span>
+                        </button>
+                        <a
+                          href={`/projects/${proj.id}?tab=logs`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          <Terminal className="size-3 text-sky-400" />
+                          <span>Logs</span>
+                        </a>
                       </div>
-                      <p className="text-[11px] text-zinc-400 truncate">{proj.commitMessage}</p>
+                    </article>
+                  );
+                }
+                return (
+                  <article
+                    key={proj.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => {
+                      window.location.href = `/projects/${proj.id}`;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        window.location.href = `/projects/${proj.id}`;
+                      }
+                    }}
+                    className="rounded-xl spx-obsidian-card spx-obsidian-card-hover p-4 sm:p-5 cursor-pointer flex flex-col justify-between gap-4 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="size-9 rounded-lg border border-white/10 bg-[#050505] grid place-items-center shrink-0">
+                            <FrameworkIcon framework={proj.framework} className="size-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold text-white truncate">{proj.name}</h3>
+                            <a
+                              href={liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-[11px] spx-mono text-zinc-400 hover:text-white truncate max-w-full"
+                            >
+                              <span className="truncate">
+                                {proj.customDomain || `${proj.slug}.deploy.${hostDomain}`}
+                              </span>
+                              <ExternalLink className="size-3 shrink-0" />
+                            </a>
+                          </div>
+                        </div>
+                        <StatusBadge status={proj.status} />
+                      </div>
+
+                      <div className="rounded-lg border border-white/[0.06] bg-[#050505] px-3 py-2 space-y-1">
+                        <div className="flex items-center gap-2 text-[11px] spx-mono text-zinc-300">
+                          <GitBranch className="size-3 text-zinc-500 shrink-0" />
+                          <span>{proj.branch}</span>
+                          {proj.commitSha && (
+                            <span className="text-sky-400">{proj.commitSha.slice(0, 7)}</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 truncate">{proj.commitMessage}</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] spx-mono text-zinc-400 tabular-nums">
+                        <span className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5">
+                          <Cpu className="size-3 text-zinc-500" />
+                          {proj.latestCpuPct ?? 0}% CPU
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5">
+                          <HardDrive className="size-3 text-zinc-500" />
+                          {proj.latestMemoryMb ?? 0} MB RAM
+                        </span>
+                        <span className="rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 uppercase">
+                          {proj.buildMethod}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[10px] spx-mono text-zinc-400 tabular-nums">
-                      <span className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5">
-                        <Cpu className="size-3 text-zinc-500" />
-                        {proj.latestCpuPct ?? 0}% CPU
+                    <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 tabular-nums">
+                        <Clock className="size-3" />
+                        {formatRelativeTime(proj.lastDeployedAt)}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5">
-                        <HardDrive className="size-3 text-zinc-500" />
-                        {proj.latestMemoryMb ?? 0} MB RAM
-                      </span>
-                      <span className="rounded border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 uppercase">
-                        {proj.buildMethod}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 tabular-nums">
-                      <Clock className="size-3" />
-                      {formatRelativeTime(proj.lastDeployedAt)}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={redeployingId === proj.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleQuickRedeploy(proj.id);
-                        }}
-                        className="h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium cursor-pointer"
-                      >
-                        <RefreshCw
-                          className={`size-3 ${redeployingId === proj.id ? "animate-spin" : ""}`}
-                        />
-                        <span>Redeploy</span>
-                      </button>
-                      <a
-                        href={`/projects/${proj.id}?tab=logs`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium"
-                      >
-                        <Terminal className="size-3 text-sky-400" />
-                        <span>Logs</span>
-                      </a>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={redeployingId === proj.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleQuickRedeploy(proj.id);
+                          }}
+                          className="min-h-[38px] sm:min-h-0 sm:h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          <RefreshCw
+                            className={`size-3 ${redeployingId === proj.id ? "animate-spin" : ""}`}
+                          />
+                          <span>Redeploy</span>
+                        </button>
+                        <a
+                          href={`/projects/${proj.id}?tab=logs`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="min-h-[38px] sm:min-h-0 sm:h-7 rounded-md spx-ghost-btn inline-flex items-center gap-1 px-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          <Terminal className="size-3 text-sky-400" />
+                          <span>Logs</span>
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
         )}
       </div>
     </DeployAppShell>

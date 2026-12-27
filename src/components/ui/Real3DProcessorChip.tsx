@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-export type ProcessorChipVariant = "xeon" | "ryzen";
+export type ProcessorChipVariant = "xeon";
 
 export interface Real3DProcessorChipProps {
   variant: ProcessorChipVariant;
@@ -35,18 +35,6 @@ const VARIANT_CONFIG: Record<
     glowCss: "rgba(56, 189, 248, 0.28)",
     ringCss: "rgba(56, 189, 248, 0.36)",
     pcbColor: 0x0c4a58,
-  },
-  ryzen: {
-    textureSrc: "/3d/amd-ryzen-processor.png",
-    width: 2.22,
-    height: 2.22,
-    pcbDepth: 0.11,
-    ihsDepth: 0.15,
-    accentHex: 0xf43f5e,
-    rimHex: 0xfb923c,
-    glowCss: "rgba(244, 63, 94, 0.28)",
-    ringCss: "rgba(249, 115, 22, 0.36)",
-    pcbColor: 0x0b4b5c,
   },
 };
 
@@ -180,7 +168,7 @@ function createMaterialMapsFromImage(img: HTMLImageElement): {
 
 /**
  * Interactive WebGL Three.js 3D Processor Chip rendered from real hardware photography
- * (Wikimedia Commons Intel Xeon LGA 3647 & AMD Ryzen 9 9950X AM5) mapped onto a true
+ * (Wikimedia Commons Intel Xeon LGA 3647) mapped onto a true
  * multi-layer beveled 3D silicon package with metallic IHS relief and gold LGA pads.
  * Automatically falls back to the transparent real-photo PNG during SSR or without WebGL.
  */
@@ -407,68 +395,22 @@ export function Real3DProcessorChip({
         chipGroup.add(copperStripe);
 
         // 3. Physically raised brushed-nickel IHS perimeter frame giving authentic 3D thickness
+        // Authentic LGA 3647 / LGA 4677 stepped rectangular Intel Xeon IHS silhouette
         const ihsShape = new THREE.Shape();
-        if (variant === "ryzen") {
-          // Authentic Socket AM5 Ryzen 9000 "octopus" 8-cutout IHS silhouette
-          const o = (cfg.width * 0.89) / 2; // outer leg edge
-          const inn = (cfg.width * 0.67) / 2; // recessed cutout depth
-          const leg = (cfg.width * 0.56) / 2; // inner edge of corner legs
-          const mid = (cfg.width * 0.16) / 2; // half-width of center tabs
-
-          ihsShape.moveTo(-o, -leg);
-          ihsShape.lineTo(-o, -o);
-          ihsShape.lineTo(-leg, -o);
-          ihsShape.lineTo(-leg, -inn);
-          ihsShape.lineTo(-mid, -inn);
-          ihsShape.lineTo(-mid, -o);
-          ihsShape.lineTo(mid, -o);
-          ihsShape.lineTo(mid, -inn);
-          ihsShape.lineTo(leg, -inn);
-          ihsShape.lineTo(leg, -o);
-          ihsShape.lineTo(o, -o);
-          ihsShape.lineTo(o, -leg);
-          ihsShape.lineTo(inn, -leg);
-          ihsShape.lineTo(inn, -mid);
-          ihsShape.lineTo(o, -mid);
-          ihsShape.lineTo(o, mid);
-          ihsShape.lineTo(inn, mid);
-          ihsShape.lineTo(inn, leg);
-          ihsShape.lineTo(o, leg);
-          ihsShape.lineTo(o, o);
-          ihsShape.lineTo(leg, o);
-          ihsShape.lineTo(leg, inn);
-          ihsShape.lineTo(mid, inn);
-          ihsShape.lineTo(mid, o);
-          ihsShape.lineTo(-mid, o);
-          ihsShape.lineTo(-mid, inn);
-          ihsShape.lineTo(-leg, inn);
-          ihsShape.lineTo(-leg, o);
-          ihsShape.lineTo(-o, o);
-          ihsShape.lineTo(-o, leg);
-          ihsShape.lineTo(-inn, leg);
-          ihsShape.lineTo(-inn, mid);
-          ihsShape.lineTo(-o, mid);
-          ihsShape.lineTo(-o, -mid);
-          ihsShape.lineTo(-inn, -mid);
-          ihsShape.lineTo(-inn, -leg);
-          ihsShape.closePath();
-        } else {
-          // Authentic LGA 3647 / LGA 4677 stepped rectangular Intel Xeon IHS silhouette
-          const ihsW = cfg.width * 0.85;
-          const ihsH = cfg.height * 0.89;
-          const ihsRadius = 0.08;
-          const hw = ihsW / 2;
-          const hh = ihsH / 2;
-          ihsShape.moveTo(-hw + ihsRadius, -hh);
-          ihsShape.lineTo(hw - ihsRadius, -hh);
-          ihsShape.quadraticCurveTo(hw, -hh, hw, -hh + ihsRadius);
-          ihsShape.lineTo(hw, hh - ihsRadius);
-          ihsShape.quadraticCurveTo(hw, hh, hw - ihsRadius, hh);
-          ihsShape.lineTo(-hw + ihsRadius, hh);
-          ihsShape.quadraticCurveTo(-hw, hh, -hw, hh - ihsRadius);
-          ihsShape.lineTo(-hw, -hh + ihsRadius);
-          ihsShape.quadraticCurveTo(-hw, -hh, -hw + ihsRadius, -hh);
-        }
+        const ihsW = cfg.width * 0.85;
+        const ihsH = cfg.height * 0.89;
+        const ihsRadius = 0.08;
+        const hw = ihsW / 2;
+        const hh = ihsH / 2;
+        ihsShape.moveTo(-hw + ihsRadius, -hh);
+        ihsShape.lineTo(hw - ihsRadius, -hh);
+        ihsShape.quadraticCurveTo(hw, -hh, hw, -hh + ihsRadius);
+        ihsShape.lineTo(hw, hh - ihsRadius);
+        ihsShape.quadraticCurveTo(hw, hh, hw - ihsRadius, hh);
+        ihsShape.lineTo(-hw + ihsRadius, hh);
+        ihsShape.quadraticCurveTo(-hw, hh, -hw, hh - ihsRadius);
+        ihsShape.lineTo(-hw, -hh + ihsRadius);
+        ihsShape.quadraticCurveTo(-hw, -hh, -hw + ihsRadius, -hh);
 
         const ihsGeo = new THREE.ExtrudeGeometry(ihsShape, {
           depth: cfg.ihsDepth,

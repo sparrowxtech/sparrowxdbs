@@ -15,30 +15,26 @@ const FEATURE_ITEMS: Array<{
 }> = [
   {
     id: "sizing",
-    title: "Automatic five-tier hardware sizing",
-    summary:
-      "Every game, bot, database, and runtime builds its own realistic RAM and CPU ladder so you never under-provision Minecraft or overpay for SA-MP.",
+    title: "Automatic five-tier sizing",
+    summary: "Realistic RAM and CPU ladders per game, bot, or runtime. Never overpay.",
     icon: Sliders,
   },
   {
     id: "wizard",
-    title: "Guided setup with zero unsafe defaults",
-    summary:
-      "Before a server ever boots, we clear weak defaults like changeme RCON passwords, ask for required tokens or licenses, and generate secure credentials.",
+    title: "Safe defaults out of the box",
+    summary: "Weak default passwords stripped before boot. Strong credentials generated automatically.",
     icon: Lock,
   },
   {
     id: "panel-sync",
-    title: "Direct client area and panel sync",
-    summary:
-      "Edit startup variables, switch Docker images, swap among 321 eggs, and jump straight into Console, Files, Databases, or Backups with single sign-on.",
+    title: "Client area & panel in sync",
+    summary: "Swap among 321 eggs, edit startup vars, and jump straight to Console with one login.",
     icon: Layers,
   },
   {
     id: "edge-shield",
-    title: "Indian NVMe Gen4 edge and DDoS defense",
-    summary:
-      "High-clock cores, NVMe Gen4 chunk storage, and sub-second L7 and UDP DDoS mitigation tuned for Asia and India players.",
+    title: "India NVMe Gen4 + DDoS shield",
+    summary: "High-clock cores and sub-second L7/UDP mitigation built for Asia ping.",
     icon: ShieldCheck,
   },
 ];
@@ -108,27 +104,27 @@ export function PlatformFeatures() {
     <section
       id="features"
       aria-labelledby="platform-features-heading"
-      className="mx-auto max-w-7xl scroll-mt-24 px-5 py-24 border-t border-white/[0.06]"
+      className="mx-auto max-w-7xl scroll-mt-24 overflow-x-clip px-4 sm:px-5 py-16 sm:py-24 border-t border-white/[0.06]"
     >
       <div className="max-w-2xl">
         <h2
           id="platform-features-heading"
-          className="font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl text-balance"
+          className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-white text-balance"
         >
           Built to Configure Every Server Properly
         </h2>
-        <p className="mt-4 text-base leading-relaxed text-slate-300">
-          Instead of generic one-size-fits-all plans, the Client Area and Pterodactyl Panel work as one synchronized control plane.
+        <p className="mt-4 text-sm sm:text-base leading-relaxed text-slate-300">
+          One control plane synced across the Client Area and Panel.
         </p>
       </div>
 
-      <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.15fr] items-start">
+      <div className="mt-10 sm:mt-12 grid gap-8 lg:grid-cols-[1fr_1.15fr] items-start">
         {/* Left: Interactive Feature List */}
         <div
           role="tablist"
           aria-label="Platform capabilities"
           aria-orientation="vertical"
-          className="divide-y divide-white/[0.08] border-y border-white/[0.08]"
+          className="min-w-0 divide-y divide-white/[0.08] border-y border-white/[0.08]"
         >
           {FEATURE_ITEMS.map((item, idx) => {
             const Icon = item.icon;
@@ -175,7 +171,7 @@ export function PlatformFeatures() {
           id={`feature-panel-${activeFeature}`}
           role="tabpanel"
           aria-labelledby={`feature-tab-${activeFeature}`}
-          className="rounded-3xl border border-white/10 bg-[#0b0e17] p-6 sm:p-8 transition-colors"
+          className="min-w-0 rounded-3xl border border-white/10 bg-[#0b0e17] p-5 sm:p-8 transition-colors"
         >
           {activeFeature === "sizing" && (
             <div className="space-y-6">
@@ -217,11 +213,11 @@ export function PlatformFeatures() {
 
               <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#05060a] px-4">
                 {currentSizing.profile.plans.map((tier, idx) => (
-                  <div key={tier.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+                  <div key={tier.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4 py-3 text-sm">
                     <span className={`font-medium ${tier.popular ? "text-emerald-300 font-semibold" : "text-white"}`}>
                       {currentSizing.names[idx]}
                     </span>
-                    <span className="tabular-nums text-slate-300">
+                    <span className="tabular-nums text-xs sm:text-sm text-slate-300">
                       {formatRam(tier.ramMb)} RAM · {tier.vcpu} vCPU · {tier.diskGb} GB NVMe
                     </span>
                   </div>
@@ -315,11 +311,11 @@ export function PlatformFeatures() {
             </div>
           )}
 
-          <div className="mt-8 border-t border-white/[0.08] pt-6 flex items-center justify-between gap-4">
+          <div className="mt-8 border-t border-white/[0.08] pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
             <p className="text-sm text-slate-400">
               View tailored plans inside the Client Area.
             </p>
-            <Button asChild variant="ivory" size="sm" className="rounded-xl px-4 text-sm font-semibold shrink-0">
+            <Button asChild variant="ivory" size="sm" className="min-h-[42px] rounded-xl px-4 text-sm font-semibold shrink-0 justify-center">
               <a href={ctaHref}>
                 <span>{me ? "Open Client Area" : "Sign In"}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />

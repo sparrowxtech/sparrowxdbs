@@ -352,59 +352,62 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
 
   if (forbidden) return null;
 
+  const filteredEntries = entries.filter(
+    (e) => poolFilter === "all" || e.status === poolFilter,
+  );
+
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0C1018] p-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#0C1018] p-4 sm:p-5 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="text-base font-semibold text-white flex items-center gap-2">
-            <Network className="size-4 text-sky-400" aria-hidden="true" />
+            <Network className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
             <span>SparrowX Cloud IP Pool &amp; Auto-Deploy Templates</span>
           </h3>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1 break-words">
             Paid <span className="text-sky-300 font-semibold">Core Compute</span> VPS orders route{" "}
             <code className="text-sky-300">Singapore (sg-sin · vmbr1 · 10.10.10.x)</code> or{" "}
-            <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.{" "}
-            <span className="text-amber-300">Performance Compute orders queue for 24h on-request delivery.</span>
+            <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={busy || counts.free <= 0}
             onClick={() => void handleRetryQueued()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
           >
-            <Rocket className="size-3.5" aria-hidden="true" />
+            <Rocket className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Deploy Queued VMs</span>
           </button>
           <button
             type="button"
             onClick={() => setShowBulk((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 cursor-pointer"
           >
-            <Upload className="size-3.5" aria-hidden="true" />
+            <Upload className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{showBulk ? "Single Add" : "Bulk Import"}</span>
           </button>
           <button
             type="button"
             onClick={() => void loadPool()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            <RefreshCw className={`size-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Live OS Templates Discovered on Proxmox Node */}
-      <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-            <Server className="size-3.5 text-emerald-400" aria-hidden="true" />
+            <Server className="size-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
             Live Instant-Clone OS Templates ({templates.length})
           </span>
-          <span className="text-[11px] font-mono text-emerald-300">
+          <span className="text-[11px] font-mono text-emerald-300 break-words">
             Free: {counts.free} ({REGION_PRESETS.map((p) => `${p.shortLabel}: ${byRegion[p.id]?.free ?? 0}`).join(" · ")}) · NAT Ready: {counts.natReady} · Assigned: {counts.assigned}
           </span>
         </div>
@@ -441,7 +444,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
 
       {/* Add IP Pair or Bulk Import */}
       {showBulk ? (
-        <div className="rounded-xl border border-white/10 bg-[#070A10] p-4 space-y-3">
+        <div className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 space-y-3">
           <div className="text-xs text-zinc-300">
             Paste one SparrowX Cloud IP mapping per line (<code className="text-sky-300">PUBLIC_IP=10.10.10.x</code>):
           </div>
@@ -452,12 +455,12 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             placeholder={"51.79.10.11=10.10.10.11\n51.79.10.12=10.10.10.12\n51.79.10.13=10.10.10.13"}
             className="w-full rounded-lg border border-white/15 bg-[#04060A] p-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-sky-400 focus:outline-none"
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
             <select
               value={region}
               onChange={(e) => handleRegionChange(e.target.value)}
               aria-label="Region"
-              className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
+              className="min-h-[44px] w-full sm:w-auto rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
             >
               {REGION_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>
@@ -470,20 +473,20 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
               value={gateway}
               onChange={(e) => setGateway(e.target.value)}
               placeholder="Gateway (10.10.10.1)"
-              className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white w-40"
+              className="min-h-[44px] w-full sm:w-40 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
             />
             <input
               type="text"
               value={bridge}
               onChange={(e) => setBridge(e.target.value)}
               placeholder="Bridge (vmbr1)"
-              className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white w-32"
+              className="min-h-[44px] w-full sm:w-32 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
             />
             <button
               type="button"
               disabled={busy || !bulkLines.trim()}
               onClick={() => void handleBulkImport()}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
             >
               <Upload className="size-3.5" aria-hidden="true" />
               <span>Import IP Pairs</span>
@@ -491,12 +494,12 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
           <select
             value={region}
             onChange={(e) => handleRegionChange(e.target.value)}
             aria-label="Region"
-            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-2.5 text-xs font-mono text-white"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-2.5 text-xs font-mono text-white"
           >
             {REGION_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
@@ -510,7 +513,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             value={publicIpv4}
             onChange={(e) => setPublicIpv4(e.target.value)}
             placeholder="Public IPv4 (e.g. 51.79.x.x)"
-            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 lg:col-span-2"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 lg:col-span-2"
           />
           <input
             type="text"
@@ -518,26 +521,26 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             value={tunnelPrivateIp}
             onChange={(e) => setTunnelPrivateIp(e.target.value)}
             placeholder={region === "in-mum" ? "Tunnel IP (10.10.20.10)" : "Tunnel IP (10.10.10.10)"}
-            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={gateway}
             onChange={(e) => setGateway(e.target.value)}
             placeholder={region === "in-mum" ? "GW 10.10.20.1" : "GW 10.10.10.1"}
-            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={bridge}
             onChange={(e) => setBridge(e.target.value)}
             placeholder={region === "in-mum" ? "vmbr2" : "vmbr1"}
-            className="h-9 rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <button
             type="submit"
             disabled={busy}
-            className="h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>Add IP</span>
@@ -547,7 +550,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
 
       {/* IP Pool Filter + Table */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {(
             [
               { id: "all", label: `All (${counts.total})` },
@@ -559,7 +562,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
               key={tab.id}
               type="button"
               onClick={() => setPoolFilter(tab.id)}
-              className={`px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+              className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                 poolFilter === tab.id
                   ? "border-sky-400 bg-sky-400/15 text-sky-200"
                   : "border-white/10 bg-[#070A10] text-zinc-400 hover:text-white"
@@ -569,16 +572,16 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             </button>
           ))}
         </div>
-        <span className="text-[11px] font-mono text-zinc-400">
+        <span className="text-[11px] font-mono text-zinc-400 break-all">
           24/7 Cloud Binder: <code className="text-emerald-300">sparrowx-ip-auto list</code>
         </span>
       </div>
 
       {/* Queued VPS Priority Queue */}
       {queuedServers.length > 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-200 font-mono">
                 Queued VPS Priority Queue ({queuedServers.length})
               </h4>
@@ -590,13 +593,45 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
               type="button"
               disabled={busy || counts.free <= 0}
               onClick={() => void handleRetryQueued()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
+              className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs sm:text-[11px] font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
             >
-              <Rocket className="size-3" aria-hidden="true" />
+              <Rocket className="size-3.5 sm:size-3" aria-hidden="true" />
               <span>Deploy Queued VMs</span>
             </button>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-white/10 bg-[#070A10]">
+
+          {/* Mobile Stacked Cards (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {queuedServers.map((srv) => (
+              <div
+                key={srv.id}
+                className="rounded-lg border border-white/10 bg-[#070A10] p-3 space-y-2 text-xs font-mono"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-amber-300 font-bold">#{srv.queuePosition}</span>
+                  <span className="text-sky-300">{srv.normalizedRegion}</span>
+                  <span className="text-emerald-300 font-semibold">P{srv.effectivePriority}</span>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-white break-all">{srv.hostname}</div>
+                  <div className="text-[11px] text-zinc-400">{srv.planName}</div>
+                  <div className="text-[11px] text-zinc-400 truncate mt-0.5">{srv.ownerEmail || "client"}</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleBoostPriority(srv.id, srv.effectivePriority)}
+                  className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
+                >
+                  <ArrowUp className="size-3.5" aria-hidden="true" />
+                  <span>+50 Priority</span>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop/Tablet Table (md+) */}
+          <div className="hidden md:block overflow-x-auto rounded-lg border border-white/10 bg-[#070A10]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 text-[10px] font-mono uppercase text-zinc-400 bg-white/[0.02]">
                 <tr>
@@ -624,7 +659,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleBoostPriority(srv.id, srv.effectivePriority)}
-                        className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-1 text-[10px] font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
+                        className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1 text-[11px] font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
                       >
                         <ArrowUp className="size-3" aria-hidden="true" />
                         <span>+50 Priority</span>
@@ -638,7 +673,95 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#070A10]">
+      {/* Mobile IP Pool Cards (< md) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredEntries.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-[#070A10] px-4 py-6 text-center text-xs text-zinc-500">
+            No SparrowX Cloud IP pairs in this view. Add your{" "}
+            <code className="text-sky-300">Public IPv4 ↔ 10.10.10.x / 10.10.20.x</code> pairs above (or run{" "}
+            <code className="text-zinc-300">sudo sparrowx-ip-auto add &lt;IP&gt;</code>) to enable automated post-payment Intel VPS deploys.
+          </div>
+        ) : (
+          filteredEntries.map((entry) => (
+            <div
+              key={entry.id}
+              className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 space-y-2.5 text-xs font-mono"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-white break-all">{entry.publicIpv4}</span>
+                <div className="flex items-center gap-1.5">
+                  {entry.natBound ? (
+                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      NAT READY
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      Syncing
+                    </span>
+                  )}
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                      entry.status === "free"
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                    }`}
+                  >
+                    {entry.status}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px] border-t border-white/[0.06] pt-2">
+                <div className="min-w-0">
+                  <span className="block text-[10px] uppercase text-zinc-500">Region</span>
+                  <span className="text-zinc-200">{entry.region}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-[10px] uppercase text-zinc-500">Tunnel / Bridge</span>
+                  <span className="text-sky-300 break-all">
+                    {entry.tunnelPrivateIp}/{entry.cidrPrefix} ({entry.bridge})
+                  </span>
+                </div>
+                <div className="col-span-2 min-w-0">
+                  <span className="block text-[10px] uppercase text-zinc-500">Assigned VM / Owner</span>
+                  <span className="text-zinc-300 break-all">
+                    {entry.assignedVmid
+                      ? `VMID ${entry.assignedVmid}${entry.assignedOwnerEmail ? ` · ${entry.assignedOwnerEmail}` : ""}`
+                      : "Available"}
+                  </span>
+                </div>
+              </div>
+              <div className="pt-1">
+                {entry.status !== "free" ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleRelease(entry.id)}
+                    title="Release IP back to free pool"
+                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs text-amber-200 cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>Release IP</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleDelete(entry.id)}
+                    title="Delete IP pair"
+                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs text-rose-200 cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <span>Remove IP</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop/Tablet IP Pool Table (md+) */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-[#070A10]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-white/10 text-[11px] font-mono uppercase text-zinc-400 bg-white/[0.02]">
             <tr>
@@ -652,7 +775,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06] font-mono">
-            {entries.filter((e) => poolFilter === "all" || e.status === poolFilter).length === 0 ? (
+            {filteredEntries.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-4 py-6 text-center text-zinc-500 font-sans">
                   No SparrowX Cloud IP pairs in this view. Add your{" "}
@@ -661,9 +784,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                 </td>
               </tr>
             ) : (
-              entries
-                .filter((e) => poolFilter === "all" || e.status === poolFilter)
-                .map((entry) => (
+              filteredEntries.map((entry) => (
                 <tr key={entry.id} className="hover:bg-white/[0.02]">
                   <td className="px-3.5 py-2.5 text-white font-semibold">{entry.publicIpv4}</td>
                   <td className="px-3.5 py-2.5 text-zinc-200">{entry.region}</td>
@@ -710,7 +831,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                           disabled={busy}
                           onClick={() => void handleRelease(entry.id)}
                           title="Release IP back to free pool"
-                          className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-1 text-[11px] text-amber-200 cursor-pointer disabled:opacity-50"
+                          className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-[11px] text-amber-200 cursor-pointer disabled:opacity-50"
                         >
                           <RotateCcw className="size-3" aria-hidden="true" />
                           <span>Release</span>
@@ -721,7 +842,7 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                           disabled={busy}
                           onClick={() => void handleDelete(entry.id)}
                           title="Delete IP pair"
-                          className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1 text-[11px] text-rose-200 cursor-pointer disabled:opacity-50"
+                          className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] text-rose-200 cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="size-3" aria-hidden="true" />
                           <span>Remove</span>

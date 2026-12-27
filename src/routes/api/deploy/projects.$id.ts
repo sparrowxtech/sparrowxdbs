@@ -1,28 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ZodError } from "zod";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function parseObjectBody(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return raw as Record<string, unknown>;
+}
+
 export const Route = createFileRoute("/api/deploy/projects/$id")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
-        const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
-        const auth = await requireDeployActor(request);
-        if (!auth.authorized) {
-          return Response.json(
-            { ok: false, error: "Authentication required." },
-            { status: 401, headers: { "Cache-Control": "no-store" } },
-          );
-        }
+        try {
+          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const auth = await requireDeployActor(request);
+          if (!auth.authorized) {
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
+          }
 
-        const { getProjectControlPlane } = await import("@/lib/server/deploy-store.server");
-        const data = await getProjectControlPlane(params.id, auth.actor);
-        if (!data) {
+          const { getProjectControlPlane } = await import("@/lib/server/deploy-store.server");
+          const data = await getProjectControlPlane(params.id, auth.actor);
+          if (!data) {
+            return Response.json(
+              { ok: false, error: "Project not found." },
+              { status: 404, headers: NO_STORE },
+            );
+          }
+          return Response.json({ ok: true, ...data }, { headers: NO_STORE });
+        } catch {
           return Response.json(
-            { ok: false, error: "Project not found." },
-            { status: 404, headers: { "Cache-Control": "no-store" } },
+            { ok: false, error: "Failed to load project." },
+            { status: 500, headers: NO_STORE },
           );
         }
-        return Response.json({ ok: true, ...data }, { headers: { "Cache-Control": "no-store" } });
       },
 
       POST: async ({ request, params }) => {
@@ -32,11 +46,25 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
           if (!auth.authorized) {
             return Response.json(
               { ok: false, error: "Authentication required." },
-              { status: 401, headers: { "Cache-Control": "no-store" } },
+              { status: 401, headers: NO_STORE },
             );
           }
 
-          const body = (await request.json()) as Record<string, unknown>;
+          let body: Record<string, unknown> | null = null;
+          try {
+            body = parseObjectBody(await request.json());
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
+          if (!body) {
+            return Response.json(
+              { ok: false, error: "Request body must be a JSON object." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
           const action = String(body.action || "");
           const store = await import("@/lib/server/deploy-store.server");
 
@@ -45,7 +73,8 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             action === "rollback" ||
             action === "start" ||
             action === "stop" ||
-            action === "restart"
+            action === "restart" ||
+            action === "cancel"
           ) {
             const res = await store.runProjectLifecycleAction(
               params.id,
@@ -67,7 +96,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
                 Actor: auth.actor.email,
               },
             });
-            return Response.json(res, { headers: { "Cache-Control": "no-store" } });
+            return Response.json(res, { headers: NO_STORE });
           }
 
           if (action === "bulk-env" && Array.isArray(body.envVars)) {
@@ -76,10 +105,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               body.envVars,
               auth.actor,
             );
-            return Response.json(
-              { ok: true, envVars },
-              { headers: { "Cache-Control": "no-store" } },
-            );
+            return Response.json({ ok: true, envVars }, { headers: NO_STORE });
           }
 
           if (action === "reveal-env" && typeof body.envId === "string") {
@@ -87,33 +113,37 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             if (!revealed) {
               return Response.json(
                 { ok: false, error: "Environment variable not found." },
-                { status: 404 },
+                { status: 404, headers: NO_STORE },
               );
             }
-            return Response.json(
-              { ok: true, envVar: revealed },
-              { headers: { "Cache-Control": "no-store" } },
-            );
+            return Response.json({ ok: true, envVar: revealed }, { headers: NO_STORE });
           }
 
           if (action === "remove-env" && typeof body.envId === "string") {
             await store.removeEnvVarForProject(params.id, body.envId, auth.actor);
-            return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+            return Response.json({ ok: true }, { headers: NO_STORE });
           }
 
           return Response.json(
             { ok: false, error: "Unsupported project action." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE },
           );
         } catch (err) {
           if (err instanceof ZodError) {
             return Response.json(
               { ok: false, error: err.issues[0]?.message || "Validation failed." },
-              { status: 400 },
+              { status: 400, headers: NO_STORE },
             );
           }
+          const code =
+            err && typeof err === "object" && "code" in err
+              ? String((err as { code?: unknown }).code || "")
+              : "";
           const msg = err instanceof Error ? err.message : "Action failed.";
-          return Response.json({ ok: false, error: msg }, { status: 400 });
+          return Response.json(
+            { ok: false, ...(code ? { code } : {}), error: msg },
+            { status: code === "FORBIDDEN" ? 403 : 400, headers: NO_STORE },
+          );
         }
       },
 
@@ -122,46 +152,83 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
           const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
-            return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
           }
-          const body = (await request.json()) as Record<string, unknown>;
+          let body: Record<string, unknown> | null = null;
+          try {
+            body = parseObjectBody(await request.json());
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
+          if (!body) {
+            return Response.json(
+              { ok: false, error: "Request body must be a JSON object." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
           const { updateProjectSettingsForActor } =
             await import("@/lib/server/deploy-store.server");
           const project = await updateProjectSettingsForActor(params.id, body, auth.actor);
-          return Response.json({ ok: true, project }, { headers: { "Cache-Control": "no-store" } });
+          return Response.json({ ok: true, project }, { headers: NO_STORE });
         } catch (err) {
           if (err instanceof ZodError) {
             return Response.json(
               { ok: false, error: err.issues[0]?.message || "Invalid settings." },
-              { status: 400 },
+              { status: 400, headers: NO_STORE },
             );
           }
+          const code =
+            err && typeof err === "object" && "code" in err
+              ? String((err as { code?: unknown }).code || "")
+              : "";
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to update settings." },
-            { status: 400 },
+            {
+              ok: false,
+              ...(code ? { code } : {}),
+              error: err instanceof Error ? err.message : "Failed to update settings.",
+            },
+            { status: code === "FORBIDDEN" ? 403 : 400, headers: NO_STORE },
           );
         }
       },
 
       DELETE: async ({ request, params }) => {
-        const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
-        const auth = await requireDeployActor(request);
-        if (!auth.authorized) {
-          return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+        try {
+          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const auth = await requireDeployActor(request);
+          if (!auth.authorized) {
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
+          }
+          const { deleteProjectForActor } = await import("@/lib/server/deploy-store.server");
+          const result = await deleteProjectForActor(params.id, auth.actor);
+          if (result.deleted) {
+            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            const { extractClientIp } = await import("@/lib/server/db-auth.server");
+            emitServerTelemetry({
+              category: "deploy",
+              severity: "medium",
+              service: "SparrowX Deploy",
+              title: `Project deleted · ${params.id}`,
+              ip: extractClientIp(request),
+              fields: { "Project ID": params.id, Actor: auth.actor.email },
+            });
+          }
+          return Response.json({ ok: true, ...result }, { headers: NO_STORE });
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to delete project." },
+            { status: 500, headers: NO_STORE },
+          );
         }
-        const { deleteProjectForActor } = await import("@/lib/server/deploy-store.server");
-        const result = await deleteProjectForActor(params.id, auth.actor);
-        const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
-        const { extractClientIp } = await import("@/lib/server/db-auth.server");
-        emitServerTelemetry({
-          category: "deploy",
-          severity: "medium",
-          service: "SparrowX Deploy",
-          title: `Project deleted · ${params.id}`,
-          ip: extractClientIp(request),
-          fields: { "Project ID": params.id, Actor: auth.actor.email },
-        });
-        return Response.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
       },
     },
   },

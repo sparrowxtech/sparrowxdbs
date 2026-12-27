@@ -234,26 +234,27 @@ export function ThreatHuntingView({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6 min-w-0 overflow-x-clip">
       {/* Workspace Header */}
-      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-5 sm:flex-row sm:items-center">
-        <div>
+      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-3.5 sm:p-5 lg:p-6 sm:flex-row sm:items-center min-w-0">
+        <div className="min-w-0">
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-            <Crosshair className="size-4 text-cyan-400" />
-            Threat Hunting & Telemetry Correlation
+            <Crosshair className="size-4 text-cyan-400 shrink-0" />
+            <span>Threat Hunting &amp; Telemetry Correlation</span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl">
             Autonomous Threat Hunting Workspace
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Correlate raw telemetry, live IOC indicators, CVEs, and host infrastructure across MITRE
-            ATT&CK tactics with zero simulated records.
+            ATT&amp;CK tactics with zero simulated records.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
           <select
-            className="h-8 rounded-md border border-border bg-background px-2.5 text-xs text-foreground outline-none"
+            aria-label="Hunt time range"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none rounded-md border border-border bg-background px-2.5 text-xs text-foreground outline-none"
             onChange={(e) => setTimeRange(e.target.value as "1h" | "24h" | "7d" | "30d")}
             value={timeRange}
           >
@@ -264,7 +265,7 @@ export function ThreatHuntingView({
           </select>
 
           <Button
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-[32px] sm:h-8 gap-1.5 text-xs shrink-0"
             onClick={() => {
               setQuery("");
               setSelectedTactic("All");
@@ -279,20 +280,21 @@ export function ThreatHuntingView({
       </section>
 
       {/* Query Search Bar & Presets */}
-      <section className="border border-border bg-card p-4">
+      <section className="border border-border bg-card p-3.5 sm:p-4 min-w-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <input
               aria-label="Query hunting telemetry"
-              className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-4 text-xs font-mono text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+              className="min-h-[44px] sm:min-h-0 sm:h-10 w-full rounded-md border border-border bg-background pl-9 pr-14 text-xs font-mono text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. prompt, T1190, actor:APT29, Production, Critical, k8s-prod..."
+              placeholder="e.g. prompt, T1190, actor:APT29, Production, Critical..."
               value={query}
             />
             {query && (
               <button
-                className="absolute right-3 top-3 text-xs text-muted-foreground hover:text-foreground"
+                type="button"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] px-2 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setQuery("")}
               >
                 Clear
@@ -300,10 +302,11 @@ export function ThreatHuntingView({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Tactic:</span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
+            <span className="text-xs text-muted-foreground shrink-0">Tactic:</span>
             <select
-              className="h-10 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
+              aria-label="Filter by MITRE tactic"
+              className="min-h-[44px] sm:min-h-0 sm:h-10 w-full sm:w-auto max-w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
               onChange={(e) => setSelectedTactic(e.target.value)}
               value={selectedTactic}
             >
@@ -318,11 +321,11 @@ export function ThreatHuntingView({
         </div>
 
         {/* Quick Hunt Presets */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
-          <span className="text-[11px] font-medium text-muted-foreground">Quick Hunts:</span>
+        <div className="mt-3 flex flex-nowrap sm:flex-wrap items-center gap-2 pt-2.5 border-t border-border/60 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+          <span className="text-[11px] font-medium text-muted-foreground shrink-0">Quick Hunts:</span>
           {quickHunts.map((qh) => (
             <button
-              className={`rounded-sm border px-2 py-0.5 text-[11px] font-mono transition-colors ${
+              className={`min-h-[44px] sm:min-h-[28px] shrink-0 whitespace-nowrap rounded-sm border px-3 sm:px-2 py-1 sm:py-0.5 text-xs sm:text-[11px] font-mono transition-colors ${
                 query === qh.query
                   ? "border-primary bg-primary/20 text-primary-foreground font-semibold"
                   : "border-border bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -344,7 +347,7 @@ export function ThreatHuntingView({
           const isSelected = selectedTactic === t.id;
           return (
             <button
-              className={`flex flex-col justify-between rounded-md border p-3 text-left transition-all ${
+              className={`flex flex-col justify-between rounded-md border p-3 text-left transition-all min-w-0 min-h-[84px] ${
                 isSelected
                   ? "border-primary bg-primary/10 shadow-sm"
                   : "border-border bg-card hover:border-primary/50"
@@ -353,18 +356,18 @@ export function ThreatHuntingView({
               onClick={() => setSelectedTactic(isSelected ? "All" : t.id)}
               type="button"
             >
-              <div>
-                <span className="text-[10px] font-mono font-bold text-muted-foreground uppercase">
+              <div className="min-w-0">
+                <span className="text-[10px] font-mono font-bold text-muted-foreground uppercase block truncate">
                   {t.tactic}
                 </span>
-                <div className="mt-0.5 text-xs font-semibold text-foreground leading-snug line-clamp-2">
+                <div className="mt-0.5 text-xs font-semibold text-foreground leading-snug line-clamp-2 break-words">
                   {t.name}
                 </div>
               </div>
-              <div className="mt-2 flex items-center justify-between">
-                <span className={`text-[11px] font-mono font-bold ${t.color}`}>{t.id}</span>
+              <div className="mt-2 flex items-center justify-between gap-1">
+                <span className={`text-[11px] font-mono font-bold truncate ${t.color}`}>{t.id}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono ${
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono shrink-0 ${
                     matchCount > 0
                       ? "bg-destructive/20 text-destructive font-bold"
                       : "bg-secondary text-muted-foreground"
@@ -379,16 +382,17 @@ export function ThreatHuntingView({
       </section>
 
       {/* Correlated Event Telemetry Table */}
-      <section className="border border-border bg-card">
-        <div className="flex flex-col justify-between gap-2 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Terminal className="size-4 text-cyan-400" /> Correlated Threat Telemetry Stream
+      <section className="border border-border bg-card min-w-0 overflow-hidden">
+        <div className="flex flex-col justify-between gap-2 border-b border-border px-3.5 sm:px-5 py-3.5 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
+              <Terminal className="size-4 text-cyan-400 shrink-0" />
+              <span>Correlated Threat Telemetry Stream</span>
               <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
                 {huntCorrelatedEvents.length} events correlated
               </span>
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Live events extracted from backend incidents, active threat feeds, vulnerable
               packages, and host risk telemetry.
             </p>
@@ -396,63 +400,33 @@ export function ThreatHuntingView({
         </div>
 
         {huntCorrelatedEvents.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-secondary/40 text-[11px] uppercase text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">Event ID & Type</th>
-                  <th className="px-4 py-2.5 font-semibold">Detection & Indicators</th>
-                  <th className="px-4 py-2.5 font-semibold">Telemetry Source</th>
-                  <th className="px-4 py-2.5 font-semibold">MITRE Technique</th>
-                  <th className="px-4 py-2.5 font-semibold">Severity</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Forensic Pivot</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {huntCorrelatedEvents.map((ev) => (
-                  <tr className="hover:bg-secondary/30 transition-colors" key={ev.id}>
-                    <td className="px-4 py-3 align-top font-mono">
-                      <div className="flex items-center gap-1.5 font-bold text-foreground">
-                        {ev.id}
-                        <button
-                          aria-label="Copy event ID"
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={() => copyToClipboard(ev.id, ev.id)}
-                        >
-                          {copiedId === ev.id ? (
-                            <CheckCircle2 className="size-3 text-success" />
-                          ) : (
-                            <Copy className="size-3" />
-                          )}
-                        </button>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground uppercase">{ev.type}</span>
-                    </td>
-
-                    <td className="px-4 py-3 align-top">
-                      <div className="font-semibold text-foreground">{ev.title}</div>
-                      <div className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">
-                        {ev.details}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3 align-top font-mono text-[11px] text-muted-foreground">
-                      <div>{ev.source}</div>
-                      <div className="text-[10px] text-muted-foreground/70">{ev.timestamp}</div>
-                    </td>
-
-                    <td className="px-4 py-3 align-top font-mono">
-                      <div className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-cyan-300 font-semibold">
+          <>
+            {/* Mobile Card Layout (< md) */}
+            <div className="md:hidden divide-y divide-border">
+              {huntCorrelatedEvents.map((ev) => (
+                <div className="p-3.5 space-y-2.5 min-w-0" key={`mobile-${ev.id}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-foreground min-w-0">
+                      <span className="break-all">{ev.id}</span>
+                      <button
+                        type="button"
+                        aria-label="Copy event ID"
+                        className="min-h-[36px] min-w-[36px] grid place-items-center text-muted-foreground hover:text-foreground"
+                        onClick={() => copyToClipboard(ev.id, ev.id)}
+                      >
+                        {copiedId === ev.id ? (
+                          <CheckCircle2 className="size-3.5 text-success" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-cyan-300 font-semibold">
                         {ev.mitreId}
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground truncate max-w-[140px]">
-                        {ev.mitreTactic}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3 align-top">
+                      </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${
                           ev.severity === "Critical"
                             ? "border-destructive/40 bg-destructive/10 text-destructive"
                             : ev.severity === "High"
@@ -462,63 +436,197 @@ export function ThreatHuntingView({
                       >
                         {ev.severity}
                       </span>
-                    </td>
+                    </div>
+                  </div>
 
-                    <td className="px-4 py-3 align-top text-right">
-                      {ev.type === "Incident" ? (
-                        <Button
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => onNavigate("Incidents")}
-                          size="sm"
-                          variant="ghost"
-                        >
-                          View Case <ArrowRight className="size-3" />
-                        </Button>
-                      ) : ev.type === "Threat Feed" ? (
-                        <Button
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => onNavigate("Threat intel")}
-                          size="sm"
-                          variant="ghost"
-                        >
-                          Inspect IOC <ArrowRight className="size-3" />
-                        </Button>
-                      ) : (
-                        <Button
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => {
-                            if (onCreateIncidentFromHunt) {
-                              onCreateIncidentFromHunt(
-                                `[Threat Hunt Pivot] Investigation of ${ev.title}`,
-                                ev.source,
-                                ev.severity,
-                              );
-                            } else {
-                              onNavigate("Incidents");
-                            }
-                          }}
-                          size="sm"
-                          variant="outline"
-                        >
-                          Pivot to Incident
-                        </Button>
-                      )}
-                    </td>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground break-words">
+                      {ev.title}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground break-words">
+                      {ev.details}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-foreground pt-1 border-t border-border/50">
+                    <div className="min-w-0 break-all">
+                      <span className="uppercase text-[10px]">{ev.type}</span> · {ev.source} ·{" "}
+                      {ev.timestamp}
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    {ev.type === "Incident" ? (
+                      <Button
+                        className="min-h-[44px] w-full text-xs justify-center"
+                        onClick={() => onNavigate("Incidents")}
+                        size="sm"
+                        variant="outline"
+                      >
+                        View Case <ArrowRight className="size-3.5" />
+                      </Button>
+                    ) : ev.type === "Threat Feed" ? (
+                      <Button
+                        className="min-h-[44px] w-full text-xs justify-center"
+                        onClick={() => onNavigate("Threat intel")}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Inspect IOC <ArrowRight className="size-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        className="min-h-[44px] w-full text-xs justify-center"
+                        onClick={() => {
+                          if (onCreateIncidentFromHunt) {
+                            onCreateIncidentFromHunt(
+                              `[Threat Hunt Pivot] Investigation of ${ev.title}`,
+                              ev.source,
+                              ev.severity,
+                            );
+                          } else {
+                            onNavigate("Incidents");
+                          }
+                        }}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Pivot to Incident
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet/Desktop Data Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead className="border-b border-border bg-secondary/40 text-[11px] uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5 font-semibold">Event ID &amp; Type</th>
+                    <th className="px-4 py-2.5 font-semibold">Detection &amp; Indicators</th>
+                    <th className="px-4 py-2.5 font-semibold">Telemetry Source</th>
+                    <th className="px-4 py-2.5 font-semibold">MITRE Technique</th>
+                    <th className="px-4 py-2.5 font-semibold">Severity</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Forensic Pivot</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {huntCorrelatedEvents.map((ev) => (
+                    <tr className="hover:bg-secondary/30 transition-colors" key={ev.id}>
+                      <td className="px-4 py-3 align-top font-mono">
+                        <div className="flex items-center gap-1.5 font-bold text-foreground">
+                          <span className="break-all">{ev.id}</span>
+                          <button
+                            type="button"
+                            aria-label="Copy event ID"
+                            className="text-muted-foreground hover:text-foreground shrink-0"
+                            onClick={() => copyToClipboard(ev.id, ev.id)}
+                          >
+                            {copiedId === ev.id ? (
+                              <CheckCircle2 className="size-3 text-success" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </button>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground uppercase">
+                          {ev.type}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3 align-top max-w-xs">
+                        <div className="font-semibold text-foreground break-words">{ev.title}</div>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2 break-words">
+                          {ev.details}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 align-top font-mono text-[11px] text-muted-foreground">
+                        <div className="break-all">{ev.source}</div>
+                        <div className="text-[10px] text-muted-foreground/70">{ev.timestamp}</div>
+                      </td>
+
+                      <td className="px-4 py-3 align-top font-mono">
+                        <div className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-cyan-300 font-semibold">
+                          {ev.mitreId}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-muted-foreground truncate max-w-[140px]">
+                          {ev.mitreTactic}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 align-top">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            ev.severity === "Critical"
+                              ? "border-destructive/40 bg-destructive/10 text-destructive"
+                              : ev.severity === "High"
+                                ? "border-orange-500/40 bg-orange-500/10 text-orange-400"
+                                : "border-blue-500/40 bg-blue-500/10 text-blue-400"
+                          }`}
+                        >
+                          {ev.severity}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                        {ev.type === "Incident" ? (
+                          <Button
+                            className="h-8 px-2.5 text-[11px]"
+                            onClick={() => onNavigate("Incidents")}
+                            size="sm"
+                            variant="ghost"
+                          >
+                            View Case <ArrowRight className="size-3" />
+                          </Button>
+                        ) : ev.type === "Threat Feed" ? (
+                          <Button
+                            className="h-8 px-2.5 text-[11px]"
+                            onClick={() => onNavigate("Threat intel")}
+                            size="sm"
+                            variant="ghost"
+                          >
+                            Inspect IOC <ArrowRight className="size-3" />
+                          </Button>
+                        ) : (
+                          <Button
+                            className="h-8 px-2.5 text-[11px]"
+                            onClick={() => {
+                              if (onCreateIncidentFromHunt) {
+                                onCreateIncidentFromHunt(
+                                  `[Threat Hunt Pivot] Investigation of ${ev.title}`,
+                                  ev.source,
+                                  ev.severity,
+                                );
+                              } else {
+                                onNavigate("Incidents");
+                              }
+                            }}
+                            size="sm"
+                            variant="outline"
+                          >
+                            Pivot to Incident
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
-          <div className="px-5 py-12 text-center text-xs text-muted-foreground">
+          <div className="px-4 sm:px-5 py-10 sm:py-12 text-center text-xs text-muted-foreground">
             <Search className="mx-auto size-8 text-muted-foreground/40 mb-2" />
             <div className="font-semibold text-foreground">No correlated threat records found</div>
             <p className="mt-1 max-w-sm mx-auto">
-              Your query didn't match any active incidents, threat indicators, CVEs, or high-risk
-              host telemetry. Try clearing query filters or adjusting the time window.
+              Your query didn&apos;t match any active incidents, threat indicators, CVEs, or
+              high-risk host telemetry. Try clearing query filters or adjusting the time window.
             </p>
             <Button
-              className="mt-4 h-8"
+              className="mt-4 min-h-[44px] sm:min-h-[36px] sm:h-8"
               onClick={() => {
                 setQuery("");
                 setSelectedTactic("All");

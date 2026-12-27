@@ -101,11 +101,13 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     });
   });
 
-  it("defines the exact 16-plan strategic APAC VPS & VDS catalog with exact USD and INR prices", () => {
-    expect(INFRA_PLANS).toHaveLength(19);
+  it("defines the exact 11-plan strategic APAC Intel Xeon Gold VPS & VDS catalog with exact USD and INR prices", () => {
+    expect(INFRA_PLANS).toHaveLength(11);
+    expect(INFRA_PLANS.every((p) => p.processorTier === "xeon-gold")).toBe(true);
+    expect(INFRA_PLANS.some((p) => /ryzen|perf/i.test(`${p.id} ${p.name}`))).toBe(false);
 
     const expected: Array<[string, "vps" | "vds", number, number, number, boolean]> = [
-      // 8 Strategic VPS Plans (Fair-Share vCPU, Dedicated IPv4 optional add-on)
+      // 7 Strategic VPS Plans (Fair-Share vCPU, Dedicated IPv4 optional add-on)
       ["xeon-vps-1", "vps", 4.8, 420, 2, false],
       ["xeon-vps-2", "vps", 9.6, 839, 2, false],
       ["xeon-vps-3", "vps", 14.4, 1259, 2, false],
@@ -113,19 +115,11 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       ["xeon-vps-5", "vps", 31.2, 2639, 2, false],
       ["xeon-vps-6", "vps", 43.2, 3600, 2, false],
       ["xeon-vps-7", "vps", 64.8, 5399, 2, false],
-      ["ryzen-vps-1", "vps", 11, 949, 1, false],
-      ["ryzen-vps-2", "vps", 21, 1799, 2, false],
-      ["ryzen-vps-3", "vps", 39, 3299, 3, false],
-      ["ryzen-vps-4", "vps", 72, 5999, 5, false],
-      // 8 Strategic VDS Plans (1:1 Pinned Cores, 1 Dedicated IPv4 included)
+      // 4 Strategic VDS Plans (1:1 Pinned Cores, 1 Dedicated IPv4 included)
       ["xeon-vds-1", "vds", 24, 1999, 3, true],
       ["xeon-vds-2", "vds", 45, 3799, 5, true],
       ["xeon-vds-3", "vds", 85, 7199, 8, true],
       ["xeon-vds-4", "vds", 155, 12999, 12, true],
-      ["ryzen-vds-1", "vds", 32, 2699, 3, true],
-      ["ryzen-vds-2", "vds", 59, 4999, 5, true],
-      ["ryzen-vds-3", "vds", 110, 9299, 8, true],
-      ["ryzen-vds-4", "vds", 199, 16799, 12, true],
     ];
 
     for (const [id, category, usd, inr, transferTb, ipv4Included] of expected) {
@@ -141,16 +135,16 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
   });
 
   it("computes quarterly (-15%), annual (-20%), and Dedicated IPv4 ($3.50 / ₹299) add-on pricing accurately", () => {
-    const plan = INFRA_PLANS.find((p) => p.id === "ryzen-vds-4")!;
+    const plan = INFRA_PLANS.find((p) => p.id === "xeon-vds-4")!;
     const monthly = computePlanPrice(plan, "USD", "monthly");
     const quarterly = computePlanPrice(plan, "USD", "quarterly");
     const annual = computePlanPrice(plan, "USD", "annual");
 
-    expect(monthly.unitMonthly).toBe(199);
-    expect(quarterly.unitMonthly).toBe(Math.round(199 * 0.85 * 100) / 100);
+    expect(monthly.unitMonthly).toBe(155);
+    expect(quarterly.unitMonthly).toBe(Math.round(155 * 0.85 * 100) / 100);
     expect(quarterly.cycleMonths).toBe(3);
     expect(quarterly.discountPct).toBe(15);
-    expect(annual.unitMonthly).toBe(Math.round(199 * 0.8 * 100) / 100);
+    expect(annual.unitMonthly).toBe(Math.round(155 * 0.8 * 100) / 100);
     expect(annual.cycleMonths).toBe(12);
     expect(annual.discountPct).toBe(20);
 
@@ -196,40 +190,39 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pause technology marquee|Play technology marquee/i })).toBeNull();
 
-    // Both interactive 3D WebGL compute modules must remain rendered!
-    expect(
-      screen.getAllByRole("img", { name: /Interactive 3D Performance Compute Node/i }).length,
-    ).toBeGreaterThan(0);
+    // Interactive 3D WebGL Core Compute module must remain rendered, with zero Ryzen/Performance nodes
     expect(
       screen.getAllByRole("img", { name: /Interactive 3D Core Compute Node/i })
         .length,
     ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("img", { name: /Interactive 3D Performance Compute Node/i }),
+    ).toBeNull();
 
-    // Both Core & Performance VPS plans visible by default with INR primary & USD secondary pricing
+    // Core VPS plans visible by default with INR primary & USD secondary pricing
     expect(screen.getByRole("heading", { name: "Core VPS-1" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Perf VPS-1" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Perf VPS-1" })).toBeNull();
     expect(screen.getByRole("radio", { name: /INR/i }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getAllByText("₹699").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("₹949").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹420").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Enterprise ECC Compute|Core Compute/i).length).toBeGreaterThan(0);
 
     // Switch to Dedicated VDS tab and verify 1:1 pinned VDS plans appear
-    fireEvent.click(screen.getByRole("tab", { name: /Dedicated VDS \(8 Plans\)/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Dedicated VDS \(4 Plans\)/i }));
     expect(screen.getByRole("heading", { name: "Core VDS-1" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Perf VDS-4" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Core VDS-4" })).toBeTruthy();
 
     // Switch to Compare All Plans table view
     fireEvent.click(
       screen.getByRole("tab", { name: new RegExp(`Compare All ${INFRA_PLANS.length} Plans`, "i") }),
     );
     expect(screen.getByText("Core VPS-4")).toBeTruthy();
-    expect(screen.getByText("Perf VDS-2")).toBeTruthy();
+    expect(screen.getByText("Core VDS-2")).toBeTruthy();
 
     // SparrowX Sec & NetSec logos must appear in Powered By
     expect(screen.getAllByText("SparrowX Sec").length).toBeGreaterThan(0);
     expect(screen.getAllByText("SparrowX NetSec").length).toBeGreaterThan(0);
 
-    // Strict Privacy Guardrail: zero upstream vendor, colocation, hypervisor, or fake Tier-4 strings
+    // Strict Privacy Guardrail: zero upstream vendor, colocation, hypervisor, fake Tier-4, or retired Ryzen strings
     const pageText = container.textContent ?? "";
     for (const forbidden of [
       "Proxmox",
@@ -244,6 +237,10 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       "Singtel",
       "OVH",
       "Hetzner",
+      "Ryzen",
+      "9950X",
+      "Perf VPS",
+      "Perf VDS",
     ]) {
       expect(pageText).not.toContain(forbidden);
     }
@@ -321,7 +318,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     }
   });
 
-  it("auto-provisions Intel Xeon servers via Proxmox while routing Ryzen orders to 24-hour on-request delivery", async () => {
+  it("auto-provisions Intel Xeon Gold VPS & VDS servers via Proxmox", async () => {
     const savedProxmoxEnv: Record<string, string | undefined> = {
       PROXMOX_API_URL: process.env.PROXMOX_API_URL,
       PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
@@ -341,55 +338,32 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         orderId: "ORD-INTEL-101",
         ownerEmail: "intel@sparrowx.net",
         planId: "xeon-vps-2",
-        planName: "Xeon Gold-2",
+        planName: "Core VPS-2",
         category: "vps",
         hostname: "intel-node.sparrowx.net",
         region: "sg-sin",
         os: "Ubuntu 24.04 LTS",
         osId: "ubuntu-24-04",
-        monthlyPriceInr: 1299,
+        monthlyPriceInr: 839,
       });
       expect(intelSrv.processorTier).toBe("xeon-gold");
       expect(intelSrv.proxmoxBacked).toBe(true);
       expect(intelSrv.provisioningState).toBe("cloning");
 
-      const beforeRyzen = Date.now();
-      const ryzenVps = provisionServerFromPaidOrder({
-        orderId: "ORD-RYZEN-201",
-        ownerEmail: "ryzen@sparrowx.net",
-        planId: "ryzen-vps-2",
-        planName: "Ryzen VPS-2",
-        category: "vps",
-        hostname: "ryzen-vps.sparrowx.net",
-        region: "sg-sin",
-        os: "Ubuntu 24.04 LTS",
-        osId: "ubuntu-24-04",
-        monthlyPriceInr: 1799,
-      });
-      expect(ryzenVps.processorTier).toBe("ryzen-9950x");
-      expect(ryzenVps.proxmoxBacked).toBe(false);
-      expect(ryzenVps.wireguardEnabled).toBe(false);
-      expect(ryzenVps.provisioningState).toBe("pending_ryzen_delivery");
-      expect(ryzenVps.ipv4).toBe("Assigned within 24h");
-      expect(ryzenVps.provisioningMessage).toContain("24 hours");
-      const etaMs = new Date(ryzenVps.estimatedDeliveryAt!).getTime();
-      expect(etaMs - beforeRyzen).toBeGreaterThanOrEqual(23.5 * 3600_000);
-      expect(etaMs - beforeRyzen).toBeLessThanOrEqual(24.5 * 3600_000);
-
-      const ryzenVds = provisionServerFromPaidOrder({
-        orderId: "ORD-RYZEN-202",
-        ownerEmail: "ryzen@sparrowx.net",
-        planId: "ryzen-vds-1",
-        planName: "Ryzen VDS-1",
+      const intelVds = provisionServerFromPaidOrder({
+        orderId: "ORD-INTEL-102",
+        ownerEmail: "intel@sparrowx.net",
+        planId: "xeon-vds-1",
+        planName: "Core VDS-1",
         category: "vds",
-        hostname: "ryzen-vds.sparrowx.net",
+        hostname: "intel-vds.sparrowx.net",
         region: "au-syd",
         os: "Debian 12",
-        monthlyPriceInr: 2699,
+        monthlyPriceInr: 1999,
       });
-      expect(ryzenVds.processorTier).toBe("ryzen-9950x");
-      expect(ryzenVds.proxmoxBacked).toBe(false);
-      expect(ryzenVds.provisioningState).toBe("pending_ryzen_delivery");
+      expect(intelVds.processorTier).toBe("xeon-gold");
+      expect(intelVds.proxmoxBacked).toBe(true);
+      expect(intelVds.provisioningState).toBe("cloning");
     } finally {
       for (const [k, v] of Object.entries(savedProxmoxEnv)) {
         if (v === undefined) delete process.env[k];
@@ -444,7 +418,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         calls.push({ method, url, body: parsedBody });
 
         res.setHeader("Content-Type", "application/json");
-        if (method === "POST" && /\/qemu\/\d+\/config$/.test(url)) {
+        if ((method === "PUT" || method === "POST") && /\/qemu\/\d+\/config$/.test(url)) {
           res.statusCode = 200;
           res.end(JSON.stringify({ data: null }));
           return;
@@ -552,7 +526,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         expect(c.url).toContain(`/api2/json/nodes/spa/qemu/${srv.vmid}/`);
         expect(c.url).not.toContain("/nodes/sg-sin/");
       }
-      const cfgCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
+      const cfgCall = calls.find((c) => (c.method === "PUT" || c.method === "POST") && c.url.endsWith("/config"));
       expect(cfgCall?.body.cipassword).toBe(liveRes.credentials!.password);
       expect(cfgCall?.body.ciuser).toBe("root");
       const agentCall = calls.find(
@@ -585,7 +559,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         requiresReboot: true,
       });
       expect(fallbackRes.server?.initialRootPassword).toBe(customPass);
-      const fallbackCfgCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
+      const fallbackCfgCall = calls.find((c) => (c.method === "PUT" || c.method === "POST") && c.url.endsWith("/config"));
       expect(fallbackCfgCall?.url).toBe(`/api2/json/nodes/spa/qemu/${srv.vmid}/config`);
       expect(fallbackCfgCall?.body.cipassword).toBe(customPass);
       expect(fallbackRes.credentials?.guestAgentOnline).toBe(false);
@@ -627,7 +601,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         calls.push({ method, url, body: parsedBody });
 
         res.setHeader("Content-Type", "application/json");
-        if (method === "POST" && /\/qemu\/\d+\/config$/.test(url)) {
+        if ((method === "PUT" || method === "POST") && /\/qemu\/\d+\/config$/.test(url)) {
           res.statusCode = 200;
           res.end(JSON.stringify({ data: null }));
           return;

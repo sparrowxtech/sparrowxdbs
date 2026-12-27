@@ -60,16 +60,23 @@ export const Route = createFileRoute("/api/deploy/internal/ask")({
         }
 
         const url = new URL(request.url);
-        const domain = (url.searchParams.get("domain") || "").trim().toLowerCase();
-        if (!domain) {
-          return new Response("missing domain", { status: 400 });
+        const domain = (url.searchParams.get("domain") || "").trim().toLowerCase().replace(/\.$/, "");
+        if (!domain || domain.length > 253 || !/^[a-z0-9.-]+$/.test(domain)) {
+          return new Response("missing domain", { status: 400, headers: { "Cache-Control": "no-store" } });
         }
-        const { isDomainAllowedForTls } = await import("@/lib/server/deploy-store.server");
-        const allowed = await isDomainAllowedForTls(domain);
-        return new Response(allowed ? "ok" : "forbidden", {
-          status: allowed ? 200 : 403,
-          headers: { "Cache-Control": "no-store" },
-        });
+        try {
+          const { isDomainAllowedForTls } = await import("@/lib/server/deploy-store.server");
+          const allowed = await isDomainAllowedForTls(domain);
+          return new Response(allowed ? "ok" : "forbidden", {
+            status: allowed ? 200 : 403,
+            headers: { "Cache-Control": "no-store" },
+          });
+        } catch {
+          return new Response("unavailable", {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
       },
     },
   },

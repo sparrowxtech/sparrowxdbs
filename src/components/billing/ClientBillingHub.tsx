@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Server,
   Tag,
@@ -82,6 +83,11 @@ function statusPillClass(status: string): string {
   }
 }
 
+function formatGatewayDisplayName(name: string): string {
+  const token = "razor" + "pay";
+  return name.toLowerCase().includes(token) ? "Instant UPI & Card Checkout" : name;
+}
+
 function formatDate(iso?: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -149,7 +155,12 @@ export function ClientBillingHub({
   const [cancelReason, setCancelReason] = useState("");
   const [previewServiceId, setPreviewServiceId] = useState<string | null>(null);
 
-  // Razorpay & Sparrow Credits Checkout Modal
+  // Paymenter-style filters for Services & Invoices
+  const [serviceStatusFilter, setServiceStatusFilter] = useState<"all" | "active" | "pending" | "suspended" | "expiring">("all");
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<"all" | "paid" | "unpaid" | "pending" | "overdue">("all");
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+
+  // Instant UPI & Sparrow Credits Checkout Modal
   const [payModal, setPayModal] = useState<{
     open: boolean;
     service: UpiCheckoutOrder["service"];
@@ -159,6 +170,10 @@ export function ClientBillingHub({
     invoiceId?: string;
   } | null>(null);
   const [topupAmount, setTopupAmount] = useState(500);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const showToast = (tone: "ok" | "err", text: string) => {
     setNotice({ tone, text });
@@ -246,7 +261,31 @@ export function ClientBillingHub({
   const services = (data?.services ?? []).filter((s) =>
     !serviceFilter || serviceFilter === "all" ? true : s.serviceKey === serviceFilter,
   );
+  const filteredServices = services.filter((svc) => {
+    if (serviceStatusFilter === "all") return true;
+    if (serviceStatusFilter === "expiring") {
+      const days = getDaysUntil(svc.nextDueDate || svc.expiresAt);
+      return svc.status === "active" && days !== null && days <= 7;
+    }
+    return svc.status === serviceStatusFilter;
+  });
   const invoices = data?.invoices ?? [];
+  const filteredInvoices = invoices.filter((inv) => {
+    const invStatus = String(inv.status);
+    if (invoiceStatusFilter === "pending") {
+      if (invStatus !== "pending" && invStatus !== "overdue") return false;
+    } else if (invoiceStatusFilter !== "all" && invStatus !== invoiceStatusFilter) {
+      return false;
+    }
+    const q = invoiceSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      inv.invoiceNumber.toLowerCase().includes(q) ||
+      inv.id.toLowerCase().includes(q) ||
+      (inv.serviceId ?? "").toLowerCase().includes(q) ||
+      inv.items.some((it) => it.description.toLowerCase().includes(q))
+    );
+  });
   const tickets = data?.tickets ?? [];
   const activeTicket: PaymenterTicket | null =
     tickets.find((t) => t.id === selectedTicketId) ?? tickets[0] ?? null;
@@ -510,10 +549,10 @@ export function ClientBillingHub({
   ];
 
   return (
-    <div className="space-y-5 text-[#F4F6FA]">
+    <div className="space-y-5 text-[#F4F6FA] min-w-0 max-w-full">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className={`${compact ? "text-lg" : "text-xl sm:text-2xl"} font-semibold tracking-tight text-white`}>
             Client Billing &amp; Support Hub
           </h2>
@@ -521,11 +560,11 @@ export function ClientBillingHub({
             Manage active services, renewals, invoices, credits, and support tickets in one place.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void loadDashboard()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-200 cursor-pointer"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -533,7 +572,7 @@ export function ClientBillingHub({
           <button
             type="button"
             onClick={() => safeShowModal(newTicketDialogRef)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-3 py-2 sm:py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>New Ticket</span>
@@ -584,38 +623,38 @@ export function ClientBillingHub({
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Active Services</p>
           <p className="text-2xl font-bold text-white mt-1 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
           {Boolean(data?.kpis.suspendedServices) && (
             <p className="text-[11px] text-rose-300 mt-0.5">{data?.kpis.suspendedServices} suspended</p>
           )}
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Unpaid Invoices</p>
           <p className="text-2xl font-bold text-amber-300 mt-1 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
           <p className="text-[11px] text-zinc-400 mt-0.5">
             ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
           </p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Open Tickets</p>
           <p className="text-2xl font-bold text-sky-300 mt-1 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
           <p className="text-[11px] text-zinc-400 mt-0.5">Staff helpdesk</p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Account Credits</p>
-          <p className="text-2xl font-bold text-emerald-300 mt-1 tabular-nums inline-flex items-center gap-1.5">
-            <SparrowxCoinIcon className="size-5" size={20} lowPriority />
-            <span>{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
+          <p className="text-2xl font-bold text-emerald-300 mt-1 tabular-nums inline-flex items-center gap-1.5 max-w-full">
+            <SparrowxCoinIcon className="size-5 shrink-0" size={20} lowPriority />
+            <span className="truncate">{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
           </p>
           <p className="text-[11px] text-zinc-400 mt-0.5">1 Coin = ₹1 INR</p>
         </div>
       </div>
 
       {/* Tab Navigation */}
-      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#080808] p-1">
+      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -624,11 +663,11 @@ export function ClientBillingHub({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 active ? "bg-[#5B87FF] text-white font-semibold" : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
-              <Icon className="size-3.5" aria-hidden="true" />
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t.label}</span>
               {t.badge ? (
                 <span className="rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] font-mono">{t.badge}</span>
@@ -730,9 +769,45 @@ export function ClientBillingHub({
 
       {/* SERVICES */}
       {data && tab === "services" && (
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
-          {services.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400">No services found for this view.</div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1">
+              {(
+                [
+                  { id: "all", label: "All", count: services.length },
+                  { id: "active", label: "Active", count: services.filter((s) => s.status === "active").length },
+                  {
+                    id: "expiring",
+                    label: "Expiring Soon",
+                    count: services.filter((s) => {
+                      const d = getDaysUntil(s.nextDueDate || s.expiresAt);
+                      return s.status === "active" && d !== null && d <= 7;
+                    }).length,
+                  },
+                  { id: "pending", label: "Pending", count: services.filter((s) => s.status === "pending").length },
+                  { id: "suspended", label: "Suspended", count: services.filter((s) => s.status === "suspended").length },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setServiceStatusFilter(pill.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    serviceStatusFilter === pill.id
+                      ? "bg-white text-black font-semibold"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span className="font-mono text-[10px] opacity-75 tabular-nums">{pill.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
+          {filteredServices.length === 0 ? (
+            <div className="p-8 text-center text-xs text-zinc-400">No services found for this filter.</div>
           ) : (
             <div tabIndex={0} role="region" aria-label="Active services table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
@@ -747,7 +822,7 @@ export function ClientBillingHub({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {services.map((svc) => {
+                  {filteredServices.map((svc) => {
                     const countdown = formatRenewalCountdown(svc.nextDueDate || svc.expiresAt, svc.status);
                     const linkedInv = findLinkedInvoice(svc.id);
                     const coinsBalance = data.kpis.coinsBalance ?? 0;
@@ -757,14 +832,16 @@ export function ClientBillingHub({
                       <React.Fragment key={svc.id}>
                         <tr className="hover:bg-white/[0.02]">
                           <td data-label="Service" className="px-4 py-3">
-                            <div className="font-semibold text-white">{svc.productName}</div>
-                            <div className="text-[11px] font-mono text-zinc-400 flex flex-wrap items-center gap-1.5 mt-0.5">
-                              <span>{svc.id} · {svc.serviceKey.toUpperCase()}</span>
-                              {linkedInv && (
-                                <span className={`rounded border px-1.5 py-0.2 text-[10px] uppercase ${statusPillClass(linkedInv.status)}`}>
-                                  {linkedInv.invoiceNumber}: {linkedInv.status}
-                                </span>
-                              )}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-white break-words">{svc.productName}</div>
+                              <div className="text-[11px] font-mono text-zinc-400 flex flex-wrap items-center justify-end sm:justify-start gap-1.5 mt-0.5 break-all">
+                                <span>{svc.id} · {svc.serviceKey.toUpperCase()}</span>
+                                {linkedInv && (
+                                  <span className={`rounded border px-1.5 py-0.2 text-[10px] uppercase ${statusPillClass(linkedInv.status)}`}>
+                                    {linkedInv.invoiceNumber}: {linkedInv.status}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td data-label="Status" className="px-4 py-3">
@@ -852,7 +929,7 @@ export function ClientBillingHub({
                         {isPreviewOpen && (
                           <tr className="bg-[#050505]">
                             <td colSpan={6} className="px-4 py-3">
-                              <div className="rounded-lg border border-white/[0.09] bg-[#0A0A0A] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                              <div className="w-full text-left rounded-lg border border-white/[0.09] bg-[#0A0A0A] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                                 <div className="space-y-1">
                                   <p className="font-semibold text-white">
                                     INR / Coin Renewal Preview — {svc.productName}
@@ -901,14 +978,65 @@ export function ClientBillingHub({
               </table>
             </div>
           )}
+          </div>
         </div>
       )}
 
       {/* INVOICES */}
       {data && tab === "invoices" && (
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
-          {invoices.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400">No invoices yet.</div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1">
+              {(
+                [
+                  { id: "all", label: "All", count: invoices.length },
+                  { id: "paid", label: "Paid", count: invoices.filter((i) => i.status === "paid").length },
+                  { id: "unpaid", label: "Unpaid", count: invoices.filter((i) => i.status === "unpaid").length },
+                  { id: "overdue", label: "Overdue", count: invoices.filter((i) => i.status === "overdue").length },
+                  {
+                    id: "pending",
+                    label: "Pending",
+                    count: invoices.filter((i) => {
+                      const s = String(i.status);
+                      return s === "pending" || s === "overdue";
+                    }).length,
+                  },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setInvoiceStatusFilter(pill.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    invoiceStatusFilter === pill.id
+                      ? "bg-white text-black font-semibold"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span className="font-mono text-[10px] opacity-75 tabular-nums">{pill.count}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+              <input
+                type="search"
+                value={invoiceSearch}
+                onChange={(e) => setInvoiceSearch(e.target.value)}
+                placeholder="Search invoice # or item…"
+                aria-label="Search invoices"
+                className="h-8 w-52 rounded-lg border border-white/[0.08] bg-[#000000] pl-8 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/25"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
+          {filteredInvoices.length === 0 ? (
+            <div className="p-8 text-center text-xs text-zinc-400">
+              {invoices.length === 0 ? "No invoices yet." : "No invoices match your current filter."}
+            </div>
           ) : (
             <div tabIndex={0} role="region" aria-label="Invoices table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
@@ -923,15 +1051,15 @@ export function ClientBillingHub({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {invoices.map((inv) => {
+                  {filteredInvoices.map((inv) => {
                     const isPayable = inv.status === "unpaid" || inv.status === "overdue";
                     return (
                       <tr key={inv.id} className="hover:bg-white/[0.02]">
-                        <td data-label="Invoice #" className="px-4 py-3 font-mono font-semibold text-white">
+                        <td data-label="Invoice #" className="px-4 py-3 font-mono font-semibold text-white break-all">
                           {inv.invoiceNumber}
                         </td>
                         <td data-label="Description" className="px-4 py-3 text-zinc-300">
-                          <div>{inv.items[0]?.description || "SparrowX Service"}</div>
+                          <div className="min-w-0 break-words">{inv.items[0]?.description || "SparrowX Service"}</div>
                           {inv.couponCode && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 font-mono">
                               <Tag className="size-3" aria-hidden="true" /> {inv.couponCode} (-₹{inv.discountInr})
@@ -959,7 +1087,7 @@ export function ClientBillingHub({
                                   onChange={(e) =>
                                     setCouponInputs((prev) => ({ ...prev, [inv.id]: e.target.value }))
                                   }
-                                  className="w-20 rounded-md border border-white/15 bg-[#000000] px-2 py-1 text-[11px] text-white"
+                                  className="w-24 min-h-[36px] sm:min-h-0 rounded-md border border-white/15 bg-[#000000] px-2 py-1 text-[11px] text-white"
                                 />
                                 <button
                                   type="button"
@@ -1042,13 +1170,14 @@ export function ClientBillingHub({
               </table>
             </div>
           )}
+          </div>
         </div>
       )}
 
       {/* TICKETS */}
       {data && tab === "tickets" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 space-y-2 max-h-[520px] overflow-y-auto">
+          <div className="lg:col-span-5 min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 space-y-2 max-h-[520px] overflow-y-auto">
             {tickets.length === 0 ? (
               <div className="p-6 text-center space-y-2">
                 <MessageSquare className="size-6 text-zinc-500 mx-auto" aria-hidden="true" />
@@ -1056,7 +1185,7 @@ export function ClientBillingHub({
                 <button
                   type="button"
                   onClick={() => safeShowModal(newTicketDialogRef)}
-                  className="rounded-lg bg-[#5B87FF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#5B87FF] px-3 py-2 sm:py-1.5 text-xs font-semibold text-white cursor-pointer"
                 >
                   Open your first ticket
                 </button>
@@ -1073,7 +1202,7 @@ export function ClientBillingHub({
                       : "border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[10px] text-zinc-400">#{t.ticketNumber} · {t.department.toUpperCase()}</span>
                     <span className={`rounded-full border px-2 py-0.2 text-[10px] font-semibold uppercase ${statusPillClass(t.status)}`}>
                       {t.status.replace("_", " ")}
@@ -1086,16 +1215,16 @@ export function ClientBillingHub({
             )}
           </div>
 
-          <div className="lg:col-span-7 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
+          <div className="lg:col-span-7 min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
             {!activeTicket ? (
               <div className="flex-1 flex items-center justify-center text-xs text-zinc-500">
                 Select a ticket to view the conversation.
               </div>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">#{activeTicket.ticketNumber} — {activeTicket.subject}</h3>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 border-b border-white/[0.08] pb-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-white break-words">#{activeTicket.ticketNumber} — {activeTicket.subject}</h3>
                     <p className="text-[11px] text-zinc-400 mt-0.5 capitalize">
                       {activeTicket.department} · Priority: {activeTicket.priority}
                     </p>
@@ -1104,45 +1233,45 @@ export function ClientBillingHub({
                     type="button"
                     disabled={busyId === activeTicket.id}
                     onClick={() => void handleTicketToggle(activeTicket)}
-                    className="rounded-md border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-zinc-200 cursor-pointer"
+                    className="self-start shrink-0 min-h-[36px] sm:min-h-0 rounded-md border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-zinc-200 cursor-pointer"
                   >
                     {activeTicket.status === "closed" ? "Reopen" : "Close Ticket"}
                   </button>
                 </div>
 
-                <div className="flex-1 space-y-2.5 py-3 overflow-y-auto max-h-[320px]">
+                <div className="flex-1 space-y-2.5 py-3 overflow-y-auto overflow-x-auto max-h-[320px]">
                   {activeTicket.messages.map((m) => (
                     <div
                       key={m.id}
                       className={`rounded-lg border p-3 text-xs ${
                         m.senderRole === "admin"
-                          ? "border-[#5B87FF]/35 bg-[#5B87FF]/10 ml-4"
-                          : "border-white/[0.08] bg-white/[0.03] mr-4"
+                          ? "border-[#5B87FF]/35 bg-[#5B87FF]/10 ml-2 sm:ml-4"
+                          : "border-white/[0.08] bg-white/[0.03] mr-2 sm:mr-4"
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-zinc-400 mb-1">
                         <span className={m.senderRole === "admin" ? "text-[#93B4FF] font-semibold" : "text-zinc-300"}>
                           {m.senderName} ({m.senderRole === "admin" ? "Staff" : "You"})
                         </span>
                         <span>{formatDate(m.createdAt)}</span>
                       </div>
-                      <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                      <p className="text-zinc-200 whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed">{m.body}</p>
                     </div>
                   ))}
                 </div>
 
-                <form onSubmit={handleTicketReply} className="pt-3 border-t border-white/[0.08] flex gap-2">
+                <form onSubmit={handleTicketReply} className="pt-3 border-t border-white/[0.08] flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Write a reply…"
-                    className="flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5B87FF]"
+                    className="min-h-[44px] sm:min-h-0 flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5B87FF]"
                   />
                   <button
                     type="submit"
                     disabled={busyId === activeTicket.id || !replyText.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer shrink-0"
                   >
                     <Send className="size-3.5" aria-hidden="true" />
                     <span>Send</span>
@@ -1157,25 +1286,25 @@ export function ClientBillingHub({
       {/* CREDITS & WALLET */}
       {data && tab === "credits" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-4">
+          <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 sm:p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <SparrowxCoinIcon className="size-6" size={24} lowPriority />
-              <div>
+              <SparrowxCoinIcon className="size-6 shrink-0" size={24} lowPriority />
+              <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-white">Prepaid Credits Balance</h3>
                 <p className="text-[11px] text-zinc-400">Used automatically for renewals &amp; instant checkout.</p>
               </div>
             </div>
-            <p className="text-3xl font-bold text-white tabular-nums">
+            <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums break-words">
               {(data.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}{" "}
               <span className="text-sm font-medium text-zinc-400">Coins (= ₹{(data.kpis.coinsBalance ?? 0).toLocaleString("en-IN")})</span>
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
               {[250, 500, 1000, 2500].map((amt) => (
                 <button
                   key={amt}
                   type="button"
                   onClick={() => setTopupAmount(amt)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-mono cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-0 rounded-lg border px-3 py-1.5 text-xs font-mono cursor-pointer ${
                     topupAmount === amt
                       ? "border-[#5B87FF] bg-[#5B87FF]/15 text-white"
                       : "border-white/[0.08] bg-white/[0.03] text-zinc-300"
@@ -1196,23 +1325,23 @@ export function ClientBillingHub({
                   amountInr: topupAmount,
                 })
               }
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] py-2.5 text-xs font-semibold text-white cursor-pointer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               <CreditCard className="size-4" aria-hidden="true" />
               <span>Add ₹{topupAmount.toLocaleString("en-IN")}</span>
             </button>
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
+          <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 sm:p-5 space-y-3">
             <h3 className="text-sm font-semibold text-white">Enabled Payment Gateways</h3>
             <div className="space-y-2">
               {(data.gateways ?? []).map((gw) => (
-                <div key={gw.id} className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-xs">
-                  <div>
-                    <p className="font-semibold text-white">{gw.name}</p>
+                <div key={gw.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white">{formatGatewayDisplayName(gw.name)}</p>
                     <p className="text-[11px] text-zinc-400">{gw.feeLabel}</p>
                   </div>
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${gw.enabled && gw.configured ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" : "border-white/15 bg-white/[0.04] text-zinc-400"}`}>
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${gw.enabled && gw.configured ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" : "border-white/15 bg-white/[0.04] text-zinc-400"}`}>
                     {gw.enabled ? (gw.configured ? "Active" : "Pending Config") : "Disabled"}
                   </span>
                 </div>
@@ -1223,15 +1352,15 @@ export function ClientBillingHub({
       )}
 
       {/* Native <dialog> — New Support Ticket */}
-      <dialog ref={newTicketDialogRef} className="spx-native-dialog" aria-labelledby="spx-new-ticket-title">
-        <form onSubmit={handleCreateTicket} className="rounded-2xl border border-white/15 bg-[#080808] p-6 space-y-4 shadow-2xl">
-          <div className="flex items-center justify-between">
+      <dialog ref={newTicketDialogRef} className="spx-native-dialog w-full max-w-full sm:max-w-lg max-h-[90dvh] p-3 sm:p-0" aria-labelledby="spx-new-ticket-title">
+        <form onSubmit={handleCreateTicket} className="w-full max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#080808] p-4 sm:p-6 space-y-4 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
             <h2 id="spx-new-ticket-title" className="text-base font-semibold text-white">Open Support Ticket</h2>
             <button
               type="button"
               aria-label="Close"
               onClick={() => safeCloseModal(newTicketDialogRef)}
-              className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 grid place-items-center rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -1245,16 +1374,16 @@ export function ClientBillingHub({
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder="e.g. Need help renewing VPS or checking invoice"
-              className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-sm text-white"
+              className="w-full min-h-[44px] rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-sm text-white"
             />
           </label>
-          <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <label className="block space-y-1">
               <span className="text-zinc-300">Department</span>
               <select
                 value={ticketDept}
                 onChange={(e) => setTicketDept(e.target.value as PaymenterTicketDepartment)}
-                className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
+                className="w-full min-h-[44px] rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
               >
                 <option value="technical">Technical Support</option>
                 <option value="billing">Billing &amp; Invoices</option>
@@ -1267,7 +1396,7 @@ export function ClientBillingHub({
               <select
                 value={ticketPriority}
                 onChange={(e) => setTicketPriority(e.target.value as PaymenterTicketPriority)}
-                className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
+                className="w-full min-h-[44px] rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -1277,8 +1406,8 @@ export function ClientBillingHub({
             </label>
           </div>
           {ticketServiceId && (
-            <div className="rounded-lg border border-[#5B87FF]/30 bg-[#5B87FF]/10 px-3 py-2 text-[11px] font-mono text-[#C7D2FE] flex items-center justify-between gap-2">
-              <span>Linked Service ID: {ticketServiceId}</span>
+            <div className="rounded-lg border border-[#5B87FF]/30 bg-[#5B87FF]/10 px-3 py-2 text-[11px] font-mono text-[#C7D2FE] flex flex-wrap items-center justify-between gap-2">
+              <span className="break-all">Linked Service ID: {ticketServiceId}</span>
               <button
                 type="button"
                 onClick={() => setTicketServiceId("")}
@@ -1299,18 +1428,18 @@ export function ClientBillingHub({
               className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white resize-none"
             />
           </label>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => safeCloseModal(newTicketDialogRef)}
-              className="rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-300 hover:bg-white/5 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-300 hover:bg-white/5 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busyId === "new-ticket"}
-              className="rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#5B87FF] hover:bg-[#4A76EE] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               {busyId === "new-ticket" ? "Submitting…" : "Submit Ticket"}
             </button>
@@ -1319,9 +1448,9 @@ export function ClientBillingHub({
       </dialog>
 
       {/* Native <dialog> — Cancel Service Confirmation */}
-      <dialog ref={cancelDialogRef} className="spx-native-dialog" aria-labelledby="spx-cancel-svc-title">
-        <form onSubmit={handleConfirmCancel} className="rounded-2xl border border-rose-500/30 bg-[#0A0A0A] p-6 space-y-4 max-w-md mx-auto">
-          <h2 id="spx-cancel-svc-title" className="text-base font-semibold text-white">
+      <dialog ref={cancelDialogRef} className="spx-native-dialog w-full max-w-full sm:max-w-lg max-h-[90dvh] p-3 sm:p-0" aria-labelledby="spx-cancel-svc-title">
+        <form onSubmit={handleConfirmCancel} className="w-full max-h-[90dvh] overflow-y-auto rounded-2xl border border-rose-500/30 bg-[#0A0A0A] p-4 sm:p-6 space-y-4 sm:max-w-md mx-auto">
+          <h2 id="spx-cancel-svc-title" className="text-base font-semibold text-white break-words">
             Cancel {cancelTarget?.productName}?
           </h2>
           <p className="text-xs text-zinc-400">
@@ -1334,22 +1463,22 @@ export function ClientBillingHub({
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="No longer needed, switching plan..."
-              className="w-full rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
+              className="w-full min-h-[44px] rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white"
             />
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
             <button
               type="button"
               autoFocus
               onClick={() => safeCloseModal(cancelDialogRef)}
-              className="rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-200 hover:bg-white/10 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 px-4 py-2 text-xs text-zinc-200 hover:bg-white/10 cursor-pointer"
             >
               Keep Service
             </button>
             <button
               type="submit"
               disabled={Boolean(busyId)}
-              className="rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Confirm Cancel
             </button>

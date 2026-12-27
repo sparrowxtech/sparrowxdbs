@@ -5,7 +5,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Copy,
   Database,
+  Eye,
+  EyeOff,
   GitBranch,
   KeyRound,
   Plus,
@@ -147,6 +150,8 @@ function NewDeployProjectPage() {
   const [envVal, setEnvVal] = useState("");
   const [envTarget, setEnvTarget] = useState<DraftEnv["target"]>("Production");
   const [bulkEnvText, setBulkEnvText] = useState("");
+  const [revealedDraftIds, setRevealedDraftIds] = useState<Record<string, boolean>>({});
+  const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -396,7 +401,7 @@ function NewDeployProjectPage() {
 
   if (checking || !user) {
     return (
-      <div className="min-h-screen bg-[#05060A] flex items-center justify-center text-xs spx-mono text-zinc-400">
+      <div className="min-h-[100dvh] bg-[#05060A] flex items-center justify-center px-4 text-xs spx-mono text-zinc-400">
         Verifying session...
       </div>
     );
@@ -404,9 +409,9 @@ function NewDeployProjectPage() {
 
   return (
     <DeployAppShell user={user} activeNav="overview" breadcrumbProject="New Project">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <a
               href="/deploy"
               className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white mb-2"
@@ -420,7 +425,7 @@ function NewDeployProjectPage() {
           </div>
 
           {/* 3-Step Indicator */}
-          <div className="hidden sm:flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs overflow-x-auto pb-1 sm:pb-0 max-w-full">
             {[
               { n: 1 as const, label: "Source" },
               { n: 2 as const, label: "Build & Compute" },
@@ -430,7 +435,7 @@ function NewDeployProjectPage() {
                 key={s.n}
                 type="button"
                 onClick={() => setStep(s.n)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 min-h-[38px] sm:min-h-0 sm:py-1.5 border transition-colors cursor-pointer shrink-0 ${
                   step === s.n
                     ? "border-white/20 bg-white/[0.08] text-white font-medium"
                     : step > s.n
@@ -456,17 +461,17 @@ function NewDeployProjectPage() {
         {/* STEP 1 — SOURCE */}
         {step === 1 && (
           <div className="space-y-5">
-            <div className="rounded-2xl spx-obsidian-card p-6 space-y-5">
+            <div className="rounded-2xl spx-obsidian-card p-4 sm:p-6 space-y-5 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold text-white">1. Select Git Repository</h2>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Pick a connected GitHub repo or paste any public HTTPS Git URL.
+                    Pick a GitHub repo or paste any public HTTPS Git URL.
                   </p>
                 </div>
                 <a
                   href={buildGithubLoginHref("/deploy/new", { scope: "repo" })}
-                  className={`h-8 rounded-lg inline-flex items-center gap-1.5 px-3 text-xs border transition-colors ${
+                  className={`h-8 rounded-lg inline-flex items-center gap-1.5 px-3 text-xs border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                     githubError
                       ? "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
                       : "spx-ghost-btn"
@@ -592,26 +597,69 @@ function NewDeployProjectPage() {
               )}
 
               <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!repoUrl.trim().startsWith("https://")) {
-                      toast.error("Enter a valid https:// Git URL first.");
-                      return;
-                    }
-                    if (!name) setName(slugifyName(repoUrl));
-                    if (!slug) setSlug(slugifyName(repoUrl));
-                    void detectRepoFramework(repoUrl);
-                    setStep(2);
-                  }}
-                  className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-2 px-4 text-xs font-semibold cursor-pointer"
-                >
-                  <span>{detecting ? "Detecting Framework..." : "Continue to Build Config"}</span>
-                  <ArrowRight className="size-3.5" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!repoUrl.trim().startsWith("https://")) {
+                        toast.error("Enter a valid https:// Git URL first.");
+                        return;
+                      }
+                      if (!name) setName(slugifyName(repoUrl));
+                      if (!slug) setSlug(slugifyName(repoUrl));
+                      void detectRepoFramework(repoUrl);
+                      setStep(2);
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-2 px-4 text-xs font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                  >
+                    <span>{detecting ? "Detecting Framework..." : "Continue to Build Config"}</span>
+                    <ArrowRight className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick-Start Starter Templates */}
+              <div className="rounded-2xl spx-obsidian-card p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-white">Or start from a template</h3>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Pre-configured stacks ready to deploy in one click.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {STARTER_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setRepoUrl(tpl.repoUrl);
+                        setBranch(tpl.branch);
+                        setName(tpl.id);
+                        setSlug(slugifyName(tpl.id));
+                        setFramework(tpl.framework);
+                        setBuildMethod(tpl.framework === "docker" ? "dockerfile" : "railpack");
+                        setBuildCommand(tpl.buildCommand);
+                        setStartCommand(tpl.startCommand);
+                        setOutputDir(tpl.outputDir);
+                        setPort(tpl.port);
+                        setCustomOverridesEdited(false);
+                        setStep(2);
+                      }}
+                      className="rounded-xl border border-white/[0.07] bg-[#06080E] hover:bg-[#0D1018] hover:border-white/[0.16] p-3 text-left flex items-center gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                    >
+                      <div className="size-8 rounded-lg border border-white/10 bg-[#090B11] grid place-items-center shrink-0">
+                        <FrameworkIcon framework={tpl.framework} className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-white truncate">{tpl.name}</div>
+                        <div className="text-[10px] spx-mono text-zinc-500">{tpl.badge}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
         )}
 
         {/* STEP 2 — BUILD & COMPUTE CONFIG */}
@@ -621,7 +669,7 @@ function NewDeployProjectPage() {
               <div>
                 <h2 className="text-sm font-semibold text-white">2. Build &amp; Compute Config</h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Railpack zero-config or Dockerfile BuildKit with instant Mumbai edge routing.
+                  Railpack or Dockerfile BuildKit with instant HTTPS edge routing.
                 </p>
               </div>
               {detecting && (
@@ -652,13 +700,16 @@ function NewDeployProjectPage() {
                     <FrameworkIcon framework={framework} className="size-4" />
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-emerald-300 flex items-center gap-2">
+                    <div className="text-xs font-semibold text-emerald-300 flex flex-wrap items-center gap-2">
                       <span>
                         {detectedPreset
-                          ? `Auto-Detected: ${detectedPreset.label}`
+                          ? `Detected: ${detectedPreset.label}`
                           : detecting
-                            ? "Inspecting Git Repository..."
-                            : "Zero-Config Auto-Detect Active"}
+                            ? "Inspecting repository..."
+                            : "Auto-Detect Active"}
+                      </span>
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] spx-mono text-emerald-200 uppercase">
+                        {framework} · {detectedPreset?.packageManager || buildMethod}
                       </span>
                       {detectedPreset?.hasDockerfile && (
                         <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] spx-mono text-sky-200">
@@ -668,8 +719,8 @@ function NewDeployProjectPage() {
                     </div>
                     <p className="text-[11px] text-zinc-300">
                       {detectedPreset
-                        ? "Framework, package manager, branch, and build commands were selected directly from your repo — just like Vercel."
-                        : "SparrowX inspects your repo files on clone to automatically pick the framework, package manager, port, and self-healing build recipe."}
+                        ? "Build commands, port, and runtime detected automatically from your repo."
+                        : "Framework, package manager, and port auto-detect when your repo clones."}
                     </p>
                   </div>
                 </div>
@@ -759,14 +810,14 @@ function NewDeployProjectPage() {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center rounded-lg spx-obsidian-input overflow-hidden h-10">
+                <div className="flex items-center rounded-lg spx-obsidian-input overflow-hidden h-10 min-w-0">
                   <input
                     type="text"
                     value={slug}
                     onChange={(e) => setSlug(slugifyName(e.target.value))}
-                    className="flex-1 bg-transparent px-3 text-xs spx-mono text-white focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent px-2.5 sm:px-3 text-xs spx-mono text-white focus:outline-none"
                   />
-                  <span className="px-3 text-[11px] spx-mono text-zinc-500 border-l border-white/[0.07]">
+                  <span className="px-2 sm:px-3 text-[10px] sm:text-[11px] spx-mono text-zinc-500 border-l border-white/[0.07] shrink-0">
                     .deploy.sparrowx.net
                   </span>
                 </div>
@@ -993,18 +1044,18 @@ function NewDeployProjectPage() {
               />
             </label>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-white/[0.07]">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="h-9 rounded-lg spx-ghost-btn px-4 text-xs font-medium cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn px-4 text-xs font-medium cursor-pointer"
               >
                 Back
               </button>
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-2 px-4 text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-2 px-4 text-xs font-semibold cursor-pointer"
               >
                 <span>Continue to Environment Variables</span>
                 <ArrowRight className="size-3.5" />
@@ -1015,7 +1066,7 @@ function NewDeployProjectPage() {
 
         {/* STEP 3 — ENVIRONMENT VARIABLES & LAUNCH */}
         {step === 3 && (
-          <div className="rounded-2xl spx-obsidian-card p-6 space-y-5">
+          <div className="rounded-2xl spx-obsidian-card p-4 sm:p-6 space-y-5 min-w-0">
             <div>
               <h2 className="text-sm font-semibold text-white">
                 3. Environment Variables &amp; Launch
@@ -1092,50 +1143,92 @@ function NewDeployProjectPage() {
 
             {envVars.length > 0 && (
               <div className="rounded-xl border border-white/[0.07] bg-[#06080E] divide-y divide-white/[0.06]">
-                {envVars.map((v) => (
-                  <div
-                    key={v.id}
-                    className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0 spx-mono">
-                      <span className="text-white truncate">{v.key}</span>
-                      <span className="text-zinc-500">••••••••</span>
-                      <span className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                        {v.target}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEnvVars((prev) => prev.filter((x) => x.id !== v.id))}
-                      className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                {envVars.map((v) => {
+                  const isRevealed = Boolean(revealedDraftIds[v.id]);
+                  return (
+                    <div
+                      key={v.id}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex flex-wrap items-center gap-2 min-w-0 spx-mono">
+                        <span className="text-white truncate">{v.key}</span>
+                        <span className={isRevealed ? "text-emerald-300 break-all" : "text-zinc-500"}>
+                          {isRevealed ? v.value || "(empty)" : "••••••••"}
+                        </span>
+                        <span className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                          {v.target}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={isRevealed ? `Hide ${v.key}` : `Reveal ${v.key}`}
+                          onClick={() =>
+                            setRevealedDraftIds((prev) => ({ ...prev, [v.id]: !prev[v.id] }))
+                          }
+                          className="size-7 rounded-md spx-ghost-btn grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          {isRevealed ? (
+                            <EyeOff className="size-3.5" />
+                          ) : (
+                            <Eye className="size-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Copy ${v.key}`}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(`${v.key}=${v.value}`).catch(() => {});
+                            setCopiedDraftId(v.id);
+                            toast.success(`Copied ${v.key}`);
+                            setTimeout(
+                              () => setCopiedDraftId((prev) => (prev === v.id ? null : prev)),
+                              1500,
+                            );
+                          }}
+                          className="size-7 rounded-md spx-ghost-btn grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                        >
+                          {copiedDraftId === v.id ? (
+                            <Check className="size-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="size-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${v.key}`}
+                          onClick={() => setEnvVars((prev) => prev.filter((x) => x.id !== v.id))}
+                          className="size-7 rounded-md spx-ghost-btn hover:text-red-400 grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/35"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
             {/* Pre-Launch Summary */}
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-emerald-300">
-                <CheckCircle2 className="size-4 shrink-0" />
-                <span>
+            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 text-xs min-w-0">
+              <div className="flex items-start sm:items-center gap-2 text-emerald-300 min-w-0">
+                <CheckCircle2 className="size-4 shrink-0 mt-0.5 sm:mt-0" />
+                <span className="break-words min-w-0">
                   Ready to build <strong className="text-white">{name || slug}</strong> via{" "}
                   <span className="spx-mono">{buildMethod}</span> →{" "}
-                  <span className="spx-mono text-white">
+                  <span className="spx-mono text-white break-all">
                     https://{slug || "app"}.deploy.sparrowx.net
                   </span>
                 </span>
               </div>
-              <span className="spx-mono text-[11px] text-zinc-400">{region}</span>
+              <span className="spx-mono text-[11px] text-zinc-400 shrink-0">{region}</span>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-white/[0.07]">
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="h-9 rounded-lg spx-ghost-btn px-4 text-xs font-medium cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn px-4 text-xs font-medium cursor-pointer"
               >
                 Back
               </button>
@@ -1143,7 +1236,7 @@ function NewDeployProjectPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleLaunchDeploy()}
-                className="h-10 rounded-lg spx-silver-btn inline-flex items-center gap-2 px-5 text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold cursor-pointer"
               >
                 <Rocket className="size-4" />
                 <span>{submitting ? "Enqueuing Build..." : "Deploy Now"}</span>

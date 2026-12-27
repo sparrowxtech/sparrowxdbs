@@ -137,37 +137,37 @@ export function AdminPromoManager() {
   };
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-5 text-zinc-100">
+    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-4 sm:p-5 text-zinc-100 min-w-0 max-w-full overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Gift className="size-5 text-sky-400" />
-          <div>
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <Gift className="size-5 text-sky-400 shrink-0" />
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-white">Promo Codes Studio</h2>
             <p className="text-xs text-zinc-400">
               Create Coin rewards, % OFF upgrade discounts, or flat discounts with usage caps &amp; expiry dates.
             </p>
           </div>
         </div>
-        <Button type="button" size="sm" variant="secondary" onClick={() => void loadPromos()}>
+        <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0" onClick={() => void loadPromos()}>
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
         </Button>
       </div>
 
       <form
         onSubmit={handleCreate}
-        className="grid gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4 sm:grid-cols-6"
+        className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4 sm:grid-cols-6"
       >
         <Input
           placeholder="CODE (e.g. LAUNCH50)"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
-          className="border-white/10 bg-[#090B11] font-mono text-xs sm:col-span-2"
+          className="h-11 sm:h-9 border-white/10 bg-[#090B11] font-mono text-xs sm:col-span-2"
           required
         />
         <select
           value={rewardType}
           onChange={(e) => setRewardType(e.target.value as PromoRow["rewardType"])}
-          className="rounded-md border border-white/10 bg-[#090B11] px-2.5 py-2 text-xs text-white"
+          className="h-11 sm:h-9 rounded-md border border-white/10 bg-[#090B11] px-2.5 py-2 text-xs text-white"
         >
           <option value="coins">Sparrow Coins Grant</option>
           <option value="percent_discount">% Discount</option>
@@ -178,7 +178,7 @@ export function AdminPromoManager() {
           placeholder={rewardType === "coins" ? "Coins" : rewardType === "percent_discount" ? "%" : "₹"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs"
+          className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
           required
         />
         <Input
@@ -186,24 +186,24 @@ export function AdminPromoManager() {
           placeholder="Max Uses (optional)"
           value={maxUses}
           onChange={(e) => setMaxUses(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs"
+          className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
         />
-        <Button type="submit" disabled={saving} className="bg-sky-500 text-zinc-950 font-semibold">
+        <Button type="submit" disabled={saving} className="min-h-[44px] sm:min-h-0 bg-sky-500 text-zinc-950 font-semibold">
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />} Save Code
         </Button>
         <Input
           placeholder="Description (shown in admin ledger)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs sm:col-span-3"
+          className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs sm:col-span-3"
         />
         <Input
           type="date"
           value={expiresAt}
           onChange={(e) => setExpiresAt(e.target.value)}
-          className="border-white/10 bg-[#090B11] text-xs sm:col-span-2"
+          className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs sm:col-span-2"
         />
-        <label className="inline-flex items-center gap-2 text-xs text-zinc-300">
+        <label className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 text-xs text-zinc-300">
           <input
             type="checkbox"
             checked={firstPaidOnly}
@@ -214,8 +214,8 @@ export function AdminPromoManager() {
         </label>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#05060A]">
-        <table className="w-full text-left text-xs">
+      <div className="overflow-x-auto max-w-full rounded-xl border border-white/10 bg-[#05060A]">
+        <table className="w-full min-w-[560px] text-left text-xs">
           <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-zinc-400">
             <tr>
               <th className="px-4 py-3">Code</th>
@@ -258,7 +258,7 @@ export function AdminPromoManager() {
                       {p.active ? "Active" : "Paused"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right space-x-1.5">
+                  <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                     <Button type="button" size="sm" variant="secondary" onClick={() => void toggleActive(p)}>
                       {p.active ? "Pause" : "Enable"}
                     </Button>
@@ -286,11 +286,11 @@ export function AdminPromoManager() {
           </h3>
           <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-[#05060A] divide-y divide-white/[0.06] text-xs">
             {redemptions.map((r) => (
-              <div key={r.id} className="flex items-center justify-between px-4 py-2">
-                <span>
+              <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-4 py-2.5">
+                <span className="min-w-0 break-all">
                   <strong className="font-mono text-white">{r.code}</strong> · {r.clientEmail || "user"}
                 </span>
-                <span className="font-mono text-[11px] text-emerald-300">{r.rewardDesc}</span>
+                <span className="shrink-0 font-mono text-[11px] text-emerald-300">{r.rewardDesc}</span>
               </div>
             ))}
           </div>

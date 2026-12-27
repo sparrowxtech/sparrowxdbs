@@ -232,15 +232,15 @@ export function AdminFreeHostingManager() {
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-5 text-zinc-100">
+    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-4 sm:p-5 text-zinc-100 min-w-0 max-w-full overflow-hidden">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <img
             src="/logos/sparrowx-silver.png"
             alt="SparrowX"
-            className="size-7 object-contain"
+            className="size-7 object-contain shrink-0"
           />
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-white">
               Free Hosting &amp; Node Pool Manager
             </h2>
@@ -254,13 +254,14 @@ export function AdminFreeHostingManager() {
             type="button"
             size="sm"
             variant="secondary"
+            className="min-h-[44px] sm:min-h-0"
             disabled={busy === "cleanup"}
             onClick={() => void postAction({ action: "run_cleanup" }, "cleanup")}
           >
             {busy === "cleanup" ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             Run Cleanup Now
           </Button>
-          <Button type="button" size="sm" variant="secondary" onClick={() => void loadAll()}>
+          <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0" onClick={() => void loadAll()}>
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Sync Panel
           </Button>
         </div>
@@ -278,7 +279,7 @@ export function AdminFreeHostingManager() {
       )}
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto max-w-full border-b border-white/10 pb-2">
         {(
           [
             { id: "nodes" as const, label: `Nodes Pool (${nodes.length})`, icon: Server },
@@ -293,13 +294,13 @@ export function AdminFreeHostingManager() {
               key={t.id}
               type="button"
               onClick={() => setSubTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 subTab === t.id
                   ? "bg-sky-500 text-zinc-950"
                   : "bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"
               }`}
             >
-              <Icon className="size-3.5" /> {t.label}
+              <Icon className="size-3.5 shrink-0" /> {t.label}
             </button>
           );
         })}
@@ -319,13 +320,13 @@ export function AdminFreeHostingManager() {
                   return (
                     <div
                       key={ln.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05060A] p-3.5 min-w-0"
                     >
-                      <div className="text-xs space-y-0.5">
-                        <p className="font-semibold text-white">
+                      <div className="text-xs space-y-0.5 min-w-0">
+                        <p className="font-semibold text-white break-words">
                           #{ln.id} · {ln.name}
                         </p>
-                        <p className="font-mono text-[11px] text-zinc-400">
+                        <p className="font-mono text-[11px] text-zinc-400 break-words">
                           Loc #{ln.locationId} ({ln.locationShort || "—"}) · {Math.round(ln.memoryMb / 1024)} GB RAM ·{" "}
                           {ln.freeAllocationsCount}/{ln.totalAllocationsCount} free ports
                         </p>
@@ -334,7 +335,7 @@ export function AdminFreeHostingManager() {
                         type="button"
                         size="sm"
                         disabled={busy === `add-node-${ln.id}`}
-                        className={configured ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35" : "bg-sky-500 text-zinc-950"}
+                        className={`shrink-0 min-h-[40px] sm:min-h-0 ${configured ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35" : "bg-sky-500 text-zinc-950"}`}
                         onClick={() =>
                           void postAction(
                             {
@@ -417,7 +418,7 @@ export function AdminFreeHostingManager() {
 
           {/* Manual Node Registration */}
           <form
-            className="grid gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4 sm:grid-cols-6"
+            className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#05060A] p-4 sm:grid-cols-6"
             onSubmit={(e) => {
               e.preventDefault();
               const nid = Number(manualNodeId);
@@ -447,34 +448,34 @@ export function AdminFreeHostingManager() {
               placeholder="Node ID (e.g. 2)"
               value={manualNodeId}
               onChange={(e) => setManualNodeId(e.target.value)}
-              className="border-white/10 bg-[#090B11] text-xs"
+              className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
             />
             <Input
               placeholder="Location ID (e.g. 2)"
               value={manualLocId}
               onChange={(e) => setManualLocId(e.target.value)}
-              className="border-white/10 bg-[#090B11] text-xs"
+              className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
             />
             <Input
               placeholder="Label (India — Free Game Node)"
               value={manualNodeName}
               onChange={(e) => setManualNodeName(e.target.value)}
-              className="border-white/10 bg-[#090B11] text-xs sm:col-span-2"
+              className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs sm:col-span-2"
             />
             <Input
               placeholder="Max Slots (60)"
               value={manualMaxSlots}
               onChange={(e) => setManualMaxSlots(e.target.value)}
-              className="border-white/10 bg-[#090B11] text-xs"
+              className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
             />
-            <Button type="submit" size="sm" className="bg-sky-500 text-zinc-950 font-semibold">
+            <Button type="submit" size="sm" className="min-h-[44px] sm:min-h-0 bg-sky-500 text-zinc-950 font-semibold">
               <Plus className="size-3.5" /> Add Node
             </Button>
             <Input
               placeholder="Optional public IP/alias (e.g. in-free.sparrowx.net)"
               value={manualAlias}
               onChange={(e) => setManualAlias(e.target.value)}
-              className="border-white/10 bg-[#090B11] text-xs sm:col-span-6"
+              className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs sm:col-span-6"
             />
           </form>
         </div>
@@ -505,7 +506,7 @@ export function AdminFreeHostingManager() {
                 </Button>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <label className="text-[10px] text-zinc-400 space-y-1">
                   RAM (MB)
                   <Input
@@ -631,13 +632,13 @@ export function AdminFreeHostingManager() {
             void postAction({ action: "update_config", ...config }, "save-config");
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-[11px] text-zinc-400 space-y-1">
               Batch Label
               <Input
                 value={config.batchLabel}
                 onChange={(e) => setConfig({ ...config, batchLabel: e.target.value })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -646,7 +647,7 @@ export function AdminFreeHostingManager() {
                 type="number"
                 value={config.globalSlotCap}
                 onChange={(e) => setConfig({ ...config, globalSlotCap: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -655,7 +656,7 @@ export function AdminFreeHostingManager() {
                 type="number"
                 value={config.renewalDays}
                 onChange={(e) => setConfig({ ...config, renewalDays: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -664,7 +665,7 @@ export function AdminFreeHostingManager() {
                 type="number"
                 value={config.graceDeleteDays}
                 onChange={(e) => setConfig({ ...config, graceDeleteDays: Number(e.target.value) })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -673,7 +674,7 @@ export function AdminFreeHostingManager() {
                 value={config.discordGuildId}
                 onChange={(e) => setConfig({ ...config, discordGuildId: e.target.value })}
                 placeholder="123456789012345678"
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -681,23 +682,23 @@ export function AdminFreeHostingManager() {
               <Input
                 value={config.discordInviteUrl}
                 onChange={(e) => setConfig({ ...config, discordInviteUrl: e.target.value })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
-            <label className="text-[11px] text-zinc-400 space-y-1 sm:col-span-3">
+            <label className="text-[11px] text-zinc-400 space-y-1 sm:col-span-2 lg:col-span-3">
               Locked MOTD Branding
               <Input
                 value={config.motdBranding}
                 onChange={(e) => setConfig({ ...config, motdBranding: e.target.value })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
-            <label className="text-[11px] text-zinc-400 space-y-1 sm:col-span-3">
+            <label className="text-[11px] text-zinc-400 space-y-1 sm:col-span-2 lg:col-span-3">
               Upgrade Conversion Banner
               <Input
                 value={config.upgradeBannerText}
                 onChange={(e) => setConfig({ ...config, upgradeBannerText: e.target.value })}
-                className="border-white/10 bg-[#090B11] text-xs"
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>
           </div>
@@ -726,7 +727,7 @@ export function AdminFreeHostingManager() {
           <Button
             type="submit"
             disabled={busy === "save-config"}
-            className="bg-sky-500 text-zinc-950 font-semibold"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-sky-500 text-zinc-950 font-semibold"
           >
             <Save className="size-3.5" /> Save Global Settings
           </Button>
@@ -735,8 +736,8 @@ export function AdminFreeHostingManager() {
 
       {/* ACTIVE SERVERS TAB */}
       {subTab === "servers" && (
-        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#05060A]">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto max-w-full rounded-xl border border-white/10 bg-[#05060A]">
+          <table className="w-full min-w-[640px] text-left text-xs">
             <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-zinc-400">
               <tr>
                 <th className="px-4 py-3">User / Discord</th>

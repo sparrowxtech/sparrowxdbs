@@ -141,6 +141,10 @@ const probeCache = new Map<string, ProbeCacheEntry>();
 const PROBE_OK_TTL_MS = 45_000;
 const PROBE_FAIL_TTL_MS = 10_000;
 
+export function resetPteroSsoProbeCacheForTests(): void {
+  probeCache.clear();
+}
+
 async function probeSsoEndpoint(
   probeUrl: string,
   hostHeader?: string,

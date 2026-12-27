@@ -76,7 +76,7 @@ describe("Redesigned /game Landing Page Showcase & Features", () => {
     expect(screen.getByText("Python Generic")).toBeDefined();
 
     // Interactive feature switcher works cleanly
-    fireEvent.click(screen.getByRole("tab", { name: /Guided setup with zero unsafe defaults/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Safe defaults out of the box/i }));
     expect(screen.getByText(/Pre-Launch Security/i)).toBeDefined();
   });
 

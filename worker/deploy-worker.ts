@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, ne } from "drizzle-orm";
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { getDeployDb } from "../src/db/deploy-db.server";
@@ -58,6 +58,79 @@ import {
 
 const execFileAsync = promisify(execFile);
 const APPS_NETWORK = process.env.SPARROWX_APPS_NETWORK || "sparrowx_apps";
+
+const DEFAULT_STALE_BUILD_MS = 15 * 60 * 1000;
+
+async function isDeploymentCancelled(deploymentId: string): Promise<boolean> {
+  const conn = await getDeployDb();
+  if (!conn) return false;
+  const [row] = await conn.db
+    .select({ status: deployDeployments.status })
+    .from(deployDeployments)
+    .where(eq(deployDeployments.id, deploymentId))
+    .limit(1);
+  return row?.status === "Cancelled";
+}
+
+/**
+ * Reconciles deployments left stuck in `Building` after a worker crash or restart.
+ * Marks stale `Building` rows as `Failed` and resets their parent project status safely.
+ */
+export async function reconcileStuckDeployments(options?: {
+  maxBuildingAgeMs?: number;
+  nowMs?: number;
+}): Promise<{ reconciled: number; deploymentIds: string[] }> {
+  const conn = await getDeployDb();
+  if (!conn) return { reconciled: 0, deploymentIds: [] };
+  const { db } = conn;
+
+  const nowMs = options?.nowMs ?? Date.now();
+  const maxAgeMs =
+    options?.maxBuildingAgeMs ??
+    (Number(process.env.SPARROWX_STALE_BUILD_MS) > 0
+      ? Number(process.env.SPARROWX_STALE_BUILD_MS)
+      : DEFAULT_STALE_BUILD_MS);
+  const cutoff = new Date(nowMs - maxAgeMs);
+
+  const stuck = await db
+    .select()
+    .from(deployDeployments)
+    .where(and(eq(deployDeployments.status, "Building"), lt(deployDeployments.startedAt, cutoff)));
+
+  const deploymentIds: string[] = [];
+  for (const dep of stuck) {
+    const finishedAt = new Date(nowMs);
+    const durationMs = Math.max(0, nowMs - dep.startedAt.getTime());
+    const message = "Build interrupted by worker restart. Click Redeploy to retry.";
+
+    await db
+      .update(deployDeployments)
+      .set({
+        status: "Failed",
+        errorMessage: message,
+        durationMs,
+        finishedAt,
+      })
+      .where(and(eq(deployDeployments.id, dep.id), eq(deployDeployments.status, "Building")));
+
+    await appendLog(dep.projectId, dep.id, "build", "warn", message, []);
+
+    const [proj] = await db
+      .select()
+      .from(deployProjects)
+      .where(eq(deployProjects.id, dep.projectId))
+      .limit(1);
+    if (proj && proj.activeDeploymentId === dep.id && proj.status === "Building") {
+      await db
+        .update(deployProjects)
+        .set({ status: proj.activeContainerName ? "Ready" : "Failed" })
+        .where(eq(deployProjects.id, proj.id));
+    }
+    deploymentIds.push(dep.id);
+  }
+
+  return { reconciled: deploymentIds.length, deploymentIds };
+}
 
 async function appendLog(
   projectId: string,
@@ -555,10 +628,26 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
   const tierSpec =
     DEPLOY_TIERS[(project.tier as DeployTierId) in DEPLOY_TIERS ? (project.tier as DeployTierId) : "starter"];
 
-  await db
+  if (await isDeploymentCancelled(payload.deploymentId)) {
+    await appendLog(
+      project.id,
+      payload.deploymentId,
+      "build",
+      "warn",
+      "Build skipped — deployment was cancelled before worker started.",
+      secrets,
+    );
+    return;
+  }
+
+  const transitioned = await db
     .update(deployDeployments)
     .set({ status: "Building", startedAt: new Date() })
-    .where(eq(deployDeployments.id, payload.deploymentId));
+    .where(and(eq(deployDeployments.id, payload.deploymentId), ne(deployDeployments.status, "Cancelled")))
+    .returning({ id: deployDeployments.id });
+  if (transitioned.length === 0) {
+    return;
+  }
   await db
     .update(deployProjects)
     .set({ status: "Building" })
@@ -574,6 +663,19 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
   );
 
   try {
+    // Check cancellation before starting Docker build
+    if (await isDeploymentCancelled(payload.deploymentId)) {
+      await appendLog(
+        project.id,
+        payload.deploymentId,
+        "build",
+        "warn",
+        "Build aborted — deployment was cancelled.",
+        secrets,
+      );
+      return;
+    }
+
     // 1-CLICK ROLLBACK PATH (reuses immutable image tag without rebuilding!)
     if (payload.kind === "rollback" && payload.targetImageTag) {
       await appendLog(
@@ -1090,6 +1192,19 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
         }
       }
 
+      // Check cancellation right before live blue-green cutover
+      if (await isDeploymentCancelled(payload.deploymentId)) {
+        await appendLog(
+          project.id,
+          payload.deploymentId,
+          "route",
+          "warn",
+          "Cutover skipped — deployment was cancelled.",
+          secrets,
+        );
+        return;
+      }
+
       const projectForRun =
         plan.port !== project.port ? { ...project, port: plan.port } : project;
       const { containerName } = await startBlueGreenContainer({
@@ -1145,6 +1260,9 @@ export async function processDeployJob(payload: DeployJobPayload): Promise<void>
       fs.rmSync(workDir, { recursive: true, force: true });
     }
   } catch (err) {
+    if (await isDeploymentCancelled(payload.deploymentId)) {
+      return;
+    }
     const durationMs = Date.now() - startedAt;
     const errMsg = err instanceof Error ? err.message : "Build pipeline failed";
     await appendLog(project.id, payload.deploymentId, "build", "error", errMsg, secrets);
@@ -1189,6 +1307,20 @@ if (isDirectRun) {
 
   worker.on("ready", () => {
     console.log(`[sparrowx-deploy-worker] Listening on BullMQ queue "${DEPLOY_QUEUE_NAME}"`);
+    void reconcileStuckDeployments()
+      .then((res) => {
+        if (res.reconciled > 0) {
+          console.log(
+            `[sparrowx-deploy-worker] Reconciled ${res.reconciled} stuck Building deployment(s): ${res.deploymentIds.join(", ")}`,
+          );
+        }
+      })
+      .catch((err) => {
+        console.error(
+          "[sparrowx-deploy-worker] Startup reconciliation failed:",
+          err instanceof Error ? err.message : err,
+        );
+      });
   });
   worker.on("failed", (job, err) => {
     console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);

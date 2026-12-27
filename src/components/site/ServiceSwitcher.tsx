@@ -53,8 +53,8 @@ export function ServiceSwitcher({
             onClick={() => onChange(s.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "relative shrink-0 cursor-pointer rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-svc/80 focus-visible:ring-offset-2 focus-visible:ring-offset-black",
-              size === "lg" ? "px-5 py-2.5 text-sm" : "px-3.5 py-1.5 text-xs sm:text-sm",
+              "relative shrink-0 cursor-pointer rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-svc/80 focus-visible:ring-offset-2 focus-visible:ring-offset-black min-h-[40px] sm:min-h-0 inline-flex items-center justify-center",
+              size === "lg" ? "px-4 sm:px-5 py-2.5 text-sm" : "px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm",
               active ? "text-background" : "text-muted-foreground hover:text-foreground",
             )}
           >

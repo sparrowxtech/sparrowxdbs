@@ -23,6 +23,7 @@ import {
   DEPLOY_TIERS,
   encryptSecret,
   envVarInputSchema,
+  maskEnvValue,
   redactSecretsFromLog,
   updateProjectSettingsSchema,
   type DeployTierId,
@@ -71,6 +72,32 @@ export class CustomDomainRequiresPaidPlanError extends Error {
     );
     this.name = "CustomDomainRequiresPaidPlanError";
   }
+}
+
+export class DomainAlreadyExistsError extends Error {
+  readonly code = "DOMAIN_ALREADY_EXISTS" as const;
+
+  constructor(domain: string) {
+    super(`Domain ${domain} is already registered to a project.`);
+    this.name = "DomainAlreadyExistsError";
+  }
+}
+
+export class DeployActionForbiddenError extends Error {
+  readonly code = "FORBIDDEN" as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "DeployActionForbiddenError";
+  }
+}
+
+export const DEPLOY_TXT_VERIFY_PREFIX = "_sparrowx-verify";
+
+function isPgUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; cause?: { code?: unknown } };
+  return e.code === "23505" || e.cause?.code === "23505";
 }
 
 export interface DeployActor {
@@ -525,7 +552,7 @@ export async function listProjectsForActor(actor: DeployActor) {
       envVars: (envMap.get(r.id) ?? []).map((v) => ({
         id: v.id,
         key: v.key,
-        value: "••••••••••••",
+        value: maskEnvValue("set"),
         target: (v.target as "Production" | "Preview" | "Development") || "Production",
       })),
       logs: [],
@@ -811,7 +838,7 @@ export async function createProjectForActor(rawInput: unknown, actor: DeployActo
       envVars: envToInsert.map((v, idx) => ({
         id: `env_${idx}`,
         key: v.key,
-        value: "••••••••••••",
+        value: maskEnvValue(v.value),
         target: v.target,
       })),
       logs: [initialLog.message],
@@ -896,7 +923,7 @@ export async function getProjectControlPlane(projectId: string, actor: DeployAct
     envVars: envVars.map((v) => ({
       id: v.id,
       key: v.key,
-      value: "••••••••••••",
+      value: maskEnvValue("set"),
       target: v.target as "Production" | "Preview" | "Development",
       updatedAt: v.updatedAt.toISOString(),
     })),
@@ -922,7 +949,7 @@ export async function getProjectControlPlane(projectId: string, actor: DeployAct
 
 export async function runProjectLifecycleAction(
   projectId: string,
-  action: "redeploy" | "rollback" | "start" | "stop" | "restart",
+  action: "redeploy" | "rollback" | "start" | "stop" | "restart" | "cancel",
   actor: DeployActor,
   targetDeploymentId?: string,
 ) {
@@ -937,6 +964,83 @@ export async function runProjectLifecycleAction(
 
   const { db, project } = access;
   const deploymentId = `dep_${crypto.randomBytes(6).toString("hex")}`;
+
+  if (action === "cancel") {
+    const depId = targetDeploymentId?.trim() || project.activeDeploymentId;
+    if (!depId) {
+      return {
+        ok: true,
+        status: project.status,
+        alreadyTerminal: true,
+      };
+    }
+    const [dep] = await db
+      .select()
+      .from(deployDeployments)
+      .where(and(eq(deployDeployments.id, depId), eq(deployDeployments.projectId, project.id)))
+      .limit(1);
+    if (!dep) {
+      throw new Error("Deployment not found.");
+    }
+    if (dep.status !== "Queued" && dep.status !== "Building") {
+      return {
+        ok: true,
+        deploymentId: dep.id,
+        status: dep.status,
+        alreadyTerminal: true,
+      };
+    }
+
+    const now = new Date();
+    await db
+      .update(deployDeployments)
+      .set({
+        status: "Cancelled",
+        errorMessage: "Cancelled by user.",
+        finishedAt: now,
+        durationMs: Math.max(0, now.getTime() - dep.startedAt.getTime()),
+      })
+      .where(eq(deployDeployments.id, dep.id));
+
+    const nextProjectStatus = project.activeContainerName ? "Ready" : "Stopped";
+    if (project.activeDeploymentId === dep.id) {
+      await db
+        .update(deployProjects)
+        .set({ status: nextProjectStatus })
+        .where(eq(deployProjects.id, project.id));
+    }
+
+    const cancelLog: StreamedDeployLog = {
+      id: `log_${crypto.randomBytes(6).toString("hex")}`,
+      deploymentId: dep.id,
+      projectId: project.id,
+      stage: "build",
+      level: "warn",
+      message: `Deployment cancelled by ${actor.email}.`,
+      createdAt: now.toISOString(),
+    };
+    await db
+      .insert(deployDeploymentLogs)
+      .values({
+        id: cancelLog.id,
+        deploymentId: cancelLog.deploymentId,
+        projectId: cancelLog.projectId,
+        stage: cancelLog.stage,
+        level: cancelLog.level,
+        message: cancelLog.message,
+      })
+      .catch(() => {});
+    await publishDeployLog(cancelLog);
+    await recordAudit(project.workspaceId, actor.email, "deployment.cancelled", "deployment", dep.id, {
+      projectId: project.id,
+    });
+    return {
+      ok: true,
+      deploymentId: dep.id,
+      status: "Cancelled",
+      projectStatus: nextProjectStatus,
+    };
+  }
 
   if (action === "start" || action === "stop" || action === "restart") {
     const enq = await enqueueDeployJob({
@@ -976,6 +1080,24 @@ export async function runProjectLifecycleAction(
       throw new Error("Selected deployment does not have an immutable image tag for rollback.");
     }
 
+    // Idempotent rapid double-click guard (within 10s for the exact same target image)
+    const [recentRollback] = await db
+      .select()
+      .from(deployDeployments)
+      .where(
+        and(
+          eq(deployDeployments.projectId, project.id),
+          eq(deployDeployments.triggerSource, "rollback"),
+          eq(deployDeployments.imageTag, targetDep.imageTag),
+          eq(deployDeployments.status, "Queued"),
+        ),
+      )
+      .orderBy(desc(deployDeployments.createdAt))
+      .limit(1);
+    if (recentRollback && Date.now() - recentRollback.createdAt.getTime() < 10_000) {
+      return { ok: true, deploymentId: recentRollback.id, queued: true, deduped: true };
+    }
+
     await db.insert(deployDeployments).values({
       id: deploymentId,
       projectId: project.id,
@@ -1009,7 +1131,23 @@ export async function runProjectLifecycleAction(
     return { ok: true, deploymentId, queued: enq.queued };
   }
 
-  // Redeploy
+  // Redeploy (with 10s rapid double-click idempotency for already-queued manual builds)
+  const [recentQueued] = await db
+    .select()
+    .from(deployDeployments)
+    .where(
+      and(
+        eq(deployDeployments.projectId, project.id),
+        eq(deployDeployments.triggerSource, "manual"),
+        eq(deployDeployments.status, "Queued"),
+      ),
+    )
+    .orderBy(desc(deployDeployments.createdAt))
+    .limit(1);
+  if (recentQueued && Date.now() - recentQueued.createdAt.getTime() < 10_000) {
+    return { ok: true, deploymentId: recentQueued.id, queued: true, deduped: true };
+  }
+
   await db.insert(deployDeployments).values({
     id: deploymentId,
     projectId: project.id,
@@ -1059,11 +1197,22 @@ export async function runProjectLifecycleAction(
 }
 
 export async function deleteProjectForActor(projectId: string, actor: DeployActor) {
-  const access = await assertProjectAccess(projectId, actor);
-  if (!access) {
+  const conn = await getDeployDb();
+  if (!conn) {
     return deleteFallbackDeployProject(projectId, actor.email, actor.role === "admin");
   }
+  const access = await assertProjectAccess(projectId, actor);
+  if (!access) {
+    return { deleted: false };
+  }
   const { db, project } = access;
+  const deletedRows = await db
+    .delete(deployProjects)
+    .where(eq(deployProjects.id, project.id))
+    .returning({ id: deployProjects.id });
+  if (deletedRows.length === 0) {
+    return { deleted: false };
+  }
   await enqueueDeployJob({
     kind: "delete",
     projectId: project.id,
@@ -1071,7 +1220,6 @@ export async function deleteProjectForActor(projectId: string, actor: DeployActo
     actorEmail: actor.email,
     triggerSource: "manual",
   });
-  await db.delete(deployProjects).where(eq(deployProjects.id, project.id));
   await recordAudit(project.workspaceId, actor.email, "project.deleted", "project", project.id, {
     slug: project.slug,
   });
@@ -1107,7 +1255,9 @@ export async function updateProjectSettingsForActor(
         .where(eq(deployWorkspaces.id, project.workspaceId))
         .limit(1);
       if (!ws || ws.plan === "starter") {
-        throw new Error("Forbidden: upgrade your SparrowX Deploy workspace plan before selecting Growth or Scale compute tiers.");
+        throw new DeployActionForbiddenError(
+          "Upgrade your SparrowX Deploy workspace plan before selecting Growth or Scale compute tiers.",
+        );
       }
     }
     updates.tier = patch.tier;
@@ -1184,7 +1334,7 @@ export async function upsertEnvVarsForProject(
   return rows.map((r) => ({
     id: r.id,
     key: r.key,
-    value: "••••••••••••",
+    value: maskEnvValue("set"),
     target: r.target,
     updatedAt: r.updatedAt.toISOString(),
   }));
@@ -1203,7 +1353,11 @@ export async function revealEnvVarForProject(
     .where(and(eq(deployEnvVars.id, envId), eq(deployEnvVars.projectId, projectId)))
     .limit(1);
   if (!row) return null;
-  return { id: row.id, key: row.key, value: decryptSecret(row.valueEnc) };
+  try {
+    return { id: row.id, key: row.key, value: decryptSecret(row.valueEnc) };
+  } catch {
+    throw new Error("Stored secret could not be decrypted. Please re-save this environment variable.");
+  }
 }
 
 export async function removeEnvVarForProject(
@@ -1290,21 +1444,30 @@ export async function attachDomainForActor(projectId: string, domain: string, ac
     .where(eq(deployDomains.domain, cleanDomain))
     .limit(1);
   if (existing[0]) {
-    throw new Error(`Domain ${cleanDomain} is already registered to a project.`);
+    throw new DomainAlreadyExistsError(cleanDomain);
   }
 
-  const [created] = await db
-    .insert(deployDomains)
-    .values({
-      id: `dom_${crypto.randomBytes(6).toString("hex")}`,
-      projectId: project.id,
-      domain: cleanDomain,
-      isDefault: false,
-      verified: false,
-      tlsStatus: "pending",
-      verificationTarget: `deploy.${hostDomain}`,
-    })
-    .returning();
+  let created: typeof deployDomains.$inferSelect | undefined;
+  try {
+    const [row] = await db
+      .insert(deployDomains)
+      .values({
+        id: `dom_${crypto.randomBytes(6).toString("hex")}`,
+        projectId: project.id,
+        domain: cleanDomain,
+        isDefault: false,
+        verified: false,
+        tlsStatus: "pending",
+        verificationTarget: `deploy.${hostDomain}`,
+      })
+      .returning();
+    created = row;
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new DomainAlreadyExistsError(cleanDomain);
+    }
+    throw err;
+  }
 
   await db
     .update(deployProjects)
@@ -1333,28 +1496,50 @@ export async function verifyDomainDnsForActor(domainId: string, actor: DeployAct
 
   const expectedCname = dom.verificationTarget.toLowerCase();
   const expectedIp = process.env.SPARROWX_PUBLIC_IP?.trim() || "";
+  const txtHost = `${DEPLOY_TXT_VERIFY_PREFIX}.${dom.domain}`;
+  const expectedTxtValue = `sparrowx-verify=${access.project.slug}`;
+  const acceptedTxtValues = new Set([
+    expectedTxtValue.toLowerCase(),
+    `sparrowx-verify=${dom.id}`.toLowerCase(),
+  ]);
+
   let verified = dom.isDefault;
+  let method: "default" | "cname" | "a" | "txt" | null = dom.isDefault ? "default" : null;
   let detail = dom.isDefault ? "Default SparrowX wildcard TLS active." : "";
 
   if (!verified) {
-    const [cnameRes, aRes] = await Promise.allSettled([
+    const [cnameRes, aRes, subTxtRes, apexTxtRes] = await Promise.allSettled([
       dns.resolveCname(dom.domain),
       dns.resolve4(dom.domain),
+      dns.resolveTxt(txtHost),
+      dns.resolveTxt(dom.domain),
     ]);
     const cnames =
       cnameRes.status === "fulfilled"
         ? cnameRes.value.map((c) => c.toLowerCase().replace(/\.$/, ""))
         : [];
     const ips = aRes.status === "fulfilled" ? aRes.value : [];
+    const txtRecords = [
+      ...(subTxtRes.status === "fulfilled" ? subTxtRes.value : []),
+      ...(apexTxtRes.status === "fulfilled" ? apexTxtRes.value : []),
+    ]
+      .map((chunks) => chunks.join("").trim())
+      .filter(Boolean);
 
     if (cnames.some((c) => c === expectedCname || c.endsWith(`.${expectedCname}`))) {
       verified = true;
+      method = "cname";
       detail = `Verified CNAME -> ${cnames[0]}`;
     } else if (expectedIp && ips.includes(expectedIp)) {
       verified = true;
+      method = "a";
       detail = `Verified A record -> ${expectedIp}`;
+    } else if (txtRecords.some((t) => acceptedTxtValues.has(t.toLowerCase()))) {
+      verified = true;
+      method = "txt";
+      detail = `Verified TXT record (${expectedTxtValue})`;
     } else {
-      detail = `DNS not pointed yet (found A: ${ips.join(", ") || "none"}, CNAME: ${cnames.join(", ") || "none"}). Point CNAME to ${expectedCname}${expectedIp ? ` or A to ${expectedIp}` : ""}.`;
+      detail = `DNS not pointed yet (found A: ${ips.join(", ") || "none"}, CNAME: ${cnames.join(", ") || "none"}). Point CNAME to ${expectedCname}${expectedIp ? `, A to ${expectedIp}` : ""}, or TXT ${txtHost} to "${expectedTxtValue}".`;
     }
   }
 
@@ -1368,7 +1553,21 @@ export async function verifyDomainDnsForActor(domainId: string, actor: DeployAct
     .where(eq(deployDomains.id, dom.id))
     .returning();
 
-  return { domain: updated, verified, detail };
+  if (verified && !dom.isDefault && !access.project.customDomain) {
+    await db
+      .update(deployProjects)
+      .set({ customDomain: dom.domain })
+      .where(eq(deployProjects.id, access.project.id));
+  }
+
+  return {
+    domain: updated,
+    verified,
+    method,
+    txtHost,
+    txtValue: expectedTxtValue,
+    detail,
+  };
 }
 
 export async function removeDomainForActor(domainId: string, actor: DeployActor) {
@@ -1383,6 +1582,15 @@ export async function removeDomainForActor(domainId: string, actor: DeployActor)
   const access = await assertProjectAccess(dom.projectId, actor);
   if (!access) return false;
   await conn.db.delete(deployDomains).where(eq(deployDomains.id, dom.id));
+  if (access.project.customDomain?.toLowerCase() === dom.domain.toLowerCase()) {
+    await conn.db
+      .update(deployProjects)
+      .set({ customDomain: null })
+      .where(eq(deployProjects.id, access.project.id));
+  }
+  await recordAudit(access.project.workspaceId, actor.email, "domain.removed", "domain", dom.domain, {
+    projectId: access.project.id,
+  });
   return true;
 }
 

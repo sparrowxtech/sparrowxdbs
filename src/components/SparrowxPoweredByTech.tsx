@@ -27,18 +27,6 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
     logoSrc: "/logos/tech/proxmox.svg",
   },
   {
-    id: "amd-ryzen",
-    name: "NVMe KVM Compute",
-    category: "Compute & Virtualization",
-    role: "High-Frequency Compute & DDR5 Gen4 NVMe",
-    badge: "High-Frequency Compute",
-    color: "#ED1C24",
-    accentBg: "rgba(237, 28, 36, 0.12)",
-    accentBorder: "rgba(237, 28, 36, 0.3)",
-    docsUrl: "https://www.amd.com",
-    logoSrc: "/logos/tech/amd.svg",
-  },
-  {
     id: "pterodactyl",
     name: "Pterodactyl Panel",
     category: "Game Engine",
@@ -161,7 +149,6 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
 ];
 
 const INFRA_TECH_IDS = new Set([
-  "amd-ryzen",
   "linux-kernel",
   "docker",
   "cloud-init",

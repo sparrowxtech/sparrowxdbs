@@ -12,7 +12,6 @@ import {
   Eraser,
   Eye,
   EyeOff,
-  FileCode,
   Globe,
   HardDrive,
   KeyRound,
@@ -24,7 +23,6 @@ import {
   Play,
   Plus,
   Power,
-  QrCode,
   RefreshCw,
   RotateCcw,
   Server,
@@ -960,7 +958,12 @@ export function SparrowxInfraDashboard() {
   const [section, setSection] = useState<PanelSection>("overview");
   const [loading, setLoading] = useState<boolean>(true);
   const [actionBusy, setActionBusy] = useState<string>("");
+  const [deletingSnapshotId, setDeletingSnapshotId] = useState<string>("");
+  const [refreshingMetrics, setRefreshingMetrics] = useState<boolean>(false);
+  const [metricsRefreshTick, setMetricsRefreshTick] = useState<number>(0);
   const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false);
   const [pveVerifyBusy, setPveVerifyBusy] = useState(false);
   const [pveVerifyResult, setPveVerifyResult] = useState<{ ok: boolean; error?: string } | null>(null);
   const [fleetTuneBusy, setFleetTuneBusy] = useState(false);
@@ -1202,9 +1205,7 @@ export function SparrowxInfraDashboard() {
         (s) =>
           s.provisioningState === "cloning" ||
           s.provisioningState === "configuring" ||
-          (s.status === "provisioning" &&
-            s.provisioningState !== "awaiting_ip" &&
-            s.provisioningState !== "pending_ryzen_delivery"),
+          (s.status === "provisioning" && s.provisioningState !== "awaiting_ip"),
       ),
     [servers],
   );
@@ -1237,6 +1238,8 @@ export function SparrowxInfraDashboard() {
       setRotatedPass("");
       setResetCredentials(null);
       setResetModalOpen(false);
+      setResetConfirmOpen(false);
+      setRebuildConfirmOpen(false);
       setResetError("");
       setResetResult(null);
       setCustomResetPass("");
@@ -1296,6 +1299,17 @@ export function SparrowxInfraDashboard() {
     }
   };
 
+  const handleRefreshMetrics = useCallback(async () => {
+    setRefreshingMetrics(true);
+    try {
+      await fetchServers();
+      setMetricsRefreshTick((t) => t + 1);
+      notify("ok", "Live server status and telemetry refreshed.");
+    } finally {
+      setRefreshingMetrics(false);
+    }
+  }, [fetchServers]);
+
   const runAction = async (
     action:
       | "start"
@@ -1313,9 +1327,10 @@ export function SparrowxInfraDashboard() {
       | "dismiss-initial-password"
       | "terminate",
     extra?: Record<string, unknown>,
-  ) => {
-    if (!activeServer) return;
+  ): Promise<boolean> => {
+    if (!activeServer) return false;
     const isPasswordReset = action === "reset_password" || action === "reset-password";
+    const normalizedAction = isPasswordReset ? "reset-password" : action;
     if (isPasswordReset) {
       setResetError("");
       const candidate = typeof extra?.customPassword === "string" ? extra.customPassword.trim() : "";
@@ -1323,10 +1338,13 @@ export function SparrowxInfraDashboard() {
         const lenErr = "Custom password must be between 10 and 72 characters.";
         setResetError(lenErr);
         notify("err", lenErr);
-        return;
+        return false;
       }
     }
-    setActionBusy(action);
+    if (action === "delete-snapshot" && typeof extra?.snapshotId === "string") {
+      setDeletingSnapshotId(extra.snapshotId);
+    }
+    setActionBusy(normalizedAction);
     try {
       const res = await fetch("/api/infra/servers/action", {
         method: "POST",
@@ -1334,7 +1352,7 @@ export function SparrowxInfraDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           serverId: activeServer.id,
-          action,
+          action: normalizedAction,
           ...extra,
         }),
       });
@@ -1345,6 +1363,7 @@ export function SparrowxInfraDashboard() {
         server?: ManagedInfraServer;
         credentials?: ResetPasswordCredentials;
         generatedPassword?: string;
+        sshUser?: string;
         appliedLive?: boolean;
         rebootRequired?: boolean;
         appliedVia?: "guest_agent_and_cloud_init" | "cloud_init";
@@ -1362,11 +1381,14 @@ export function SparrowxInfraDashboard() {
             : prev,
         );
         notify("ok", json.message || "Subscription terminated and server deleted.");
-      } else if (json.ok && json.server) {
-        const updatedServer = json.server;
-        setServers((prev) =>
-          prev.map((s) => (s.id === updatedServer.id ? updatedServer : s)),
-        );
+        return true;
+      } else if (json.ok && (json.server || isPasswordReset)) {
+        const updatedServer = json.server ?? activeServer;
+        if (json.server) {
+          setServers((prev) =>
+            prev.map((s) => (s.id === updatedServer.id ? updatedServer : s)),
+          );
+        }
         if (isPasswordReset) {
           const resolvedPassword =
             json.credentials?.password ||
@@ -1375,7 +1397,10 @@ export function SparrowxInfraDashboard() {
             "";
           const isWinOs = updatedServer.os.toLowerCase().includes("windows");
           const resolvedUsername =
-            json.credentials?.username || updatedServer.sshUser || (isWinOs ? "Administrator" : "root");
+            json.credentials?.username ||
+            json.sshUser ||
+            updatedServer.sshUser ||
+            (isWinOs ? "Administrator" : "root");
           const resolvedIpv4 = json.credentials?.ipv4 || updatedServer.ipv4;
           const resolvedPort = json.credentials?.sshPort ?? updatedServer.sshPort ?? 22;
           const resolvedHostname = json.credentials?.hostname || updatedServer.hostname;
@@ -1384,19 +1409,29 @@ export function SparrowxInfraDashboard() {
             `ssh ${resolvedUsername}@${resolvedIpv4}${resolvedPort !== 22 ? ` -p ${resolvedPort}` : ""}`;
           const resolvedRdpCommand =
             json.credentials?.rdpCommand ?? (isWinOs ? `mstsc /v:${resolvedIpv4}` : null);
+          const appliedLiveResolved =
+            typeof json.appliedLive === "boolean"
+              ? json.appliedLive
+              : json.credentials?.appliedVia === "guest_agent_and_cloud_init" ||
+                json.appliedVia === "guest_agent_and_cloud_init";
           const requiresReboot = Boolean(
-            json.credentials?.requiresReboot ?? json.requiresReboot ?? json.rebootRequired,
+            json.credentials?.requiresReboot ??
+              json.requiresReboot ??
+              json.rebootRequired ??
+              !appliedLiveResolved,
           );
           const appliedVia =
             json.credentials?.appliedVia ||
             json.appliedVia ||
-            (requiresReboot ? "cloud_init" : "guest_agent_and_cloud_init");
+            (appliedLiveResolved && !requiresReboot ? "guest_agent_and_cloud_init" : "cloud_init");
           const appliedUsers =
             json.credentials?.appliedUsers ||
             json.appliedUsers ||
             [resolvedUsername];
           const guestAgentOnline = Boolean(
-            json.credentials?.guestAgentOnline ?? json.guestAgentOnline ?? !requiresReboot,
+            json.credentials?.guestAgentOnline ??
+              json.guestAgentOnline ??
+              appliedLiveResolved,
           );
           const rebootTriggered = Boolean(
             json.credentials?.rebootTriggered ?? json.rebootTriggered,
@@ -1422,10 +1457,11 @@ export function SparrowxInfraDashboard() {
               resetAt: json.credentials?.resetAt || new Date().toISOString(),
             });
             setShowResetPassword(true);
+            setResetConfirmOpen(false);
             setResetModalOpen(true);
           }
           setResetResult({
-            appliedLive: json.appliedLive ?? !requiresReboot,
+            appliedLive: appliedLiveResolved,
             rebootRequired: requiresReboot,
             appliedVia,
             message: json.message || "Server password updated.",
@@ -1440,6 +1476,7 @@ export function SparrowxInfraDashboard() {
           }, 2500);
         }
         notify("ok", json.message || "Action executed.");
+        return true;
       } else {
         const errText = json.error || json.message || "Server action failed.";
         if (isPasswordReset) {
@@ -1451,6 +1488,7 @@ export function SparrowxInfraDashboard() {
           });
         }
         notify("err", errText);
+        return false;
       }
     } catch {
       const netErr = "Network error communicating with SparrowX Infra control plane.";
@@ -1458,8 +1496,10 @@ export function SparrowxInfraDashboard() {
         setResetError(netErr);
       }
       notify("err", netErr);
+      return false;
     } finally {
       setActionBusy("");
+      setDeletingSnapshotId("");
     }
   };
 
@@ -1529,25 +1569,25 @@ export function SparrowxInfraDashboard() {
 
   return (
     <div
-      className="spx-dash-root min-h-screen bg-black text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black"
+      className="spx-dash-root min-h-screen overflow-x-clip bg-black text-[#F1F5F9] flex flex-col selection:bg-sky-400 selection:text-black"
       data-dash-theme={dashTheme}
     >
       {/* Streamlined Jet-Black Cloud Control Bar */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-xl">
-        <div className="max-w-[1440px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
+        <div className="max-w-[1440px] mx-auto min-h-14 px-3 sm:px-6 py-1.5 sm:py-0 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <a
               href="/infra"
-              className="flex items-center gap-2.5 shrink-0 group"
+              className="flex items-center gap-2 shrink-0 group min-h-[44px]"
             >
               <img
                 src="/sparrowx-logo.png"
                 alt="SparrowX Cloud Panel"
                 width={28}
                 height={28}
-                className="size-7 object-contain"
+                className="size-7 object-contain shrink-0"
               />
-              <span className="text-sm sm:text-base font-bold tracking-tight text-white">
+              <span className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap">
                 SparrowX <span className="text-sky-400">Infra</span>
               </span>
             </a>
@@ -1557,7 +1597,7 @@ export function SparrowxInfraDashboard() {
             <nav aria-label="Breadcrumb navigation" className="hidden sm:flex items-center gap-4 text-xs">
               <a
                 href="/infra"
-                className="inline-flex items-center gap-1.5 font-medium text-zinc-400 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap"
               >
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
                 <span>Order New Server</span>
@@ -1571,7 +1611,7 @@ export function SparrowxInfraDashboard() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {isAdmin && proxmox?.configured && (
               <button
                 type="button"
@@ -1604,7 +1644,9 @@ export function SparrowxInfraDashboard() {
               </button>
             )}
 
-            <SparrowxWalletPill compact hideUid customerEmail={ssoUser?.email || ""} />
+            <div className="hidden sm:inline-flex">
+              <SparrowxWalletPill compact hideUid customerEmail={ssoUser?.email || ""} />
+            </div>
             <DashboardThemeToggle compact />
 
             {ssoUser ? (
@@ -1664,9 +1706,9 @@ export function SparrowxInfraDashboard() {
       )}
 
       {/* Main Two-Column Cloud Control Plane */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[276px_1fr] gap-6 items-start">
+      <div className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-[276px_1fr] gap-4 sm:gap-6 items-start">
         {/* Left Sidebar: Interactive Instance List + Navigation */}
-        <aside className="space-y-4 lg:sticky lg:top-20">
+        <aside className="min-w-0 space-y-3 sm:space-y-4 lg:sticky lg:top-20">
           {/* Fleet / Instance Switcher Card */}
           <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-3.5 space-y-3">
             <div className="flex items-center justify-between px-0.5">
@@ -1792,7 +1834,7 @@ export function SparrowxInfraDashboard() {
           {/* Control Plane Navigation */}
           <nav
             aria-label="Server management sections"
-            className="rounded-2xl border border-white/[0.08] bg-[#050505] p-2 space-y-0.5"
+            className="rounded-2xl border border-white/[0.08] bg-[#050505] p-2 flex lg:flex-col gap-1 lg:gap-0 lg:space-y-0.5 overflow-x-auto lg:overflow-x-visible"
           >
             {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
@@ -1802,7 +1844,7 @@ export function SparrowxInfraDashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer border-l-2 ${
+                  className={`min-h-[44px] shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer border-b-2 lg:border-b-0 lg:border-l-2 ${
                     isActive
                       ? "border-sky-400 bg-sky-400/[0.09] text-white"
                       : "border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
@@ -1857,8 +1899,16 @@ export function SparrowxInfraDashboard() {
             />
           ) : (
             <>
-              {/* Architectural Instance Header + Integrated Spec Strip */}
-              {activeServer && (
+              {/* Architectural Instance Header + Quick Actions + Connection Summary Bar */}
+              {activeServer && (() => {
+                const isWindowsHeader = activeServer.os.toLowerCase().includes("windows");
+                const headerUser = activeServer.sshUser || (isWindowsHeader ? "Administrator" : "root");
+                const headerConnectCmd = hasAssignedIpv4
+                  ? isWindowsHeader
+                    ? `mstsc /v:${activeServer.ipv4}`
+                    : `ssh ${headerUser}@${activeServer.ipv4}${activeServer.sshPort !== 22 ? ` -p ${activeServer.sshPort}` : ""}`
+                  : "";
+                return (
               <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
                 <div className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
@@ -1889,27 +1939,42 @@ export function SparrowxInfraDashboard() {
                           ? "Node Unreachable"
                           : isEffectivelyRunning
                             ? "Running"
-                            : activeServer.provisioningState === "pending_ryzen_delivery"
-                              ? "Performance Requested (24h)"
-                              : activeServer.provisioningState === "awaiting_ip"
-                                ? "Awaiting IP"
-                                : isProvisioningPending
-                                  ? "Provisioning"
-                                  : "Stopped"}
+                            : activeServer.provisioningState === "awaiting_ip"
+                              ? "Awaiting IP"
+                              : isProvisioningPending
+                                ? "Provisioning"
+                                : "Stopped"}
                       </span>
+                      {consoleProbe && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
+                            consoleProbe.guestAgentOnline
+                              ? "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-300"
+                              : "border-white/10 bg-[#0A0A0A] text-zinc-400"
+                          }`}
+                        >
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              consoleProbe.guestAgentOnline ? "bg-emerald-400" : "bg-amber-400"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {consoleProbe.guestAgentOnline ? "Guest Agent Online" : "Guest Agent Offline"}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs font-mono text-zinc-400 truncate">
                       {activeServer.hostname}
                     </p>
                   </div>
 
-                  {/* Cohesive Power & Console Action Bar */}
+                  {/* Practical Quick Actions Bar */}
                   <div className="flex flex-wrap items-center gap-2">
                     {!isEffectivelyRunning ? (
                       <button
                         type="button"
                         disabled={Boolean(actionBusy) || activeServer.ipConflict === true}
-                        onClick={() => runAction("start")}
+                        onClick={() => void runAction("start")}
                         title={
                           activeServer.ipConflict
                             ? "Resolve the duplicate public IP in Infra Setup before starting this server."
@@ -1929,8 +1994,8 @@ export function SparrowxInfraDashboard() {
                         <button
                           type="button"
                           disabled={Boolean(actionBusy)}
-                          onClick={() => runAction("reboot")}
-                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => void runAction("reboot")}
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {actionBusy === "reboot" ? (
                             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1942,8 +2007,9 @@ export function SparrowxInfraDashboard() {
                         <button
                           type="button"
                           disabled={Boolean(actionBusy)}
-                          onClick={() => runAction("shutdown")}
-                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 text-xs font-medium text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => void runAction("shutdown")}
+                          title="Graceful ACPI shutdown"
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 text-xs font-medium text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {actionBusy === "shutdown" ? (
                             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1952,58 +2018,126 @@ export function SparrowxInfraDashboard() {
                           )}
                           <span>{actionBusy === "shutdown" ? "Stopping…" : "Shutdown"}</span>
                         </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => void runAction("stop")}
+                          title="Immediate hard power-off (use if OS is unresponsive)"
+                          className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:border-rose-500/40 hover:text-rose-200 px-3 text-xs font-medium text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {actionBusy === "stop" ? (
+                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Square className="size-3" aria-hidden="true" />
+                          )}
+                          <span>{actionBusy === "stop" ? "Halting…" : "Force Stop"}</span>
+                        </button>
                       </>
                     )}
 
                     <button
                       type="button"
-                      disabled={Boolean(actionBusy)}
-                      onClick={() => void runAction("reset_password", { rebootToApply })}
-                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {actionBusy === "reset_password" || actionBusy === "reset-password" ? (
-                        <Loader2 className="size-3.5 animate-spin text-sky-400" aria-hidden="true" />
-                      ) : (
-                        <KeyRound className="size-3.5 text-sky-400" aria-hidden="true" />
-                      )}
-                      <span>
-                        {actionBusy === "reset_password" || actionBusy === "reset-password"
-                          ? "Resetting…"
-                          : "Reset Password"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSection("diagnostics")}
-                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-100 transition-colors cursor-pointer"
-                    >
-                      <Wrench className="size-3.5 text-emerald-400" aria-hidden="true" />
-                      <span>Diagnose &amp; Auto-Fix</span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => setSection("ssh")}
                       className={`h-9 inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        activeServer.status === "running"
+                        isEffectivelyRunning
                           ? "bg-sky-400 hover:bg-sky-300 text-black"
                           : "border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] text-zinc-100"
                       }`}
                     >
                       <Terminal className="size-3.5" aria-hidden="true" />
-                      <span>Web Shell</span>
+                      <span>Console</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => {
+                        setResetError("");
+                        setResetConfirmOpen(true);
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {actionBusy === "reset-password" ? (
+                        <Loader2 className="size-3.5 animate-spin text-sky-400" aria-hidden="true" />
+                      ) : (
+                        <KeyRound className="size-3.5 text-sky-400" aria-hidden="true" />
+                      )}
+                      <span>
+                        {actionBusy === "reset-password" ? "Resetting…" : "Reset Password"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={refreshingMetrics}
+                      onClick={() => void handleRefreshMetrics()}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0A0A0A] hover:bg-white/[0.06] px-3 text-xs font-medium text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`size-3.5 text-emerald-400 ${refreshingMetrics ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                      <span>{refreshingMetrics ? "Refreshing…" : "Refresh Metrics"}</span>
                     </button>
 
                     <button
                       type="button"
                       disabled={Boolean(actionBusy)}
                       onClick={() => setTerminateConfirmOpen(true)}
-                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/50 hover:bg-rose-900/70 px-3.5 text-xs font-semibold text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                      title="Terminate subscription and permanently delete server"
+                      className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-950/40 hover:bg-rose-900/60 px-3 text-xs font-medium text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
-                      <span>Terminate subscription &amp; delete server</span>
+                      <span>Terminate</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Quick-Copy SSH / RDP Connection Bar */}
+                <div className="border-t border-white/[0.08] bg-black px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 shrink-0">
+                      {isWindowsHeader ? "Quick RDP" : "Quick SSH"}
+                    </span>
+                    {headerConnectCmd ? (
+                      <code className="font-mono text-xs text-emerald-300 truncate select-all">
+                        {headerConnectCmd}
+                      </code>
+                    ) : (
+                      <span className="font-mono text-xs text-amber-300">
+                        Pending IPv4 allocation
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {headerConnectCmd && (
+                      <button
+                        type="button"
+                        onClick={() => copyText(headerConnectCmd, "header-ssh-cmd")}
+                        className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0A0A0A] hover:border-sky-400/50 hover:text-white px-2.5 text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        {copiedKey === "header-ssh-cmd" ? (
+                          <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3" aria-hidden="true" />
+                        )}
+                        <span>{copiedKey === "header-ssh-cmd" ? "Copied" : isWindowsHeader ? "Copy RDP" : "Copy SSH"}</span>
+                      </button>
+                    )}
+                    {hasAssignedIpv4 && (
+                      <button
+                        type="button"
+                        onClick={() => copyText(activeServer.ipv4, "header-ipv4")}
+                        className="h-7 inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-2.5 text-[11px] font-mono text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      >
+                        {copiedKey === "header-ipv4" ? (
+                          <Check className="size-3 text-emerald-400" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3" aria-hidden="true" />
+                        )}
+                        <span>{copiedKey === "header-ipv4" ? "IP Copied" : activeServer.ipv4}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -2025,7 +2159,7 @@ export function SparrowxInfraDashboard() {
                   </div>
                   <div className="px-4 py-2.5">
                     <dt className="text-[11px] text-zinc-400">
-                      {isAdmin ? "Node & VMID" : "Region & Instance"}
+                      {isAdmin ? "Region & VMID" : "Region & Instance"}
                     </dt>
                     <dd className="font-mono font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
                       {isAdmin
@@ -2040,8 +2174,53 @@ export function SparrowxInfraDashboard() {
                     </dd>
                   </div>
                 </dl>
+
+                {/* Compact Live Resource Summary Bars (always visible across all tabs) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-white/[0.08] bg-[#050505] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] text-[11px] tabular-nums">
+                  <div className="px-4 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400">CPU ({activeServer.cpuCores} vCPU)</span>
+                      <span className="font-mono font-semibold text-white">{activeServer.cpuUsagePct}%</span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-sky-400 transition-all"
+                        style={{ width: `${Math.min(100, Math.max(0, activeServer.cpuUsagePct))}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="px-4 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400">RAM</span>
+                      <span className="font-mono font-semibold text-white">
+                        {activeServer.ramUsedGb} / {activeServer.ramTotalGb} GB ({ramPct}%)
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all"
+                        style={{ width: `${ramPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="px-4 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400">NVMe Disk</span>
+                      <span className="font-mono font-semibold text-white">
+                        {activeServer.diskUsedGb} / {activeServer.diskTotalGb} GB ({diskPct}%)
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-violet-400 transition-all"
+                        style={{ width: `${diskPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-              )}
+                );
+              })()}
 
               {activeServer?.ipConflict && (
                 <div
@@ -2330,15 +2509,13 @@ export function SparrowxInfraDashboard() {
                           />
                           <div className="space-y-1 text-xs min-w-0">
                             <div className="font-semibold">
-                              {activeServer.provisioningState === "pending_ryzen_delivery"
-                                ? "Performance Tier Request Confirmed — 24-Hour Delivery"
-                                : activeServer.provisioningState === "awaiting_ip"
-                                  ? "Waiting for SparrowX Cloud IPv4 Allocation"
-                                  : activeServer.provisioningState === "failed"
-                                    ? sshNotVerified
-                                      ? "VM Deployed — SSH Setup Needs Attention"
-                                      : "Provisioning Attention Required"
-                                    : "Provisioning In Progress"}
+                              {activeServer.provisioningState === "awaiting_ip"
+                                ? "Waiting for SparrowX Cloud IPv4 Allocation"
+                                : activeServer.provisioningState === "failed"
+                                  ? sshNotVerified
+                                    ? "VM Deployed — SSH Setup Needs Attention"
+                                    : "Provisioning Attention Required"
+                                  : "Provisioning In Progress"}
                             </div>
                             <p className="text-zinc-300 leading-relaxed">
                               {sanitizeInfraBrandText(activeServer.provisioningMessage)}
@@ -2356,39 +2533,37 @@ export function SparrowxInfraDashboard() {
                               )}
                           </div>
                         </div>
-                        {activeServer.provisioningState !== "pending_ryzen_delivery" && (
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {isAdmin &&
-                              (activeServer.provisioningState === "awaiting_ip" ||
-                                (activeServer.provisioningState === "failed" && !hasAssignedIpv4)) && (
-                                <button
-                                  type="button"
-                                  disabled={Boolean(actionBusy)}
-                                  onClick={handleRetryQueuedDeploy}
-                                  className="h-8 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  {actionBusy === "retry_queued"
-                                    ? "Assigning IP..."
-                                    : "Assign IP & Deploy Now"}
-                                </button>
-                              )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSection(
-                                  activeServer.provisioningState === "awaiting_ip" && isAdmin
-                                    ? "proxmox"
-                                    : "diagnostics",
-                                )
-                              }
-                              className="h-8 rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
-                            >
-                              {activeServer.provisioningState === "awaiting_ip" && isAdmin
-                                ? "Configure IP Pool"
-                                : "Run Diagnostics"}
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {isAdmin &&
+                            (activeServer.provisioningState === "awaiting_ip" ||
+                              (activeServer.provisioningState === "failed" && !hasAssignedIpv4)) && (
+                              <button
+                                type="button"
+                                disabled={Boolean(actionBusy)}
+                                onClick={handleRetryQueuedDeploy}
+                                className="h-8 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {actionBusy === "retry_queued"
+                                  ? "Assigning IP..."
+                                  : "Assign IP & Deploy Now"}
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSection(
+                                activeServer.provisioningState === "awaiting_ip" && isAdmin
+                                  ? "proxmox"
+                                  : "diagnostics",
+                              )
+                            }
+                            className="h-8 rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                          >
+                            {activeServer.provisioningState === "awaiting_ip" && isAdmin
+                              ? "Configure IP Pool"
+                              : "Run Diagnostics"}
+                          </button>
+                        </div>
                       </div>
                     )
                   )}
@@ -2655,6 +2830,7 @@ export function SparrowxInfraDashboard() {
 
                   {/* Live Hardware Telemetry Graphs (CPU, RAM, Network, Disk I/O) */}
                   <InfraTelemetryCharts
+                    key={`${activeServer.id}-${metricsRefreshTick}`}
                     serverId={activeServer.id}
                     serverStatus={activeServer.status}
                     ramTotalGb={activeServer.ramTotalGb}
@@ -2699,10 +2875,13 @@ export function SparrowxInfraDashboard() {
                           <button
                             type="button"
                             disabled={Boolean(actionBusy)}
-                            onClick={() => void runAction("reset_password", { rebootToApply })}
+                            onClick={() => {
+                              setResetError("");
+                              setResetConfirmOpen(true);
+                            }}
                             className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer disabled:opacity-50"
                           >
-                            {actionBusy === "reset_password" ? "Resetting…" : "Reset Password"}
+                            {actionBusy === "reset-password" ? "Resetting…" : "Reset Password"}
                           </button>
                           <button
                             type="button"
@@ -2882,19 +3061,19 @@ export function SparrowxInfraDashboard() {
                             </h2>
                             {resetCredentials && (
                               <span
-                                className={`font-mono text-[11px] ${
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium ${
                                   rebootWasTriggered
-                                    ? "text-sky-300"
+                                    ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
                                     : needsReboot
-                                      ? "text-amber-300"
-                                      : "text-emerald-400"
+                                      ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                                 }`}
                               >
                                 {rebootWasTriggered
-                                  ? "· Cloud-Init updated (auto-rebooting)"
+                                  ? "Cloud-Init Updated · Auto-Rebooting"
                                   : needsReboot
-                                    ? "· Cloud-Init staged (reboot required)"
-                                    : "· Applied live"}
+                                    ? "Requires Reboot (Cloud-Init)"
+                                    : "Applied Live via Guest Agent"}
                               </span>
                             )}
                           </div>
@@ -3182,22 +3361,20 @@ export function SparrowxInfraDashboard() {
 
                       <button
                         type="button"
-                        onClick={() =>
-                          void runAction("reset_password", {
-                            ...(trimmedCustomPw ? { customPassword: trimmedCustomPw } : {}),
-                            rebootToApply,
-                          })
-                        }
+                        onClick={() => {
+                          setResetError("");
+                          setResetConfirmOpen(true);
+                        }}
                         disabled={Boolean(actionBusy) || customPwInvalid}
                         className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 px-4 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {actionBusy === "reset_password" || actionBusy === "reset-password" ? (
+                        {actionBusy === "reset-password" ? (
                           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                         ) : (
                           <KeyRound className="size-3.5" aria-hidden="true" />
                         )}
                         <span>
-                          {actionBusy === "reset_password" || actionBusy === "reset-password"
+                          {actionBusy === "reset-password"
                             ? "Resetting Password…"
                             : trimmedCustomPw
                               ? "Apply Custom Password"
@@ -3243,9 +3420,11 @@ export function SparrowxInfraDashboard() {
                         void runAction("add-ssh-key", {
                           sshKeyLabel,
                           sshPublicKey: sshKeyPub,
-                        }).then(() => {
-                          setSshKeyLabel("");
-                          setSshKeyPub("");
+                        }).then((ok) => {
+                          if (ok) {
+                            setSshKeyLabel("");
+                            setSshKeyPub("");
+                          }
                         });
                       }}
                       className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2.5"
@@ -3318,13 +3497,15 @@ export function SparrowxInfraDashboard() {
                             {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => copyText(activeServer.ipv4, "ip4")}
-                          className="text-sky-400 hover:text-sky-300 cursor-pointer"
-                        >
-                          {copiedKey === "ip4" ? "Copied" : "Copy"}
-                        </button>
+                        {hasAssignedIpv4 && (
+                          <button
+                            type="button"
+                            onClick={() => copyText(activeServer.ipv4, "ip4")}
+                            className="text-sky-400 hover:text-sky-300 cursor-pointer"
+                          >
+                            {copiedKey === "ip4" ? "Copied" : "Copy"}
+                          </button>
+                        )}
                       </div>
 
                       <div className="rounded-lg border border-white/10 bg-[#0A0A0A] p-3.5 flex items-center justify-between">
@@ -3402,14 +3583,18 @@ export function SparrowxInfraDashboard() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => runAction("toggle-wireguard")}
-                        className={`rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer shrink-0 ${
+                        disabled={Boolean(actionBusy)}
+                        onClick={() => void runAction("toggle-wireguard")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50 ${
                           activeServer.wireguardEnabled
                             ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                             : "bg-white/10 text-zinc-300 border border-white/15"
                         }`}
                       >
-                        {activeServer.wireguardEnabled ? "Enabled" : "Paused"}
+                        {actionBusy === "toggle-wireguard" && (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        )}
+                        <span>{activeServer.wireguardEnabled ? "Enabled" : "Paused"}</span>
                       </button>
                     </div>
 
@@ -3467,7 +3652,7 @@ export function SparrowxInfraDashboard() {
                   <button
                     type="button"
                     disabled={Boolean(actionBusy)}
-                    onClick={() => runAction("rebuild", { os: selectedOs })}
+                    onClick={() => setRebuildConfirmOpen(true)}
                     className="inline-flex items-center gap-2 rounded-lg bg-sky-400 hover:bg-sky-300 px-5 py-2.5 text-sm font-semibold text-black cursor-pointer disabled:opacity-50"
                   >
                     {actionBusy === "rebuild" ? (
@@ -3526,14 +3711,15 @@ export function SparrowxInfraDashboard() {
                         <button
                           type="button"
                           onClick={() => {
-                            void navigator.clipboard.writeText(
+                            copyText(
                               `curl -sSL "https://infra.sparrowx.net/api/infra/servers/backup?serverId=${activeServer.id}&download=script" | sudo bash`,
+                              "backup-cmd",
                             );
                             notify("ok", "Restore command copied to clipboard!");
                           }}
                           className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[11px] shrink-0 font-sans font-medium cursor-pointer"
                         >
-                          Copy
+                          {copiedKey === "backup-cmd" ? "Copied" : "Copy"}
                         </button>
                       </div>
                     </div>
@@ -3571,9 +3757,9 @@ export function SparrowxInfraDashboard() {
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        void runAction("snapshot", { snapshotName: snapName }).then(() =>
-                          setSnapName(""),
-                        );
+                        void runAction("snapshot", { snapshotName: snapName.trim() }).then((ok) => {
+                          if (ok) setSnapName("");
+                        });
                       }}
                       className="flex flex-col sm:flex-row gap-2.5"
                     >
@@ -3615,13 +3801,18 @@ export function SparrowxInfraDashboard() {
                             </div>
                             <button
                               type="button"
+                              disabled={Boolean(actionBusy)}
                               onClick={() =>
-                                runAction("delete-snapshot", { snapshotId: snap.id })
+                                void runAction("delete-snapshot", { snapshotId: snap.id })
                               }
-                              className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
                             >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                              <span>Delete</span>
+                              {deletingSnapshotId === snap.id ? (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              )}
+                              <span>{deletingSnapshotId === snap.id ? "Deleting…" : "Delete"}</span>
                             </button>
                           </div>
                         ))
@@ -3986,6 +4177,183 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         </main>
       </div>
 
+      {/* Reset Root Password Confirmation Modal */}
+      {resetConfirmOpen && activeServer && (() => {
+        const isWinConfirm = activeServer.os.toLowerCase().includes("windows");
+        const targetUser = activeServer.sshUser || (isWinConfirm ? "Administrator" : "root");
+        const trimmedPw = customResetPass.trim();
+        const customInvalid =
+          trimmedPw.length > 0 && (trimmedPw.length < 10 || trimmedPw.length > 72);
+        const agentOnlineNow = Boolean(consoleProbe?.guestAgentOnline);
+        const isResetting = actionBusy === "reset-password";
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="spx-reset-confirm-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          >
+            <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#050505] overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="grid size-8 place-items-center rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-400 shrink-0">
+                    <KeyRound className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id="spx-reset-confirm-title" className="text-sm sm:text-base font-bold text-white truncate">
+                      Confirm Root Password Reset
+                    </h2>
+                    <p className="font-mono text-[11px] text-zinc-400 truncate">
+                      {activeServer.name} · {targetUser}@{hasAssignedIpv4 ? activeServer.ipv4 : activeServer.hostname}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  aria-label="Cancel password reset"
+                  onClick={() => setResetConfirmOpen(false)}
+                  className="size-8 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 grid place-items-center text-zinc-400 hover:text-white cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                <div
+                  className={`rounded-xl border px-3.5 py-3 flex items-start gap-2.5 ${
+                    agentOnlineNow
+                      ? "border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-100"
+                      : "border-amber-500/30 bg-amber-500/[0.07] text-amber-100"
+                  }`}
+                >
+                  <span
+                    className={`mt-1 size-2 rounded-full shrink-0 ${
+                      agentOnlineNow ? "bg-emerald-400" : "bg-amber-400"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-0.5">
+                    <div className="font-semibold">
+                      {agentOnlineNow
+                        ? "Guest Agent Online — Applies Live Without Reboot"
+                        : "Guest Agent Offline — Cloud-Init Fallback (Reboot Required)"}
+                    </div>
+                    <p className="text-[11px] text-zinc-300">
+                      {agentOnlineNow
+                        ? `Updates ${targetUser} immediately on the running VM and syncs Cloud-Init.`
+                        : "Updates Cloud-Init credentials on Proxmox. Reboot once (or check auto-reboot below) for the OS to apply it."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="spx-modal-custom-pw" className="text-[11px] font-medium text-zinc-300 block">
+                    Custom password (optional — leave blank to auto-generate)
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="spx-modal-custom-pw"
+                      type={showCustomResetPass ? "text" : "password"}
+                      autoComplete="new-password"
+                      disabled={isResetting}
+                      value={customResetPass}
+                      onChange={(e) => {
+                        setCustomResetPass(e.target.value);
+                        if (resetError) setResetError("");
+                      }}
+                      placeholder="Auto-generate cryptographically strong password"
+                      className="w-full rounded-lg border border-white/10 bg-[#0A0A0A] px-3 py-2 pr-9 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-400 disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showCustomResetPass ? "Hide custom password" : "Show custom password"}
+                      onClick={() => setShowCustomResetPass((v) => !v)}
+                      className="absolute right-2.5 text-zinc-400 hover:text-white cursor-pointer"
+                    >
+                      {showCustomResetPass ? (
+                        <EyeOff className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {customInvalid && (
+                    <p className="text-[11px] text-rose-300">
+                      Custom password must be between 10 and 72 characters ({trimmedPw.length} entered).
+                    </p>
+                  )}
+                </div>
+
+                <label className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    disabled={isResetting}
+                    checked={rebootToApply}
+                    onChange={(e) => setRebootToApply(e.target.checked)}
+                    className="mt-0.5 rounded border-white/20 bg-black accent-sky-400"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block font-medium text-zinc-200">
+                      Auto-reboot if Guest Agent is offline
+                    </span>
+                    <span className="block text-[11px] text-zinc-400">
+                      Ensures Cloud-Init applies the new password immediately if live Guest Agent is unavailable.
+                    </span>
+                  </span>
+                </label>
+
+                {resetError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200"
+                  >
+                    <AlertTriangle className="size-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{resetError}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/[0.08] bg-[#0A0A0A] flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  onClick={() => setResetConfirmOpen(false)}
+                  className="rounded-lg border border-white/10 bg-[#050505] hover:border-white/25 px-3.5 py-2 text-xs font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isResetting || customInvalid}
+                  onClick={() =>
+                    void runAction("reset-password", {
+                      ...(trimmedPw ? { customPassword: trimmedPw } : {}),
+                      rebootToApply,
+                    })
+                  }
+                  className="inline-flex items-center gap-2 rounded-lg bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-semibold text-black cursor-pointer disabled:opacity-50"
+                >
+                  {isResetting ? (
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <KeyRound className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isResetting
+                      ? "Resetting Password…"
+                      : trimmedPw
+                        ? "Confirm & Apply Password"
+                        : "Confirm & Generate Password"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Server Credentials & Connection Modal (shown after password reset) */}
       {resetModalOpen && resetCredentials && activeServer && (() => {
         const isWindowsOs = activeServer.os.toLowerCase().includes("windows");
@@ -4230,6 +4598,27 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         onPaymentConfirmed={() => {
           void fetchServers();
           void fetchUpiOrders();
+        }}
+      />
+
+      <ConfirmDialog
+        open={rebuildConfirmOpen && Boolean(activeServer)}
+        title={`Reinstall ${activeServer?.name ?? "server"} with ${selectedOs}?`}
+        description={
+          <>
+            This will wipe the OS disk on <strong className="text-white">{activeServer?.name}</strong>{" "}
+            and deploy a fresh <strong className="text-sky-300">{selectedOs}</strong> image. Your IPv4, IPv6, and SSH keys are preserved.
+          </>
+        }
+        confirmLabel={`Reinstall with ${selectedOs}`}
+        tone="warning"
+        busy={actionBusy === "rebuild"}
+        onCancel={() => {
+          if (actionBusy !== "rebuild") setRebuildConfirmOpen(false);
+        }}
+        onConfirm={async () => {
+          const ok = await runAction("rebuild", { os: selectedOs });
+          if (ok) setRebuildConfirmOpen(false);
         }}
       />
 

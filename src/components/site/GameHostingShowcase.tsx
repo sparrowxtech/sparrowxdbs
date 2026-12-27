@@ -293,13 +293,13 @@ export function GameHostingShowcase() {
   const isLoggedIn = Boolean(me);
 
   return (
-    <section id="catalog" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-24">
+    <section id="catalog" className="mx-auto max-w-7xl scroll-mt-24 overflow-x-clip px-4 sm:px-5 py-16 sm:py-24">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl">
-          <h2 className="font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
+        <div className="max-w-2xl min-w-0">
+          <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
             {totalCount} Ready-to-Deploy Servers Across Three Ecosystems
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-zinc-400">
+          <p className="mt-4 text-sm sm:text-base leading-relaxed text-zinc-400">
             Click any game, application, or runtime below to open its tailored five-tier hardware options and guided setup in the Client Area.
           </p>
         </div>
@@ -308,7 +308,7 @@ export function GameHostingShowcase() {
         <div
           role="tablist"
           aria-label="Hosting ecosystems"
-          className="inline-flex rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-1.5 overflow-x-auto self-start lg:self-auto"
+          className="inline-flex max-w-full rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-1.5 overflow-x-auto no-scrollbar self-start lg:self-auto"
         >
           {(
             [
@@ -325,7 +325,7 @@ export function GameHostingShowcase() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
-                className={`shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors duration-200 ${
+                className={`shrink-0 min-h-[40px] rounded-xl px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors duration-200 ${
                   selected
                     ? "bg-white text-black font-semibold"
                     : "text-zinc-400 hover:text-white"

@@ -3012,7 +3012,7 @@ export function SovereignDatabaseStudio({
     };
 
     return (
-      <div className="min-h-screen bg-[#050505] text-white flex flex-col font-sans selection:bg-[#A3E635] selection:text-black relative overflow-x-hidden">
+      <div className="min-h-[100dvh] bg-[#050505] text-white flex flex-col font-sans selection:bg-[#A3E635] selection:text-black relative overflow-x-clip">
         <AnimatedCloudBackground variant="lime" intensity="subtle" />
 
         {/* ELEGANT DB NAVBAR (MIDNIGHT BLACK, PURE WHITE & LIME GREEN) */}
@@ -3132,8 +3132,8 @@ export function SovereignDatabaseStudio({
                 <span className="text-[#A3E635]">Scale to millions.</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-2xl">
-                SparrowX Cloud DB is a managed PostgreSQL developer platform. Start every project with a full PostgreSQL database, Authentication with Row Level Security, Instant Data APIs, Storage, Edge Functions, and Vector embeddings — with flat, transparent pricing.
+              <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                Managed PostgreSQL 16 with RLS, instant APIs, storage, and pgvector—flat pricing, zero egress shocks.
               </p>
 
               <div className="pt-1 flex flex-wrap gap-3">
@@ -3563,19 +3563,19 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Zero Shocking Cloud Bandwidth Invoices</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
-                    Legacy clouds surprise you with aggressive egress fees. SparrowX keeps egress transparent and developer-friendly.
+                    Flat, transparent egress with no surprise monthly bills.
                   </p>
                 </div>
                 <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Clean Studio Instead of Bloated Menus</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
-                    Browse rows, inspect schemas visually, edit RLS policies, and execute SQL without nested legacy wizards.
+                    Browse tables, edit RLS, and run SQL without nested menus.
                   </p>
                 </div>
                 <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">No Serverless Connection Exhaustion</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
-                    Dedicated per-tenant connection limits and statement timeouts handle serverless bursts cleanly over Port 5432.
+                    Per-tenant pooling and timeouts built for serverless bursts.
                   </p>
                 </div>
               </div>
@@ -4079,11 +4079,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
   return (
     <div
-      className="spx-dash-root flex h-screen w-full flex-col bg-[#050505] text-white font-sans selection:bg-[#A3E635] selection:text-black overflow-hidden"
+      className="spx-dash-root flex h-[100dvh] w-full flex-col bg-[#050505] text-white font-sans selection:bg-[#A3E635] selection:text-black overflow-hidden"
       data-dash-theme={dashTheme}
     >
       {/* STUDIO TOP BREADCRUMB & COMMAND HEADER */}
-      <header className="h-12 border-b border-white/10 bg-[#050505] px-3 sm:px-4 flex items-center justify-between shrink-0 gap-2 z-30">
+      <header className="h-12 border-b border-white/10 bg-[#050505] px-2.5 sm:px-4 flex items-center justify-between shrink-0 gap-2 z-30">
         {/* Left Breadcrumbs + Real Database Selector + Connect */}
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -4711,12 +4711,12 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
         )}
 
         {/* MAIN CONTENT WORKSPACE */}
-        <main className="flex-1 flex flex-col min-h-0 bg-[#050505] overflow-hidden">
+        <main className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#050505] overflow-hidden">
           {/* =============================================================== */}
           {/* VIEW: PROJECT OVERVIEW (LIVE POSTGRESQL TELEMETRY)              */}
           {/* =============================================================== */}
           {activeSection === "overview" && (
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
               <ServiceConfigGuard required={["postgres", "postgrest", "smtp"]} compact />
 
               {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
@@ -4736,7 +4736,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       Isolated PostgreSQL Database Not Provisioned Yet
                     </div>
                     <p className="text-xs text-zinc-300">
-                      Provision your dedicated PostgreSQL 16 database and least-privilege role on the cluster to run SQL queries, create tables, and take snapshots.
+                      Provision your PostgreSQL 16 database to run SQL, build tables, and save snapshots.
                     </p>
                   </div>
                   <button
@@ -4777,14 +4777,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       {activeProject.cfg.label}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-                    <span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-400">
+                    <span className="break-all">
                       {activeProject.host}:{activeProject.port} • role {activeProject.dbUser}
                     </span>
                     <button
                       type="button"
                       onClick={() => copyText("overview-url", activeProject.directUri)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#2E2E2E] bg-[#1A1A1A] hover:bg-[#242424] text-[11px] text-zinc-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#1A1A1A] hover:bg-[#242424] text-[11px] text-zinc-300 cursor-pointer shrink-0"
                     >
                       {copiedKey === "overview-url" ? <Check className="size-3 text-[#A3E635]" /> : <Copy className="size-3" />}
                       <span>Copy URI</span>
@@ -5222,8 +5222,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: SQL EDITOR (PURE MANUAL SUPABASE-STYLE POSTGRESQL RUNNER) */}
           {/* =============================================================== */}
           {activeSection === "sql" && (
-            <div className="flex-1 flex flex-col min-h-0 bg-[#050505] overflow-hidden">
-              <div className="border-b border-[#2E2E2E] bg-[#050505] px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#050505] overflow-hidden">
+              <div className="border-b border-[#2E2E2E] bg-[#050505] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#222225] border border-[#2E2E2E] text-xs font-mono text-white">
                     <Terminal className="size-3 text-[#A3E635]" /> SQL Query Editor
@@ -5239,7 +5239,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                   <select
                     aria-label="Select SQL Template"
                     defaultValue=""

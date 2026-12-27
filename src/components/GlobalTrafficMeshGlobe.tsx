@@ -803,14 +803,14 @@ export default sparrowxShield;
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="min-w-0 flex flex-col gap-5 sm:gap-6">
       {/* 1. Header Banner */}
       <section className="flex flex-col justify-between gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-end">
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-primary">
-              <Globe2 className="size-3.5" />
-              Real-Time Global Traffic & Threat Mesh
+              <Globe2 className="size-3.5 shrink-0" />
+              Real-Time Global Traffic &amp; Threat Mesh
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${
@@ -820,12 +820,12 @@ export default sparrowxShield;
               }`}
             >
               <span
-                className={`size-2 rounded-full ${packets.length > 0 ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`}
+                className={`size-2 rounded-full shrink-0 ${packets.length > 0 ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`}
               />
               {packets.length > 0 ? "Receiving Real Traffic" : "No Traffic Received Yet"}
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl lg:text-[28px]">
             Live Global Network Connections &amp; Origin Host Mesh
           </h1>
           <p className="mt-1 text-xs text-muted-foreground max-w-3xl leading-relaxed">
@@ -835,16 +835,16 @@ export default sparrowxShield;
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => onNavigate?.("Installation & Integration Docs")}
-            className="h-9 gap-1.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 flex-1 sm:flex-none gap-1.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10"
           >
             <BookOpen className="size-3.5" />
-            Install Docs & How-To →
+            Install Docs &amp; How-To →
           </Button>
 
           <Button
@@ -852,7 +852,7 @@ export default sparrowxShield;
             size="sm"
             variant="outline"
             onClick={() => setShowIntegrationGuide(true)}
-            className="h-9 gap-1.5 text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 flex-1 sm:flex-none gap-1.5 text-xs font-semibold"
           >
             <Terminal className="size-3.5 text-primary" />
             Connect Your Server SDK
@@ -861,11 +861,11 @@ export default sparrowxShield;
       </section>
 
       {/* 2. REAL DOMAIN DNS RESOLVER TOOLBAR (RESOLVES REAL PUBLIC IP OF ANY WEBAPP) */}
-      <section className="rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 via-card to-card p-4 shadow-md">
+      <section className="min-w-0 rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 via-card to-card p-3.5 sm:p-4 shadow-md">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2">
-              <Zap className="size-4 text-primary" />
+          <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 min-w-0">
+              <Zap className="size-4 shrink-0 text-primary" />
               <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Fetch Real Public IP of Any App or Site (Live DNS Resolution)
               </h2>
@@ -882,20 +882,20 @@ export default sparrowxShield;
             }}
             className="flex flex-col gap-2 sm:flex-row"
           >
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <input
                 type="text"
                 value={customDomainInput}
                 onChange={(e) => setCustomDomainInput(e.target.value)}
                 placeholder="Enter domain to resolve its real IP (e.g. yourdomain.com, api.cloud.io)..."
-                className="h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none focus:border-primary font-mono"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none focus:border-primary font-mono"
               />
             </div>
             <Button
               type="submit"
               disabled={isResolvingDns || !customDomainInput.trim()}
-              className="h-9 gap-1.5 bg-primary text-xs font-semibold text-primary-foreground"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 w-full sm:w-auto gap-1.5 bg-primary text-xs font-semibold text-primary-foreground shrink-0"
             >
               <RefreshCw className={`size-3.5 ${isResolvingDns ? "animate-spin" : ""}`} />
               {isResolvingDns ? "Resolving DNS..." : "Resolve Real Host IP"}
@@ -918,15 +918,15 @@ export default sparrowxShield;
                     setActiveOriginId(o.id);
                     if (showToast) showToast(`Origin focused on ${o.domain} (${o.ip})`);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-mono transition-all ${
+                  className={`inline-flex min-h-[44px] sm:min-h-0 max-w-full flex-wrap items-center gap-1.5 rounded border px-2.5 py-1.5 sm:py-1 text-[11px] font-mono transition-all ${
                     activeOriginId === o.id
                       ? "border-primary bg-primary text-primary-foreground font-bold shadow-xs"
                       : "border-border bg-background text-foreground hover:border-primary/50"
                   }`}
                 >
-                  <CountryFlag code={o.geo.countryCode} className="size-3.5 inline-block" />
-                  <span>{o.domain}</span>
-                  <span className={activeOriginId === o.id ? "text-primary-foreground/90 font-bold" : "text-primary font-semibold"}>
+                  <CountryFlag code={o.geo.countryCode} className="size-3.5 inline-block shrink-0" />
+                  <span className="break-all">{o.domain}</span>
+                  <span className={activeOriginId === o.id ? "text-primary-foreground/90 font-bold break-all" : "text-primary font-semibold break-all"}>
                     [{o.ip}]
                   </span>
                 </button>
@@ -935,7 +935,7 @@ export default sparrowxShield;
           </div>
 
           {dnsResolutionFeedback && (
-            <div className="rounded-md border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-foreground font-mono">
+            <div className="rounded-md border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-foreground font-mono break-words">
               {dnsResolutionFeedback}
             </div>
           )}
@@ -944,23 +944,23 @@ export default sparrowxShield;
 
       {/* 3. Target Webapp / Site Switcher + Origin Host Identity Card */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded-xl border border-border bg-card p-4 lg:col-span-8 shadow-sm">
+        <div className="min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-4 lg:col-span-8 shadow-sm">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
+            <div className="min-w-0 flex-1">
               <label
                 htmlFor="origin-host-select"
                 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 1. Select Target Webapp or Host:
               </label>
-              <div className="mt-1 flex items-center gap-2">
-                <Server className="size-4 text-primary" />
+              <div className="mt-1 flex items-center gap-2 min-w-0">
+                <Server className="size-4 shrink-0 text-primary" />
                 <select
                   id="origin-host-select"
                   aria-label="Select Target Webapp or Site"
                   value={activeOriginId}
                   onChange={(e) => setActiveOriginId(e.target.value)}
-                  className="h-9 rounded-md border border-border bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary font-mono"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 w-full max-w-full min-w-0 flex-1 truncate rounded-md border border-border bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary font-mono"
                 >
                   {allOrigins.length === 0 ? (
                     <option value="" disabled>
@@ -977,7 +977,7 @@ export default sparrowxShield;
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <span className="rounded border border-border bg-background px-2 py-1 font-mono text-[10px] text-muted-foreground">
                 Real connector telemetry only · no simulated traffic
               </span>
@@ -986,33 +986,33 @@ export default sparrowxShield;
 
           {/* Active Origin Server Host Details Badge */}
           {activeOrigin ? (
-            <div className="mt-3.5 grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:grid-cols-4 font-mono">
-              <div>
+            <div className="mt-3.5 grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 font-mono">
+              <div className="min-w-0">
                 <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">Real Origin Host IP</div>
-                <div className="mt-0.5 text-xs font-bold text-foreground">
+                <div className="mt-0.5 text-xs font-bold text-foreground break-all">
                   {activeOrigin.ip}
                 </div>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="text-[10px] text-muted-foreground break-all">
                   {activeOrigin.allIps && activeOrigin.allIps.length > 1
                     ? `${activeOrigin.allIps.join(", ")}`
                     : activeOrigin.domain}
                 </div>
               </div>
 
-              <div>
-                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">Host Datacenter & ASN</div>
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">Host Datacenter &amp; ASN</div>
                 <div className="mt-0.5 text-xs font-semibold text-foreground flex items-center gap-1.5 truncate font-sans">
-                  <CountryFlag code={activeOrigin.geo.countryCode} className="size-3.5 inline-block" />
+                  <CountryFlag code={activeOrigin.geo.countryCode} className="size-3.5 inline-block shrink-0" />
                   <span className="truncate">{activeOrigin.region}</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground truncate">{activeOrigin.provider}</div>
               </div>
 
-              <div>
-                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">WAF & Defense Status</div>
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">WAF &amp; Defense Status</div>
                 <div className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-400 font-sans">
-                  <ShieldCheck className="size-3.5" />
-                  <span>{activeOrigin.wafMode}</span>
+                  <ShieldCheck className="size-3.5 shrink-0" />
+                  <span className="truncate">{activeOrigin.wafMode}</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground">
                   {activeOrigin.dnsVerified ? (
@@ -1023,9 +1023,9 @@ export default sparrowxShield;
                 </div>
               </div>
 
-              <div>
-                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">Live Ping & Coordinates</div>
-                <div className="mt-0.5 text-xs text-foreground">
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase font-semibold text-muted-foreground font-sans">Live Ping &amp; Coordinates</div>
+                <div className="mt-0.5 text-xs text-foreground truncate">
                   {activeOrigin.geo.lat.toFixed(4)}°, {activeOrigin.geo.lng.toFixed(4)}°
                 </div>
                 <div className="text-[10px] text-emerald-400 font-bold">
@@ -1034,73 +1034,73 @@ export default sparrowxShield;
               </div>
             </div>
           ) : (
-            <div className="mt-3.5 flex items-center justify-between rounded-lg border border-border/70 bg-card/40 p-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-zinc-600" />
-                No active endpoints or domains connected yet. Enter your public domain above to resolve and monitor.
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-card/40 p-3 text-xs text-muted-foreground">
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="size-2 rounded-full bg-zinc-600 shrink-0" />
+                <span>No active endpoints or domains connected yet. Enter your public domain above to resolve and monitor.</span>
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">Not Configured</span>
+              <span className="font-mono text-[10px] text-zinc-500 shrink-0">Not Configured</span>
             </div>
           )}
         </div>
 
         {/* Live Counters Breakdown */}
         <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 sm:grid-cols-4 lg:grid-cols-2">
-          <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-3.5">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">All Traffic</span>
-              <Activity className="size-4 text-primary" />
+          <div className="min-w-0 flex flex-col justify-between rounded-xl border border-border bg-card p-3 sm:p-3.5">
+            <div className="flex items-center justify-between gap-1 text-muted-foreground">
+              <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider truncate">All Traffic</span>
+              <Activity className="size-4 shrink-0 text-primary" />
             </div>
-            <div className="mt-2 text-2xl font-bold font-mono text-foreground">
+            <div className="mt-2 text-xl sm:text-2xl font-bold font-mono text-foreground">
               {packets.length}
             </div>
             <div className="text-[10px] text-muted-foreground">Packets in active window</div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-            <div className="flex items-center justify-between text-emerald-400">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Allowed (200 OK)</span>
-              <CheckCircle2 className="size-4" />
+          <div className="min-w-0 flex flex-col justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 sm:p-3.5">
+            <div className="flex items-center justify-between gap-1 text-emerald-400">
+              <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider truncate">Allowed (200)</span>
+              <CheckCircle2 className="size-4 shrink-0" />
             </div>
-            <div className="mt-2 text-2xl font-bold font-mono text-emerald-400">
+            <div className="mt-2 text-xl sm:text-2xl font-bold font-mono text-emerald-400">
               {allowedCount}
             </div>
             <div className="text-[10px] text-emerald-500/80">Legitimate visitor traffic</div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-3.5">
-            <div className="flex items-center justify-between text-destructive">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Blocked (403)</span>
-              <ShieldAlert className="size-4" />
+          <div className="min-w-0 flex flex-col justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-3 sm:p-3.5">
+            <div className="flex items-center justify-between gap-1 text-destructive">
+              <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider truncate">Blocked (403)</span>
+              <ShieldAlert className="size-4 shrink-0" />
             </div>
-            <div className="mt-2 text-2xl font-bold font-mono text-destructive">
+            <div className="mt-2 text-xl sm:text-2xl font-bold font-mono text-destructive">
               {blockedCount}
             </div>
             <div className="text-[10px] text-destructive/80">SQLi, XSS, Probes stopped</div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3.5">
-            <div className="flex items-center justify-between text-cyan-400">
-              <span className="text-[11px] font-medium uppercase tracking-wider">AI Guarded</span>
-              <Sparkles className="size-4" />
+          <div className="min-w-0 flex flex-col justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 sm:p-3.5">
+            <div className="flex items-center justify-between gap-1 text-cyan-400">
+              <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider truncate">AI Guarded</span>
+              <Sparkles className="size-4 shrink-0" />
             </div>
-            <div className="mt-2 text-2xl font-bold font-mono text-cyan-400">
+            <div className="mt-2 text-xl sm:text-2xl font-bold font-mono text-cyan-400">
               {aiCount + rateLimitCount}
             </div>
-            <div className="text-[10px] text-cyan-500/80">LLM tools & rate-limited</div>
+            <div className="text-[10px] text-cyan-500/80">LLM tools &amp; rate-limited</div>
           </div>
         </div>
       </div>
 
       {/* 4. Global Threat Map Link (Managed on netsec.sparrowx.net) */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/90 p-4">
-          <div className="space-y-1">
+      <div className="space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/90 p-3.5 sm:p-4">
+          <div className="space-y-1 min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <Globe2 className="size-4 text-primary" />
+              <Globe2 className="size-4 shrink-0 text-primary" />
               <span>Global Threat Map &amp; XDP Telemetry</span>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Live geographic attack visualization and kernel-level XDP packet scrubbing are hosted on your dedicated NetSec console.
             </p>
           </div>
@@ -1108,7 +1108,7 @@ export default sparrowxShield;
             href="https://netsec.sparrowx.net/map"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+            className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto justify-center items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity shrink-0"
           >
             <Globe2 className="size-3.5" />
             <span>Open NetSec Threat Map</span>
@@ -1116,13 +1116,13 @@ export default sparrowxShield;
         </div>
 
             {/* Bottom Ticker Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-border/80 rounded-xl bg-card/90 px-4 py-2.5 text-xs font-mono">
-              <div className="flex items-center gap-2 font-sans">
-                <Radio className={`size-3.5 ${packets.length > 0 ? "text-primary animate-pulse" : "text-zinc-500"}`} />
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-border/80 rounded-xl bg-card/90 px-3.5 sm:px-4 py-2.5 text-xs font-mono">
+              <div className="flex flex-wrap items-center gap-2 font-sans min-w-0">
+                <Radio className={`size-3.5 shrink-0 ${packets.length > 0 ? "text-primary animate-pulse" : "text-zinc-500"}`} />
                 <span className="font-semibold text-foreground">Latest Inbound Connection:</span>
                 {packets[0] ? (
-                  <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
-                    <CountryFlag code={packets[0].clientGeo.countryCode} className="size-3.5 inline-block" />
+                  <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap break-all">
+                    <CountryFlag code={packets[0].clientGeo.countryCode} className="size-3.5 inline-block shrink-0" />
                     <span>{packets[0].clientGeo.country} ({packets[0].clientIp}) ───&gt;{" "}</span>
                     <span className="text-foreground font-semibold">{packets[0].path}</span> [
                     <span
@@ -1145,7 +1145,7 @@ export default sparrowxShield;
                 )}
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground break-all">
                 <span>
                   Origin Real IP:{" "}
                   <strong className="text-foreground">
@@ -1158,21 +1158,21 @@ export default sparrowxShield;
       </div>
 
       {/* 5. Live Connection Packet Stream Table & Filter Bar */}
-      <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <section className="min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-sm">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-border/70 pb-3">
-          <div className="flex items-center gap-2">
-            <Activity className="size-4 text-primary" />
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Activity className="size-4 shrink-0 text-primary" />
             <h2 className="text-sm font-bold text-foreground sm:text-base">
               Live Network Connection Stream (All Inbound Traffic)
             </h2>
-            <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground shrink-0">
               {filteredPackets.length} shown
             </span>
           </div>
 
           {/* Filter Tabs & Search */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center rounded-lg border border-border bg-background p-0.5 text-xs">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 max-w-full">
+            <div className="flex items-center overflow-x-auto max-w-full rounded-lg border border-border bg-background p-0.5 text-xs">
               {(
                 [
                   { id: "ALL", label: "All Traffic" },
@@ -1185,7 +1185,7 @@ export default sparrowxShield;
                   key={tab.id}
                   type="button"
                   onClick={() => setFilterMode(tab.id)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
+                  className={`min-h-[44px] sm:min-h-0 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-all ${
                     filterMode === tab.id
                       ? "bg-primary text-primary-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -1196,14 +1196,14 @@ export default sparrowxShield;
               ))}
             </div>
 
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+            <div className="relative w-full sm:w-44">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter IP, country, route..."
-                className="h-8.5 w-44 rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground outline-none focus:border-primary font-mono"
+                className="min-h-[44px] sm:min-h-0 sm:h-8.5 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground outline-none focus:border-primary font-mono"
               />
             </div>
           </div>
@@ -1211,9 +1211,9 @@ export default sparrowxShield;
 
         {/* Live Table */}
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left font-sans text-xs">
+          <table className="w-full min-w-[760px] text-left font-sans text-xs">
             <thead>
-              <tr className="border-b border-border/60 text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/60 text-[11px] uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                 <th className="py-2.5 pl-2">Time</th>
                 <th className="py-2.5">Visitor Country & Flag</th>
                 <th className="py-2.5">Client IP</th>
@@ -1301,7 +1301,7 @@ export default sparrowxShield;
                     <button
                       type="button"
                       onClick={() => setSelectedPacket(pkt)}
-                      className="rounded border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:border-primary/60 hover:text-primary transition-colors font-sans"
+                      className="min-h-[44px] sm:min-h-0 rounded border border-border bg-background px-3 sm:px-2 py-2 sm:py-1 text-[11px] font-medium text-foreground hover:border-primary/60 hover:text-primary transition-colors font-sans"
                     >
                       Inspect
                     </button>
@@ -1318,75 +1318,76 @@ export default sparrowxShield;
         <div
           role="dialog"
           aria-label="Network packet inspection"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-3 sm:p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <Globe2 className="size-4 text-primary" />
-                <h3 className="font-semibold text-foreground font-sans">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Globe2 className="size-4 shrink-0 text-primary" />
+                <h3 className="font-semibold text-foreground font-sans truncate">
                   Packet Inspection: {selectedPacket.clientIp}
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label="Close packet inspection"
                 onClick={() => setSelectedPacket(null)}
-                className="rounded p-1 text-muted-foreground hover:text-foreground font-sans"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 grid place-items-center rounded p-1 text-muted-foreground hover:text-foreground font-sans shrink-0"
               >
                 ✕
               </button>
             </div>
 
             <div className="mt-4 space-y-3 font-mono text-xs">
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-background p-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg bg-background p-3">
+                <div className="min-w-0">
                   <span className="text-[10px] text-muted-foreground uppercase font-sans">Client Location</span>
                   <div className="mt-0.5 font-bold text-foreground font-sans flex items-center gap-1.5">
-                    <CountryFlag code={selectedPacket.clientGeo.countryCode} className="size-4 inline-block" />
-                    <span>{selectedPacket.clientGeo.city}, {selectedPacket.clientGeo.country}</span>
+                    <CountryFlag code={selectedPacket.clientGeo.countryCode} className="size-4 inline-block shrink-0" />
+                    <span className="break-words">{selectedPacket.clientGeo.city}, {selectedPacket.clientGeo.country}</span>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     Lat/Lng: {selectedPacket.clientGeo.lat}, {selectedPacket.clientGeo.lng}
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] text-muted-foreground uppercase font-sans">Target Origin Host (Real IP)</span>
-                  <div className="mt-0.5 font-bold text-primary">
+                  <div className="mt-0.5 font-bold text-primary break-all">
                     {selectedPacket.originIp}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground break-all">
                     {selectedPacket.originName}
                   </div>
                 </div>
               </div>
 
               <div className="rounded-lg bg-background p-3 space-y-1.5">
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-muted-foreground font-sans">HTTP Request:</span>
-                  <span className="font-bold text-foreground">{selectedPacket.method} {selectedPacket.path}</span>
+                  <span className="font-bold text-foreground break-all">{selectedPacket.method} {selectedPacket.path}</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-muted-foreground font-sans">Response Status:</span>
                   <span className={selectedPacket.status === "ALLOWED" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
                     {selectedPacket.httpCode} {selectedPacket.status}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground font-sans">Latency & Payload:</span>
+                <div className="flex flex-wrap justify-between gap-1">
+                  <span className="text-muted-foreground font-sans">Latency &amp; Payload:</span>
                   <span className="text-foreground">{selectedPacket.latencyMs}ms · {selectedPacket.bytes} bytes</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-muted-foreground font-sans">Client ISP / Gateway:</span>
-                  <span className="text-foreground">{selectedPacket.userAgent}</span>
+                  <span className="text-foreground break-all">{selectedPacket.userAgent}</span>
                 </div>
                 {selectedPacket.threatDetails && (
-                  <div className="border-t border-border pt-1.5 text-rose-400 font-sans">
+                  <div className="border-t border-border pt-1.5 text-rose-400 font-sans break-words">
                     <span className="font-bold">WAF Action:</span> {selectedPacket.threatDetails}
                   </div>
                 )}
                 {selectedPacket.guardrailAction && (
-                  <div className="border-t border-border pt-1.5 text-cyan-400 font-sans">
+                  <div className="border-t border-border pt-1.5 text-cyan-400 font-sans break-words">
                     <span className="font-bold">Guardrail:</span> {selectedPacket.guardrailAction}
                   </div>
                 )}
@@ -1394,7 +1395,12 @@ export default sparrowxShield;
             </div>
 
             <div className="mt-4 flex justify-end">
-              <Button type="button" onClick={() => setSelectedPacket(null)} size="sm">
+              <Button
+                type="button"
+                onClick={() => setSelectedPacket(null)}
+                size="sm"
+                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto"
+              >
                 Close Inspector
               </Button>
             </div>
@@ -1407,14 +1413,14 @@ export default sparrowxShield;
         <div
           role="dialog"
           aria-label="Connect Real Server SDK"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-3 sm:p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-primary/40 bg-card p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <div className="flex items-center gap-2">
-                <Terminal className="size-5 text-primary" />
-                <div>
-                  <h3 className="font-bold text-foreground text-lg">
+          <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-xl border border-primary/40 bg-card p-4 sm:p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-2 border-b border-border pb-4">
+              <div className="flex items-start gap-2 min-w-0">
+                <Terminal className="size-5 shrink-0 mt-0.5 text-primary" />
+                <div className="min-w-0">
+                  <h3 className="font-bold text-foreground text-base sm:text-lg">
                     Stream Your Live Server Traffic to this 3D Globe
                   </h3>
                   <p className="text-xs text-muted-foreground">
@@ -1424,8 +1430,9 @@ export default sparrowxShield;
               </div>
               <button
                 type="button"
+                aria-label="Close integration guide"
                 onClick={() => setShowIntegrationGuide(false)}
-                className="rounded p-1 text-muted-foreground hover:text-foreground"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 grid place-items-center rounded p-1 text-muted-foreground hover:text-foreground shrink-0"
               >
                 ✕
               </button>
@@ -1565,7 +1572,7 @@ app.use(sparrowxShield({
                 <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                   3. Next.js App Router (<code className="text-primary">middleware.ts</code>)
                 </div>
-                <div className="rounded-lg bg-background p-3 font-mono text-xs text-foreground border border-border">
+                <div className="rounded-lg bg-background p-3 font-mono text-xs text-foreground border border-border overflow-x-auto">
                   <pre>{`// middleware.ts in your Next.js project root:
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -1590,17 +1597,17 @@ export function middleware(request: NextRequest) {
                   setShowIntegrationGuide(false);
                   onNavigate?.("Installation & Integration Docs");
                 }}
-                className="w-full sm:w-auto gap-1.5 text-xs font-semibold text-primary border-primary/40 hover:bg-primary/10"
+                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto gap-1.5 text-xs font-semibold text-primary border-primary/40 hover:bg-primary/10"
               >
                 <BookOpen className="size-3.5" />
-                Open Full Installation & Integration Documentation →
+                Open Full Installation &amp; Integration Documentation →
               </Button>
               <Button
                 type="button"
                 onClick={() => setShowIntegrationGuide(false)}
-                className="w-full sm:w-auto"
+                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto"
               >
-                Done & Close
+                Done &amp; Close
               </Button>
             </div>
           </div>

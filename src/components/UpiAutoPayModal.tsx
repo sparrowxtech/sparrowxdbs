@@ -390,12 +390,12 @@ export function UpiAutoPayModal({
           onClose();
         }
       }}
-      className={`fixed inset-0 z-50 items-center justify-center p-4 bg-black/80 backdrop-blur-sm ${
+      className={`fixed inset-0 z-50 items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm ${
         openingRazorpay && !verifyingPayment ? "hidden" : "flex"
       }`}
     >
-      <div className="w-[min(560px,calc(100vw-1.5rem))] max-h-[92dvh] rounded-2xl border border-white/[0.12] bg-[#000000] text-[#F4F6FA] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#080808] px-6 py-4">
+      <div className="w-[min(560px,calc(100vw-1.5rem))] max-h-[90dvh] rounded-2xl border border-white/[0.12] bg-[#000000] text-[#F4F6FA] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between gap-3 sm:gap-4 border-b border-white/[0.08] bg-[#080808] px-4 sm:px-6 py-3.5 sm:py-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="size-10 rounded-xl bg-white/[0.05] border border-white/[0.12] grid place-items-center shrink-0">
               <img
@@ -421,13 +421,13 @@ export function UpiAutoPayModal({
             type="button"
             onClick={onClose}
             aria-label="Close SparrowX checkout"
-            className="size-8 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+            className="size-10 sm:size-8 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/10 grid place-items-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="overflow-y-auto overflow-x-hidden max-h-[calc(92dvh-74px)] p-5 sm:p-6 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-5">
           {/* Payment Method Selector Tabs */}
           {service !== "wallet" && (
             <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#080808] p-1">
@@ -447,7 +447,7 @@ export function UpiAutoPayModal({
                   key={m.id}
                   type="button"
                   onClick={() => setPayMethod(m.id)}
-                  className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  className={`min-h-[42px] sm:min-h-[38px] rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 min-w-0 ${
                     payMethod === m.id
                       ? "bg-white text-black shadow-sm"
                       : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
@@ -522,7 +522,7 @@ export function UpiAutoPayModal({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2.5 pt-1">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 pt-1">
               <a
                 href={
                   service === "infra"
@@ -539,7 +539,7 @@ export function UpiAutoPayModal({
                               ? "/drop"
                               : "/"
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 py-2 text-sm font-semibold text-black"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-4 py-2 text-sm font-semibold text-black"
               >
                 <span>Open Service Dashboard</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -547,7 +547,7 @@ export function UpiAutoPayModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-zinc-200 hover:text-white cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-zinc-200 hover:text-white cursor-pointer"
               >
                 Close
               </button>

@@ -34,7 +34,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     logoSrc: "/logos/sparrowx-main.png",
     logoAlt: "SparrowX Game Hosting Logo",
     homeHref: "/game",
-    badge: "321+ EGGS · HIGH-CLOCK RYZEN",
+    badge: "321+ EGGS · HIGH-CLOCK NVME",
     tagline:
       "Deploy and manage high-clock game servers, Discord bots, and live runtimes with smart 5-tier sizing, Master Auto-Fix diagnostics, and instant panel SSO.",
     highlights: [
@@ -62,7 +62,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     homeHref: "/infra",
     badge: "KVM VPS · VDS · RDP",
     tagline:
-      "Provision and control dedicated Intel Xeon Gold and AMD Ryzen 9 9950X NVMe KVM servers across Singapore and Sydney.",
+      "Provision and control dedicated Intel Xeon Gold ECC NVMe KVM servers across Mumbai, Singapore, and Sydney.",
     highlights: [
       {
         title: "Dedicated NVMe KVM Compute",

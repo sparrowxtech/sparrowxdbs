@@ -180,7 +180,7 @@ export function SparrowxLoginPage({
 
   return (
     <SparrowxLoginLayout profile={profile}>
-      <div className="relative rounded-2xl border border-white/[0.12] bg-[#090B11]/92 backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-[0_28px_80px_rgba(0,0,0,0.85)]">
+      <div className="relative rounded-2xl border border-white/[0.12] bg-[#090B11]/92 backdrop-blur-xl p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-[0_28px_80px_rgba(0,0,0,0.85)] min-w-0">
         {/* Top Ambient Hairline Accent */}
         <div
           aria-hidden="true"
@@ -227,7 +227,7 @@ export function SparrowxLoginPage({
                 setError("");
                 setShowForgotHelp(false);
               }}
-              className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 mode === "signin"
                   ? "bg-white text-[#06070A]"
                   : "text-zinc-400 hover:text-white"
@@ -244,7 +244,7 @@ export function SparrowxLoginPage({
                 setError("");
                 setShowForgotHelp(false);
               }}
-              className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 mode === "register"
                   ? "bg-white text-[#06070A]"
                   : "text-zinc-400 hover:text-white"
@@ -258,9 +258,9 @@ export function SparrowxLoginPage({
         {/* Active Session Switcher */}
         {activeUser && (
           <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-300">
                     Active Session
                   </p>
@@ -274,7 +274,7 @@ export function SparrowxLoginPage({
                 type="button"
                 onClick={() => void handleSignOutExisting()}
                 disabled={signingOut}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-white/10 cursor-pointer shrink-0"
+                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-white/10 cursor-pointer shrink-0 self-start sm:self-auto"
               >
                 <LogOut className="size-3" aria-hidden="true" />
                 <span>{signingOut ? "Signing out..." : "Switch Account"}</span>
@@ -282,10 +282,10 @@ export function SparrowxLoginPage({
             </div>
             <a
               href={nextPath}
-              className="w-full h-9 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#05060A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[42px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#05060A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <span>Continue as {activeUser.fullName || activeUser.email}</span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+              <span className="truncate">Continue as {activeUser.fullName || activeUser.email}</span>
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
             </a>
           </div>
         )}
@@ -369,7 +369,7 @@ export function SparrowxLoginPage({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Atchu Kriz"
-                  className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-3 text-sm transition-colors"
+                  className="w-full h-11 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-3 text-base sm:text-sm transition-colors"
                 />
               </div>
             </div>
@@ -395,7 +395,7 @@ export function SparrowxLoginPage({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.in"
-                className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-3 text-sm transition-colors"
+                className="w-full h-11 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-3 text-base sm:text-sm transition-colors"
               />
             </div>
           </div>
@@ -431,14 +431,14 @@ export function SparrowxLoginPage({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-10 text-sm transition-colors"
+                className="w-full h-11 rounded-lg border border-white/[0.12] bg-[#06070A]/90 focus:border-[#93B4FF]/60 focus:outline-none text-white placeholder:text-zinc-500 pl-9 pr-11 text-base sm:text-sm transition-colors"
               />
               <button
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1 rounded cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white size-9 grid place-items-center rounded cursor-pointer"
               >
                 {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
               </button>
@@ -474,7 +474,7 @@ export function SparrowxLoginPage({
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-10 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
+            className="w-full min-h-[44px] rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
           >
             <span>
               {loading

@@ -22,6 +22,7 @@ import {
   RotateCcw,
   Trash2,
   Plus,
+  ChevronDown,
 } from "lucide-react";
 import {
   authenticateAppUserFromBackend,
@@ -160,6 +161,7 @@ export function SparrowxApiGatewayPortal() {
   const [latencyMs, setLatencyMs] = useState<string>("—");
   const [activeCodeTab, setActiveCodeTab] = useState<"curl" | "typescript" | "python">("curl");
   const [apiBaseUrl, setApiBaseUrl] = useState("https://api.sparrowx.net");
+  const [mobileCatalogOpen, setMobileCatalogOpen] = useState(true);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -487,7 +489,7 @@ print(response.json())`;
           </a>
         }
       >
-        <div className="relative rounded-2xl border border-white/[0.10] bg-[#0A0A0A] p-6 sm:p-8 space-y-6 shadow-2xl">
+        <div className="relative rounded-2xl border border-white/[0.10] bg-[#0A0A0A] p-4 sm:p-6 lg:p-8 space-y-6 shadow-2xl min-w-0">
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -537,65 +539,91 @@ print(response.json())`;
   }
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black">
+    <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black overflow-x-clip">
       {/* Header */}
-      <header className="border-b border-white/[0.08] bg-[#0A0A0A] px-4 sm:px-6 py-3.5 border-t border-white/[0.16]">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <header className="border-b border-white/[0.08] bg-[#0A0A0A] px-3 sm:px-5 lg:px-6 py-3 sm:py-3.5 border-t border-white/[0.16]">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX API Gateway"
               width={36}
               height={36}
-              className="size-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.22)]"
+              className="size-8 sm:size-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.22)]"
             />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm sm:text-base tracking-tight text-white font-mono">
+                <span className="font-extrabold text-xs sm:text-base tracking-tight text-white font-mono truncate">
                   SPARROWX // HOSTED DB API
                 </span>
               </div>
-              <p className="text-[10px] text-[#64748B] font-mono">
+              <p className="text-[10px] text-[#64748B] font-mono truncate">
                 Signed in as {sessionUser.email}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono">
+          <div className="flex items-center gap-2 text-xs font-mono shrink-0">
             <SparrowxWalletPill compact customerEmail={sessionUser.email} />
             <button
               type="button"
               onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
             >
               <span>Billing &amp; Tickets</span>
             </button>
             <a
               href={buildProductHref("db")}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
             >
               <span>DB Studio</span>
             </a>
             <a
               href={buildMasterHref("/")}
-              className="hidden sm:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-2.5 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
             >
               <span>Portal</span>
             </a>
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:bg-red-500/10 hover:text-red-400 px-2.5 py-1 rounded-sm text-[#9CA3AF] transition-colors cursor-pointer"
+              className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:bg-red-500/10 hover:text-red-400 px-3 sm:px-2.5 py-1.5 rounded-sm text-[#9CA3AF] transition-colors cursor-pointer"
             >
-              <LogOut className="size-3" />
-              <span>Sign Out</span>
+              <LogOut className="size-3.5 sm:size-3" />
+              <span className="hidden xs:inline sm:inline">Sign Out</span>
             </button>
           </div>
         </div>
+
+        {/* Mobile/Tablet Quick Navigation Rail (< md) */}
+        <nav
+          aria-label="Gateway quick links"
+          className="md:hidden max-w-7xl mx-auto mt-2.5 pt-2.5 border-t border-white/[0.06] flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar text-xs font-mono"
+        >
+          <button
+            type="button"
+            onClick={() => setBillingDrawer({ open: true, mode: "client", tab: "invoices" })}
+            className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-3 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+          >
+            <span>Billing &amp; Tickets</span>
+          </button>
+          <a
+            href={buildProductHref("db")}
+            className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-3 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+          >
+            <span>DB Studio</span>
+          </a>
+          <a
+            href={buildMasterHref("/")}
+            className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 border border-white/[0.08] bg-[#111111] hover:border-white/25 px-3 py-1.5 rounded-sm text-[#9CA3AF] hover:text-white transition-colors"
+          >
+            <span>Portal</span>
+          </a>
+        </nav>
       </header>
 
       {/* Main Two-Pane Technical Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6 min-w-0">
         <ServiceBillingDrawer
           state={billingDrawer}
           onClose={() => setBillingDrawer({ open: false })}
@@ -615,8 +643,8 @@ print(response.json())`;
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono">
                 Your Hosted Database REST API
               </h1>
-              <p className="text-xs text-[#9CA3AF] max-w-2xl">
-                Server-validated SHA-256 scoped API keys (`read` / `write`) bound directly to your isolated PostgreSQL 16 database. Every request executes under your tenant database role.
+              <p className="text-xs text-[#9CA3AF] max-w-xl">
+                Scoped SHA-256 API keys (read / write) over your isolated PostgreSQL 16 database.
               </p>
             </div>
 
@@ -728,15 +756,31 @@ print(response.json())`;
         </div>
 
         {/* Two-Pane Workspace Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Pane: Live Auto-Discovered Endpoint Catalog */}
-          <div className="lg:col-span-4 border border-white/[0.08] bg-[#0A0A0A] rounded-md overflow-hidden space-y-0">
-            <div className="border-b border-white/[0.08] bg-[#111111] px-4 py-2.5 flex items-center justify-between text-xs font-mono">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start min-w-0">
+          {/* Left Pane: Live Auto-Discovered Endpoint Catalog (collapsible on < lg) */}
+          <div className="lg:col-span-4 border border-white/[0.08] bg-[#0A0A0A] rounded-md overflow-hidden space-y-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileCatalogOpen((prev) => !prev)}
+              className="w-full min-h-[44px] lg:min-h-0 border-b border-white/[0.08] bg-[#111111] px-4 py-2.5 flex items-center justify-between text-xs font-mono lg:cursor-default cursor-pointer"
+              aria-expanded={mobileCatalogOpen}
+            >
               <span className="font-bold text-white uppercase text-[11px]">Endpoints Catalog</span>
-              <span className="text-[10px] text-[#64748B]">{endpointsCatalog.length} Routes</span>
-            </div>
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-[#64748B]">
+                <span>{endpointsCatalog.length} Routes</span>
+                <ChevronDown
+                  className={`size-3.5 lg:hidden transition-transform ${
+                    mobileCatalogOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </span>
+            </button>
 
-            <div className="divide-y divide-white/[0.06] max-h-[640px] overflow-y-auto">
+            <div
+              className={`divide-y divide-white/[0.06] max-h-[300px] lg:max-h-[640px] overflow-y-auto ${
+                mobileCatalogOpen ? "block" : "hidden lg:block"
+              }`}
+            >
               {endpointsCatalog.map((ep, idx) => {
                 const isSelected =
                   selectedEndpoint.path === ep.path &&
@@ -777,13 +821,13 @@ print(response.json())`;
           {/* Right Pane: Live Request & Multi-Language Code Builder */}
           <div className="lg:col-span-8 border border-white/[0.08] bg-[#0A0A0A] rounded-md overflow-hidden space-y-0">
             {/* Request Builder Header */}
-            <div className="border-b border-white/[0.08] bg-[#111111] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
+            <div className="border-b border-white/[0.08] bg-[#111111] px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono min-w-0">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <select
                     value={requestMethod}
                     onChange={(e) => setRequestMethod(e.target.value as "GET" | "POST" | "PATCH" | "DELETE")}
-                    className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300"
+                    className="min-h-[44px] sm:min-h-[30px] rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 sm:px-2 py-1 sm:py-0.5 text-[11px] font-bold text-emerald-300 shrink-0"
                     aria-label="HTTP Method"
                   >
                     <option value="GET">GET</option>
@@ -791,16 +835,20 @@ print(response.json())`;
                     <option value="PATCH">PATCH</option>
                     <option value="DELETE">DELETE</option>
                   </select>
-                  <span className="font-bold text-white text-sm">{selectedEndpoint.path}</span>
+                  <span className="font-bold text-white text-xs sm:text-sm break-all">
+                    {selectedEndpoint.path}
+                  </span>
                 </div>
-                <div className="text-[11px] text-[#9CA3AF]">{selectedEndpoint.description}</div>
+                <div className="text-[11px] text-[#9CA3AF] break-words">
+                  {selectedEndpoint.description}
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => void handleRunRequest()}
                 disabled={loading}
-                className="px-4 py-2 rounded bg-white text-black font-semibold text-xs hover:bg-neutral-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto px-4 py-2 rounded bg-white text-black font-semibold text-xs hover:bg-neutral-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50 shrink-0"
               >
                 {loading ? <RefreshCw className="size-3 animate-spin" /> : <Play className="size-3 fill-current" />}
                 <span>{loading ? "Executing..." : "Execute Query"}</span>
@@ -808,11 +856,11 @@ print(response.json())`;
             </div>
 
             {/* URL Parameter & Body Editor */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] bg-[#050505] space-y-3 font-mono text-xs">
-              <div className="space-y-1.5">
+            <div className="p-3.5 sm:p-5 border-b border-white/[0.08] bg-[#050505] space-y-3 font-mono text-xs min-w-0">
+              <div className="space-y-1.5 min-w-0">
                 <label className="text-[10px] text-[#64748B] uppercase block">Gateway Query Parameters:</label>
-                <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#111111] px-3 py-2 gap-1.5 sm:gap-0">
-                  <span className="text-emerald-400 shrink-0 select-none text-[11px] truncate max-w-full">
+                <div className="flex flex-col sm:flex-row sm:items-center rounded border border-white/10 bg-[#111111] px-3 py-2 gap-1.5 sm:gap-0 min-w-0">
+                  <span className="text-emerald-400 shrink-0 select-none text-[11px] break-all sm:truncate max-w-full">
                     {apiBaseUrl}{selectedEndpoint.path}?
                   </span>
                   <input
@@ -820,13 +868,13 @@ print(response.json())`;
                     value={customParams}
                     onChange={(e) => setCustomParams(e.target.value)}
                     placeholder="table=users&limit=25"
-                    className="bg-transparent text-white focus:outline-none flex-1 sm:ml-1 text-xs min-w-0"
+                    className="min-h-[36px] sm:min-h-0 bg-transparent text-white focus:outline-none flex-1 sm:ml-1 text-xs min-w-0 w-full"
                   />
                 </div>
               </div>
 
               {(requestMethod === "POST" || requestMethod === "PATCH") && (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-[10px] text-[#64748B] uppercase block">
                     JSON Request Body ({requestMethod === "PATCH" ? "pass &pkCol=id&pkVal=1 in query" : "columns to insert"}):
                   </label>
@@ -834,20 +882,20 @@ print(response.json())`;
                     rows={4}
                     value={requestBody}
                     onChange={(e) => setRequestBody(e.target.value)}
-                    className="w-full rounded border border-white/10 bg-[#111111] p-3 text-xs text-emerald-300 focus:outline-none focus:border-emerald-500/50"
+                    className="w-full min-w-0 rounded border border-white/10 bg-[#111111] p-3 text-xs text-emerald-300 focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
               )}
             </div>
 
             {/* Code Snippet Multi-Language Tabs */}
-            <div className="border-b border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3 font-mono text-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1 bg-[#111111] p-0.5 rounded border border-white/[0.08]">
+            <div className="border-b border-white/[0.08] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-3 font-mono text-xs min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+                <div className="flex flex-nowrap items-center gap-1 bg-[#111111] p-1 rounded border border-white/[0.08] overflow-x-auto no-scrollbar max-w-full">
                   <button
                     type="button"
                     onClick={() => setActiveCodeTab("curl")}
-                    className={`px-3 py-1 rounded text-xs transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[28px] shrink-0 whitespace-nowrap px-3 py-1 rounded text-xs transition-colors cursor-pointer ${
                       activeCodeTab === "curl" ? "bg-white text-black font-semibold" : "text-[#9CA3AF] hover:text-white"
                     }`}
                   >
@@ -856,7 +904,7 @@ print(response.json())`;
                   <button
                     type="button"
                     onClick={() => setActiveCodeTab("typescript")}
-                    className={`px-3 py-1 rounded text-xs transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[28px] shrink-0 whitespace-nowrap px-3 py-1 rounded text-xs transition-colors cursor-pointer ${
                       activeCodeTab === "typescript" ? "bg-white text-black font-semibold" : "text-[#9CA3AF] hover:text-white"
                     }`}
                   >
@@ -865,7 +913,7 @@ print(response.json())`;
                   <button
                     type="button"
                     onClick={() => setActiveCodeTab("python")}
-                    className={`px-3 py-1 rounded text-xs transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[28px] shrink-0 whitespace-nowrap px-3 py-1 rounded text-xs transition-colors cursor-pointer ${
                       activeCodeTab === "python" ? "bg-white text-black font-semibold" : "text-[#9CA3AF] hover:text-white"
                     }`}
                   >
@@ -876,23 +924,23 @@ print(response.json())`;
                 <button
                   type="button"
                   onClick={() => handleCopy(getCodeSnippet(), "code-snippet")}
-                  className="text-[#9CA3AF] hover:text-white flex items-center gap-1 text-[11px] cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[30px] self-end sm:self-auto px-2.5 rounded border border-white/[0.08] sm:border-transparent text-[#9CA3AF] hover:text-white flex items-center gap-1.5 text-xs sm:text-[11px] cursor-pointer shrink-0"
                 >
-                  {copiedKey === "code-snippet" ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
+                  {copiedKey === "code-snippet" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                   <span>Copy Code</span>
                 </button>
               </div>
 
-              <div className="p-3.5 rounded bg-[#050505] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto">
-                <pre>{getCodeSnippet()}</pre>
+              <div className="p-3 sm:p-3.5 rounded bg-[#050505] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto max-w-full">
+                <pre className="whitespace-pre leading-relaxed">{getCodeSnippet()}</pre>
               </div>
             </div>
 
             {/* Response Viewer */}
-            <div className="p-5 bg-[#050505] space-y-3 font-mono text-xs">
-              <div className="flex items-center justify-between">
+            <div className="p-3.5 sm:p-5 bg-[#050505] space-y-3 font-mono text-xs min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] text-[#64748B] uppercase">Live HTTP Response Payload</span>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   {statusCode !== null && (
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -908,16 +956,16 @@ print(response.json())`;
                 </div>
               </div>
 
-              <div className="p-4 rounded bg-[#0A0A0A] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto">
+              <div className="p-3 sm:p-4 rounded bg-[#0A0A0A] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto max-w-full">
                 {loading ? (
-                  <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-2">
+                  <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-2 text-center">
                     <RefreshCw className="size-4 text-emerald-400 animate-spin" />
                     <span>Querying PostgreSQL schema via PostgREST...</span>
                   </div>
                 ) : apiResponse ? (
-                  <pre className="text-xs text-white whitespace-pre-wrap break-words">{apiResponse}</pre>
+                  <pre className="text-xs text-white whitespace-pre-wrap break-all sm:break-words">{apiResponse}</pre>
                 ) : (
-                  <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-1">
+                  <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-1 text-center">
                     <Terminal className="size-4 text-[#64748B]" />
                     <span>Click &quot;Execute Query&quot; above to inspect the live JSON response.</span>
                   </div>

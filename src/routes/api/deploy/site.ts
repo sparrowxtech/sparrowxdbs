@@ -23,11 +23,12 @@ export const Route = createFileRoute("/api/deploy/site")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          const slug = url.searchParams.get("slug") || "";
-          const file = (url.searchParams.get("file") || "index.html").replace(/^\/+/, "");
-          if (!slug) {
-            return new Response("Missing slug", { status: 400 });
+          const slug = (url.searchParams.get("slug") || "").trim();
+          const rawFile = url.searchParams.get("file") || "index.html";
+          if (!slug || slug.includes("\0") || rawFile.includes("\0")) {
+            return new Response("Missing or invalid slug", { status: 400 });
           }
+          const file = rawFile.replace(/^\/+/, "");
           const { getDeploySiteDir } = await import("@/lib/server/deploy.server");
           const siteDir = path.resolve(getDeploySiteDir(slug));
           if (!fs.existsSync(siteDir)) {

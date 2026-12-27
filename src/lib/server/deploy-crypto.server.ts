@@ -95,7 +95,125 @@ export function redactSecretsFromLog(line: string, secretValues: string[]): stri
   }
   // Redact embedded credentials in URLs (https://user:token@github.com)
   out = out.replace(/(https?:\/\/)([^:@/\s]+):([^@/\s]+)@/gi, "$1$2:[REDACTED]@");
+  // Redact raw GitHub personal/OAuth access tokens even if not explicitly passed in secretValues
+  out = out.replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "[REDACTED]");
   return out;
+}
+
+export const MASKED_ENV_VALUE = "••••••••••••";
+
+/**
+ * Returns a consistent masked placeholder for stored environment variable values.
+ */
+export function maskEnvValue(value: string): string {
+  return value.length > 0 ? MASKED_ENV_VALUE : "";
+}
+
+export interface ParsedDotEnvEntry {
+  key: string;
+  value: string;
+  target: "Production" | "Preview" | "Development";
+}
+
+export interface ParsedDotEnvResult {
+  entries: ParsedDotEnvEntry[];
+  skipped: Array<{ line: number; key?: string; reason: string }>;
+}
+
+/**
+ * Safely parses `.env` bulk text into validated environment variable entries.
+ * - Ignores blank lines and `#` comments
+ * - Supports optional `export ` prefix, single/double quotes, and unquoted inline `#` comments
+ * - Rejects malformed keys and restricted system keys (`BLOCKED_DEPLOY_ENV_KEYS`)
+ * - Deduplicates repeated keys (last occurrence wins)
+ */
+export function parseDotEnvBulk(
+  raw: string,
+  target: "Production" | "Preview" | "Development" = "Production",
+): ParsedDotEnvResult {
+  const skipped: ParsedDotEnvResult["skipped"] = [];
+  const byKey = new Map<string, ParsedDotEnvEntry>();
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNum = i + 1;
+    let line = (lines[i] ?? "").trim();
+    if (!line || line.startsWith("#")) continue;
+
+    if (/^export\s+/.test(line)) {
+      line = line.replace(/^export\s+/, "").trim();
+    }
+
+    const eqIdx = line.indexOf("=");
+    if (eqIdx <= 0) {
+      skipped.push({ line: lineNum, reason: "Missing '=' separator" });
+      continue;
+    }
+
+    const key = line.slice(0, eqIdx).trim();
+    let value = line.slice(eqIdx + 1).trim();
+
+    if (!SAFE_ENV_KEY_RE.test(key)) {
+      skipped.push({ line: lineNum, key, reason: "Invalid environment variable key" });
+      continue;
+    }
+    if (BLOCKED_DEPLOY_ENV_KEYS.test(key)) {
+      skipped.push({ line: lineNum, key, reason: "Restricted system environment variable key" });
+      continue;
+    }
+
+    if (value.startsWith('"')) {
+      const closing = findClosingDoubleQuote(value);
+      if (closing !== -1) {
+        value = value
+          .slice(1, closing)
+          .replace(/\\n/g, "\n")
+          .replace(/\\r/g, "\r")
+          .replace(/\\t/g, "\t")
+          .replace(/\\"/g, '"')
+          .replace(/\\\\/g, "\\");
+      } else {
+        value = value.slice(1);
+      }
+    } else if (value.startsWith("'")) {
+      const closing = value.indexOf("'", 1);
+      value = closing !== -1 ? value.slice(1, closing) : value.slice(1);
+    } else {
+      const hashIdx = value.search(/\s+#/);
+      if (hashIdx !== -1) {
+        value = value.slice(0, hashIdx).trimEnd();
+      }
+    }
+
+    if (value.length > 16_384) {
+      skipped.push({ line: lineNum, key, reason: "Value exceeds 16KB limit" });
+      continue;
+    }
+
+    byKey.set(key, { key, value, target });
+  }
+
+  return {
+    entries: Array.from(byKey.values()),
+    skipped,
+  };
+}
+
+function findClosingDoubleQuote(raw: string): number {
+  let escaped = false;
+  for (let i = 1; i < raw.length; i++) {
+    const ch = raw[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') return i;
+  }
+  return -1;
 }
 
 /**
@@ -127,7 +245,7 @@ export function verifyGithubWebhookSignature(
 const SAFE_SHELL_FREE_CMD_RE = /^[a-zA-Z0-9._:/@\-=+\s]*$/;
 const SAFE_BRANCH_RE = /^[a-zA-Z0-9._/-]{1,120}$/;
 const SAFE_ROOT_DIR_RE = /^\.?\/?[a-zA-Z0-9._/-]{0,120}$/;
-const SAFE_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+export const SAFE_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
 export const BLOCKED_DEPLOY_ENV_KEYS =
   /^(PATH|LD_.*|DYLD_.*|NODE_OPTIONS|NODE_EXTRA_CA_CERTS|BASH_ENV|ENV|SHELL|GIT_.*|NPM_CONFIG_.*|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|POSTGRES_.*|PG.*|PVE_.*|PTERO_.*|RAZORPAY_.*|GOOGLE_.*|SPARROWX_.*|JWT_SECRET|SESSION_SECRET|SUPABASE_.*)$/i;

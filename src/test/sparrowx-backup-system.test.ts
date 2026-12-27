@@ -10,18 +10,18 @@ describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
     id: "srv-mumbai-01",
     vmid: 401,
     node: "pve-in-mum",
-    name: "Ryzen 9 9950X (401)",
-    hostname: "spx-ryzen9-mum01.sparrowx.net",
+    name: "Core VPS-4 (401)",
+    hostname: "spx-xeon-mum01.sparrowx.net",
     category: "vps",
-    planId: "vps-ryzen-9950x-16gb",
-    planName: "Ryzen 9 9950X — 16GB",
+    planId: "xeon-vps-4",
+    planName: "Core VPS-4 — 16GB",
     region: "Tier IV Mumbai Node",
     os: "Ubuntu 24.04 LTS (Hardened)",
     status: "running",
     ipv4: "103.189.45.142",
     extraIpv4s: [],
     ipv6: "2401:4900:8a12:401::/64",
-    rdns: "spx-ryzen9-mum01.sparrowx.net",
+    rdns: "spx-xeon-mum01.sparrowx.net",
     sshUser: "root",
     sshPort: 22,
     sshKeys: [],
@@ -82,9 +82,9 @@ describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
     const bundle = generateSparrowxBackupBundle(mockServer);
 
     expect(bundle.manifest.system).toBe("SparrowX Backup System");
-    expect(bundle.server.hostname).toBe("spx-ryzen9-mum01.sparrowx.net");
+    expect(bundle.server.hostname).toBe("spx-xeon-mum01.sparrowx.net");
     expect(bundle.defaultNginxConfig).toContain("listen 80;");
-    expect(bundle.defaultNginxConfig).toContain("server_name spx-ryzen9-mum01.sparrowx.net");
+    expect(bundle.defaultNginxConfig).toContain("server_name spx-xeon-mum01.sparrowx.net");
     expect(bundle.defaultWireguardConfig).toContain("Address = 10.66.1.142/24");
     expect(bundle.script.length).toBeGreaterThan(500);
   });
@@ -116,7 +116,7 @@ describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
         planId: "vps-starter",
         planName: "VPS Starter",
         category: "vps",
-        hostname: "spx-ryzen9-mum01.sparrowx.net",
+        hostname: "spx-xeon-mum01.sparrowx.net",
         region: "sg-sin",
         os: "Ubuntu 24.04 LTS",
         monthlyPriceInr: 849,

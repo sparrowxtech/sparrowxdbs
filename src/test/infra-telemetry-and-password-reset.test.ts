@@ -87,14 +87,14 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
     clearSavedProxmoxCredentialsForTests();
   });
 
-  it("resets root password live on the running VPS via guest agent + Cloud-Init using real node 'spa'", async () => {
+  function makeReadyServer(orderId: string, ownerEmail = "owner@example.com", hostname = "live-node.sparrowx.net") {
     const server = provisionServerFromPaidOrder({
-      orderId: "ord-pw-live-1",
-      ownerEmail: "owner@example.com",
+      orderId,
+      ownerEmail,
       planId: "xeon-vps-1",
       planName: "Xeon Gold-1",
       category: "vps",
-      hostname: "live-node.sparrowx.net",
+      hostname,
       region: "sg-sin",
       os: "Ubuntu 24.04 LTS",
       cpuCores: 2,
@@ -103,6 +103,14 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
       bandwidthQuotaTb: 1,
       monthlyPriceInr: 799,
     });
+    server.provisioningState = "ready";
+    server.status = "running";
+    server.ipv4 = "203.0.113.25";
+    return server;
+  }
+
+  it("resets root password live on the running VPS via guest agent + Cloud-Init using real node 'spa'", async () => {
+    const server = makeReadyServer("ord-pw-live-1", "owner@example.com", "live-node.sparrowx.net");
 
     const calls = mockProxmoxHttps((call) => {
       if (call.method === "PUT" && call.url.endsWith(`/config`)) {
@@ -137,32 +145,139 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
     expect(res.ok).toBe(true);
     expect(res.appliedLive).toBe(true);
     expect(res.rebootRequired).toBe(false);
+    expect(res.sshUser).toBe("root");
     expect(res.generatedPassword).toBeTruthy();
+    expect(res.credentials?.username).toBe("root");
+    expect(res.credentials?.password).toBe(res.generatedPassword);
+    expect(res.credentials?.appliedVia).toBe("guest_agent_and_cloud_init");
+    expect(res.credentials?.requiresReboot).toBe(false);
+    expect(res.credentials?.guestAgentOnline).toBe(true);
 
     // Must ALWAYS hit real node 'spa', never UI region label 'sg-sin'
     expect(calls.every((c) => c.url.includes("/nodes/spa/qemu/"))).toBe(true);
     expect(calls.some((c) => c.url.includes("/sg-sin/"))).toBe(false);
+    expect(calls.some((c) => c.method === "PUT" && c.url.endsWith("/config"))).toBe(true);
     expect(calls.some((c) => c.method === "PUT" && c.url.endsWith("/cloudinit"))).toBe(true);
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/agent/set-user-password"))).toBe(true);
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/agent/exec"))).toBe(true);
   });
 
-  it("reports failure honestly when Proxmox rejects Cloud-Init password update", async () => {
-    const server = provisionServerFromPaidOrder({
-      orderId: "ord-pw-fail-1",
-      ownerEmail: "owner@example.com",
-      planId: "xeon-vps-1",
-      planName: "Xeon Gold-1",
-      category: "vps",
-      hostname: "fail-node.sparrowx.net",
-      region: "sg-sin",
-      os: "Ubuntu 24.04 LTS",
-      cpuCores: 2,
-      ramTotalGb: 4,
-      diskTotalGb: 50,
-      bandwidthQuotaTb: 1,
-      monthlyPriceInr: 799,
+  it("falls back to guest-agent exec chpasswd when agent/set-user-password fails on Linux", async () => {
+    const server = makeReadyServer("ord-pw-chpasswd-1", "owner@example.com", "chpasswd.sparrowx.net");
+    let execPid = 50;
+
+    const calls = mockProxmoxHttps((call) => {
+      if (call.method === "PUT" && call.url.endsWith("/config")) {
+        return { status: 200, data: null };
+      }
+      if (call.method === "PUT" && call.url.endsWith("/cloudinit")) {
+        return { status: 200, data: null };
+      }
+      if (call.method === "GET" && call.url.endsWith("/status/current")) {
+        return { status: 200, data: { status: "running" } };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+        return { status: 200, data: { result: {} } };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/set-user-password")) {
+        return { status: 500, message: "Command guest-set-user-password has been disabled" };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+        execPid += 1;
+        return { status: 200, data: { pid: execPid } };
+      }
+      if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=")) {
+        return { status: 200, data: { exited: 1, exitcode: 0, "out-data": "" } };
+      }
+      return { status: 200, data: {} };
     });
+
+    const res = await executeServerAction(
+      { serverId: server.id, action: "reset-password", customPassword: "FallbackChpasswd!2026" },
+      { email: "owner@example.com", isAdmin: false },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.appliedLive).toBe(true);
+    expect(res.rebootRequired).toBe(false);
+    expect(res.sshUser).toBe("root");
+    expect(res.generatedPassword).toBe("FallbackChpasswd!2026");
+    const chpasswdCall = calls.find(
+      (c) => c.method === "POST" && c.url.endsWith("/agent/exec") && c.body.includes("chpasswd"),
+    );
+    expect(chpasswdCall).toBeTruthy();
+    expect(new URLSearchParams(chpasswdCall?.body || "").get("input-data")).toBe(
+      "root:FallbackChpasswd!2026\n",
+    );
+  });
+
+  it("reports rebootRequired=true honestly when both set-user-password and chpasswd fail", async () => {
+    const server = makeReadyServer("ord-pw-bothfail-1", "owner@example.com", "bothfail.sparrowx.net");
+
+    mockProxmoxHttps((call) => {
+      if (call.method === "PUT" && call.url.endsWith("/config")) return { status: 200, data: null };
+      if (call.method === "PUT" && call.url.endsWith("/cloudinit")) return { status: 200, data: null };
+      if (call.method === "GET" && call.url.endsWith("/status/current")) {
+        return { status: 200, data: { status: "running" } };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+        return { status: 200, data: { result: {} } };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/set-user-password")) {
+        return { status: 500, message: "disabled" };
+      }
+      if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+        return { status: 500, message: "guest-exec disabled" };
+      }
+      return { status: 200, data: {} };
+    });
+
+    const res = await executeServerAction(
+      { serverId: server.id, action: "reset-password" },
+      { email: "owner@example.com", isAdmin: false },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.appliedLive).toBe(false);
+    expect(res.rebootRequired).toBe(true);
+    expect(res.appliedVia).toBe("cloud_init");
+    expect(res.guestAgentOnline).toBe(true);
+    expect(res.message).toMatch(/live Guest Agent password call failed/i);
+  });
+
+  it("handles stopped VM cleanly via Cloud-Init and triggers start when rebootToApply=true", async () => {
+    const server = makeReadyServer("ord-pw-stopped-1", "owner@example.com", "stopped.sparrowx.net");
+    server.status = "stopped";
+
+    const calls = mockProxmoxHttps((call) => {
+      if (call.method === "PUT" && call.url.endsWith("/config")) return { status: 200, data: null };
+      if (call.method === "PUT" && call.url.endsWith("/cloudinit")) return { status: 200, data: null };
+      if (call.method === "GET" && call.url.endsWith("/status/current")) {
+        return { status: 200, data: { status: "stopped" } };
+      }
+      if (call.method === "POST" && call.url.endsWith("/status/start")) {
+        return { status: 200, data: "UPID:spa:00001" };
+      }
+      return { status: 200, data: {} };
+    });
+
+    const res = await executeServerAction(
+      { serverId: server.id, action: "reset-password", rebootToApply: true },
+      { email: "owner@example.com", isAdmin: false },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.appliedLive).toBe(false);
+    expect(res.rebootRequired).toBe(true);
+    expect(res.rebootTriggered).toBe(true);
+    expect(res.guestAgentOnline).toBe(false);
+    expect(calls.some((c) => c.url.endsWith("/agent/ping"))).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/status/start"))).toBe(true);
+  });
+
+  it("reports failure honestly when Proxmox rejects Cloud-Init password update and validates inputs/RBAC", async () => {
+    const server = makeReadyServer("ord-pw-fail-1", "owner@example.com", "fail-node.sparrowx.net");
+    server.initialRootPassword = "OldPassword!1234";
 
     mockProxmoxHttps((call) => {
       if (call.method === "PUT" && call.url.endsWith("/config")) {
@@ -171,6 +286,27 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
       return { status: 200, data: {} };
     });
 
+    const forbidden = await executeServerAction(
+      { serverId: server.id, action: "reset-password" },
+      { email: "intruder@example.com", isAdmin: false },
+    );
+    expect(forbidden.ok).toBe(false);
+    expect(forbidden.statusCode).toBe(403);
+
+    const badPass = await executeServerAction(
+      { serverId: server.id, action: "reset-password", customPassword: "short" },
+      { email: "owner@example.com", isAdmin: false },
+    );
+    expect(badPass.ok).toBe(false);
+    expect(badPass.statusCode).toBe(400);
+
+    const badUser = await executeServerAction(
+      { serverId: server.id, action: "reset-password", username: "root;rm -rf /" },
+      { email: "owner@example.com", isAdmin: false },
+    );
+    expect(badUser.ok).toBe(false);
+    expect(badUser.statusCode).toBe(400);
+
     const res = await executeServerAction(
       { serverId: server.id, action: "reset-password", customPassword: "StrongPassword123!" },
       { email: "owner@example.com", isAdmin: false },
@@ -178,16 +314,16 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
 
     expect(res.ok).toBe(false);
     expect(res.statusCode).toBe(502);
-  });
+    expect(server.initialRootPassword).toBe("OldPassword!1234");
 
-  it("returns rebootRequired=true honestly when Guest Agent is offline", async () => {
-    const server = provisionServerFromPaidOrder({
-      orderId: "ord-pw-noagent-1",
+    // Unprovisioned server must be rejected with 409
+    const cloningServer = provisionServerFromPaidOrder({
+      orderId: "ord-pw-cloning-1",
       ownerEmail: "owner@example.com",
       planId: "xeon-vps-1",
       planName: "Xeon Gold-1",
       category: "vps",
-      hostname: "noagent.sparrowx.net",
+      hostname: "cloning.sparrowx.net",
       region: "sg-sin",
       os: "Ubuntu 24.04 LTS",
       cpuCores: 2,
@@ -196,6 +332,16 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
       bandwidthQuotaTb: 1,
       monthlyPriceInr: 799,
     });
+    const cloningRes = await executeServerAction(
+      { serverId: cloningServer.id, action: "reset-password" },
+      { email: "owner@example.com", isAdmin: false },
+    );
+    expect(cloningRes.ok).toBe(false);
+    expect(cloningRes.statusCode).toBe(409);
+  });
+
+  it("returns rebootRequired=true honestly when Guest Agent is offline and does not mutate sshKeys on Proxmox failure", async () => {
+    const server = makeReadyServer("ord-pw-noagent-1", "owner@example.com", "noagent.sparrowx.net");
 
     mockProxmoxHttps((call) => {
       if (call.method === "GET" && call.url.endsWith("/status/current")) {
@@ -215,6 +361,29 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
     expect(res.ok).toBe(true);
     expect(res.appliedLive).toBe(false);
     expect(res.rebootRequired).toBe(true);
+    expect(res.sshUser).toBe("root");
+
+    // Verify add-ssh-key does not corrupt server.sshKeys when Proxmox rejects PUT /config
+    vi.restoreAllMocks();
+    mockProxmoxHttps((call) => {
+      if (call.method === "PUT" && call.url.endsWith("/config")) {
+        return { status: 500, message: "Proxmox config lock timeout" };
+      }
+      return { status: 200, data: {} };
+    });
+    const beforeKeys = server.sshKeys.length;
+    const sshRes = await executeServerAction(
+      {
+        serverId: server.id,
+        action: "add-ssh-key",
+        sshKeyLabel: "ops-key",
+        sshPublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKeyMaterialForAudit ops@sparrowx.net",
+      },
+      { email: "owner@example.com", isAdmin: false },
+    );
+    expect(sshRes.ok).toBe(false);
+    expect(sshRes.statusCode).toBe(502);
+    expect(server.sshKeys.length).toBe(beforeKeys);
   });
 
   it("parses Proxmox RRD telemetry accurately and enforces tenant ownership RBAC", async () => {
@@ -305,7 +474,7 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
 
   describe("Live Interactive Browser Terminal", () => {
     function makeServer(orderId: string, ownerEmail = "owner@example.com") {
-      return provisionServerFromPaidOrder({
+      const server = provisionServerFromPaidOrder({
         orderId,
         ownerEmail,
         planId: "xeon-vps-1",
@@ -320,6 +489,10 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
         bandwidthQuotaTb: 1,
         monthlyPriceInr: 799,
       });
+      server.provisioningState = "ready";
+      server.status = "running";
+      server.ipv4 = "203.0.113.30";
+      return server;
     }
 
     it("performs live Guest Agent handshake using real node 'spa' and returns MOTD details", async () => {

@@ -192,11 +192,11 @@ export function AdminBillingConsole({
     data?.tickets.find((t) => t.id === activeTicketId) ?? data?.tickets[0] ?? null;
 
   return (
-    <div className="space-y-5 text-[#F4F6FA]">
+    <div className="space-y-5 text-[#F4F6FA] min-w-0 max-w-full">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-white">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
             Admin Console — Members, Billing &amp; Support
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5">
@@ -208,7 +208,7 @@ export function AdminBillingConsole({
             type="button"
             disabled={busy}
             onClick={() => void postAction({ action: "run_billing_cron" }, "Renewal & suspension cycle finished.")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black px-3 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer"
           >
             <Play className="size-3.5" aria-hidden="true" />
             <span>Run Renewal Cycle</span>
@@ -216,7 +216,7 @@ export function AdminBillingConsole({
           <button
             type="button"
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-2 sm:py-1.5 text-xs text-zinc-200 cursor-pointer"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -252,7 +252,7 @@ export function AdminBillingConsole({
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
         {[
           { label: "Members", value: data?.kpis.totalMembers ?? 0, tone: "text-white" },
           { label: "Suspended", value: data?.kpis.suspendedMembers ?? 0, tone: "text-rose-300" },
@@ -261,16 +261,16 @@ export function AdminBillingConsole({
           { label: "Revenue (INR)", value: `₹${(data?.kpis.paidRevenueInr ?? 0).toLocaleString("en-IN")}`, tone: "text-sky-300" },
           { label: "Open Tickets", value: data?.kpis.openTickets ?? 0, tone: "text-indigo-300" },
         ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-white/10 bg-[#0A0A0A] p-3.5">
+          <div key={kpi.label} className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0c1018] p-3.5">
             <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">{kpi.label}</p>
-            <p className={`text-xl font-bold mt-1 tabular-nums ${kpi.tone}`}>{kpi.value}</p>
+            <p className={`text-xl font-bold mt-1 tabular-nums truncate ${kpi.tone}`}>{kpi.value}</p>
           </div>
         ))}
       </div>
 
       {/* Section Tabs + Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#080808] p-1">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#07090d] p-1">
           {[
             { id: "members" as const, label: "Members", icon: Users },
             { id: "services" as const, label: "Services & Orders", icon: Server },
@@ -286,33 +286,33 @@ export function AdminBillingConsole({
                   setSection(t.id);
                   setStatusFilter("all");
                 }}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium cursor-pointer ${
                   section === t.id ? "bg-[#5B87FF] text-white font-semibold" : "text-zinc-300 hover:bg-white/[0.06]"
                 }`}
               >
-                <Icon className="size-3.5" aria-hidden="true" />
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+          <div className="relative flex-1 sm:flex-none">
             <Search className="size-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search email, UID, ID…"
-              className="rounded-lg border border-white/15 bg-[#000000] pl-8 pr-3 py-1.5 text-xs text-white w-48"
+              className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-[#000000] pl-8 pr-3 py-2 sm:py-1.5 text-xs text-white w-full sm:w-52"
             />
           </div>
           <select
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-xs text-white"
+            className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-lg border border-white/15 bg-[#000000] px-2.5 py-2 sm:py-1.5 text-xs text-white"
           >
             <option value="all">All Status</option>
             {section === "members" && (
@@ -361,7 +361,7 @@ export function AdminBillingConsole({
       {/* MEMBERS SECTION + INSPECTOR */}
       {data && section === "members" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden`}>
+          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} min-w-0 rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="Members directory" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
                 <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
@@ -388,8 +388,10 @@ export function AdminBillingConsole({
                         className={`hover:bg-white/[0.03] ${selectedEmail === m.email ? "bg-[#5B87FF]/10" : ""}`}
                       >
                         <td data-label="Member" className="px-4 py-3">
-                          <div className="font-semibold text-white">{m.fullName}</div>
-                          <div className="text-[11px] text-zinc-400 font-mono">#{m.uid} · {m.email}</div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-white break-words">{m.fullName}</div>
+                            <div className="text-[11px] text-zinc-400 font-mono break-all">#{m.uid} · {m.email}</div>
+                          </div>
                         </td>
                         <td data-label="Role / Status" className="px-4 py-3 space-x-1">
                           <span className="rounded border border-white/15 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-mono uppercase text-zinc-200">
@@ -429,24 +431,24 @@ export function AdminBillingConsole({
           </div>
 
           {selectedMember && (
-            <aside className="xl:col-span-5 rounded-xl border border-[#5B87FF]/30 bg-[#080808] p-4 space-y-4">
+            <aside className="xl:col-span-5 min-w-0 rounded-xl border border-[#5B87FF]/30 bg-[#080808] p-4 space-y-4">
               <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-white truncate">{selectedMember.fullName}</h3>
                   <p className="text-[11px] font-mono text-zinc-400 truncate">#{selectedMember.uid} · {selectedMember.email}</p>
                 </div>
-                <button type="button" onClick={() => setSelectedEmail(null)} aria-label="Close inspector" className="p-1 text-zinc-400 hover:text-white cursor-pointer">
+                <button type="button" onClick={() => setSelectedEmail(null)} aria-label="Close inspector" className="shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 grid place-items-center p-1 text-zinc-400 hover:text-white cursor-pointer">
                   <X className="size-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-1">
+              <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-1">
                 {(["profile", "credits", "services", "invoices", "tickets"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setInspectorTab(t)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 rounded-md px-2.5 py-1.5 sm:py-1 text-[11px] font-medium capitalize cursor-pointer ${
                       inspectorTab === t ? "bg-[#5B87FF] text-white" : "bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"
                     }`}
                   >
@@ -534,13 +536,13 @@ export function AdminBillingConsole({
                   <p className="text-zinc-300">
                     Current balance: <strong className="text-emerald-300 font-mono">{selectedMember.coins.toLocaleString("en-IN")} Coins</strong>
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <select value={coinMode} onChange={(e) => setCoinMode(e.target.value as "add" | "subtract" | "set")} className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select value={coinMode} onChange={(e) => setCoinMode(e.target.value as "add" | "subtract" | "set")} className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white">
                       <option value="add">Add Coins</option>
                       <option value="subtract">Subtract Coins</option>
                       <option value="set">Set Exact Balance</option>
                     </select>
-                    <input type="number" min={0} value={coinAmount} onChange={(e) => setCoinAmount(e.target.value)} className="rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white" />
+                    <input type="number" min={0} value={coinAmount} onChange={(e) => setCoinAmount(e.target.value)} className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-[#000000] px-2.5 py-1.5 text-white" />
                   </div>
                   <button
                     type="button"
@@ -551,7 +553,7 @@ export function AdminBillingConsole({
                         "Member credits updated.",
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-black cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-2 sm:py-1.5 text-xs font-semibold text-black cursor-pointer"
                   >
                     <Coins className="size-3.5" aria-hidden="true" />
                     <span>Apply Adjustment</span>
@@ -563,8 +565,8 @@ export function AdminBillingConsole({
                 <div className="space-y-3 text-xs">
                   <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3 space-y-2">
                     <p className="font-semibold text-white">Grant New Service</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <select value={grantKey} onChange={(e) => setGrantKey(e.target.value)} className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select value={grantKey} onChange={(e) => setGrantKey(e.target.value)} className="min-h-[44px] sm:min-h-0 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
                         <option value="infra">Cloud Infra</option>
                         <option value="game">Game Hosting</option>
                         <option value="db">Cloud DB</option>
@@ -574,12 +576,12 @@ export function AdminBillingConsole({
                         <option value="gateway">API Gateway</option>
                         <option value="dpdp">DPDP Suite</option>
                       </select>
-                      <input value={grantName} onChange={(e) => setGrantName(e.target.value)} placeholder="Plan name" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
-                      <input type="number" value={grantPrice} onChange={(e) => setGrantPrice(e.target.value)} placeholder="INR price" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
-                      <input type="number" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} placeholder="Days" className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                      <input value={grantName} onChange={(e) => setGrantName(e.target.value)} placeholder="Plan name" className="min-h-[44px] sm:min-h-0 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                      <input type="number" value={grantPrice} onChange={(e) => setGrantPrice(e.target.value)} placeholder="INR price" className="min-h-[44px] sm:min-h-0 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                      <input type="number" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} placeholder="Days" className="min-h-[44px] sm:min-h-0 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <select value={grantCycle} onChange={(e) => setGrantCycle(e.target.value as PaymenterBillingCycle)} className="rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                      <select value={grantCycle} onChange={(e) => setGrantCycle(e.target.value as PaymenterBillingCycle)} className="min-h-[44px] sm:min-h-0 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white">
                         <option value="monthly">Monthly</option>
                         <option value="quarterly">Quarterly</option>
                         <option value="annual">Annual</option>
@@ -602,7 +604,7 @@ export function AdminBillingConsole({
                             `Granted ${grantName}.`,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded bg-[#5B87FF] px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded bg-[#5B87FF] px-3 py-1.5 sm:py-1 text-xs font-semibold text-white cursor-pointer"
                       >
                         <Plus className="size-3" aria-hidden="true" /> Grant
                       </button>
@@ -610,12 +612,12 @@ export function AdminBillingConsole({
                   </div>
                   <div className="space-y-1.5 max-h-56 overflow-y-auto">
                     {memberServices.map((s) => (
-                      <div key={s.id} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5 flex items-center justify-between gap-2">
+                      <div key={s.id} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold text-white truncate">{s.productName}</p>
                           <p className="text-[10px] text-zinc-400">{s.status} · Due {fmtDate(s.nextDueDate)}</p>
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex gap-1 shrink-0">
                           <button type="button" onClick={() => void postAction({ action: "update_service", serviceId: s.id, status: "active", extendDays: 30 }, "Extended 30d.")} className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300 cursor-pointer">+30d</button>
                           <button type="button" onClick={() => void postAction({ action: "update_service", serviceId: s.id, status: s.status === "suspended" ? "active" : "suspended" }, "Service updated.")} className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300 cursor-pointer">{s.status === "suspended" ? "Resume" : "Suspend"}</button>
                         </div>
@@ -627,9 +629,9 @@ export function AdminBillingConsole({
 
               {inspectorTab === "invoices" && (
                 <div className="space-y-3 text-xs">
-                  <div className="flex gap-2">
-                    <input value={invDesc} onChange={(e) => setInvDesc(e.target.value)} placeholder="Line item description" className="flex-1 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
-                    <input type="number" value={invAmount} onChange={(e) => setInvAmount(e.target.value)} className="w-20 rounded border border-white/15 bg-[#000000] px-2 py-1 text-white" />
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input value={invDesc} onChange={(e) => setInvDesc(e.target.value)} placeholder="Line item description" className="min-h-[44px] sm:min-h-0 flex-1 rounded border border-white/15 bg-[#000000] px-2.5 py-1.5 sm:py-1 text-white" />
+                    <input type="number" value={invAmount} onChange={(e) => setInvAmount(e.target.value)} className="min-h-[44px] sm:min-h-0 w-full sm:w-24 rounded border border-white/15 bg-[#000000] px-2.5 py-1.5 sm:py-1 text-white" />
                     <button
                       type="button"
                       disabled={busy || !invDesc.trim()}
@@ -640,7 +642,7 @@ export function AdminBillingConsole({
                         );
                         setInvDesc("");
                       }}
-                      className="rounded bg-[#5B87FF] px-2.5 py-1 font-semibold text-white cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 rounded bg-[#5B87FF] px-3 py-1.5 sm:py-1 font-semibold text-white cursor-pointer shrink-0"
                     >
                       Create
                     </button>
@@ -711,23 +713,25 @@ export function AdminBillingConsole({
                       <div className="font-semibold text-white">{s.productName}</div>
                       <div className="text-[11px] font-mono text-zinc-500">{s.serviceKey} · ₹{s.priceInr}/{s.billingCycle}</div>
                     </td>
-                    <td data-label="Member" className="px-4 py-3 font-mono text-zinc-300">{s.userEmail}</td>
+                    <td data-label="Member" className="px-4 py-3 font-mono text-zinc-300 break-all">{s.userEmail}</td>
                     <td data-label="Status" className="px-4 py-3">
                       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${pillClass(s.status)}`}>{s.status}</span>
                     </td>
                     <td data-label="Due" className="px-4 py-3 text-zinc-400">{fmtDate(s.nextDueDate)}</td>
-                    <td data-label="Lifecycle" className="px-4 py-3 text-right space-x-1.5">
-                      {(["active", "suspended", "terminated"] as PaymenterServiceStatus[]).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          disabled={busy || s.status === st}
-                          onClick={() => void postAction({ action: "update_service", serviceId: s.id, status: st }, `Service marked ${st}.`)}
-                          className="rounded border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[10px] capitalize text-zinc-200 disabled:opacity-40 cursor-pointer"
-                        >
-                          {st}
-                        </button>
-                      ))}
+                    <td data-label="Lifecycle" className="px-4 py-3 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {(["active", "suspended", "terminated"] as PaymenterServiceStatus[]).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={busy || s.status === st}
+                            onClick={() => void postAction({ action: "update_service", serviceId: s.id, status: st }, `Service marked ${st}.`)}
+                            className="rounded border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[10px] capitalize text-zinc-200 disabled:opacity-40 cursor-pointer"
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -784,22 +788,24 @@ export function AdminBillingConsole({
                 <tbody className="divide-y divide-white/[0.06]">
                   {data.invoices.map((inv) => (
                     <tr key={inv.id} className="hover:bg-white/[0.02]">
-                      <td data-label="Invoice" className="px-4 py-3 font-mono text-white">{inv.invoiceNumber}</td>
-                      <td data-label="Member" className="px-4 py-3 font-mono text-zinc-300">{inv.userEmail}</td>
+                      <td data-label="Invoice" className="px-4 py-3 font-mono text-white break-all">{inv.invoiceNumber}</td>
+                      <td data-label="Member" className="px-4 py-3 font-mono text-zinc-300 break-all">{inv.userEmail}</td>
                       <td data-label="Amount" className="px-4 py-3 font-semibold text-white">₹{inv.totalInr.toLocaleString("en-IN")}</td>
                       <td data-label="Status" className="px-4 py-3">
                         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${pillClass(inv.status)}`}>{inv.status}</span>
                       </td>
-                      <td data-label="Actions" className="px-4 py-3 text-right space-x-1.5">
-                        {inv.status !== "paid" && (
-                          <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "mark_paid" }, "Invoice marked paid.")} className="rounded bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-emerald-300 cursor-pointer">Mark Paid</button>
-                        )}
-                        {inv.status === "paid" && (
-                          <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "refund" }, "Invoice refunded to wallet.")} className="rounded bg-amber-500/20 px-2 py-1 text-[10px] font-semibold text-amber-300 cursor-pointer">Refund</button>
-                        )}
-                        {inv.status !== "cancelled" && inv.status !== "refunded" && (
-                          <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "cancel" }, "Invoice cancelled.")} className="rounded bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-300 cursor-pointer">Cancel</button>
-                        )}
+                      <td data-label="Actions" className="px-4 py-3 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {inv.status !== "paid" && (
+                            <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "mark_paid" }, "Invoice marked paid.")} className="rounded bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-emerald-300 cursor-pointer">Mark Paid</button>
+                          )}
+                          {inv.status === "paid" && (
+                            <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "refund" }, "Invoice refunded to wallet.")} className="rounded bg-amber-500/20 px-2 py-1 text-[10px] font-semibold text-amber-300 cursor-pointer">Refund</button>
+                          )}
+                          {inv.status !== "cancelled" && inv.status !== "refunded" && (
+                            <button type="button" onClick={() => void postAction({ action: "update_invoice", invoiceId: inv.id, invoiceAction: "cancel" }, "Invoice cancelled.")} className="rounded bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-300 cursor-pointer">Cancel</button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -813,7 +819,7 @@ export function AdminBillingConsole({
       {/* SUPPORT INBOX */}
       {data && section === "tickets" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#0A0A0A] p-3 space-y-2 max-h-[500px] overflow-y-auto">
+          <div className="lg:col-span-5 min-w-0 rounded-xl border border-white/10 bg-[#0A0A0A] p-3 space-y-2 max-h-[500px] overflow-y-auto">
             {data.tickets.length === 0 ? (
               <p className="text-xs text-zinc-400 p-6 text-center">Support inbox is empty.</p>
             ) : (
@@ -826,24 +832,24 @@ export function AdminBillingConsole({
                     activeTicket?.id === t.id ? "border-[#5B87FF]/55 bg-[#5B87FF]/10" : "border-white/10 bg-white/[0.02]"
                   }`}
                 >
-                  <div className="flex justify-between text-[10px] font-mono text-zinc-400">
-                    <span>#{t.ticketNumber} · {t.userEmail}</span>
-                    <span className={`rounded-full border px-2 py-0.2 uppercase ${pillClass(t.status)}`}>{t.status}</span>
+                  <div className="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-zinc-400">
+                    <span className="break-all">#{t.ticketNumber} · {t.userEmail}</span>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.2 uppercase ${pillClass(t.status)}`}>{t.status}</span>
                   </div>
                   <p className="text-xs font-semibold text-white mt-1 truncate">{t.subject}</p>
                 </button>
               ))
             )}
           </div>
-          <div className="lg:col-span-7 rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
+          <div className="lg:col-span-7 min-w-0 rounded-xl border border-white/10 bg-[#0A0A0A] p-4 flex flex-col min-h-[360px]">
             {!activeTicket ? (
               <p className="m-auto text-xs text-zinc-500">Select a ticket to reply.</p>
             ) : (
               <>
-                <div className="flex items-start justify-between border-b border-white/10 pb-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">#{activeTicket.ticketNumber} — {activeTicket.subject}</h3>
-                    <p className="text-[11px] text-zinc-400">{activeTicket.userEmail} · {activeTicket.department}</p>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 border-b border-white/10 pb-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-white break-words">#{activeTicket.ticketNumber} — {activeTicket.subject}</h3>
+                    <p className="text-[11px] text-zinc-400 break-all">{activeTicket.userEmail} · {activeTicket.department}</p>
                   </div>
                   <button
                     type="button"
@@ -857,19 +863,19 @@ export function AdminBillingConsole({
                         "Ticket status updated.",
                       )
                     }
-                    className="rounded border border-white/15 px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                    className="self-start shrink-0 min-h-[36px] sm:min-h-0 rounded border border-white/15 px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
                   >
                     {activeTicket.status === "closed" ? "Reopen" : "Close"}
                   </button>
                 </div>
-                <div className="flex-1 space-y-2 py-3 overflow-y-auto max-h-72">
+                <div className="flex-1 space-y-2 py-3 overflow-y-auto overflow-x-auto max-h-72">
                   {activeTicket.messages.map((m) => (
-                    <div key={m.id} className={`rounded-lg border p-2.5 text-xs ${m.senderRole === "admin" ? "border-[#5B87FF]/35 bg-[#5B87FF]/10 ml-4" : "border-white/10 bg-white/[0.03] mr-4"}`}>
-                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                    <div key={m.id} className={`rounded-lg border p-2.5 text-xs ${m.senderRole === "admin" ? "border-[#5B87FF]/35 bg-[#5B87FF]/10 ml-2 sm:ml-4" : "border-white/10 bg-white/[0.03] mr-2 sm:mr-4"}`}>
+                      <div className="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-zinc-400 mb-1">
                         <span>{m.senderName} ({m.senderRole})</span>
                         <span>{fmtDate(m.createdAt)}</span>
                       </div>
-                      <p className="text-zinc-200 whitespace-pre-wrap">{m.body}</p>
+                      <p className="text-zinc-200 whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p>
                     </div>
                   ))}
                 </div>
@@ -880,10 +886,10 @@ export function AdminBillingConsole({
                     void postAction({ action: "reply_ticket", ticketId: activeTicket.id, message: staffReply }, "Staff reply sent.");
                     setStaffReply("");
                   }}
-                  className="pt-3 border-t border-white/10 flex gap-2"
+                  className="pt-3 border-t border-white/10 flex flex-col sm:flex-row gap-2"
                 >
-                  <input value={staffReply} onChange={(e) => setStaffReply(e.target.value)} placeholder="Reply as SparrowX Staff…" className="flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white" />
-                  <button type="submit" disabled={busy || !staffReply.trim()} className="inline-flex items-center gap-1 rounded-lg bg-[#5B87FF] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer">
+                  <input value={staffReply} onChange={(e) => setStaffReply(e.target.value)} placeholder="Reply as SparrowX Staff…" className="min-h-[44px] sm:min-h-0 flex-1 rounded-lg border border-white/15 bg-[#000000] px-3 py-2 text-xs text-white" />
+                  <button type="submit" disabled={busy || !staffReply.trim()} className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#5B87FF] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer shrink-0">
                     <Send className="size-3.5" aria-hidden="true" /> Reply
                   </button>
                 </form>

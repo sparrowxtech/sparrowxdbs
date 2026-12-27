@@ -940,18 +940,18 @@ export function SparrowxDropEngine() {
   const totalDownloads = persistentFiles.reduce((acc, f) => acc + (f.downloads || 0), 0);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white flex flex-col font-sans selection:bg-[#A855F7] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#000000] text-white flex flex-col font-sans overflow-x-clip selection:bg-[#A855F7] selection:text-white">
       <FreeServiceAdSense />
       {/* STICKY HEADER */}
       <header className="border-b border-white/[0.08] bg-[#000000]/85 sticky top-0 z-40 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto h-15 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 shrink-0">
+        <div className="max-w-5xl mx-auto h-14 sm:h-15 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
             <img
               src="/logos/sparrowx-drop.png"
               alt="SparrowX Drop"
               width={32}
               height={32}
-              className="size-8 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)]"
+              className="size-7 sm:size-8 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.2)]"
             />
             <span className="font-semibold text-sm tracking-tight text-white">SparrowX</span>
             <span className="px-2 py-0.5 rounded-full bg-purple-500/12 border border-purple-500/25 text-[11px] font-medium text-purple-300">
@@ -1004,7 +1004,7 @@ export function SparrowxDropEngine() {
           </div>
 
           {/* Right Vault Account Controls */}
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
             <SparrowxWalletPill className="hidden sm:inline-flex h-9" compact customerEmail={vaultUser?.email || ""} />
             {isVaultAuthenticated && vaultUser ? (
               <>
@@ -1015,10 +1015,12 @@ export function SparrowxDropEngine() {
                     setIncomingDrop(null);
                     setIncomingPersistentId(null);
                   }}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-purple-500/12 border border-purple-500/30 text-purple-200 hover:bg-purple-500/20 transition-colors cursor-pointer font-mono text-[11px]"
+                  aria-label={`Open vault for ${vaultUser.email}`}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-purple-500/12 border border-purple-500/30 text-purple-200 hover:bg-purple-500/20 transition-colors cursor-pointer font-mono text-[11px]"
                 >
                   <ShieldCheck className="size-3.5 shrink-0 text-purple-300" aria-hidden="true" />
-                  <span className="max-w-[140px] truncate">{vaultUser.email}</span>
+                  <span className="hidden sm:inline max-w-[140px] truncate">{vaultUser.email}</span>
+                  <span className="sm:hidden">Vault</span>
                 </button>
                 <button
                   type="button"
@@ -1030,7 +1032,7 @@ export function SparrowxDropEngine() {
                     setIsVaultAuthenticated(false);
                     void clearMasterSsoSession();
                   }}
-                  className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#080808] hover:border-white/25 text-zinc-300 hover:text-white transition-colors cursor-pointer font-medium"
+                  className="min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-lg border border-white/[0.1] bg-[#080808] hover:border-white/25 text-zinc-300 hover:text-white transition-colors cursor-pointer font-medium whitespace-nowrap"
                 >
                   Sign Out
                 </button>
@@ -1043,7 +1045,7 @@ export function SparrowxDropEngine() {
                   setIncomingDrop(null);
                   setIncomingPersistentId(null);
                 }}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold transition-colors cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3 sm:px-3.5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold transition-colors cursor-pointer shadow-sm whitespace-nowrap"
               >
                 <Lock className="size-3.5" aria-hidden="true" />
                 <span>Vault Sign In</span>
@@ -1054,7 +1056,7 @@ export function SparrowxDropEngine() {
       </header>
 
       {/* Main Workspace */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-12 space-y-6 sm:space-y-8 min-w-0">
         {/* Compact Mobile Mode Switcher */}
         {(!incomingDrop && !incomingPersistentId) && (
           <div className="flex md:hidden justify-center w-full">
@@ -1067,7 +1069,7 @@ export function SparrowxDropEngine() {
                   setIncomingDrop(null);
                   setIncomingPersistentId(null);
                 }}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                   activeMode === "ephemeral"
                     ? "bg-[#A855F7] text-white font-semibold"
                     : "text-zinc-400 hover:text-white"
@@ -1085,7 +1087,7 @@ export function SparrowxDropEngine() {
                   setIncomingDrop(null);
                   setIncomingPersistentId(null);
                 }}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                   activeMode === "storage"
                     ? "bg-[#A855F7] text-white font-semibold"
                     : "text-zinc-400 hover:text-white"
@@ -1145,7 +1147,7 @@ export function SparrowxDropEngine() {
 
             {/* 3. Persistent File Welcoming Receiver Card */}
             {incomingPersistentId && !persistentLoading && persistentFileInfo && (
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-6 sm:p-10 shadow-2xl space-y-7 relative overflow-hidden">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-4 sm:p-8 md:p-10 shadow-2xl space-y-6 sm:space-y-7 relative overflow-hidden min-w-0">
                 <div className="text-center space-y-2.5 relative z-10">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
                     Your file is ready
@@ -1156,13 +1158,13 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* File Showcase Box */}
-                <div className="p-5 rounded-xl bg-[#000000] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="size-14 rounded-xl bg-[#0D0D0D] border border-white/[0.09] grid place-items-center shrink-0">
+                <div className="p-4 sm:p-5 rounded-xl bg-[#000000] border border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10 min-w-0">
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full sm:w-auto">
+                    <div className="size-12 sm:size-14 rounded-xl bg-[#0D0D0D] border border-white/[0.09] grid place-items-center shrink-0">
                       {getLargeFileIcon(persistentFileInfo.name)}
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-base sm:text-lg font-semibold text-white truncate tracking-tight" title={persistentFileInfo.name}>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm sm:text-lg font-semibold text-white break-words sm:truncate tracking-tight" title={persistentFileInfo.name}>
                         {persistentFileInfo.name}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-zinc-400 tabular-nums">
@@ -1193,14 +1195,14 @@ export function SparrowxDropEngine() {
                 )}
 
                 {/* Main Action Buttons */}
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1 relative z-10">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1 relative z-10">
                   <button
                     type="button"
                     onClick={handleDownloadPersistentFileDirect}
-                    className="w-full sm:w-auto px-7 py-3 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2.5 cursor-pointer group"
+                    className="w-full sm:w-auto min-h-[44px] px-6 sm:px-7 py-3 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2.5 cursor-pointer group"
                   >
-                    <Download className="size-4 group-hover:translate-y-0.5 transition-transform" aria-hidden="true" />
-                    <span>Download file ({formatSize(persistentFileInfo.size)})</span>
+                    <Download className="size-4 group-hover:translate-y-0.5 transition-transform shrink-0" aria-hidden="true" />
+                    <span className="truncate">Download file ({formatSize(persistentFileInfo.size)})</span>
                   </button>
 
                   <button
@@ -1209,17 +1211,17 @@ export function SparrowxDropEngine() {
                       setIncomingPersistentId(null);
                       resetDropVaultHistoryPath();
                     }}
-                    className="w-full sm:w-auto px-5 py-3 rounded-lg border border-white/[0.1] bg-[#000000] hover:bg-white/[0.06] text-zinc-200 text-sm font-medium transition-colors cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-3 rounded-lg border border-white/[0.1] bg-[#000000] hover:bg-white/[0.06] text-zinc-200 text-sm font-medium transition-colors cursor-pointer"
                   >
                     Upload your own files
                   </button>
                 </div>
 
                 {/* Direct Link & Download Endpoint */}
-                <div className="p-3.5 rounded-xl bg-[#000000] border border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                  <div className="text-zinc-400 flex items-center gap-2 truncate w-full sm:w-auto font-mono">
+                <div className="p-3.5 rounded-xl bg-[#000000] border border-white/[0.07] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs min-w-0">
+                  <div className="text-zinc-400 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 font-mono">
                     <span className="text-zinc-500 shrink-0 font-sans">Direct link</span>
-                    <span className="text-purple-300 truncate select-all">
+                    <span className="text-purple-300 break-all sm:truncate select-all">
                       {typeof window !== "undefined" ? `${window.location.origin}/f/${persistentFileInfo.id}` : `/f/${persistentFileInfo.id}`}
                     </span>
                   </div>
@@ -1233,14 +1235,14 @@ export function SparrowxDropEngine() {
                           setTimeout(() => setCopiedPersistentId(null), 2500);
                         }
                       }}
-                      className="min-h-[32px] px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#0D0D0D] hover:bg-white/[0.08] text-zinc-200 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"
+                      className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#0D0D0D] hover:bg-white/[0.08] text-zinc-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 font-medium"
                     >
                       {copiedPersistentId === persistentFileInfo.id ? <Check className="size-3.5 text-purple-300" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
                       <span>{copiedPersistentId === persistentFileInfo.id ? "Copied" : "Copy link"}</span>
                     </button>
                     <a
                       href={`/api/storage/download/${persistentFileInfo.id}`}
-                      className="min-h-[32px] px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#0D0D0D] hover:bg-white/[0.08] text-zinc-200 transition-colors flex items-center gap-1.5 font-medium"
+                      className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#0D0D0D] hover:bg-white/[0.08] text-zinc-200 transition-colors flex items-center justify-center gap-1.5 font-medium"
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -1285,7 +1287,7 @@ export function SparrowxDropEngine() {
 
             {/* 4. Ephemeral Drop Welcoming Receiver Card */}
             {incomingDrop && (
-              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 sm:p-10 shadow-2xl space-y-7 text-center relative overflow-hidden">
+              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-4 sm:p-8 md:p-10 shadow-2xl space-y-6 sm:space-y-7 text-center relative overflow-hidden min-w-0">
                 <div className="space-y-2.5">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
                     Encrypted file ready
@@ -1295,13 +1297,13 @@ export function SparrowxDropEngine() {
                   </p>
                 </div>
 
-                <div className="p-5 rounded-xl bg-[#000000] border border-white/[0.08] flex items-center justify-between gap-3 text-left">
-                  <div className="flex items-center gap-4 truncate min-w-0">
+                <div className="p-4 sm:p-5 rounded-xl bg-[#000000] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left min-w-0">
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     <div className="size-12 rounded-xl bg-purple-500/12 border border-purple-500/25 text-purple-300 grid place-items-center shrink-0">
                       {getLargeFileIcon(incomingDrop.filename)}
                     </div>
-                    <div className="truncate min-w-0">
-                      <div className="text-base font-semibold text-white truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm sm:text-base font-semibold text-white break-words sm:truncate">
                         {incomingDrop.filename}
                       </div>
                       <div className="text-xs text-zinc-400 mt-0.5">
@@ -1310,7 +1312,7 @@ export function SparrowxDropEngine() {
                     </div>
                   </div>
 
-                  <span className="shrink-0 rounded-full bg-purple-500/12 text-purple-300 border border-purple-500/25 px-3 py-1 text-xs font-medium">
+                  <span className="self-start sm:self-center shrink-0 rounded-full bg-purple-500/12 text-purple-300 border border-purple-500/25 px-3 py-1 text-xs font-medium">
                     Encrypted
                   </span>
                 </div>
@@ -1318,7 +1320,7 @@ export function SparrowxDropEngine() {
                 {decryptError && (
                   <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-300 text-xs text-left flex items-center gap-2.5">
                     <AlertCircle className="size-4 shrink-0 text-red-400" aria-hidden="true" />
-                    <span>{decryptError}</span>
+                    <span className="break-words min-w-0">{decryptError}</span>
                   </div>
                 )}
 
@@ -1329,12 +1331,12 @@ export function SparrowxDropEngine() {
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={handleDecryptAndDownloadIncoming}
                     disabled={decrypting}
-                    className="w-full sm:w-auto px-7 py-3 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full sm:w-auto min-h-[44px] px-7 py-3 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {decrypting ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
                     <span>{decrypting ? "Unlocking..." : "Unlock & download"}</span>
@@ -1343,7 +1345,7 @@ export function SparrowxDropEngine() {
                   <button
                     type="button"
                     onClick={() => setIncomingDrop(null)}
-                    className="w-full sm:w-auto px-5 py-3 rounded-lg border border-white/[0.1] bg-[#000000] hover:bg-white/[0.06] text-zinc-200 text-sm font-medium transition-colors cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-3 rounded-lg border border-white/[0.1] bg-[#000000] hover:bg-white/[0.06] text-zinc-200 text-sm font-medium transition-colors cursor-pointer"
                   >
                     Upload your own files
                   </button>
@@ -1536,46 +1538,46 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* Storage Hardware Telemetry HUD */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 space-y-1.5">
-                    <div className="text-xs text-zinc-400 flex items-center justify-between">
-                      <span>Storage used</span>
-                      <HardDrive className="size-3.5 text-purple-400" aria-hidden="true" />
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                    <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
+                      <span className="truncate">Storage used</span>
+                      <HardDrive className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
                     </div>
-                    <div className="text-xl font-semibold text-white font-mono tabular-nums">{formatSize(totalDiskUsedBytes)}</div>
-                    <p className="text-[11px] text-zinc-500 font-mono tabular-nums">Quota: {activeDropTier.quotaLabel}</p>
+                    <div className="text-lg sm:text-xl font-semibold text-white font-mono tabular-nums truncate">{formatSize(totalDiskUsedBytes)}</div>
+                    <p className="text-[11px] text-zinc-500 font-mono tabular-nums truncate">Quota: {activeDropTier.quotaLabel}</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 space-y-1.5">
-                    <div className="text-xs text-zinc-400 flex items-center justify-between">
-                      <span>Files</span>
-                      <FolderOpen className="size-3.5 text-purple-400" aria-hidden="true" />
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                    <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
+                      <span className="truncate">Files</span>
+                      <FolderOpen className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
                     </div>
-                    <div className="text-xl font-semibold text-white font-mono tabular-nums">{persistentFiles.length}</div>
-                    <p className="text-[11px] text-zinc-500">Saved until deleted</p>
+                    <div className="text-lg sm:text-xl font-semibold text-white font-mono tabular-nums">{persistentFiles.length}</div>
+                    <p className="text-[11px] text-zinc-500 truncate">Saved until deleted</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 space-y-1.5">
-                    <div className="text-xs text-zinc-400 flex items-center justify-between">
-                      <span>Downloads</span>
-                      <Download className="size-3.5 text-purple-400" aria-hidden="true" />
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                    <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
+                      <span className="truncate">Downloads</span>
+                      <Download className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
                     </div>
-                    <div className="text-xl font-semibold text-purple-300 font-mono tabular-nums">{totalDownloads}</div>
-                    <p className="text-[11px] text-zinc-500">No speed limits</p>
+                    <div className="text-lg sm:text-xl font-semibold text-purple-300 font-mono tabular-nums">{totalDownloads}</div>
+                    <p className="text-[11px] text-zinc-500 truncate">No speed limits</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 space-y-1.5">
-                    <div className="text-xs text-zinc-400 flex items-center justify-between">
-                      <span>Security</span>
-                      <Lock className="size-3.5 text-purple-400" aria-hidden="true" />
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                    <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
+                      <span className="truncate">Security</span>
+                      <Lock className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
                     </div>
-                    <div className="text-xl font-semibold text-white">Encrypted</div>
-                    <p className="text-[11px] text-zinc-500">Protected at rest</p>
+                    <div className="text-lg sm:text-xl font-semibold text-white truncate">Encrypted</div>
+                    <p className="text-[11px] text-zinc-500 truncate">Protected at rest</p>
                   </div>
                 </div>
 
                 {/* Persistent Upload Dropzone */}
-                <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+                <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-3.5 sm:p-5 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
                   <div
                     onDragEnter={(e) => {
                       e.preventDefault();
@@ -1596,7 +1598,7 @@ export function SparrowxDropEngine() {
                         handleUploadPersistentFile(e.dataTransfer.files[0]);
                       }
                     }}
-                    className={`rounded-xl border-2 border-dashed p-8 sm:p-11 text-center transition-all flex flex-col items-center justify-center gap-4 ${
+                    className={`rounded-xl border-2 border-dashed p-6 sm:p-11 text-center transition-all flex flex-col items-center justify-center gap-4 ${
                       isDraggingPersistent
                         ? "border-purple-400 bg-purple-500/[0.08] shadow-[inset_0_0_40px_rgba(168,85,247,0.14)]"
                         : "border-white/[0.12] hover:border-purple-500/45 bg-[#000000]"
@@ -1635,7 +1637,7 @@ export function SparrowxDropEngine() {
                       type="button"
                       disabled={uploadingPersistent}
                       onClick={() => persistentInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 sm:h-9 px-5 sm:px-4 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       {uploadingPersistent ? (
                         <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1664,16 +1666,16 @@ export function SparrowxDropEngine() {
                 {/* Hosted Files Explorer Table */}
                 <div className="rounded-2xl border border-white/[0.08] bg-[#080808] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
                   {/* Table Toolbar */}
-                  <div className="border-b border-white/[0.07] bg-[#0D0D0D] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="border-b border-white/[0.07] bg-[#0D0D0D] px-3.5 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <FolderOpen className="size-4 text-purple-400" aria-hidden="true" />
+                      <FolderOpen className="size-4 text-purple-400 shrink-0" aria-hidden="true" />
                       <h2 className="text-xs font-semibold text-white">
                         Your files ({persistentFiles.length})
                       </h2>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <div className="relative">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="relative flex-1 sm:flex-initial min-w-0">
                         <label htmlFor={fileSearchId} className="sr-only">
                           Filter hosted files
                         </label>
@@ -1684,22 +1686,94 @@ export function SparrowxDropEngine() {
                           placeholder="Filter files..."
                           value={fileSearchQuery}
                           onChange={(e) => setFileSearchQuery(e.target.value)}
-                          className="h-8 w-48 sm:w-56 rounded-lg border border-white/[0.1] bg-[#000000] pl-8 pr-3 text-xs text-zinc-200 placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                          className="min-h-[40px] sm:min-h-0 sm:h-8 w-full sm:w-56 rounded-lg border border-white/[0.1] bg-[#000000] pl-8 pr-3 text-xs text-zinc-200 placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={fetchPersistentFiles}
                         aria-label="Refresh file list"
-                        className="size-8 rounded-lg border border-white/[0.1] bg-[#000000] text-zinc-400 hover:text-white hover:border-white/25 cursor-pointer grid place-items-center transition-colors"
+                        className="size-10 sm:size-8 rounded-lg border border-white/[0.1] bg-[#000000] text-zinc-400 hover:text-white hover:border-white/25 cursor-pointer grid place-items-center transition-colors shrink-0"
                       >
                         <RefreshCw className={`size-3.5 ${loadingFiles ? "animate-spin" : ""}`} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Table */}
-                  <div className="overflow-x-auto">
+                  {/* Mobile Card List (< md) */}
+                  <div className="md:hidden divide-y divide-white/[0.06]">
+                    {filteredPersistentFiles.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-zinc-400">
+                        No files yet. Upload one above.
+                      </div>
+                    ) : (
+                      filteredPersistentFiles.map((file) => (
+                        <div key={file.id} className="p-3.5 space-y-3 min-w-0">
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span className="mt-0.5 shrink-0">{getFileIcon(file.name)}</span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-medium text-white break-words">{file.name}</div>
+                                <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-zinc-400 tabular-nums">
+                                  <span>{formatSize(file.size)}</span>
+                                  <span>·</span>
+                                  <span>{file.downloads || 0} hits</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <a
+                            href={file.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block rounded-lg border border-white/[0.07] bg-[#000000] px-2.5 py-1.5 text-[11px] font-mono text-purple-300 truncate hover:underline"
+                          >
+                            {file.url}
+                          </a>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => copyPersistentLink(file)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg border border-white/[0.08] bg-[#000000] hover:bg-white/[0.07] text-zinc-200 px-3 text-xs font-medium cursor-pointer transition-colors"
+                              aria-label={`Copy link for ${file.name}`}
+                            >
+                              {copiedPersistentId === file.id ? (
+                                <>
+                                  <Check className="size-3.5 text-purple-300" aria-hidden="true" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="size-3.5" aria-hidden="true" />
+                                  <span>Copy link</span>
+                                </>
+                              )}
+                            </button>
+                            <a
+                              href={`/api/storage/download/${encodeURIComponent(file.id)}`}
+                              download={file.name}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold px-3 text-xs cursor-pointer transition-colors"
+                              aria-label={`Download ${file.name}`}
+                            >
+                              <Download className="size-3.5" aria-hidden="true" />
+                              <span>Download</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePersistentFile(file.id, file.name)}
+                              className="size-11 rounded-lg border border-white/[0.08] bg-[#000000] text-zinc-400 hover:text-red-400 hover:bg-red-950/40 cursor-pointer grid place-items-center transition-colors shrink-0"
+                              aria-label={`Delete ${file.name}`}
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop/Tablet Table (md+) */}
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <caption className="sr-only">Hosted persistent vault files</caption>
                       <thead className="bg-[#000000] border-b border-white/[0.07] text-zinc-400">
@@ -1882,9 +1956,9 @@ export function SparrowxDropEngine() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-zinc-400">Expires in</span>
-                    <div role="group" aria-label="Auto-purge lifetime" className="inline-flex items-center gap-0.5 rounded-lg bg-[#000000] border border-white/[0.08] p-0.5">
+                    <div role="group" aria-label="Auto-purge lifetime" className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-[#000000] border border-white/[0.08] p-0.5">
                       {[
                         { label: "15m", mins: 15 },
                         { label: "1h", mins: 60 },
@@ -1896,7 +1970,7 @@ export function SparrowxDropEngine() {
                           type="button"
                           aria-pressed={selectedTtlMinutes === opt.mins}
                           onClick={() => setSelectedTtlMinutes(opt.mins)}
-                          className={`min-h-[30px] px-2.5 rounded-md text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+                          className={`min-h-[36px] sm:min-h-[30px] px-2.5 rounded-md text-xs font-mono tabular-nums cursor-pointer transition-colors ${
                             selectedTtlMinutes === opt.mins
                               ? "bg-[#A855F7] text-white font-semibold"
                               : "text-zinc-400 hover:text-white"
@@ -1910,7 +1984,7 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* 2. Interactive Dropzone Well */}
-                <div className="p-4 sm:p-6">
+                <div className="p-3.5 sm:p-6">
                   <div
                     onDragEnter={(e) => {
                       e.preventDefault();
@@ -1931,7 +2005,7 @@ export function SparrowxDropEngine() {
                         processAndEncryptFile(e.dataTransfer.files[0]);
                       }
                     }}
-                    className={`relative rounded-xl border-2 border-dashed p-10 sm:p-14 text-center transition-all flex flex-col items-center justify-center gap-5 overflow-hidden ${
+                    className={`relative rounded-xl border-2 border-dashed p-6 sm:p-12 md:p-14 text-center transition-all flex flex-col items-center justify-center gap-5 overflow-hidden ${
                       isDraggingEphemeral
                         ? "border-purple-400 bg-purple-500/[0.08]"
                         : "border-white/[0.12] hover:border-purple-500/45 bg-[#000000]"
@@ -1980,7 +2054,7 @@ export function SparrowxDropEngine() {
                         type="button"
                         disabled={encrypting}
                         onClick={() => ephemeralInputRef.current?.click()}
-                        className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 sm:h-10 w-full sm:w-auto px-5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
                       >
                         <UploadCloud className="size-4" aria-hidden="true" />
                         <span>{encrypting ? "Encrypting..." : "Choose file"}</span>
@@ -1991,7 +2065,7 @@ export function SparrowxDropEngine() {
               </div>
             ) : (
               /* ACTIVE EPHEMERAL SESSION CARD */
-              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-6 space-y-6 shadow-2xl">
+              <div className="rounded-2xl border border-purple-500/30 bg-[#080808] p-4 sm:p-6 space-y-5 sm:space-y-6 shadow-2xl min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                   <div className="flex items-center gap-3">
                     <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
@@ -2045,8 +2119,8 @@ export function SparrowxDropEngine() {
                       <span className="text-[11px] text-zinc-500">Key included</span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      <div className="flex-1 rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-xs text-purple-300 truncate select-all">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+                      <div className="flex-1 min-w-0 rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-xs text-purple-300 overflow-x-auto whitespace-nowrap select-all">
                         {ephemeralShareLink}
                       </div>
                       <button
@@ -2056,7 +2130,7 @@ export function SparrowxDropEngine() {
                           setCopiedLink(true);
                           setTimeout(() => setCopiedLink(false), 2000);
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold px-4 h-10 text-xs shadow-sm cursor-pointer shrink-0 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] text-white font-semibold px-4 min-h-[44px] sm:min-h-0 sm:h-10 text-xs shadow-sm cursor-pointer shrink-0 transition-colors"
                       >
                         {copiedLink ? (
                           <>
@@ -2084,8 +2158,8 @@ export function SparrowxDropEngine() {
                         <span className="text-[11px] text-zinc-500">Direct host</span>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        <div className="flex-1 rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-xs text-purple-200 truncate select-all">
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+                        <div className="flex-1 min-w-0 rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-xs text-purple-200 overflow-x-auto whitespace-nowrap select-all">
                           {directShareLink}
                         </div>
                         <button
@@ -2095,7 +2169,7 @@ export function SparrowxDropEngine() {
                             setCopiedDirectLink(true);
                             setTimeout(() => setCopiedDirectLink(false), 2000);
                           }}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-100 font-semibold px-4 h-10 text-xs cursor-pointer shrink-0 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-100 font-semibold px-4 min-h-[44px] sm:min-h-0 sm:h-10 text-xs cursor-pointer shrink-0 transition-colors"
                         >
                           {copiedDirectLink ? (
                             <>
@@ -2114,16 +2188,16 @@ export function SparrowxDropEngine() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
                   <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                    <Shield className="size-3.5 text-purple-400" aria-hidden="true" />
+                    <Shield className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
                     <span>Private · Not saved to disk</span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => burnSession("Session manually purged and burned by sender.")}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 px-3.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                     <span>Delete link now</span>
@@ -2353,7 +2427,7 @@ export function SparrowxDropEngine() {
           <div className="rounded-xl border border-white/[0.07] bg-[#080808]/80 p-5 space-y-1.5">
             <h3 className="text-xs font-semibold text-white">Can SparrowX see my files?</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              No. Files are encrypted in your browser before upload, so only your link can unlock them.
+              No. Files are encrypted in your browser before upload.
             </p>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#080808]/80 p-5 space-y-1.5">

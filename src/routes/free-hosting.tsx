@@ -525,45 +525,45 @@ function FreeHostingPage() {
   const isEligible = Boolean(u && !u.isBanned && emailOk && discordOk && guildOk);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-zinc-100">
+    <div className="min-h-dvh overflow-x-clip bg-[#000000] text-zinc-100 pb-safe">
       <FreeServiceAdSense />
       <Toaster theme="dark" position="bottom-right" />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#000000]/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
-          <Link to="/" className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#000000]/95 backdrop-blur-xl pt-safe">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-5 py-3">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
             <img
               src="/logos/sparrowx-silver.png"
               alt="SparrowX Technologies Logo"
               width={28}
               height={28}
-              className="size-7 object-contain"
+              className="size-7 object-contain shrink-0"
             />
-            <span className="font-display text-sm font-bold tracking-[0.16em] text-white">
+            <span className="font-display text-xs sm:text-sm font-bold tracking-[0.14em] sm:tracking-[0.16em] text-white">
               SPARROWX
             </span>
-            <span className="rounded-md border border-white/[0.1] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+            <span className="hidden sm:inline-block rounded-md border border-white/[0.1] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
               Free Hosting
             </span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/game"
               search={{}}
-              className="rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
+              className="inline-flex min-h-[38px] items-center rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
             >
               Paid Plans
             </Link>
             {u ? (
               <>
-                <span className="hidden rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 sm:inline-block max-w-[180px] truncate">
+                <span className="hidden rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 md:inline-block max-w-[180px] truncate">
                   {u.email}
                 </span>
                 <Link
                   to="/game/dashboard"
                   search={{}}
-                  className="rounded-lg border border-white/[0.12] bg-[#0A0A0A] px-3 py-1.5 text-xs font-semibold text-white hover:border-white/25"
+                  className="inline-flex min-h-[38px] items-center rounded-lg border border-white/[0.12] bg-[#0A0A0A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white hover:border-white/25"
                 >
                   Client Area
                 </Link>
@@ -571,7 +571,7 @@ function FreeHostingPage() {
             ) : (
               <a
                 href={`/login?next=${encodeURIComponent("/free-hosting")}`}
-                className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
+                className="inline-flex min-h-[38px] items-center rounded-lg bg-white px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
               >
                 Sign In
               </a>
@@ -580,7 +580,7 @@ function FreeHostingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-5 py-10">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 sm:px-5 py-6 sm:py-10">
         {/* Action Error / Anti-Abuse / Rate-Limit Alert Banner */}
         {actionAlert && (
           <div
@@ -656,13 +656,12 @@ function FreeHostingPage() {
                 Free Game Server Hosting
               </h1>
               <p className="text-sm leading-relaxed text-zinc-400">
-                Deploy a real game server in seconds on DDoS-shielded India hardware.
-                One free server per player with {status?.renewalDays ?? 5}-day free renewal and{" "}
-                {status?.idleSleepMinutes ?? 20}-minute idle auto-sleep.
+                Free DDoS-shielded India servers. One per player · {status?.renewalDays ?? 5}-day renewal ·{" "}
+                {status?.idleSleepMinutes ?? 20}-min idle sleep.
               </p>
             </div>
 
-            <div className="w-full max-w-xs rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
+            <div className="w-full lg:max-w-xs rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400 font-medium">Live Slot Availability</span>
                 <button
@@ -819,12 +818,12 @@ function FreeHostingPage() {
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-3">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <Mail className={`size-4 ${emailOk ? "text-emerald-400" : "text-amber-400"}`} />
-                    <div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5 min-w-0">
+                  <div className="flex items-center gap-2.5 text-xs min-w-0">
+                    <Mail className={`size-4 shrink-0 ${emailOk ? "text-emerald-400" : "text-amber-400"}`} />
+                    <div className="min-w-0">
                       <p className="font-semibold text-white">Verified Email</p>
-                      <p className="text-[11px] text-zinc-400 truncate max-w-[150px]">{u.email}</p>
+                      <p className="text-[11px] text-zinc-400 truncate">{u.email}</p>
                     </div>
                   </div>
                   {emailOk ? (

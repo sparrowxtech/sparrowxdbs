@@ -84,6 +84,22 @@ export async function handlePanelSsoGet(request: Request): Promise<Response> {
       );
     }
 
+    const { isMemberBlocked } = await import("@/lib/server/paymenter-engine.server");
+    const memberStanding = await isMemberBlocked(identity.email).catch(() => ({
+      blocked: false,
+      status: "active" as const,
+    }));
+    if (memberStanding.blocked) {
+      return Response.json(
+        {
+          ok: false,
+          code: "ACCOUNT_BANNED",
+          error: "Your account is suspended from SparrowX Game Hosting.",
+        },
+        { status: 403, headers: NO_STORE_HEADERS },
+      );
+    }
+
     if (!identity.pteroUserId) {
       return Response.json(
         {
@@ -113,7 +129,19 @@ export async function handlePanelSsoGet(request: Request): Promise<Response> {
 
     const targetServerIdentifier = extractServerIdentifierFromPanelPath(nextPath);
     if (targetServerIdentifier && !isAdmin) {
-      const ownedServers = await listUserServers(identity.pteroUserId);
+      let ownedServers: Awaited<ReturnType<typeof listUserServers>>;
+      try {
+        ownedServers = await listUserServers(identity.pteroUserId);
+      } catch {
+        return Response.json(
+          {
+            ok: false,
+            code: "PANEL_UNREACHABLE",
+            error: "Game Panel is temporarily unreachable. Please retry shortly.",
+          },
+          { status: 503, headers: NO_STORE_HEADERS },
+        );
+      }
       const ownsTarget = ownedServers.some(
         (srv) => srv.identifier.toLowerCase() === targetServerIdentifier.toLowerCase(),
       );

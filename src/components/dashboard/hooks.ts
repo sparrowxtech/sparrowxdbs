@@ -19,9 +19,25 @@ const retryNonAuth = (failureCount: number, error: Error) =>
   !isUnauthenticatedError(error) && failureCount < 2;
 
 export const useDashboard = () =>
-  useQuery({ queryKey: qk.dashboard, queryFn: () => getDashboard(), retry: retryNonAuth });
+  useQuery({
+    queryKey: qk.dashboard,
+    queryFn: () => getDashboard(),
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
+    retry: retryNonAuth,
+  });
+
 export const useServers = () =>
-  useQuery({ queryKey: qk.servers, queryFn: () => getServers(), refetchInterval: 15_000, retry: retryNonAuth });
+  useQuery({
+    queryKey: qk.servers,
+    queryFn: () => getServers(),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+    retry: retryNonAuth,
+  });
+
 export const useSubscriptions = () =>
   useQuery({ queryKey: qk.subs, queryFn: () => getSubscriptions(), retry: retryNonAuth });
 export const useTransactions = () =>
@@ -40,6 +56,7 @@ export const usePaymenterBilling = () =>
       return json.ok ? json : null;
     },
     staleTime: 20_000,
+    placeholderData: (prev) => prev,
     retry: 1,
   });
 

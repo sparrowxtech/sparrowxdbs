@@ -88,7 +88,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Cloud Infra",
     domain: "infra.sparrowx.net",
     prodUrl: "https://infra.sparrowx.net",
-    desc: "Affordable Indian cloud infrastructure: bare metal, dedicated nodes, and NVMe KVM VPS.",
+    desc: "Bare metal, dedicated nodes, and NVMe KVM VPS in India.",
     badge: "BARE METAL",
     category: "infrastructure",
     logo: "/logos/sparrowx-silver.png",
@@ -99,7 +99,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Deploy PaaS",
     domain: "deploy.sparrowx.net",
     prodUrl: "https://deploy.sparrowx.net",
-    desc: "Zero-config Git-to-Edge web app & container platform with instant SSL.",
+    desc: "Git-to-Edge deploys with instant SSL.",
     badge: "GIT PAAS",
     category: "infrastructure",
     logo: "/logos/sparrowx-network.png",
@@ -110,7 +110,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Cloud DB",
     domain: "db.sparrowx.net",
     prodUrl: "https://db.sparrowx.net",
-    desc: "Managed PostgreSQL 16 + pgvector studio with pooling and zero egress shocks.",
+    desc: "Managed PostgreSQL 16 + pgvector with zero egress shocks.",
     badge: "POSTGRES 16",
     category: "infrastructure",
     logo: "/logos/sparrowx-db.png",
@@ -121,7 +121,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Game Hosting",
     domain: "game.sparrowx.net",
     prodUrl: "https://sparrowx.net/game",
-    desc: "High-frequency nodes for FiveM, Minecraft, SA-MP, and Discord bots in India.",
+    desc: "High-clock India nodes for FiveM, Minecraft, SA-MP, and bots.",
     badge: "LOW PING",
     category: "infrastructure",
     logo: "/logos/sparrowx-main.png",
@@ -144,7 +144,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "API Gateway",
     domain: "api.sparrowx.net",
     prodUrl: "https://api.sparrowx.net",
-    desc: "Instant PostgREST endpoints over PostgreSQL schemas with scoped API keys.",
+    desc: "Instant PostgREST endpoints with scoped API keys.",
     badge: "REST + SDKS",
     category: "ai-utilities",
     logo: "/logos/sparrowx-network.png",
@@ -327,7 +327,7 @@ function OperatorLoginDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-[#0A0A0A]/95 backdrop-blur-xl border border-white/10 text-white sm:max-w-[440px] p-0 gap-0 overflow-hidden rounded-xl font-sans shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
+      <DialogContent className="bg-[#0A0A0A]/95 backdrop-blur-xl border border-white/10 text-white w-[calc(100vw-1.5rem)] max-w-[440px] max-h-[90dvh] overflow-y-auto p-0 gap-0 rounded-xl font-sans shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
         <div className="h-px w-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
         <DialogHeader className="relative px-6 pt-6 pb-4 pr-12 text-left space-y-2.5">
@@ -345,7 +345,7 @@ function OperatorLoginDialog({
               Sign In to SparrowX
             </DialogTitle>
             <DialogDescription className="text-[13px] text-zinc-400 leading-relaxed font-sans">
-              Continue with Google or GitHub for instant Single Sign-On across all SparrowX platforms and your SparrowX Coins wallet.
+              One passwordless sign-in for every SparrowX platform and your Coins wallet.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -361,7 +361,7 @@ function OperatorLoginDialog({
           )}
           <OAuthSignInButtons nextPath="/" />
           <p className="text-[11px] text-center text-zinc-500 leading-relaxed">
-            Passwordless OAuth 2.0 SSO — your isolated workspace, PostgreSQL database, and coin vault provision automatically on first sign-in.
+            Your workspace, PostgreSQL database, and wallet provision on first sign-in.
           </p>
         </div>
 
@@ -845,7 +845,7 @@ export function SparrowxMasterLanding({
     <div
       ref={landingRootRef}
       data-spx-motion="active"
-      className="min-h-screen bg-black text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+      className="min-h-dvh bg-black text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
     >
       {/* Live Sovereign Edge Dot-Matrix, Fiber Data Packets & Outer-Gutter Hardware Telemetry */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
@@ -861,7 +861,7 @@ export function SparrowxMasterLanding({
           1. MINIMAL ARCHITECTURAL TOP NAVBAR
           Semantic site navigation (natural Tab order; disclosure button, not ARIA menu)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/85 backdrop-blur-md pt-safe">
         <div
           ref={scrollProgressRef}
           aria-hidden="true"
@@ -1015,7 +1015,7 @@ export function SparrowxMasterLanding({
               <button
                 type="button"
                 onClick={() => setOperatorModalOpen(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#141414] hover:border-white/[0.22] text-xs font-medium text-zinc-100 transition-colors cursor-pointer min-h-[34px]"
+                className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-md border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#141414] hover:border-white/[0.22] text-xs font-medium text-zinc-100 transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px]"
               >
                 <Lock className="size-3 text-[#93B4FF]" aria-hidden="true" />
                 <span>Sign In</span>
@@ -1029,7 +1029,7 @@ export function SparrowxMasterLanding({
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}
               aria-controls="master-mobile-drawer"
-              className="md:hidden size-9 rounded-md bg-[#080808] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
+              className="md:hidden size-11 rounded-md bg-[#080808] border border-white/[0.14] text-white flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
             >
               {mobileMenuOpen ? (
                 <X className="size-4" aria-hidden="true" />
@@ -1044,15 +1044,18 @@ export function SparrowxMasterLanding({
         {mobileMenuOpen && (
           <div
             id="master-mobile-drawer"
-            className="md:hidden border-t border-white/[0.08] bg-black px-4 pt-3 pb-6 space-y-4 max-h-[calc(100dvh-56px)] overflow-y-auto"
+            className="md:hidden border-t border-white/[0.08] bg-black px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 max-h-[calc(100dvh-56px)] overflow-y-auto"
           >
+            <div className="sm:hidden">
+              <SparrowxWalletPill compact customerEmail={sessionUser?.email || ""} />
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {visiblePlatforms.map((svc) => (
                 <a
                   key={svc.id}
                   href={getPlatformHref(svc)}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/[0.08] hover:border-white/[0.18] flex items-center gap-3"
+                  className="min-h-[44px] p-2.5 rounded-lg bg-[#0A0A0A] border border-white/[0.08] hover:border-white/[0.18] flex items-center gap-3"
                 >
                   <img
                     src={svc.logo}
@@ -1076,7 +1079,7 @@ export function SparrowxMasterLanding({
               <a
                 href="#architecture"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+                className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
               >
                 <span>Architecture</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1084,7 +1087,7 @@ export function SparrowxMasterLanding({
               <a
                 href="#coins"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+                className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
               >
                 <span className="inline-flex items-center gap-2">
                   <SparrowxCoinIcon className="size-4" size={16} />
@@ -1095,7 +1098,7 @@ export function SparrowxMasterLanding({
               <a
                 href="/docs"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+                className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
               >
                 <span>Documentation</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1103,7 +1106,7 @@ export function SparrowxMasterLanding({
               <a
                 href="#contact"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+                className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
               >
                 <span>Contact Engineering</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1166,11 +1169,11 @@ export function SparrowxMasterLanding({
               <span className="font-semibold text-white">
                 {sessionUser.fullName || sessionUser.email}
               </span>
-              <span className="font-mono text-[11px] text-zinc-500">{sessionUser.email}</span>
+              <span className="font-mono text-[11px] text-zinc-500 break-all">{sessionUser.email}</span>
               {devConnection ? (
-                <span className="inline-flex items-center gap-1.5 rounded bg-white/[0.04] border border-white/[0.1] px-2.5 py-1 font-mono text-[11px] text-zinc-200">
-                  <Database className="size-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>
+                <span className="inline-flex items-center gap-1.5 rounded bg-white/[0.04] border border-white/[0.1] px-2.5 py-1 font-mono text-[11px] text-zinc-200 max-w-full min-w-0">
+                  <Database className="size-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
                     {devConnection.dbName} @ {devConnection.dbHost}:{devConnection.dbPort}
                   </span>
                 </span>
@@ -1262,8 +1265,8 @@ export function SparrowxMasterLanding({
             <div className="hidden sm:block h-4" aria-hidden="true" />
 
             {/* Centered Warm Welcoming Hero Content (Teleport Exit Warp Layer) */}
-            <div className="spx-hero-teleport-content relative z-10 max-w-3xl mx-auto text-center space-y-8 my-auto py-8">
-              <h1 className="spx-hero-stagger-1 font-display text-4xl sm:text-6xl md:text-[78px] font-bold tracking-[-0.035em] leading-[1.02] text-balance">
+            <div className="spx-hero-teleport-content relative z-10 w-full max-w-3xl mx-auto text-center space-y-6 sm:space-y-8 my-auto py-8">
+              <h1 className="spx-hero-stagger-1 font-display text-[2.125rem] sm:text-6xl md:text-[78px] font-bold tracking-[-0.035em] leading-[1.04] sm:leading-[1.02] text-balance break-words">
                 <span className="block text-white">
                   Build your projects
                 </span>
@@ -1272,11 +1275,11 @@ export function SparrowxMasterLanding({
                 </span>
               </h1>
 
-              <div className="spx-hero-stagger-2 flex flex-wrap items-center justify-center gap-3.5">
+              <div className="spx-hero-stagger-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-3.5">
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
-                  className="group px-6 py-3 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold text-[13px] sm:text-sm transition-colors duration-200 inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  className="group w-full sm:w-auto min-h-[44px] justify-center px-6 py-3 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold text-[13px] sm:text-sm transition-colors duration-200 inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <span>{sessionUser ? "Open Console" : "Launch Console"}</span>
                   <ArrowRight
@@ -1286,7 +1289,7 @@ export function SparrowxMasterLanding({
                 </button>
                 <a
                   href="#products"
-                  className="px-6 py-3 rounded-lg border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#121212] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] sm:text-sm transition-colors duration-200 inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  className="w-full sm:w-auto min-h-[44px] justify-center px-6 py-3 rounded-lg border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#121212] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] sm:text-sm transition-colors duration-200 inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <span>
                     {IAAS_ONLY_REVIEW_MODE
@@ -1410,10 +1413,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Every PostgreSQL cluster, deployed application, and edge proxy runs inside strict resource and "
-                      : "Every PostgreSQL cluster, KVM VPS, and game node runs inside strict hardware and "}
-                    cgroups v2 limits: dedicated compute cores, hard memory ceilings,
-                    and isolated NVMe I/O queues.
+                      ? "Every cluster and app runs under strict cgroups v2 limits—dedicated cores, hard RAM caps, and isolated NVMe I/O."
+                      : "Every cluster, VPS, and game node runs under strict cgroups v2 limits—dedicated cores, hard RAM caps, and isolated NVMe I/O."}
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     A tenant that hits its quota is throttled cleanly at that line. Everything else
@@ -1447,7 +1448,7 @@ export function SparrowxMasterLanding({
                 id="chapter-security"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[540px]"
               >
-                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#050505] p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
+                <div className="order-2 xl:order-1 xl:col-span-7 min-w-0 relative bg-[#050505] p-4 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
                   <DotMatrixWash tone="emerald" variant="radial" className="absolute inset-0" />
 
                   {/* Interactive Multi-Hop Security Verification Trace Card */}
@@ -1545,20 +1546,20 @@ export function SparrowxMasterLanding({
                     </div>
 
                     {/* Signed Token Claim Footer */}
-                    <div className="px-5 py-3.5 border-t border-white/[0.08] bg-black text-[10px] text-zinc-400 space-y-1 tabular-nums">
-                      <div className="grid grid-cols-[96px_1fr] gap-2">
+                    <div className="px-4 sm:px-5 py-3.5 border-t border-white/[0.08] bg-black text-[10px] text-zinc-400 space-y-1.5 sm:space-y-1 tabular-nums">
+                      <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
                         <span className="text-zinc-500">tenant_id</span>
-                        <span className="text-zinc-300">&quot;TNT-BOM-4920&quot;</span>
+                        <span className="text-zinc-300 break-all">&quot;TNT-BOM-4920&quot;</span>
                       </div>
-                      <div className="grid grid-cols-[96px_1fr] gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
                         <span className="text-zinc-500">scopes</span>
                         <span className="text-zinc-300 truncate">
                           [&quot;db.query&quot;, &quot;deploy.push&quot;, &quot;shield.inspect&quot;]
                         </span>
                       </div>
-                      <div className="grid grid-cols-[96px_1fr] gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
                         <span className="text-zinc-500">transport</span>
-                        <span className="text-emerald-300">TLSv1.3 · AEAD · zero-origin-leak</span>
+                        <span className="text-emerald-300 break-words">TLSv1.3 · AEAD · zero-origin-leak</span>
                       </div>
                     </div>
                   </div>
@@ -1610,12 +1611,11 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">without lock-in.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Push any Next.js, TanStack Start, Node, FastAPI, or Dockerfile repo to{" "}
+                    Push any Next.js, Node, FastAPI, or Dockerfile repo to{" "}
                     <code className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-zinc-200 text-[12px] font-mono">
                       deploy.sparrowx.net
                     </code>
-                    . Railpack auto-detects your stack, provisions wildcard SSL, and binds your
-                    managed PostgreSQL database in one click.
+                    . Auto-detected builds, wildcard SSL, and instant Postgres binding.
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     Standard SQL, standard OCI containers, and instant PostgREST endpoints mean you
@@ -1639,7 +1639,7 @@ export function SparrowxMasterLanding({
                 </div>
 
                 {/* Right Visual: Accessible Code Tabs + CLI Output */}
-                <div className="xl:col-span-7 relative bg-[#050505] p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
+                <div className="xl:col-span-7 min-w-0 relative bg-[#050505] p-4 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
                   <DotMatrixWash tone="blue" variant="diagonal" className="absolute inset-0" />
 
                   <div className="spx-scroll-reveal-visual relative z-10 space-y-4 w-full max-w-[580px] mx-auto">
@@ -1765,24 +1765,26 @@ export function SparrowxMasterLanding({
                         </button>
                       </div>
                       <div className="overflow-x-auto text-[10px] sm:text-[11px] text-zinc-400 border-t border-white/[0.07] pt-2.5">
-                        <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 text-zinc-500 pb-1">
-                          <span>SERVICE</span>
-                          <span>ENDPOINT</span>
-                          <span className="text-right">STATE</span>
-                        </div>
-                        <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
-                          <span>checkout-edge</span>
-                          <span className="text-zinc-400 truncate">checkout.deploy.sparrowx.net</span>
-                          <span className={`text-right ${deploySimStep >= 2 ? "text-emerald-400" : "text-amber-300"}`}>
-                            {deploySimStep === 0 ? "building" : deploySimStep === 1 ? "warming" : "live"}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
-                          <span>pg16-apac</span>
-                          <span className="text-zinc-400 truncate">db.sparrowx.net:5432</span>
-                          <span className={`text-right ${deploySimStep >= 3 ? "text-emerald-400" : "text-sky-300"}`}>
-                            {deploySimStep >= 3 ? "pooled" : "binding"}
-                          </span>
+                        <div className="min-w-[320px]">
+                          <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 text-zinc-500 pb-1">
+                            <span>SERVICE</span>
+                            <span>ENDPOINT</span>
+                            <span className="text-right">STATE</span>
+                          </div>
+                          <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
+                            <span>checkout-edge</span>
+                            <span className="text-zinc-400 truncate">checkout.deploy.sparrowx.net</span>
+                            <span className={`text-right ${deploySimStep >= 2 ? "text-emerald-400" : "text-amber-300"}`}>
+                              {deploySimStep === 0 ? "building" : deploySimStep === 1 ? "warming" : "live"}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
+                            <span>pg16-apac</span>
+                            <span className="text-zinc-400 truncate">db.sparrowx.net:5432</span>
+                            <span className={`text-right ${deploySimStep >= 3 ? "text-emerald-400" : "text-sky-300"}`}>
+                              {deploySimStep >= 3 ? "pooled" : "binding"}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1797,7 +1799,7 @@ export function SparrowxMasterLanding({
                 id="chapter-workloads"
                 className="scroll-mt-20 grid grid-cols-1 xl:grid-cols-12 min-h-[540px]"
               >
-                <div className="order-2 xl:order-1 xl:col-span-7 relative bg-[#050505] p-6 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
+                <div className="order-2 xl:order-1 xl:col-span-7 min-w-0 relative bg-[#050505] p-4 sm:p-10 flex items-center justify-center overflow-hidden xl:border-r border-white/[0.08]">
                   {/* Restrained geometric halftone field */}
                   <DotMatrixWash tone="amber" variant="streaks" className="absolute inset-0 opacity-35" />
 
@@ -1913,8 +1915,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Whether you're deploying containerized web apps, scaling a pgvector PostgreSQL cluster, or securing edge traffic—everything runs under one SSO and billing wallet."
-                      : "Whether you're deploying a full-stack web app, scaling a pgvector AI agent, hosting a 128-slot Mumbai FiveM or Minecraft community, or dropping an encrypted file without creating an account—everything speaks the same SSO and coin wallet."}
+                      ? "Web apps, pgvector databases, and edge security—one SSO and one wallet."
+                      : "Web apps, pgvector databases, game servers, and encrypted drops—one SSO and one wallet."}
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     Live logs, instant rollbacks, backups, firewall controls, and billing live side
@@ -1945,9 +1947,8 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">priced honestly.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    We started SparrowX after watching independent builders get hit with surprise
-                    bandwidth invoices, $2,000/month security paywalls, and everyday tools that
-                    demand a login just to share a file.
+                    Built after too many surprise egress bills, pricey security add-ons, and login
+                    walls for basic tools.
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
@@ -1971,7 +1972,7 @@ export function SparrowxMasterLanding({
                   </div>
                 </div>
 
-                <div className="xl:col-span-7 relative bg-[#050505] p-6 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
+                <div className="xl:col-span-7 min-w-0 relative bg-[#050505] p-4 sm:p-10 flex flex-col justify-center gap-4 overflow-hidden">
                   <DotMatrixWash tone="rose" variant="diagonal" className="absolute inset-0 opacity-45" />
 
                   <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[560px] mx-auto space-y-4 font-mono">
@@ -1998,7 +1999,7 @@ export function SparrowxMasterLanding({
                       </div>
 
                       {/* Interactive Architectural dotted activity pulse bar */}
-                      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2">
+                      <div className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2">
                         {Array.from({ length: 48 }).map((_, idx) => {
                           const intensity = (idx * 17 + 11) % 7;
                           const isHovered = hoveredZoneIdx === idx;
@@ -2379,8 +2380,8 @@ export function SparrowxMasterLanding({
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Fund one balance via Pay and spend across Managed PostgreSQL, Deploy PaaS, API Gateway, and Shield WAF."
-                      : "Fund one balance via Pay and spend across Infra, Game Hosting, PostgreSQL, and Shield."}
+                      ? "One balance across Cloud DB, Deploy PaaS, API Gateway, and Shield."
+                      : "One balance across Infra, Game Hosting, Cloud DB, and Shield."}
                   </p>
 
                   {/* Official Watermark-Free 3D Stacked Coins Visual */}
@@ -2577,21 +2578,20 @@ export function SparrowxMasterLanding({
                 <span className="block text-zinc-400">with SparrowX.</span>
               </h2>
               <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
-                One passwordless SSO account provisions your workspace, isolated PostgreSQL
-                database, Deploy PaaS, Shield WAF, and SparrowX Coins wallet in seconds.
+                One sign-in unlocks Cloud DB, Deploy PaaS, Shield WAF, and your Coins wallet.
               </p>
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={openConsoleOrSignIn}
-                  className="px-5 py-2.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold text-[13px] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  className="w-full sm:w-auto min-h-[44px] justify-center px-5 py-2.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-semibold text-[13px] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   <Terminal className="size-3.5" aria-hidden="true" />
                   <span>{sessionUser ? "Open Console" : "Launch Free Workspace"}</span>
                 </button>
                 <a
                   href="/docs"
-                  className="px-5 py-2.5 rounded-lg border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#121212] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#121212] hover:border-white/[0.24] text-zinc-200 hover:text-white font-medium text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                   Read the Docs
                 </a>

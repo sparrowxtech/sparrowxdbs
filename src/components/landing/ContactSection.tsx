@@ -25,7 +25,7 @@ const FOUNDER_EMAIL = "founder@sparrowx.net";
 const SECURITY_EMAIL = "security@sparrowx.net";
 
 const inputClass =
-  "w-full px-3.5 py-2.5 rounded bg-[#090B10] border border-white/25 text-white placeholder-zinc-500 focus:outline-none focus-visible:border-white focus-visible:ring-2 focus-visible:ring-white/40 transition-colors aria-[invalid=true]:border-white aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-white/50";
+  "w-full min-h-[44px] px-3.5 py-2.5 rounded bg-[#090B10] border border-white/25 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus-visible:border-white focus-visible:ring-2 focus-visible:ring-white/40 transition-colors aria-[invalid=true]:border-white aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-white/50";
 
 function CopyRow({ label, email }: { label: string; email: string }) {
   const [copied, setCopied] = useState(false);
@@ -52,7 +52,7 @@ function CopyRow({ label, email }: { label: string; email: string }) {
             /* clipboard unavailable; the mailto link still works */
           }
         }}
-        className={`size-8 rounded bg-[#0D1017] border transition-colors grid place-items-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-white/40 outline-none ${
+        className={`size-10 sm:size-8 rounded bg-[#0D1017] border transition-colors grid place-items-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-white/40 outline-none ${
           copied
             ? "border-emerald-400/60 text-emerald-400"
             : "border-white/25 text-zinc-300 hover:border-white/45 hover:text-white"
@@ -155,16 +155,15 @@ export function ContactSection() {
               <span>Talk directly with our engineering team.</span>
               <RowieEmoji pose="greeting" size="lg" title="Chat with Rowie Support" />
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-              Custom PostgreSQL clusters, dedicated Shield IP blocks, or an architecture question:
-              send it here or message our engineers personally.
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
+              Custom clusters, IP blocks, or architecture help—reach our engineers directly.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 space-y-5">
-            <div className="border border-white/20 bg-[#090B10] rounded-lg p-6 space-y-4 shadow-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+          <div className="lg:col-span-5 min-w-0 space-y-5">
+            <div className="border border-white/20 bg-[#090B10] rounded-lg p-4 sm:p-6 space-y-4 shadow-xl">
               <h3 className="text-xs font-mono text-white font-bold uppercase tracking-wider border-b border-white/15 pb-2">
                 Direct channels
               </h3>
@@ -275,7 +274,7 @@ export function ContactSection() {
             </div>
           </div>
 
-          <div className="lg:col-span-7 border border-white/20 bg-[#090B10] rounded-lg p-6 sm:p-8 space-y-5 shadow-2xl">
+          <div className="lg:col-span-7 min-w-0 border border-white/20 bg-[#090B10] rounded-lg p-5 sm:p-8 space-y-5 shadow-2xl">
             <div className="border-b border-white/15 pb-3 space-y-0.5">
               <h3 className="font-bold text-white text-base font-sans flex items-center gap-2">
                 <MessageSquare className="size-4 text-white" aria-hidden="true" />
@@ -462,7 +461,7 @@ export function ContactSection() {
                   <button
                     type="submit"
                     disabled={status === "submitting"}
-                    className="w-full sm:w-auto justify-center px-6 py-2.5 rounded bg-white hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed text-black font-bold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.16)] focus-visible:ring-2 focus-visible:ring-white/60 outline-none"
+                    className="w-full sm:w-auto min-h-[44px] justify-center px-6 py-2.5 rounded bg-white hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed text-black font-bold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.16)] focus-visible:ring-2 focus-visible:ring-white/60 outline-none"
                   >
                     {status === "submitting" ? (
                       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />

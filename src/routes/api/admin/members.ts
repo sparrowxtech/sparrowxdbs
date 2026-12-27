@@ -222,6 +222,10 @@ export const Route = createFileRoute("/api/admin/members")({
                   fullName: input.fullName ?? null,
                   makeAdmin: input.role === "admin",
                 }).catch(() => {});
+                const { syncPteroAdminRoleForEmail } = await import("@/lib/server/portal.server");
+                await syncPteroAdminRoleForEmail(input.email, {
+                  forceAdmin: input.role === "admin",
+                }).catch(() => {});
               }
               return Response.json({ ok: true, profile }, { headers: NO_STORE });
             }

@@ -25,20 +25,15 @@ export function InfraPriceCard({
   const inrPrice = computePlanPrice(plan, "INR", billingCycle);
   const primaryPrice = currency === "USD" ? usdPrice : inrPrice;
   const secondaryPrice = currency === "USD" ? inrPrice : usdPrice;
-  const isXeon = plan.processorTier === "xeon-gold";
 
   return (
     <article
-      className="group relative flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#050505] p-5 transition-colors duration-150 hover:border-white/20"
+      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 transition-colors duration-150 hover:border-white/20"
     >
       {/* Top Row: Series Label + Stock */}
-      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-        <span
-          className={`shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
-            isXeon ? "text-sky-400" : "text-red-400"
-          }`}
-        >
-          {isXeon ? "CORE COMPUTE" : "PERFORMANCE"}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+          CORE COMPUTE
         </span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-400">
           <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -57,9 +52,9 @@ export function InfraPriceCard({
       </div>
 
       {/* Dual-Currency Price */}
-      <div className="mt-4 tabular-nums">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-3xl font-extrabold tracking-tight text-white">
+      <div className="mt-4 tabular-nums min-w-0">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             {primaryPrice.formattedMonthly}
           </span>
           <span className="text-sm font-medium text-zinc-400">/mo</span>
@@ -76,35 +71,35 @@ export function InfraPriceCard({
 
       {/* Clean 2x2 Spec Matrix */}
       <div className="mt-4 mb-5 grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5">
-          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+        <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 sm:px-3 py-2.5">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
             {plan.isVds ? "DEDICATED" : "VCPU"}
           </span>
-          <span className="mt-0.5 block font-mono text-sm font-semibold text-white tabular-nums">
+          <span className="mt-0.5 block font-mono text-xs sm:text-sm font-semibold text-white tabular-nums truncate">
             {plan.coresThreads}
           </span>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5">
-          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+        <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 sm:px-3 py-2.5">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
             MEMORY
           </span>
-          <span className="mt-0.5 block font-mono text-sm font-semibold text-white tabular-nums">
+          <span className="mt-0.5 block font-mono text-xs sm:text-sm font-semibold text-white tabular-nums truncate">
             {plan.ram.replace(" (Unshared)", "")}
           </span>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5">
-          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+        <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 sm:px-3 py-2.5">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
             STORAGE
           </span>
-          <span className="mt-0.5 block font-mono text-sm font-semibold text-white tabular-nums">
+          <span className="mt-0.5 block font-mono text-xs sm:text-sm font-semibold text-white tabular-nums truncate">
             {plan.storage}
           </span>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5">
-          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+        <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 sm:px-3 py-2.5">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
             TRANSFER
           </span>
-          <span className="mt-0.5 block font-mono text-sm font-semibold text-white tabular-nums">
+          <span className="mt-0.5 block font-mono text-xs sm:text-sm font-semibold text-white tabular-nums truncate">
             {plan.transferTb} TB/mo
           </span>
         </div>
@@ -115,13 +110,9 @@ export function InfraPriceCard({
         <button
           type="button"
           onClick={() => onConfigure(plan)}
-          className={`inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 whitespace-nowrap ${
-            isXeon
-              ? "bg-[#0071C5] hover:bg-[#0284C7]"
-              : "bg-[#DC2626] hover:bg-[#EF4444]"
-          }`}
+          className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0071C5] hover:bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150"
         >
-          <span>Deploy {plan.name}</span>
+          <span className="truncate">Deploy {plan.name}</span>
           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>

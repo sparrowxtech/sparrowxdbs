@@ -185,7 +185,7 @@ export function ErrorDocumentationCenter({
   };
 
   return (
-    <div className="space-y-6 text-foreground font-sans animate-in fade-in-50 duration-200">
+    <div className="space-y-6 text-foreground font-sans animate-in fade-in-50 duration-200 overflow-x-clip min-w-0">
       {/* 1. Header Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-card/90 via-card/60 to-background/90 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
         <div className="pointer-events-none absolute -right-20 -top-20 size-80 rounded-full bg-primary/10 blur-[100px]" />
@@ -779,13 +779,13 @@ server {
           </div>
 
           {/* Severity Filter */}
-          <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1 text-xs overflow-x-auto no-scrollbar">
             {(["all", "critical", "high", "medium", "low"] as const).map((sev) => (
               <button
                 key={sev}
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
+                className={`min-h-[36px] shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
                   severityFilter === sev
                     ? "bg-primary text-primary-foreground font-semibold shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -800,7 +800,7 @@ server {
         {/* 2. Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Category Navigation & Error Directory */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="lg:col-span-4 min-w-0 space-y-4">
           {/* Category Tabs */}
           <div className="rounded-xl border border-white/10 bg-card/60 p-3 backdrop-blur-md">
             <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 px-1">
@@ -911,9 +911,9 @@ server {
         </div>
 
         {/* Right Column: Detailed Troubleshooting Article */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 min-w-0">
           {activeDoc ? (
-            <article className="rounded-2xl border border-white/10 bg-card/80 p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6">
+            <article className="rounded-2xl border border-white/10 bg-card/80 p-4 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6 min-w-0 break-words">
               {/* Article Top Meta */}
               <div className="border-b border-white/10 pb-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1004,7 +1004,7 @@ server {
                   size="sm"
                   variant="secondary"
                   onClick={() => setShowReportModal(true)}
-                  className="h-8 text-xs font-semibold gap-1.5 border border-white/10 ml-auto"
+                  className="h-9 sm:h-8 text-xs font-semibold gap-1.5 border border-white/10 sm:ml-auto"
                 >
                   <MessageSquare className="size-3.5 text-primary" />
                   <span>Report an Issue</span>
@@ -1172,18 +1172,19 @@ server {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-3 sm:p-4 backdrop-blur-md overflow-y-auto"
         >
-          <div className="relative w-full max-w-lg rounded-2xl border border-white/15 bg-[#0f0f13] p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="size-4 text-primary" />
-                <h3 className="text-sm font-bold">Report an Error or Unexpected Behavior</h3>
+          <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0f0f13] p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <MessageSquare className="size-4 text-primary shrink-0" />
+                <h3 className="text-sm font-bold truncate">Report an Error or Unexpected Behavior</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowReportModal(false)}
-                className="text-muted-foreground hover:text-white"
+                aria-label="Close report dialog"
+                className="size-9 sm:size-7 grid place-items-center text-muted-foreground hover:text-white shrink-0"
               >
                 <X className="size-4" />
               </button>
@@ -1232,11 +1233,12 @@ server {
                 report to our SOC triage queue.
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-0"
                   onClick={() => setShowReportModal(false)}
                 >
                   Cancel
@@ -1244,6 +1246,7 @@ server {
                 <Button
                   type="submit"
                   size="sm"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-0"
                   disabled={isSubmittingReport || !reportDescription.trim()}
                 >
                   {isSubmittingReport ? "Submitting..." : "Submit Report"}

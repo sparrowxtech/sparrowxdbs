@@ -12,10 +12,23 @@ const mockGetPanelSsoIdentity = vi.fn();
 const mockIsEffectiveGameAdmin = vi.fn();
 const mockListUserServers = vi.fn();
 const mockPullServerFileFromUrl = vi.fn();
+const mockSendServerPower = vi.fn();
+const mockReinstallServer = vi.fn();
+const mockSetUserPassword = vi.fn();
+const mockGetUserById = vi.fn();
+const mockFindUserByEmail = vi.fn();
+const mockCreateUser = vi.fn();
 const mockIsPteroSsoReady = vi.fn();
 const mockCheckGameAccountStanding = vi.fn();
 const mockDiagnoseGameServer = vi.fn();
 const mockExecuteGameAutoFix = vi.fn();
+const mockGetCookie = vi.fn();
+const mockGetRequestHeader = vi.fn();
+
+vi.mock("@tanstack/react-start/server", () => ({
+  getCookie: (...args: unknown[]) => mockGetCookie(...args),
+  getRequestHeader: (...args: unknown[]) => mockGetRequestHeader(...args),
+}));
 
 vi.mock("@/lib/server/portal.server", () => ({
   getPanelSsoIdentity: (...args: unknown[]) => mockGetPanelSsoIdentity(...args),
@@ -28,6 +41,12 @@ vi.mock("@/lib/server/ptero.server", async (importOriginal) => {
     ...actual,
     listUserServers: (...args: unknown[]) => mockListUserServers(...args),
     pullServerFileFromUrl: (...args: unknown[]) => mockPullServerFileFromUrl(...args),
+    sendServerPower: (...args: unknown[]) => mockSendServerPower(...args),
+    reinstallServer: (...args: unknown[]) => mockReinstallServer(...args),
+    setUserPassword: (...args: unknown[]) => mockSetUserPassword(...args),
+    getUserById: (...args: unknown[]) => mockGetUserById(...args),
+    findUserByEmail: (...args: unknown[]) => mockFindUserByEmail(...args),
+    createUser: (...args: unknown[]) => mockCreateUser(...args),
   };
 });
 
@@ -303,6 +322,296 @@ describe("hardened /api/game/panel-sso route security", () => {
       lastStatus = res.status;
     }
     expect(lastStatus).toBe(429);
+  });
+
+  it("returns 503 PANEL_UNREACHABLE when Pterodactyl API fails during server ownership check", async () => {
+    mockGetPanelSsoIdentity.mockResolvedValue({
+      mode: "live",
+      pteroUserId: 77,
+      username: "player77",
+      email: "panel-down@example.com",
+    });
+    mockListUserServers.mockRejectedValueOnce(new Error("connect ECONNREFUSED 127.0.0.1:8090"));
+    const { handlePanelSsoGet } = await import("@/routes/api/game/panel-sso");
+    const req = new Request("https://game.sparrowx.net/api/game/panel-sso?next=%2Fserver%2Fown12345", {
+      headers: { "x-real-ip": "198.51.100.25" },
+    });
+    const res = await handlePanelSsoGet(req);
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code: string; error: string };
+    expect(body.code).toBe("PANEL_UNREACHABLE");
+    expect(body.error).not.toContain("127.0.0.1");
+  });
+});
+
+describe("hardened portal.server.ts Panel <-> Client Area communication", () => {
+  const prevAppKey = process.env.PTERO_APPLICATION_API_KEY;
+  const prevClientKey = process.env.PTERO_CLIENT_API_KEY;
+  const prevPanelUrl = process.env.PTERO_URL;
+  const prevSessionSecret = process.env.SESSION_SECRET;
+  const prevPgUrl = process.env.DATABASE_URL;
+  const prevPostgrestUrl = process.env.POSTGREST_URL;
+
+  async function signSessionFor(email: string, sub = "USR-PORTAL-1", fullName = "Portal Player") {
+    const { createMasterSsoToken } = await import("@/lib/server/master-sso.server");
+    const token = await createMasterSsoToken({
+      id: sub,
+      email,
+      fullName,
+      role: "client",
+      tenantId: "TNT-PORTAL-1",
+    });
+    mockGetCookie.mockReturnValue(token);
+    mockGetRequestHeader.mockReturnValue(`sparrowx_sso=${token}`);
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    process.env.PTERO_APPLICATION_API_KEY = "ptla_test_app_key_1234567890";
+    process.env.PTERO_CLIENT_API_KEY = "ptlc_test_client_key_1234567890";
+    process.env.PTERO_URL = "https://game.panel.sparrowx.net";
+    process.env.SESSION_SECRET = "sparrowx-test-session-secret-key-2026-32bytes";
+    delete process.env.DATABASE_URL;
+    delete process.env.POSTGREST_URL;
+
+    mockCheckGameAccountStanding.mockResolvedValue({ isBanned: false, banReason: null });
+    mockIsPteroSsoReady.mockResolvedValue(true);
+    mockFindUserByEmail.mockResolvedValue({
+      id: 77,
+      username: "portalplayer",
+      email: "portal@example.com",
+      first_name: "Portal",
+      last_name: "Client",
+    });
+    mockGetUserById.mockResolvedValue({
+      id: 77,
+      username: "portalplayer",
+      email: "portal@example.com",
+      first_name: "Portal",
+      last_name: "Client",
+    });
+    mockListUserServers.mockResolvedValue([
+      {
+        id: 101,
+        identifier: "own12345",
+        name: "Survival SMP",
+        description: "Primary MC",
+        nestId: 1,
+        eggId: 3,
+        eggName: "Paper",
+        dockerImage: "ghcr.io/pterodactyl/yolks:java_21",
+        status: "ONLINE",
+        address: "play.sparrowx.net:25565",
+        ramLimitMb: 4096,
+        cpuLimit: 200,
+        diskLimitGb: 40,
+        ramUsedMb: 1536,
+        cpuUsed: 38,
+        diskUsedMb: 4200,
+        uptimeMs: 900_000,
+        isSuspended: false,
+        isInstalling: false,
+        telemetryDegraded: false,
+      },
+      {
+        id: 102,
+        identifier: "susp1234",
+        name: "Suspended Server",
+        description: null,
+        nestId: 1,
+        eggId: 3,
+        eggName: "Paper",
+        dockerImage: null,
+        status: "SUSPENDED",
+        address: "play.sparrowx.net:25566",
+        ramLimitMb: 2048,
+        cpuLimit: 100,
+        diskLimitGb: 20,
+        ramUsedMb: null,
+        cpuUsed: null,
+        diskUsedMb: null,
+        uptimeMs: null,
+        isSuspended: true,
+        isInstalling: false,
+        telemetryDegraded: false,
+      },
+      {
+        id: 103,
+        identifier: "inst1234",
+        name: "Installing Server",
+        description: null,
+        nestId: 1,
+        eggId: 3,
+        eggName: "Paper",
+        dockerImage: null,
+        status: "INSTALLING",
+        address: null,
+        ramLimitMb: 2048,
+        cpuLimit: 100,
+        diskLimitGb: 20,
+        ramUsedMb: null,
+        cpuUsed: null,
+        diskUsedMb: null,
+        uptimeMs: null,
+        isSuspended: false,
+        isInstalling: true,
+        telemetryDegraded: false,
+      },
+    ]);
+    mockSendServerPower.mockResolvedValue(undefined);
+    mockReinstallServer.mockResolvedValue(undefined);
+    mockSetUserPassword.mockResolvedValue({
+      id: 77,
+      username: "portalplayer",
+      email: "portal@example.com",
+      first_name: "Portal",
+      last_name: "Client",
+    });
+
+    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
+      "@/lib/server/portal.server",
+    );
+    portal.resetPortalCachesForTests();
+  });
+
+  afterEach(() => {
+    if (prevAppKey === undefined) delete process.env.PTERO_APPLICATION_API_KEY;
+    else process.env.PTERO_APPLICATION_API_KEY = prevAppKey;
+    if (prevClientKey === undefined) delete process.env.PTERO_CLIENT_API_KEY;
+    else process.env.PTERO_CLIENT_API_KEY = prevClientKey;
+    if (prevPanelUrl === undefined) delete process.env.PTERO_URL;
+    else process.env.PTERO_URL = prevPanelUrl;
+    if (prevSessionSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = prevSessionSecret;
+    if (prevPgUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevPgUrl;
+    if (prevPostgrestUrl === undefined) delete process.env.POSTGREST_URL;
+    else process.env.POSTGREST_URL = prevPostgrestUrl;
+  });
+
+  it("exposes panelHealth and billingSummary in dashboard() and gracefully degrades when Panel is unreachable", async () => {
+    await signSessionFor("portal@example.com");
+    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
+      "@/lib/server/portal.server",
+    );
+
+    const dash = await portal.dashboard();
+    expect(dash.panelHealth.status).toBe("connected");
+    expect(dash.panelHealth.configured).toBe(true);
+    expect(dash.panelHealth.linked).toBe(true);
+    expect(dash.panelHealth.ssoReady).toBe(true);
+    expect(dash.billingSummary).toEqual(
+      expect.objectContaining({
+        activeServices: expect.any(Number),
+        unpaidInvoices: expect.any(Number),
+        openTickets: expect.any(Number),
+      }),
+    );
+
+    const list = await portal.servers();
+    expect(list).toHaveLength(3);
+    expect(list[0]).toEqual(
+      expect.objectContaining({
+        identifier: "own12345",
+        address: "play.sparrowx.net:25565",
+        diskUsedMb: 4200,
+        uptimeMs: 900_000,
+        isSuspended: false,
+        isInstalling: false,
+        ssoUrl: "/api/game/panel-sso?next=%2Fserver%2Fown12345",
+      }),
+    );
+
+    // Simulate Wings/Panel outage -> servers() degrades to [] without crashing and panelHealth becomes degraded
+    mockListUserServers.mockRejectedValueOnce(new Error("connect ECONNREFUSED http://host.docker.internal:8090"));
+    const degradedList = await portal.servers();
+    expect(degradedList).toEqual([]);
+
+    const dashAfterOutage = await portal.dashboard();
+    expect(dashAfterOutage.panelHealth.status).toBe("degraded");
+    expect(dashAfterOutage.panelHealth.message).not.toContain("host.docker.internal");
+  });
+
+  it("enforces auth, banned standing, IDOR, suspended/installing guards, and sanitized errors on power & reinstall actions", async () => {
+    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
+      "@/lib/server/portal.server",
+    );
+
+    // Unauthenticated rejected
+    mockGetCookie.mockReturnValue(undefined);
+    mockGetRequestHeader.mockReturnValue(null);
+    await expect(portal.powerAction("own12345", "restart")).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+
+    // Authenticated owner can send power signals including kill
+    await signSessionFor("portal@example.com");
+    const okPower = await portal.powerAction("own12345", "kill");
+    expect(okPower.ok).toBe(true);
+    expect(mockSendServerPower).toHaveBeenCalledWith("own12345", "kill");
+
+    // IDOR rejected with FORBIDDEN
+    await expect(portal.powerAction("victim99", "restart")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(portal.triggerServerReinstall(999)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    // Suspended server rejected with FORBIDDEN
+    await expect(portal.powerAction("susp1234", "start")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(portal.triggerServerReinstall(102)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    // Installing server rejected with BAD_REQUEST
+    await expect(portal.powerAction("inst1234", "start")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+
+    // Banned account rejected with FORBIDDEN
+    mockCheckGameAccountStanding.mockResolvedValueOnce({ isBanned: true, banReason: "Abuse" });
+    await expect(portal.powerAction("own12345", "start")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    // Sanitized error when Panel power endpoint fails with secret/internal URL
+    mockSendServerPower.mockRejectedValueOnce(
+      new Error("fetch http://host.docker.internal:8090 failed Bearer ptlc_secret123456"),
+    );
+    await expect(portal.powerAction("own12345", "restart")).rejects.toSatisfy((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      return !msg.includes("host.docker.internal") && !msg.includes("ptlc_secret");
+    });
+  });
+
+  it("supports panel credential reset & reveal while sanitizing panel errors and blocking banned accounts", async () => {
+    await signSessionFor("portal@example.com");
+    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
+      "@/lib/server/portal.server",
+    );
+
+    const reset = await portal.resetPassword("StrongPass!2026");
+    expect(reset.password).toBe("StrongPass!2026");
+    expect(reset.username).toBe("portalplayer");
+
+    const revealed = await portal.revealPassword();
+    expect(revealed).toBe("StrongPass!2026");
+
+    // Banned account cannot reveal or reset password
+    mockCheckGameAccountStanding.mockResolvedValueOnce({ isBanned: true, banReason: "Tos" });
+    await expect(portal.revealPassword()).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Panel failure during password reset is sanitized
+    mockSetUserPassword.mockRejectedValueOnce(
+      new Error("fetch http://127.0.0.1:8090/api/application/users/77 Bearer ptla_leak123"),
+    );
+    await expect(portal.resetPassword("AnotherPass!2026")).rejects.toSatisfy((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      return !msg.includes("127.0.0.1") && !msg.includes("ptla_leak");
+    });
   });
 });
 

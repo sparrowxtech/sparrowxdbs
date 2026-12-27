@@ -60,8 +60,8 @@ function NotFoundComponent() {
   }, []);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center space-y-4">
+    <div className="flex min-h-dvh items-center justify-center overflow-x-clip bg-background px-4 py-8">
+      <div className="w-full max-w-md min-w-0 text-center space-y-4">
         <div className="mx-auto flex justify-center">
           <RowieMascot3D pose="running" size="lg" priority />
         </div>
@@ -71,14 +71,14 @@ function NotFoundComponent() {
         <h1 className="text-2xl font-bold text-foreground">
           Redirecting you to the right page…
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground break-words">
           Detected a mistyped path and auto-corrected it to{" "}
-          <span className="font-mono text-foreground">{targetPath}</span>.
+          <span className="font-mono text-foreground break-all">{targetPath}</span>.
         </p>
         <div className="pt-2">
           <Link
             to={targetPath.startsWith("/") ? targetPath : "/"}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Continue now
           </Link>
@@ -95,8 +95,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="max-w-lg w-full text-center space-y-4">
+    <div className="flex min-h-dvh items-center justify-center overflow-x-clip bg-background px-4 py-8">
+      <div className="max-w-lg w-full min-w-0 text-center space-y-4">
         <div className="mx-auto flex justify-center">
           <RowieMascot3D pose="error" size="lg" priority />
         </div>
@@ -107,7 +107,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           The browser encountered an interrupted session state while rendering the dashboard.
         </p>
 
-        <div className="pt-2 flex flex-wrap justify-center gap-2.5">
+        <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -126,7 +126,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 shadow-sm"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 shadow-sm"
           >
             Reset Session & Reload
           </button>
@@ -137,17 +137,17 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md border border-input bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-md border border-input bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Retry
           </button>
         </div>
 
-        <div className="pt-4 flex items-center justify-center gap-4 text-xs font-mono text-muted-foreground border-t border-border">
+        <div className="pt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-mono text-muted-foreground border-t border-border">
           <a href="https://netsec.sparrowx.net" className="hover:text-primary transition-colors">
             netsec.sparrowx.net (NetSec)
           </a>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <a href="https://db.sparrowx.net" className="hover:text-primary transition-colors">
             db.sparrowx.net (Database)
           </a>
@@ -204,7 +204,7 @@ function RootShell({ children }: { children: ReactNode }) {
           crossOrigin="anonymous"
         />
       </head>
-      <body suppressHydrationWarning>
+      <body className="min-h-dvh overflow-x-clip" suppressHydrationWarning>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black focus:shadow-xl"

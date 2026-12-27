@@ -31,7 +31,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "Next.js App Router",
     framework: "nextjs",
     badge: "SSR / Edge",
-    description: "Production React full-stack template with Railpack zero-config.",
+    description: "Zero-config React full-stack template on Railpack.",
     repoUrl: "https://github.com/vercel/next-learn",
     branch: "main",
     buildCommand: "npm run build",
@@ -44,7 +44,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "TanStack Start",
     framework: "tanstack",
     badge: "Full-Stack",
-    description: "Type-safe SSR routing and server functions on Nitro.",
+    description: "Type-safe SSR routing powered by Nitro.",
     repoUrl: "https://github.com/TanStack/router",
     branch: "main",
     buildCommand: "npm run build",
@@ -57,7 +57,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "Vite / React",
     framework: "vite",
     badge: "SPA / Static",
-    description: "Fast single-page frontend built and served on Mumbai Edge.",
+    description: "Fast single-page frontend on SparrowX Edge.",
     repoUrl: "https://github.com/vitejs/vite",
     branch: "main",
     buildCommand: "npm run build",
@@ -70,7 +70,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "Node.js / Express",
     framework: "node",
     badge: "API / Worker",
-    description: "REST API, webhook service, or Discord/Telegram bot runtime.",
+    description: "REST API, webhook handler, or bot runtime.",
     repoUrl: "https://github.com/expressjs/express",
     branch: "master",
     buildCommand: "npm install",
@@ -83,7 +83,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "Python / FastAPI",
     framework: "python",
     badge: "ASGI / AI",
-    description: "Async Python API server powered by Uvicorn and Railpack.",
+    description: "Async Python API on Uvicorn and Railpack.",
     repoUrl: "https://github.com/fastapi/full-stack-fastapi-template",
     branch: "master",
     buildCommand: "pip install -r requirements.txt",
@@ -96,7 +96,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: "Dockerfile Container",
     framework: "docker",
     badge: "BuildKit OCI",
-    description: "Bring any Go, Rust, Bun, or custom Dockerfile image.",
+    description: "Deploy any Go, Rust, Bun, or custom container.",
     repoUrl: "https://github.com/docker/getting-started-app",
     branch: "main",
     buildCommand: "docker build .",
@@ -233,7 +233,7 @@ export function StatusBadge({ status }: { status: string }) {
   const s = status.toLowerCase();
   if (s === "ready" || s === "live" || s === "active") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-400 whitespace-nowrap shrink-0">
         <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
         <span>{status === "Ready" ? "Live" : status}</span>
       </span>
@@ -241,7 +241,7 @@ export function StatusBadge({ status }: { status: string }) {
   }
   if (s === "building" || s === "queued" || s === "pending") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-400">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-400 whitespace-nowrap shrink-0">
         <span className="size-1.5 rounded-full bg-amber-400 animate-pulse" />
         <span>{status}</span>
       </span>
@@ -249,14 +249,14 @@ export function StatusBadge({ status }: { status: string }) {
   }
   if (s === "failed" || s === "error") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-400">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-400 whitespace-nowrap shrink-0">
         <span className="size-1.5 rounded-full bg-red-400" />
         <span>{status}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-zinc-400">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-zinc-400 whitespace-nowrap shrink-0">
       <span className="size-1.5 rounded-full bg-zinc-500" />
       <span>{status}</span>
     </span>

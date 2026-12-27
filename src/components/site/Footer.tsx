@@ -4,10 +4,10 @@ import { buildWhatsAppSupportUrl, DISCORD_SUPPORT_URL } from "@/lib/whatsapp-sup
 
 export function Footer() {
   const linkClass =
-    "min-h-8 inline-flex items-center hover:text-white transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400";
+    "min-h-11 sm:min-h-8 inline-flex items-center hover:text-white transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400";
   return (
-    <footer className="border-t border-white/[0.08] bg-[#05060a]">
-      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-12 md:flex-row md:items-center md:justify-between">
+    <footer className="overflow-x-clip border-t border-white/[0.08] bg-[#05060a] pb-safe">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 sm:px-5 py-10 sm:py-12 md:flex-row md:items-center md:justify-between">
         <div>
           <Brand />
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-400">

@@ -79,7 +79,7 @@ export function SpotlightCard({
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
       className={cn(
-        "spx-shield-card relative overflow-clip rounded-xl bg-[#090D15] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_36px_-18px_rgba(0,0,0,0.72)] transition-[border-color,background-color] duration-200 hover:border-white/[0.16]",
+        "spx-shield-card relative min-w-0 overflow-clip rounded-xl bg-[#090D15] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_36px_-18px_rgba(0,0,0,0.72)] transition-[border-color,background-color] duration-200 hover:border-white/[0.16]",
         className,
       )}
       {...rest}
@@ -143,9 +143,9 @@ export function KpiSparklineCard({
     : series;
 
   return (
-    <SpotlightCard tone={tone} className="p-4 flex flex-col justify-between">
+    <SpotlightCard tone={tone} className="p-3.5 sm:p-4 flex flex-col justify-between">
       {/* Tier 1: Label + Concise Status Pill */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 min-w-0">
         <span className="inline-flex items-center gap-1.5 min-w-0 text-xs font-medium text-[#9AA5B8]">
           <Icon className="size-3.5 text-[#6E7B91] shrink-0" aria-hidden="true" />
           <span className="truncate">{label}</span>
@@ -182,10 +182,10 @@ export function KpiSparklineCard({
       </div>
 
       {/* Tier 2: Large Tabular Value + Calm Baseline / Micro-Sparkline */}
-      <div className="mt-3 flex items-end justify-between gap-3">
+      <div className="mt-3 flex items-end justify-between gap-2 sm:gap-3 min-w-0">
         <div
           className={cn(
-            "font-mono text-3xl leading-none font-semibold tracking-tight tabular-nums truncate",
+            "min-w-0 font-mono text-2xl sm:text-3xl leading-none font-semibold tracking-tight tabular-nums truncate",
             tone === "crimson"
               ? "text-[#F43F5E]"
               : tone === "emerald"
@@ -353,7 +353,7 @@ export function LivingPerimeterRadar({
   ];
 
   return (
-    <div className="spx-cockpit-frame relative w-full min-h-[300px] flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#060910] p-3.5 sm:p-4 overflow-clip">
+    <div className="spx-cockpit-frame relative w-full min-w-0 min-h-[300px] flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#060910] p-3 sm:p-4 overflow-clip">
       {/* Top Telemetry Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07] font-mono text-[10px]">
         <div className="flex items-center gap-2 min-w-0">
@@ -469,9 +469,9 @@ export function LivingPerimeterRadar({
       {/* Selected Node Interactive Telemetry Bar */}
       <div
         data-testid="radar-selected-node"
-        className="mb-2 rounded-lg border border-white/[0.08] bg-[#090D15]/95 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums"
+        className="mb-2 rounded-lg border border-white/[0.08] bg-[#090D15]/95 px-2.5 py-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 font-mono text-[10px] tabular-nums"
       >
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5 sm:pb-0">
           {visibleBlips.map((b) => (
             <button
               key={b.id}
@@ -479,7 +479,7 @@ export function LivingPerimeterRadar({
               aria-pressed={activeBlip.id === b.id}
               onClick={() => setSelectedBlipId(b.id)}
               className={cn(
-                "rounded px-1.5 py-0.5 transition-colors cursor-pointer",
+                "min-h-[44px] sm:min-h-[26px] rounded px-2.5 sm:px-1.5 py-1.5 sm:py-0.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap",
                 activeBlip.id === b.id
                   ? "bg-[#38BDF8]/18 text-[#BAE6FD] border border-[#38BDF8]/40 font-semibold"
                   : "text-[#6E7B91] hover:text-[#E6EDF7] border border-transparent",
@@ -489,27 +489,27 @@ export function LivingPerimeterRadar({
             </button>
           ))}
         </div>
-        <span className="text-[#CBD5E1] truncate">
+        <span className="text-[#CBD5E1] min-w-0 break-words sm:truncate">
           <strong className="text-[#F3F6FB]">{activeBlip.label}</strong> · {activeBlip.region} ·{" "}
           <span className="text-[#10B981]">{activeBlip.latency}</span> · {activeBlip.tls} · {rulesArmed} WAF Rules
         </span>
       </div>
 
       {/* Bottom Corner Telemetry Micro-Strip */}
-      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.07] font-mono text-[10px] tabular-nums">
-        <div>
-          <span className="text-[#6E7B91] block">EDGE STATE</span>
-          <span className="font-semibold" style={{ color: accentHex }}>
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-white/[0.07] font-mono text-[9.5px] sm:text-[10px] tabular-nums">
+        <div className="min-w-0">
+          <span className="text-[#6E7B91] block truncate">EDGE STATE</span>
+          <span className="font-semibold block truncate" style={{ color: accentHex }}>
             {isCritical ? "MITIGATING" : isElevated ? "ELEVATED" : "ARMED"}
           </span>
         </div>
-        <div className="text-center">
-          <span className="text-[#6E7B91] block">ASSETS WATCHED</span>
-          <span className="text-[#F3F6FB] font-semibold">{Math.max(assetCount, 1)} ACTIVE</span>
+        <div className="min-w-0 text-center">
+          <span className="text-[#6E7B91] block truncate">ASSETS WATCHED</span>
+          <span className="text-[#F3F6FB] font-semibold block truncate">{Math.max(assetCount, 1)} ACTIVE</span>
         </div>
-        <div className="text-right">
-          <span className="text-[#6E7B91] block">SSL / EDGE</span>
-          <span className="text-[#10B981] font-semibold">TLSv1.3 OK</span>
+        <div className="min-w-0 text-right">
+          <span className="text-[#6E7B91] block truncate">SSL / EDGE</span>
+          <span className="text-[#10B981] font-semibold block truncate">TLSv1.3 OK</span>
         </div>
       </div>
     </div>
@@ -656,11 +656,11 @@ export function TacticalCodeFrame({
   };
 
   return (
-    <div className="spx-shield-card rounded-xl border border-white/[0.09] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+    <div className="spx-shield-card min-w-0 rounded-xl border border-white/[0.09] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
       {/* Terminal Frame Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-white/[0.08] bg-[#0D121D]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-3.5 py-2 border-b border-white/[0.08] bg-[#0D121D]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
             <span className="size-2 rounded-full bg-white/[0.16]" />
             <span className="size-2 rounded-full bg-white/[0.16]" />
             <span className="size-2 rounded-full bg-white/[0.16]" />
@@ -673,14 +673,14 @@ export function TacticalCodeFrame({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setWrapLines((w) => !w)}
             aria-pressed={wrapLines}
             aria-label={wrapLines ? "Disable line wrapping" : "Enable line wrapping"}
             className={cn(
-              "inline-flex min-h-[28px] items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer",
+              "inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-1 rounded-md border px-2.5 sm:px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer",
               wrapLines
                 ? "border-white/[0.18] bg-white/[0.08] text-[#F3F6FB]"
                 : "border-white/[0.08] bg-transparent text-[#9AA5B8] hover:text-[#F3F6FB]",
@@ -693,7 +693,7 @@ export function TacticalCodeFrame({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1 text-[11px] font-medium text-[#F3F6FB] transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-3 sm:px-2.5 py-1 text-[11px] font-medium text-[#F3F6FB] transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="size-3 text-[#10B981]" aria-hidden="true" />
@@ -707,7 +707,7 @@ export function TacticalCodeFrame({
             <button
               type="button"
               onClick={onDownload}
-              className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-[#10B981]/35 bg-[#10B981]/12 hover:bg-[#10B981]/20 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] transition-colors cursor-pointer"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-1.5 rounded-md border border-[#10B981]/35 bg-[#10B981]/12 hover:bg-[#10B981]/20 px-3 sm:px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] transition-colors cursor-pointer"
             >
               <Download className="size-3" aria-hidden="true" />
               <span>{downloadLabel}</span>
@@ -792,7 +792,7 @@ export function EdgeTrafficFlowDiagram({
   };
 
   return (
-    <div className="spx-shield-card rounded-xl border border-white/[0.08] bg-[#060910] p-4 sm:p-5 space-y-4">
+    <div className="spx-shield-card min-w-0 rounded-xl border border-white/[0.08] bg-[#060910] p-3.5 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="space-y-0.5 min-w-0">
           <div className="text-xs font-semibold text-[#F3F6FB] flex flex-wrap items-center gap-2">
@@ -825,7 +825,7 @@ export function EdgeTrafficFlowDiagram({
             type="button"
             disabled={checking}
             onClick={onCheckDnsLive}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-55 px-3 py-1.5 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-[32px] w-full sm:w-auto justify-center items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-55 px-3 py-1.5 text-xs font-medium text-[#F3F6FB] transition-colors cursor-pointer"
           >
             <RefreshCw className={cn("size-3.5 text-[#10B981]", checking && "animate-spin")} aria-hidden="true" />
             <span>{checking ? "Checking Live DNS…" : "Check DNS Live"}</span>
@@ -988,7 +988,7 @@ export function EdgeTrafficFlowDiagram({
               onClick={() => setRevealKey((r) => !r)}
               aria-pressed={revealKey}
               aria-label={revealKey ? "Mask Edge WAF sensor key" : "Reveal Edge WAF sensor key"}
-              className="inline-flex size-8 items-center justify-center rounded-md border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] text-[#CBD5E1] hover:text-white cursor-pointer"
+              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:size-8 items-center justify-center rounded-md border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] text-[#CBD5E1] hover:text-white cursor-pointer"
             >
               {revealKey ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
             </button>
@@ -996,7 +996,7 @@ export function EdgeTrafficFlowDiagram({
               type="button"
               onClick={() => void copySensorKey()}
               aria-label="Copy Edge WAF sensor key"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-2.5 text-xs font-medium text-[#F3F6FB] cursor-pointer"
+              className="inline-flex min-h-[44px] sm:min-h-0 sm:h-8 items-center gap-1.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] px-3 sm:px-2.5 text-xs font-medium text-[#F3F6FB] cursor-pointer"
             >
               {copiedKey ? (
                 <Check className="size-3.5 text-[#10B981]" aria-hidden="true" />
@@ -1053,9 +1053,9 @@ export function LiveEdgeTelemetryTicker({
   return (
     <section
       aria-label="Live Edge Telemetry Ticker"
-      className="spx-shield-card rounded-xl border border-white/[0.08] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+      className="spx-shield-card min-w-0 rounded-xl border border-white/[0.08] bg-[#060910] overflow-clip shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-white/[0.07] bg-[#0B101B]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2.5 border-b border-white/[0.07] bg-[#0B101B]">
         <div className="flex items-center gap-2.5 min-w-0">
           <Terminal className="size-3.5 text-[#E6EDF7] shrink-0" aria-hidden="true" />
           <span className="font-mono text-xs font-semibold text-[#F3F6FB] truncate">
@@ -1067,8 +1067,8 @@ export function LiveEdgeTelemetryTicker({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <div className="inline-flex items-center rounded-md border border-white/[0.09] bg-[#060910] p-0.5 font-mono text-[10px]">
+        <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+          <div className="inline-flex items-center overflow-x-auto max-w-full rounded-md border border-white/[0.09] bg-[#060910] p-0.5 font-mono text-[10px]">
             {(
               [
                 { id: "ALL", label: "All" },
@@ -1083,7 +1083,7 @@ export function LiveEdgeTelemetryTicker({
                 aria-pressed={filter === item.id}
                 onClick={() => setFilter(item.id)}
                 className={cn(
-                  "rounded px-2 py-0.5 transition-colors cursor-pointer",
+                  "min-h-[44px] sm:min-h-[24px] rounded px-2.5 sm:px-2 py-1 sm:py-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   filter === item.id
                     ? "bg-white/[0.12] text-[#F3F6FB] font-semibold"
                     : "text-[#9AA5B8] hover:text-[#F3F6FB]",
@@ -1098,7 +1098,7 @@ export function LiveEdgeTelemetryTicker({
             type="button"
             onClick={() => setExpanded((e) => !e)}
             aria-expanded={expanded}
-            className="inline-flex min-h-[26px] items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 font-mono text-[10px] text-[#CBD5E1] cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-[26px] items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2.5 sm:px-2 py-1 font-mono text-[10px] text-[#CBD5E1] cursor-pointer shrink-0"
           >
             {expanded ? <ChevronDown className="size-3" aria-hidden="true" /> : <ChevronUp className="size-3" aria-hidden="true" />}
             <span>{expanded ? "Collapse" : "Expand"}</span>
@@ -1120,7 +1120,7 @@ export function LiveEdgeTelemetryTicker({
               filteredEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="px-4 py-2 grid grid-cols-1 sm:grid-cols-[78px_86px_148px_minmax(0,1fr)_64px] items-center gap-2 sm:gap-3 hover:bg-white/[0.025]"
+                  className="px-3.5 sm:px-4 py-2 grid grid-cols-1 sm:grid-cols-[78px_86px_148px_minmax(0,1fr)_64px] items-start sm:items-center gap-1.5 sm:gap-3 hover:bg-white/[0.025]"
                 >
                   <span className="text-[#6E7B91] truncate">{ev.timestamp}</span>
                   <span>
@@ -1133,10 +1133,10 @@ export function LiveEdgeTelemetryTicker({
                       {ev.badge}
                     </span>
                   </span>
-                  <span className="text-[#E6EDF7] truncate" translate="no">
+                  <span className="text-[#E6EDF7] break-all sm:truncate" translate="no">
                     {ev.source}
                   </span>
-                  <span className="text-[#9AA5B8] min-w-0 truncate">{ev.message}</span>
+                  <span className="text-[#9AA5B8] min-w-0 break-words sm:truncate">{ev.message}</span>
                   <span className="text-[#6E7B91] sm:text-right">
                     {typeof ev.latencyMs === "number" ? `${ev.latencyMs}ms` : "—"}
                   </span>
@@ -1206,10 +1206,10 @@ export function CockpitReadinessHud({
         : "#10B981";
 
   return (
-    <div className="spx-shield-card spx-cockpit-frame rounded-2xl border border-white/[0.1] bg-[#070B13]/95 p-4 sm:p-5">
-      <div className="grid grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)_auto] gap-5 items-center">
+    <div className="spx-shield-card spx-cockpit-frame min-w-0 rounded-2xl border border-white/[0.1] bg-[#070B13]/95 p-3.5 sm:p-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:gap-5 items-center">
         {/* LEFT: Security Score Ring + Posture Status */}
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
           <div className="relative size-[86px] shrink-0 grid place-items-center">
             <svg viewBox="0 0 86 86" className="block w-full h-full -rotate-90" aria-hidden="true">
               <circle
@@ -1290,14 +1290,14 @@ export function CockpitReadinessHud({
         {/* CENTER: 4 Essential Web Security Pillars */}
         <div
           aria-label="Essential web security pillars"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
         >
           {subsystems.map((pod) => (
             <button
               key={pod.id}
               type="button"
               onClick={() => onJumpToSection(pod.targetSectionId)}
-              className="group rounded-xl border border-white/[0.08] bg-[#0B101B]/90 hover:bg-[#101726] hover:border-white/[0.2] px-3 py-2.5 text-left transition-colors cursor-pointer min-w-0"
+              className="group min-h-[44px] rounded-xl border border-white/[0.08] bg-[#0B101B]/90 hover:bg-[#101726] hover:border-white/[0.2] px-3 py-2.5 text-left transition-colors cursor-pointer min-w-0"
             >
               <div className="flex items-center justify-between gap-1.5">
                 <span
@@ -1335,11 +1335,11 @@ export function CockpitReadinessHud({
         </div>
 
         {/* RIGHT: Two Focused Controls */}
-        <div className="flex flex-wrap xl:flex-col gap-2 shrink-0 xl:min-w-[148px]">
+        <div className="flex flex-col sm:flex-row xl:flex-col gap-2 shrink-0 xl:min-w-[148px]">
           <button
             type="button"
             onClick={onStartTour}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E0F2FE] to-[#7DD3FC] hover:from-white hover:to-[#BAE6FD] px-3.5 text-xs font-semibold text-[#04131E] shadow-[0_6px_20px_-8px_rgba(56,189,248,0.6)] transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-0 sm:h-9 w-full sm:w-auto xl:w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E0F2FE] to-[#7DD3FC] hover:from-white hover:to-[#BAE6FD] px-3.5 text-xs font-semibold text-[#04131E] shadow-[0_6px_20px_-8px_rgba(56,189,248,0.6)] transition-colors cursor-pointer"
           >
             <Compass className="size-3.5" aria-hidden="true" />
             <span>Quick Tour</span>
@@ -1349,7 +1349,7 @@ export function CockpitReadinessHud({
             type="button"
             aria-expanded={eventFormOpen}
             onClick={onToggleEventForm}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0B101B] hover:border-white/[0.24] px-3 text-[11px] font-medium text-[#E6EDF7] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto xl:w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0B101B] hover:border-white/[0.24] px-3 text-xs sm:text-[11px] font-medium text-[#E6EDF7] transition-colors cursor-pointer whitespace-nowrap"
           >
             {eventFormOpen ? (
               <X className="size-3.5 text-[#9AA5B8]" aria-hidden="true" />
@@ -1422,7 +1422,7 @@ export function CockpitStationHeader({
             aria-expanded={guideOpen}
             onClick={onToggleGuide}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 font-mono text-[10px] font-medium transition-colors cursor-pointer",
+              "inline-flex min-h-[44px] sm:min-h-0 sm:h-7 items-center gap-1.5 rounded-md border px-3 sm:px-2.5 font-mono text-[11px] sm:text-[10px] font-medium transition-colors cursor-pointer",
               guideOpen
                 ? "border-[#38BDF8]/45 bg-[#38BDF8]/15 text-[#BAE6FD]"
                 : "border-white/[0.12] bg-[#090D15] hover:border-white/[0.25] text-[#CBD5E1] hover:text-white",

@@ -109,10 +109,10 @@ export function GlobalEmailVerificationHost() {
       {banner && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-[130] flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-[#0B1210] px-4 py-3 text-xs font-medium text-emerald-300 shadow-2xl"
+          className="fixed inset-x-3 sm:inset-x-auto sm:right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[130] flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-[#0B1210] px-4 py-3 text-xs font-medium text-emerald-300 shadow-2xl max-w-[calc(100vw-1.5rem)]"
         >
           <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
-          <span>{banner}</span>
+          <span className="break-words">{banner}</span>
         </div>
       )}
       <EmailVerificationModal
@@ -231,18 +231,18 @@ export function EmailVerificationModal({
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Verify your SparrowX email"
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-[#0B0E14] p-6 text-white shadow-2xl">
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-800 bg-[#0B0E14] p-5 sm:p-6 text-white shadow-2xl">
         {onClose && allowSkip && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close verification dialog"
-            className="absolute right-4 top-4 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
+            className="absolute right-3 top-3 size-10 sm:size-8 grid place-items-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
           >
             <X className="size-4" />
           </button>
@@ -299,24 +299,24 @@ export function EmailVerificationModal({
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="000000"
-                className="w-full rounded-xl border border-zinc-700 bg-black/60 px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] text-white placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-700 bg-black/60 px-3 sm:px-4 py-3 text-center font-mono text-xl sm:text-2xl tracking-[0.35em] sm:tracking-[0.5em] text-white placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={verifying || code.length !== 6}
-              className="w-full rounded-xl bg-white py-2.5 text-sm font-bold text-black transition-opacity hover:bg-zinc-100 disabled:opacity-50"
+              className="w-full min-h-[44px] rounded-xl bg-white py-2.5 text-sm font-bold text-black transition-opacity hover:bg-zinc-100 disabled:opacity-50"
             >
               {verifying ? "Verifying Code..." : "Verify Email & Continue"}
             </button>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <button
                 type="button"
                 disabled={cooldown > 0 || resending}
                 onClick={handleResend}
-                className="inline-flex items-center gap-1.5 font-medium text-zinc-300 hover:text-white disabled:text-zinc-600 transition-colors"
+                className="min-h-[38px] inline-flex items-center gap-1.5 font-medium text-zinc-300 hover:text-white disabled:text-zinc-600 transition-colors"
               >
                 <RefreshCw className={`size-3.5 ${resending ? "animate-spin" : ""}`} />
                 {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend Verification Code"}
@@ -326,7 +326,7 @@ export function EmailVerificationModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="text-zinc-500 hover:text-zinc-300 transition-colors"
+                  className="min-h-[38px] text-zinc-500 hover:text-zinc-300 transition-colors"
                 >
                   Verify later
                 </button>

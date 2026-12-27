@@ -110,8 +110,8 @@ export function getRowieQuickPrompts(service: RowieServiceId): RowieQuickPrompt[
         },
         {
           id: "infra-cpu",
-          label: "Xeon Gold vs Ryzen 9 9950X",
-          question: "Should I choose Intel Xeon Gold or AMD Ryzen 9 9950X for my workload?",
+          label: "Cloud VPS vs Dedicated VDS",
+          question: "Should I choose Cloud VPS or Dedicated VDS on Intel Xeon Gold for my workload?",
           pose: "coding",
         },
         {
@@ -263,21 +263,21 @@ export function resolveRowieInstantReply(
     };
   }
 
-  // 4. Xeon vs Ryzen / CPU / Hardware sizing
-  if (/xeon|ryzen|9950x|cpu|hardware|fivem|sizing|tier|ram|nvme/.test(q)) {
+  // 4. Xeon Gold / VPS vs VDS / CPU / Hardware sizing
+  if (/xeon|cpu|hardware|fivem|sizing|tier|ram|nvme/.test(q)) {
     if (service === "game" || /minecraft|fivem|game|samp|rust|palworld/.test(q)) {
       return {
         pose: "analyzing",
         answer:
-          "For Game Hosting, our 5-tier smart sizer matches your exact workload: Discord bots & lightweight proxies run great on 1–2 GB tiers, Minecraft Paper/Purpur servers thrive on 4–8 GB high-clock Ryzen NVMe plans, and heavy modpacks, FiveM RP cities, or Palworld servers perform best on 12–16+ GB dedicated-thread tiers.",
+          "For Game Hosting, our 5-tier smart sizer matches your exact workload: Discord bots & lightweight proxies run great on 1–2 GB tiers, Minecraft Paper/Purpur servers thrive on 4–8 GB NVMe plans, and heavy modpacks, FiveM RP cities, or Palworld servers perform best on 12–16+ GB dedicated-thread tiers.",
         actions: [{ label: "Compare Game Plans", href: "/game#plans" }],
       };
     }
     return {
       pose: "coding",
       answer:
-        "Pick AMD Ryzen 9 9950X (up to 5.7 GHz boost) when single-core clock speed matters most—game clusters, CI builds, low-latency trading, and high-RPS APIs. Pick Intel Xeon Gold when you want steady multi-core ECC enterprise reliability for databases, Docker fleets, ERP backends, and 24/7 Windows/Linux RDP.",
-      actions: [{ label: "Compare Xeon vs Ryzen", href: "/infra#catalog" }],
+        "All SparrowX Cloud Infra plans run on enterprise Intel Xeon Gold ECC compute with NVMe/RAID storage. Pick Cloud VPS for burst-friendly fair-share vCPUs on websites, bots, Docker stacks, and staging—or pick Dedicated VDS for 1:1 pinned physical cores, unshared ECC RAM, and an included Dedicated IPv4 for sustained 100% production load.",
+      actions: [{ label: "Compare VPS & VDS Plans", href: "/infra#catalog" }],
     };
   }
 
@@ -359,7 +359,7 @@ export function resolveRowieInstantReply(
   return {
     pose: "greeting",
     answer:
-      "Chirp! I'm Rowie, your SparrowX Support Engineer! Here's a quick map: use Cloud Infra (`/infra`) for Xeon & Ryzen KVM VPS/VDS/RDP, Game Hosting (`/game`) for 321+ game & bot servers, Cloud DB (`/db`) for isolated PostgreSQL 16 + Realtime, Deploy (`/deploy`) for Git-to-Edge apps, and Shield (`/shield`) for L7 WAF & DDoS defense—or tap WhatsApp/Discord below to chat live with our human engineers!",
+      "Chirp! I'm Rowie, your SparrowX Support Engineer! Here's a quick map: use Cloud Infra (`/infra`) for Intel Xeon Gold KVM VPS/VDS/RDP, Game Hosting (`/game`) for 321+ game & bot servers, Cloud DB (`/db`) for isolated PostgreSQL 16 + Realtime, Deploy (`/deploy`) for Git-to-Edge apps, and Shield (`/shield`) for L7 WAF & DDoS defense—or tap WhatsApp/Discord below to chat live with our human engineers!",
     actions: [
       { label: "Browse All Platforms", href: "/#platforms" },
       { label: "Documentation Hub", href: "/docs" },

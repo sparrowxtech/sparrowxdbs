@@ -163,41 +163,41 @@ export function NotificationCenterDrawer({
       onClick={onClose}
     >
       <div
-        className="relative flex h-full w-full max-w-md flex-col border-l border-border bg-card shadow-2xl animate-in slide-in-from-right duration-250"
+        className="relative flex h-dvh max-h-dvh w-full max-w-md flex-col border-l border-border bg-card shadow-2xl animate-in slide-in-from-right duration-250 pt-safe pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border p-4.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary border border-primary/20">
+        <div className="flex items-center justify-between gap-2 border-b border-border p-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Bell className="size-4" />
             </span>
-            <div>
-              <h2 id="notification-center-title" className="text-sm font-semibold text-foreground">
+            <div className="min-w-0">
+              <h2 id="notification-center-title" className="text-sm font-semibold text-foreground truncate">
                 Security Operations Notifications
               </h2>
-              <p className="text-[11px] text-muted-foreground font-mono">
+              <p className="text-[11px] text-muted-foreground font-mono truncate">
                 {unreadCount} unread operational alert(s)
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 shrink-0">
             {unreadCount > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={markAllRead}
-                className="h-7 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                className="min-h-[36px] px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
                 title="Mark all notifications as read"
               >
-                <CheckCheck className="size-3.5" /> Mark all read
+                <CheckCheck className="size-3.5" /> <span className="hidden xs:inline sm:inline">Mark all read</span>
               </Button>
             )}
             <Button
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="size-10 sm:size-8 text-muted-foreground hover:text-foreground"
               aria-label="Close notification center"
             >
               <X className="size-4" />
@@ -206,14 +206,14 @@ export function NotificationCenterDrawer({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 border-b border-border bg-secondary/30 px-4 py-2 text-xs">
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-border bg-secondary/30 px-4 py-2 text-xs">
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1 shrink-0">
             <SlidersHorizontal className="size-3" /> Filter:
           </span>
           <button
             type="button"
             onClick={() => setFilter("all")}
-            className={`rounded px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`shrink-0 min-h-[34px] rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
               filter === "all"
                 ? "bg-primary text-primary-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -224,7 +224,7 @@ export function NotificationCenterDrawer({
           <button
             type="button"
             onClick={() => setFilter("unread")}
-            className={`rounded px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`shrink-0 min-h-[34px] rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
               filter === "unread"
                 ? "bg-primary text-primary-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -235,7 +235,7 @@ export function NotificationCenterDrawer({
           <button
             type="button"
             onClick={() => setFilter("critical")}
-            className={`rounded px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`shrink-0 min-h-[34px] rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
               filter === "critical"
                 ? "bg-destructive text-destructive-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -260,9 +260,9 @@ export function NotificationCenterDrawer({
                   onClick={() => markOneRead(item.id)}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <span
-                        className={`size-2 shrink-0 rounded-full ${
+                        className={`mt-1 size-2 shrink-0 rounded-full ${
                           isCrit
                             ? "bg-destructive ring-2 ring-destructive/20"
                             : isHigh
@@ -270,7 +270,7 @@ export function NotificationCenterDrawer({
                               : "bg-primary ring-2 ring-primary/20"
                         }`}
                       />
-                      <span className="font-semibold text-foreground tracking-tight">
+                      <span className="font-semibold text-foreground tracking-tight break-words">
                         {item.title}
                       </span>
                     </div>
@@ -279,7 +279,7 @@ export function NotificationCenterDrawer({
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-muted-foreground leading-relaxed pl-4">
+                  <p className="mt-1.5 text-muted-foreground leading-relaxed pl-4 break-words">
                     {item.description}
                   </p>
 

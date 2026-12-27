@@ -397,12 +397,12 @@ export function ServerDeployWizard({
               ? "border-amber-500/45 bg-amber-500/[0.05]"
               : item.isRequired && val.trim()
                 ? "border-emerald-500/40 bg-emerald-500/[0.04]"
-                : "border-border bg-[#0b0e17]",
+                : "border-white/[0.08] bg-[#0A0A0A]",
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <label htmlFor={inputId} className="text-xs font-semibold text-foreground">
+            <label htmlFor={inputId} className="text-xs font-semibold text-white">
               {v.name}
             </label>
             {item.isRequired && (
@@ -416,17 +416,17 @@ export function ServerDeployWizard({
               </span>
             )}
           </div>
-          <code className="rounded bg-[#05060a] px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+          <code className="rounded border border-white/[0.08] bg-[#000000] px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
             {key}
           </code>
         </div>
 
         {/* Smart Control Renderer */}
         {item.controlKind === "boolean" && item.booleanFormat ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-[#05060a] px-3 py-2.5">
-            <label htmlFor={inputId} className="text-xs text-secondary-foreground cursor-pointer flex-1">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5">
+            <label htmlFor={inputId} className="text-xs text-zinc-200 cursor-pointer flex-1">
               {val.toLowerCase() === item.booleanFormat.trueVal.toLowerCase() ? "Enabled" : "Disabled"}{" "}
-              <span className="font-mono text-[10px] text-muted-foreground">({val || item.booleanFormat.falseVal})</span>
+              <span className="font-mono text-[10px] text-zinc-400">({val || item.booleanFormat.falseVal})</span>
             </label>
             <input
               id={inputId}
@@ -455,7 +455,7 @@ export function ServerDeployWizard({
                     "inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-mono cursor-pointer transition-colors",
                     checked
                       ? "border-emerald-400 bg-emerald-500/15 text-emerald-200"
-                      : "border-border bg-[#05060a] text-muted-foreground hover:text-foreground",
+                      : "border-white/[0.08] bg-[#000000] text-zinc-400 hover:text-white",
                   )}
                 >
                   <input
@@ -482,7 +482,7 @@ export function ServerDeployWizard({
             aria-describedby={`${helpId}${err ? ` ${errId}` : ""}`}
             onChange={(e) => updateVarValue(key, e.target.value)}
             onBlur={() => validateSingleVarOnBlur(item)}
-            className="h-10 w-full rounded-xl border border-border bg-[#05060a] px-3 font-mono text-xs text-foreground"
+            className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white"
           >
             {!item.options.includes(val) && <option value="">Select {v.name}…</option>}
             {item.options.map((opt) => (
@@ -515,7 +515,7 @@ export function ServerDeployWizard({
                 }
                 onChange={(e) => updateVarValue(key, e.target.value)}
                 onBlur={() => validateSingleVarOnBlur(item)}
-                className="spx-field-input h-10 w-full rounded-xl border border-border bg-[#05060a] px-3 pr-9 font-mono text-xs text-foreground placeholder:text-muted-foreground"
+                className="spx-field-input h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 pr-9 font-mono text-xs text-white placeholder:text-zinc-500"
               />
               {isSecret && (
                 <button
@@ -595,15 +595,15 @@ export function ServerDeployWizard({
       {...closedByProps}
     >
       {/* Top Wizard Header + Stepper */}
-      <header className="shrink-0 border-b border-border bg-[#05060a] px-6 py-4 space-y-4">
+      <header className="shrink-0 border-b border-white/[0.08] bg-[#050505] px-6 py-4 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
               Server Creator · {eggTitle} · {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
             </p>
-            <h1 id={titleId} className="font-display text-lg font-bold text-foreground truncate">
+            <h2 id={titleId} className="font-display text-lg font-bold text-white truncate">
               Configure &amp; Create Your {eggTitle} Server
-            </h1>
+            </h2>
           </div>
           <button
             type="button"
@@ -612,7 +612,7 @@ export function ServerDeployWizard({
               onClose();
             }}
             aria-label="Close server creation wizard"
-            className="grid size-8 place-items-center rounded-lg border border-border bg-secondary text-muted-foreground hover:text-foreground shrink-0"
+            className="grid size-8 place-items-center rounded-lg border border-white/[0.08] bg-[#0A0A0A] text-zinc-400 hover:border-white/25 hover:text-white shrink-0 cursor-pointer"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -634,12 +634,12 @@ export function ServerDeployWizard({
                       else if (s.num === 3 && step === 2) handleStep2Next();
                     }}
                     className={cn(
-                      "w-full rounded-xl border px-3 py-2 text-left transition-all flex items-center gap-2.5",
+                      "w-full rounded-xl border px-3 py-2 text-left transition-colors flex items-center gap-2.5 cursor-pointer",
                       active
-                        ? "border-emerald-400/70 bg-emerald-500/12 text-white"
+                        ? "border-emerald-500/60 bg-[#0A0A0A] text-white"
                         : completed
-                          ? "border-emerald-500/35 bg-[#0b0e17] text-emerald-200 hover:border-emerald-400/60"
-                          : "border-border bg-[#080a10] text-muted-foreground",
+                          ? "border-emerald-500/35 bg-[#0A0A0A] text-emerald-200 hover:border-emerald-400/60"
+                          : "border-white/[0.08] bg-[#000000] text-zinc-400 hover:text-zinc-200",
                     )}
                   >
                     <span
@@ -648,15 +648,15 @@ export function ServerDeployWizard({
                         completed
                           ? "bg-emerald-500 text-black"
                           : active
-                            ? "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400"
-                            : "bg-secondary text-muted-foreground",
+                            ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400"
+                            : "bg-[#0A0A0A] border border-white/[0.08] text-zinc-400",
                       )}
                     >
                       {completed ? <Check className="size-3.5" aria-hidden="true" /> : s.num}
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold truncate">{s.title}</p>
-                      <p className="font-mono text-[10px] text-muted-foreground truncate">{s.subtitle}</p>
+                      <p className="font-mono text-[10px] text-zinc-400 truncate tabular-nums">{s.subtitle}</p>
                     </div>
                   </button>
                 </li>
@@ -667,21 +667,21 @@ export function ServerDeployWizard({
       </header>
 
       {/* Scrollable Step Body */}
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      <div className="flex-1 overflow-y-auto bg-[#000000] px-6 py-5 space-y-5">
         {/* STEP 1: Identity, Smart Plan Tier & Runtime */}
         {step === 1 && (
           <div className="space-y-5">
-            <h2 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-foreground focus:outline-none">
+            <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
               Step 1 · Name Your Server &amp; Pick Hardware Runtime
-            </h2>
+            </h3>
 
             {/* Server Name Input (Never Left Blank/Default) */}
-            <div className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-2">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={`${baseId}-server-name`} className="text-xs font-semibold text-foreground">
+                <label htmlFor={`${baseId}-server-name`} className="text-xs font-semibold text-white">
                   Custom Server Name <span className="text-amber-300 font-mono text-[10px] ml-1">REQUIRED</span>
                 </label>
-                <span className="font-mono text-[10px] text-muted-foreground">Auto-syncs to Panel &amp; Hostname</span>
+                <span className="font-mono text-[10px] text-zinc-400">Auto-syncs to Panel &amp; Hostname</span>
               </div>
               <input
                 id={`${baseId}-server-name`}
@@ -703,7 +703,7 @@ export function ServerDeployWizard({
                     handleStep1Next();
                   }
                 }}
-                className="spx-field-input h-11 w-full rounded-xl border border-border bg-[#05060a] px-3.5 text-sm text-foreground placeholder:text-muted-foreground"
+                className="spx-field-input h-11 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3.5 text-sm text-white placeholder:text-zinc-500"
               />
               {nameError ? (
                 <p role="alert" className="flex items-center gap-1.5 text-xs text-rose-300">
@@ -711,7 +711,7 @@ export function ServerDeployWizard({
                   <span>{nameError}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-zinc-400">
                   Give your server a real identity — we&apos;ll automatically populate your game hostname with it too.
                 </p>
               )}
@@ -719,7 +719,7 @@ export function ServerDeployWizard({
 
             {/* 5 Smart Egg-Themed Plan Tiers (Switchable Live Inside Wizard) */}
             <fieldset className="space-y-2.5">
-              <legend className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Selected {profile.themeLabel ?? eggTitle} Plan ({profile.ramRangeLabel})
               </legend>
               <div className="grid gap-2 sm:grid-cols-5">
@@ -731,22 +731,22 @@ export function ServerDeployWizard({
                       type="button"
                       onClick={() => setActivePlan(tier)}
                       className={cn(
-                        "rounded-xl border p-3 text-left transition-all",
+                        "rounded-xl border p-3 text-left transition-colors cursor-pointer",
                         picked
-                          ? "border-emerald-400 bg-emerald-500/15 ring-1 ring-emerald-400/50"
-                          : "border-border bg-[#0b0e17] hover:border-emerald-400/40",
+                          ? "border-emerald-500/70 bg-[#0A0A0A] ring-1 ring-emerald-500/40"
+                          : "border-white/[0.08] bg-[#050505] hover:border-white/25",
                       )}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-display text-xs font-bold text-foreground truncate">{tier.name}</span>
+                        <span className="font-display text-xs font-bold text-white truncate">{tier.name}</span>
                         {picked && <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" aria-hidden="true" />}
                       </div>
-                      <p className="mt-1 font-mono text-xs font-bold text-emerald-300">{formatRam(tier.ramMb)}</p>
-                      <p className="font-mono text-[10px] text-muted-foreground">
+                      <p className="mt-1 font-mono text-xs font-bold text-emerald-300 tabular-nums">{formatRam(tier.ramMb)}</p>
+                      <p className="font-mono text-[10px] text-zinc-400 tabular-nums">
                         {tier.vcpu} vCPU · {tier.diskGb}GB
                       </p>
-                      <p className="mt-1.5 font-mono text-xs font-semibold text-white">
-                        {planCostCoins(tier)} <span className="text-[10px] text-muted-foreground">coins</span>
+                      <p className="mt-1.5 font-mono text-xs font-semibold text-white tabular-nums">
+                        {planCostCoins(tier).toLocaleString("en-IN")} <span className="text-[10px] text-zinc-400">coins</span>
                       </p>
                     </button>
                   );
@@ -755,9 +755,9 @@ export function ServerDeployWizard({
             </fieldset>
 
             {/* Live Container Runtime / Docker Image Selector */}
-            <div className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-2">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={`${baseId}-docker`} className="text-xs font-semibold text-foreground">
+                <label htmlFor={`${baseId}-docker`} className="text-xs font-semibold text-white">
                   Container Runtime / Docker Image
                 </label>
                 {eggLoading ? (
@@ -765,7 +765,7 @@ export function ServerDeployWizard({
                     <Loader2 className="size-3 animate-spin" /> Syncing egg from Panel…
                   </span>
                 ) : eggDetails ? (
-                  <span className="font-mono text-[10px] text-emerald-300">
+                  <span className="font-mono text-[10px] text-emerald-300 tabular-nums">
                     {eggDetails.variables.length} egg variables loaded live
                   </span>
                 ) : null}
@@ -776,7 +776,7 @@ export function ServerDeployWizard({
                   id={`${baseId}-docker`}
                   value={dockerImage}
                   onChange={(e) => setDockerImage(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-[#05060a] px-3 font-mono text-xs text-foreground"
+                  className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white"
                 >
                   {Object.entries(eggDetails.dockerImages).map(([label, img]) => (
                     <option key={img} value={img}>
@@ -785,7 +785,7 @@ export function ServerDeployWizard({
                   ))}
                 </select>
               ) : (
-                <p className="rounded-xl border border-border bg-[#05060a] px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                <p className="rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-[11px] text-zinc-400">
                   {selectedEgg?.dockerImage || "Runtime image will sync from your active Pterodactyl Panel egg."}
                 </p>
               )}
@@ -798,9 +798,9 @@ export function ServerDeployWizard({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-foreground focus:outline-none">
+                <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
                   Step 2 · Required {eggTitle} Configuration
-                </h2>
+                </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Every required input and unsafe default (like RCON passwords, tokens, or licenses) must be configured before launch.
                 </p>
@@ -900,7 +900,7 @@ export function ServerDeployWizard({
                       type="button"
                       aria-expanded={showAdvanced}
                       onClick={() => setShowAdvanced((v) => !v)}
-                      className="flex w-full items-center justify-between rounded-xl border border-border bg-[#0b0e17] px-4 py-2.5 text-xs font-semibold text-secondary-foreground hover:border-sky-400/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-white/25 cursor-pointer"
                     >
                       <span>Advanced Egg Options ({advancedVars.length} additional variables)</span>
                       {showAdvanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
@@ -920,43 +920,47 @@ export function ServerDeployWizard({
         {/* STEP 3: Pre-Flight Review, Summary & Deploy */}
         {step === 3 && (
           <div className="space-y-5">
-            <h2 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-foreground focus:outline-none">
+            <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
               Step 3 · Review Configuration &amp; Launch Server
-            </h2>
+            </h3>
 
             {/* Server & Hardware Summary Card */}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-4 space-y-2">
+              <div className="rounded-2xl border border-emerald-500/35 bg-[#0A0A0A] p-4 space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                   <Server className="size-3" aria-hidden="true" /> Server Blueprint
                 </p>
                 <p className="font-display text-base font-bold text-white">{serverName}</p>
-                <p className="text-xs text-secondary-foreground flex items-center gap-1.5">
+                <p className="text-xs text-zinc-300 flex items-center gap-1.5">
                   <Layers className="size-3.5 text-emerald-300" aria-hidden="true" />
                   <span>{eggTitle}</span>
-                  {selectedEgg?.nestName && <span className="text-muted-foreground">({selectedEgg.nestName})</span>}
+                  {selectedEgg?.nestName && <span className="text-zinc-400">({selectedEgg.nestName})</span>}
                 </p>
                 {dockerImage && (
-                  <p className="font-mono text-[10px] text-muted-foreground truncate">{dockerImage}</p>
+                  <p className="font-mono text-[10px] text-zinc-400 truncate">{dockerImage}</p>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-2">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">
                   {activePlan.name} · {profile.themeLabel ?? profile.label}
                 </p>
-                <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-xs">
-                  <div className="rounded-lg bg-[#05060a] p-2">
-                    <p className="text-[10px] text-muted-foreground">RAM</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-xs tabular-nums">
+                  <div className="rounded-lg border border-white/[0.06] bg-[#000000] p-2">
+                    <p className="text-[10px] text-zinc-400">RAM</p>
                     <p className="font-bold text-white">{formatRam(activePlan.ramMb)}</p>
                   </div>
-                  <div className="rounded-lg bg-[#05060a] p-2">
-                    <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Cpu className="size-2.5" /> CPU</p>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#000000] p-2">
+                    <p className="text-[10px] text-zinc-400 flex items-center gap-1"><Cpu className="size-2.5" /> CPU</p>
                     <p className="font-bold text-white">{activePlan.vcpu} vCPU</p>
                   </div>
-                  <div className="rounded-lg bg-[#05060a] p-2">
-                    <p className="text-[10px] text-muted-foreground flex items-center gap-1"><HardDrive className="size-2.5" /> NVMe</p>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#000000] p-2">
+                    <p className="text-[10px] text-zinc-400 flex items-center gap-1"><HardDrive className="size-2.5" /> NVMe</p>
                     <p className="font-bold text-white">{activePlan.diskGb} GB</p>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#000000] p-2">
+                    <p className="text-[10px] text-zinc-400">{activePlan.slots ? "Slots" : "Backups"}</p>
+                    <p className="font-bold text-white">{activePlan.slots ? `${activePlan.slots}` : "Auto"}</p>
                   </div>
                 </div>
               </div>
@@ -964,15 +968,15 @@ export function ServerDeployWizard({
 
             {/* Configured Startup Variables Audit */}
             {analyzedVars.length > 0 && (
-              <div className="rounded-2xl border border-border bg-[#0b0e17] p-4 space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-foreground">
+                  <p className="text-xs font-semibold text-white">
                     Configured Startup Variables ({analyzedVars.length})
                   </p>
                   <button
                     type="button"
                     onClick={() => goToStep(2)}
-                    className="text-[11px] font-medium text-sky-300 hover:underline"
+                    className="text-[11px] font-medium text-sky-300 hover:underline cursor-pointer"
                   >
                     ← Edit Variables
                   </button>
@@ -983,8 +987,8 @@ export function ServerDeployWizard({
                     const val = envValues[key] ?? "";
                     const isSecret = item.controlKind === "password" || item.controlKind === "secret-key";
                     return (
-                      <div key={key} className="flex items-center justify-between gap-2 rounded-lg bg-[#05060a] px-3 py-1.5 text-[11px]">
-                        <span className="text-muted-foreground truncate">{item.variable.name}</span>
+                      <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#000000] px-3 py-1.5 text-[11px]">
+                        <span className="text-zinc-400 truncate">{item.variable.name}</span>
                         <span className="font-mono text-emerald-300 truncate max-w-[55%]">
                           {!val ? "—" : isSecret ? "••••••••••" : val}
                         </span>
@@ -996,21 +1000,21 @@ export function ServerDeployWizard({
             )}
 
             {/* Billing & Coin Balance Summary */}
-            <div className="rounded-2xl border border-border bg-[#05060a] p-4 text-sm space-y-1.5">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 text-sm space-y-1.5 tabular-nums">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Plan Cost (30 days)</span>
-                <span className="font-mono font-semibold flex items-center gap-1.5">
-                  <SparrowxCoinIcon className="size-4" /> {cost} SparrowCoins
+                <span className="text-zinc-400">Plan Cost (30 days)</span>
+                <span className="font-mono font-semibold text-white flex items-center gap-1.5">
+                  <SparrowxCoinIcon className="size-4" /> {cost.toLocaleString("en-IN")} SparrowCoins
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Your Wallet Balance</span>
-                <span className="font-mono">{coins} coins</span>
+                <span className="text-zinc-400">Your Wallet Balance</span>
+                <span className="font-mono text-zinc-200">{coins.toLocaleString("en-IN")} coins</span>
               </div>
-              <div className="flex justify-between border-t border-border pt-2 font-semibold">
+              <div className="flex justify-between border-t border-white/[0.08] pt-2 font-semibold text-white">
                 <span>Balance After Creation</span>
                 <span className={cn("font-mono", short > 0 ? "text-rose-400" : "text-emerald-400")}>
-                  {coins - cost} coins
+                  {(coins - cost).toLocaleString("en-IN")} coins
                 </span>
               </div>
             </div>
@@ -1034,7 +1038,7 @@ export function ServerDeployWizard({
       </div>
 
       {/* Wizard Footer Controls */}
-      <footer className="shrink-0 border-t border-border bg-[#05060a] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <footer className="shrink-0 border-t border-white/[0.08] bg-[#050505] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {step > 1 ? (
             <Button

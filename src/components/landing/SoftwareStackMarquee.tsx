@@ -101,15 +101,6 @@ export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
     src: "/logos/tech/pterodactyl.svg",
   },
   {
-    id: "amd",
-    name: "Core Compute",
-    role: "High-Frequency",
-    brandColor: "#ED1C24",
-    glowRgba: "rgba(237, 28, 36, 0.32)",
-    kind: "img",
-    src: "/logos/tech/amd.svg",
-  },
-  {
     id: "intel",
     name: "Enterprise Compute",
     role: "Enterprise ECC",

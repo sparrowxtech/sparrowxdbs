@@ -449,7 +449,7 @@ export function RowieSupportAssistant() {
       {!open && (
         <div
           data-rowie-assistant="launcher"
-          className="fixed bottom-3 right-3 z-40 flex items-center pointer-events-none"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-40 flex items-center pointer-events-none"
         >
           <button
             type="button"
@@ -471,7 +471,7 @@ export function RowieSupportAssistant() {
         <aside
           data-rowie-assistant="open"
           aria-label="Rowie Support Assistant"
-          className="fixed bottom-4 right-4 z-50 w-[calc(100vw-1.5rem)] max-w-[392px] max-h-[min(640px,calc(100dvh-2rem))] flex flex-col rounded-2xl border border-white/[0.14] bg-[#080B12]/96 text-[#F4F6FA] shadow-[0_28px_90px_rgba(0,0,0,0.88)] backdrop-blur-2xl overflow-hidden"
+          className="fixed inset-x-3 sm:inset-x-auto sm:right-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto sm:mx-0 w-auto sm:w-[392px] max-w-[392px] max-h-[min(640px,calc(90dvh-env(safe-area-inset-bottom,0px)))] flex flex-col rounded-2xl border border-white/[0.14] bg-[#080B12]/96 text-[#F4F6FA] shadow-[0_28px_90px_rgba(0,0,0,0.88)] backdrop-blur-2xl overflow-hidden"
         >
           {/* Top Hairline */}
           <div
@@ -503,7 +503,7 @@ export function RowieSupportAssistant() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close Rowie Support Assistant"
-              className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="size-10 sm:size-8 grid place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
             >
               <X className="size-4" />
             </button>
@@ -794,7 +794,7 @@ export function RowieSupportAssistant() {
                   <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 pt-1">
                     2. Enter Contact Details for Human Support
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label htmlFor={`${uid}-hname`} className="text-[11px] text-zinc-300 block">
                         Full Name *
@@ -806,7 +806,7 @@ export function RowieSupportAssistant() {
                         value={humanName}
                         onChange={(e) => setHumanName(e.target.value)}
                         placeholder="Alex"
-                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                        className="w-full h-10 sm:h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-sm sm:text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
@@ -827,7 +827,7 @@ export function RowieSupportAssistant() {
                           }
                         }}
                         placeholder="+91 98765 43210"
-                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                        className="w-full h-10 sm:h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-sm sm:text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -973,7 +973,7 @@ export function RowieSupportAssistant() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmitTicket} className="space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label htmlFor={`${uid}-tname`} className="text-[11px] text-zinc-300 block">
                         Your Name
@@ -985,7 +985,7 @@ export function RowieSupportAssistant() {
                         value={ticketName}
                         onChange={(e) => setTicketName(e.target.value)}
                         placeholder="Alex"
-                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none"
+                        className="w-full h-10 sm:h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-sm sm:text-xs text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
@@ -999,7 +999,7 @@ export function RowieSupportAssistant() {
                         value={ticketEmail}
                         onChange={(e) => setTicketEmail(e.target.value)}
                         placeholder="you@domain.com"
-                        className="w-full h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none"
+                        className="w-full h-10 sm:h-8.5 rounded-lg border border-white/12 bg-[#0B0F18] px-2.5 text-sm sm:text-xs text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none"
                       />
                     </div>
                   </div>

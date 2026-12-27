@@ -475,7 +475,7 @@ export function IsolationSchematicArt() {
   const activeNode = nodes[selectedIdx] ?? nodes[1]!;
 
   return (
-    <div className="spx-dot-canvas flex flex-col h-full justify-between bg-[#07080D]">
+    <div className="spx-dot-canvas flex flex-col h-full justify-between bg-[#07080D] min-w-0 overflow-hidden">
       {/* Interactive Stage Control Bar */}
       <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#06070B]/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
         <div className="flex items-center gap-2 text-zinc-300">
@@ -1115,10 +1115,10 @@ export function DotMatrixTelemetryBoard({
   }, [buckets, brickW, cellPitchY, plotW]);
 
   return (
-    <div className="spx-dot-canvas space-y-6">
+    <div className="spx-dot-canvas space-y-6 min-w-0">
       {/* Top Row: Jumbo LED Dot-Matrix Counter + Window Selector */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-        <div className="space-y-4">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 min-w-0">
+        <div className="space-y-4 min-w-0">
           <div className="inline-block max-w-full overflow-x-auto rounded-md border border-white/[0.08] bg-[#080B14] p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
             <DotMatrixLedCounter
               displayValue={displayValue}
@@ -1390,11 +1390,13 @@ export function DotMatrixTelemetryBoard({
           </svg>
 
           {/* X-Axis Timeline Row */}
-          <div className="flex items-center justify-between px-1 sm:px-2 pt-2 pb-1 text-[10px] sm:text-[11px] font-mono text-zinc-500 border-t border-white/[0.06] tabular-nums">
-            {activeDataset.xAxisLabels.map((label) => (
+          <div className="flex items-center justify-between px-1 sm:px-2 pt-2 pb-1 text-[10px] sm:text-[11px] font-mono text-zinc-500 border-t border-white/[0.06] tabular-nums gap-1">
+            {activeDataset.xAxisLabels.map((label, idx) => (
               <span
                 key={label}
-                className={label === "LIVE" ? "text-emerald-400 font-semibold" : undefined}
+                className={`${idx % 2 === 1 && label !== "LIVE" ? "hidden sm:inline" : ""} ${
+                  label === "LIVE" ? "text-emerald-400 font-semibold" : ""
+                }`.trim() || undefined}
               >
                 {label}
               </span>
@@ -1403,7 +1405,7 @@ export function DotMatrixTelemetryBoard({
         </div>
 
         {/* Regional Edge PoP Quantized Block Meters (4 architectural sub-cells) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
           {activeDataset.pops.map((pop) => {
             const totalSegments = 14;
             return (

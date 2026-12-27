@@ -250,14 +250,14 @@ export function ServiceOnboardingWizard({
       aria-labelledby={wizardTitleId}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto"
     >
-      <div className="relative w-full max-w-4xl rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto no-scrollbar">
+      <div className="relative w-full max-w-4xl rounded-2xl border border-border bg-card p-4 sm:p-7 shadow-2xl space-y-5 sm:space-y-6 max-h-[90dvh] overflow-y-auto no-scrollbar">
         {/* Header Bar */}
-        <div className="flex items-center justify-between border-b border-border pb-4">
-          <div>
+        <div className="flex items-start sm:items-center justify-between gap-3 border-b border-border pb-4">
+          <div className="min-w-0">
             <p className="text-[11px] font-mono font-medium uppercase tracking-[0.16em] text-zinc-400">
               SparrowX Service Setup Wizard
             </p>
-            <h2 id={wizardTitleId} className="text-lg sm:text-xl font-bold text-foreground mt-1">
+            <h2 id={wizardTitleId} className="text-base sm:text-xl font-bold text-foreground mt-1 break-words">
               {existingTenant ? `Setup & Connection Guide: ${existingTenant.name}` : "Connect & Secure New Service"}
             </h2>
           </div>
@@ -265,7 +265,7 @@ export function ServiceOnboardingWizard({
             type="button"
             onClick={onClose}
             aria-label="Close setup wizard"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="size-10 sm:size-8 grid place-items-center shrink-0 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -385,8 +385,8 @@ export function ServiceOnboardingWizard({
               })}
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-border">
-              <Button onClick={() => setStep(2)} className="gap-2">
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t border-border">
+              <Button onClick={() => setStep(2)} className="w-full sm:w-auto min-h-[44px] gap-2">
                 <span>Continue to Service Details</span>
                 <ArrowRight className="size-4" />
               </Button>
@@ -477,14 +477,14 @@ export function ServiceOnboardingWizard({
               </div>
             </div>
 
-            <div className="flex justify-between pt-3 border-t border-border">
-              <Button variant="ghost" onClick={() => setStep(1)} className="gap-2">
+            <div className="flex flex-col-reverse sm:flex-row justify-between gap-2 pt-3 border-t border-border">
+              <Button variant="ghost" onClick={() => setStep(1)} className="w-full sm:w-auto min-h-[44px] gap-2">
                 <ArrowLeft className="size-4" /> Back
               </Button>
               <Button
                 disabled={!name.trim() || !domain.trim()}
                 onClick={() => setStep(3)}
-                className="gap-2"
+                className="w-full sm:w-auto min-h-[44px] gap-2"
               >
                 <span>Continue to Security Profile</span>
                 <ArrowRight className="size-4" />
@@ -597,23 +597,23 @@ export function ServiceOnboardingWizard({
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5">
-                  <div className="flex items-start gap-3">
-                    <span className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 mt-0.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 mt-0.5 shrink-0">
                       <Zap className="size-4" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-semibold text-foreground">DDoS Mitigation &amp; Rate Limiter</div>
                       <p className="text-xs text-muted-foreground mt-0.5">
                         Caps request velocity per client IP to safeguard your origin server from volumetric floods.
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                     <select
                       value={rateLimitRpm}
                       onChange={(e) => setRateLimitRpm(Number(e.target.value))}
-                      className="h-8 rounded border border-border bg-background px-2 text-xs font-mono"
+                      className="h-9 sm:h-8 rounded border border-border bg-background px-2 text-xs font-mono"
                     >
                       <option value={150}>150 req/min (Strict)</option>
                       <option value={300}>300 req/min (Standard)</option>
@@ -675,11 +675,11 @@ export function ServiceOnboardingWizard({
               </div>
             )}
 
-            <div className="flex justify-between pt-3 border-t border-border">
-              <Button variant="ghost" onClick={() => setStep(2)} className="gap-2">
+            <div className="flex flex-col-reverse sm:flex-row justify-between gap-2 pt-3 border-t border-border">
+              <Button variant="ghost" onClick={() => setStep(2)} className="w-full sm:w-auto min-h-[44px] gap-2">
                 <ArrowLeft className="size-4" /> Back
               </Button>
-              <Button onClick={() => setStep(4)} className="gap-2">
+              <Button onClick={() => setStep(4)} className="w-full sm:w-auto min-h-[44px] gap-2">
                 <span>View Connection &amp; DNS Instructions</span>
                 <ArrowRight className="size-4" />
               </Button>
@@ -763,8 +763,8 @@ export function ServiceOnboardingWizard({
 
                 {/* Live DNS Propagation Checker */}
                 <div className="rounded-xl border border-border bg-background p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="text-xs font-semibold text-foreground">Verify DNS Propagation</div>
                       <p className="text-[11px] text-muted-foreground">
                         Check whether your domain has propagated to SparrowX Anycast edge nodes.
@@ -775,7 +775,7 @@ export function ServiceOnboardingWizard({
                       variant="outline"
                       disabled={isVerifyingDns}
                       onClick={handleVerifyDns}
-                      className="gap-2 text-xs"
+                      className="w-full sm:w-auto min-h-[40px] gap-2 text-xs shrink-0"
                     >
                       <RefreshCw className={`size-3.5 ${isVerifyingDns ? "animate-spin" : ""}`} />
                       <span>{isVerifyingDns ? "Checking..." : "Verify DNS Now"}</span>
@@ -883,18 +883,18 @@ export function ServiceOnboardingWizard({
                     Try typing an adversarial prompt or sample credit card below to test the inline SparrowX guardrail.
                   </p>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
                       value={testPrompt}
                       onChange={(e) => setTestPrompt(e.target.value)}
-                      className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-xs font-mono text-foreground outline-none"
+                      className="h-10 sm:h-9 flex-1 rounded-lg border border-border bg-background px-3 text-xs font-mono text-foreground outline-none"
                     />
                     <Button
                       size="sm"
                       onClick={handleTestAiGuardrail}
                       disabled={isTestingPrompt || !testPrompt.trim()}
-                      className="gap-1.5 text-xs bg-violet-600 hover:bg-violet-700 text-white"
+                      className="w-full sm:w-auto min-h-[40px] sm:min-h-0 gap-1.5 text-xs bg-violet-600 hover:bg-violet-700 text-white shrink-0"
                     >
                       <Play className="size-3.5" />
                       <span>{isTestingPrompt ? "Scanning..." : "Test Guardrail"}</span>
@@ -974,11 +974,11 @@ export function ServiceOnboardingWizard({
             )}
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-border">
-              <Button variant="ghost" onClick={() => setStep(3)} className="gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-4 border-t border-border">
+              <Button variant="ghost" onClick={() => setStep(3)} className="w-full sm:w-auto min-h-[44px] gap-2">
                 <ArrowLeft className="size-4" /> Back to Profile
               </Button>
-              <Button onClick={handleFinish} className="gap-2 bg-primary text-black font-bold">
+              <Button onClick={handleFinish} className="w-full sm:w-auto min-h-[44px] gap-2 bg-primary text-black font-bold">
                 <Check className="size-4" />
                 <span>Complete Setup &amp; Activate Service</span>
               </Button>

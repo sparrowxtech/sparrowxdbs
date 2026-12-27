@@ -19,10 +19,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import {
   IntelXeonChipPinIcon,
-  RyzenChipPinIcon,
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
@@ -41,7 +39,6 @@ import {
   INFRA_PLANS,
   INFRA_REGIONS,
   type BillingCycle,
-  type InfraProcessorTier,
   type InfraRegionId,
   type InfraServerPlan,
 } from "@/lib/infra-plans";
@@ -51,7 +48,6 @@ import { buildMasterHref } from "@/lib/routing";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 type IsolationView = "vps" | "vds" | "all";
-type ProcessorFilter = "all" | InfraProcessorTier;
 
 const BILLING_OPTIONS: Array<{ id: BillingCycle; label: string; badge?: string }> = [
   { id: "monthly", label: "Monthly" },
@@ -73,13 +69,13 @@ const ISOLATION_CARDS: Array<{
     title: "Cloud VPS",
     subtitle: "Fair-Share vCPU · Burst-Friendly Compute",
     summary: IAAS_ONLY_REVIEW_MODE
-      ? "Honest fair-share KVM virtual servers built for websites, APIs, Docker stacks, staging, and production compute — with soft-cap bandwidth and zero surprise overage bills."
-      : "Honest fair-share KVM virtual servers built for websites, bots, Docker stacks, staging, and small game servers — with soft-cap bandwidth and zero surprise overage bills.",
-    startingUsd: 8,
-    startingInr: 699,
+      ? "Fair-share KVM servers for sites, APIs, and Docker. Soft-cap bandwidth, zero overages."
+      : "Fair-share KVM servers for sites, bots, Docker, and light game servers. Zero overages.",
+    startingUsd: 4.8,
+    startingInr: 420,
     specs: [
-      "Fair-share burst-friendly vCPUs (Core or High-Frequency)",
-      "Up to 1 Gbps shared port · 1–5 TB quota (10 Mbps soft cap)",
+      "Fair-share burst-friendly vCPUs (Intel Xeon Gold ECC)",
+      "Up to 1 Gbps shared port · 2 TB quota (10 Mbps soft cap)",
       `Dedicated IPv6 + NAT IPv4 (Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo)`,
       "7-day first-order refund + free initial data migration",
     ],
@@ -89,7 +85,7 @@ const ISOLATION_CARDS: Array<{
     title: "Dedicated VDS",
     subtitle: "1:1 Pinned Physical Cores · Zero CPU Steal",
     summary:
-      "Dedicated physical CPU cores and unshared memory engineered for sustained 100% load — production databases, high-tick multiplayer servers, and low-latency APIs.",
+      "Pinned physical cores and unshared RAM for databases, APIs, and high-tick servers.",
     startingUsd: 24,
     startingInr: 1999,
     specs: [
@@ -114,11 +110,11 @@ const TRANSPARENCY_FAQS = [
   },
   {
     q: IAAS_ONLY_REVIEW_MODE
-      ? "How do Core Compute and High-Frequency Compute compare for infrastructure workloads?"
-      : "How do Core Compute and High-Frequency Compute compare for game servers and apps?",
+      ? "What hardware powers SparrowX Core Compute servers?"
+      : "Why does SparrowX Cloud Infra run on Intel Xeon Gold ECC Core Compute?",
     a: IAAS_ONLY_REVIEW_MODE
-      ? "Choose Core Compute for memory-dense databases, Docker/Kubernetes stacks, web apps, staging environments, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to High-Frequency Compute for single-thread intensive workloads like real-time APIs, financial analytics, low-latency backends, and CI/CD build runners."
-      : "Choose Core Compute for budget-friendly game server hosting (SA-MP, Vanilla/SMP Minecraft, Terraria, Valheim, Palworld, FiveM dev servers, and multi-server communities) as well as databases, Docker stacks, web apps, and 24/7 SaaS — giving you 25–30% more ECC RAM per dollar. Upgrade to High-Frequency Compute for single-thread intensive competitive workloads like heavy Rust wipes, large modded Minecraft packs, high-player FiveM cities, trading bots, real-time APIs, and CI/CD runners.",
+      ? "All Cloud VPS and Dedicated VDS plans run on enterprise Intel Xeon Gold ECC compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for databases, Docker/Kubernetes stacks, web apps, and 24/7 production SaaS."
+      : "All Cloud VPS and Dedicated VDS plans run on enterprise Intel Xeon Gold ECC compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for game servers (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev servers), databases, Docker stacks, web apps, and 24/7 SaaS.",
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
@@ -136,7 +132,6 @@ const TRANSPARENCY_FAQS = [
 
 export function SparrowxInfraEngine() {
   const [isolation, setIsolation] = useState<IsolationView>("vps");
-  const [processorFilter, setProcessorFilter] = useState<ProcessorFilter>("all");
   const [region, setRegion] = useState<InfraRegionId>("sg-sin");
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
@@ -184,12 +179,10 @@ export function SparrowxInfraEngine() {
 
   const jumpToPlans = (
     targetIsolation: IsolationView,
-    targetProcessor: ProcessorFilter = "all",
     targetView: "cards" | "table" = "cards",
     scrollTargetId = "pricing-controls",
   ) => {
     setIsolation(targetIsolation);
-    setProcessorFilter(targetProcessor);
     setCatalogView(targetIsolation === "all" ? "table" : targetView);
     setTimeout(() => {
       document.getElementById(scrollTargetId)?.scrollIntoView({ behavior: "smooth" });
@@ -199,36 +192,28 @@ export function SparrowxInfraEngine() {
   const activeRegionObj =
     INFRA_REGIONS.find((r) => r.id === region) ?? INFRA_REGIONS[0]!;
 
-  const ryzenVpsPlans = useMemo(
-    () => INFRA_PLANS.filter((p) => p.category === "vps" && p.processorTier === "ryzen-9950x"),
+  const vpsCount = useMemo(
+    () => INFRA_PLANS.filter((p) => p.category === "vps").length,
     [],
   );
 
-  const ryzenVdsPlans = useMemo(
-    () => INFRA_PLANS.filter((p) => p.category === "vds" && p.processorTier === "ryzen-9950x"),
+  const vdsCount = useMemo(
+    () => INFRA_PLANS.filter((p) => p.category === "vds").length,
     [],
   );
 
   const tablePlans = useMemo(() => {
     return INFRA_PLANS.filter((p) => {
       if (isolation !== "all" && p.category !== isolation) return false;
-      if (processorFilter !== "all" && p.processorTier !== processorFilter) return false;
       return true;
     });
-  }, [isolation, processorFilter]);
+  }, [isolation]);
 
   const activeTierForCards: "vps" | "vds" = isolation === "vds" ? "vds" : "vps";
-  const showRyzenSection =
-    catalogView === "cards" &&
-    isolation !== "all" &&
-    (processorFilter === "all" || processorFilter === "ryzen-9950x");
-  const showXeonSection =
-    catalogView === "cards" &&
-    isolation !== "all" &&
-    (processorFilter === "all" || processorFilter === "xeon-gold");
+  const showXeonSection = catalogView === "cards" && isolation !== "all";
 
   return (
-    <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div className="min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
       {/* Compact Single-Line Sticky Header */}
       <header
         className={`fixed top-0 inset-x-0 z-50 backdrop-blur-xl transition-colors duration-200 border-b ${
@@ -237,22 +222,22 @@ export function SparrowxInfraEngine() {
             : "bg-black/75 border-white/[0.08]"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <a
             href="#top"
-            className="flex items-center gap-2.5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 rounded-sm"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 rounded-sm"
           >
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX Cloud Infra"
               width={30}
               height={30}
-              className="size-[30px] object-contain shrink-0"
+              className="size-[28px] sm:size-[30px] object-contain shrink-0"
             />
-            <span className="text-[17px] font-bold tracking-tight text-white">
+            <span className="text-base sm:text-[17px] font-bold tracking-tight text-white">
               SparrowX
             </span>
-            <span className="rounded-md border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-sky-300 leading-none">
+            <span className="hidden min-[380px]:inline-flex rounded-md border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-sky-300 leading-none">
               Infra
             </span>
           </a>
@@ -265,18 +250,18 @@ export function SparrowxInfraEngine() {
               href="#processors"
               className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150"
             >
-              Compute Tiers
+              Core Compute
             </a>
             <button
               type="button"
-              onClick={() => jumpToPlans("vps", "all", "cards")}
+              onClick={() => jumpToPlans("vps", "cards")}
               className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150 cursor-pointer"
             >
               VPS Plans
             </button>
             <button
               type="button"
-              onClick={() => jumpToPlans("vds", "all", "cards")}
+              onClick={() => jumpToPlans("vds", "cards")}
               className="whitespace-nowrap px-3.5 py-1.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-md transition-colors duration-150 cursor-pointer"
             >
               Dedicated VDS
@@ -295,19 +280,19 @@ export function SparrowxInfraEngine() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <a
               href="/infra/dashboard"
-              className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/25 px-3 py-1.5 text-xs sm:text-[13px] font-medium text-zinc-100 transition-colors duration-150"
+              className="min-h-[44px] md:min-h-[36px] whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/25 px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium text-zinc-100 transition-colors duration-150"
             >
               <span>Dashboard</span>
               <ArrowUpRight className="size-3.5 text-zinc-400" aria-hidden="true" />
             </a>
             <button
               type="button"
-              onClick={() => jumpToPlans(activeTierForCards, "all", "cards")}
-              className="hidden lg:inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg bg-white hover:bg-zinc-200 px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-black transition-colors duration-150 cursor-pointer"
+              onClick={() => jumpToPlans(activeTierForCards, "cards")}
+              className="hidden lg:inline-flex min-h-[36px] whitespace-nowrap items-center gap-1.5 rounded-lg bg-white hover:bg-zinc-200 px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-black transition-colors duration-150 cursor-pointer"
             >
               <span>Deploy server</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -318,12 +303,12 @@ export function SparrowxInfraEngine() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden size-9 rounded-lg border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.1] grid place-items-center text-white cursor-pointer"
+              className="md:hidden size-11 rounded-lg border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.1] grid place-items-center text-white cursor-pointer"
             >
               {mobileMenuOpen ? (
-                <X className="size-4" aria-hidden="true" />
+                <X className="size-5" aria-hidden="true" />
               ) : (
-                <Menu className="size-4" aria-hidden="true" />
+                <Menu className="size-5" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -334,49 +319,52 @@ export function SparrowxInfraEngine() {
             <a
               href="#processors"
               onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
+              className="min-h-[44px] flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
             >
-              Core vs High-Frequency Compute
+              Intel Xeon Gold Core Compute
             </a>
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                jumpToPlans("vps", "all", "cards");
+                jumpToPlans("vps", "cards");
               }}
-              className="w-full text-left block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white font-medium transition-colors cursor-pointer"
+              className="min-h-[44px] w-full text-left flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white font-medium transition-colors cursor-pointer"
             >
-              Strategic VPS Plans (8)
+              Strategic VPS Plans ({vpsCount})
             </button>
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                jumpToPlans("vds", "all", "cards");
+                jumpToPlans("vds", "cards");
               }}
-              className="w-full text-left block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white font-medium transition-colors cursor-pointer"
+              className="min-h-[44px] w-full text-left flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white font-medium transition-colors cursor-pointer"
             >
-              Dedicated VDS Plans (8)
+              Dedicated VDS Plans ({vdsCount})
             </button>
             <a
               href="#guarantees"
               onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
+              className="min-h-[44px] flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
             >
               Honest Resource Guarantees
             </a>
             <a
               href={buildMasterHref("/")}
               onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
+              className="min-h-[44px] flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
             >
               Home
             </a>
-            <div className="pt-2 mt-2 border-t border-white/[0.08]">
+            <div className="pt-2 mt-2 border-t border-white/[0.08] space-y-2">
+              <div className="sm:hidden">
+                <SparrowxWalletPill compact />
+              </div>
               <a
                 href="/infra/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between rounded-lg border border-white/[0.14] bg-white/[0.05] px-3 py-2 text-white font-medium hover:bg-white/[0.1] transition-colors"
+                className="min-h-[44px] flex items-center justify-between rounded-lg border border-white/[0.14] bg-white/[0.05] px-3 py-2 text-white font-medium hover:bg-white/[0.1] transition-colors"
               >
                 <span>Cloud Dashboard</span>
                 <ArrowUpRight className="size-4 text-zinc-400" aria-hidden="true" />
@@ -413,10 +401,15 @@ export function SparrowxInfraEngine() {
             }}
           />
 
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-black/50 lg:bg-transparent"
+          />
+
           <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
               {/* Left Column */}
-              <div className="lg:col-span-8 space-y-6 text-left max-w-3xl">
+              <div className="lg:col-span-8 space-y-6 text-left max-w-3xl min-w-0">
                 <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
                   Mumbai · Singapore · Sydney · KVM NVMe Compute
                 </p>
@@ -434,22 +427,22 @@ export function SparrowxInfraEngine() {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                   <button
                     type="button"
-                    onClick={() => jumpToPlans("vps", "all", "cards")}
+                    onClick={() => jumpToPlans("vps", "cards")}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors cursor-pointer"
                   >
-                    <span>Explore 16 APAC Plans</span>
+                    <span>Explore {INFRA_PLANS.length} APAC Plans</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                   <a
                     href="#processors"
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-black/60 backdrop-blur-sm hover:bg-white/[0.08] text-white font-semibold px-5 py-3 text-sm transition-colors"
                   >
-                    <span>Compare Compute Tiers</span>
+                    <span>Explore Core Compute</span>
                   </a>
                 </div>
 
                 {/* Refined 3-Column Hardware Spec Strip */}
-                <div className="max-w-xl grid grid-cols-3 gap-4 pt-6 mt-2 border-t border-white/[0.1]">
+                <div className="max-w-xl grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 sm:gap-4 pt-6 mt-2 border-t border-white/[0.1]">
                   <div>
                     <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
                       High-Speed
@@ -480,46 +473,46 @@ export function SparrowxInfraEngine() {
           </div>
         </section>
 
-        {/* SECTION 2: WORKLOAD-MATCHED PROCESSOR TIERS (XEON GOLD vs RYZEN 9 9950X) */}
+        {/* SECTION 2: ENTERPRISE CORE COMPUTE ARCHITECTURE (INTEL XEON GOLD) */}
         <section
           id="processors"
           className="scroll-mt-20 py-14 sm:py-20 px-4 sm:px-6 max-w-7xl mx-auto border-b border-white/10"
         >
           <div className="max-w-3xl space-y-2.5">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-sky-400">
-              Compute Tiers
+              Enterprise Compute
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Two Compute Lines. Zero Guesswork.
+              Intel Xeon Gold ECC Core Compute.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Match your resources to how your software actually runs — both available in{" "}
+              Predictable enterprise silicon engineered for 24/7 uptime — available in{" "}
               <strong className="text-zinc-200">India</strong>,{" "}
               <strong className="text-zinc-200">Singapore</strong>, and{" "}
               <strong className="text-zinc-200">Sydney, Australia</strong> at identical prices.
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="mt-8">
             {/* Core Compute Series */}
-            <article className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050505] hover:border-white/20 transition-colors p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <article className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050505] hover:border-white/20 transition-colors p-5 sm:p-8 flex flex-col justify-between gap-6 min-w-0">
               <HardwarePinGridWatermark accent="blue" />
               <div className="relative z-10 space-y-4">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <IntelXeonChipPinIcon className="size-16" />
-                    <div>
+                  <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <IntelXeonChipPinIcon className="size-12 sm:size-16 shrink-0" />
+                    <div className="min-w-0">
                       <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
                         Enterprise ECC Compute
                       </p>
-                      <h3 className="mt-1 text-2xl font-extrabold text-white">
+                      <h3 className="mt-1 text-xl sm:text-2xl font-extrabold text-white">
                         Core Compute Series
                       </h3>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-sm text-zinc-300 leading-relaxed">
+                <p className="text-sm text-zinc-300 leading-relaxed max-w-3xl">
                   {IAAS_ONLY_REVIEW_MODE ? (
                     <>
                       Best value per GB of RAM for <strong className="text-white">databases, Docker &amp; Kubernetes stacks, web apps</strong>, and <strong className="text-white">24/7 production Infrastructure as a Service (IaaS) workloads</strong>.
@@ -531,7 +524,7 @@ export function SparrowxInfraEngine() {
                   )}
                 </p>
 
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs text-zinc-300 pt-3 border-t border-white/10">
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
                     <span>
@@ -550,23 +543,23 @@ export function SparrowxInfraEngine() {
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
-                    <span>VPS &amp; 1:1 Pinned Core VDS tiers</span>
+                    <span>Instant automated VPS &amp; 1:1 VDS deploy</span>
                   </li>
                 </ul>
               </div>
 
               <div className="relative z-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-                <div className="tabular-nums text-xs text-zinc-400">
-                  <span className="block">
+                <div className="tabular-nums flex flex-wrap items-center gap-6 text-xs text-zinc-400">
+                  <span>
                     VPS from{" "}
                     <strong className="text-white text-base">
-                      {currency === "INR" ? "₹699" : "$8"}
+                      {currency === "INR" ? "₹420" : "$4.80"}
                     </strong>{" "}
                     <span className="text-sky-300">
-                      / {currency === "INR" ? "$8" : "₹699"}
+                      / {currency === "INR" ? "$4.80" : "₹420"}
                     </span>
                   </span>
-                  <span className="block mt-0.5">
+                  <span>
                     VDS from{" "}
                     <strong className="text-white text-base">
                       {currency === "INR" ? "₹1,999" : "$24"}
@@ -576,96 +569,24 @@ export function SparrowxInfraEngine() {
                     </span>
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => jumpToPlans(activeTierForCards, "xeon-gold", "cards", "xeon-gold-plans")}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0071C5] hover:bg-[#0284C7] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
-                >
-                  <span>View Core Compute Plans</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-
-            {/* Performance Compute Series */}
-            <article className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050505] hover:border-white/20 transition-colors p-6 sm:p-7 flex flex-col justify-between gap-6">
-              <HardwarePinGridWatermark accent="red" />
-              <div className="relative z-10 space-y-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <RyzenChipPinIcon className="size-16" />
-                    <div>
-                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-red-400">
-                        High-Frequency Compute
-                      </p>
-                      <h3 className="mt-1 text-2xl font-extrabold text-white">
-                        Performance Compute Series
-                      </h3>
-                    </div>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => jumpToPlans("vps", "cards", "xeon-gold-plans")}
+                    className="inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center items-center gap-2 rounded-xl bg-[#0071C5] hover:bg-[#0284C7] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
+                  >
+                    <span>View Cloud VPS Plans</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => jumpToPlans("vds", "cards", "xeon-gold-plans")}
+                    className="inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
+                  >
+                    <span>View Dedicated VDS</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
-
-                <p className="text-sm text-zinc-300 leading-relaxed">
-                  {IAAS_ONLY_REVIEW_MODE ? (
-                    <>
-                      Built for <strong className="text-white">raw single-thread speed</strong> — real-time APIs, low-latency backends, financial compute, and CI/CD build runners where clock speed eliminates bottlenecks.
-                    </>
-                  ) : (
-                    <>
-                      Built for <strong className="text-white">raw single-thread speed</strong> — game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD build runners where clock speed eliminates tick lag.
-                    </>
-                  )}
-                </p>
-
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300 pt-2 border-t border-white/10">
-                  <li className="flex items-center gap-2">
-                    <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
-                    <span>High-frequency single-thread performance</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
-                    <span>DDR5 Memory + Gen4 NVMe Storage</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
-                    <span>Zero tick-lag for high-player nodes</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="size-4 text-red-400 shrink-0" aria-hidden="true" />
-                    <span>VPS &amp; 1:1 Pinned Core VDS tiers</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="relative z-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-                <div className="tabular-nums text-xs text-zinc-400">
-                  <span className="block">
-                    VPS from{" "}
-                    <strong className="text-white text-base">
-                      {currency === "INR" ? "₹949" : "$11"}
-                    </strong>{" "}
-                    <span className="text-red-300">
-                      / {currency === "INR" ? "$11" : "₹949"}
-                    </span>
-                  </span>
-                  <span className="block mt-0.5">
-                    VDS from{" "}
-                    <strong className="text-white text-base">
-                      {currency === "INR" ? "₹2,699" : "$32"}
-                    </strong>{" "}
-                    <span className="text-red-300">
-                      / {currency === "INR" ? "$32" : "₹2,699"}
-                    </span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => jumpToPlans(activeTierForCards, "ryzen-9950x", "cards", "ryzen-plans")}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#DC2626] hover:bg-[#EF4444] px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
-                >
-                  <span>View Performance Plans</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </button>
               </div>
             </article>
           </div>
@@ -684,7 +605,7 @@ export function SparrowxInfraEngine() {
               Choose Fair-Share Agility or 1:1 Pinned Silicon
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              We state CPU sharing, port speeds, monthly transfer caps, and IP allocation upfront — no vague &ldquo;unlimited&rdquo; disclaimers.
+              CPU sharing, port speeds, transfer caps, and IP terms stated upfront.
             </p>
           </div>
 
@@ -697,11 +618,11 @@ export function SparrowxInfraEngine() {
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
-                  onClick={() => jumpToPlans(card.id, "all", "cards")}
+                  onClick={() => jumpToPlans(card.id, "cards")}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      jumpToPlans(card.id, "all", "cards");
+                      jumpToPlans(card.id, "cards");
                     }
                   }}
                   className={`group rounded-2xl border p-6 flex flex-col justify-between gap-6 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
@@ -727,7 +648,7 @@ export function SparrowxInfraEngine() {
                     ))}
                   </ul>
 
-                  <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
+                  <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="tabular-nums">
                       <span className="block text-xs text-zinc-400">Starting at</span>
                       <span className="text-2xl font-extrabold text-white">
@@ -744,13 +665,17 @@ export function SparrowxInfraEngine() {
                     </div>
 
                     <span
-                      className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                      className={`inline-flex min-h-[44px] w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
                         isSelected
                           ? "border-sky-400 bg-sky-400 text-black"
                           : "border-white/20 bg-white/5 group-hover:bg-white group-hover:text-black text-white"
                       }`}
                     >
-                      <span>{isSelected ? `Viewing 8 ${card.id.toUpperCase()} Plans` : `View 8 ${card.id.toUpperCase()} Plans`}</span>
+                      <span>
+                        {isSelected
+                          ? `Viewing ${card.id === "vps" ? vpsCount : vdsCount} ${card.id.toUpperCase()} Plans`
+                          : `View ${card.id === "vps" ? vpsCount : vdsCount} ${card.id.toUpperCase()} Plans`}
+                      </span>
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </span>
                   </div>
@@ -796,7 +721,7 @@ export function SparrowxInfraEngine() {
                       setIsolation(tab.id);
                       if (tab.id === "all") setCatalogView("table");
                     }}
-                    className={`spx-infra-tab min-h-[42px] rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`spx-infra-tab min-h-[44px] flex-1 sm:flex-initial justify-center rounded-xl px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                       isolation === tab.id
                         ? "bg-white text-black font-bold"
                         : "border border-white/10 bg-white/[0.03] text-zinc-300 hover:text-white"
@@ -808,11 +733,11 @@ export function SparrowxInfraEngine() {
               </div>
 
               {/* Billing Cycle (-15% / -20%) + Currency + Cards/Table Switch */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
                 <div
                   role="radiogroup"
                   aria-label="Billing cycle"
-                  className="inline-flex rounded-xl border border-white/15 bg-[#080808] p-1"
+                  className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-xl border border-white/15 bg-[#080808] p-1 gap-1 sm:gap-0"
                 >
                   {BILLING_OPTIONS.map((opt) => (
                     <button
@@ -821,7 +746,7 @@ export function SparrowxInfraEngine() {
                       role="radio"
                       aria-checked={billingCycle === opt.id}
                       onClick={() => setBillingCycle(opt.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[38px] inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                         billingCycle === opt.id
                           ? "bg-sky-400 text-black font-bold"
                           : "text-zinc-400 hover:text-white"
@@ -846,7 +771,7 @@ export function SparrowxInfraEngine() {
                 <div
                   role="radiogroup"
                   aria-label="Primary display currency"
-                  className="inline-flex rounded-xl border border-white/15 bg-[#080808] p-1"
+                  className="inline-flex flex-1 sm:flex-initial rounded-xl border border-white/15 bg-[#080808] p-1"
                 >
                   {(["INR", "USD"] as const).map((cur) => (
                     <button
@@ -855,7 +780,7 @@ export function SparrowxInfraEngine() {
                       role="radio"
                       aria-checked={currency === cur}
                       onClick={() => setCurrency(cur)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         currency === cur
                           ? "bg-white text-black font-bold"
                           : "text-zinc-400 hover:text-white"
@@ -877,7 +802,7 @@ export function SparrowxInfraEngine() {
                       role="radio"
                       aria-checked={catalogView === "cards"}
                       onClick={() => setCatalogView("cards")}
-                      className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
+                      className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] grid place-items-center rounded-lg p-1.5 transition-colors cursor-pointer ${
                         catalogView === "cards"
                           ? "bg-white text-black"
                           : "text-zinc-400 hover:text-white"
@@ -892,7 +817,7 @@ export function SparrowxInfraEngine() {
                       role="radio"
                       aria-checked={catalogView === "table"}
                       onClick={() => setCatalogView("table")}
-                      className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
+                      className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] grid place-items-center rounded-lg p-1.5 transition-colors cursor-pointer ${
                         catalogView === "table"
                           ? "bg-white text-black"
                           : "text-zinc-400 hover:text-white"
@@ -920,7 +845,7 @@ export function SparrowxInfraEngine() {
                       key={r.id}
                       type="button"
                       onClick={() => setRegion(r.id)}
-                      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? "border-emerald-400/60 bg-emerald-500/15 text-white"
                           : "border-white/10 bg-white/[0.02] text-zinc-300 hover:border-white/25 hover:text-white"
@@ -936,106 +861,11 @@ export function SparrowxInfraEngine() {
                   Same price · 0% Sydney surcharge
                 </span>
               </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: "all", label: "All Tiers" },
-                    { id: "xeon-gold", label: "Core Compute" },
-                    { id: "ryzen-9950x", label: "Performance Compute" },
-                  ] as const
-                ).map((pf) => (
-                  <button
-                    key={pf.id}
-                    type="button"
-                    onClick={() => setProcessorFilter(pf.id)}
-                    className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      processorFilter === pf.id
-                        ? "bg-white/15 text-white border border-white/25 font-semibold"
-                        : "text-zinc-400 border border-transparent hover:text-white"
-                    }`}
-                  >
-                    {pf.label}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 4A: PERFORMANCE COMPUTE CARDS (PRESERVES 3D FLOATING CHIP + CHIP PIN ICONS) */}
-        {showRyzenSection && (
-          <section
-            id="ryzen-plans"
-            aria-labelledby="ryzen-plans-heading"
-            className="relative scroll-mt-24 py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto border-t border-white/[0.08]"
-          >
-
-            <div className="relative mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-8 space-y-4">
-                <h2
-                  id="ryzen-plans-heading"
-                  className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white"
-                >
-                  Performance Compute{" "}
-                  <span className="text-red-400">
-                    {activeTierForCards === "vds" ? "Dedicated VDS" : "Cloud VPS"}
-                  </span>
-                </h2>
-
-                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  {IAAS_ONLY_REVIEW_MODE ? (
-                    <>
-                      High-frequency <strong className="text-white">Performance Compute</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for real-time APIs, low-latency backends, databases, and CI/CD runners requiring peak single-thread throughput.
-                    </>
-                  ) : (
-                    <>
-                      High-frequency <strong className="text-white">Performance Compute</strong> with DDR5 RAM and Gen4 NVMe storage — engineered for game servers (Minecraft, Rust, FiveM, SA-MP), trading bots, real-time APIs, and CI/CD runners where single-thread speed eliminates tick lag.
-                    </>
-                  )}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-200">
-                    {activeRegionObj.flag} {activeRegionObj.name} ({activeRegionObj.code}) · Unified APAC Price
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1 font-mono text-zinc-400">
-                    {activeTierForCards === "vds"
-                      ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
-                      : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
-                  </span>
-                </div>
-              </div>
-
-              {/* Right Column: Interactive 3D Floating AMD Ryzen 9 9950X Processor (PRESERVED!) */}
-              <div className="lg:col-span-4 flex flex-col items-center lg:items-end">
-                <div className="relative w-full max-w-[260px] sm:max-w-[300px]">
-                  <Real3DProcessorChip
-                    variant="ryzen"
-                    alt="Interactive 3D Performance Compute Node"
-                    size="md"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 4-Column Ryzen 9 9950X Card Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 gap-y-8 pt-4 items-stretch">
-              {(activeTierForCards === "vds" ? ryzenVdsPlans : ryzenVpsPlans).map((plan) => (
-                <InfraPriceCard
-                  key={plan.id}
-                  plan={plan}
-                  currency={currency}
-                  billingCycle={billingCycle}
-                  selectedRegion={region}
-                  onConfigure={openConfigurator}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* SECTION 4B: INTEL XEON GOLD CARDS (PRESERVES 3D FLOATING XEON CHIP + CHIP PIN ICONS) */}
+        {/* SECTION 4: INTEL XEON GOLD CARDS (PRESERVES 3D FLOATING XEON CHIP + CHIP PIN ICONS) */}
         {showXeonSection && (
           <IntelXeonGoldPricingSection
             currency={currency}
@@ -1061,13 +891,13 @@ export function SparrowxInfraEngine() {
                   </p>
                   <h2 id="compare-heading" className="mt-1 text-2xl sm:text-3xl font-extrabold text-white">
                     {isolation === "all"
-                      ? "All 16 APAC VPS & VDS Plans"
+                      ? `All ${INFRA_PLANS.length} APAC VPS & VDS Plans`
                       : isolation === "vds"
                         ? "Dedicated VDS Price List (1:1 Pinned Cores)"
                         : "Strategic VPS Price List (Fair-Share vCPU)"}
                   </h2>
                   <p className="mt-1 text-sm text-zinc-400">
-                    Unified pricing for {activeRegionObj.flag} {activeRegionObj.name} and all APAC nodes · Dual USD &amp; INR shown · Soft 10 Mbps throttling after monthly quota.
+                    {activeRegionObj.flag} {activeRegionObj.name} &amp; APAC parity · USD &amp; INR · 10 Mbps soft cap after quota.
                   </p>
                 </div>
                 <button
@@ -1076,7 +906,7 @@ export function SparrowxInfraEngine() {
                     setIsolation(activeTierForCards);
                     setCatalogView("cards");
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-4 py-2 text-xs font-semibold text-white cursor-pointer self-start sm:self-auto"
+                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-4 py-2 text-xs font-semibold text-white cursor-pointer self-start sm:self-auto"
                 >
                   <LayoutGrid className="size-4" aria-hidden="true" />
                   <span>Switch to 3D Hardware Cards</span>
@@ -1110,7 +940,6 @@ export function SparrowxInfraEngine() {
                     {tablePlans.map((plan) => {
                       const usd = computePlanPrice(plan, "USD", billingCycle);
                       const inr = computePlanPrice(plan, "INR", billingCycle);
-                      const isXeon = plan.processorTier === "xeon-gold";
                       return (
                         <tr
                           key={plan.id}
@@ -1123,13 +952,7 @@ export function SparrowxInfraEngine() {
                             </div>
                           </th>
                           <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                                isXeon
-                                  ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
-                                  : "border-red-500/30 bg-red-500/10 text-red-300"
-                              }`}
-                            >
+                            <span className="inline-flex items-center rounded-md border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
                               {plan.cpuModel}
                             </span>
                           </td>
@@ -1158,14 +981,14 @@ export function SparrowxInfraEngine() {
                               per month{usd.discountPct > 0 ? ` (-${usd.discountPct}%)` : ""}
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 align-middle text-xs text-zinc-300 max-w-[230px]">
+                          <td className="px-4 py-3.5 align-middle text-xs text-zinc-300 max-w-full sm:max-w-[230px] text-right sm:text-left">
                             {plan.bestFor}
                           </td>
                           <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => openConfigurator(plan)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3.5 py-2 text-xs font-bold text-black transition-colors cursor-pointer"
+                              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3.5 py-2 text-xs font-bold text-black transition-colors cursor-pointer"
                             >
                               <span>Deploy</span>
                               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1214,9 +1037,7 @@ export function SparrowxInfraEngine() {
               Transparent Resource &amp; Billing Terms
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              {IAAS_ONLY_REVIEW_MODE
-                ? "Whether you are migrating from another provider or launching a new APAC cloud or SaaS cluster, our resource and billing terms stay transparent from day one."
-                : "Whether you are moving from another host or launching a new APAC game or SaaS cluster, our resource and billing terms stay transparent from day one."}
+              Clear specs and flat billing from day one—no surprise fees.
             </p>
           </div>
 
@@ -1293,7 +1114,7 @@ export function SparrowxInfraEngine() {
                 KVM Hardware Virtualization &amp; Enterprise RAID/NVMe Storage
               </h2>
               <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-                Every instance on our Singapore and Sydney APAC infrastructure nodes includes full root SSH access, custom ISO mounting, always-on L3/L4 DDoS mitigation, and private WireGuard networking with zero inter-node overage traps.
+                Root SSH, custom ISOs, always-on L3/L4 DDoS shield, and private networking included.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
@@ -1303,7 +1124,7 @@ export function SparrowxInfraEngine() {
                     <span>Always-on L3/L4 DDoS shield</span>
                   </div>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Automated volumetric SYN, UDP, and reflection mitigation included on every VPS and VDS plan at no extra fee.
+                    Volumetric SYN, UDP, and reflection mitigation included free on every plan.
                   </p>
                 </div>
 
@@ -1313,17 +1134,17 @@ export function SparrowxInfraEngine() {
                     <span>Full root SSH &amp; custom ISO</span>
                   </div>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Deploy clean Ubuntu, Debian, Rocky, AlmaLinux, Windows Server, or boot your own custom ISO via browser console.
+                    Ubuntu, Debian, Rocky, AlmaLinux, Windows Server, or your own ISO.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 text-white font-semibold text-sm">
                     <HardDrive className="size-4 text-sky-400" aria-hidden="true" />
-                    <span>Enterprise RAID &amp; Gen4 NVMe</span>
+                    <span>Enterprise RAID &amp; NVMe Storage</span>
                   </div>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Redundant enterprise NVMe/RAID arrays on Core Compute nodes and blazing Gen4 NVMe on Performance Compute nodes.
+                    Redundant enterprise NVMe and RAID storage arrays across all Core Compute VPS and Dedicated VDS nodes.
                   </p>
                 </div>
 

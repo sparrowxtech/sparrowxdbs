@@ -6,10 +6,12 @@ import {
   ExternalLink,
   FileText,
   Gift,
+  LifeBuoy,
   Loader2,
   LogOut,
   Plus,
   ReceiptText,
+  RefreshCw,
   Rocket,
   Server,
   ShieldCheck,
@@ -19,7 +21,7 @@ import {
 import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
+import { ClientBillingHub, type ClientBillingTab } from "@/components/billing/ClientBillingHub";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -171,9 +173,9 @@ function GameDashboard() {
   const [authBanner, setAuthBanner] = useState<string | null>(
     initialAuthError ? formatDashboardAuthNotice(initialAuthError) : null,
   );
-  const { data, isLoading, error } = useDashboard();
-  const { data: servers } = useServers();
-  const { data: billing } = usePaymenterBilling();
+  const { data, isLoading, isFetching: dashFetching, error } = useDashboard();
+  const { data: servers, isFetching: serversFetching, error: serversError } = useServers();
+  const { data: billing, isFetching: billingFetching } = usePaymenterBilling();
   const { data: banStatus } = useQuery<{
     ok?: boolean;
     discordInviteUrl?: string;
@@ -197,8 +199,10 @@ function GameDashboard() {
   const [selectedDeployEgg, setSelectedDeployEgg] = useState<EggCatalogItem | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
+  const [billingTab, setBillingTab] = useState<ClientBillingTab>("services");
   const [serverSubTab, setServerSubTab] = useState<"servers" | "diagnostics">("servers");
   const [diagServerIdentifier, setDiagServerIdentifier] = useState<string | null>(null);
+  const [refreshingAll, setRefreshingAll] = useState(false);
   const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   const qc = useQueryClient();
   const refresh = useRefreshAll();
@@ -277,12 +281,125 @@ function GameDashboard() {
     }
   }, [initialAuthError]);
 
+  const billingSummary = (
+    data as
+      | (typeof data & {
+          billingSummary?: {
+            activeServices: number;
+            suspendedServices: number;
+            unpaidInvoices: number;
+            unpaidInvoicesTotalInr: number;
+            openTickets: number;
+            nextDueDate: string | null;
+            dueSoonCount: number;
+            degraded: boolean;
+          };
+        })
+      | undefined
+  )?.billingSummary;
+
   const onlineCount = servers?.filter((s) => s.status === "ONLINE").length ?? 0;
   const totalServers = servers?.length ?? 0;
-  const activeServicesCount = billing?.kpis.activeServices ?? totalServers;
-  const unpaidCount = billing?.kpis.unpaidInvoicesCount ?? 0;
-  const openTicketsCount = billing?.kpis.openTicketsCount ?? 0;
+  const activeServicesCount = billing?.kpis.activeServices ?? billingSummary?.activeServices ?? totalServers;
+  const unpaidCount = billing?.kpis.unpaidInvoicesCount ?? billingSummary?.unpaidInvoices ?? 0;
+  const unpaidTotalInr = billing?.kpis.unpaidInvoicesTotalInr ?? billingSummary?.unpaidInvoicesTotalInr ?? 0;
+  const openTicketsCount = billing?.kpis.openTicketsCount ?? billingSummary?.openTickets ?? 0;
   const billingBadge = unpaidCount + openTicketsCount;
+
+  const kpisExtra = billing?.kpis as
+    | { nextDueDate?: string | null; nextRenewalAt?: string | null }
+    | undefined;
+  const nextDueIso = kpisExtra?.nextDueDate ?? kpisExtra?.nextRenewalAt ?? billingSummary?.nextDueDate ?? null;
+  const nextDueLabel = (() => {
+    if (!nextDueIso) return null;
+    const d = new Date(nextDueIso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  })();
+
+  const panelHealthMeta = (
+    data as
+      | (typeof data & {
+          panelHealth?: {
+            status: "connected" | "degraded" | "unlinked" | "unconfigured";
+            configured?: boolean;
+            linked?: boolean;
+            ssoReady?: boolean;
+            liveTelemetry?: boolean;
+            lastSyncedAt?: string | null;
+            message?: string | null;
+          };
+        })
+      | undefined
+  )?.panelHealth;
+
+  const panelSyncState = (() => {
+    if (panelHealthMeta) {
+      if (panelHealthMeta.status === "unconfigured") {
+        return {
+          label: "Offline",
+          detail: panelHealthMeta.message || "Panel not configured",
+          dotClass: "bg-rose-400",
+          textClass: "text-rose-300",
+        };
+      }
+      if (panelHealthMeta.status === "unlinked") {
+        return {
+          label: "Unlinked",
+          detail: panelHealthMeta.message || "Reset password to link",
+          dotClass: "bg-amber-400",
+          textClass: "text-amber-300",
+        };
+      }
+      if (panelHealthMeta.status === "degraded" || serversError) {
+        return {
+          label: "Degraded",
+          detail: panelHealthMeta.message || "Panel telemetry retrying",
+          dotClass: "bg-amber-400 animate-pulse",
+          textClass: "text-amber-300",
+        };
+      }
+      return {
+        label: "Connected",
+        detail: panelHealthMeta.message || "Live · 15s sync",
+        dotClass: "bg-emerald-400 animate-pulse",
+        textClass: "text-emerald-300",
+      };
+    }
+    if (serversError) {
+      return {
+        label: "Degraded",
+        detail: "Telemetry retrying",
+        dotClass: "bg-amber-400 animate-pulse",
+        textClass: "text-amber-300",
+      };
+    }
+    if (data && !data.integrations.pterodactyl) {
+      return {
+        label: "Offline",
+        detail: "Panel not linked",
+        dotClass: "bg-rose-400",
+        textClass: "text-rose-300",
+      };
+    }
+    return {
+      label: "Connected",
+      detail: "Live · 15s sync",
+      dotClass: "bg-emerald-400 animate-pulse",
+      textClass: "text-emerald-300",
+    };
+  })();
+
+  const isAnySyncing = refreshingAll || dashFetching || serversFetching || billingFetching;
+  const handleManualSync = async () => {
+    setRefreshingAll(true);
+    try {
+      await refresh();
+      toast.success("Client area & panel status refreshed");
+    } finally {
+      setRefreshingAll(false);
+    }
+  };
 
   const navItems: Array<{
     id: WorkspaceTab;
@@ -305,13 +422,13 @@ function GameDashboard() {
 
   return (
     <div
-      className="theme-dashboard spx-dash-root min-h-screen bg-black text-[#F4F6FA]"
+      className="theme-dashboard spx-dash-root min-h-screen overflow-x-clip bg-black text-[#F4F6FA]"
       data-dash-theme={dashTheme}
     >
       {/* Clean Jet-Black Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 py-3">
-          <Link to="/game" search={{}} className="flex items-center gap-2.5 shrink-0">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3">
+          <Link to="/game" search={{}} className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-h-[44px] sm:min-h-0">
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX logo"
@@ -322,23 +439,24 @@ function GameDashboard() {
             <span className="hidden font-display text-sm font-bold tracking-[0.16em] text-white sm:block">
               SPARROWX
             </span>
-            <span className="rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+            <span className="hidden min-[400px]:inline-flex rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
               CLIENT AREA
             </span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
             {data?.isAdmin && (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={`h-9 rounded-lg px-3 text-xs border ${
+                className={`min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg px-2.5 sm:px-3 text-xs border ${
                   showAdminPanel
                     ? "border-white/30 bg-white text-black font-semibold hover:bg-zinc-200"
                     : "border-white/[0.08] bg-[#0A0A0A] text-emerald-300 hover:border-emerald-500/40"
                 }`}
                 onClick={() => setShowAdminPanel((v) => !v)}
+                aria-label={showAdminPanel ? "Exit Admin Console" : "Open Admin Console"}
               >
                 <ShieldCheck className="size-3.5" />
                 <span className="hidden sm:inline">{showAdminPanel ? "Exit Admin" : "Admin Console"}</span>
@@ -367,15 +485,16 @@ function GameDashboard() {
             </Button>
 
             {/* Wallet Pill */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-1 pl-2.5">
-              <SparrowxCoinIcon className="size-4" />
+            <div className="flex items-center gap-1 sm:gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-1 pl-2 sm:pl-2.5">
+              <SparrowxCoinIcon className="size-4 shrink-0" />
               <span className="font-mono text-xs sm:text-sm font-semibold text-white tabular-nums">
                 {data ? data.coins.toLocaleString("en-IN") : "—"}
               </span>
               <button
                 type="button"
                 onClick={() => setTopUp(true)}
-                className="ml-1 inline-flex h-7 items-center gap-1 rounded-md bg-white px-2.5 text-xs font-semibold text-black hover:bg-zinc-200 transition-colors cursor-pointer"
+                aria-label="Top up SparrowCoins"
+                className="ml-0.5 sm:ml-1 inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:h-7 items-center justify-center gap-1 rounded-md bg-white px-2 sm:px-2.5 text-xs font-semibold text-black hover:bg-zinc-200 transition-colors cursor-pointer"
               >
                 <Plus className="size-3.5" />
                 <span className="hidden sm:inline">Top Up</span>
@@ -387,7 +506,7 @@ function GameDashboard() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-9 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06]"
+              className="size-11 sm:size-9 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06]"
               onClick={signOut}
               disabled={leaving}
               aria-label="Log out"
@@ -398,21 +517,21 @@ function GameDashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 py-7">
+      <main className="mx-auto max-w-7xl space-y-5 sm:space-y-6 px-3 sm:px-6 py-5 sm:py-7 min-w-0">
         {authBanner && (
           <div
             role="alert"
-            className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/40 bg-[#0A0805] p-4 text-xs text-amber-100"
+            className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/40 bg-[#0A0805] p-3.5 sm:p-4 text-xs text-amber-100"
           >
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
-              <span>{authBanner}</span>
+              <span className="break-words">{authBanner}</span>
             </div>
             <button
               type="button"
               onClick={() => setAuthBanner(null)}
               aria-label="Dismiss authentication notice"
-              className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+              className="grid size-9 sm:size-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-white/[0.06] hover:text-white"
             >
               <X className="size-3.5" />
             </button>
@@ -420,23 +539,23 @@ function GameDashboard() {
         )}
 
         {sessionExpired ? (
-          <section className="rounded-2xl border border-amber-500/35 bg-[#050505] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="space-y-1.5">
+          <section className="rounded-2xl border border-amber-500/35 bg-[#050505] p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
               <p className="font-mono text-xs uppercase tracking-wider text-amber-400">Session Expired</p>
-              <h1 className="text-xl font-bold text-white">Sign in again to access your Client Area</h1>
+              <h1 className="text-lg sm:text-xl font-bold text-white">Sign in again to access your Client Area</h1>
               <p className="text-sm text-zinc-400">
                 Your authentication session expired. Sign in again to restore your wallet, servers, invoices, and panel credentials.
               </p>
             </div>
-            <Button asChild variant="ivory" className="rounded-xl shrink-0">
+            <Button asChild variant="ivory" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl shrink-0">
               <a href={`/login?next=${encodeURIComponent("/game/dashboard")}`}>Sign In</a>
             </Button>
           </section>
         ) : (
           error && (
             <div className="rounded-xl border border-rose-500/35 bg-[#0A0505] p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-300">
-              <span>{formatDashboardAuthNotice(errorText(error))}</span>
-              <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
+              <span className="min-w-0 break-words">{formatDashboardAuthNotice(errorText(error))}</span>
+              <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto" onClick={() => void refresh()}>
                 Retry
               </Button>
             </div>
@@ -444,15 +563,15 @@ function GameDashboard() {
         )}
 
         {banStatus?.user?.isBanned && (
-          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0505] p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
+          <section className="rounded-2xl border border-rose-500/45 bg-[#0A0505] p-4 sm:p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1 min-w-0">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-400">
                 Account Banned / Restricted
               </p>
               <h2 className="font-display text-base font-bold text-white">
                 Your Account Has Been Banned / Restricted
               </h2>
-              <p className="text-xs text-zinc-300">
+              <p className="text-xs text-zinc-300 break-words">
                 Reason: <strong className="text-white">{banStatus.user.banReason || "Policy or anti-abuse violation"}</strong>
                 {banStatus.user.bannedAt
                   ? ` · ${new Date(banStatus.user.bannedAt).toLocaleString("en-IN")}`
@@ -463,7 +582,7 @@ function GameDashboard() {
               href={banStatus.discordInviteUrl || "https://discord.gg/JutnArETVD"}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+              className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
             >
               Appeal Ban on Discord <ExternalLink className="size-3.5" />
             </a>
@@ -475,39 +594,39 @@ function GameDashboard() {
         <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 
         {/* Sleek Midnight-Black Account & Paymenter KPI Header */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6">
           {isLoading || !data ? (
             <Skeleton className="h-36 rounded-xl bg-black" />
           ) : (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
+            <div className="space-y-4 sm:space-y-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   {data.user.avatarUrl ? (
                     <img
                       src={data.user.avatarUrl}
                       alt={`${data.user.username} avatar`}
                       width={56}
                       height={56}
-                      className="size-14 rounded-xl border border-white/15 object-cover shrink-0"
+                      className="size-12 sm:size-14 rounded-xl border border-white/15 object-cover shrink-0"
                     />
                   ) : (
-                    <div className="grid size-14 shrink-0 place-items-center rounded-xl border border-white/15 bg-black font-display text-xl font-bold text-white">
+                    <div className="grid size-12 sm:size-14 shrink-0 place-items-center rounded-xl border border-white/15 bg-black font-display text-lg sm:text-xl font-bold text-white">
                       {(data.user.globalName ?? data.user.username).slice(0, 1).toUpperCase()}
                     </div>
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="truncate text-xl sm:text-2xl font-bold text-white">
+                      <h1 className="truncate text-lg sm:text-2xl font-bold text-white">
                         {data.user.globalName ?? data.user.username}
                       </h1>
                       <span
                         title="5-digit unique SparrowX Account UID"
-                        className="inline-flex items-center rounded-md border border-white/10 bg-black px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300"
+                        className="inline-flex items-center rounded-md border border-white/10 bg-black px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300 shrink-0"
                       >
                         UID #{normalizeFiveDigitUid(data.user.uid) ?? deriveFiveDigitUid(data.user.email)}
                       </span>
                       {billing?.memberStatus === "suspended" && (
-                        <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-rose-300">
+                        <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-rose-300 shrink-0">
                           Suspended
                         </span>
                       )}
@@ -516,12 +635,12 @@ function GameDashboard() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="h-9 rounded-lg border border-white/10 bg-black text-xs text-zinc-200 hover:border-white/25 hover:text-white"
+                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg border border-white/10 bg-black text-xs text-zinc-200 hover:border-white/25 hover:text-white"
                     onClick={() => setWorkspaceTab("deploy")}
                   >
                     <Rocket className="size-3.5" /> Deploy Server
@@ -530,7 +649,7 @@ function GameDashboard() {
                     type="button"
                     variant="ivory"
                     size="sm"
-                    className="h-9 rounded-lg text-xs font-semibold"
+                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg text-xs font-semibold"
                     onClick={() => setTopUp(true)}
                   >
                     <SparrowxCoinIcon className="size-3.5" /> Add Credits
@@ -539,75 +658,157 @@ function GameDashboard() {
               </div>
 
               {/* 4 Clean Jet-Black KPI Tiles */}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab("servers")}
-                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
                 >
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Servers</p>
-                  <p className="mt-1.5 font-display text-2xl font-bold text-white tabular-nums">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
+                    Active Servers / Services
+                  </p>
+                  <p className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-white tabular-nums">
                     {servers ? `${onlineCount}/${totalServers}` : "—"}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-emerald-400">Online nodes</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceTab("billing")}
-                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
-                >
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Active Services</p>
-                  <p className="mt-1.5 font-display text-2xl font-bold text-white tabular-nums">
-                    {activeServicesCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">Paymenter synced</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceTab("billing")}
-                  className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
-                    unpaidCount > 0
-                      ? "border-amber-500/40 bg-[#0A0805] hover:border-amber-400/60"
-                      : "border-white/[0.08] bg-black hover:border-white/20"
-                  }`}
-                >
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Invoices Due</p>
-                  <p
-                    className={`mt-1.5 font-display text-2xl font-bold tabular-nums ${
-                      unpaidCount > 0 ? "text-amber-300" : "text-white"
-                    }`}
-                  >
-                    {unpaidCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    {unpaidCount > 0
-                      ? `₹${(billing?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} unpaid`
-                      : "All settled"}
+                  <p className="mt-0.5 text-[11px] text-emerald-400 truncate">
+                    {activeServicesCount} active service{activeServicesCount === 1 ? "" : "s"}
                   </p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTopUp(true)}
-                  className="rounded-xl border border-white/[0.07] bg-black p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
                 >
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Wallet Credits</p>
-                  <p className="mt-1.5 flex items-center gap-1.5 font-display text-2xl font-bold text-white tabular-nums">
-                    <SparrowxCoinIcon className="size-5 shrink-0" />
-                    <span>{data.coins.toLocaleString("en-IN")}</span>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
+                    Wallet Credits
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    ₹{data.coins.toLocaleString("en-IN")} value · 1 Coin = ₹1
+                  <p className="mt-1.5 flex items-center gap-1.5 font-display text-xl sm:text-2xl font-bold text-white tabular-nums">
+                    <SparrowxCoinIcon className="size-4 sm:size-5 shrink-0" />
+                    <span className="truncate">{data.coins.toLocaleString("en-IN")}</span>
                   </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400 truncate">
+                    ₹{data.coins.toLocaleString("en-IN")} · 1 Coin = ₹1
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillingTab("invoices");
+                    setWorkspaceTab("billing");
+                  }}
+                  className={`min-w-0 rounded-xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${
+                    unpaidCount > 0
+                      ? "border-amber-500/40 bg-[#0A0805] hover:border-amber-400/60"
+                      : "border-white/[0.08] bg-black hover:border-white/20"
+                  }`}
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
+                    Unpaid Invoices / Due
+                  </p>
+                  <p
+                    className={`mt-1.5 font-display text-xl sm:text-2xl font-bold tabular-nums ${
+                      unpaidCount > 0 ? "text-amber-300" : "text-white"
+                    }`}
+                  >
+                    {unpaidCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400 truncate">
+                    {unpaidCount > 0
+                      ? `₹${unpaidTotalInr.toLocaleString("en-IN")} unpaid`
+                      : nextDueLabel
+                        ? `Next due · ${nextDueLabel}`
+                        : "All settled"}
+                  </p>
+                </button>
+
+                <div className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
+                      Panel Sync Health
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleManualSync()}
+                      disabled={isAnySyncing}
+                      aria-label="Refresh panel sync status"
+                      className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:border-white/25 hover:text-white transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw className={`size-3 ${isAnySyncing ? "animate-spin" : ""}`} />
+                      <span className="hidden sm:inline">Refresh</span>
+                    </button>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                    <span className={`size-2 rounded-full shrink-0 ${panelSyncState.dotClass}`} aria-hidden="true" />
+                    <span className={`font-display text-lg sm:text-xl font-bold truncate ${panelSyncState.textClass}`}>
+                      {panelSyncState.label}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-zinc-400">{panelSyncState.detail}</p>
+                </div>
+              </div>
+
+              {/* Clean Quick-Action Bar */}
+              <div
+                aria-label="Quick client actions"
+                className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 border-t border-white/[0.08] pt-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab("deploy")}
+                  className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5 text-xs font-semibold text-white hover:border-white/25 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <Rocket className="size-3.5 text-zinc-300 shrink-0" />
+                  <span className="truncate">Deploy New Server</span>
+                </button>
+                <a
+                  href="/api/game/panel-sso?next=%2F"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5 text-xs font-semibold text-white hover:border-white/25 hover:bg-white/[0.06] transition-colors"
+                >
+                  <ExternalLink className="size-3.5 text-zinc-300 shrink-0" />
+                  <span className="truncate">Open Game Panel SSO</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillingTab("invoices");
+                    setWorkspaceTab("billing");
+                  }}
+                  className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5 text-xs font-semibold text-white hover:border-white/25 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <FileText className="size-3.5 text-zinc-300 shrink-0" />
+                  <span className="truncate">Billing &amp; Invoices</span>
+                  {unpaidCount > 0 && (
+                    <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.2 font-mono text-[10px] text-amber-300 shrink-0">
+                      {unpaidCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillingTab("tickets");
+                    setWorkspaceTab("billing");
+                  }}
+                  className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3 py-2.5 text-xs font-semibold text-white hover:border-white/25 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <LifeBuoy className="size-3.5 text-zinc-300 shrink-0" />
+                  <span className="truncate">Support</span>
+                  {openTicketsCount > 0 && (
+                    <span className="rounded-full border border-white/15 bg-white/[0.08] px-1.5 py-0.2 font-mono text-[10px] text-zinc-200 shrink-0">
+                      {openTicketsCount}
+                    </span>
+                  )}
                 </button>
               </div>
 
               {/* Slim Promo Row */}
               <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex items-center gap-2 text-xs text-zinc-400">
-                  <Gift className="size-3.5 text-zinc-300" />
+                  <Gift className="size-3.5 shrink-0 text-zinc-300" />
                   <span>Have a promo code? Credit SparrowCoins instantly.</span>
                 </p>
                 <form
@@ -615,19 +816,19 @@ function GameDashboard() {
                     e.preventDefault();
                     if (promoCode.trim().length >= 3) quickPromo.mutate();
                   }}
-                  className="flex items-center gap-2"
+                  className="flex flex-col min-[360px]:flex-row items-stretch min-[360px]:items-center gap-2 w-full sm:w-auto"
                 >
                   <Input
                     placeholder="PROMO CODE"
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                    className="h-8 w-40 rounded-lg border-white/10 bg-black font-mono text-xs uppercase text-white placeholder:text-zinc-600"
+                    className="h-11 sm:h-8 w-full sm:w-40 rounded-lg border-white/10 bg-black font-mono text-xs uppercase text-white placeholder:text-zinc-600"
                   />
                   <Button
                     type="submit"
                     size="sm"
                     variant="secondary"
-                    className="h-8 rounded-lg border border-white/10 bg-black px-3 text-xs text-zinc-200 hover:border-white/25 hover:text-white"
+                    className="h-11 sm:h-8 shrink-0 rounded-lg border border-white/10 bg-black px-4 sm:px-3 text-xs text-zinc-200 hover:border-white/25 hover:text-white"
                     disabled={quickPromo.isPending || promoCode.trim().length < 3}
                   >
                     {quickPromo.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Claim"}
@@ -638,11 +839,11 @@ function GameDashboard() {
           )}
         </section>
 
-        {/* Clean Workspace Navigation Tabs */}
+        {/* Clean Horizontally Scrollable Workspace Navigation Tabs */}
         <div
           role="tablist"
           aria-label="Game Client Area workspace sections"
-          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1"
+          className="flex w-full sm:w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#050505] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -654,13 +855,13 @@ function GameDashboard() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setWorkspaceTab(item.id)}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? "bg-white text-black"
                     : "text-zinc-400 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                <Icon className="size-3.5" aria-hidden="true" />
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
                 {item.badge ? (
                   <span
@@ -683,13 +884,13 @@ function GameDashboard() {
         {/* Active Tab Workspace */}
         {workspaceTab === "servers" && (
           <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] items-start">
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+              <div className="space-y-4 min-w-0">
+                <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <button
                     type="button"
                     onClick={() => setServerSubTab("servers")}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 sm:py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       serverSubTab === "servers"
                         ? "border-white/25 bg-[#0A0A0A] text-white"
                         : "border-white/[0.08] bg-[#050505] text-zinc-400 hover:text-white"
@@ -700,13 +901,13 @@ function GameDashboard() {
                   <button
                     type="button"
                     onClick={() => setServerSubTab("diagnostics")}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 sm:py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       serverSubTab === "diagnostics"
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                         : "border-white/[0.08] bg-[#050505] text-zinc-400 hover:text-white"
                     }`}
                   >
-                    <Wrench className="size-3.5" />
+                    <Wrench className="size-3.5 shrink-0" />
                     <span>Diagnostics &amp; Auto-Fix</span>
                   </button>
                 </div>
@@ -782,7 +983,8 @@ function GameDashboard() {
             )}
             <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6">
               <ClientBillingHub
-                initialTab="services"
+                key={billingTab}
+                initialTab={billingTab}
                 serviceFilter="game"
                 customerEmail={data?.user.email}
               />
@@ -795,10 +997,10 @@ function GameDashboard() {
         {/* Acceptable Use & Anti-Abuse Policy Strip */}
         <section
           aria-label="Acceptable Use and Anti-Abuse Policy"
-          className="rounded-2xl border border-white/[0.08] bg-[#050505] px-5 py-4"
+          className="rounded-2xl border border-white/[0.08] bg-[#050505] px-4 sm:px-5 py-4"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <div className="flex items-start gap-2.5 text-xs text-zinc-400 min-w-0">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-400" />
               <p className="leading-relaxed">
                 <strong className="text-zinc-200">Acceptable Use &amp; Anti-Abuse Policy:</strong>{" "}
@@ -807,7 +1009,7 @@ function GameDashboard() {
             </div>
             <Link
               to="/free-hosting"
-              className="shrink-0 font-mono text-[11px] text-zinc-400 hover:text-white underline underline-offset-2"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center shrink-0 font-mono text-[11px] text-zinc-400 hover:text-white underline underline-offset-2"
             >
               Free Tier Rules
             </Link>

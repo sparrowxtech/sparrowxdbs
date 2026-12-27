@@ -2,27 +2,40 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ZodError } from "zod";
 import { attachDomainSchema } from "@/lib/server/deploy-crypto.server";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
 export const Route = createFileRoute("/api/deploy/domains")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
-        const auth = await requireDeployActor(request);
-        if (!auth.authorized) {
-          return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+        try {
+          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const auth = await requireDeployActor(request);
+          if (!auth.authorized) {
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
+          }
+          const { listDomainsForActor, getDeployHostDomain, DEPLOY_TXT_VERIFY_PREFIX } =
+            await import("@/lib/server/deploy-store.server");
+          const domains = await listDomainsForActor(auth.actor);
+          return Response.json(
+            {
+              ok: true,
+              domains,
+              cnameTarget: `deploy.${getDeployHostDomain()}`,
+              txtPrefix: DEPLOY_TXT_VERIFY_PREFIX,
+              edgeIp: process.env.SPARROWX_PUBLIC_IP?.trim() || "139.99.131.135",
+            },
+            { headers: NO_STORE },
+          );
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to load domains." },
+            { status: 500, headers: NO_STORE },
+          );
         }
-        const { listDomainsForActor, getDeployHostDomain } =
-          await import("@/lib/server/deploy-store.server");
-        const domains = await listDomainsForActor(auth.actor);
-        return Response.json(
-          {
-            ok: true,
-            domains,
-            cnameTarget: `deploy.${getDeployHostDomain()}`,
-            edgeIp: process.env.SPARROWX_PUBLIC_IP?.trim() || "139.99.131.135",
-          },
-          { headers: { "Cache-Control": "no-store" } },
-        );
       },
 
       POST: async ({ request }) => {
@@ -30,38 +43,58 @@ export const Route = createFileRoute("/api/deploy/domains")({
           const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
-            return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
           }
-          const body = await request.json();
+          let body: unknown;
+          try {
+            body = await request.json();
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
           const parsed = attachDomainSchema.parse(body);
           const { attachDomainForActor } = await import("@/lib/server/deploy-store.server");
           const domain = await attachDomainForActor(parsed.projectId, parsed.domain, auth.actor);
-          return Response.json({ ok: true, domain }, { status: 201 });
+          return Response.json({ ok: true, domain }, { status: 201, headers: NO_STORE });
         } catch (err) {
           if (err instanceof ZodError) {
             return Response.json(
               { ok: false, error: err.issues[0]?.message || "Invalid domain." },
-              { status: 400 },
+              { status: 400, headers: NO_STORE },
             );
           }
-          if (
-            err &&
-            typeof err === "object" &&
-            "code" in err &&
-            (err as { code?: string }).code === "CUSTOM_DOMAIN_PAID_ONLY"
-          ) {
+          const code =
+            err && typeof err === "object" && "code" in err
+              ? String((err as { code?: unknown }).code || "")
+              : "";
+          if (code === "CUSTOM_DOMAIN_PAID_ONLY") {
             return Response.json(
               {
                 ok: false,
                 code: "CUSTOM_DOMAIN_PAID_ONLY",
                 error: err instanceof Error ? err.message : "Custom domains require a Paid Plan.",
               },
-              { status: 403 },
+              { status: 403, headers: NO_STORE },
+            );
+          }
+          if (code === "DOMAIN_ALREADY_EXISTS") {
+            return Response.json(
+              {
+                ok: false,
+                code: "DOMAIN_ALREADY_EXISTS",
+                error: err instanceof Error ? err.message : "Domain is already registered.",
+              },
+              { status: 409, headers: NO_STORE },
             );
           }
           return Response.json(
             { ok: false, error: err instanceof Error ? err.message : "Failed to add domain." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE },
           );
         }
       },
@@ -71,37 +104,65 @@ export const Route = createFileRoute("/api/deploy/domains")({
           const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
-            return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
           }
-          const body = (await request.json()) as { domainId?: string };
-          if (!body.domainId) {
-            return Response.json({ ok: false, error: "domainId is required." }, { status: 400 });
+          let body: { domainId?: unknown };
+          try {
+            body = (await request.json()) as { domainId?: unknown };
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid JSON request body." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
+          const domainId = typeof body?.domainId === "string" ? body.domainId.trim() : "";
+          if (!domainId || !/^[a-zA-Z0-9_-]{3,80}$/.test(domainId)) {
+            return Response.json(
+              { ok: false, error: "A valid domainId is required." },
+              { status: 400, headers: NO_STORE },
+            );
           }
           const { verifyDomainDnsForActor } = await import("@/lib/server/deploy-store.server");
-          const res = await verifyDomainDnsForActor(body.domainId, auth.actor);
-          return Response.json({ ok: true, ...res }, { headers: { "Cache-Control": "no-store" } });
+          const res = await verifyDomainDnsForActor(domainId, auth.actor);
+          return Response.json({ ok: true, ...res }, { headers: NO_STORE });
         } catch (err) {
           return Response.json(
             { ok: false, error: err instanceof Error ? err.message : "DNS check failed." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE },
           );
         }
       },
 
       DELETE: async ({ request }) => {
-        const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
-        const auth = await requireDeployActor(request);
-        if (!auth.authorized) {
-          return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+        try {
+          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const auth = await requireDeployActor(request);
+          if (!auth.authorized) {
+            return Response.json(
+              { ok: false, error: "Authentication required." },
+              { status: 401, headers: NO_STORE },
+            );
+          }
+          const url = new URL(request.url);
+          const id = (url.searchParams.get("id") || "").trim();
+          if (!id || !/^[a-zA-Z0-9_-]{3,80}$/.test(id)) {
+            return Response.json(
+              { ok: false, error: "Valid domain id is required." },
+              { status: 400, headers: NO_STORE },
+            );
+          }
+          const { removeDomainForActor } = await import("@/lib/server/deploy-store.server");
+          const deleted = await removeDomainForActor(id, auth.actor);
+          return Response.json({ ok: true, deleted }, { headers: NO_STORE });
+        } catch {
+          return Response.json(
+            { ok: false, error: "Failed to remove domain." },
+            { status: 500, headers: NO_STORE },
+          );
         }
-        const url = new URL(request.url);
-        const id = url.searchParams.get("id") || "";
-        if (!id) {
-          return Response.json({ ok: false, error: "Domain id is required." }, { status: 400 });
-        }
-        const { removeDomainForActor } = await import("@/lib/server/deploy-store.server");
-        const deleted = await removeDomainForActor(id, auth.actor);
-        return Response.json({ ok: true, deleted });
       },
     },
   },

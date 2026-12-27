@@ -3,12 +3,12 @@ import { toast } from "sonner";
 import {
   Bot,
   Check,
+  Code2,
   Copy,
   Cpu,
   Download,
   Package,
   Sliders,
-  Sparkles,
   Users,
   Wrench,
 } from "lucide-react";
@@ -204,64 +204,64 @@ export function ServerSmartToolbox({
   };
 
   return (
-    <div className="mt-3 border-t border-border/60 pt-3">
+    <div className="mt-3 border-t border-white/[0.08] pt-3 min-w-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-xl border border-border/80 bg-card/50 px-3 py-2 text-xs font-medium text-foreground hover:border-sheen/60 transition-colors cursor-pointer"
+        className="flex min-h-[44px] sm:min-h-0 w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3 py-2 text-left text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white transition-colors cursor-pointer min-w-0"
       >
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 min-w-0">
           {service === "discord" ? (
-            <Bot className="size-3.5 text-indigo-400" />
+            <Bot className="size-3.5 shrink-0 text-zinc-300" />
           ) : (
-            <Wrench className="size-3.5 text-sheen" />
+            <Wrench className="size-3.5 shrink-0 text-zinc-300" />
           )}
-          <span>{catalog.title} · AI Config · Active Users</span>
+          <span className="truncate">{catalog.title} · Config Presets · Active Users</span>
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">{open ? "Hide" : "Manage"}</span>
+        <span className="shrink-0 font-mono text-[10px] text-zinc-400">{open ? "Hide" : "Manage"}</span>
       </button>
 
       {open && (
-        <div className="mt-3 space-y-3 rounded-xl border border-border bg-[#07090F] p-3.5 text-xs">
+        <div className="mt-3 space-y-3 rounded-xl border border-white/[0.08] bg-[#050505] p-3 sm:p-3.5 text-xs min-w-0 overflow-hidden">
           {/* Isolated Tool Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full border-b border-white/[0.08] pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={() => setTab("addons")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
-                tab === "addons" ? "bg-white text-black font-semibold" : "text-muted-foreground hover:text-white"
+              className={`shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                tab === "addons" ? "bg-white text-black font-semibold" : "text-zinc-400 hover:text-white"
               }`}
             >
-              <Package className="size-3.5" />
+              <Package className="size-3.5 shrink-0" />
               <span>{service === "minecraft" ? "Plugins & Mods" : service === "fivem" ? "Resources" : service === "samp" ? "SA-MP Plugins" : "Bot Runtimes"}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("ai-config")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
-                tab === "ai-config" ? "bg-white text-black font-semibold" : "text-muted-foreground hover:text-white"
+              className={`shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                tab === "ai-config" ? "bg-white text-black font-semibold" : "text-zinc-400 hover:text-white"
               }`}
             >
-              <Sparkles className="size-3.5" />
-              <span>AI Config Helper</span>
+              <Code2 className="size-3.5 shrink-0" />
+              <span>Config Presets</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("connections")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
-                tab === "connections" ? "bg-white text-black font-semibold" : "text-muted-foreground hover:text-white"
+              className={`shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                tab === "connections" ? "bg-white text-black font-semibold" : "text-zinc-400 hover:text-white"
               }`}
             >
-              <Users className="size-3.5" />
+              <Users className="size-3.5 shrink-0" />
               <span>Active Connections</span>
             </button>
           </div>
 
           {tab === "addons" && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-zinc-400">
                 <span>{catalog.title}</span>
-                <span className="font-mono text-sheen">{catalog.badge}</span>
+                <span className="font-mono text-zinc-300">{catalog.badge}</span>
               </div>
               <div className="grid grid-cols-1 gap-2">
                 {catalog.items.map((item) => {
@@ -269,23 +269,23 @@ export function ServerSmartToolbox({
                   return (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/50 px-3 py-2"
+                      className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between rounded-lg border border-white/[0.08] bg-black px-3 py-2.5 min-w-0"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-white">{item.name}</span>
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                          <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
                             v{item.version}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground truncate">{item.description}</p>
+                        <p className="text-[11px] text-zinc-400 line-clamp-2 min-[420px]:truncate">{item.description}</p>
                       </div>
                       <Button
                         type="button"
                         size="sm"
                         disabled={installingId === item.id}
                         variant={isInstalled ? "secondary" : "outline"}
-                        className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
+                        className="min-h-[40px] sm:min-h-0 sm:h-7 w-full min-[420px]:w-auto shrink-0 rounded-lg border-white/[0.1] bg-[#0A0A0A] px-2.5 text-[11px] text-zinc-200 hover:border-white/25 hover:text-white"
                         onClick={() => void handleInstallAddon(item)}
                       >
                         {isInstalled ? <Check className="size-3 text-emerald-400" /> : <Download className="size-3" />}
@@ -309,52 +309,63 @@ export function ServerSmartToolbox({
           )}
 
           {tab === "ai-config" && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-white flex items-center gap-1.5">
-                    <Sliders className="size-3.5 text-sheen" /> {aiConfig.filename}
+            <div className="space-y-2.5 min-w-0">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold text-white flex items-center gap-1.5 break-words">
+                    <Sliders className="size-3.5 shrink-0 text-zinc-300" /> {aiConfig.filename}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">{aiConfig.tip}</p>
+                  <p className="text-[11px] text-zinc-400">{aiConfig.tip}</p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {onOpenConfigurator && (
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      className="h-7 text-[11px]"
+                      className="min-h-[40px] sm:min-h-0 sm:h-7 border border-white/[0.08] bg-[#0A0A0A] text-[11px] text-zinc-200 hover:border-white/25 hover:text-white"
                       onClick={() => onOpenConfigurator("startup")}
                     >
-                      <Sliders className="size-3 text-sky-400" />
+                      <Sliders className="size-3 text-zinc-300" />
                       <span>Edit Live Vars</span>
                     </Button>
                   )}
-                  <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={handleCopyAiConfig}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-[40px] sm:min-h-0 sm:h-7 border-white/[0.08] bg-[#0A0A0A] text-[11px] text-zinc-200 hover:border-white/25 hover:text-white"
+                    onClick={handleCopyAiConfig}
+                  >
                     {copiedConfig ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
                     <span>{copiedConfig ? "Copied" : "Copy"}</span>
                   </Button>
                 </div>
               </div>
-              <pre className="overflow-x-auto rounded-lg border border-border bg-black/70 p-3 font-mono text-[11px] leading-relaxed text-emerald-300">
+              <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre rounded-lg border border-white/[0.08] bg-black p-3 font-mono text-[11px] leading-relaxed text-emerald-300">
                 {aiConfig.content}
               </pre>
             </div>
           )}
 
           {tab === "connections" && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between rounded-lg border border-border/70 bg-background/50 p-3">
-                <div className="space-y-0.5">
+            <div className="space-y-2.5 min-w-0">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-white/[0.08] bg-black p-3 min-w-0">
+                <div className="space-y-0.5 min-w-0">
                   <p className="font-semibold text-white flex items-center gap-1.5">
-                    <Cpu className="size-3.5 text-emerald-400" /> Live Node Session Manager
+                    <Cpu className="size-3.5 shrink-0 text-emerald-400" /> Live Node Session Manager
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Endpoint: <span className="font-mono text-zinc-200">{server.address ?? "Allocating…"}</span> · Status:{" "}
+                  <p className="text-[11px] text-zinc-400 break-words">
+                    Endpoint: <span className="font-mono text-zinc-200 break-all">{server.address ?? "Allocating…"}</span> · Status:{" "}
                     <span className="font-mono text-emerald-300">{server.status}</span>
                   </p>
                 </div>
-                <Button asChild size="sm" variant="secondary" className="h-7 text-[11px]">
+                <Button
+                  asChild
+                  size="sm"
+                  variant="secondary"
+                  className="min-h-[40px] sm:min-h-0 sm:h-7 w-full sm:w-auto shrink-0 border border-white/[0.08] bg-[#0A0A0A] text-[11px] text-zinc-200 hover:border-white/25 hover:text-white"
+                >
                   <a
                     href={`/api/game/panel-sso?next=${encodeURIComponent(`/server/${server.identifier}/users`)}`}
                     target="_blank"
@@ -364,7 +375,7 @@ export function ServerSmartToolbox({
                   </a>
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-zinc-400">
                 Invite staff/co-owners with scoped permissions (Console, Files, Startup, Backups) or inspect live active player connections directly inside the SparrowX Game Console.
               </p>
             </div>

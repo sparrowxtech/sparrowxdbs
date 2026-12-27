@@ -56,15 +56,15 @@ export function IncidentTimelineView({
   };
 
   return (
-    <div className="mt-5 border border-border bg-card p-4">
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <div className="flex items-center gap-2">
-          <Clock className="size-4 text-primary" />
+    <div className="mt-5 min-w-0 border border-border bg-card p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Clock className="size-4 shrink-0 text-primary" />
           <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-            Forensic Incident Timeline & Remediation Log
+            Forensic Incident Timeline &amp; Remediation Log
           </h3>
         </div>
-        <span className="text-[11px] font-mono text-muted-foreground">
+        <span className="text-[11px] font-mono text-muted-foreground shrink-0">
           {timeline.length} Recorded Milestone(s)
         </span>
       </div>
@@ -73,19 +73,19 @@ export function IncidentTimelineView({
         {timeline.map((event) => (
           <div key={event.id} className="relative flex items-start gap-3">
             <span className="absolute -left-4 mt-1 size-2.5 rounded-full border-2 border-background bg-primary" />
-            <div className="flex-1 rounded border border-border/80 bg-background/50 p-2.5">
+            <div className="min-w-0 flex-1 rounded border border-border/80 bg-background/50 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span
-                    className={`rounded px-1.5 py-0.5 font-semibold text-[10px] border ${getStageBadge(event.stage)}`}
+                    className={`rounded px-1.5 py-0.5 font-semibold text-[10px] border shrink-0 ${getStageBadge(event.stage)}`}
                   >
                     {event.stage}
                   </span>
-                  <span className="font-medium text-foreground">{event.actor}</span>
+                  <span className="font-medium text-foreground break-words">{event.actor}</span>
                 </div>
-                <span className="font-mono text-muted-foreground">{event.timestamp}</span>
+                <span className="font-mono text-muted-foreground shrink-0">{event.timestamp}</span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{event.summary}</p>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed break-words">{event.summary}</p>
             </div>
           </div>
         ))}
@@ -95,11 +95,11 @@ export function IncidentTimelineView({
         onSubmit={handleAddEvent}
         className="mt-4 border-t border-border pt-3 flex flex-col gap-2.5"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <select
             value={newStage}
             onChange={(e) => setNewStage(e.target.value as IncidentTimelineEvent["stage"])}
-            className="h-8 rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none"
           >
             <option value="Triaged">Triaged</option>
             <option value="Playbook Executed">Playbook Executed</option>
@@ -111,13 +111,13 @@ export function IncidentTimelineView({
             placeholder="Add remediation notes or containment action..."
             value={newNote}
             onChange={(e) => setNewNote(e.target.value)}
-            className="h-8 flex-1 rounded border border-border bg-background px-3 text-xs text-foreground outline-none"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 w-full min-w-0 flex-1 rounded border border-border bg-background px-3 text-xs text-foreground outline-none"
           />
           <Button
             type="submit"
             size="sm"
             disabled={isSubmitting || !newNote.trim()}
-            className="h-8 text-xs gap-1"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto text-xs gap-1 shrink-0"
           >
             <Plus className="size-3.5" />
             Add Note

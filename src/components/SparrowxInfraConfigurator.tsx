@@ -16,10 +16,7 @@ import {
 } from "lucide-react";
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
-import {
-  IntelXeonChipPinIcon,
-  RyzenChipPinIcon,
-} from "@/components/ui/ProcessorChipPinIcons";
+import { IntelXeonChipPinIcon } from "@/components/ui/ProcessorChipPinIcons";
 import {
   SiAlmalinux,
   SiAlpinelinux,
@@ -106,7 +103,7 @@ function OsBrandIcon({
   return <Icon className={className} style={{ color }} aria-hidden="true" />;
 }
 
-type PlanFilterTab = "all" | "vps" | "vds" | "xeon-gold" | "ryzen-9950x";
+type PlanFilterTab = "all" | "vps" | "vds";
 
 export function SparrowxInfraConfigurator({
   initialPlanId,
@@ -188,10 +185,7 @@ export function SparrowxInfraConfigurator({
 
   const visiblePlans = useMemo(() => {
     if (planFilter === "all") return INFRA_PLANS;
-    if (planFilter === "vps" || planFilter === "vds") {
-      return INFRA_PLANS.filter((p) => p.category === planFilter);
-    }
-    return INFRA_PLANS.filter((p) => p.processorTier === planFilter);
+    return INFRA_PLANS.filter((p) => p.category === planFilter);
   }, [planFilter]);
 
   const visibleOsImages = useMemo(() => {
@@ -273,19 +267,20 @@ export function SparrowxInfraConfigurator({
   };
 
   return (
-    <div className="min-h-screen bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div className="min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black pb-24 lg:pb-0">
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <a
               href="/infra"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:bg-white/[0.06] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors shrink-0"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>All {INFRA_PLANS.length} Plans</span>
+              <span className="hidden min-[380px]:inline">All {INFRA_PLANS.length} Plans</span>
+              <span className="min-[380px]:hidden">Plans</span>
             </a>
-            <div className="hidden sm:flex items-center gap-2 min-w-0">
+            <div className="hidden md:flex items-center gap-2 min-w-0">
               <img
                 src="/sparrowx-logo.png"
                 alt="SparrowX Infra"
@@ -299,15 +294,15 @@ export function SparrowxInfraConfigurator({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <SparrowxWalletPill compact />
+          <div className="flex items-center gap-2 shrink-0">
+            <SparrowxWalletPill className="hidden sm:inline-flex" compact />
             <div className="inline-flex rounded-lg border border-white/10 bg-[#050505] p-0.5 text-xs font-mono">
               {(["INR", "USD"] as const).map((cur) => (
                 <button
                   key={cur}
                   type="button"
                   onClick={() => setCurrency(cur)}
-                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     currency === cur
                       ? "bg-white text-black font-bold"
                       : "text-zinc-400 hover:text-white"
@@ -322,22 +317,20 @@ export function SparrowxInfraConfigurator({
               href={DISCORD_SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-white/25 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+              className="hidden md:inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-white/25 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
             >
               <DiscordLogo className="size-4 text-[#8B95FF]" />
-              <span className="hidden sm:inline">Discord Support</span>
-              <span className="sm:hidden">Discord</span>
+              <span>Discord Support</span>
             </a>
 
             <a
               href={customPlanWhatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-emerald-500/40 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors"
+              className="hidden lg:inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#050505] hover:border-emerald-500/40 hover:bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors"
             >
               <WhatsAppLogo className="size-4 text-[#25D366]" />
-              <span className="hidden sm:inline">Custom Quote · WhatsApp</span>
-              <span className="sm:hidden">Custom</span>
+              <span>Custom Quote · WhatsApp</span>
             </a>
           </div>
         </div>
@@ -374,18 +367,22 @@ export function SparrowxInfraConfigurator({
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {(
                     [
-                      { id: "all", label: "All (16)" },
-                      { id: "vps", label: "VPS (8)" },
-                      { id: "vds", label: "VDS (8)" },
-                      { id: "xeon-gold", label: "Core Compute" },
-                      { id: "ryzen-9950x", label: "Performance" },
+                      { id: "all", label: `All (${INFRA_PLANS.length})` },
+                      {
+                        id: "vps",
+                        label: `VPS (${INFRA_PLANS.filter((p) => p.category === "vps").length})`,
+                      },
+                      {
+                        id: "vds",
+                        label: `VDS (${INFRA_PLANS.filter((p) => p.category === "vds").length})`,
+                      },
                     ] as const
                   ).map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => setPlanFilter(tab.id)}
-                      className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[34px] rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                         planFilter === tab.id
                           ? "bg-white text-black font-semibold"
                           : "border border-white/10 bg-white/[0.03] text-zinc-300 hover:text-white"
@@ -397,28 +394,23 @@ export function SparrowxInfraConfigurator({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
                 {visiblePlans.map((plan) => {
                   const active = plan.id === selectedPlan.id;
                   const pUsd = computePlanPrice(plan, "USD", billingCycle, 0, 0);
                   const pInr = computePlanPrice(plan, "INR", billingCycle, 0, 0);
-                  const isXeon = plan.processorTier === "xeon-gold";
                   return (
                     <button
                       key={plan.id}
                       type="button"
                       onClick={() => handleSelectPlan(plan)}
-                      className={`group rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-start gap-3 ${
+                      className={`group min-h-[44px] min-w-0 rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-start gap-3 ${
                         active
                           ? "border-sky-400 bg-[#0A0A0A]"
                           : "border-white/[0.08] bg-[#0A0A0A] hover:border-white/20"
                       }`}
                     >
-                      {isXeon ? (
-                        <IntelXeonChipPinIcon className="size-10" />
-                      ) : (
-                        <RyzenChipPinIcon className="size-10" />
-                      )}
+                      <IntelXeonChipPinIcon className="size-9 sm:size-10 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-sm text-white truncate">
@@ -520,7 +512,7 @@ export function SparrowxInfraConfigurator({
                       key={fam}
                       type="button"
                       onClick={() => setOsFamilyFilter(fam)}
-                      className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[34px] rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                         osFamilyFilter === fam
                           ? "bg-white text-black font-semibold"
                           : "border border-white/10 bg-white/[0.03] text-zinc-300 hover:text-white"
@@ -621,7 +613,7 @@ export function SparrowxInfraConfigurator({
                     value={hostnameInput}
                     onChange={(e) => setHostnameInput(e.target.value)}
                     placeholder="app-sg-01.yourdomain.com"
-                    className="w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
+                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
 
@@ -635,7 +627,7 @@ export function SparrowxInfraConfigurator({
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="you@company.com"
-                    className="w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
+                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
               </div>
@@ -668,7 +660,7 @@ export function SparrowxInfraConfigurator({
                     key={c.id}
                     type="button"
                     onClick={() => setBillingCycle(c.id)}
-                    className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                    className={`min-h-[48px] rounded-xl border p-3 text-left transition-all cursor-pointer ${
                       billingCycle === c.id
                         ? "border-sky-400 bg-sky-400/10"
                         : "border-white/10 bg-[#080808] hover:border-white/25"
@@ -706,7 +698,7 @@ export function SparrowxInfraConfigurator({
                         key={n}
                         type="button"
                         onClick={() => setExtraIpv4(n)}
-                        className={`flex-1 rounded-lg py-1 font-mono text-xs cursor-pointer ${
+                        className={`min-h-[44px] sm:min-h-[34px] flex-1 rounded-lg py-1 font-mono text-xs cursor-pointer ${
                           extraIpv4 === n
                             ? "bg-sky-400 text-black font-bold"
                             : "bg-white/5 text-zinc-300 hover:bg-white/10"
@@ -718,27 +710,27 @@ export function SparrowxInfraConfigurator({
                   </div>
                 </div>
 
-                <label className="rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
+                <label className="min-h-[64px] rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white">Private WireGuard</span>
                     <input
                       type="checkbox"
                       checked={enableWireguardMesh}
                       onChange={(e) => setEnableWireguardMesh(e.target.checked)}
-                      className="accent-sky-400 size-4"
+                      className="accent-sky-400 size-5"
                     />
                   </div>
                   <span className="mt-2 font-mono text-[11px] text-emerald-300">Included Free</span>
                 </label>
 
-                <label className="rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
+                <label className="min-h-[64px] rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white">Nightly Backups</span>
                     <input
                       type="checkbox"
                       checked={enableNightlyBackup}
                       onChange={(e) => setEnableNightlyBackup(e.target.checked)}
-                      className="accent-sky-400 size-4"
+                      className="accent-sky-400 size-5"
                     />
                   </div>
                   <span className="mt-2 font-mono text-[11px] text-sky-300">
@@ -782,13 +774,13 @@ export function SparrowxInfraConfigurator({
                   value={customNotes}
                   onChange={(e) => setCustomNotes(e.target.value)}
                   placeholder="e.g., 64 GB ECC RAM, custom RAID storage, Singapore or Sydney node..."
-                  className="flex-1 rounded-lg border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
+                  className="min-h-[44px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
                 />
                 <a
                   href={DISCORD_SUPPORT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
                 >
                   <DiscordLogo className="size-[18px] text-[#8B95FF]" />
                   <span>Join Discord</span>
@@ -797,7 +789,7 @@ export function SparrowxInfraConfigurator({
                   href={customPlanWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] hover:bg-[#2ee573] px-5 py-2.5 text-xs sm:text-sm font-bold text-black transition-colors shrink-0"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] hover:bg-[#2ee573] px-5 py-2.5 text-xs sm:text-sm font-bold text-black transition-colors shrink-0"
                 >
                   <WhatsAppLogo className="size-[18px]" />
                   <span>Contact on WhatsApp</span>
@@ -807,52 +799,52 @@ export function SparrowxInfraConfigurator({
           </div>
 
           {/* RIGHT 4 COLUMNS: Sticky Order Summary */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+          <aside id="order-summary" className="scroll-mt-24 lg:col-span-4 lg:sticky lg:top-24 space-y-4 min-w-0">
             <div className="rounded-2xl border border-white/10 bg-[#050505] p-5 sm:p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-sky-400 truncate">
                     {selectedPlan.cpuAllocation}
                   </p>
-                  <h3 className="text-lg font-bold text-white mt-0.5">{selectedPlan.name}</h3>
+                  <h3 className="text-lg font-bold text-white mt-0.5 truncate">{selectedPlan.name}</h3>
                 </div>
-                <Server className="size-5 text-sky-400" aria-hidden="true" />
+                <Server className="size-5 text-sky-400 shrink-0" aria-hidden="true" />
               </div>
 
               <div className="space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400 flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <Cpu className="size-3.5 text-sky-400" /> Compute
                   </span>
-                  <span className="font-mono text-white text-right">
+                  <span className="font-mono text-white text-right min-w-0 break-words">
                     {selectedPlan.coresThreads} ({selectedPlan.cpuModel})
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400 flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <MemoryStick className="size-3.5 text-sky-400" /> Memory
                   </span>
-                  <span className="font-mono text-white text-right">{selectedPlan.ram}</span>
+                  <span className="font-mono text-white text-right min-w-0 break-words">{selectedPlan.ram}</span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400 flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <HardDrive className="size-3.5 text-sky-400" /> Storage
                   </span>
-                  <span className="font-mono text-white text-right">{selectedPlan.storage}</span>
+                  <span className="font-mono text-white text-right min-w-0 break-words">{selectedPlan.storage}</span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400 flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <Network className="size-3.5 text-sky-400" /> Bandwidth
                   </span>
-                  <span className="font-mono text-white text-right">
+                  <span className="font-mono text-white text-right min-w-0 break-words">
                     {selectedPlan.transferTb} TB · 10 Mbps soft cap
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400 flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <Globe2 className="size-3.5 text-sky-400" /> APAC Node
                   </span>
-                  <span className="font-mono text-white text-right">
+                  <span className="font-mono text-white text-right min-w-0 break-words">
                     {selectedRegionObj.flag} {selectedRegionObj.name}
                   </span>
                 </div>
@@ -908,30 +900,19 @@ export function SparrowxInfraConfigurator({
 
               <PurchasePolicyNotice compact />
 
-              {selectedPlan.processorTier === "ryzen-9950x" && (
-                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
-                  <span className="font-bold text-amber-300 block mb-0.5">
-                    Performance Tier On-Request Delivery (24 Hours)
-                  </span>
-                  Instant automated deployment is exclusively for Core Compute servers. Performance Compute servers are provisioned on request and delivered within 24 hours after payment.
-                </div>
-              )}
-
               <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={handleOpenCheckout}
                   disabled={osAvailability?.[selectedOs.id] !== true}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-45 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
+                  className="min-h-[46px] w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-45 px-4 py-3 text-sm font-bold text-black transition-colors cursor-pointer"
                 >
                   <span>
                     {osAvailability?.[selectedOs.id] !== true
                       ? "Select an available OS image"
-                      : selectedPlan.processorTier === "ryzen-9950x"
-                      ? "Request Performance Server (24h Delivery)"
                       : "Deploy Server (Pay / Credits)"}
                   </span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
                 </button>
                 {osCheckError && <p className="text-xs text-rose-300">{osCheckError} Refresh the page to retry.</p>}
 
@@ -940,7 +921,7 @@ export function SparrowxInfraConfigurator({
                     href={DISCORD_SUPPORT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-white/25 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
                   >
                     <DiscordLogo className="size-4 text-[#8B95FF]" />
                     <span>Ask on Discord</span>
@@ -949,7 +930,7 @@ export function SparrowxInfraConfigurator({
                     href={directOrderWhatsAppUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-emerald-500/40 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0A0A] hover:border-emerald-500/40 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition-colors"
                   >
                     <WhatsAppLogo className="size-4 text-[#25D366]" />
                     <span>WhatsApp Quote</span>
@@ -981,6 +962,52 @@ export function SparrowxInfraConfigurator({
           </aside>
         </div>
       </main>
+
+      {/* Mobile & Tablet Sticky Order Summary Bar (< lg) */}
+      {!showUpiCheckout && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/12 bg-black/95 backdrop-blur-xl px-3.5 py-2.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="text-[11px] font-mono text-zinc-400 truncate">
+                {selectedPlan.name} · {selectedRegionObj.code}
+              </div>
+              <div className="flex items-baseline gap-1.5 tabular-nums">
+                <span className="font-mono text-base sm:text-lg font-extrabold text-sky-400">
+                  {pricing.formattedTotal}
+                </span>
+                <span className="font-mono text-[10px] text-zinc-400 truncate">
+                  /{pricing.cycleMonths === 1 ? "mo" : `${pricing.cycleMonths}mo`}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href="#order-summary"
+                className="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-white/15 bg-[#0A0A0A] hover:bg-white/10 px-3 text-xs font-semibold text-zinc-200 transition-colors"
+              >
+                Summary
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!contactEmail.trim() || !contactEmail.includes("@")) {
+                    setOrderError("Enter a valid email address so we can deliver your server IP & SSH credentials.");
+                    document.getElementById("spx-email")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    document.getElementById("spx-email")?.focus();
+                    return;
+                  }
+                  handleOpenCheckout();
+                }}
+                disabled={osAvailability?.[selectedOs.id] !== true}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-45 px-4 text-xs sm:text-sm font-bold text-black transition-colors cursor-pointer"
+              >
+                <span>Deploy</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SparrowxFooter service="infra" />
 

@@ -28,12 +28,23 @@ export const Route = createFileRoute("/api/billing/dashboard")({
         }
 
         try {
-          const { getClientBillingDashboard } = await import("@/lib/server/paymenter-engine.server");
+          const { getClientBillingDashboard, getPaymenterRemoteConfig } = await import(
+            "@/lib/server/paymenter-engine.server"
+          );
           const [dashboard, isAdmin] = await Promise.all([
             getClientBillingDashboard(claims.email),
             isActiveAdminClaims(claims),
           ]);
-          return Response.json({ ok: true, isAdmin, ...dashboard }, { headers: NO_STORE });
+          return Response.json(
+            {
+              ok: true,
+              isAdmin,
+              source: dashboard.source ?? "native",
+              remoteConfigured: dashboard.remoteConfigured ?? getPaymenterRemoteConfig() !== null,
+              ...dashboard,
+            },
+            { headers: NO_STORE },
+          );
         } catch {
           return Response.json(
             { ok: false, error: "Unable to load billing dashboard." },

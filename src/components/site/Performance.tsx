@@ -75,22 +75,22 @@ export function Performance({ service }: { service: Service }) {
   const data = useMemo(() => series(service.id), [service.id]);
   const t = TICK[service.id];
   return (
-    <section id="performance" className="relative mx-auto max-w-7xl scroll-mt-24 px-5 py-24">
+    <section id="performance" className="relative mx-auto max-w-7xl scroll-mt-24 overflow-x-clip px-4 sm:px-5 py-16 sm:py-24">
       <div className="max-w-2xl">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-svc">Benchmarks</p>
-        <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Measured, not marketed.</h2>
-        <p className="mt-4 text-muted-foreground">
+        <h2 className="mt-3 text-2xl sm:text-4xl font-bold">Measured, not marketed.</h2>
+        <p className="mt-4 text-sm sm:text-base text-muted-foreground">
           {service.name} on SparrowX NVMe Gen4 nodes versus the average budget host, under a sustained player-load test from Mumbai.
         </p>
       </div>
 
-      <div className="mt-12 grid gap-4 md:grid-cols-3">
+      <div className="mt-10 sm:mt-12 grid gap-4 md:grid-cols-3">
         {metrics.map((m, i) => (
           <CompareBars key={`${service.id}-${m.title}`} m={m} i={i} />
         ))}
       </div>
 
-      <div className="glass mt-4 rounded-2xl p-5">
+      <div className="glass mt-4 rounded-2xl p-4 sm:p-5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-display text-sm font-semibold">{t.title} over a 60-minute stress test</h3>
           <div className="flex gap-4 text-xs text-muted-foreground">

@@ -104,16 +104,16 @@ export function IncidentStatisticsView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Header */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-primary tracking-wider">
-            <BarChart3 className="size-4" />
+            <BarChart3 className="size-4 shrink-0" />
             Operational Incident Intelligence
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">
-            Incident Statistics & Performance Analytics
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl lg:text-[28px]">
+            Incident Statistics &amp; Performance Analytics
           </h1>
           <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
             Forensic breakdown of incident severity, category distributions, containment velocity,
@@ -121,19 +121,19 @@ export function IncidentStatisticsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             size="sm"
             variant="outline"
             onClick={handleExportCsv}
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
           >
             <Download className="size-3.5" /> Export Analytics CSV
           </Button>
           <Button
             size="sm"
             onClick={() => onNavigate("Reports & Compliance")}
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 sm:flex-none gap-1.5 text-xs"
           >
             <FileText className="size-3.5" /> Compliance Reports
           </Button>
@@ -141,8 +141,8 @@ export function IncidentStatisticsView({
       </section>
 
       {/* 4 Summary Stats */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="border border-border bg-card p-4 shadow-xs">
+      <section className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <span className="text-xs text-muted-foreground">Total Incidents Recorded</span>
           <div className="mt-2 font-display text-2xl font-bold text-foreground">{stats.total}</div>
           <span className="mt-1 block text-[11px] text-muted-foreground">
@@ -150,7 +150,7 @@ export function IncidentStatisticsView({
           </span>
         </div>
 
-        <div className="border border-border bg-card p-4 shadow-xs">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <span className="text-xs text-muted-foreground">Containment Resolution Rate</span>
           <div className="mt-2 font-display text-2xl font-bold text-success">
             {stats.containmentRate}%
@@ -160,7 +160,7 @@ export function IncidentStatisticsView({
           </span>
         </div>
 
-        <div className="border border-border bg-card p-4 shadow-xs">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <span className="text-xs text-muted-foreground">Critical Vulnerabilities</span>
           <div className="mt-2 font-display text-2xl font-bold text-destructive">
             {vulnerabilities.filter((v) => v.severity === "Critical").length}
@@ -170,7 +170,7 @@ export function IncidentStatisticsView({
           </span>
         </div>
 
-        <div className="border border-border bg-card p-4 shadow-xs">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <span className="text-xs text-muted-foreground">Threat IOCs Dropped</span>
           <div className="mt-2 font-display text-2xl font-bold text-primary">
             {threats.filter((t) => t.blocked).length}
@@ -182,9 +182,9 @@ export function IncidentStatisticsView({
       </section>
 
       {/* 2-Column Detailed Analytics Grid */}
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid gap-4 sm:gap-6 lg:grid-cols-2">
         {/* Severity Distribution */}
-        <div className="border border-border bg-card p-5">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-5">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-foreground">Incident Severity Breakdown</h2>
             <p className="text-xs text-muted-foreground">
@@ -230,7 +230,7 @@ export function IncidentStatisticsView({
         </div>
 
         {/* Threat Category Breakdown */}
-        <div className="border border-border bg-card p-5">
+        <div className="min-w-0 border border-border bg-card p-3.5 sm:p-5">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-foreground">
               Incident Categories Distribution

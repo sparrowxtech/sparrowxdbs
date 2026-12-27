@@ -93,7 +93,7 @@ export function PaymenterSidebarBillingLinks({
                 <span className="truncate">{item.label}</span>
               </span>
               {item.badge ? (
-                <span className="rounded-full bg-amber-500/20 border border-amber-500/35 px-1.5 py-0.2 text-[10px] font-mono font-semibold text-amber-300">
+                <span className="rounded-full bg-amber-500/15 border border-amber-500/35 px-1.5 py-0.2 text-[10px] font-mono font-semibold text-amber-300 tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -148,26 +148,33 @@ export function ServiceBillingDrawer({
       onClick={(e) => {
         if (e.target === backdropRef.current) onClose();
       }}
-      className="fixed inset-0 z-40 flex justify-end bg-black/75 backdrop-blur-xs"
+      className="fixed inset-0 z-40 flex justify-end bg-black/80 backdrop-blur-xs"
     >
-      <div className="h-full w-[min(96vw,64rem)] bg-[#000000] border-l border-white/[0.1] flex flex-col overflow-hidden shadow-2xl">
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.1] bg-[#080808]">
-          <div className="flex items-center gap-2.5">
-            <img src="/sparrowx-logo.png" alt="SparrowX Logo" width={20} height={20} className="size-5 object-contain" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
-              {state.mode === "admin" ? "SparrowX Admin Console" : "Billing, Invoices & Support"}
+      <div className="h-full w-[min(96vw,64rem)] bg-[#000000] border-l border-white/[0.08] flex flex-col overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.08] bg-[#050505]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/sparrowx-logo.png"
+              alt="SparrowX Logo"
+              width={20}
+              height={20}
+              className="size-5 object-contain shrink-0"
+            />
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200 truncate">
+              {state.mode === "admin" ? "SparrowX Admin Console" : "Client Area · Billing, Invoices & Support"}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close billing panel"
-            className="rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] p-1.5 text-zinc-300 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] hover:border-white/25 hover:text-white px-2.5 py-1.5 text-xs text-zinc-300 cursor-pointer"
           >
+            <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">ESC</span>
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto bg-[#000000] p-4 sm:p-6">
           {state.mode === "admin" ? (
             <AdminBillingConsole initialSection="members" />
           ) : (

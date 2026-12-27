@@ -74,7 +74,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold & AMD Ryzen 9 9950X KVM VPS and Dedicated VDS across Mumbai, Singapore & Sydney), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold ECC KVM VPS and Dedicated VDS across Mumbai, Singapore & Sydney), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
@@ -351,7 +351,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "What ping and hardware do SparrowX Game Hosting nodes deliver?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "All game nodes run on high-clock AMD Ryzen & Xeon processors with NVMe Gen4 SSDs in Asia-IN data centers, delivering 12–15ms latency across India and sub-second DDoS mitigation.",
+                text: "All game nodes run on high-clock enterprise Intel Xeon processors with NVMe Gen4 SSDs in Asia-IN data centers, delivering 12–15ms latency across India and sub-second DDoS mitigation.",
               },
             },
             {
@@ -385,17 +385,17 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://infra.sparrowx.net/",
     title: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
     description:
-      "Deploy Intel Xeon Gold & AMD Ryzen 9 9950X (up to 5.7 GHz) KVM VPS & Dedicated VDS in Mumbai (India), Singapore, and Sydney at unified APAC pricing with dedicated IPv4 allocation and zero surprise overage fees.",
+      "Deploy Intel Xeon Gold ECC KVM VPS & Dedicated VDS in Mumbai (India), Singapore, and Sydney at unified APAC pricing with dedicated IPv4 allocation and zero surprise overage fees.",
     keywords:
-      "india vps, mumbai vps, singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, ryzen 9 9950x vps india, intel xeon gold vps, dedicated vds mumbai, dedicated vds singapore, dedicated vds sydney, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+      "india vps, mumbai vps, singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, intel xeon gold vps, dedicated vds mumbai, dedicated vds singapore, dedicated vds sydney, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
     ogTitle: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
     ogDescription:
-      "Intel Xeon Gold and AMD Ryzen 9 9950X (up to 5.7 GHz) VPS & VDS with identical unified pricing across Mumbai (India), Singapore, and Sydney, Australia.",
+      "Intel Xeon Gold ECC VPS & Dedicated VDS with identical unified pricing across Mumbai (India), Singapore, and Sydney, Australia.",
     ogImage: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
     ogImageAlt: "SparrowX Cloud Infra — Mumbai, Singapore and Sydney VPS & VDS",
     twitterTitle: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney VPS & VDS",
     twitterDescription:
-      "Intel Xeon Gold & AMD Ryzen 9 9950X VPS & Dedicated VDS with unified Mumbai, Singapore & Sydney APAC pricing and zero surprise overage bills.",
+      "Intel Xeon Gold ECC VPS & Dedicated VDS with unified Mumbai, Singapore & Sydney APAC pricing and zero surprise overage bills.",
     iconHref: "/logos/sparrowx-silver.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
@@ -412,7 +412,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://infra.sparrowx.net/",
           image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
           description:
-            "Workload-matched Intel Xeon Gold and AMD Ryzen 9 9950X KVM VPS and 1:1 pinned-core VDS across our Mumbai (India), Singapore, and Sydney, Australia APAC infrastructure nodes with automatic per-region IPv4 allocation.",
+            "Enterprise Intel Xeon Gold ECC KVM VPS and 1:1 pinned-core VDS across our Mumbai (India), Singapore, and Sydney, Australia APAC infrastructure nodes with automatic per-region IPv4 allocation.",
           areaServed: ["India", "Singapore", "Australia", "Asia-Pacific"],
           provider: {
             "@type": "Organization",
@@ -456,10 +456,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
             {
               "@type": "Question",
-              name: "Should I choose Intel Xeon Gold or AMD Ryzen 9 9950X?",
+              name: "What workloads run best on SparrowX Intel Xeon Gold ECC servers?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Choose Intel Xeon Gold for budget-friendly game server hosting, high-memory ECC stability, databases, and Docker stacks; choose AMD Ryzen 9 9950X (up to 5.7 GHz) for single-thread heavy workloads like high-tick Minecraft, FiveM, Rust, trading bots, and CI/CD runners.",
+                text: "Intel Xeon Gold ECC servers deliver dependable multi-core stability and maximum memory per dollar for game server hosting, production databases, Docker/Kubernetes stacks, web apps, and 24/7 enterprise backends.",
               },
             },
           ],

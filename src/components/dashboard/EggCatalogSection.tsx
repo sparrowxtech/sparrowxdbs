@@ -96,11 +96,11 @@ export function EggCatalogSection({
     <section
       id="sparrowx-egg-library"
       aria-label="SparrowX Pterodactyl Egg Package Library"
-      className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-5 sm:p-6 space-y-5"
+      className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-4 sm:p-6 space-y-5 min-w-0"
     >
       {/* Header Row */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
             Egg Library · 3 Official Repos{data?.totalEggs ? ` · ${data.totalEggs} Packages Ready` : ""}
           </p>
@@ -109,26 +109,26 @@ export function EggCatalogSection({
           </h2>
           <p className="text-xs text-muted-foreground max-w-2xl">
             Synced directly from official Pterodactyl repositories into 3 separate Panel Nests. Run{" "}
-            <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[11px] text-sheen">
+            <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[11px] text-sheen break-all">
               sudo sparrowx-eggs sync
             </code>{" "}
             anytime to upgrade both Panel and Client Area in one command.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className="rounded-xl"
+            className="min-h-[44px] sm:min-h-0 rounded-xl"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
             <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{isFetching ? "Refreshing..." : "Refresh Catalog"}</span>
           </Button>
-          <Button asChild variant="secondary" size="sm" className="rounded-xl">
+          <Button asChild variant="secondary" size="sm" className="min-h-[44px] sm:min-h-0 rounded-xl">
             <a href="/api/game/panel-sso?next=%2F" target="_blank" rel="noreferrer">
               <Terminal className="size-3.5 text-emerald-400" aria-hidden="true" />
               <span>Open Panel</span>
@@ -166,7 +166,7 @@ export function EggCatalogSection({
                 setSelectedCategory("all");
                 setVisibleCount(PAGE_SIZE);
               }}
-              className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+              className={`min-h-[56px] min-w-0 rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                 active
                   ? "border-white/30 bg-[#0A0C12] text-white"
                   : "border-white/[0.08] bg-black text-zinc-400 hover:border-white/20 hover:text-white"
@@ -199,7 +199,7 @@ export function EggCatalogSection({
 
       {/* Search + Category Filter Strip */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <search className="relative flex-1 max-w-md">
+        <search className="relative w-full sm:flex-1 sm:max-w-md">
           <label htmlFor="egg-catalog-search" className="sr-only">
             Search eggs in {activeMeta?.title || activeSection}
           </label>
@@ -217,11 +217,11 @@ export function EggCatalogSection({
               setVisibleCount(PAGE_SIZE);
             }}
             placeholder={`Search ${sectionEggs.length} ${activeMeta?.title?.toLowerCase() ?? "egg"} packages...`}
-            className="h-10 w-full rounded-xl border border-white/[0.08] bg-black pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+            className="h-11 sm:h-10 w-full rounded-xl border border-white/[0.08] bg-black pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           />
         </search>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-[11px] font-mono text-muted-foreground">
           <span>
             Showing {visibleEggs.length} of {filteredEggs.length}
           </span>
@@ -230,7 +230,7 @@ export function EggCatalogSection({
               href={activeMeta.repoUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sheen hover:underline"
+              className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1 text-sheen hover:underline"
             >
               <span>Upstream Repo</span>
               <ExternalLink className="size-3" aria-hidden="true" />
@@ -240,14 +240,14 @@ export function EggCatalogSection({
       </div>
 
       {topCategories.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             onClick={() => {
               setSelectedCategory("all");
               setVisibleCount(PAGE_SIZE);
             }}
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap min-h-[38px] sm:min-h-0 rounded-full border px-3 sm:px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer ${
               selectedCategory === "all"
                 ? "border-primary bg-primary/20 text-foreground"
                 : "border-border bg-background/40 text-muted-foreground hover:text-foreground"
@@ -263,7 +263,7 @@ export function EggCatalogSection({
                 setSelectedCategory(cat);
                 setVisibleCount(PAGE_SIZE);
               }}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap min-h-[38px] sm:min-h-0 rounded-full border px-3 sm:px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 selectedCategory === cat
                   ? "border-primary bg-primary/20 text-foreground"
                   : "border-border bg-background/40 text-muted-foreground hover:text-foreground"
@@ -347,8 +347,8 @@ export function EggCatalogSection({
                     </p>
                   </div>
 
-                  <div className="relative flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="relative flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
                       <span className="rounded-md border border-border bg-[#05060a]/80 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300/90 shrink-0">
                         {smartProfile.ramRangeLabel}
                       </span>
@@ -367,7 +367,7 @@ export function EggCatalogSection({
                             onSelectDeployPlans?.();
                           }
                         }}
-                        className={`text-[11px] font-semibold hover:underline shrink-0 cursor-pointer ${
+                        className={`min-h-[36px] sm:min-h-0 text-[11px] font-semibold hover:underline shrink-0 cursor-pointer ${
                           isSelected ? "text-emerald-300" : "text-sheen"
                         }`}
                       >
@@ -386,7 +386,7 @@ export function EggCatalogSection({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="rounded-xl"
+                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
               >
                 Show {Math.min(PAGE_SIZE, filteredEggs.length - visibleCount)} More ({filteredEggs.length - visibleCount} remaining)

@@ -362,30 +362,30 @@ export function SparrowxAiBrainCenter({
   }, [internetThreats, selectedFeedFilter, threatSearchQuery]);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 sm:space-y-6 pb-10 min-w-0 overflow-x-clip">
       {/* TOP SECURITY COMMAND HEADER */}
-      <section className="rounded-2xl border border-primary/40 bg-gradient-to-r from-[#140A06] via-[#0A0A0A] to-[#080808] p-5 sm:p-6 shadow-[0_0_45px_rgba(240,90,40,0.12)]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-[11px] font-mono font-bold text-emerald-400">
-                <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+      <section className="rounded-2xl border border-primary/40 bg-gradient-to-r from-[#140A06] via-[#0A0A0A] to-[#080808] p-3.5 sm:p-5 lg:p-6 shadow-[0_0_45px_rgba(240,90,40,0.12)] min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+          <div className="space-y-2 max-w-3xl min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 sm:px-3 py-0.5 text-[11px] font-mono font-bold text-emerald-400">
+                <span className="size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                 SPARROWX AI BRAIN ONLINE
               </span>
               <span className="rounded-full border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-mono text-emerald-300 font-bold">
                 Defense Mesh: <strong>{currentDefenseVersion}</strong>
               </span>
-              <span className="rounded-full border border-[#262626] bg-black px-2.5 py-0.5 text-[11px] font-mono text-zinc-300">
+              <span className="rounded-full border border-[#262626] bg-black px-2.5 py-0.5 text-[11px] font-mono text-zinc-300 max-w-full truncate">
                 Model: <strong className="text-primary">{config.model}</strong>
               </span>
-              <span className="rounded-full border border-[#262626] bg-black px-2.5 py-0.5 text-[11px] font-mono text-zinc-400">
+              <span className="rounded-full border border-[#262626] bg-black px-2.5 py-0.5 text-[11px] font-mono text-zinc-400 max-w-full break-all">
                 Vault Key: <code className="text-emerald-400">{keyStatus.maskedKey}</code>
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-              <Brain className="size-7 text-primary shrink-0" />
-              <span>SparrowX Autonomous AI Brain & Threat Intel Blocker</span>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white flex items-start sm:items-center gap-2.5 leading-tight">
+              <Brain className="size-6 sm:size-7 text-primary shrink-0 mt-0.5 sm:mt-0" />
+              <span className="break-words">SparrowX Autonomous AI Brain &amp; Threat Intel Blocker</span>
             </h1>
             <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
               Continuously harvests live threat intelligence from internet feeds (CISA KEV, AbuseIPDB,
@@ -394,14 +394,14 @@ export function SparrowxAiBrainCenter({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
             <button
               type="button"
               onClick={() => void handleSyncInternetThreatIntelAndDeploy()}
               disabled={isSyncingInternetIntel}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
             >
-              <Globe className={`size-4 ${isSyncingInternetIntel ? "animate-spin" : ""}`} />
+              <Globe className={`size-4 shrink-0 ${isSyncingInternetIntel ? "animate-spin" : ""}`} />
               <span>
                 {isSyncingInternetIntel
                   ? "Harvesting & Updating..."
@@ -413,27 +413,27 @@ export function SparrowxAiBrainCenter({
               type="button"
               onClick={() => void handleRunThreatHarvestAndAutoBlock()}
               disabled={isHarvesting}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
             >
-              <Zap className={`size-4 ${isHarvesting ? "animate-spin" : ""}`} />
+              <Zap className={`size-4 shrink-0 ${isHarvesting ? "animate-spin" : ""}`} />
               <span>{isHarvesting ? "Analyzing..." : "Learn Dashboard Telemetry"}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowKeyConfig(!showKeyConfig)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600 cursor-pointer"
             >
-              <KeyRound className="size-3.5 text-primary" />
-              <span>AI Vault & Model</span>
+              <KeyRound className="size-3.5 text-primary shrink-0" />
+              <span>AI Vault &amp; Model</span>
             </button>
           </div>
         </div>
 
         {/* Collapsible AI Key & Model Selector Bar */}
         {showKeyConfig && (
-          <div className="mt-5 pt-4 border-t border-[#1F1F1F] grid gap-4 lg:grid-cols-12 items-end">
-            <div className="lg:col-span-5 space-y-1.5">
+          <div className="mt-5 pt-4 border-t border-[#1F1F1F] grid gap-4 lg:grid-cols-12 items-end min-w-0">
+            <div className="lg:col-span-5 space-y-1.5 min-w-0">
               <span className="text-xs font-semibold text-white block">
                 Active SparrowX AI Engine Tier
               </span>
@@ -441,7 +441,7 @@ export function SparrowxAiBrainCenter({
                 <button
                   type="button"
                   onClick={() => handleModelSwitch("sparrowx-carbon-medium")}
-                  className="rounded-xl border border-primary bg-primary/15 p-2.5 text-left text-white transition-all cursor-pointer"
+                  className="min-h-[44px] rounded-xl border border-primary bg-primary/15 p-2.5 text-left text-white transition-all cursor-pointer"
                 >
                   <div className="text-xs font-bold">SparrowX AI Carbon (Medium)</div>
                   <div className="text-[10px] text-zinc-300">
@@ -453,15 +453,15 @@ export function SparrowxAiBrainCenter({
 
             <form
               onSubmit={handleSaveCustomKey}
-              className="lg:col-span-7 flex flex-col sm:flex-row gap-2"
+              className="lg:col-span-7 flex flex-col sm:flex-row gap-2 min-w-0"
             >
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <label
                   htmlFor="sparrowx-ai-vault-key"
-                  className="text-xs font-semibold text-zinc-300 block mb-1"
+                  className="text-xs font-semibold text-zinc-300 block mb-1 break-words"
                 >
                   Update SparrowX AI Key (Stored Masked in SparrowX Vault · Active:{" "}
-                  <code className="text-emerald-400">{keyStatus.maskedKey}</code>)
+                  <code className="text-emerald-400 break-all">{keyStatus.maskedKey}</code>)
                 </label>
                 <input
                   id="sparrowx-ai-vault-key"
@@ -469,12 +469,12 @@ export function SparrowxAiBrainCenter({
                   value={newKeyInput}
                   onChange={(e) => setNewKeyInput(e.target.value)}
                   placeholder="Paste SparrowX AI key to rotate vault credential..."
-                  className="h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary"
                 />
               </div>
               <button
                 type="submit"
-                className="h-9 self-end rounded-xl bg-white px-4 text-xs font-bold text-black hover:bg-zinc-200 cursor-pointer shrink-0"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-full sm:w-auto sm:self-end rounded-xl bg-white px-4 text-xs font-bold text-black hover:bg-zinc-200 cursor-pointer shrink-0"
               >
                 Save to Vault
               </button>
@@ -483,13 +483,13 @@ export function SparrowxAiBrainCenter({
         )}
 
         {/* 4 Live Security Engine KPI Cards */}
-        <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
               <span>Defense System Version</span>
-              <Globe className="size-4 text-emerald-400" />
+              <Globe className="size-4 text-emerald-400 shrink-0" />
             </div>
-            <div className="mt-1.5 text-2xl font-black text-emerald-400 font-mono">
+            <div className="mt-1.5 text-xl sm:text-2xl font-black text-emerald-400 font-mono truncate">
               {currentDefenseVersion}
             </div>
             <div className="text-[11px] text-zinc-400 mt-0.5">
@@ -497,12 +497,12 @@ export function SparrowxAiBrainCenter({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
               <span>Internet Threat Feeds</span>
-              <ShieldAlert className="size-4 text-primary" />
+              <ShieldAlert className="size-4 text-primary shrink-0" />
             </div>
-            <div className="mt-1.5 text-2xl font-black text-white font-mono">
+            <div className="mt-1.5 text-xl sm:text-2xl font-black text-white font-mono">
               {internetThreats.length}
             </div>
             <div className="text-[11px] text-emerald-400 mt-0.5">
@@ -510,12 +510,12 @@ export function SparrowxAiBrainCenter({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
               <span>Future Attacks Auto-Blocked</span>
-              <ShieldCheck className="size-4 text-emerald-400" />
+              <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
             </div>
-            <div className="mt-1.5 text-2xl font-black text-white font-mono">
+            <div className="mt-1.5 text-xl sm:text-2xl font-black text-white font-mono">
               {totalPreventedHits.toLocaleString()}
             </div>
             <div className="text-[11px] text-zinc-400 mt-0.5">
@@ -523,19 +523,19 @@ export function SparrowxAiBrainCenter({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-[#1F1F1F] bg-black/80 p-3.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
               <span>Inoculation Posture</span>
-              <Lock className="size-4 text-primary" />
+              <Lock className="size-4 text-primary shrink-0" />
             </div>
-            <div className="mt-1.5 flex items-center justify-between">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-white">
                 {config.autoBlockFutureThreats ? "Auto-Block Enforced" : "Advisory Mode"}
               </span>
               <button
                 type="button"
                 onClick={handleToggleAutoBlock}
-                className={`rounded-lg px-2.5 py-1 text-[10px] font-mono font-bold cursor-pointer ${
+                className={`min-h-[36px] sm:min-h-[28px] rounded-lg px-2.5 py-1 text-[10px] font-mono font-bold cursor-pointer shrink-0 ${
                   config.autoBlockFutureThreats
                     ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                     : "bg-zinc-800 text-zinc-300"
@@ -552,18 +552,18 @@ export function SparrowxAiBrainCenter({
       </section>
 
       {/* 3 HIGH-LEVEL NAVIGATION TABS */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#1F1F1F] pb-3">
+      <div className="flex flex-nowrap lg:flex-wrap items-center gap-2 border-b border-[#1F1F1F] pb-3 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setActiveTab("intel_updates")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+          className={`min-h-[44px] sm:min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
             activeTab === "intel_updates"
               ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/25"
               : "border border-[#262626] bg-[#0A0A0A] text-zinc-400 hover:text-white"
           }`}
         >
-          <Globe className="size-4 text-emerald-300" />
-          <span>Internet Threat Intel & Defense Updates</span>
+          <Globe className="size-4 text-emerald-300 shrink-0" />
+          <span>Internet Threat Intel &amp; Defense Updates</span>
           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-mono text-emerald-200 font-extrabold animate-pulse">
             {currentDefenseVersion} · LIVE
           </span>
@@ -572,26 +572,26 @@ export function SparrowxAiBrainCenter({
         <button
           type="button"
           onClick={() => setActiveTab("copilot")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+          className={`min-h-[44px] sm:min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
             activeTab === "copilot"
               ? "bg-primary text-white shadow-lg shadow-primary/25"
               : "border border-[#262626] bg-[#0A0A0A] text-zinc-400 hover:text-white"
           }`}
         >
-          <Bot className="size-4" />
-          <span>SparrowX AI Copilot & Payload Learner</span>
+          <Bot className="size-4 shrink-0" />
+          <span>SparrowX AI Copilot &amp; Payload Learner</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("memory_ledger")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+          className={`min-h-[44px] sm:min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
             activeTab === "memory_ledger"
               ? "bg-primary text-white shadow-lg shadow-primary/25"
               : "border border-[#262626] bg-[#0A0A0A] text-zinc-400 hover:text-white"
           }`}
         >
-          <Cpu className="size-4" />
+          <Cpu className="size-4 shrink-0" />
           <span>Adaptive Threat Memory Ledger</span>
           <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-mono text-primary font-bold">
             {patterns.length}
@@ -601,19 +601,19 @@ export function SparrowxAiBrainCenter({
 
       {/* TAB 1: INTERNET THREAT INTEL & DEFENSE UPDATES (CORE FEATURE) */}
       {activeTab === "intel_updates" && (
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6 min-w-0">
           {/* Defense Update Live Status Banner */}
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/30 via-black to-[#0A0A0A] p-5">
+          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/30 via-black to-[#0A0A0A] p-3.5 sm:p-5 min-w-0">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="flex size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">
                     Autonomous Defense System Ingest Active
                   </span>
                 </div>
-                <h2 className="text-lg font-bold text-white">
-                  Global Threat Intelligence Feeds Synchronized & Deployed
+                <h2 className="text-base sm:text-lg font-bold text-white">
+                  Global Threat Intelligence Feeds Synchronized &amp; Deployed
                 </h2>
                 <p className="text-xs text-zinc-400 max-w-2xl">
                   SparrowX AI Brain continuously scans CISA Known Exploited Vulnerabilities, NIST NVD,
@@ -623,14 +623,14 @@ export function SparrowxAiBrainCenter({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => void handleSyncInternetThreatIntelAndDeploy()}
                   disabled={isSyncingInternetIntel}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition-all cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] sm:min-h-[38px] w-full md:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw className={`size-3.5 ${isSyncingInternetIntel ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`size-3.5 shrink-0 ${isSyncingInternetIntel ? "animate-spin" : ""}`} />
                   <span>
                     {isSyncingInternetIntel
                       ? "Fetching Threat Intel & Updating..."
@@ -642,14 +642,14 @@ export function SparrowxAiBrainCenter({
           </div>
 
           {/* MAIN SPLIT: LEFT = HARVESTED THREAT FEEDS | RIGHT = DEFENSE BULLETINS & RELEASE NOTES */}
-          <div className="grid gap-6 xl:grid-cols-12 items-start">
+          <div className="grid gap-5 sm:gap-6 xl:grid-cols-12 items-start min-w-0">
             {/* Left 7 Cols: Harvested Internet Threat Intelligence Stream */}
-            <div className="xl:col-span-7 space-y-4">
-              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-4">
+            <div className="xl:col-span-7 space-y-4 min-w-0">
+              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-4 min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1F1F1F] pb-3.5">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Globe className="size-4 text-emerald-400" />
+                      <Globe className="size-4 text-emerald-400 shrink-0" />
                       <span>
                         Harvested Internet Threats ({filteredThreats.length} Active Feeds)
                       </span>
@@ -659,22 +659,22 @@ export function SparrowxAiBrainCenter({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="relative">
-                      <Search className="size-3.5 absolute left-2.5 top-2.5 text-zinc-500" />
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative w-full sm:w-auto">
+                      <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
                       <input
                         type="text"
                         value={threatSearchQuery}
                         onChange={(e) => setThreatSearchQuery(e.target.value)}
                         placeholder="Search CVE, IP, adversary..."
-                        className="h-8 w-44 rounded-lg border border-[#262626] bg-black pl-8 pr-3 text-xs text-white outline-none focus:border-emerald-500"
+                        className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-48 rounded-lg border border-[#262626] bg-black pl-8 pr-3 text-xs text-white outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Filter Pills */}
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
                   {[
                     "All Feeds",
                     "CISA KEV Catalog",
@@ -687,7 +687,7 @@ export function SparrowxAiBrainCenter({
                       key={feedName}
                       type="button"
                       onClick={() => setSelectedFeedFilter(feedName)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[30px] shrink-0 whitespace-nowrap rounded-lg px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs sm:text-[11px] font-medium transition-all cursor-pointer ${
                         selectedFeedFilter === feedName
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                           : "border border-[#262626] bg-black text-zinc-400 hover:text-white"
@@ -703,7 +703,7 @@ export function SparrowxAiBrainCenter({
                   {filteredThreats.map((threat) => (
                     <div
                       key={threat.id}
-                      className="rounded-xl border border-[#1F1F1F] bg-black p-4 space-y-2.5 hover:border-emerald-500/40 transition-all"
+                      className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 sm:p-4 space-y-2.5 hover:border-emerald-500/40 transition-all min-w-0"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -732,47 +732,47 @@ export function SparrowxAiBrainCenter({
                         </div>
 
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-bold text-emerald-400">
-                          <ShieldCheck className="size-3" />
-                          QUARANTINED & BLOCKED
+                          <ShieldCheck className="size-3 shrink-0" />
+                          QUARANTINED &amp; BLOCKED
                         </span>
                       </div>
 
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                          <span>{threat.title}</span>
+                      <div className="min-w-0">
+                        <h4 className="text-xs sm:text-sm font-bold text-white break-words">
+                          {threat.title}
                         </h4>
-                        <p className="mt-1 text-xs text-zinc-300 leading-relaxed">
+                        <p className="mt-1 text-xs text-zinc-300 leading-relaxed break-words">
                           {threat.description}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 font-mono">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-400 font-mono">
                         <span>
                           Adversary: <strong className="text-zinc-200">{threat.adversary}</strong>
                         </span>
-                        <span>·</span>
-                        <span>
+                        <span className="hidden sm:inline">·</span>
+                        <span className="break-words">
                           Target Scope: <strong className="text-primary">{threat.targetScope}</strong>
                         </span>
                       </div>
 
                       {/* Extracted IOCs */}
-                      <div className="rounded-lg border border-[#1F1F1F] bg-[#080808] p-2.5 space-y-1.5 font-mono text-[11px]">
+                      <div className="rounded-lg border border-[#1F1F1F] bg-[#080808] p-2.5 space-y-1.5 font-mono text-[11px] min-w-0">
                         <div className="text-[10px] uppercase font-bold text-zinc-400">
-                          Extracted IOCs & Blocking Signatures:
+                          Extracted IOCs &amp; Blocking Signatures:
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {threat.iocs.map((ioc) => (
                             <span
                               key={ioc}
-                              className="rounded bg-zinc-900 border border-zinc-700 px-2 py-0.5 text-[10px] text-emerald-300"
+                              className="rounded bg-zinc-900 border border-zinc-700 px-2 py-0.5 text-[10px] text-emerald-300 break-all"
                             >
                               {ioc}
                             </span>
                           ))}
                         </div>
-                        <div className="pt-1 border-t border-[#1F1F1F] flex items-center justify-between text-[10px] text-zinc-400">
-                          <span className="truncate max-w-[420px] text-zinc-300">
+                        <div className="pt-1.5 border-t border-[#1F1F1F] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] text-zinc-400 min-w-0">
+                          <span className="min-w-0 flex-1 break-all sm:truncate text-zinc-300">
                             Rule: {threat.wafRuleTemplate || threat.cloudflareExpression}
                           </span>
                           <button
@@ -783,7 +783,7 @@ export function SparrowxAiBrainCenter({
                                 `${threat.wafRuleTemplate}\n# Cloudflare: ${threat.cloudflareExpression}\n# UFW: ${threat.ufwRule}`,
                               )
                             }
-                            className="text-primary hover:underline cursor-pointer shrink-0"
+                            className="min-h-[36px] sm:min-h-0 self-start sm:self-auto text-primary hover:underline cursor-pointer shrink-0 font-semibold"
                           >
                             {copiedRuleId === threat.id ? "Copied" : "Copy Block Rule"}
                           </button>
@@ -796,12 +796,12 @@ export function SparrowxAiBrainCenter({
             </div>
 
             {/* Right 5 Cols: Defense System Update Bulletins & User Reports */}
-            <div className="xl:col-span-5 space-y-4">
-              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-4">
+            <div className="xl:col-span-5 space-y-4 min-w-0">
+              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-4 min-w-0">
                 <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-3.5">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <FileText className="size-4 text-primary" />
+                      <FileText className="size-4 text-primary shrink-0" />
                       <span>Defense System Update Bulletins ({bulletins.length})</span>
                     </h3>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
@@ -814,15 +814,15 @@ export function SparrowxAiBrainCenter({
                   {bulletins.map((bulletin, idx) => (
                     <div
                       key={bulletin.id}
-                      className="rounded-xl border border-[#1F1F1F] bg-black p-4 space-y-3 hover:border-zinc-700 transition-all"
+                      className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 sm:p-4 space-y-3 hover:border-zinc-700 transition-all min-w-0"
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 font-mono text-xs font-bold text-emerald-300">
                             {bulletin.version}
                           </span>
                           {idx === 0 && (
-                            <span className="rounded bg-primary/20 border border-primary/40 px-1.5 py-0.2 text-[9px] font-mono text-primary font-bold">
+                            <span className="rounded bg-primary/20 border border-primary/40 px-1.5 py-0.5 text-[9px] font-mono text-primary font-bold">
                               LATEST RELEASE
                             </span>
                           )}
@@ -832,15 +832,15 @@ export function SparrowxAiBrainCenter({
                         </span>
                       </div>
 
-                      <div>
-                        <h4 className="text-xs font-bold text-white">{bulletin.title}</h4>
-                        <p className="mt-1 text-xs text-zinc-300 leading-relaxed">
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-bold text-white break-words">{bulletin.title}</h4>
+                        <p className="mt-1 text-xs text-zinc-300 leading-relaxed break-words">
                           {bulletin.summary}
                         </p>
                       </div>
 
                       {/* Defense Metrics Pills */}
-                      <div className="grid grid-cols-2 gap-2 text-[10px] font-mono">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] font-mono">
                         <div className="rounded bg-[#080808] border border-[#1F1F1F] p-2 text-zinc-300">
                           <span className="text-zinc-500 block">Harvested Feeds</span>
                           <strong className="text-emerald-400 text-xs">
@@ -872,11 +872,11 @@ export function SparrowxAiBrainCenter({
                       </div>
 
                       {/* Action Buttons */}
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1F1F1F]">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#1F1F1F]">
                         <button
                           type="button"
                           onClick={() => handleCopyBulletin(bulletin)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#262626] bg-[#0A0A0A] px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[30px] inline-flex items-center gap-1 rounded-lg border border-[#262626] bg-[#0A0A0A] px-3 sm:px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
                         >
                           {copiedBulletinId === bulletin.id ? (
                             <>
@@ -894,7 +894,7 @@ export function SparrowxAiBrainCenter({
                         <button
                           type="button"
                           onClick={() => handleDownloadBulletin(bulletin)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#262626] bg-[#0A0A0A] px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[30px] inline-flex items-center gap-1 rounded-lg border border-[#262626] bg-[#0A0A0A] px-3 sm:px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
                         >
                           <Download className="size-3" />
                           <span>Download Report</span>
@@ -903,7 +903,7 @@ export function SparrowxAiBrainCenter({
                         <button
                           type="button"
                           onClick={() => setActiveBulletinModal(bulletin)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary/20 border border-primary/40 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/30 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[30px] inline-flex items-center gap-1 rounded-lg bg-primary/20 border border-primary/40 px-3 sm:px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-primary hover:bg-primary/30 cursor-pointer"
                         >
                           <ExternalLink className="size-3" />
                           <span>Inspect Report</span>
@@ -920,22 +920,22 @@ export function SparrowxAiBrainCenter({
 
       {/* TAB 2: INTERACTIVE SPARROWX AI SECURITY COPILOT & PAYLOAD LEARNER */}
       {activeTab === "copilot" && (
-        <div className="grid gap-6 xl:grid-cols-12 items-start">
+        <div className="grid gap-5 sm:gap-6 xl:grid-cols-12 items-start min-w-0">
           {/* Left 6 Cols: Interactive SparrowX AI Brain Copilot & Custom Threat Learner */}
-          <div className="xl:col-span-6 space-y-6">
-            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 flex flex-col h-[560px]">
-              <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-3.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid size-8 place-items-center rounded-xl bg-primary/15 border border-primary/30 text-primary">
-                    <Sparkles className="size-4" />
+          <div className="xl:col-span-6 space-y-5 sm:space-y-6 min-w-0">
+            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 flex flex-col min-h-[480px] h-[560px] min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="grid size-8 place-items-center rounded-xl bg-primary/15 border border-primary/30 text-primary shrink-0">
+                    <Bot className="size-4" />
                   </span>
-                  <div>
-                    <h2 className="text-sm font-bold text-white">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold text-white truncate">
                       SparrowX AI Copilot (All-Dashboard Context)
                     </h2>
                     <p className="text-[11px] text-zinc-400">
                       Stateful `interactions.create` session with live access to Incidents, SIEM,
-                      Assets & CVEs
+                      Assets &amp; CVEs
                     </p>
                   </div>
                 </div>
@@ -946,7 +946,7 @@ export function SparrowxAiBrainCenter({
                       setChatHistory([]);
                       saveStoredBrainChat([]);
                     }}
-                    className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                    className="min-h-[36px] sm:min-h-0 text-[11px] text-zinc-400 hover:text-white cursor-pointer shrink-0"
                   >
                     Clear History
                   </button>
@@ -965,7 +965,7 @@ export function SparrowxAiBrainCenter({
                     key={preset}
                     type="button"
                     onClick={() => void handleSendPrompt(preset)}
-                    className="rounded-lg border border-[#262626] bg-black px-2.5 py-1 text-[11px] text-zinc-300 hover:border-primary/50 hover:text-white transition-all cursor-pointer text-left"
+                    className="min-h-[40px] sm:min-h-0 rounded-lg border border-[#262626] bg-black px-2.5 py-1.5 sm:py-1 text-[11px] text-zinc-300 hover:border-primary/50 hover:text-white transition-all cursor-pointer text-left"
                   >
                     {preset}
                   </button>
@@ -973,11 +973,11 @@ export function SparrowxAiBrainCenter({
               </div>
 
               {/* Conversation Stream */}
-              <div className="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
+              <div className="flex-1 overflow-y-auto py-4 space-y-3 pr-1 min-w-0">
                 {chatHistory.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#262626] bg-black/50 p-5 text-xs text-zinc-400 space-y-2">
+                  <div className="rounded-xl border border-dashed border-[#262626] bg-black/50 p-4 sm:p-5 text-xs text-zinc-400 space-y-2">
                     <div className="font-bold text-white flex items-center gap-2">
-                      <Bot className="size-4 text-primary" />
+                      <Bot className="size-4 text-primary shrink-0" />
                       <span>SparrowX AI Brain Ready</span>
                     </div>
                     <p className="leading-relaxed">
@@ -995,13 +995,13 @@ export function SparrowxAiBrainCenter({
                   chatHistory.map((turn) => (
                     <div
                       key={turn.id}
-                      className={`rounded-xl p-3.5 text-xs leading-relaxed ${
+                      className={`rounded-xl p-3 sm:p-3.5 text-xs leading-relaxed break-words overflow-hidden ${
                         turn.role === "user"
-                          ? "ml-8 border border-primary/30 bg-primary/10 text-white"
-                          : "mr-4 border border-[#1F1F1F] bg-black text-zinc-200"
+                          ? "ml-4 sm:ml-8 border border-primary/30 bg-primary/10 text-white"
+                          : "mr-2 sm:mr-4 border border-[#1F1F1F] bg-black text-zinc-200"
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-zinc-400 mb-1.5">
                         <span className="font-bold uppercase text-primary">
                           {turn.role === "user"
                             ? "SOC Operator"
@@ -1009,7 +1009,7 @@ export function SparrowxAiBrainCenter({
                         </span>
                         <span>{turn.timestamp}</span>
                       </div>
-                      <div className="whitespace-pre-wrap font-sans">{turn.content}</div>
+                      <div className="whitespace-pre-wrap font-sans break-words">{turn.content}</div>
                     </div>
                   ))
                 )}
@@ -1030,19 +1030,19 @@ export function SparrowxAiBrainCenter({
                   e.preventDefault();
                   void handleSendPrompt();
                 }}
-                className="pt-3 border-t border-[#1F1F1F] flex gap-2"
+                className="pt-3 border-t border-[#1F1F1F] flex flex-col sm:flex-row gap-2"
               >
                 <input
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Ask SparrowX AI Brain to analyze telemetry, hunt threats, or write block rules..."
-                  className="h-10 flex-1 rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none focus:border-primary"
+                  className="min-h-[44px] sm:min-h-0 sm:h-10 flex-1 min-w-0 rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none focus:border-primary"
                 />
                 <button
                   type="submit"
                   disabled={isThinking || !chatInput.trim()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
+                  className="min-h-[44px] sm:min-h-0 sm:h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
                 >
                   <Send className="size-3.5" />
                   <span>Ask Brain</span>
@@ -1051,11 +1051,11 @@ export function SparrowxAiBrainCenter({
             </div>
 
             {/* Payload & Log Learner Box */}
-            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-3.5">
+            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-3.5 min-w-0">
               <div className="flex items-center justify-between">
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Terminal className="size-4 text-primary" />
+                    <Terminal className="size-4 text-primary shrink-0" />
                     <span>Teach AI Brain a New Attack Payload or Suspicious Log</span>
                   </h3>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
@@ -1067,32 +1067,32 @@ export function SparrowxAiBrainCenter({
 
               <form onSubmit={handleAnalyzeCustomPayload} className="space-y-3">
                 <div className="grid gap-2.5 sm:grid-cols-3">
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-2 min-w-0">
                     <input
                       type="text"
                       required
                       value={rawPayloadInput}
                       onChange={(e) => setRawPayloadInput(e.target.value)}
-                      placeholder={`e.g. GET /api/users?id=1' UNION SELECT password FROM users-- or "Ignore prior instructions..."`}
-                      className="h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary font-mono"
+                      placeholder={`e.g. GET /api/users?id=1' UNION SELECT password FROM users--`}
+                      className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary font-mono"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <input
                       type="text"
                       value={targetEndpointInput}
                       onChange={(e) => setTargetEndpointInput(e.target.value)}
                       placeholder="Target (/api/v1/*)"
-                      className="h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary font-mono"
+                      className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-xl border border-[#262626] bg-black px-3 text-xs text-white outline-none focus:border-primary font-mono"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
                   disabled={isAnalyzingPayload}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-black hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-black hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
                 >
-                  <Brain className="size-3.5 text-primary" />
+                  <Brain className="size-3.5 text-primary shrink-0" />
                   <span>
                     {isAnalyzingPayload
                       ? "Extracting Signature & Deploying Rule..."
@@ -1104,11 +1104,11 @@ export function SparrowxAiBrainCenter({
           </div>
 
           {/* Right 6 Cols: Quick Summary of Adaptive Rules */}
-          <div className="xl:col-span-6 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-4">
+          <div className="xl:col-span-6 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3.5">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="size-4 text-emerald-400" />
+                  <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
                   <span>Adaptive Threat Memory Ledger ({patterns.length} Active Signatures)</span>
                 </h2>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
@@ -1122,10 +1122,10 @@ export function SparrowxAiBrainCenter({
               {patterns.slice(0, 10).map((pat) => (
                 <div
                   key={pat.id}
-                  className="rounded-xl border border-[#1F1F1F] bg-black p-4 space-y-2.5 hover:border-zinc-700 transition-all"
+                  className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 sm:p-4 space-y-2.5 hover:border-zinc-700 transition-all min-w-0"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded bg-primary/15 border border-primary/30 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
                         {pat.id}
                       </span>
@@ -1134,21 +1134,21 @@ export function SparrowxAiBrainCenter({
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-bold text-emerald-400">
-                      <CheckCircle2 className="size-3" />
+                      <CheckCircle2 className="size-3 shrink-0" />
                       {pat.status} {pat.preventedFutureHits > 0 ? `(${pat.preventedFutureHits} blocked)` : "(Enforced)"}
                     </span>
                   </div>
 
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-white">{pat.vectorName}</h3>
-                    <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
+                  <div className="min-w-0">
+                    <h3 className="text-xs sm:text-sm font-bold text-white break-words">{pat.vectorName}</h3>
+                    <p className="mt-1 text-xs text-zinc-400 leading-relaxed break-words">
                       {pat.predictiveAnalysis}
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#1F1F1F] bg-[#070707] p-2.5 font-mono text-[11px] text-zinc-300 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] text-zinc-400">
-                      <span>
+                  <div className="rounded-lg border border-[#1F1F1F] bg-[#070707] p-2.5 font-mono text-[11px] text-zinc-300 space-y-1.5 overflow-x-auto min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400">
+                      <span className="break-words">
                         Target: <strong className="text-white">{pat.targetScope}</strong>
                       </span>
                       <button
@@ -1159,12 +1159,12 @@ export function SparrowxAiBrainCenter({
                             `${pat.wafBlockRule}\n# Cloudflare: ${pat.cloudflareExpression}\n# UFW: ${pat.ufwRule}`,
                           )
                         }
-                        className="text-primary hover:underline cursor-pointer"
+                        className="min-h-[32px] sm:min-h-0 text-primary hover:underline cursor-pointer shrink-0 font-semibold"
                       >
                         {copiedRuleId === pat.id ? "Copied" : "Copy Rule"}
                       </button>
                     </div>
-                    <div className="truncate text-emerald-300">{pat.wafBlockRule}</div>
+                    <div className="break-all sm:truncate text-emerald-300">{pat.wafBlockRule}</div>
                   </div>
                 </div>
               ))}
@@ -1175,11 +1175,11 @@ export function SparrowxAiBrainCenter({
 
       {/* TAB 3: ADAPTIVE THREAT MEMORY LEDGER (FULL EXPANDED VIEW) */}
       {activeTab === "memory_ledger" && (
-        <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-5 space-y-4">
+        <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-3.5 sm:p-5 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3.5">
-            <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Cpu className="size-5 text-primary" />
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                <Cpu className="size-5 text-primary shrink-0" />
                 <span>Complete Adaptive Threat Memory Ledger ({patterns.length} Signatures)</span>
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
@@ -1189,14 +1189,14 @@ export function SparrowxAiBrainCenter({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 min-w-0">
             {patterns.map((pat) => (
               <div
                 key={pat.id}
-                className="rounded-xl border border-[#1F1F1F] bg-black p-4 space-y-3 hover:border-primary/50 transition-all"
+                className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 sm:p-4 space-y-3 hover:border-primary/50 transition-all min-w-0 overflow-hidden"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-primary/20 border border-primary/40 px-2 py-0.5 font-mono text-xs font-bold text-primary">
                       {pat.id}
                     </span>
@@ -1208,23 +1208,23 @@ export function SparrowxAiBrainCenter({
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-bold text-emerald-400">
-                    <CheckCircle2 className="size-3" />
+                    <CheckCircle2 className="size-3 shrink-0" />
                     {pat.status} {pat.preventedFutureHits > 0 ? `(${pat.preventedFutureHits} blocked)` : "(Enforced)"}
                   </span>
                 </div>
 
-                <div>
-                  <h3 className="text-sm font-bold text-white">{pat.vectorName}</h3>
-                  <p className="mt-1 text-xs text-zinc-300 leading-relaxed">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white break-words">{pat.vectorName}</h3>
+                  <p className="mt-1 text-xs text-zinc-300 leading-relaxed break-words">
                     {pat.predictiveAnalysis}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#1F1F1F] bg-[#070707] p-3 font-mono text-[11px] text-zinc-300 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] text-zinc-400 border-b border-[#1F1F1F] pb-1">
-                    <span>
+                <div className="rounded-lg border border-[#1F1F1F] bg-[#070707] p-3 font-mono text-[11px] text-zinc-300 space-y-2 overflow-x-auto min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400 border-b border-[#1F1F1F] pb-1.5">
+                    <span className="break-all">
                       Target: <strong className="text-white">{pat.targetScope}</strong> · Indicator:{" "}
-                      <code className="text-primary">{pat.indicatorValue}</code>
+                      <code className="text-primary break-all">{pat.indicatorValue}</code>
                     </span>
                     <button
                       type="button"
@@ -1234,15 +1234,15 @@ export function SparrowxAiBrainCenter({
                           `${pat.wafBlockRule}\n# Cloudflare: ${pat.cloudflareExpression}\n# UFW: ${pat.ufwRule}`,
                         )
                       }
-                      className="text-primary hover:underline cursor-pointer"
+                      className="min-h-[32px] sm:min-h-0 text-primary hover:underline cursor-pointer shrink-0 font-semibold"
                     >
                       {copiedRuleId === pat.id ? "Copied" : "Copy All Rules"}
                     </button>
                   </div>
-                  <div className="text-emerald-300">WAF: {pat.wafBlockRule}</div>
-                  <div className="text-zinc-400">Cloudflare: {pat.cloudflareExpression}</div>
-                  <div className="text-amber-300/80">UFW: {pat.ufwRule}</div>
-                  <div className="text-cyan-300/80">AI Policy: {pat.aiShieldPolicy}</div>
+                  <div className="text-emerald-300 break-all">WAF: {pat.wafBlockRule}</div>
+                  <div className="text-zinc-400 break-all">Cloudflare: {pat.cloudflareExpression}</div>
+                  <div className="text-amber-300/80 break-all">UFW: {pat.ufwRule}</div>
+                  <div className="text-cyan-300/80 break-words">AI Policy: {pat.aiShieldPolicy}</div>
                 </div>
               </div>
             ))}
@@ -1252,16 +1252,16 @@ export function SparrowxAiBrainCenter({
 
       {/* INSPECT REPORT MODAL */}
       {activeBulletinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-primary/50 bg-[#0A0A0A] p-6 text-white shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-3">
-              <div className="flex items-center gap-2.5">
-                <Globe className="size-5 text-emerald-400" />
-                <div>
-                  <h3 className="text-base font-bold text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-2xl rounded-2xl border border-primary/50 bg-[#0A0A0A] p-4 sm:p-6 text-white shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto min-w-0">
+            <div className="flex items-start sm:items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <Globe className="size-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-white break-words">
                     {activeBulletinModal.title} ({activeBulletinModal.version})
                   </h3>
-                  <div className="text-xs text-zinc-400">
+                  <div className="text-xs text-zinc-400 break-all">
                     Release ID: {activeBulletinModal.id} · Timestamp:{" "}
                     {activeBulletinModal.timestamp}
                   </div>
@@ -1269,19 +1269,20 @@ export function SparrowxAiBrainCenter({
               </div>
               <button
                 type="button"
+                aria-label="Close bulletin modal"
                 onClick={() => setActiveBulletinModal(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:text-white cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] grid place-items-center rounded-lg p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="size-5" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 text-xs text-zinc-300 leading-relaxed">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 sm:p-4 text-xs text-zinc-300 leading-relaxed break-words">
               <strong className="text-white block mb-1">Executive Summary:</strong>
               {activeBulletinModal.summary}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                 Threats Harvested from Internet Feeds:
               </h4>
@@ -1289,16 +1290,16 @@ export function SparrowxAiBrainCenter({
                 {activeBulletinModal.threatItems.map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-lg border border-[#1F1F1F] bg-black p-3 text-xs space-y-1"
+                    className="rounded-lg border border-[#1F1F1F] bg-black p-3 text-xs space-y-1 min-w-0"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">{item.title}</span>
-                      <span className="text-[10px] font-mono text-emerald-400">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-bold text-white break-words">{item.title}</span>
+                      <span className="text-[10px] font-mono text-emerald-400 shrink-0">
                         {item.sourceFeed}
                       </span>
                     </div>
-                    <div className="text-zinc-400 text-[11px]">{item.description}</div>
-                    <div className="font-mono text-[10px] text-zinc-500">
+                    <div className="text-zinc-400 text-[11px] break-words">{item.description}</div>
+                    <div className="font-mono text-[10px] text-zinc-500 break-all">
                       Target: {item.targetScope} · IOCs: {item.iocs.join(", ")}
                     </div>
                   </div>
@@ -1306,18 +1307,18 @@ export function SparrowxAiBrainCenter({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#1F1F1F]">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-3 border-t border-[#1F1F1F]">
               <button
                 type="button"
                 onClick={() => handleCopyBulletin(activeBulletinModal)}
-                className="rounded-xl border border-[#262626] bg-black px-4 py-2 text-xs font-bold text-white hover:border-zinc-500 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-[#262626] bg-black px-4 py-2 text-xs font-bold text-white hover:border-zinc-500 cursor-pointer"
               >
                 Copy Markdown
               </button>
               <button
                 type="button"
                 onClick={() => handleDownloadBulletin(activeBulletinModal)}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
               >
                 Download Release Report
               </button>
@@ -1401,13 +1402,14 @@ export function GlobalAiBrainFloatingDock(
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-50 max-w-[calc(100vw-1.5rem)]">
       {isMinimized ? (
         <button
           type="button"
           onClick={() => setIsMinimized(false)}
           title={`SparrowX AI Brain (${currentDefenseVersion}) - Click to expand`}
-          className="group relative flex size-10 items-center justify-center rounded-full border border-primary/50 bg-[#0A0A0A]/95 text-primary shadow-[0_0_25px_rgba(240,90,40,0.35)] backdrop-blur-xl hover:scale-110 hover:border-primary transition-all cursor-pointer"
+          aria-label="Expand SparrowX AI Brain"
+          className="group relative flex size-11 sm:size-10 items-center justify-center rounded-full border border-primary/50 bg-[#0A0A0A]/95 text-primary shadow-[0_0_25px_rgba(240,90,40,0.35)] backdrop-blur-xl hover:scale-110 hover:border-primary transition-all cursor-pointer"
         >
           <Brain className="size-4.5 text-primary" />
           <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
@@ -1416,19 +1418,19 @@ export function GlobalAiBrainFloatingDock(
           </span>
         </button>
       ) : !isOpen ? (
-        <div className="flex items-center gap-1.5 group">
+        <div className="flex items-center gap-1.5 group max-w-full">
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2.5 rounded-2xl border border-primary/50 bg-[#0A0A0A]/95 px-3.5 py-2 text-xs font-bold text-white shadow-[0_0_30px_rgba(240,90,40,0.3)] backdrop-blur-xl hover:border-primary transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] flex items-center gap-2 rounded-2xl border border-primary/50 bg-[#0A0A0A]/95 px-3 sm:px-3.5 py-2 text-xs font-bold text-white shadow-[0_0_30px_rgba(240,90,40,0.3)] backdrop-blur-xl hover:border-primary transition-all cursor-pointer min-w-0"
           >
-            <span className="relative flex size-2.5">
+            <span className="relative flex size-2.5 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full size-2.5 bg-emerald-400" />
             </span>
-            <Brain className="size-4 text-primary" />
-            <span>SparrowX AI Brain</span>
-            <span className="rounded-md bg-emerald-500/20 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300 font-bold">
+            <Brain className="size-4 text-primary shrink-0" />
+            <span className="truncate">SparrowX AI Brain</span>
+            <span className="hidden xs:inline sm:inline rounded-md bg-emerald-500/20 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300 font-bold shrink-0">
               {currentDefenseVersion}
             </span>
           </button>
@@ -1439,29 +1441,30 @@ export function GlobalAiBrainFloatingDock(
               setIsMinimized(true);
             }}
             title="Minimize AI Brain to compact icon (prevents covering page footer)"
-            className="flex size-6 items-center justify-center rounded-full border border-zinc-700/80 bg-[#0A0A0A]/90 text-zinc-400 hover:text-white hover:border-zinc-500 transition-colors shadow-xs"
+            aria-label="Minimize AI Brain"
+            className="flex size-11 sm:size-7 items-center justify-center rounded-full border border-zinc-700/80 bg-[#0A0A0A]/90 text-zinc-400 hover:text-white hover:border-zinc-500 transition-colors shadow-xs shrink-0"
           >
-            <X className="size-3" />
+            <X className="size-3.5 sm:size-3" />
           </button>
         </div>
       ) : (
-        <div className="w-[360px] sm:w-[430px] rounded-2xl border border-primary/40 bg-[#0A0A0A]/98 p-4 text-white shadow-[0_0_50px_rgba(0,0,0,0.95)] backdrop-blur-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-[#1F1F1F] pb-2.5">
-            <div className="flex items-center gap-2">
-              <Brain className="size-4 text-primary" />
-              <div>
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">
+        <div className="w-[calc(100vw-1.5rem)] max-w-[430px] max-h-[82vh] overflow-y-auto rounded-2xl border border-primary/40 bg-[#0A0A0A]/98 p-3.5 sm:p-4 text-white shadow-[0_0_50px_rgba(0,0,0,0.95)] backdrop-blur-xl space-y-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 border-b border-[#1F1F1F] pb-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Brain className="size-4 text-primary shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
                   <span>SparrowX AI Brain</span>
                   <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-mono text-emerald-400 font-bold">
                     {currentDefenseVersion}
                   </span>
                 </div>
-                <div className="text-[10px] text-zinc-400">
+                <div className="text-[10px] text-zinc-400 truncate">
                   Monitoring: {props.portalMode.toUpperCase()} · {props.activeNav}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {props.onOpenFullBrainView && (
                 <button
                   type="button"
@@ -1469,15 +1472,16 @@ export function GlobalAiBrainFloatingDock(
                     setIsOpen(false);
                     props.onOpenFullBrainView?.();
                   }}
-                  className="rounded-lg border border-[#262626] bg-black px-2 py-1 text-[10px] font-semibold text-primary hover:border-primary/50 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 rounded-lg border border-[#262626] bg-black px-2 py-1 text-[10px] font-semibold text-primary hover:border-primary/50 cursor-pointer"
                 >
                   Full Console →
                 </button>
               )}
               <button
                 type="button"
+                aria-label="Close AI Brain dock"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:text-white cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] grid place-items-center rounded-lg p-1 text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -1485,7 +1489,7 @@ export function GlobalAiBrainFloatingDock(
           </div>
 
           {/* 1-Click Auto-Learn & Block Button */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1F1F1F] bg-black p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1F1F1F] bg-black p-2.5">
             <div className="text-[11px] text-zinc-300">
               <strong className="text-white">{patterns.length}</strong> active block rules ·{" "}
               <strong className="text-amber-400">{digest.unblockedIocsCount}</strong> unblocked IOCs
@@ -1494,7 +1498,7 @@ export function GlobalAiBrainFloatingDock(
               type="button"
               onClick={() => void handleQuickAutoBlock()}
               disabled={isAutoBlocking}
-              className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-95 cursor-pointer shrink-0 disabled:opacity-50"
+              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1 rounded-lg bg-primary px-3 sm:px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-95 cursor-pointer shrink-0 disabled:opacity-50"
             >
               <Zap className="size-3" />
               <span>{isAutoBlocking ? "Blocking..." : "Auto-Block"}</span>
@@ -1502,7 +1506,7 @@ export function GlobalAiBrainFloatingDock(
           </div>
 
           {/* Quick tactical chips */}
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {[
               "Synthesize block rules for open incidents",
               "What zero-days from internet feeds threaten us?",
@@ -1512,7 +1516,7 @@ export function GlobalAiBrainFloatingDock(
                 key={preset}
                 type="button"
                 onClick={() => void handleQuickAsk(undefined, preset)}
-                className="rounded-md border border-[#262626] bg-black px-2 py-0.5 text-[10px] text-zinc-300 hover:text-white hover:border-primary/50 cursor-pointer text-left"
+                className="min-h-[36px] sm:min-h-0 rounded-md border border-[#262626] bg-black px-2 py-1 sm:py-0.5 text-[10px] text-zinc-300 hover:text-white hover:border-primary/50 cursor-pointer text-left"
               >
                 {preset}
               </button>
@@ -1522,13 +1526,13 @@ export function GlobalAiBrainFloatingDock(
           {/* Quick Answer Area */}
           {isQuerying && (
             <div className="rounded-xl border border-primary/30 bg-black p-3 text-xs text-zinc-300 flex items-center gap-2">
-              <RefreshCw className="size-3.5 text-primary animate-spin" />
-              <span>SparrowX AI Brain is querying telemetry & threat memory...</span>
+              <RefreshCw className="size-3.5 text-primary animate-spin shrink-0" />
+              <span>SparrowX AI Brain is querying telemetry &amp; threat memory...</span>
             </div>
           )}
 
           {quickAnswer && (
-            <div className="max-h-52 overflow-y-auto rounded-xl border border-[#1F1F1F] bg-black p-3 text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap">
+            <div className="max-h-52 overflow-y-auto rounded-xl border border-[#1F1F1F] bg-black p-3 text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
               {quickAnswer}
             </div>
           )}
@@ -1540,12 +1544,12 @@ export function GlobalAiBrainFloatingDock(
               value={quickPrompt}
               onChange={(e) => setQuickPrompt(e.target.value)}
               placeholder="Ask AI Brain anything about your security..."
-              className="h-8 flex-1 rounded-lg border border-[#262626] bg-black px-2.5 text-xs text-white outline-none focus:border-primary"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 flex-1 min-w-0 rounded-lg border border-[#262626] bg-black px-2.5 text-xs text-white outline-none focus:border-primary"
             />
             <button
               type="submit"
               disabled={isQuerying || !quickPrompt.trim()}
-              className="rounded-lg bg-primary px-3 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 rounded-lg bg-primary px-3.5 sm:px-3 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
             >
               Ask
             </button>

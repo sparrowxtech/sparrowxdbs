@@ -437,24 +437,24 @@ export function ClientIntegrationModal({
   return (
     <div
       aria-label="Guided Product Integration Studio"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4 sm:p-6 lg:p-8 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-3 sm:p-6 lg:p-8 backdrop-blur-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative w-full max-w-5xl rounded-3xl border border-white/15 bg-gradient-to-b from-[#121318] via-[#0c0d11] to-[#08080a] p-6 sm:p-8 lg:p-10 shadow-2xl space-y-8 my-6 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-5xl rounded-2xl sm:rounded-3xl border border-white/15 bg-gradient-to-b from-[#121318] via-[#0c0d11] to-[#08080a] p-4 sm:p-8 lg:p-10 shadow-2xl space-y-6 sm:space-y-8 my-2 sm:my-6 max-h-[90dvh] overflow-y-auto">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
-          <div className="flex items-start sm:items-center gap-4">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 border-b border-white/10 pb-5 sm:pb-6">
+          <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX Logo"
               width={48}
               height={48}
-              className="size-12 object-contain shrink-0 drop-shadow-[0_4px_14px_rgba(255,255,255,0.22)]"
+              className="size-10 sm:size-12 object-contain shrink-0 drop-shadow-[0_4px_14px_rgba(255,255,255,0.22)]"
             />
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <h2 className="text-base sm:text-xl font-bold tracking-tight text-white break-words">
                   Guided Setup · Connect {service.name}
                 </h2>
                 <span
@@ -467,17 +467,17 @@ export function ClientIntegrationModal({
                   {diagnosticResult?.handshakeVerified ? "VERIFIED ACTIVE" : "AWAITING SDK SETUP"}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-zinc-400 font-mono">
+              <p className="text-xs sm:text-sm text-zinc-400 font-mono break-all">
                 Target: <span className="text-zinc-200">{customEndpoint}</span>{" "}
                 <span className="mx-1.5 text-zinc-600">·</span> Key:{" "}
                 <code className="text-primary font-bold">{maskSecretKey(service.apiKey)}</code>
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-2 shrink-0">
             <Button
               aria-label="Close modal"
-              className="size-9 rounded-xl border border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
+              className="size-10 sm:size-9 rounded-xl border border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
               onClick={onClose}
               size="icon"
               variant="ghost"
@@ -789,18 +789,18 @@ export function ClientIntegrationModal({
                 Validate that prompt injections, jailbreaks, and sensitive PII are dropped before reaching your LLM.
               </p>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={testPrompt}
                   onChange={(e) => setTestPrompt(e.target.value)}
-                  className="h-9 flex-1 rounded-xl border border-white/10 bg-black px-3.5 font-mono text-xs text-white outline-none focus:border-violet-500"
+                  className="h-10 sm:h-9 flex-1 rounded-xl border border-white/10 bg-black px-3.5 font-mono text-xs text-white outline-none focus:border-violet-500"
                 />
                 <Button
                   size="sm"
                   onClick={handleTestAiGuardrail}
                   disabled={isTestingPrompt || !testPrompt.trim()}
-                  className="gap-1.5 text-xs bg-violet-600 hover:bg-violet-700 text-white rounded-xl cursor-pointer"
+                  className="w-full sm:w-auto min-h-[40px] sm:min-h-0 gap-1.5 text-xs bg-violet-600 hover:bg-violet-700 text-white rounded-xl cursor-pointer shrink-0"
                 >
                   <Play className="size-3.5 fill-current" />
                   <span>{isTestingPrompt ? "Scanning..." : "Test Guardrail"}</span>
@@ -870,12 +870,12 @@ export function ClientIntegrationModal({
                 Verifies DNS TXT ownership, checks live SDK telemetry ingestion, and validates your endpoint handshake.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
               <Button
                 onClick={handleRunDiagnostic}
                 disabled={isDiagnosing}
                 size="sm"
-                className="h-10 px-4 gap-2 text-xs bg-gradient-to-r from-primary via-orange-500 to-amber-500 text-white font-bold shadow-md cursor-pointer rounded-xl"
+                className="w-full sm:w-auto min-h-[44px] sm:h-10 px-4 gap-2 text-xs bg-gradient-to-r from-primary via-orange-500 to-amber-500 text-white font-bold shadow-md cursor-pointer rounded-xl"
               >
                 <Radar className={`size-4 ${isDiagnosing ? "animate-spin" : ""}`} />
                 <span>{isDiagnosing ? "Probing Network..." : "Verify Connection & Handshake"}</span>
@@ -885,7 +885,7 @@ export function ClientIntegrationModal({
                 disabled={isSendingProbe}
                 size="sm"
                 variant="outline"
-                className="h-10 px-4 gap-2 text-xs border-white/20 text-zinc-200 hover:text-white hover:bg-white/10 cursor-pointer rounded-xl"
+                className="w-full sm:w-auto min-h-[44px] sm:h-10 px-4 gap-2 text-xs border-white/20 text-zinc-200 hover:text-white hover:bg-white/10 cursor-pointer rounded-xl"
               >
                 <Send className="size-3.5 text-emerald-400" />
                 <span>{isSendingProbe ? "Checking Telemetry..." : "Send Live Beacon"}</span>

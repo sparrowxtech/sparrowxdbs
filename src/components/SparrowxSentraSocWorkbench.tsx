@@ -584,6 +584,7 @@ export function SparrowxSentraSocWorkbench({
   const [internalMode, setInternalMode] = useState<"queue" | "calm">(() =>
     allowDemoFallback || (incidents && incidents.length > 0) ? "queue" : "calm",
   );
+  const [mobilePane, setMobilePane] = useState<"queue" | "workspace" | "triage">("workspace");
   const [investigatedHostId, setInvestigatedHostId] = useState<string | null>(null);
   const [clockUtc, setClockUtc] = useState<string>("14:02:39");
   const [liveSeconds, setLiveSeconds] = useState<number>(39);
@@ -611,6 +612,7 @@ export function SparrowxSentraSocWorkbench({
     setSelectedCaseId("DRILL-9041");
     setQueueTab("Open");
     setInternalMode("queue");
+    setMobilePane("workspace");
     onTelemetryEventRef.current?.({
       badge: "DRILL",
       source: "198.51.100.77",
@@ -990,7 +992,7 @@ export function SparrowxSentraSocWorkbench({
   return (
     <section
       aria-label="SparrowX Security Operations Workbench"
-      className={`spx-shield-card spx-cockpit-frame font-soc relative overflow-clip rounded-xl border border-t-2 bg-[#0A0A0A] text-[#F3F6FB] transition-colors ${
+      className={`spx-shield-card spx-cockpit-frame font-soc relative min-w-0 overflow-clip rounded-xl border border-t-2 bg-[#0A0A0A] text-[#F3F6FB] transition-colors ${
         isDrillRunning || activeCriticalCount > 0
           ? "border-white/[0.09] border-t-[#F43F5E]/80"
           : "border-white/[0.08] border-t-[#10B981]/55"
@@ -998,16 +1000,17 @@ export function SparrowxSentraSocWorkbench({
     >
       {/* COMPACT WORKBENCH HEADER (Embedded eliminates duplicate clock/profile/sign-out/rail) */}
       {embedded ? (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D0D0D] px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[#050505] p-0.5 text-[11px] font-mono">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-white/[0.08] bg-[#0D0D0D] px-3 sm:px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="inline-flex items-center overflow-x-auto max-w-full rounded-lg border border-white/[0.09] bg-[#050505] p-0.5 text-[11px] font-mono">
               <button
                 type="button"
                 onClick={() => {
                   setInternalMode("calm");
+                  setMobilePane("workspace");
                   onSelectRailMode?.("calm");
                 }}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[28px] px-3 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isCalmMode
                     ? "bg-white/[0.12] text-[#F3F6FB] font-semibold"
                     : "text-[#9AA5B8] hover:text-[#F3F6FB]"
@@ -1019,9 +1022,10 @@ export function SparrowxSentraSocWorkbench({
                 type="button"
                 onClick={() => {
                   setInternalMode("queue");
+                  setMobilePane("workspace");
                   onSelectRailMode?.("queue");
                 }}
-                className={`px-3 py-1 rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`min-h-[44px] sm:min-h-[28px] px-3 py-1.5 sm:py-1 rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   !isCalmMode
                     ? "bg-white/[0.12] text-[#F3F6FB] font-semibold"
                     : "text-[#9AA5B8] hover:text-[#F3F6FB]"
@@ -1042,8 +1046,8 @@ export function SparrowxSentraSocWorkbench({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-48 sm:w-56">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <div className="relative w-full sm:w-56">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-[#6E7B91]"
@@ -1054,7 +1058,7 @@ export function SparrowxSentraSocWorkbench({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search hosts, IPs…"
-                className="h-8 w-full rounded-lg border border-white/[0.09] bg-[#050505] pl-8 pr-2.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30 transition-colors"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded-lg border border-white/[0.09] bg-[#050505] pl-8 pr-2.5 font-mono text-xs text-[#F3F6FB] placeholder-[#6E7B91] focus:outline-none focus-visible:border-white/30 transition-colors"
               />
             </div>
 
@@ -1062,7 +1066,7 @@ export function SparrowxSentraSocWorkbench({
             <button
               type="button"
               onClick={() => setDrillRunning(!isDrillRunning)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[44px] sm:min-h-0 sm:h-8 justify-center items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 isDrillRunning
                   ? "border-[#F43F5E]/45 bg-[#F43F5E]/15 text-[#FDA4AF] hover:bg-[#F43F5E]/25"
                   : "border-white/[0.16] bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] text-[#04060A] hover:from-white hover:to-[#E6EDF7]"
@@ -1084,16 +1088,17 @@ export function SparrowxSentraSocWorkbench({
         </div>
       ) : (
       /* STANDALONE TOP COMMAND HEADER */
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0D0D0D]/95 px-4 py-2.5">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-white/[0.08] bg-[#0D0D0D]/95 px-3 sm:px-4 py-2.5">
         {/* Left: Official SparrowX Shield Logo + Breadcrumb */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => {
               setInternalMode("queue");
+              setMobilePane("workspace");
               onSelectRailMode?.("queue");
             }}
-            className="flex size-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#050505] transition-colors hover:border-white/[0.28] cursor-pointer shrink-0"
+            className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:size-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#050505] transition-colors hover:border-white/[0.28] cursor-pointer shrink-0"
             title="Return to Live SOC Queue"
           >
             <img
@@ -1108,6 +1113,7 @@ export function SparrowxSentraSocWorkbench({
               type="button"
               onClick={() => {
                 setInternalMode("queue");
+                setMobilePane("workspace");
                 onSelectRailMode?.("queue");
               }}
               className="hover:text-[#F4F6FA] transition-colors cursor-pointer"
@@ -1115,7 +1121,7 @@ export function SparrowxSentraSocWorkbench({
               Incidents
             </button>
             <span className="text-[#F4F6FA]/30">&gt;</span>
-            <span className="font-medium text-[#F4F6FA] tabular-nums">
+            <span className="font-medium text-[#F4F6FA] tabular-nums truncate">
               {isCalmMode || !activeCase ? "Live queue" : activeCase.id}
             </span>
           </div>
@@ -1129,20 +1135,21 @@ export function SparrowxSentraSocWorkbench({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search hosts, users, IPs…"
-            className="h-8 w-full rounded-lg border border-white/[0.08] bg-[#111111] pl-8 pr-3 text-xs text-[#F4F6FA] placeholder-[#F4F6FA]/40 focus:outline-none focus-visible:border-white/30 transition-colors"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded-lg border border-white/[0.08] bg-[#111111] pl-8 pr-3 text-xs text-[#F4F6FA] placeholder-[#F4F6FA]/40 focus:outline-none focus-visible:border-white/30 transition-colors"
           />
         </div>
 
         {/* Right Telemetry + Operator Status */}
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => {
               const next = isCalmMode ? "queue" : "calm";
               setInternalMode(next);
+              setMobilePane("workspace");
               onSelectRailMode?.(next);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#111111] px-2.5 py-1 text-[11px] font-medium text-[#F4F6FA]/85 transition-colors hover:border-white/25 cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#111111] px-3 sm:px-2.5 py-1.5 sm:py-1 text-[11px] font-medium text-[#F4F6FA]/85 transition-colors hover:border-white/25 cursor-pointer"
             title="Toggle Live Calm Radar View"
           >
             <span className={`size-1.5 rounded-full ${allowDemoFallback || assets.length > 0 ? "bg-[#10B981]" : "bg-[#F59E0B]"}`} />
@@ -1167,7 +1174,7 @@ export function SparrowxSentraSocWorkbench({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] px-3 py-1.5 text-xs font-semibold text-[#05060A] transition-colors hover:from-white hover:to-[#E2E8F0] cursor-pointer"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] px-3 py-1.5 text-xs font-semibold text-[#05060A] transition-colors hover:from-white hover:to-[#E2E8F0] cursor-pointer"
             >
               <Lock className="size-3" />
               <span>Sign In</span>
@@ -1178,7 +1185,7 @@ export function SparrowxSentraSocWorkbench({
             <button
               type="button"
               onClick={onOpenClientArea}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#141824] px-2.5 py-1 text-[11px] font-medium text-[#E2E8F0] transition-colors hover:bg-[#1B2130] cursor-pointer"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-white/15 bg-[#141824] px-3 sm:px-2.5 py-1.5 sm:py-1 text-[11px] font-medium text-[#E2E8F0] transition-colors hover:bg-[#1B2130] cursor-pointer"
             >
               <User className="size-3" />
               <span>Client Area</span>
@@ -1189,7 +1196,7 @@ export function SparrowxSentraSocWorkbench({
             <button
               type="button"
               onClick={onSignOut}
-              className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-[#8A94A6] transition-colors hover:text-[#F4F6FA] cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/10 px-3 sm:px-2.5 py-1.5 sm:py-1 text-[11px] text-[#8A94A6] transition-colors hover:text-[#F4F6FA] cursor-pointer"
             >
               Sign Out
             </button>
@@ -1198,53 +1205,112 @@ export function SparrowxSentraSocWorkbench({
       </div>
       )}
 
+      {/* MOBILE / TABLET PANE SWITCHER RAIL (< lg) */}
+      <div
+        role="tablist"
+        aria-label="SOC Workbench Mobile Views"
+        className="lg:hidden relative z-10 flex items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] bg-[#080B12] px-3 py-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "queue"}
+          onClick={() => setMobilePane("queue")}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            mobilePane === "queue"
+              ? "border-white/[0.2] bg-white/[0.12] text-[#F3F6FB] font-semibold"
+              : "border-white/[0.06] bg-[#0D1017] text-[#9AA5B8] hover:text-[#F3F6FB]"
+          }`}
+        >
+          <span>Queue</span>
+          <span className="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+            {openCases.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "workspace"}
+          onClick={() => setMobilePane("workspace")}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            mobilePane === "workspace"
+              ? "border-white/[0.2] bg-white/[0.12] text-[#F3F6FB] font-semibold"
+              : "border-white/[0.06] bg-[#0D1017] text-[#9AA5B8] hover:text-[#F3F6FB]"
+          }`}
+        >
+          <span>{isCalmMode ? "Perimeter" : "Incident"}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "triage"}
+          onClick={() => setMobilePane("triage")}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            mobilePane === "triage"
+              ? "border-white/[0.2] bg-white/[0.12] text-[#F3F6FB] font-semibold"
+              : "border-white/[0.06] bg-[#0D1017] text-[#9AA5B8] hover:text-[#F3F6FB]"
+          }`}
+        >
+          <span>AI Triage</span>
+          {!isCalmMode && activeCase && !isSelectedResolved && (
+            <span className="size-2 rounded-full bg-[#F43F5E] spx-soc-pulse shrink-0" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
       {/* MAIN SOC GRID (3-column in embedded mode; 4-column with rail in standalone mode) */}
       <div
-        className={`relative z-10 flex flex-col min-h-[500px] ${
+        className={`relative z-10 flex flex-col min-h-[420px] lg:min-h-[500px] ${
           embedded
             ? "lg:grid lg:grid-cols-[248px_minmax(0,1fr)_258px] xl:grid-cols-[264px_minmax(0,1fr)_280px]"
             : "lg:grid lg:grid-cols-[48px_256px_minmax(0,1fr)_268px] xl:grid-cols-[48px_272px_minmax(0,1fr)_284px]"
         }`}
       >
-        {/* 1. LEFT SLIM ICON RAIL (Standalone mode only) */}
+        {/* 1. LEFT SLIM ICON RAIL (Standalone mode only — horizontal scrollable pill bar on < lg) */}
         {!embedded && (
         <nav
           aria-label="SOC Workspace Views"
-          className="flex lg:flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#080B12] px-2 py-2 lg:py-3"
+          className="flex lg:flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#080B12] px-2.5 lg:px-2 py-2 lg:py-3 overflow-x-auto"
         >
-          <div className="flex lg:flex-col items-center gap-1.5">
+          <div className="flex lg:flex-col items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setInternalMode("queue");
+                setMobilePane("workspace");
                 onSelectRailMode?.("queue");
               }}
               aria-label="Active Incident Queue"
               title="Incident Triage & Attack Path"
-              className={`grid size-8 place-items-center rounded-lg transition-colors cursor-pointer ${
+              className={`inline-flex lg:grid min-h-[44px] lg:min-h-0 px-3 lg:px-0 lg:size-8 items-center justify-center lg:place-items-center gap-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 !isCalmMode && activeRailMode !== "map" && activeRailMode !== "plans"
                   ? "bg-[#F9103A]/15 text-[#F9103A] border border-[#F9103A]/35"
                   : "text-[#F4F6FA]/50 hover:text-[#F4F6FA] hover:bg-[#F4F6FA]/[0.05]"
               }`}
             >
-              <ShieldAlert className="size-4" />
+              <ShieldAlert className="size-4 shrink-0" />
+              <span className="lg:hidden text-xs font-medium">Incidents</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 setInternalMode("calm");
+                setMobilePane("workspace");
                 onSelectRailMode?.("calm");
               }}
               aria-label="All Quiet Radar"
               title="All Quiet Monitoring View"
-              className={`grid size-8 place-items-center rounded-lg transition-colors cursor-pointer ${
+              className={`inline-flex lg:grid min-h-[44px] lg:min-h-0 px-3 lg:px-0 lg:size-8 items-center justify-center lg:place-items-center gap-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 isCalmMode
                   ? "bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/35"
                   : "text-[#F4F6FA]/50 hover:text-[#F4F6FA] hover:bg-[#F4F6FA]/[0.05]"
               }`}
             >
-              <Radio className="size-4" />
+              <Radio className="size-4 shrink-0" />
+              <span className="lg:hidden text-xs font-medium">Radar</span>
             </button>
 
             {showExtendedRailItems && (
@@ -1254,13 +1320,14 @@ export function SparrowxSentraSocWorkbench({
                   onClick={() => onSelectRailMode?.("map")}
                   aria-label="Threat Matrix & Origin Audit"
                   title="Global Threat Matrix & Origin Audit"
-                  className={`grid size-8 place-items-center rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex lg:grid min-h-[44px] lg:min-h-0 px-3 lg:px-0 lg:size-8 items-center justify-center lg:place-items-center gap-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeRailMode === "map"
                       ? "bg-[#F96246]/15 text-[#F96246] border border-[#F96246]/35"
                       : "text-[#F4F6FA]/50 hover:text-[#F4F6FA] hover:bg-[#F4F6FA]/[0.05]"
                   }`}
                 >
-                  <Globe className="size-4" />
+                  <Globe className="size-4 shrink-0" />
+                  <span className="lg:hidden text-xs font-medium">Threat Map</span>
                 </button>
 
                 <button
@@ -1268,13 +1335,14 @@ export function SparrowxSentraSocWorkbench({
                   onClick={() => onSelectRailMode?.("plans")}
                   aria-label="1-Command Server Agent & Plans"
                   title="1-Command Agent & Protection Plans"
-                  className={`grid size-8 place-items-center rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex lg:grid min-h-[44px] lg:min-h-0 px-3 lg:px-0 lg:size-8 items-center justify-center lg:place-items-center gap-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeRailMode === "plans"
                       ? "bg-[#FFEBB9]/15 text-[#FFEBB9] border border-[#FFEBB9]/35"
                       : "text-[#F4F6FA]/50 hover:text-[#F4F6FA] hover:bg-[#F4F6FA]/[0.05]"
                   }`}
                 >
-                  <Layers className="size-4" />
+                  <Layers className="size-4 shrink-0" />
+                  <span className="lg:hidden text-xs font-medium">Agent &amp; Plans</span>
                 </button>
               </>
             )}
@@ -1292,7 +1360,11 @@ export function SparrowxSentraSocWorkbench({
         )}
 
         {/* 2. LEFT PANE: LIVE QUEUE & TRIAGE FUNNEL */}
-        <aside className="min-w-0 flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505]">
+        <aside
+          className={`min-w-0 flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505] ${
+            mobilePane === "queue" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           {/* Alerts Summary Block */}
           <div className="border-b border-white/[0.08] p-3.5 space-y-3">
             <div className="flex items-center justify-between text-xs">
@@ -1374,7 +1446,7 @@ export function SparrowxSentraSocWorkbench({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setQueueTab(tab.id)}
-                  className={`flex items-center justify-center gap-1 py-2.5 px-1 text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1 py-2.5 px-1 text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
                     selected
                       ? "font-semibold text-[#F3F6FB]"
                       : "text-[#9AA5B8] hover:text-[#F3F6FB]"
@@ -1409,6 +1481,7 @@ export function SparrowxSentraSocWorkbench({
                       setSelectedCaseId(c.id);
                       setInvestigatedHostId(null);
                       setInternalMode("queue");
+                      setMobilePane("workspace");
                       onSelectRailMode?.("queue");
                     }}
                     className={`w-full text-left p-3.5 transition-colors cursor-pointer space-y-1.5 ${
@@ -1460,8 +1533,9 @@ export function SparrowxSentraSocWorkbench({
                     setQueueTab("Open");
                     setSearchQuery("");
                     setInternalMode("calm");
+                    setMobilePane("workspace");
                   }}
-                  className="mt-1 rounded-md border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.09] px-2.5 py-1 text-[11px] font-medium text-[#E6EDF7] transition-colors cursor-pointer"
+                  className="mt-1 min-h-[44px] sm:min-h-0 rounded-md border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.09] px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-medium text-[#E6EDF7] transition-colors cursor-pointer"
                 >
                   Switch to All Quiet Radar →
                 </button>
@@ -1471,7 +1545,11 @@ export function SparrowxSentraSocWorkbench({
         </aside>
 
         {/* 3. CENTER WORKSPACE: ACTIVE INCIDENT OR LIVING PERIMETER RADAR */}
-        <div className="min-w-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505] p-3.5 sm:p-4">
+        <div
+          className={`min-w-0 flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505] p-3 sm:p-4 ${
+            mobilePane === "workspace" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           {isCalmMode ? (
             /* LIVING PERIMETER RADAR VIEW — Zero-Incident State Feels Visibly Alive */
             <div className="flex flex-1 flex-col justify-between gap-3">
@@ -1495,10 +1573,10 @@ export function SparrowxSentraSocWorkbench({
                   </h1>
                   <p className="text-[11px] text-[#9AA5B8] leading-relaxed">
                     {allowDemoFallback
-                      ? `SparrowX closed 3,861 alerts as noise today. Trigger a Sandbox Attack Drill anytime to verify triage & containment.`
+                      ? `3,861 noise alerts closed today. Run a Sandbox Drill anytime.`
                       : assets.length > 0
-                        ? `Watching ${assets.length} connected ${assets.length === 1 ? "asset" : "assets"} in real time. Click "Run Sandbox Attack Drill" to test live autonomous triage.`
-                        : "Real incidents stream here immediately once live traffic hits your connected domain, or run a safe Sandbox Attack Drill now."}
+                        ? `Watching ${assets.length} ${assets.length === 1 ? "asset" : "assets"} live. Run a Sandbox Drill to verify triage.`
+                        : "Live incidents stream here on first request—or run a Sandbox Drill."}
                   </p>
                 </div>
 
@@ -1506,7 +1584,7 @@ export function SparrowxSentraSocWorkbench({
                   <button
                     type="button"
                     onClick={() => setDrillRunning(!isDrillRunning)}
-                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#F3F6FB] to-[#D4DCE8] hover:from-white hover:to-[#E6EDF7] px-3 text-xs font-semibold text-[#04060A] cursor-pointer"
                   >
                     <Zap className="size-3.5" aria-hidden="true" />
                     <span>{isDrillRunning ? "Stop Drill" : "Run Sandbox Attack Drill"}</span>
@@ -1514,7 +1592,7 @@ export function SparrowxSentraSocWorkbench({
                 ) : null}
               </div>
 
-              <div className="grid w-full grid-cols-3 gap-2.5">
+              <div className="grid w-full grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-left">
                   <div className="font-mono text-lg font-semibold text-[#F3F6FB] tabular-nums leading-tight">
                     {allowDemoFallback ? "1.8 s" : `${openCases.length}`}
@@ -1572,7 +1650,7 @@ export function SparrowxSentraSocWorkbench({
                 </div>
 
                 {/* Lifecycle Progress Stepper */}
-                <div className="flex items-center gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                   {(
                     [
                       { label: "Detected", done: true },
@@ -1607,40 +1685,40 @@ export function SparrowxSentraSocWorkbench({
               </div>
 
               {/* Incident Headline & Meta */}
-              <div className="space-y-1">
-                <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.02em] text-[#F4F6FA]">
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-lg sm:text-2xl font-medium tracking-[-0.02em] text-[#F4F6FA] break-words">
                   {activeCase.title}
                 </h2>
-                <p className="text-xs text-[#F4F6FA]/55">{activeCase.subtitle}</p>
+                <p className="text-xs text-[#F4F6FA]/55 break-words">{activeCase.subtitle}</p>
               </div>
 
               {/* 4 KPI Strip with Live Ticking Timer */}
               <div className="grid grid-cols-2 sm:grid-cols-4 overflow-clip rounded-xl border border-white/[0.08] bg-[#0A0A0A] divide-x divide-y sm:divide-y-0 divide-white/[0.07]">
-                <div className="p-3.5 space-y-1">
-                  <span className="text-[11px] text-[#F4F6FA]/50 block">Alerts grouped</span>
-                  <span className="text-2xl font-medium text-[#F4F6FA] tabular-nums">
+                <div className="min-w-0 p-3 sm:p-3.5 space-y-1">
+                  <span className="text-[11px] text-[#F4F6FA]/50 block truncate">Alerts grouped</span>
+                  <span className="text-xl sm:text-2xl font-medium text-[#F4F6FA] tabular-nums">
                     {activeCase.alertsGrouped}
                   </span>
                 </div>
-                <div className="p-3.5 space-y-1">
-                  <span className="text-[11px] text-[#F4F6FA]/50 block">Assets in path</span>
-                  <span className="text-2xl font-medium text-[#F4F6FA] tabular-nums">
+                <div className="min-w-0 p-3 sm:p-3.5 space-y-1">
+                  <span className="text-[11px] text-[#F4F6FA]/50 block truncate">Assets in path</span>
+                  <span className="text-xl sm:text-2xl font-medium text-[#F4F6FA] tabular-nums">
                     {activeCase.assetsInPath}
                   </span>
                 </div>
-                <div className="p-3.5 space-y-1">
-                  <span className="text-[11px] text-[#F4F6FA]/50 block">Files encrypted</span>
-                  <span className="text-2xl font-medium text-[#F4F6FA] tabular-nums">
+                <div className="min-w-0 p-3 sm:p-3.5 space-y-1">
+                  <span className="text-[11px] text-[#F4F6FA]/50 block truncate">Files encrypted</span>
+                  <span className="text-xl sm:text-2xl font-medium text-[#F4F6FA] tabular-nums">
                     {activeCase.filesEncrypted}
                   </span>
                 </div>
-                <div className="p-3.5 flex items-center justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="text-[11px] text-[#F4F6FA]/50 block">
+                <div className="min-w-0 p-3 sm:p-3.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[11px] text-[#F4F6FA]/50 block truncate">
                       {isSelectedResolved ? "Contained in" : "Time to contain · running"}
                     </span>
                     <span
-                      className={`text-2xl font-medium tabular-nums ${
+                      className={`text-xl sm:text-2xl font-medium tabular-nums ${
                         isSelectedResolved ? "text-[#10B981]" : "text-[#F96246]"
                       }`}
                     >
@@ -1925,7 +2003,7 @@ export function SparrowxSentraSocWorkbench({
 
                       {/* Contained timestamp or Interactive Buttons */}
                       {isSelectedResolved ? (
-                        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                           <div className="flex items-center gap-1.5 text-[#10B981]">
                             <ShieldCheck className="size-4 shrink-0" />
                             <span className="font-medium tabular-nums">
@@ -1935,7 +2013,7 @@ export function SparrowxSentraSocWorkbench({
                           <button
                             type="button"
                             onClick={() => handleReopenCase(activeCase.id)}
-                            className="rounded-md border border-[#F4F6FA]/15 px-2.5 py-1 text-[11px] text-[#F4F6FA]/65 hover:text-[#F4F6FA] transition-colors cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-md border border-[#F4F6FA]/15 px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] text-[#F4F6FA]/65 hover:text-[#F4F6FA] transition-colors cursor-pointer"
                           >
                             Restore Simulation
                           </button>
@@ -1945,7 +2023,7 @@ export function SparrowxSentraSocWorkbench({
                           <button
                             type="button"
                             onClick={() => void handleContainCase(activeCase)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F9103A] px-3.5 py-2 text-xs font-medium text-[#F4F6FA] transition-colors hover:bg-[#F9103A]/90 cursor-pointer"
+                            className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-none justify-center items-center gap-1.5 rounded-lg bg-[#F9103A] px-3.5 py-2 text-xs font-medium text-[#F4F6FA] transition-colors hover:bg-[#F9103A]/90 cursor-pointer"
                           >
                             <ShieldAlert className="size-3.5" />
                             <span>Contain host</span>
@@ -1957,7 +2035,7 @@ export function SparrowxSentraSocWorkbench({
                                 prev === primaryHost.id ? null : primaryHost.id,
                               )
                             }
-                            className="rounded-lg border border-[#F4F6FA]/12 bg-[#111111] px-3.5 py-2 text-xs font-medium text-[#F4F6FA]/85 transition-colors hover:border-[#F4F6FA]/25 cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none rounded-lg border border-[#F4F6FA]/12 bg-[#111111] px-3.5 py-2 text-xs font-medium text-[#F4F6FA]/85 transition-colors hover:border-[#F4F6FA]/25 cursor-pointer"
                           >
                             {investigatedHostId === primaryHost.id
                               ? "Hide forensics"
@@ -1967,7 +2045,7 @@ export function SparrowxSentraSocWorkbench({
                       )}
 
                       {investigatedHostId === primaryHost.id && (
-                        <div className="rounded-lg border border-[#F4F6FA]/10 bg-[#0A0A0A] p-3 text-[11px] font-mono space-y-1.5 text-[#F4F6FA]/75">
+                        <div className="rounded-lg border border-[#F4F6FA]/10 bg-[#0A0A0A] p-3 text-[11px] font-mono space-y-1.5 text-[#F4F6FA]/75 break-all">
                           <div>
                             <span className="text-[#FFEBB9]">Process: </span>
                             <span>{primaryHost.processTree}</span>
@@ -2023,7 +2101,11 @@ export function SparrowxSentraSocWorkbench({
         </div>
 
         {/* 4. RIGHT PANE: KINETIC SPARROWX SENSE THREAT ENGINE + AI TRIAGE TIMELINE */}
-        <aside className="min-w-0 flex flex-col bg-[#050505]">
+        <aside
+          className={`min-w-0 flex-col bg-[#050505] ${
+            mobilePane === "triage" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           <div className="border-b border-white/[0.08] p-3.5">
             <SparrowxSenseCore
               state={sensePosture}
@@ -2144,7 +2226,7 @@ export function SparrowxSentraSocWorkbench({
                   <button
                     type="button"
                     onClick={() => void handleContainCase(activeCase)}
-                    className="w-full rounded-lg bg-[#F43F5E] py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg bg-[#F43F5E] py-2.5 sm:py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] cursor-pointer"
                   >
                     Approve &amp; Contain
                   </button>

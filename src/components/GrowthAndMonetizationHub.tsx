@@ -1266,47 +1266,45 @@ export function LandingLiveSecurityScanner({
   return (
     <div
       id="free-scanner"
-      className="rounded-2xl border border-primary/40 bg-gradient-to-b from-[#120A07] via-[#0A0A0A] to-[#080808] p-4 sm:p-6 shadow-[0_0_45px_rgba(240,90,40,0.18)]"
+      className="min-w-0 max-w-full overflow-x-clip rounded-2xl border border-primary/40 bg-gradient-to-b from-[#120A07] via-[#0A0A0A] to-[#080808] p-3.5 sm:p-5 lg:p-6 shadow-[0_0_45px_rgba(240,90,40,0.18)]"
     >
       {/* Top Scanner Mode Switcher: Domain Posture vs SparrowX Shield Virus Scan */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
-        <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-black/70 border border-white/10 shadow-inner">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10 min-w-0">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/70 border border-white/10 shadow-inner overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             onClick={() => setScannerMode("domain")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-lg px-3.5 py-2 sm:py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               scannerMode === "domain"
                 ? "bg-primary text-white shadow-[0_0_15px_rgba(240,90,40,0.35)]"
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            <Globe2 className="size-3.5" />
+            <Globe2 className="size-3.5 shrink-0" />
             <span>Domain & Cloud Posture</span>
           </button>
 
           <button
             type="button"
             onClick={() => setScannerMode("file")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-lg px-3.5 py-2 sm:py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               scannerMode === "file"
                 ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_0_15px_rgba(0,229,255,0.35)]"
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            <Shield className="size-3.5 text-cyan-400" />
+            <Shield className="size-3.5 text-cyan-400 shrink-0" />
             <span>SparrowX Shield Virus & File Scan</span>
-            <span className="rounded bg-cyan-400/20 px-1.5 py-0.2 text-[9px] font-mono text-cyan-300 font-bold uppercase">
+            <span className="rounded bg-cyan-400/20 px-1.5 py-0.5 text-[9px] font-mono text-cyan-300 font-bold uppercase">
               Live
             </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-gradient-to-r from-primary/20 via-orange-500/10 to-transparent px-3 py-1 shadow-[0_0_10px_rgba(249,115,22,0.2)]">
-            <span className="size-1.5 rounded-full bg-emerald-400 animate-ping" />
-            <span className="text-[10px] font-mono font-bold tracking-wider text-orange-200 uppercase">
-              POWERED BY SPARROWX SECURITY
-            </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-wider text-orange-200 uppercase">
+            <span className="size-1.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
+            <span>POWERED BY SPARROWX SECURITY</span>
           </div>
         </div>
       </div>
@@ -1315,22 +1313,22 @@ export function LandingLiveSecurityScanner({
         <SparrowXVirusFileScanner />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-              <Radar className="size-4 animate-spin" style={{ animationDuration: "6s" }} />
-              <span>Free 15-Second Live Domain, DNS, TLS, CORS & AI API Scanner</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 min-w-0">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary min-w-0">
+              <Radar className="size-4 animate-spin shrink-0" style={{ animationDuration: "6s" }} />
+              <span className="break-words">Free 15-Second Live Domain, DNS, TLS, CORS & AI API Scanner</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
                 SSRF & REBINDING PROTECTED
               </span>
-              <span className="rounded-full border border-[#262626] bg-black px-2.5 py-0.5 text-[10px] font-mono text-zinc-400">
+              <span className="rounded-md border border-[#262626] bg-black px-2 py-0.5 text-[10px] font-mono text-zinc-400">
                 NO SIGNUP REQUIRED
               </span>
             </div>
           </div>
 
-          <p className="text-xs text-zinc-300 mb-3.5">
+          <p className="text-xs text-zinc-300 mb-3.5 leading-relaxed">
             Enter any public website, SaaS domain, or API endpoint to run a live non-intrusive check on
             HTTPS/TLS, DNS A/AAAA/CAA/TXT records, CORS & Security Headers, `security.txt`, and AI
             endpoint exposure:
@@ -1341,9 +1339,9 @@ export function LandingLiveSecurityScanner({
           e.preventDefault();
           void triggerScan();
         }}
-        className="flex flex-col sm:flex-row gap-2.5"
+        className="flex flex-col sm:flex-row gap-2.5 min-w-0"
       >
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Globe2 className="size-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -1351,13 +1349,13 @@ export function LandingLiveSecurityScanner({
             value={domainInput}
             onChange={(e) => setDomainInput(e.target.value)}
             placeholder="Enter public domain (e.g. yourdomain.com)"
-            className="h-11 w-full rounded-xl border border-[#2A2A2A] bg-black pl-10 pr-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-primary focus:ring-2 focus:ring-primary/25 font-mono"
+            className="min-h-[44px] h-11 w-full min-w-0 rounded-xl border border-[#2A2A2A] bg-black pl-10 pr-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-primary focus:ring-2 focus:ring-primary/25 font-mono"
           />
         </div>
         <button
           type="submit"
           disabled={isScanning}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all hover:opacity-95 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          className="inline-flex min-h-[44px] h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all hover:opacity-95 disabled:opacity-50 whitespace-nowrap cursor-pointer shrink-0"
         >
           {isScanning ? (
             <>
@@ -1384,7 +1382,7 @@ export function LandingLiveSecurityScanner({
               setDomainInput(sample);
               void triggerScan(sample);
             }}
-            className="rounded-md border border-[#262626] bg-black/80 px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 rounded-md border border-[#262626] bg-black/80 px-3 py-2 sm:px-2 sm:py-0.5 font-mono text-[11px] sm:text-[10px] text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
           >
             {sample}
           </button>
@@ -1395,10 +1393,10 @@ export function LandingLiveSecurityScanner({
       {scanError && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-red-500/40 bg-red-950/30 p-3.5 text-xs text-red-300 flex items-start gap-2.5"
+          className="mt-4 rounded-xl border border-red-500/40 bg-red-950/30 p-3.5 text-xs text-red-300 flex items-start gap-2.5 min-w-0"
         >
           <ShieldAlert className="size-4 text-red-400 shrink-0 mt-0.5" />
-          <div>
+          <div className="min-w-0 break-words">
             <div className="font-bold text-red-200">Scanner Security Policy Notice</div>
             <div className="mt-0.5">{scanError}</div>
           </div>
@@ -1407,13 +1405,13 @@ export function LandingLiveSecurityScanner({
 
       {/* Live Multi-Step Scan Progress Bar */}
       {isScanning && (
-        <div className="mt-4 rounded-xl border border-primary/30 bg-black/90 p-4 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-zinc-200 flex items-center gap-2">
-              <RefreshCw className="size-3.5 text-primary animate-spin shrink-0" />
-              {scanStageText}
+        <div className="mt-4 rounded-xl border border-primary/30 bg-black/90 p-3.5 sm:p-4 space-y-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span className="text-zinc-200 flex items-start sm:items-center gap-2 min-w-0 break-words">
+              <RefreshCw className="size-3.5 text-primary animate-spin shrink-0 mt-0.5 sm:mt-0" />
+              <span>{scanStageText}</span>
             </span>
-            <span className="text-primary font-bold">{scanProgressPct}%</span>
+            <span className="text-primary font-bold shrink-0">{scanProgressPct}%</span>
           </div>
           <div className="h-2 w-full rounded-full bg-zinc-900 overflow-hidden">
             <div
@@ -1439,16 +1437,16 @@ export function LandingLiveSecurityScanner({
               : scanResult.findings;
 
         return (
-          <div className="mt-5 space-y-5 rounded-2xl border border-[#27272a] bg-gradient-to-b from-[#111215] via-[#0b0c0e] to-[#08080a] p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+          <div className="mt-5 space-y-5 rounded-2xl border border-[#27272a] bg-gradient-to-b from-[#111215] via-[#0b0c0e] to-[#08080a] p-3.5 sm:p-5 lg:p-6 shadow-2xl relative overflow-hidden min-w-0">
             {/* Top Accent Gradient Line */}
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-amber-500 to-emerald-500" />
 
             {/* TOP EXECUTIVE POSTURE & TELEMETRY HUD */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 border-b border-[#1f2228] pb-5">
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-base font-bold text-white flex items-center gap-2">
-                    <Globe2 className="size-4 text-primary" />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 border-b border-[#1f2228] pb-5 min-w-0">
+              <div className="space-y-2.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="font-mono text-sm sm:text-base font-bold text-white flex items-center gap-2 min-w-0 break-all">
+                    <Globe2 className="size-4 text-primary shrink-0" />
                     <span>{scanResult.cleanHost}</span>
                   </span>
                   <CyberPill
@@ -1470,24 +1468,24 @@ export function LandingLiveSecurityScanner({
                 </div>
 
                 {/* Real-Time Live Infrastructure Telemetry Matrix */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 font-mono text-[11px]">
-                  <div className="rounded-lg border border-white/5 bg-black/50 p-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 pt-1 font-mono text-[11px]">
+                  <div className="min-w-0 rounded-lg border border-white/5 bg-black/50 p-2">
                     <span className="text-[10px] uppercase text-zinc-500 block">Origin Target</span>
-                    <strong className="text-zinc-200 truncate block">
+                    <strong className="text-zinc-200 break-all block">
                       {scanResult.resolvedIps[0] ?? "Direct DNS"}
                     </strong>
                   </div>
-                  <div className="rounded-lg border border-white/5 bg-black/50 p-2">
+                  <div className="min-w-0 rounded-lg border border-white/5 bg-black/50 p-2">
                     <span className="text-[10px] uppercase text-zinc-500 block">TLS RTT</span>
                     <strong className="text-zinc-200 block">{scanResult.latencyMs}ms</strong>
                   </div>
-                  <div className="rounded-lg border border-white/5 bg-black/50 p-2">
+                  <div className="min-w-0 rounded-lg border border-white/5 bg-black/50 p-2">
                     <span className="text-[10px] uppercase text-zinc-500 block">DNS CAA Records</span>
                     <strong className="text-zinc-200 block">
                       {scanResult.caaRecords.length} records
                     </strong>
                   </div>
-                  <div className="rounded-lg border border-white/5 bg-black/50 p-2">
+                  <div className="min-w-0 rounded-lg border border-white/5 bg-black/50 p-2">
                     <span className="text-[10px] uppercase text-zinc-500 block">DNSSEC Status</span>
                     <strong
                       className={`block font-semibold ${
@@ -1497,7 +1495,7 @@ export function LandingLiveSecurityScanner({
                       {scanResult.dnssecVerified ? "Enforced" : "Unsigned"}
                     </strong>
                   </div>
-                  <div className="rounded-lg border border-white/5 bg-black/50 p-2 col-span-2 sm:col-span-1">
+                  <div className="min-w-0 rounded-lg border border-white/5 bg-black/50 p-2 sm:col-span-2 md:col-span-1">
                     <span className="text-[10px] uppercase text-zinc-500 block">TXT Records</span>
                     <strong className="text-zinc-200 block">
                       {scanResult.txtRecordsCount} published
@@ -1510,7 +1508,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={handleShareScanLink}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-lg border border-white/10 bg-black/70 px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-mono text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
                   >
                     {shareCopied ? (
                       <Check className="size-3 text-emerald-400" />
@@ -1522,7 +1520,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={handleDownloadAuditTxt}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-lg border border-white/10 bg-black/70 px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-mono text-zinc-300 hover:border-primary/50 hover:text-white transition-colors cursor-pointer"
                   >
                     <Download className="size-3 text-primary" />
                     <span>Download TXT</span>
@@ -1530,7 +1528,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={() => downloadBrandedHtmlSecurityReport(scanResult)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 hover:border-emerald-500/50 hover:text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-lg border border-white/10 bg-black/70 px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-mono text-zinc-300 hover:border-emerald-500/50 hover:text-white transition-colors cursor-pointer"
                   >
                     <FileText className="size-3 text-emerald-400" />
                     <span>Executive HTML Report</span>
@@ -1540,7 +1538,7 @@ export function LandingLiveSecurityScanner({
 
               {/* POSTURE SCORE & EXECUTIVE GRADE CARD */}
               <div
-                className={`flex items-center gap-4 self-start lg:self-auto rounded-2xl border p-4 backdrop-blur-md shrink-0 shadow-lg ${
+                className={`flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-4 w-full lg:w-auto self-start lg:self-auto rounded-2xl border p-4 backdrop-blur-md shrink-0 shadow-lg ${
                   scanResult.score >= 80
                     ? "border-emerald-500/30 bg-emerald-950/20 shadow-emerald-950/30"
                     : scanResult.score >= 60
@@ -1616,26 +1614,26 @@ export function LandingLiveSecurityScanner({
             </div>
 
             {/* STEP 1: ASSET FINGERPRINTING & ARCHITECTURE IDENTIFICATION */}
-            <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3.5 space-y-1.5 text-xs">
+            <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3.5 space-y-1.5 text-xs min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 pb-1.5">
                 <span className="font-bold text-sky-300 uppercase tracking-wider flex items-center gap-2 font-mono text-[11px]">
-                  <Search className="size-3.5 text-sky-400" />
+                  <Search className="size-3.5 text-sky-400 shrink-0" />
                   <span>Step 1 · Asset &amp; Architecture Fingerprint</span>
                 </span>
                 <span className="text-[10px] font-mono text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded font-bold">
                   {scanResult.targetCategory}
                 </span>
               </div>
-              <p className="text-zinc-200 text-[11px] leading-relaxed">
+              <p className="text-zinc-200 text-[11px] leading-relaxed break-words">
                 {scanResult.targetExplanation}
               </p>
             </div>
 
             {/* HIGH-IMPACT 5-MINUTE RAPID DEFENSE CALLOUT */}
-            <div className="rounded-2xl border-2 border-primary/60 bg-gradient-to-r from-primary/20 via-orange-950/30 to-black p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[0_0_40px_rgba(240,90,40,0.22)]">
-              <div className="space-y-1 max-w-xl">
-                <div className="flex items-center gap-2 text-white font-black text-sm sm:text-base">
-                  <ShieldCheck className="size-5 text-primary shrink-0" />
+            <div className="rounded-2xl border-2 border-primary/60 bg-gradient-to-r from-primary/20 via-orange-950/30 to-black p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[0_0_40px_rgba(240,90,40,0.22)] min-w-0">
+              <div className="space-y-1 max-w-xl min-w-0">
+                <div className="flex items-start sm:items-center gap-2 text-white font-black text-sm sm:text-base break-words">
+                  <ShieldCheck className="size-5 text-primary shrink-0 mt-0.5 sm:mt-0" />
                   <span>Autonomous Defense Ready for {scanResult.cleanHost}</span>
                 </div>
                 <p className="text-xs text-zinc-300 leading-relaxed">
@@ -1654,22 +1652,22 @@ export function LandingLiveSecurityScanner({
                     leadCompany.trim() || suggestOrgFromHost(scanResult.cleanHost),
                   )
                 }
-                className="group relative inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-5 py-3 text-xs sm:text-sm font-black text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] hover:shadow-primary/50 cursor-pointer shrink-0"
+                className="group relative inline-flex min-h-[44px] w-full md:w-auto items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-5 py-3 text-xs sm:text-sm font-black text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] hover:shadow-primary/50 cursor-pointer shrink-0"
               >
-                <Zap className="size-4 text-white fill-white" />
-                <span>Protect {scanResult.cleanHost} in 5 Min</span>
-                <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                <Zap className="size-4 text-white fill-white shrink-0" />
+                <span className="truncate">Protect {scanResult.cleanHost} in 5 Min</span>
+                <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
             </div>
 
             {/* SPARROWX AUTONOMOUS THREAT INTELLIGENCE & SOC ADVISORY */}
             {scanResult.advisory && (
-              <div className="rounded-2xl border border-primary/40 bg-gradient-to-b from-[#140e0b] via-[#0e0c0b] to-black p-4 sm:p-5 space-y-4 shadow-xl">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/20 pb-3">
-                  <div className="flex items-center gap-3">
+              <div className="rounded-2xl border border-primary/40 bg-gradient-to-b from-[#140e0b] via-[#0e0c0b] to-black p-3.5 sm:p-5 space-y-4 shadow-xl min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/20 pb-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <CyberEmblem variant="radar" size="sm" />
-                    <div>
-                      <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white uppercase tracking-wider flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>SparrowX Autonomous Threat Intelligence</span>
                         <span className="font-mono text-[10px] text-primary font-semibold">
                           ({scanResult.advisory.modelUsed})
@@ -1680,8 +1678,8 @@ export function LandingLiveSecurityScanner({
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-primary">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-primary">
                       <span className="size-1.5 rounded-full bg-primary animate-ping" />
                       <span>LIVE SOC TELEMETRY</span>
                     </span>
@@ -1691,46 +1689,46 @@ export function LandingLiveSecurityScanner({
                   </div>
                 </div>
 
-                <div className="space-y-3.5 text-xs">
+                <div className="space-y-3.5 text-xs min-w-0">
                   {/* Executive Assessment */}
-                  <div className="rounded-xl border border-white/5 bg-black/50 p-3.5 space-y-1">
+                  <div className="rounded-xl border border-white/5 bg-black/50 p-3.5 space-y-1 min-w-0">
                     <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-                      <Terminal className="size-3.5 text-primary" />
+                      <Terminal className="size-3.5 text-primary shrink-0" />
                       <span>Executive Posture Assessment</span>
                     </div>
-                    <p className="text-zinc-200 text-xs leading-relaxed">
+                    <p className="text-zinc-200 text-xs leading-relaxed break-words">
                       {scanResult.advisory.executiveSummary}
                     </p>
                   </div>
 
                   {/* Red Team Exploit Scenario */}
-                  <div className="rounded-xl border border-red-500/30 bg-gradient-to-r from-red-950/20 via-black to-black p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-red-400 font-bold font-mono text-[11px] uppercase tracking-wider border-b border-red-500/20 pb-1.5">
+                  <div className="rounded-xl border border-red-500/30 bg-gradient-to-r from-red-950/20 via-black to-black p-3.5 space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-red-400 font-bold font-mono text-[11px] uppercase tracking-wider border-b border-red-500/20 pb-1.5">
                       <div className="flex items-center gap-1.5">
                         <ShieldAlert className="size-3.5 shrink-0" />
                         <span>Real-World Attacker Exploit Scenario (Red Team View)</span>
                       </div>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-mono">
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-mono shrink-0">
                         THREAT VECTOR
                       </span>
                     </div>
-                    <p className="text-zinc-200 text-xs leading-relaxed">
+                    <p className="text-zinc-200 text-xs leading-relaxed break-words">
                       {scanResult.advisory.exploitScenario}
                     </p>
                   </div>
 
                   {/* 60-Second Autonomous Defense Playbook */}
-                  <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/20 via-black to-black p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-emerald-400 font-bold font-mono text-[11px] uppercase tracking-wider border-b border-emerald-500/20 pb-1.5">
+                  <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/20 via-black to-black p-3.5 space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-emerald-400 font-bold font-mono text-[11px] uppercase tracking-wider border-b border-emerald-500/20 pb-1.5">
                       <div className="flex items-center gap-1.5">
                         <Zap className="size-3.5 shrink-0" />
                         <span>Recommended 60-Second Edge Remediation</span>
                       </div>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono shrink-0">
                         INSTANT MITIGATION
                       </span>
                     </div>
-                    <p className="text-zinc-200 text-xs leading-relaxed">
+                    <p className="text-zinc-200 text-xs leading-relaxed break-words">
                       {scanResult.advisory.recommendedAction}
                     </p>
                   </div>
@@ -1738,33 +1736,33 @@ export function LandingLiveSecurityScanner({
                   {/* WHAT SPARROWX SAFES & PROTECTS SECTION */}
                   {scanResult.advisory.whatSparrowxSaves &&
                     scanResult.advisory.whatSparrowxSaves.length > 0 && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3.5 space-y-2.5">
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3.5 space-y-2.5 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 pb-2">
                           <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 font-mono">
-                            <Shield className="size-3.5 text-emerald-400" />
+                            <Shield className="size-3.5 text-emerald-400 shrink-0" />
                             <span>What SparrowX Protects &amp; Safes You From</span>
                           </span>
                           <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold">
                             &lt; 2ms Latency SLA Guarantee
                           </span>
                         </div>
-                        <div className="grid gap-2.5 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                           {scanResult.advisory.whatSparrowxSaves.map((item, idx) => (
                             <div
                               key={idx}
-                              className="rounded-lg border border-emerald-500/20 bg-black/75 p-3 flex flex-col justify-between"
+                              className="min-w-0 rounded-lg border border-emerald-500/20 bg-black/75 p-3 flex flex-col justify-between"
                             >
                               <div>
-                                <div className="text-xs font-bold text-white flex items-center gap-1.5 font-mono">
-                                  <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
+                                <div className="text-xs font-bold text-white flex items-start gap-1.5 font-mono break-words">
+                                  <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0 mt-0.5" />
                                   <span>{item.threat}</span>
                                 </div>
-                                <div className="mt-1.5 text-[11px] text-zinc-300 leading-snug">
+                                <div className="mt-1.5 text-[11px] text-zinc-300 leading-snug break-words">
                                   <strong className="text-red-400">Danger:</strong>{" "}
                                   {item.dangerWithoutSparrowx}
                                 </div>
                               </div>
-                              <div className="mt-2.5 pt-2 border-t border-white/10 text-[11px] text-emerald-300 font-medium">
+                              <div className="mt-2.5 pt-2 border-t border-white/10 text-[11px] text-emerald-300 font-medium break-words">
                                 <strong>SparrowX Defense:</strong> {item.howSparrowxSafes}
                               </div>
                             </div>
@@ -1776,10 +1774,10 @@ export function LandingLiveSecurityScanner({
                   {/* IDENTIFIED VULNERABILITY VECTORS (OWASP TOP 10) */}
                   {scanResult.advisory.aiVulnerabilities &&
                     scanResult.advisory.aiVulnerabilities.length > 0 && (
-                      <div className="rounded-xl border border-red-500/30 bg-red-950/15 p-3.5 space-y-2.5">
+                      <div className="rounded-xl border border-red-500/30 bg-red-950/15 p-3.5 space-y-2.5 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-500/20 pb-2">
                           <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 font-mono">
-                            <ShieldAlert className="size-3.5 text-red-400" />
+                            <ShieldAlert className="size-3.5 text-red-400 shrink-0" />
                             <span>
                               {scanResult.targetCategory === "AI Agent & LLM Endpoint"
                                 ? "Identified AI Threat Vectors (OWASP Top 10 for LLM)"
@@ -1788,27 +1786,27 @@ export function LandingLiveSecurityScanner({
                                   : "Identified Application Vulnerabilities (OWASP Top 10)"}
                             </span>
                           </span>
-                          <span className="text-[10px] font-mono text-red-400 bg-red-950/40 border border-red-500/30 px-2 py-0.5 rounded font-bold">
+                          <span className="text-[10px] font-mono text-red-400 bg-red-950/40 border border-red-500/30 px-2 py-0.5 rounded font-bold shrink-0">
                             {scanResult.advisory.aiVulnerabilities.length} Attack Vectors
                           </span>
                         </div>
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {scanResult.advisory.aiVulnerabilities.map((v) => (
                             <div
                               key={v.id}
-                              className="rounded-lg border border-red-500/20 bg-black/75 p-3 space-y-1.5"
+                              className="min-w-0 rounded-lg border border-red-500/20 bg-black/75 p-3 space-y-1.5"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] text-red-300 font-bold bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 rounded">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] text-red-300 font-bold bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 rounded break-words">
                                   {v.owaspCategory}
                                 </span>
-                                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-bold">
+                                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-bold shrink-0">
                                   {v.riskRating}
                                 </span>
                               </div>
-                              <div className="text-xs font-bold text-white">{v.name}</div>
-                              <div className="text-[11px] text-zinc-300">{v.description}</div>
-                              <div className="text-[11px] text-primary pt-1 border-t border-white/5 font-medium">
+                              <div className="text-xs font-bold text-white break-words">{v.name}</div>
+                              <div className="text-[11px] text-zinc-300 break-words">{v.description}</div>
+                              <div className="text-[11px] text-primary pt-1 border-t border-white/5 font-medium break-words">
                                 <strong>SparrowX Defense:</strong> {v.howSparrowxProtects}
                               </div>
                             </div>
@@ -1819,47 +1817,47 @@ export function LandingLiveSecurityScanner({
 
                   {/* 5-MINUTE RAPID PROTECTION ROADMAP */}
                   {scanResult.advisory.fiveMinuteProtectionPlan && (
-                    <div className="rounded-xl border border-primary/30 bg-black/80 p-3.5 space-y-2.5">
+                    <div className="rounded-xl border border-primary/30 bg-black/80 p-3.5 space-y-2.5 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                         <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 font-mono">
-                          <Clock className="size-3.5 text-primary" />
+                          <Clock className="size-3.5 text-primary shrink-0" />
                           <span>5-Minute Rapid Protection Roadmap</span>
                         </span>
                         <span className="text-[10px] font-mono text-primary bg-primary/10 border border-primary/30 px-2 py-0.5 rounded font-bold">
                           Est. Time: {scanResult.advisory.fiveMinuteProtectionPlan.estimatedTime}
                         </span>
                       </div>
-                      <div className="grid gap-2.5 sm:grid-cols-3 text-xs">
-                        <div className="rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
+                        <div className="min-w-0 rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
                           <div className="font-bold text-primary flex items-center gap-2 font-mono text-[11px]">
-                            <span className="size-5 rounded-md bg-primary/20 text-primary grid place-items-center text-[10px] font-bold">
+                            <span className="size-5 rounded-md bg-primary/20 text-primary grid place-items-center text-[10px] font-bold shrink-0">
                               01
                             </span>
                             <span>Workspace Claim</span>
                           </div>
-                          <p className="text-[11px] text-zinc-300 leading-snug">
+                          <p className="text-[11px] text-zinc-300 leading-snug break-words">
                             {scanResult.advisory.fiveMinuteProtectionPlan.step1}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
+                        <div className="min-w-0 rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
                           <div className="font-bold text-primary flex items-center gap-2 font-mono text-[11px]">
-                            <span className="size-5 rounded-md bg-primary/20 text-primary grid place-items-center text-[10px] font-bold">
+                            <span className="size-5 rounded-md bg-primary/20 text-primary grid place-items-center text-[10px] font-bold shrink-0">
                               02
                             </span>
                             <span>5-Line Drop-in</span>
                           </div>
-                          <p className="text-[11px] text-zinc-300 leading-snug">
+                          <p className="text-[11px] text-zinc-300 leading-snug break-words">
                             {scanResult.advisory.fiveMinuteProtectionPlan.step2}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
+                        <div className="min-w-0 rounded-lg border border-white/10 bg-[#111215] p-3 space-y-1">
                           <div className="font-bold text-emerald-400 flex items-center gap-2 font-mono text-[11px]">
-                            <span className="size-5 rounded-md bg-emerald-500/20 text-emerald-400 grid place-items-center text-[10px] font-bold">
+                            <span className="size-5 rounded-md bg-emerald-500/20 text-emerald-400 grid place-items-center text-[10px] font-bold shrink-0">
                               03
                             </span>
                             <span>Live Activation</span>
                           </div>
-                          <p className="text-[11px] text-zinc-300 leading-snug">
+                          <p className="text-[11px] text-zinc-300 leading-snug break-words">
                             {scanResult.advisory.fiveMinuteProtectionPlan.step3}
                           </p>
                         </div>
@@ -1869,11 +1867,11 @@ export function LandingLiveSecurityScanner({
 
                   {/* Summary Bar */}
                   <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-primary/20 text-xs">
-                    <p className="text-zinc-300 italic text-[11px]">
+                    <p className="text-zinc-300 italic text-[11px] break-words">
                       &ldquo;{scanResult.advisory.customerConversionPitch}&rdquo;
                     </p>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[10px] font-mono text-primary font-bold border border-primary/30 px-2 py-1 rounded bg-primary/10">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-mono text-primary font-bold border border-primary/30 px-2 py-1.5 sm:py-1 rounded bg-primary/10 text-center">
                         Recommended: {scanResult.advisory.recommendedPackage}
                       </span>
                       <button
@@ -1884,7 +1882,7 @@ export function LandingLiveSecurityScanner({
                             leadCompany.trim() || suggestOrgFromHost(scanResult.cleanHost),
                           )
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow hover:bg-primary/90 transition-all cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 sm:py-1.5 text-xs font-bold text-primary-foreground shadow hover:bg-primary/90 transition-all cursor-pointer"
                       >
                         <Zap className="size-3.5 fill-current" />
                         <span>Protect in 5 Min</span>
@@ -1896,19 +1894,19 @@ export function LandingLiveSecurityScanner({
             )}
 
             {/* TECHNICAL FINDINGS INSPECTION PANEL WITH FILTER TABS */}
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2">
-                  <Filter className="size-4 text-zinc-400" />
+                  <Filter className="size-4 text-zinc-400 shrink-0" />
                   <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">
                     Technical Findings &amp; Evidence ({displayedFindings.length})
                   </span>
                 </div>
-                <div className="inline-flex items-center rounded-lg border border-white/10 bg-black/60 p-0.5 text-xs font-mono">
+                <div className="flex items-center rounded-lg border border-white/10 bg-black/60 p-0.5 text-xs font-mono overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <button
                     type="button"
                     onClick={() => setFindingsFilter("all")}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-md transition-colors cursor-pointer ${
                       findingsFilter === "all"
                         ? "bg-primary text-black font-bold"
                         : "text-zinc-400 hover:text-white"
@@ -1919,7 +1917,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={() => setFindingsFilter("vulnerabilities")}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-md transition-colors cursor-pointer ${
                       findingsFilter === "vulnerabilities"
                         ? "bg-red-500 text-white font-bold"
                         : "text-zinc-400 hover:text-white"
@@ -1930,7 +1928,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={() => setFindingsFilter("passed")}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-md transition-colors cursor-pointer ${
                       findingsFilter === "passed"
                         ? "bg-emerald-500 text-black font-bold"
                         : "text-zinc-400 hover:text-white"
@@ -1949,7 +1947,7 @@ export function LandingLiveSecurityScanner({
                   return (
                     <div
                       key={finding.id}
-                      className={`rounded-xl border p-4 text-xs transition-colors ${
+                      className={`min-w-0 rounded-xl border p-3.5 sm:p-4 text-xs transition-colors ${
                         isCrit
                           ? "border-red-500/30 bg-red-950/15"
                           : isWarn
@@ -1957,8 +1955,8 @@ export function LandingLiveSecurityScanner({
                             : "border-emerald-500/25 bg-emerald-950/10"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex flex-col sm:flex-row items-start justify-between gap-3 min-w-0">
+                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 w-full">
                           {isCrit ? (
                             <ShieldAlert className="size-4 text-red-400 shrink-0 mt-0.5" />
                           ) : isWarn ? (
@@ -1966,19 +1964,19 @@ export function LandingLiveSecurityScanner({
                           ) : (
                             <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5" />
                           )}
-                          <div className="min-w-0 space-y-1.5">
+                          <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-[10px] font-mono uppercase text-zinc-400 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded">
                                 {finding.category}
                               </span>
-                              <span className="font-semibold text-white">{finding.title}</span>
+                              <span className="font-semibold text-white break-words">{finding.title}</span>
                             </div>
-                            <div className="text-[11px] text-zinc-300 leading-relaxed">
+                            <div className="text-[11px] text-zinc-300 leading-relaxed break-words">
                               {finding.detail}
                             </div>
 
                             {/* Raw Evidence Terminal Box with Copy Button */}
-                            <div className="relative rounded-lg bg-black/90 border border-white/10 px-3 py-2 font-mono text-[11px] text-zinc-300">
+                            <div className="relative rounded-lg bg-black/90 border border-white/10 px-3 py-2 font-mono text-[11px] text-zinc-300 min-w-0 overflow-x-auto max-w-full">
                               <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/5 text-[9px] uppercase tracking-wider text-zinc-500">
                                 <span>Probe Evidence</span>
                                 <button
@@ -1988,7 +1986,7 @@ export function LandingLiveSecurityScanner({
                                     setCopiedEvidenceId(finding.id);
                                     setTimeout(() => setCopiedEvidenceId(null), 2000);
                                   }}
-                                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-primary transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-1.5 text-zinc-400 hover:text-primary transition-colors cursor-pointer"
                                 >
                                   {copiedEvidenceId === finding.id ? (
                                     <>
@@ -2009,7 +2007,7 @@ export function LandingLiveSecurityScanner({
                             </div>
 
                             {finding.status !== "passed" && (
-                              <div className="rounded-md bg-primary/10 border border-primary/20 px-2.5 py-1 text-[11px] text-primary font-medium flex items-start gap-1.5">
+                              <div className="rounded-md bg-primary/10 border border-primary/20 px-2.5 py-1.5 text-[11px] text-primary font-medium flex items-start gap-1.5 break-words">
                                 <Zap className="size-3.5 shrink-0 mt-0.5" />
                                 <span>
                                   <strong>SparrowX Defense:</strong> {finding.remediation}
@@ -2019,7 +2017,7 @@ export function LandingLiveSecurityScanner({
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] uppercase font-bold ${
+                          className={`shrink-0 self-start rounded px-2 py-0.5 font-mono text-[10px] uppercase font-bold ${
                             isCrit
                               ? "bg-red-500/20 text-red-300 border border-red-500/40"
                               : isWarn
@@ -2037,14 +2035,14 @@ export function LandingLiveSecurityScanner({
             </div>
 
             {/* EXECUTIVE HTML AUDIT REPORT DOWNLOAD & PRIORITY LEAD CAPTURE */}
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 sm:p-5">
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-3.5 sm:p-5 min-w-0">
               {leadCaptured ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-emerald-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
-                    <span>
+                  <div className="flex items-start sm:items-center gap-2 min-w-0">
+                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+                    <span className="break-words">
                       <strong>Full HTML Audit Report downloaded!</strong> We also registered{" "}
-                      <code className="font-mono text-white">{scanResult.cleanHost}</code> for priority remediation.
+                      <code className="font-mono text-white break-all">{scanResult.cleanHost}</code> for priority remediation.
                     </span>
                   </div>
                   <button
@@ -2055,7 +2053,7 @@ export function LandingLiveSecurityScanner({
                         leadCompany.trim() || suggestOrgFromHost(scanResult.cleanHost),
                       )
                     }
-                    className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-300 transition-colors cursor-pointer shrink-0"
+                    className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-300 transition-colors cursor-pointer shrink-0"
                   >
                     Open My Workspace Now →
                   </button>
@@ -2063,25 +2061,25 @@ export function LandingLiveSecurityScanner({
               ) : (
                 <form onSubmit={handleCaptureLead} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-white flex items-center gap-2 font-mono">
-                      <Mail className="size-4 text-emerald-400" />
+                    <div className="text-xs font-bold text-white flex items-start sm:items-center gap-2 font-mono min-w-0 break-words">
+                      <Mail className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                       <span>
                         Send Full Executive HTML Audit Report &amp; Drop-In Middleware for{" "}
-                        <code className="text-emerald-300">{scanResult.cleanHost}</code>
+                        <code className="text-emerald-300 break-all">{scanResult.cleanHost}</code>
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded shrink-0">
                       INSTANT DOWNLOAD + AUDIT ARCHIVE
                     </span>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <input
                       type="text"
                       required
                       value={leadName}
                       onChange={(e) => setLeadName(e.target.value)}
                       placeholder="Your Name"
-                      className="h-10 rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
+                      className="min-h-[44px] sm:min-h-[40px] w-full rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
                     />
                     <input
                       type="email"
@@ -2089,18 +2087,18 @@ export function LandingLiveSecurityScanner({
                       value={leadEmail}
                       onChange={(e) => setLeadEmail(e.target.value)}
                       placeholder="Work Email (you@company.com)"
-                      className="h-10 rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
+                      className="min-h-[44px] sm:min-h-[40px] w-full rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
                     />
                     <input
                       type="text"
                       value={leadCompany}
                       onChange={(e) => setLeadCompany(e.target.value)}
                       placeholder="Company / App Name"
-                      className="h-10 rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
+                      className="min-h-[44px] sm:min-h-[40px] w-full rounded-lg border border-white/10 bg-black/80 px-3 text-xs text-white outline-none focus:border-emerald-400"
                     />
                     <button
                       type="submit"
-                      className="h-10 rounded-lg bg-emerald-500 px-3 text-xs font-bold text-black hover:bg-emerald-400 transition-colors cursor-pointer"
+                      className="min-h-[44px] sm:min-h-[40px] w-full rounded-lg bg-emerald-500 px-3 text-xs font-bold text-black hover:bg-emerald-400 transition-colors cursor-pointer"
                     >
                       Unlock Full HTML Report
                     </button>
@@ -2110,11 +2108,11 @@ export function LandingLiveSecurityScanner({
             </div>
 
             {/* HIGH-CONVERTING MONETIZATION CTA BOX */}
-            <div className="rounded-2xl border border-primary/40 bg-gradient-to-r from-primary/15 via-orange-500/10 to-black p-4 sm:p-5">
+            <div className="rounded-2xl border border-primary/40 bg-gradient-to-r from-primary/15 via-orange-500/10 to-black p-3.5 sm:p-5 min-w-0">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm font-bold text-white flex items-center gap-2">
-                    <Zap className="size-4 text-primary" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white flex items-start sm:items-center gap-2 break-words">
+                    <Zap className="size-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
                     <span>
                       Auto-Remediate {scanResult.cleanHost} &amp; Deploy Edge WAF + AI Shield Now
                     </span>
@@ -2124,7 +2122,7 @@ export function LandingLiveSecurityScanner({
                     injections, and download your cryptographically signed SOC 2 verification certificate.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -2133,7 +2131,7 @@ export function LandingLiveSecurityScanner({
                         suggestOrgFromHost(scanResult.cleanHost),
                       )
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-md hover:opacity-95 transition-all cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-md hover:opacity-95 transition-all cursor-pointer"
                   >
                     <ShieldCheck className="size-4 text-white" />
                     <span>Protect All in 5 Min</span>
@@ -2141,7 +2139,7 @@ export function LandingLiveSecurityScanner({
                   </button>
                   <a
                     href="#pricing"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 text-xs font-bold text-white shadow-md hover:border-white/30 transition-all cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 text-xs font-bold text-white shadow-md hover:border-white/30 transition-all cursor-pointer"
                   >
                     <Mail className="size-3.5" />
                     <span>Contact Security Team</span>
@@ -2156,7 +2154,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={handleDownloadAuditTxt}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black px-2.5 py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-white/10 bg-black px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
                   >
                     <Download className="size-3 text-primary" />
                     <span>Audit (.txt)</span>
@@ -2164,7 +2162,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={() => downloadBrandedHtmlSecurityReport(scanResult)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black px-2.5 py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-white/10 bg-black px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
                   >
                     <FileText className="size-3 text-emerald-400" />
                     <span>Executive (.html)</span>
@@ -2172,7 +2170,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={handleShareScanLink}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black px-2.5 py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-white/10 bg-black px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
                   >
                     {shareCopied ? (
                       <Check className="size-3 text-emerald-400" />
@@ -2184,7 +2182,7 @@ export function LandingLiveSecurityScanner({
                   <button
                     type="button"
                     onClick={() => handleCopyOutreach("dm")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black px-2.5 py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-white/10 bg-black px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] text-zinc-200 hover:border-zinc-500 cursor-pointer"
                   >
                     {copiedOutreach === "dm" ? (
                       <Check className="size-3 text-emerald-400" />
@@ -2295,11 +2293,11 @@ export function LandingPricingSection({
   };
 
   return (
-    <section id="pricing" className="border-t border-[#1F1F1F] bg-[#060606] py-16 lg:py-20 scroll-mt-24">
-      <div id="contact" className="mx-auto max-w-7xl px-4 sm:px-8">
-        <div className="grid gap-10 lg:grid-cols-12 items-start">
+    <section id="pricing" className="border-t border-[#1F1F1F] bg-[#060606] py-12 sm:py-16 lg:py-20 scroll-mt-24 overflow-x-clip">
+      <div id="contact" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 min-w-0">
+        <div className="grid grid-cols-1 gap-8 lg:gap-10 lg:grid-cols-12 items-start">
           {/* Left Column: Direct SparrowX Contact Info & Channels */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 space-y-6 min-w-0">
             <div>
               <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
                 Get in touch with our security team.
@@ -2312,15 +2310,15 @@ export function LandingPricingSection({
             </div>
 
             <div className="space-y-3.5">
-              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5">
+              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5 min-w-0">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
                   <Mail className="size-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-bold text-white">
                     General Security & Onboarding Desk
                   </div>
-                  <div className="text-xs font-mono text-primary mt-0.5">security@sparrowx.io</div>
+                  <div className="text-xs font-mono text-primary mt-0.5 break-all">security@sparrowx.io</div>
                   <p className="mt-1 text-[11px] text-zinc-400">
                     Direct line to our engineering team for SDK integration, DNS ownership setup,
                     and custom security requirements.
@@ -2328,15 +2326,15 @@ export function LandingPricingSection({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5">
+              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5 min-w-0">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
                   <ShieldCheck className="size-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-bold text-white">
                     24/7 SOC Incident & Emergency Response
                   </div>
-                  <div className="text-xs font-mono text-emerald-400 mt-0.5">
+                  <div className="text-xs font-mono text-emerald-400 mt-0.5 break-all">
                     soc-response@sparrowx.io · &lt; 15 min SLA
                   </div>
                   <p className="mt-1 text-[11px] text-zinc-400">
@@ -2346,15 +2344,15 @@ export function LandingPricingSection({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5">
+              <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex items-start gap-3.5 min-w-0">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
                   <Globe2 className="size-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-bold text-white">
                     Global Cloud Operations & Compliance
                   </div>
-                  <div className="text-xs font-mono text-zinc-300 mt-0.5">
+                  <div className="text-xs font-mono text-zinc-300 mt-0.5 break-words">
                     Distributed Edge SOC · Remote-First Security Team
                   </div>
                   <p className="mt-1 text-[11px] text-zinc-400">
@@ -2366,7 +2364,7 @@ export function LandingPricingSection({
             </div>
 
             <div className="rounded-2xl border border-[#1F1F1F] bg-black p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs font-bold text-white">Want to deploy right now?</div>
                 <div className="text-[11px] text-zinc-400">
                   You can also launch a self-serve workspace in 60 seconds.
@@ -2375,7 +2373,7 @@ export function LandingPricingSection({
               <button
                 type="button"
                 onClick={() => onSelectPlanAndSignup("Growth", ["web_security", "ai_shield"])}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A] px-3.5 py-2 text-xs font-semibold text-white hover:border-primary/50 transition-all shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A] px-3.5 py-2 text-xs font-semibold text-white hover:border-primary/50 transition-all shrink-0 cursor-pointer"
               >
                 <span>Launch Workspace</span>
                 <ArrowRight className="size-3.5 text-primary" />
@@ -2384,11 +2382,11 @@ export function LandingPricingSection({
           </div>
 
           {/* Right Column: Contact & Security Inquiry Form */}
-          <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6 sm:p-8 shadow-2xl">
+          <div className="lg:col-span-7 min-w-0">
+            <div className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 sm:p-6 lg:p-8 shadow-2xl min-w-0">
               <div className="border-b border-[#1F1F1F] pb-4">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Send className="size-4 text-primary" />
+                <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <Send className="size-4 text-primary shrink-0" />
                   <span>Send Us a Security Inquiry</span>
                 </h3>
                 <p className="mt-1 text-xs text-zinc-400">
@@ -2398,41 +2396,41 @@ export function LandingPricingSection({
               </div>
 
               {submittedTicketId ? (
-                <div className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-6 space-y-4">
-                  <div className="flex items-start gap-3">
+                <div className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 sm:p-6 space-y-4">
+                  <div className="flex items-start gap-3 min-w-0">
                     <CheckCircle2 className="size-6 text-emerald-400 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="text-base font-bold text-white">
+                    <div className="min-w-0">
+                      <h4 className="text-sm sm:text-base font-bold text-white break-words">
                         Inquiry Received · Ticket{" "}
-                        <span className="font-mono text-emerald-400">{submittedTicketId}</span>
+                        <span className="font-mono text-emerald-400 break-all">{submittedTicketId}</span>
                       </h4>
-                      <p className="mt-1 text-xs text-zinc-300 leading-relaxed">
+                      <p className="mt-1 text-xs text-zinc-300 leading-relaxed break-words">
                         Thank you, <strong className="text-white">{contactName}</strong>. Your
                         contact details and inquiry for{" "}
-                        <code className="text-emerald-300">
+                        <code className="text-emerald-300 break-all">
                           {contactDomain.trim() || contactOrg.trim() || "your project"}
                         </code>{" "}
                         have been logged in the SparrowX SOC dispatch queue. We will reach out to{" "}
-                        <strong className="text-white">{contactEmail}</strong> shortly.
+                        <strong className="text-white break-all">{contactEmail}</strong> shortly.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-emerald-500/20">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2 border-t border-emerald-500/20">
                     <button
                       type="button"
                       onClick={() => {
                         setSubmittedTicketId(null);
                         setContactMessage("");
                       }}
-                      className="rounded-xl border border-[#262626] bg-black px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 rounded-xl border border-[#262626] bg-black px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer"
                     >
                       Send Another Message
                     </button>
                     <button
                       type="button"
                       onClick={() => onSelectPlanAndSignup("Growth", ["web_security", "ai_shield"])}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
+                      className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
                     >
                       <span>Create Workspace While You Wait</span>
                       <ArrowRight className="size-3.5" />
@@ -2441,8 +2439,8 @@ export function LandingPricingSection({
                 </div>
               ) : (
                 <form onSubmit={handleContactSubmit} className="mt-5 space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="min-w-0">
                       <label
                         htmlFor="contact-name"
                         className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2456,11 +2454,11 @@ export function LandingPricingSection({
                         value={contactName}
                         onChange={(e) => setContactName(e.target.value)}
                         placeholder="Alex Rivera"
-                        className="h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
+                        className="min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
                       />
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="contact-email"
                         className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2474,13 +2472,13 @@ export function LandingPricingSection({
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="alex@company.io"
-                        className="h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
+                        className="min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
                       />
                     </div>
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="min-w-0">
                       <label
                         htmlFor="contact-org"
                         className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2493,11 +2491,11 @@ export function LandingPricingSection({
                         value={contactOrg}
                         onChange={(e) => setContactOrg(e.target.value)}
                         placeholder="Acme AI Inc."
-                        className="h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
+                        className="min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
                       />
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="contact-domain"
                         className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2510,12 +2508,12 @@ export function LandingPricingSection({
                         value={contactDomain}
                         onChange={(e) => setContactDomain(e.target.value)}
                         placeholder="https://api.acme.io"
-                        className="h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
+                        className="min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none transition-all placeholder:text-zinc-600 focus:border-primary"
                       />
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="contact-topic"
                       className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2526,7 +2524,7 @@ export function LandingPricingSection({
                       id="contact-topic"
                       value={contactTopic}
                       onChange={(e) => setContactTopic(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none focus:border-primary"
+                      className="min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-[#262626] bg-black px-3.5 text-xs text-white outline-none focus:border-primary"
                     >
                       <option value="Protect Web Application / API (Edge WAF & Monitoring)">
                         Protect Web Application / API (Edge WAF & Monitoring)
@@ -2549,7 +2547,7 @@ export function LandingPricingSection({
                     </select>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="contact-message"
                       className="block text-xs font-medium text-zinc-300 mb-1.5"
@@ -2569,7 +2567,7 @@ export function LandingPricingSection({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-6 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary/25 transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                    className="flex min-h-[44px] h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-orange-500 px-6 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary/25 transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="size-4" />
                     <span>
@@ -2743,14 +2741,14 @@ export function ViralTrustBadgeAndOutreachSection({
   };
 
   return (
-    <section className="border-t border-[#1F1F1F] bg-[#040404] py-14 lg:py-16">
-      <div className="mx-auto max-w-7xl px-4 sm:px-8">
-        <div className="grid gap-8 lg:grid-cols-12 items-center">
+    <section className="border-t border-[#1F1F1F] bg-[#040404] py-12 sm:py-14 lg:py-16 overflow-x-clip">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 min-w-0">
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 items-center">
           {/* Left: Viral Trust Badge Generator */}
-          <div className="lg:col-span-7 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6">
+          <div className="min-w-0 lg:col-span-7 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-end gap-2">
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono font-bold ${
+                className={`rounded-md px-2.5 py-0.5 text-[10px] font-mono font-bold ${
                   isRevoked
                     ? "bg-red-500/20 text-red-400 border border-red-500/30"
                     : isActuallyVerifiedAndActive
@@ -2766,7 +2764,7 @@ export function ViralTrustBadgeAndOutreachSection({
               </span>
             </div>
 
-            <h3 className="mt-3 text-xl font-bold text-white">
+            <h3 className="mt-3 text-lg sm:text-xl font-bold text-white break-words">
               Cryptographically Verified Protection Badge (Zero Fake Claims)
             </h3>
             <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
@@ -2775,22 +2773,22 @@ export function ViralTrustBadgeAndOutreachSection({
               handshake and DNS/HTTP ownership proof pass live verification.
             </p>
 
-            <div className="mt-4 flex flex-col sm:flex-row gap-3">
+            <div className="mt-4 flex flex-col sm:flex-row gap-3 min-w-0">
               <input
                 type="text"
                 aria-label="Domain or Verification ID to check"
                 value={badgeDomain}
                 onChange={(e) => setBadgeDomain(e.target.value)}
                 placeholder="Enter domain (e.g. your-startup.io or yourdomain.com)"
-                className="h-9 flex-1 rounded-xl border border-[#262626] bg-black px-3 text-xs text-white font-mono outline-none focus:border-primary"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 flex-1 w-full min-w-0 rounded-xl border border-[#262626] bg-black px-3 text-xs text-white font-mono outline-none focus:border-primary"
               />
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(["emerald", "orange", "minimal"] as const).map((style) => (
                   <button
                     key={style}
                     type="button"
                     onClick={() => setBadgeStyle(style)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold capitalize cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-0 flex-1 sm:flex-none rounded-lg border px-3 sm:px-2.5 py-2 sm:py-1.5 text-[11px] font-semibold capitalize cursor-pointer ${
                       badgeStyle === style
                         ? "border-primary bg-primary/15 text-white"
                         : "border-[#262626] bg-black text-zinc-400 hover:text-white"
@@ -2803,14 +2801,14 @@ export function ViralTrustBadgeAndOutreachSection({
             </div>
 
             {/* Live Badge Preview */}
-            <div className="mt-4 rounded-xl border border-[#1F1F1F] bg-black p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-[11px] text-zinc-400 font-mono">
+            <div className="mt-4 rounded-xl border border-[#1F1F1F] bg-black p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 min-w-0">
+              <div className="text-[11px] text-zinc-400 font-mono break-all text-center sm:text-left">
                 LIVE EMBED PREVIEW ({badgeCertId}):
               </div>
               <button
                 type="button"
                 onClick={() => setShowPublicVerifyModal(true)}
-                className={`inline-flex items-center gap-2 rounded-full border bg-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg cursor-pointer ${
+                className={`inline-flex flex-wrap items-center justify-center gap-2 min-h-[44px] sm:min-h-0 max-w-full rounded-full border bg-[#0A0A0A] px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-white shadow-lg cursor-pointer text-center ${
                   isRevoked
                     ? "border-red-500/50 text-red-300"
                     : !isActuallyVerifiedAndActive
@@ -2823,7 +2821,7 @@ export function ViralTrustBadgeAndOutreachSection({
                 }`}
               >
                 <span
-                  className={`size-2 rounded-full ${
+                  className={`size-2 rounded-full shrink-0 ${
                     isRevoked
                       ? "bg-red-500"
                       : !isActuallyVerifiedAndActive
@@ -2844,29 +2842,29 @@ export function ViralTrustBadgeAndOutreachSection({
               </button>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setShowPublicVerifyModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#262626] bg-black px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:border-emerald-500/40 cursor-pointer"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-black px-3 py-2 sm:py-1.5 text-xs font-semibold text-emerald-400 hover:border-emerald-500/40 cursor-pointer"
               >
-                <Eye className="size-3.5" />
+                <Eye className="size-3.5 shrink-0" />
                 <span>Open Public Verification Certificate Page</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <button
                   type="button"
                   onClick={handleToggleRevoke}
-                  className="inline-flex items-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/20 cursor-pointer"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 sm:py-1.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/20 cursor-pointer"
                 >
-                  <XCircle className="size-3.5" />
+                  <XCircle className="size-3.5 shrink-0" />
                   <span>{isRevoked ? "Restore Badge" : "Revoke Badge"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyBadge}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-bold text-black hover:bg-zinc-200 transition-all cursor-pointer shrink-0"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 sm:py-1.5 text-xs font-bold text-black hover:bg-zinc-200 transition-all cursor-pointer shrink-0"
                 >
                   {copiedBadge ? (
                     <>
@@ -2885,8 +2883,8 @@ export function ViralTrustBadgeAndOutreachSection({
           </div>
 
           {/* Right: Agency / Reseller & Enterprise Audit Pitch */}
-          <div className="lg:col-span-5 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6 space-y-4">
-            <h3 className="text-lg font-bold text-white">
+          <div className="min-w-0 lg:col-span-5 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 sm:p-6 space-y-4">
+            <h3 className="text-base sm:text-lg font-bold text-white">
               Resell SparrowX Protection & Audits to Your Own Clients
             </h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
@@ -2895,16 +2893,16 @@ export function ViralTrustBadgeAndOutreachSection({
               handles the heavy telemetry.
             </p>
             <div className="space-y-2 text-xs text-zinc-300">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-start sm:items-center gap-2">
+                <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                 <span>Generate 1-click SOC 2 & ISO 27001 readiness reports for clients</span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-start sm:items-center gap-2">
+                <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                 <span>Dedicated multi-tenant isolation with per-client API keys</span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-start sm:items-center gap-2">
+                <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                 <span>Instant Pay &amp; Sparrow Credits invoicing with downloadable receipts</span>
               </div>
             </div>
@@ -2917,24 +2915,24 @@ export function ViralTrustBadgeAndOutreachSection({
         <div
           role="dialog"
           aria-label="SparrowX Public Protection Verification Certificate"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4 backdrop-blur-md overflow-y-auto"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-3 sm:p-4 backdrop-blur-md"
         >
-          <div className="w-full max-w-2xl rounded-2xl border border-[#262626] bg-[#0A0A0E] p-6 text-white shadow-2xl space-y-5">
-            <div className="flex items-start justify-between border-b border-[#1F1F1F] pb-4">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-mono text-primary">
-                  <ShieldCheck className="size-4" />
-                  <span>SPARROWX PUBLIC PROTECTION VERIFICATION REGISTRY</span>
+          <div className="w-full max-w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-[#262626] bg-[#0A0A0E] p-4 sm:p-6 text-white shadow-2xl space-y-5 min-w-0">
+            <div className="flex items-start justify-between gap-3 border-b border-[#1F1F1F] pb-4 min-w-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono text-primary">
+                  <ShieldCheck className="size-4 shrink-0" />
+                  <span className="break-words">SPARROWX PUBLIC PROTECTION VERIFICATION REGISTRY</span>
                 </div>
-                <h3 className="mt-1 text-lg font-bold">
-                  Certificate ID: <code className="text-emerald-400">{badgeCertId}</code>
+                <h3 className="mt-1 text-base sm:text-lg font-bold break-words">
+                  Certificate ID: <code className="text-emerald-400 break-all">{badgeCertId}</code>
                 </h3>
-                <p className="text-xs text-zinc-400 font-mono">Target Domain: {cleanDomain}</p>
+                <p className="text-xs text-zinc-400 font-mono break-all">Target Domain: {cleanDomain}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPublicVerifyModal(false)}
-                className="rounded-lg border border-[#262626] px-2.5 py-1 text-xs text-zinc-400 hover:text-white cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 shrink-0 rounded-lg border border-[#262626] px-3 sm:px-2.5 py-2 sm:py-1 text-xs text-zinc-400 hover:text-white cursor-pointer"
               >
                 ✕ Close
               </button>
@@ -2942,7 +2940,7 @@ export function ViralTrustBadgeAndOutreachSection({
 
             {/* Operational Status Banner */}
             <div
-              className={`rounded-xl border p-4 ${
+              className={`rounded-xl border p-3.5 sm:p-4 min-w-0 ${
                 isRevoked
                   ? "border-red-500/40 bg-red-950/20 text-red-200"
                   : isActuallyVerifiedAndActive
@@ -2950,30 +2948,30 @@ export function ViralTrustBadgeAndOutreachSection({
                     : "border-amber-500/40 bg-amber-950/20 text-amber-200"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <div className="font-bold text-sm flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="font-bold text-sm flex items-start sm:items-center gap-2">
                   {isRevoked ? (
                     <>
-                      <XCircle className="size-5 text-red-400" />
+                      <XCircle className="size-5 text-red-400 shrink-0 mt-0.5 sm:mt-0" />
                       <span>BADGE REVOKED OR SUSPENDED</span>
                     </>
                   ) : isActuallyVerifiedAndActive ? (
                     <>
-                      <CheckCircle2 className="size-5 text-emerald-400" />
+                      <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                       <span>ACTIVE & CRYPTOGRAPHICALLY VERIFIED PROTECTION</span>
                     </>
                   ) : (
                     <>
-                      <AlertTriangle className="size-5 text-amber-400" />
+                      <AlertTriangle className="size-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
                       <span>UNVERIFIED DOMAIN — NO ACTIVE PROTECTION CLAIM ISSUED</span>
                     </>
                   )}
                 </div>
-                <span className="font-mono text-[11px]">
+                <span className="font-mono text-[11px] shrink-0">
                   Last Checked: {lastReverifiedAt ?? matchedProof?.verifiedAt ?? "Live Registry"}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs opacity-90">
+              <p className="mt-1.5 text-xs opacity-90 break-words">
                 {isRevoked
                   ? "This protection certificate has been revoked by the workspace administrator or failed mandatory continuous health checks."
                   : isActuallyVerifiedAndActive
@@ -2983,8 +2981,8 @@ export function ViralTrustBadgeAndOutreachSection({
             </div>
 
             {/* Verified Capabilities & Health Checks */}
-            <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 space-y-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+              <div className="min-w-0 rounded-xl border border-[#1F1F1F] bg-black p-3.5 space-y-2">
                 <div className="font-mono text-[10px] uppercase text-zinc-400">
                   Verified Capabilities
                 </div>
@@ -3015,10 +3013,10 @@ export function ViralTrustBadgeAndOutreachSection({
                       (matchedProof?.activeControls.rateLimiting ?? true),
                   },
                 ].map((cap) => (
-                  <div key={cap.label} className="flex items-center justify-between">
+                  <div key={cap.label} className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-zinc-300">{cap.label}</span>
                     <span
-                      className={`font-mono text-[10px] font-bold ${
+                      className={`font-mono text-[10px] font-bold shrink-0 ${
                         cap.ok ? "text-emerald-400" : "text-zinc-500"
                       }`}
                     >
@@ -3028,30 +3026,30 @@ export function ViralTrustBadgeAndOutreachSection({
                 ))}
               </div>
 
-              <div className="rounded-xl border border-[#1F1F1F] bg-black p-3.5 space-y-2">
+              <div className="min-w-0 rounded-xl border border-[#1F1F1F] bg-black p-3.5 space-y-2">
                 <div className="font-mono text-[10px] uppercase text-zinc-400">
                   SDK & Health Evidence
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-zinc-400">Ownership Proof:</span>
                   <span className="font-mono text-white">
                     {matchedProof?.ownershipStatus ??
                       (matchedTenant?.sdkVerified ? "Verified (SDK)" : "Pending DNS_TXT")}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-zinc-400">SDK Handshake:</span>
                   <span className="font-mono text-white">
                     {isActuallyVerifiedAndActive ? "Verified (200 OK)" : "Awaiting Beacon"}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-zinc-400">Probe Latency:</span>
                   <span className="font-mono text-emerald-400">
                     {matchedProof?.lastProbeLatencyMs ?? matchedTenant?.avgLatencyMs ?? 14}ms
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-1">
                   <span className="text-zinc-400">Failed / Expired Checks:</span>
                   <span className="font-mono text-amber-300">
                     {isActuallyVerifiedAndActive
@@ -3062,12 +3060,12 @@ export function ViralTrustBadgeAndOutreachSection({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F1F] pt-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 border-t border-[#1F1F1F] pt-4">
               <button
                 type="button"
                 onClick={handleRunLiveReverification}
                 disabled={isReverifying}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#262626] bg-black px-3.5 py-2 text-xs font-semibold text-white hover:border-primary cursor-pointer"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-black px-3.5 py-2 text-xs font-semibold text-white hover:border-primary cursor-pointer"
               >
                 <RefreshCw
                   className={`size-3.5 text-primary ${isReverifying ? "animate-spin" : ""}`}
@@ -3081,7 +3079,7 @@ export function ViralTrustBadgeAndOutreachSection({
               <button
                 type="button"
                 onClick={() => setShowPublicVerifyModal(false)}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer"
               >
                 Done
               </button>
@@ -3315,14 +3313,14 @@ export function AdminRevenueAndOutreachEngine({
   const pipelineValueInr = prospects.reduce((acc, p) => acc + (p.quotation?.priceInr ?? 9999), 0);
 
   return (
-    <section className="border border-primary/30 bg-card p-5 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
-        <div>
+    <section className="min-w-0 max-w-full border border-primary/30 bg-card p-3.5 sm:p-5 lg:p-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4 min-w-0">
+        <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-primary font-semibold">
-            <TrendingUp className="size-3.5" />
+            <TrendingUp className="size-3.5 shrink-0" />
             <span>Admin Prospect Management, Lead CRM & Quotation Engine</span>
           </div>
-          <h2 className="mt-1 text-base font-semibold text-foreground">
+          <h2 className="mt-1 text-base font-semibold text-foreground break-words">
             Prospect Domains, Inbound Scanner Leads, Report Tracking & 1-Click Client Conversion
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -3333,55 +3331,55 @@ export function AdminRevenueAndOutreachEngine({
       </div>
 
       {/* CRM Funnel KPI Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-md border border-border bg-secondary/20 p-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="min-w-0 rounded-md border border-border bg-secondary/20 p-3">
           <div className="text-[11px] text-muted-foreground">Prospects & Inbound Leads</div>
           <div className="mt-1 font-mono text-xl font-bold text-foreground">{totalLeads}</div>
         </div>
-        <div className="rounded-md border border-border bg-secondary/20 p-3">
+        <div className="min-w-0 rounded-md border border-border bg-secondary/20 p-3">
           <div className="text-[11px] text-muted-foreground">Tracked Report Views</div>
           <div className="mt-1 font-mono text-xl font-bold text-primary">{totalReportViews}</div>
         </div>
-        <div className="rounded-md border border-border bg-secondary/20 p-3">
+        <div className="min-w-0 rounded-md border border-border bg-secondary/20 p-3">
           <div className="text-[11px] text-muted-foreground">Converted to Clients</div>
           <div className="mt-1 font-mono text-xl font-bold text-emerald-400">{convertedCount}</div>
         </div>
-        <div className="rounded-md border border-border bg-secondary/20 p-3">
+        <div className="min-w-0 rounded-md border border-border bg-secondary/20 p-3">
           <div className="text-[11px] text-muted-foreground">Pipeline Value</div>
-          <div className="mt-1 font-mono text-xl font-bold text-foreground">
+          <div className="mt-1 font-mono text-xl font-bold text-foreground break-all">
             ₹{pipelineValueInr.toLocaleString()}
           </div>
         </div>
       </div>
 
       {/* Add & Scan Prospect Form */}
-      <form onSubmit={handleAddAndScanProspect} className="grid gap-2.5 sm:grid-cols-4">
+      <form onSubmit={handleAddAndScanProspect} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <input
           type="text"
           value={prospectDomain}
           onChange={(e) => setProspectDomain(e.target.value)}
           placeholder="Prospect domain (e.g. cursor.com)"
           required
-          className="h-9 rounded-md border border-input bg-background px-3 text-xs font-mono text-foreground outline-none focus:border-primary"
+          className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-input bg-background px-3 text-xs font-mono text-foreground outline-none focus:border-primary"
         />
         <input
           type="text"
           value={prospectCompany}
           onChange={(e) => setProspectCompany(e.target.value)}
           placeholder="Company Name (e.g. Cursor AI)"
-          className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
+          className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
         />
         <input
           type="email"
           value={prospectEmail}
           onChange={(e) => setProspectEmail(e.target.value)}
           placeholder="Contact Email (founders@domain.com)"
-          className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
+          className="min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
         />
         <button
           type="submit"
           disabled={isAuditing}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-0 sm:h-9 w-full items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
         >
           {isAuditing ? (
             <>
@@ -3399,8 +3397,8 @@ export function AdminRevenueAndOutreachEngine({
 
       {/* Prospect CRM Table */}
       {prospects.length > 0 ? (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="overflow-x-auto max-w-full rounded-md border border-border">
+          <table className="w-full min-w-[780px] text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-secondary/40 text-[11px] font-mono uppercase text-muted-foreground">
                 <th className="py-2.5 px-3">Prospect / Domain</th>
@@ -3424,17 +3422,17 @@ export function AdminRevenueAndOutreachEngine({
                     }`}
                   >
                     <td className="py-2.5 px-3">
-                      <div className="font-semibold text-foreground">{p.companyName}</div>
-                      <div className="font-mono text-[11px] text-muted-foreground">
+                      <div className="font-semibold text-foreground break-words">{p.companyName}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground break-all">
                         {p.domain} · {p.contactEmail}
                       </div>
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-mono">
                         {p.source}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-bold">
+                    <td className="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
                       {p.lastScanResult ? (
                         <span
                           className={
@@ -3447,7 +3445,7 @@ export function AdminRevenueAndOutreachEngine({
                         "Unscanned"
                       )}
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px]">
+                    <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
                       {p.reportViews} view(s){" "}
                       {p.lastViewedAt ? (
                         <span className="text-muted-foreground">({p.lastViewedAt})</span>
@@ -3458,7 +3456,7 @@ export function AdminRevenueAndOutreachEngine({
                         aria-label={`Status for ${p.companyName}`}
                         value={p.status}
                         onChange={(e) => handleUpdateStatus(p, e.target.value as ProspectStatus)}
-                        className="h-7 rounded border border-border bg-background px-2 text-[11px] text-foreground outline-none"
+                        className="min-h-[44px] sm:min-h-0 sm:h-7 rounded border border-border bg-background px-2 text-[11px] text-foreground outline-none"
                       >
                         <option value="New Lead">New Lead</option>
                         <option value="Scanned">Scanned</option>
@@ -3469,7 +3467,7 @@ export function AdminRevenueAndOutreachEngine({
                         <option value="Archived">Archived</option>
                       </select>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px]">
+                    <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
                       {p.quotation ? (
                         <span className="text-emerald-400">
                           ₹{p.quotation.priceInr.toLocaleString()} ({p.quotation.status})
@@ -3487,7 +3485,7 @@ export function AdminRevenueAndOutreachEngine({
                           type="button"
                           onClick={() => void handleRescanProspect(p)}
                           title="Re-run live security assessment"
-                          className="rounded border border-border bg-background px-2 py-1 text-[10px] font-semibold hover:border-primary cursor-pointer"
+                          className="min-h-[44px] sm:min-h-0 rounded border border-border bg-background px-2.5 sm:px-2 py-2 sm:py-1 text-[11px] sm:text-[10px] font-semibold hover:border-primary cursor-pointer"
                         >
                           Rescan
                         </button>
@@ -3495,7 +3493,7 @@ export function AdminRevenueAndOutreachEngine({
                           type="button"
                           onClick={() => handleShareProspectLink(p)}
                           title="Copy trackable report link"
-                          className="rounded border border-border bg-background px-2 py-1 text-[10px] font-semibold hover:border-primary cursor-pointer"
+                          className="min-h-[44px] sm:min-h-0 rounded border border-border bg-background px-2.5 sm:px-2 py-2 sm:py-1 text-[11px] sm:text-[10px] font-semibold hover:border-primary cursor-pointer"
                         >
                           Share Link
                         </button>
@@ -3503,7 +3501,7 @@ export function AdminRevenueAndOutreachEngine({
                           <button
                             type="button"
                             onClick={() => void handleConvertToClient(p)}
-                            className="rounded bg-emerald-500/20 border border-emerald-500/40 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/30 cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded bg-emerald-500/20 border border-emerald-500/40 px-2.5 sm:px-2 py-2 sm:py-1 text-[11px] sm:text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/30 cursor-pointer"
                           >
                             Convert to Client
                           </button>
@@ -3512,9 +3510,9 @@ export function AdminRevenueAndOutreachEngine({
                           type="button"
                           onClick={() => handleDeleteProspect(p.id)}
                           aria-label={`Delete ${p.companyName}`}
-                          className="rounded border border-border bg-background p-1 text-muted-foreground hover:text-destructive cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded border border-border bg-background p-2 sm:p-1 text-muted-foreground hover:text-destructive cursor-pointer"
                         >
-                          <Trash2 className="size-3" />
+                          <Trash2 className="size-3.5 sm:size-3" />
                         </button>
                       </div>
                     </td>
@@ -3533,20 +3531,20 @@ export function AdminRevenueAndOutreachEngine({
 
       {/* Selected Prospect Detail: Assessment Report, Quotation Manager & Cold Pitch */}
       {selectedProspect && (
-        <div className="grid gap-4 lg:grid-cols-12 pt-2 border-t border-border">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 pt-2 border-t border-border">
           {/* Col 1: Branded Report & Quotation Manager */}
-          <div className="lg:col-span-6 rounded-md border border-border bg-secondary/20 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-foreground">
+          <div className="min-w-0 lg:col-span-6 rounded-md border border-border bg-secondary/20 p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-foreground break-words">
                   Quotation & Package Manager: {selectedProspect.companyName}
                 </div>
-                <div className="font-mono text-[11px] text-muted-foreground">
+                <div className="font-mono text-[11px] text-muted-foreground break-all">
                   {selectedProspect.domain} · Views: {selectedProspect.reportViews}
                 </div>
               </div>
               {selectedProspect.lastScanResult && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -3555,7 +3553,7 @@ export function AdminRevenueAndOutreachEngine({
                         selectedProspect.quotation,
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded border border-primary/40 bg-primary/10 px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
                   >
                     <Download className="size-3" />
                     <span>Branded Report (.html)</span>
@@ -3564,8 +3562,8 @@ export function AdminRevenueAndOutreachEngine({
               )}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3 pt-1">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
+              <div className="sm:col-span-2 min-w-0">
                 <label className="text-[10px] font-mono uppercase text-muted-foreground block mb-1">
                   Service Package
                 </label>
@@ -3574,7 +3572,7 @@ export function AdminRevenueAndOutreachEngine({
                   onChange={(e) =>
                     setQuotePackId(e.target.value as "starter" | "builder" | "dfy" | "scale")
                   }
-                  className="h-8 w-full rounded border border-border bg-background px-2 text-xs text-foreground outline-none"
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded border border-border bg-background px-2 text-xs text-foreground outline-none"
                 >
                   <option value="starter">Starter Shield (₹1,599 / $19 · 100 Cr)</option>
                   <option value="builder">Builder SOC Pack (₹6,499 / $79 · 500 Cr)</option>
@@ -3582,7 +3580,7 @@ export function AdminRevenueAndOutreachEngine({
                   <option value="scale">Scale & Enterprise SOC (₹19,999 / $249)</option>
                 </select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="text-[10px] font-mono uppercase text-muted-foreground block mb-1">
                   Discount (%)
                 </label>
@@ -3592,7 +3590,7 @@ export function AdminRevenueAndOutreachEngine({
                   max={50}
                   value={quoteDiscountPct}
                   onChange={(e) => setQuoteDiscountPct(Number.parseInt(e.target.value || "0", 10))}
-                  className="h-8 w-full rounded border border-border bg-background px-2 text-xs text-foreground outline-none font-mono"
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded border border-border bg-background px-2 text-xs text-foreground outline-none font-mono"
                 />
               </div>
             </div>
@@ -3602,21 +3600,21 @@ export function AdminRevenueAndOutreachEngine({
               value={quoteNotes}
               onChange={(e) => setQuoteNotes(e.target.value)}
               placeholder="Quotation deliverables & SLA notes..."
-              className="h-8 w-full rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none"
             />
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => handleSaveQuotation(selectedProspect, "Sent")}
-                className="rounded bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 rounded bg-primary px-3 py-2 sm:py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
               >
                 Generate & Mark Quotation Sent
               </button>
               <button
                 type="button"
                 onClick={() => handleSaveQuotation(selectedProspect, "Accepted")}
-                className="rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 sm:py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
               >
                 Mark Quotation Accepted
               </button>
@@ -3624,18 +3622,18 @@ export function AdminRevenueAndOutreachEngine({
           </div>
 
           {/* Col 2: Personalized Cold Pitch Script */}
-          <div className="lg:col-span-6 rounded-md border border-border bg-secondary/20 p-4 space-y-3">
+          <div className="min-w-0 lg:col-span-6 rounded-md border border-border bg-secondary/20 p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-foreground">
+              <span className="text-xs font-semibold text-foreground break-all">
                 Outreach Pitch for {selectedProspect.domain}:
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {(["dm", "linkedin", "email"] as const).map((ch) => (
                   <button
                     key={ch}
                     type="button"
                     onClick={() => setSelectedChannel(ch)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold uppercase cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded px-3 sm:px-2.5 py-2 sm:py-1 text-[11px] font-semibold uppercase cursor-pointer ${
                       selectedChannel === ch
                         ? "bg-primary text-primary-foreground"
                         : "bg-background text-muted-foreground border border-border"
@@ -3666,7 +3664,7 @@ export function AdminRevenueAndOutreachEngine({
                       void navigator.clipboard.writeText(text);
                       showToast(`Copied ${selectedChannel.toUpperCase()} pitch`);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
+                    className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
                   >
                     <Copy className="size-3.5" />
                     <span>Copy Pitch</span>
@@ -3748,20 +3746,20 @@ export function ClientOnboardingWizard({
   ];
 
   return (
-    <section className="rounded-2xl border border-primary/30 bg-card p-6 sm:p-8 space-y-6 shadow-lg">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
-        <div className="space-y-1">
+    <section className="min-w-0 max-w-full rounded-2xl border border-primary/30 bg-card p-3.5 sm:p-5 lg:p-8 space-y-5 sm:space-y-6 shadow-lg">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4 sm:pb-5 min-w-0">
+        <div className="space-y-1 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-primary font-semibold">
-            <ShieldCheck className="size-4 text-primary" />
+            <ShieldCheck className="size-4 text-primary shrink-0" />
             <span>Guided Service Onboarding &amp; Connection Verification</span>
           </div>
-          <h3 className="text-lg sm:text-xl font-bold text-foreground">
-            {tenant.name} <span className="text-muted-foreground font-mono text-sm">({tenant.primaryDomain})</span>
+          <h3 className="text-base sm:text-xl font-bold text-foreground break-words">
+            {tenant.name} <span className="text-muted-foreground font-mono text-xs sm:text-sm break-all">({tenant.primaryDomain})</span>
           </h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`rounded-full px-3.5 py-1 text-xs font-mono font-bold ${
+            className={`rounded-md px-3 py-1 text-xs font-mono font-bold break-all ${
               tenant.sdkVerified
                 ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                 : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
@@ -3772,8 +3770,8 @@ export function ClientOnboardingWizard({
         </div>
       </div>
 
-      {/* Step Indicator Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* Step Indicator Bar — horizontally scrollable step rail on < lg viewports */}
+      <div className="flex lg:grid lg:grid-cols-5 gap-2 sm:gap-3 overflow-x-auto pb-1 lg:pb-0 lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {steps.map((st) => {
           const isCurrent = activeStep === st.num;
           const isDone = activeStep > st.num || (tenant.sdkVerified && st.num < 5);
@@ -3782,7 +3780,7 @@ export function ClientOnboardingWizard({
               key={st.num}
               type="button"
               onClick={() => setActiveStep(st.num)}
-              className={`rounded-xl border px-4 py-3 text-left text-xs font-semibold transition-all cursor-pointer ${
+              className={`shrink-0 min-w-[165px] lg:min-w-0 min-h-[44px] rounded-xl border px-3.5 sm:px-4 py-3 text-left text-xs font-semibold transition-all cursor-pointer ${
                 isCurrent
                   ? "border-primary bg-primary/15 text-primary shadow-sm ring-1 ring-primary/30"
                   : isDone
@@ -3801,15 +3799,15 @@ export function ClientOnboardingWizard({
 
       {/* Step Content */}
       {activeStep === 1 && (
-        <div className="rounded-2xl border border-border bg-secondary/20 p-6 sm:p-7 space-y-6 text-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
-            <div className="space-y-1">
-              <div className="font-bold text-foreground text-base flex items-center gap-2.5">
-                <Globe2 className="size-5 text-primary" />
+        <div className="min-w-0 rounded-2xl border border-border bg-secondary/20 p-4 sm:p-6 lg:p-7 space-y-5 sm:space-y-6 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4 min-w-0">
+            <div className="space-y-1 min-w-0">
+              <div className="font-bold text-foreground text-sm sm:text-base flex items-start sm:items-center gap-2.5">
+                <Globe2 className="size-5 text-primary shrink-0 mt-0.5 sm:mt-0" />
                 <span>Step 1 · Easy Guided Setup for Website, AI Products &amp; Backend APIs</span>
               </div>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                Target endpoint <code className="text-foreground font-bold px-1.5 py-0.5 rounded bg-background/80">{tenant.primaryDomain}</code> is
+              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed break-words">
+                Target endpoint <code className="text-foreground font-bold px-1.5 py-0.5 rounded bg-background/80 break-all">{tenant.primaryDomain}</code> is
                 ready to link to your dashboard with active modules:{" "}
                 <strong className="text-primary">{tenant.enabledModules.join(", ")}</strong>.
               </p>
@@ -3819,11 +3817,11 @@ export function ClientOnboardingWizard({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="group flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-5 text-left hover:border-primary/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
+              className="group min-w-0 flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-4 sm:p-5 text-left hover:border-primary/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3844,7 +3842,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="group flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-5 text-left hover:border-cyan-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
+              className="group min-w-0 flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-4 sm:p-5 text-left hover:border-cyan-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3865,7 +3863,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="group flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-5 text-left hover:border-amber-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
+              className="group min-w-0 flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-4 sm:p-5 text-left hover:border-amber-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3886,7 +3884,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="group flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-5 text-left hover:border-emerald-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
+              className="group min-w-0 flex flex-col justify-between rounded-xl border border-white/10 bg-black/50 p-4 sm:p-5 text-left hover:border-emerald-400/50 hover:bg-black/70 transition-all cursor-pointer space-y-3 min-h-[140px]"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3905,19 +3903,19 @@ export function ClientOnboardingWizard({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-md hover:scale-[1.01] transition-transform cursor-pointer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-primary via-orange-500 to-amber-500 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-md hover:scale-[1.01] transition-transform cursor-pointer"
             >
-              <Terminal className="size-4" />
+              <Terminal className="size-4 shrink-0" />
               <span>Launch Guided Integration Studio (Website, AI &amp; Cloud Setup)</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveStep(2)}
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-xs sm:text-sm font-semibold text-foreground hover:border-primary cursor-pointer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-xs sm:text-sm font-semibold text-foreground hover:border-primary cursor-pointer"
             >
               <span>Next: Safe Migration Check →</span>
             </button>
@@ -3926,8 +3924,8 @@ export function ClientOnboardingWizard({
       )}
 
       {activeStep === 2 && (
-        <div className="rounded-2xl border border-border bg-secondary/20 p-6 space-y-4 text-xs">
-          <div className="font-bold text-base text-foreground">
+        <div className="min-w-0 rounded-2xl border border-border bg-secondary/20 p-4 sm:p-6 space-y-4 text-xs">
+          <div className="font-bold text-sm sm:text-base text-foreground">
             Step 2: Remove or Migrate Old Integrations Safely (Zero-Downtime)
           </div>
           <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -3935,36 +3933,36 @@ export function ClientOnboardingWizard({
             won&apos;t conflict with SparrowX Edge telemetry:
           </p>
           <div className="space-y-3 pt-1">
-            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/40 p-3.5 cursor-pointer">
+            <label className="flex items-start sm:items-center gap-3 min-h-[44px] rounded-xl border border-white/10 bg-black/40 p-3.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={legacyMigrated}
                 onChange={(e) => setLegacyMigrated(e.target.checked)}
-                className="size-4 rounded border-border"
+                className="size-4 shrink-0 mt-0.5 sm:mt-0 rounded border-border"
               />
-              <span className="text-xs sm:text-sm text-zinc-200">
+              <span className="text-xs sm:text-sm text-zinc-200 break-words">
                 Safely bypass or remove conflicting legacy WAF / rate-limit middleware on{" "}
-                <code className="text-primary font-bold">{tenant.primaryDomain}</code>
+                <code className="text-primary font-bold break-all">{tenant.primaryDomain}</code>
               </span>
             </label>
-            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/40 p-3.5 cursor-pointer">
+            <label className="flex items-start sm:items-center gap-3 min-h-[44px] rounded-xl border border-white/10 bg-black/40 p-3.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={oldProxyRemoved}
                 onChange={(e) => setOldProxyRemoved(e.target.checked)}
-                className="size-4 rounded border-border"
+                className="size-4 shrink-0 mt-0.5 sm:mt-0 rounded border-border"
               />
-              <span className="text-xs sm:text-sm text-zinc-200">
+              <span className="text-xs sm:text-sm text-zinc-200 break-words">
                 Revoke deprecated third-party telemetry keys and enable SparrowX key{" "}
-                <code className="text-primary font-bold">{tenant.apiKey.slice(0, 10)}•••</code>
+                <code className="text-primary font-bold break-all">{tenant.apiKey.slice(0, 10)}•••</code>
               </span>
             </label>
           </div>
-          <div className="flex gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
               onClick={() => setActiveStep(3)}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground cursor-pointer"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground cursor-pointer"
             >
               <span>Confirm Safe Migration &amp; Proceed to Verification →</span>
             </button>
@@ -3973,20 +3971,20 @@ export function ClientOnboardingWizard({
       )}
 
       {activeStep === 3 && (
-        <div className="rounded-2xl border border-border bg-secondary/20 p-6 space-y-4 text-xs">
-          <div className="font-bold text-base text-foreground">
+        <div className="min-w-0 rounded-2xl border border-border bg-secondary/20 p-4 sm:p-6 space-y-4 text-xs">
+          <div className="font-bold text-sm sm:text-base text-foreground">
             Step 3: Verify Actual Connection &amp; Display Integration Evidence
           </div>
-          <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-            Run a live handshake probe against <code className="text-foreground font-bold">{tenant.primaryDomain}</code> to verify DNS
+          <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed break-words">
+            Run a live handshake probe against <code className="text-foreground font-bold break-all">{tenant.primaryDomain}</code> to verify DNS
             resolution, TLS transport, and SDK telemetry ingestion.
           </p>
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
             <button
               type="button"
               disabled={isVerifyingConnection}
               onClick={() => void handleRunLiveConnectionVerification()}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-95 cursor-pointer"
             >
               {isVerifyingConnection ? (
                 <>
@@ -4003,7 +4001,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => setActiveStep(4)}
-              className="rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground hover:border-primary cursor-pointer"
+              className="min-h-[44px] w-full sm:w-auto rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground hover:border-primary cursor-pointer"
             >
               Troubleshooting &amp; Missing Configs →
             </button>
@@ -4012,17 +4010,17 @@ export function ClientOnboardingWizard({
       )}
 
       {activeStep === 4 && (
-        <div className="rounded-2xl border border-border bg-secondary/20 p-6 space-y-4 text-xs">
-          <div className="font-bold text-base text-foreground">
+        <div className="min-w-0 rounded-2xl border border-border bg-secondary/20 p-4 sm:p-6 space-y-4 text-xs">
+          <div className="font-bold text-sm sm:text-base text-foreground">
             Step 4: Missing Configurations Guide &amp; Reconnection Troubleshooting
           </div>
           {troubleshootingNote && (
-            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive">
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive break-words">
               {troubleshootingNote}
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-background p-4 space-y-1">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="min-w-0 rounded-xl border border-border bg-background p-4 space-y-1">
               <div className="font-bold text-sm text-foreground">1. SDK Handshake Status</div>
               <div className="text-muted-foreground leading-relaxed">
                 {tenant.sdkVerified
@@ -4030,9 +4028,9 @@ export function ClientOnboardingWizard({
                   : "⚠ SDK beacon not yet confirmed. Click 'Reconnect & Auto-Verify Setup' below."}
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-background p-4 space-y-1">
+            <div className="min-w-0 rounded-xl border border-border bg-background p-4 space-y-1">
               <div className="font-bold text-sm text-foreground">2. Subscribed Defense Modules</div>
-              <div className="text-muted-foreground leading-relaxed">
+              <div className="text-muted-foreground leading-relaxed break-words">
                 Active: {tenant.enabledModules.join(", ")} (
                 {tenant.enabledModules.length < 4
                   ? `${4 - tenant.enabledModules.length} additional module(s) available`
@@ -4041,11 +4039,11 @@ export function ClientOnboardingWizard({
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
             <button
               type="button"
               onClick={() => void handleRunLiveConnectionVerification()}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground cursor-pointer"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground cursor-pointer"
             >
               <RefreshCw className="size-4" />
               <span>Reconnect &amp; Auto-Verify Setup</span>
@@ -4053,7 +4051,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground cursor-pointer"
+              className="min-h-[44px] w-full sm:w-auto rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground cursor-pointer"
             >
               Open SDK Diagnostic Console
             </button>
@@ -4062,32 +4060,32 @@ export function ClientOnboardingWizard({
       )}
 
       {activeStep === 5 && (
-        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/15 p-6 space-y-4 text-xs">
+        <div className="min-w-0 rounded-2xl border border-emerald-500/40 bg-emerald-950/15 p-4 sm:p-6 space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="font-bold text-emerald-300 flex items-center gap-2 text-base">
-              <CheckCircle2 className="size-5 text-emerald-400" />
+            <div className="font-bold text-emerald-300 flex items-start sm:items-center gap-2 text-sm sm:text-base break-words">
+              <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
               <span>Protection Activation Confirmed — {tenant.name} Is Actively Defended</span>
             </div>
-            <span className="rounded-lg bg-emerald-500/20 px-3 py-1 font-mono text-xs font-bold text-emerald-300">
+            <span className="rounded-lg bg-emerald-500/20 px-3 py-1 font-mono text-xs font-bold text-emerald-300 break-all">
               Certificate: {badgeId}
             </span>
           </div>
-          <div className="rounded-xl border border-white/10 bg-black/60 p-4 font-mono text-xs text-zinc-300 space-y-1.5">
-            <div>
+          <div className="overflow-x-auto max-w-full rounded-xl border border-white/10 bg-black/60 p-3.5 sm:p-4 font-mono text-xs text-zinc-300 space-y-1.5">
+            <div className="break-all">
               Visible Integration Evidence: Target={tenant.primaryDomain} | Status={tenant.status} |
               SDK={tenant.sdkVerified ? "VERIFIED_200_OK" : "ACTIVE"}
             </div>
-            <div>
+            <div className="break-all">
               Origin IP={connectionAudit?.resolvedIps[0] ?? "Verified Edge"} | Handshake RTT=
               {connectionAudit?.latencyMs ?? tenant.avgLatencyMs}ms | Modules=
               {tenant.enabledModules.join(",")}
             </div>
           </div>
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
             <button
               type="button"
               onClick={() => void handleRunLiveConnectionVerification()}
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-black/50 px-4 py-2.5 font-semibold text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-black/50 px-4 py-2.5 font-semibold text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
             >
               <RefreshCw className="size-4" />
               <span>Re-Verify Live Connection</span>
@@ -4095,7 +4093,7 @@ export function ClientOnboardingWizard({
             <button
               type="button"
               onClick={() => onOpenSdkModal(tenant)}
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground cursor-pointer"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 font-semibold text-foreground cursor-pointer"
             >
               <Terminal className="size-4 text-primary" />
               <span>View SDK &amp; Middleware</span>

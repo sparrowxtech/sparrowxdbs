@@ -54,11 +54,11 @@ export function PaymentGatewayModal({
       role="dialog"
       aria-modal="true"
       aria-label="SparrowX Billing & Support Desk"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#080808] p-6 space-y-5 shadow-2xl">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#080808] p-5 sm:p-6 space-y-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-white">SparrowX Billing &amp; Demo Desk</h2>
             <p className="text-xs text-zinc-400 mt-1">
               Connect with our team on Discord or WhatsApp to top up SparrowX Coins or activate a plan.
@@ -68,7 +68,7 @@ export function PaymentGatewayModal({
             type="button"
             onClick={onClose}
             aria-label="Close billing dialog"
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            className="size-10 sm:size-8 grid place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer shrink-0"
           >
             <X className="size-4" />
           </button>

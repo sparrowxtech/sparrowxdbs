@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Activity, Cpu, HardDrive, Network } from "lucide-react";
+import { Activity, Cpu, HardDrive, Network, Plus } from "lucide-react";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
-
 import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/usage")({
@@ -85,25 +84,56 @@ function UsageAndQuotasPage() {
         Math.round((usage.totals.transferUsedGb / Math.max(1, usage.totals.transferLimitGb)) * 100),
       )
     : 0;
+  const memoryPct = usage
+    ? Math.min(
+        100,
+        Math.round((usage.totals.memoryUsedMb / Math.max(1, usage.totals.memoryLimitMb)) * 100),
+      )
+    : 0;
 
   return (
     <DeployAppShell user={user} activeNav="usage">
       <div className="space-y-6">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
-            Usage &amp; Quotas
-          </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Real-time compute, memory, and APAC monthly transfer capacity across OVH Mumbai Edge.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+              Usage &amp; Quotas
+            </h1>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Live CPU, RAM, and bandwidth across your workspace.
+            </p>
+          </div>
+          <a
+            href="/deploy/new"
+            className="h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-semibold shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+          >
+            <Plus className="size-3.5" />
+            <span>New Project</span>
+          </a>
         </div>
 
         {loading || !usage ? (
-          <div className="h-44 rounded-2xl spx-obsidian-card animate-pulse" />
+          <div className="space-y-6 animate-pulse">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="h-28 rounded-xl spx-obsidian-card p-5 space-y-3">
+                  <div className="h-3.5 w-24 rounded bg-white/[0.06]" />
+                  <div className="h-7 w-28 rounded bg-white/[0.08]" />
+                  <div className="h-1.5 w-full rounded-full bg-white/[0.05]" />
+                </div>
+              ))}
+            </div>
+            <div className="h-44 rounded-2xl spx-obsidian-card" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="h-32 rounded-2xl spx-obsidian-card" />
+              ))}
+            </div>
+          </div>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="rounded-xl spx-obsidian-card p-5 space-y-2">
+              <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-zinc-400">
                   <span>Average CPU</span>
                   <Cpu className="size-4 text-sky-400" />
@@ -111,12 +141,18 @@ function UsageAndQuotasPage() {
                 <div className="text-2xl font-semibold text-white spx-mono tabular-nums">
                   {usage.totals.avgCpuPct}%
                 </div>
-                <div className="text-[11px] text-zinc-500">
-                  Across {usage.totals.totalProjects} / {usage.workspace.projectLimit} projects
+                <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full bg-sky-400"
+                    style={{ width: `${Math.max(2, Math.min(100, usage.totals.avgCpuPct))}%` }}
+                  />
+                </div>
+                <div className="text-[11px] text-zinc-500 tabular-nums">
+                  {usage.totals.totalProjects} / {usage.workspace.projectLimit} projects
                 </div>
               </div>
 
-              <div className="rounded-xl spx-obsidian-card p-5 space-y-2">
+              <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-zinc-400">
                   <span>Memory Allocated</span>
                   <HardDrive className="size-4 text-emerald-400" />
@@ -124,14 +160,20 @@ function UsageAndQuotasPage() {
                 <div className="text-2xl font-semibold text-white spx-mono tabular-nums">
                   {usage.totals.memoryUsedMb} MB
                 </div>
+                <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400"
+                    style={{ width: `${Math.max(2, memoryPct)}%` }}
+                  />
+                </div>
                 <div className="text-[11px] spx-mono text-zinc-500 tabular-nums">
-                  Limit: {usage.totals.memoryLimitMb} MB
+                  Limit: {usage.totals.memoryLimitMb} MB ({memoryPct}%)
                 </div>
               </div>
 
               <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-zinc-400">
-                  <span>Monthly Transfer (APAC)</span>
+                  <span>Monthly Transfer</span>
                   <Network className="size-4 text-amber-400" />
                 </div>
                 <div className="text-2xl font-semibold text-white spx-mono tabular-nums">
@@ -143,8 +185,11 @@ function UsageAndQuotasPage() {
                 <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-sky-400 to-emerald-400"
-                    style={{ width: `${Math.max(4, transferPct)}%` }}
+                    style={{ width: `${Math.max(2, transferPct)}%` }}
                   />
+                </div>
+                <div className="text-[11px] spx-mono text-zinc-500 tabular-nums">
+                  {transferPct}% of monthly allowance
                 </div>
               </div>
             </div>
@@ -156,18 +201,30 @@ function UsageAndQuotasPage() {
                 <span>Per-Project Resource Usage</span>
               </div>
               {usage.perProject.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-500">No active projects yet.</div>
+                <div className="p-10 text-center space-y-3">
+                  <div className="text-sm font-semibold text-white">No active projects</div>
+                  <p className="text-xs text-zinc-400">
+                    Deploy an app to track live CPU, RAM, and transfer.
+                  </p>
+                  <a
+                    href="/deploy/new"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg spx-silver-btn px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                  >
+                    <Plus className="size-3.5" />
+                    <span>Deploy Project</span>
+                  </a>
+                </div>
               ) : (
                 <div className="divide-y divide-white/[0.06]">
                   {usage.perProject.map((p) => (
                     <div
                       key={p.projectId}
-                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-white/[0.015]"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <a
                           href={`/projects/${p.projectId}`}
-                          className="font-semibold text-white hover:underline"
+                          className="font-semibold text-white hover:underline truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
                         >
                           {p.name}
                         </a>
@@ -176,7 +233,7 @@ function UsageAndQuotasPage() {
                           {p.tier}
                         </span>
                       </div>
-                      <div className="flex items-center gap-4 spx-mono text-[11px] text-zinc-300 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-4 spx-mono text-[11px] text-zinc-300 tabular-nums">
                         <span>CPU {p.cpuPct}%</span>
                         <span>RAM {p.memoryMb} MB</span>
                         <span>Transfer {p.transferGb} GB</span>

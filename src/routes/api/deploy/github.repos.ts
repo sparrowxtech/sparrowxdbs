@@ -7,7 +7,10 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
         const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
         const auth = await requireDeployActor(request);
         if (!auth.authorized) {
-          return Response.json({ ok: false, error: "Authentication required." }, { status: 401 });
+          return Response.json(
+            { ok: false, error: "Authentication required." },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
+          );
         }
 
         const { getGithubConnectionForActor, refreshGithubOAuthTokenForUser } = await import(
@@ -16,19 +19,135 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
         const gh = await getGithubConnectionForActor(auth.actor);
         const url = new URL(request.url);
         const detectRepo = url.searchParams.get("detect");
+        const branchesRepo = url.searchParams.get("branches");
+
+        const parseRepoSlug = (raw: string | null): { owner: string; repo: string } | null => {
+          if (!raw) return null;
+          const parts = raw.split("/");
+          if (parts.length !== 2) return null;
+          const owner = (parts[0] ?? "").trim();
+          const repo = (parts[1] ?? "").trim();
+          if (
+            !owner ||
+            !repo ||
+            owner === "." ||
+            owner === ".." ||
+            repo === "." ||
+            repo === ".." ||
+            !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
+            !/^[a-zA-Z0-9_.-]+$/.test(repo)
+          ) {
+            return null;
+          }
+          return { owner, repo };
+        };
+
+        // Optional branch listing for a GitHub repo (`?branches=owner/repo`)
+        if (branchesRepo !== null) {
+          const parsedSlug = parseRepoSlug(branchesRepo);
+          if (!parsedSlug) {
+            return Response.json(
+              {
+                ok: false,
+                code: "INVALID_REPO_SLUG",
+                error: "Repository must be formatted as owner/repo.",
+                branches: [],
+              },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
+          const safeBranchRepoPath = `${encodeURIComponent(parsedSlug.owner)}/${encodeURIComponent(parsedSlug.repo)}`;
+          const branchHeaders: Record<string, string> = {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "SparrowX-Deploy/2.0",
+          };
+          if (gh.accessToken) branchHeaders.Authorization = `Bearer ${gh.accessToken}`;
+          try {
+            let bRes = await fetch(
+              `https://api.github.com/repos/${safeBranchRepoPath}/branches?per_page=50`,
+              { headers: { ...branchHeaders }, signal: AbortSignal.timeout(6000) },
+            );
+            if (bRes.status === 401 && branchHeaders.Authorization && gh.userId) {
+              const refreshed = await refreshGithubOAuthTokenForUser(gh.userId);
+              if (refreshed?.accessToken) {
+                branchHeaders.Authorization = `Bearer ${refreshed.accessToken}`;
+                bRes = await fetch(
+                  `https://api.github.com/repos/${safeBranchRepoPath}/branches?per_page=50`,
+                  { headers: { ...branchHeaders }, signal: AbortSignal.timeout(6000) },
+                );
+              }
+              if (bRes.status === 401) {
+                delete branchHeaders.Authorization;
+                bRes = await fetch(
+                  `https://api.github.com/repos/${safeBranchRepoPath}/branches?per_page=50`,
+                  { headers: { ...branchHeaders }, signal: AbortSignal.timeout(6000) },
+                );
+              }
+            }
+            if (bRes.status === 403 && bRes.headers.get("x-ratelimit-remaining") === "0") {
+              return Response.json(
+                {
+                  ok: true,
+                  code: "GITHUB_RATE_LIMITED",
+                  branches: [],
+                  error: "GitHub API rate limit reached. Enter the branch name manually or retry shortly.",
+                },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            if (bRes.status === 404 || bRes.status === 401 || bRes.status === 403) {
+              return Response.json(
+                {
+                  ok: true,
+                  code: bRes.status === 404 ? "GITHUB_NOT_FOUND" : "GITHUB_AUTH_EXPIRED",
+                  branches: [],
+                  error:
+                    "Could not list branches. If this repository is private, reconnect GitHub with repo access.",
+                },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            if (!bRes.ok) {
+              return Response.json(
+                {
+                  ok: true,
+                  code: "GITHUB_UPSTREAM_ERROR",
+                  branches: [],
+                  error: "GitHub did not return branches right now. Enter the branch manually.",
+                },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const rawBranches = (await bRes.json()) as Array<{ name?: string; protected?: boolean }>;
+            return Response.json(
+              {
+                ok: true,
+                branches: Array.isArray(rawBranches)
+                  ? rawBranches
+                      .filter((b) => typeof b.name === "string" && b.name.length > 0)
+                      .map((b) => ({ name: b.name!, isProtected: Boolean(b.protected) }))
+                  : [],
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          } catch {
+            return Response.json(
+              {
+                ok: true,
+                code: "GITHUB_TIMEOUT",
+                branches: [],
+                error: "Branch lookup timed out — enter the branch manually.",
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+        }
 
         // Optional framework auto-detection for a public or private GitHub repo (`owner/repo`)
-        const repoParts = detectRepo ? detectRepo.split("/") : [];
-        const safeOwner = repoParts.length === 2 ? (repoParts[0] ?? "") : "";
-        const safeRepo = repoParts.length === 2 ? (repoParts[1] ?? "") : "";
-        const isSafeRepoSlug =
-          Boolean(safeOwner && safeRepo) &&
-          safeOwner !== "." &&
-          safeOwner !== ".." &&
-          safeRepo !== "." &&
-          safeRepo !== ".." &&
-          /^[a-zA-Z0-9_.-]+$/.test(safeOwner) &&
-          /^[a-zA-Z0-9_.-]+$/.test(safeRepo);
+        const parsedDetectSlug = parseRepoSlug(detectRepo);
+        const safeOwner = parsedDetectSlug?.owner ?? "";
+        const safeRepo = parsedDetectSlug?.repo ?? "";
+        const isSafeRepoSlug = Boolean(parsedDetectSlug);
         if (isSafeRepoSlug) {
           const safeRepoPath = `${encodeURIComponent(safeOwner)}/${encodeURIComponent(safeRepo)}`;
           const ghHeaders: Record<string, string> = {
@@ -311,7 +430,13 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
 
         if (!gh.connected || !gh.accessToken) {
           return Response.json(
-            { ok: true, connected: false, username: null, repos: [] },
+            {
+              ok: true,
+              connected: false,
+              code: "GITHUB_NOT_CONNECTED",
+              username: null,
+              repos: [],
+            },
             { headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -345,13 +470,24 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
             }
           }
           if (!res.ok) {
+            const isRateLimited =
+              res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0";
             return Response.json(
               {
                 ok: true,
                 connected: true,
+                code: isRateLimited
+                  ? "GITHUB_RATE_LIMITED"
+                  : res.status === 401
+                    ? "GITHUB_AUTH_EXPIRED"
+                    : "GITHUB_UPSTREAM_ERROR",
                 username: gh.username,
                 repos: [],
-                error: "GitHub token expired — reconnect GitHub.",
+                error: isRateLimited
+                  ? "GitHub API rate limit reached — retry in a minute or paste a repo URL."
+                  : res.status === 401
+                    ? "GitHub token expired — reconnect GitHub."
+                    : "Could not load GitHub repositories right now.",
               },
               { headers: { "Cache-Control": "no-store" } },
             );
@@ -388,7 +524,14 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
           );
         } catch {
           return Response.json(
-            { ok: true, connected: true, username: gh.username, repos: [] },
+            {
+              ok: true,
+              connected: true,
+              code: "GITHUB_TIMEOUT",
+              username: gh.username,
+              repos: [],
+              error: "GitHub repository list timed out — retry or paste a repo URL.",
+            },
             { headers: { "Cache-Control": "no-store" } },
           );
         }

@@ -118,14 +118,14 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
 
   return (
     <Dialog open={open && !razorpayOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="theme-dashboard surface-3d max-w-md rounded-3xl border-border text-foreground">
+      <DialogContent className="theme-dashboard surface-3d w-[calc(100vw-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sm:rounded-3xl border-border p-4 sm:p-6 text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 font-display">
-            <SparrowxCoinIcon className="size-6" size={24} lowPriority /> Top Up SparrowCoins
+            <SparrowxCoinIcon className="size-6 shrink-0" size={24} lowPriority /> Top Up SparrowCoins
           </DialogTitle>
           <DialogDescription>1 Coin = ₹1. Coins never expire and pay for any SparrowX plan.</DialogDescription>
         </DialogHeader>
-        <div className="relative overflow-hidden rounded-2xl border border-[#A5B4FC]/25 bg-[#060914] flex items-center gap-3 p-3">
+        <div className="relative overflow-hidden rounded-2xl border border-[#A5B4FC]/25 bg-[#060914] flex items-center gap-3 p-2.5 sm:p-3">
           <picture className="shrink-0">
             <source type="image/webp" srcSet="/images/sparrowx-coins-stack.webp" />
             <img
@@ -135,7 +135,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
               height={87}
               fetchPriority="low"
               decoding="async"
-              className="h-16 w-20 rounded-xl object-cover border border-white/10"
+              className="h-14 w-16 sm:h-16 sm:w-20 rounded-xl object-cover border border-white/10"
             />
           </picture>
           <div className="min-w-0 space-y-0.5">
@@ -146,18 +146,19 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
           </div>
         </div>
         <Tabs defaultValue="upi">
-          <TabsList className="grid w-full grid-cols-2 bg-background/50">
-            <TabsTrigger value="upi"><Smartphone className="mr-1.5 size-4" /> UPI / Card</TabsTrigger>
-            <TabsTrigger value="promo"><Gift className="mr-1.5 size-4" /> Promo code</TabsTrigger>
+          <TabsList className="grid h-auto min-h-[44px] w-full grid-cols-2 bg-background/50 p-1">
+            <TabsTrigger value="upi" className="min-h-[36px] text-xs sm:text-sm"><Smartphone className="mr-1.5 size-4 shrink-0" /> UPI / Card</TabsTrigger>
+            <TabsTrigger value="promo" className="min-h-[36px] text-xs sm:text-sm"><Gift className="mr-1.5 size-4 shrink-0" /> Promo code</TabsTrigger>
           </TabsList>
           <TabsContent value="upi" className="mt-4 space-y-4">
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {PRESETS.map((p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => setAmount(p)}
                   className={cn(
-                    "rounded-xl border py-2 font-mono text-sm transition-colors",
+                    "min-h-[44px] sm:min-h-0 rounded-xl border py-2.5 sm:py-2 font-mono text-sm transition-colors",
                     amount === p ? "border-sheen bg-primary/20 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -167,9 +168,9 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             </div>
             <div>
               <label htmlFor="amount" className="text-xs text-muted-foreground">Custom amount (₹10 – ₹50,000)</label>
-              <Input id="amount" type="number" min={10} max={50000} value={amount} onChange={(e) => setAmount(Math.floor(Number(e.target.value) || 0))} className="mt-1 bg-background/50 font-mono" />
+              <Input id="amount" type="number" min={10} max={50000} value={amount} onChange={(e) => setAmount(Math.floor(Number(e.target.value) || 0))} className="mt-1 h-11 bg-background/50 font-mono" />
             </div>
-            <Button variant="discord" size="xl" className="w-full" disabled={pay.isPending || payDisabled || amount < 10 || amount > 50000} onClick={() => pay.mutate()}>
+            <Button variant="discord" size="xl" className="w-full min-h-[44px]" disabled={pay.isPending || payDisabled || amount < 10 || amount > 50000} onClick={() => pay.mutate()}>
               {pay.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Pay ₹{amount.toLocaleString("en-IN")}
             </Button>
             {payDisabled ? (
@@ -197,9 +198,9 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                 href={DISCORD_SUPPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 px-3 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-[#5865F2]/28 transition-colors"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#5865F2]/45 bg-[#5865F2]/15 px-3 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-[#5865F2]/28 transition-colors"
               >
-                <DiscordLogo className="size-4 text-[#8B95FF]" />
+                <DiscordLogo className="size-4 shrink-0 text-[#8B95FF]" />
                 <span>Discord Support</span>
               </a>
               )}
@@ -209,16 +210,16 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-colors"
               >
-                <MessageCircle className="size-4" />
-                <span>WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
+                <MessageCircle className="size-4 shrink-0" />
+                <span className="truncate">WhatsApp ({WHATSAPP_SUPPORT_DISPLAY})</span>
               </a>
             </div>
           </TabsContent>
           <TabsContent value="promo" className="mt-4 space-y-4">
-            <Input placeholder="Enter promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="bg-background/50 font-mono uppercase" />
-            <Button variant="ivory" size="xl" className="w-full" disabled={promo.isPending || code.trim().length < 3} onClick={() => promo.mutate()}>
+            <Input placeholder="Enter promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="h-11 bg-background/50 font-mono uppercase" />
+            <Button variant="ivory" size="xl" className="w-full min-h-[44px]" disabled={promo.isPending || code.trim().length < 3} onClick={() => promo.mutate()}>
               {promo.isPending ? <Loader2 className="animate-spin" /> : <Gift />} Redeem code
             </Button>
           </TabsContent>

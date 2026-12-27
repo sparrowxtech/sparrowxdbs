@@ -142,30 +142,30 @@ export function InfraDiagnosticsPanel({
         : "analyzing";
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {/* Header Card */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-4">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-4 min-w-0">
           <div className="hidden sm:block shrink-0 -my-2">
             <RowieMascot3D pose={rowiePose} size="md" />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <h2 className="text-lg font-bold text-white">
               Server Diagnostics &amp; Auto-Fix
             </h2>
-            <p className="text-xs text-zinc-400 max-w-2xl">
+            <p className="text-xs text-zinc-400 max-w-2xl break-words">
               Probes live compute state, stuck locks, CPU/RAM/disk pressure, SSH ({server.sshPort || 22}), RDP (3389), DNS/network stack, and Guest Agent for <strong className="text-zinc-200">{server.name}</strong> ({server.ipv4}) — and auto-repairs failures in one click.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
+          <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none px-1">
             <input
               type="checkbox"
               checked={includeRdpCheck}
               onChange={(e) => setIncludeRdpCheck(e.target.checked)}
-              className="rounded border-white/20 bg-black accent-sky-400"
+              className="size-4 rounded border-white/20 bg-black accent-sky-400"
             />
             <span>Check RDP (3389)</span>
           </label>
@@ -173,7 +173,7 @@ export function InfraDiagnosticsPanel({
             type="button"
             disabled={scanning || Boolean(fixingAction)}
             onClick={() => void runAutoFix("optimize_low_latency")}
-            className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/22 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer transition-colors"
+            className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/22 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer transition-colors"
           >
             {fixingAction === "optimize_low_latency" ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -190,7 +190,7 @@ export function InfraDiagnosticsPanel({
             type="button"
             disabled={scanning || Boolean(fixingAction)}
             onClick={() => void runScan()}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-black cursor-pointer transition-colors"
+            className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-black cursor-pointer transition-colors"
           >
             {scanning ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -244,8 +244,8 @@ export function InfraDiagnosticsPanel({
       {report && (
         <div className="space-y-5">
           {/* Live Probe Grid */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-400">Health Score</div>
               <div
                 className={`mt-1 text-2xl font-bold tabular-nums ${
@@ -258,23 +258,23 @@ export function InfraDiagnosticsPanel({
               >
                 {report.healthScore} / 100
               </div>
-              <div className="text-[11px] text-zinc-500">{WORKLOAD_LABELS[report.workloadMode]}</div>
+              <div className="text-[11px] text-zinc-500 truncate">{WORKLOAD_LABELS[report.workloadMode]}</div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="text-[10px] font-mono uppercase text-zinc-400">Power &amp; Lock</div>
-              <div className="mt-1 text-sm font-bold uppercase text-white">
+              <div className="mt-1 text-sm font-bold uppercase text-white truncate">
                 {report.probes.powerState}
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-zinc-500 truncate">
                 {report.probes.lockState ? `Locked: ${report.probes.lockState}` : "No stale locks"}
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>SSH :{report.probes.sshPort}</span>
-                <Terminal className="size-3 text-sky-400" />
+                <Terminal className="size-3 text-sky-400 shrink-0" />
               </div>
               <div
                 className={`mt-1 text-sm font-bold ${
@@ -294,10 +294,10 @@ export function InfraDiagnosticsPanel({
               <div className="text-[11px] text-zinc-500">Live TCP probe</div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>RDP :3389</span>
-                <Monitor className="size-3 text-violet-400" />
+                <Monitor className="size-3 text-violet-400 shrink-0" />
               </div>
               <div
                 className={`mt-1 text-sm font-bold ${
@@ -317,10 +317,10 @@ export function InfraDiagnosticsPanel({
               <div className="text-[11px] text-zinc-500">Windows / XRDP</div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
+            <div className="min-w-0 min-[360px]:col-span-2 lg:col-span-1 rounded-xl border border-white/[0.08] bg-[#050505] p-3.5">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase text-zinc-400">
                 <span>Guest Agent</span>
-                <Wifi className="size-3 text-emerald-400" />
+                <Wifi className="size-3 text-emerald-400 shrink-0" />
               </div>
               <div
                 className={`mt-1 text-sm font-bold ${
@@ -329,7 +329,7 @@ export function InfraDiagnosticsPanel({
               >
                 {report.probes.guestAgentOnline ? "ONLINE" : "OFFLINE"}
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-zinc-500 break-words">
                 CPU {report.telemetry.cpuPct}% · RAM {report.telemetry.ramPct}% · Disk {report.telemetry.diskPct}%
               </div>
             </div>
@@ -337,32 +337,32 @@ export function InfraDiagnosticsPanel({
 
           {/* Resource Mini Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                <Cpu className="size-3.5 text-sky-400" /> CPU Load
+                <Cpu className="size-3.5 text-sky-400 shrink-0" /> CPU Load
               </span>
               <span className="text-white font-semibold">{report.telemetry.cpuPct}%</span>
             </div>
-            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-zinc-400">Memory</span>
               <span className="text-white font-semibold">
                 {report.telemetry.ramUsedGb} / {report.telemetry.ramTotalGb} GB ({report.telemetry.ramPct}%)
               </span>
             </div>
-            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                <HardDrive className="size-3.5 text-amber-300" /> Root Disk
+                <HardDrive className="size-3.5 text-amber-300 shrink-0" /> Root Disk
               </span>
               <span className="text-white font-semibold">{report.telemetry.diskPct}% used</span>
             </div>
           </div>
 
           {report.probes.lowLatency && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-[#0A0A0A] text-xs font-mono tabular-nums">
-              <div className="px-3.5 py-2.5">
-                <div className="text-[10px] text-zinc-400 uppercase">TCP Congestion</div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08] rounded-lg overflow-hidden text-xs font-mono tabular-nums">
+              <div className="bg-[#0A0A0A] px-3.5 py-2.5 min-w-0">
+                <div className="text-[10px] text-zinc-400 uppercase truncate">TCP Congestion</div>
                 <div
-                  className={`mt-0.5 font-semibold ${
+                  className={`mt-0.5 font-semibold truncate ${
                     report.probes.lowLatency.congestionControl === "bbr"
                       ? "text-emerald-400"
                       : "text-amber-300"
@@ -371,10 +371,10 @@ export function InfraDiagnosticsPanel({
                   {report.probes.lowLatency.congestionControl || "unknown"}
                 </div>
               </div>
-              <div className="px-3.5 py-2.5">
-                <div className="text-[10px] text-zinc-400 uppercase">Queue Disc</div>
+              <div className="bg-[#0A0A0A] px-3.5 py-2.5 min-w-0">
+                <div className="text-[10px] text-zinc-400 uppercase truncate">Queue Disc</div>
                 <div
-                  className={`mt-0.5 font-semibold ${
+                  className={`mt-0.5 font-semibold truncate ${
                     report.probes.lowLatency.qdisc === "fq"
                       ? "text-emerald-400"
                       : "text-amber-300"
@@ -383,10 +383,10 @@ export function InfraDiagnosticsPanel({
                   {report.probes.lowLatency.qdisc || "unknown"}
                 </div>
               </div>
-              <div className="px-3.5 py-2.5">
-                <div className="text-[10px] text-zinc-400 uppercase">Idle Cwnd Keep</div>
+              <div className="bg-[#0A0A0A] px-3.5 py-2.5 min-w-0">
+                <div className="text-[10px] text-zinc-400 uppercase truncate">Idle Cwnd Keep</div>
                 <div
-                  className={`mt-0.5 font-semibold ${
+                  className={`mt-0.5 font-semibold truncate ${
                     report.probes.lowLatency.slowStartAfterIdle === false
                       ? "text-emerald-400"
                       : "text-amber-300"
@@ -395,10 +395,10 @@ export function InfraDiagnosticsPanel({
                   {report.probes.lowLatency.slowStartAfterIdle === false ? "on" : "off"}
                 </div>
               </div>
-              <div className="px-3.5 py-2.5">
-                <div className="text-[10px] text-zinc-400 uppercase">6h Auto-Maintain</div>
+              <div className="bg-[#0A0A0A] px-3.5 py-2.5 min-w-0">
+                <div className="text-[10px] text-zinc-400 uppercase truncate">6h Auto-Maintain</div>
                 <div
-                  className={`mt-0.5 font-semibold ${
+                  className={`mt-0.5 font-semibold truncate ${
                     report.probes.lowLatency.maintenanceTimerActive
                       ? "text-emerald-400"
                       : "text-amber-300"
@@ -412,10 +412,10 @@ export function InfraDiagnosticsPanel({
 
           {/* Healthy vs Auto-Fix Prompt */}
           {report.issues.length === 0 ? (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="size-5 text-emerald-400 shrink-0" />
-                <div>
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0">
                   <div className="text-sm font-semibold text-white">
                     Instance Healthy — All VPS / VDS / RDP Checks Passed
                   </div>
@@ -427,7 +427,7 @@ export function InfraDiagnosticsPanel({
               <button
                 type="button"
                 onClick={() => void runScan()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-white cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs text-white cursor-pointer shrink-0"
               >
                 <RefreshCw className="size-3.5" /> Re-Scan
               </button>
@@ -435,8 +435,8 @@ export function InfraDiagnosticsPanel({
           ) : (
             <div className="space-y-3">
               {report.autoFixableCount > 0 && (
-                <div className="rounded-xl border border-sky-400/35 bg-sky-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
+                <div className="rounded-xl border border-sky-400/35 bg-sky-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
                     <div className="text-sm font-bold text-white">
                       {report.issues.length} Issue(s) Detected — Ready to Auto-Fix ({report.autoFixableCount} automatic)
                     </div>
@@ -448,7 +448,7 @@ export function InfraDiagnosticsPanel({
                     type="button"
                     disabled={Boolean(fixingAction) || scanning}
                     onClick={() => void runAutoFix("fix_all")}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-black cursor-pointer shrink-0"
+                    className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-black cursor-pointer shrink-0"
                   >
                     {fixingAction === "fix_all" ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -487,14 +487,14 @@ export function InfraDiagnosticsPanel({
                                 : "text-sky-300"
                           }`}
                         />
-                        <span className="text-sm font-semibold text-white">{issue.title}</span>
+                        <span className="text-sm font-semibold text-white break-words">{issue.title}</span>
                         <span className="rounded-full border border-white/15 bg-black/40 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
                           {issue.code}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-300 leading-relaxed">{issue.detail}</p>
+                      <p className="text-xs text-zinc-300 leading-relaxed break-words">{issue.detail}</p>
                       {issue.evidence && (
-                        <code className="inline-block rounded bg-black/50 border border-white/10 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                        <code className="inline-block max-w-full break-all rounded bg-black/50 border border-white/10 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
                           {issue.evidence}
                         </code>
                       )}
@@ -505,7 +505,7 @@ export function InfraDiagnosticsPanel({
                         type="button"
                         disabled={Boolean(fixingAction) || scanning}
                         onClick={() => void runAutoFix(issue.fixAction!)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-emerald-200 cursor-pointer shrink-0"
+                        className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-emerald-200 cursor-pointer shrink-0"
                       >
                         {fixingAction === issue.fixAction ? (
                           <Loader2 className="size-3.5 animate-spin" />
@@ -531,7 +531,7 @@ export function InfraDiagnosticsPanel({
                 {fixSteps.map((step, idx) => (
                   <div
                     key={`${step.action}-${idx}`}
-                    className="flex items-start gap-2 rounded-lg border border-white/[0.05] bg-[#0A0A0A] px-3 py-2"
+                    className="flex flex-wrap sm:flex-nowrap items-start gap-2 rounded-lg border border-white/[0.05] bg-[#0A0A0A] px-3 py-2"
                   >
                     <span
                       className={`shrink-0 uppercase font-bold ${
@@ -544,7 +544,7 @@ export function InfraDiagnosticsPanel({
                     >
                       [{step.status}]
                     </span>
-                    <span className="text-zinc-200">{step.detail}</span>
+                    <span className="text-zinc-200 break-words min-w-0">{step.detail}</span>
                   </div>
                 ))}
               </div>

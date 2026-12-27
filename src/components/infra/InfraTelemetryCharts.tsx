@@ -153,13 +153,13 @@ export function InfraTelemetryCharts({
   return (
     <section
       aria-label="Live Hardware Telemetry"
-      className="rounded-xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden"
+      className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] overflow-hidden"
     >
       {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 sm:px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-            <Activity className="size-4 text-sky-400" aria-hidden="true" />
+            <Activity className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
             <span>Live Hardware Telemetry</span>
           </div>
           <span
@@ -191,11 +191,11 @@ export function InfraTelemetryCharts({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           <div
             role="tablist"
             aria-label="Telemetry timeframe"
-            className="inline-flex rounded-lg border border-white/10 bg-[#070A10] p-0.5"
+            className="inline-flex flex-1 sm:flex-initial rounded-lg border border-white/10 bg-[#070A10] p-0.5"
           >
             {TIMEFRAME_OPTIONS.map((opt) => (
               <button
@@ -204,7 +204,7 @@ export function InfraTelemetryCharts({
                 role="tab"
                 aria-selected={timeframe === opt.id}
                 onClick={() => setTimeframe(opt.id)}
-                className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[34px] rounded-md px-3 py-1 font-mono text-xs sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   timeframe === opt.id
                     ? "bg-white/12 text-white"
                     : "text-zinc-400 hover:text-zinc-200"
@@ -218,10 +218,10 @@ export function InfraTelemetryCharts({
             type="button"
             onClick={() => void loadMetrics(timeframe, true)}
             aria-label="Refresh telemetry graphs"
-            className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-[#070A10] text-zinc-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#070A10] text-zinc-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
           >
             <RefreshCw
-              className={`size-3.5 ${refreshing ? "animate-spin text-sky-400" : ""}`}
+              className={`size-4 sm:size-3.5 ${refreshing ? "animate-spin text-sky-400" : ""}`}
               aria-hidden="true"
             />
           </button>
@@ -230,13 +230,13 @@ export function InfraTelemetryCharts({
 
       {/* Charts Body */}
       {loading && points.length === 0 ? (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="lg:col-span-2 h-56 rounded-lg bg-white/[0.03] animate-pulse" />
           <div className="h-44 rounded-lg bg-white/[0.03] animate-pulse" />
           <div className="h-44 rounded-lg bg-white/[0.03] animate-pulse" />
         </div>
       ) : points.length === 0 ? (
-        <div className="px-6 py-12 text-center space-y-2">
+        <div className="px-4 sm:px-6 py-10 sm:py-12 text-center space-y-2">
           <div className="text-sm font-medium text-zinc-300">
             No telemetry samples yet for this timeframe
           </div>
@@ -246,14 +246,14 @@ export function InfraTelemetryCharts({
           </p>
         </div>
       ) : (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Primary Chart: CPU & Memory Utilization */}
-          <div className="lg:col-span-2 rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+          <div className="min-w-0 lg:col-span-2 rounded-lg border border-white/[0.06] bg-[#070A10] p-3.5 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-zinc-200">
                 CPU &amp; Memory Utilization (%)
               </div>
-              <div className="flex items-center gap-4 font-mono text-[11px] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-sky-300">
                   <span className="size-2 rounded-sm bg-sky-400" aria-hidden="true" />
                   CPU {current ? `${current.cpuPct.toFixed(1)}%` : "—"}
@@ -264,9 +264,9 @@ export function InfraTelemetryCharts({
                 </span>
               </div>
             </div>
-            <div className="h-56 w-full">
+            <div className="h-52 sm:h-56 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="spxCpuGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.28} />
@@ -279,7 +279,7 @@ export function InfraTelemetryCharts({
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={28} />
-                  <YAxis domain={[0, 100]} stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                  <YAxis width={36} domain={[0, 100]} stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
                   <Tooltip content={<TelemetryTooltip unit="%" ramTotalGb={ramTotalGb} />} />
                   <Area
                     type="monotone"
@@ -305,10 +305,10 @@ export function InfraTelemetryCharts({
           </div>
 
           {/* Network Throughput */}
-          <div className="rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#070A10] p-3.5 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                <Network className="size-3.5 text-cyan-400" aria-hidden="true" />
+                <Network className="size-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
                 <span>Network Throughput (Mbps)</span>
               </div>
               <div className="flex items-center gap-3 font-mono text-[10px] tabular-nums">
@@ -320,9 +320,9 @@ export function InfraTelemetryCharts({
                 </span>
               </div>
             </div>
-            <div className="h-44 w-full">
+            <div className="h-44 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="spxNetInGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.26} />
@@ -335,7 +335,7 @@ export function InfraTelemetryCharts({
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
-                  <YAxis stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis width={36} stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
                   <Tooltip content={<TelemetryTooltip unit="Mbps" />} />
                   <Area
                     type="monotone"
@@ -361,10 +361,10 @@ export function InfraTelemetryCharts({
           </div>
 
           {/* Disk I/O */}
-          <div className="rounded-lg border border-white/[0.06] bg-[#070A10] p-4">
+          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#070A10] p-3.5 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                <HardDrive className="size-3.5 text-violet-400" aria-hidden="true" />
+                <HardDrive className="size-3.5 text-violet-400 shrink-0" aria-hidden="true" />
                 <span>NVMe Disk I/O (MB/s)</span>
               </div>
               <div className="flex items-center gap-3 font-mono text-[10px] tabular-nums">
@@ -372,9 +372,9 @@ export function InfraTelemetryCharts({
                 <span className="text-amber-300">Write</span>
               </div>
             </div>
-            <div className="h-44 w-full">
+            <div className="h-44 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={points} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+                <AreaChart data={points} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="spxDiskReadGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#A78BFA" stopOpacity={0.26} />
@@ -387,7 +387,7 @@ export function InfraTelemetryCharts({
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="label" stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
-                  <YAxis stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis width={36} stroke="#71717A" fontSize={10} tickLine={false} axisLine={false} />
                   <Tooltip content={<TelemetryTooltip unit="MB/s" />} />
                   <Area
                     type="monotone"

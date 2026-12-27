@@ -156,11 +156,11 @@ export function AdminPteroSecurityAuditor() {
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#050505] p-5 text-zinc-100">
+    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 text-zinc-100 min-w-0 max-w-full overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShieldAlert className="size-5 text-amber-400" />
-          <div>
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <ShieldAlert className="size-5 text-amber-400 shrink-0" />
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-white">
               Pterodactyl Real-Time Security Audit &amp; Auto-Ban
             </h2>
@@ -174,6 +174,7 @@ export function AdminPteroSecurityAuditor() {
             type="button"
             size="sm"
             variant="secondary"
+            className="min-h-[44px] sm:min-h-0"
             disabled={busy === "dry-scan"}
             onClick={() => void postAction({ action: "scan_now", dryRun: true }, "dry-scan")}
           >
@@ -183,7 +184,7 @@ export function AdminPteroSecurityAuditor() {
             type="button"
             size="sm"
             disabled={busy === "live-scan"}
-            className="bg-amber-500 text-zinc-950 font-semibold hover:bg-amber-400"
+            className="min-h-[44px] sm:min-h-0 bg-amber-500 text-zinc-950 font-semibold hover:bg-amber-400"
             onClick={() => void postAction({ action: "scan_now", dryRun: false }, "live-scan")}
           >
             {busy === "live-scan" ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
@@ -204,7 +205,7 @@ export function AdminPteroSecurityAuditor() {
             void postAction({ action: "update_policy", ...policy, whitelistedServerIds }, "save-policy");
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-[11px] text-zinc-400 space-y-1">
               Enforcement Mode
               <select
@@ -212,7 +213,7 @@ export function AdminPteroSecurityAuditor() {
                 onChange={(e) =>
                   setPolicy({ ...policy, enforcementMode: e.target.value as SecurityPolicy["enforcementMode"] })
                 }
-                className="w-full rounded-md border border-white/[0.08] bg-[#000000] px-2.5 py-2 text-xs text-white"
+                className="h-11 sm:h-9 w-full rounded-md border border-white/[0.08] bg-[#000000] px-2.5 py-2 text-xs text-white"
               >
                 <option value="audit_only">Audit Only (Log &amp; Alert)</option>
                 <option value="auto_suspend">Auto-Suspend Abusers</option>
@@ -226,7 +227,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.cpuAbuseThresholdPct}
                 onChange={(e) => setPolicy({ ...policy, cpuAbuseThresholdPct: Number(e.target.value) })}
-                className="border-white/[0.08] bg-[#000000] text-xs"
+                className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -235,7 +236,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.cpuAbuseStrikes}
                 onChange={(e) => setPolicy({ ...policy, cpuAbuseStrikes: Number(e.target.value) })}
-                className="border-white/[0.08] bg-[#000000] text-xs"
+                className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -244,7 +245,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.maxFreePerIp}
                 onChange={(e) => setPolicy({ ...policy, maxFreePerIp: Number(e.target.value) })}
-                className="border-white/[0.08] bg-[#000000] text-xs"
+                className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -253,7 +254,7 @@ export function AdminPteroSecurityAuditor() {
                 type="number"
                 value={policy.maxFreePerSubnet}
                 onChange={(e) => setPolicy({ ...policy, maxFreePerSubnet: Number(e.target.value) })}
-                className="border-white/[0.08] bg-[#000000] text-xs"
+                className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
@@ -264,7 +265,7 @@ export function AdminPteroSecurityAuditor() {
                 onChange={(e) =>
                   setPolicy({ ...policy, minDiscordAccountAgeDays: Number(e.target.value) })
                 }
-                className="border-white/[0.08] bg-[#000000] text-xs"
+                className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs"
               />
             </label>
           </div>
@@ -275,11 +276,11 @@ export function AdminPteroSecurityAuditor() {
               value={whitelistText}
               onChange={(e) => setWhitelistText(e.target.value)}
               placeholder="e.g. 1, 4, 12"
-              className="border-white/[0.08] bg-[#000000] text-xs font-mono"
+              className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs font-mono"
             />
           </label>
 
-          <div className="flex flex-wrap gap-4 text-xs text-zinc-200">
+          <div className="flex flex-wrap gap-3 sm:gap-4 text-xs text-zinc-200">
             {(
               [
                 ["enabled", "Auto-Scan Active"],
@@ -294,19 +295,19 @@ export function AdminPteroSecurityAuditor() {
                 ["blockVpnProxy", "Block Tor / Proxy Headers"],
               ] as const
             ).map(([k, label]) => (
-              <label key={k} className="inline-flex items-center gap-2 cursor-pointer">
+              <label key={k} className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={policy[k]}
                   onChange={(e) => setPolicy({ ...policy, [k]: e.target.checked })}
-                  className="accent-amber-500"
+                  className="accent-amber-500 shrink-0"
                 />
-                {label}
+                <span>{label}</span>
               </label>
             ))}
           </div>
 
-          <Button type="submit" disabled={busy === "save-policy"} className="bg-white text-black font-semibold hover:bg-zinc-200">
+          <Button type="submit" disabled={busy === "save-policy"} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-white text-black font-semibold hover:bg-zinc-200">
             <Save className="size-3.5" /> Save Security Policy
           </Button>
         </form>
@@ -314,7 +315,7 @@ export function AdminPteroSecurityAuditor() {
 
       {/* Manual Ban */}
       <form
-        className="grid gap-2.5 rounded-xl border border-rose-500/25 bg-[#0A0505] p-4 sm:grid-cols-5"
+        className="grid grid-cols-1 gap-2.5 rounded-xl border border-rose-500/25 bg-[#0A0505] p-4 sm:grid-cols-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!banEmail.trim() || !banReason.trim()) return;
@@ -336,22 +337,22 @@ export function AdminPteroSecurityAuditor() {
           placeholder="Abuser email to ban"
           value={banEmail}
           onChange={(e) => setBanEmail(e.target.value)}
-          className="border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
+          className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
         />
         <Input
           placeholder="Ban reason (e.g. XMRig miner)"
           value={banReason}
           onChange={(e) => setBanReason(e.target.value)}
-          className="border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
+          className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
         />
-        <Button type="submit" variant="destructive" size="sm" disabled={busy === "ban-client"}>
+        <Button type="submit" variant="destructive" size="sm" className="min-h-[44px] sm:min-h-0" disabled={busy === "ban-client"}>
           <Ban className="size-3.5" /> Ban &amp; Suspend
         </Button>
       </form>
 
       {/* Active Ban List & Unban History */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2 rounded-xl border border-rose-500/25 bg-[#0A0A0A] p-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-2 rounded-xl border border-rose-500/25 bg-[#0A0A0A] p-4">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
             <Ban className="size-3.5" /> Active Ban List ({banned.length})
           </h3>
@@ -393,7 +394,7 @@ export function AdminPteroSecurityAuditor() {
           )}
         </div>
 
-        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-[#0A0A0A] p-4">
+        <div className="min-w-0 space-y-2 rounded-xl border border-emerald-500/25 bg-[#0A0A0A] p-4">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
             <ShieldCheck className="size-3.5" /> Unban List / History ({unbannedHistory.length})
           </h3>
@@ -423,8 +424,8 @@ export function AdminPteroSecurityAuditor() {
       </div>
 
       {/* Audit Log Feed */}
-      <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0A0A0A]">
-        <table className="w-full text-left text-xs">
+      <div className="overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#0A0A0A]">
+        <table className="w-full min-w-[720px] text-left text-xs">
           <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-zinc-400">
             <tr>
               <th className="px-4 py-3">Severity</th>

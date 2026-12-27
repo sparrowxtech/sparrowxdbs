@@ -113,10 +113,10 @@ function AdminNativeDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={cn("spx-native-dialog theme-dashboard", maxWidthClass)}
+      className={cn("spx-native-dialog theme-dashboard w-[calc(100vw-1rem)] sm:w-full", maxWidthClass)}
       {...closedByProps}
     >
-      <div className="max-h-[88dvh] overflow-y-auto p-6 space-y-4">{children}</div>
+      <div className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4">{children}</div>
     </dialog>
   );
 }
@@ -311,14 +311,14 @@ export function AdminControlPanel() {
   }
 
   return (
-    <section aria-label="SparrowX Game Admin Control Panel" className="surface-3d rim-sheen rounded-3xl p-6 space-y-6">
+    <section aria-label="SparrowX Game Admin Control Panel" className="surface-3d rim-sheen rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-5 sm:space-y-6 min-w-0">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+        <div className="space-y-1 min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 break-all">
             Super Admin · {data.adminEmail}
           </p>
-          <h2 className="font-display text-xl font-bold text-foreground">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
             Client Area Admin Control Plane
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -330,7 +330,7 @@ export function AdminControlPanel() {
           type="button"
           size="sm"
           variant="secondary"
-          className="rounded-xl self-start sm:self-auto"
+          className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl sm:self-auto"
           disabled={isFetching}
           onClick={() => void refetch()}
         >
@@ -340,7 +340,7 @@ export function AdminControlPanel() {
       </div>
 
       {/* Live Admin KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Total Clients", value: data.stats.totalClients.toLocaleString("en-IN"), icon: Users, accent: "text-sky-300" },
           { label: "Wallet Coins Supply", value: `${data.stats.totalCoins.toLocaleString("en-IN")} coins`, icon: SparrowxCoinIcon, accent: "text-[#C7D2FE]" },
@@ -349,12 +349,12 @@ export function AdminControlPanel() {
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className="rounded-2xl border border-border bg-[#05060a] p-4">
+            <div key={kpi.label} className="min-w-0 rounded-2xl border border-border bg-[#05060a] p-3.5 sm:p-4">
               <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span className="text-[11px] font-medium">{kpi.label}</span>
-                <Icon className={`size-4 ${kpi.accent}`} aria-hidden="true" />
+                <span className="text-[11px] font-medium truncate">{kpi.label}</span>
+                <Icon className={`size-4 shrink-0 ${kpi.accent}`} aria-hidden="true" />
               </div>
-              <p className={`mt-2 font-display text-lg font-bold tabular-nums ${kpi.accent}`}>{kpi.value}</p>
+              <p className={`mt-2 font-display text-base sm:text-lg font-bold tabular-nums break-words ${kpi.accent}`}>{kpi.value}</p>
             </div>
           );
         })}
@@ -383,7 +383,7 @@ export function AdminControlPanel() {
               role="tab"
               aria-selected={selected}
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] sm:min-h-0 whitespace-nowrap inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 text-xs font-semibold transition-colors ${
                 selected ? "text-white" : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -396,8 +396,8 @@ export function AdminControlPanel() {
 
       {/* TAB 1: USERS & COINS */}
       <div role="tabpanel" aria-labelledby={`${baseId}-tab-users`} hidden={tab !== "users"} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="search" className="relative flex-1 min-w-[240px] max-w-md">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div role="search" className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
             <label htmlFor={`${baseId}-user-search`} className="sr-only">
               Search users by email or username
             </label>
@@ -408,7 +408,7 @@ export function AdminControlPanel() {
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
               placeholder="Search user email, name, or Panel username…"
-              className="h-10 w-full rounded-xl border border-border bg-[#05060a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
+              className="h-11 sm:h-10 w-full rounded-xl border border-border bg-[#05060a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
           <span className="font-mono text-xs text-muted-foreground">
@@ -547,8 +547,8 @@ export function AdminControlPanel() {
 
       {/* TAB 2: SUBSCRIPTIONS & PLANS */}
       <div role="tabpanel" aria-labelledby={`${baseId}-tab-subscriptions`} hidden={tab !== "subscriptions"} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="search" className="relative flex-1 min-w-[240px] max-w-md">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div role="search" className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
             <label htmlFor={`${baseId}-sub-search`} className="sr-only">
               Search subscriptions by user email, plan name, or server ID
             </label>
@@ -559,18 +559,18 @@ export function AdminControlPanel() {
               value={subSearch}
               onChange={(e) => setSubSearch(e.target.value)}
               placeholder="Search user email, plan name, or Server #ID…"
-              className="h-10 w-full rounded-xl border border-border bg-[#05060a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
+              className="h-11 sm:h-10 w-full rounded-xl border border-border bg-[#05060a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5 sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(["all", "active", "expired", "cancelled"] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setSubStatusFilter(st)}
                 className={cn(
-                  "rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors",
+                  "shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors",
                   subStatusFilter === st
                     ? "border-emerald-400 bg-emerald-500/15 text-emerald-200"
                     : "border-border bg-[#05060a] text-muted-foreground hover:text-white",
@@ -844,11 +844,11 @@ export function AdminControlPanel() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" size="sm" variant="secondary" className="rounded-xl" onClick={() => setCoinTarget(null)}>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" onClick={() => setCoinTarget(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" variant="ivory" className="rounded-xl" disabled={coinsMutation.isPending}>
+                <Button type="submit" size="sm" variant="ivory" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" disabled={coinsMutation.isPending}>
                   {coinsMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <SparrowxCoinIcon className="size-4" />}
                   <span>Apply Coin Update</span>
                 </Button>
@@ -960,11 +960,11 @@ export function AdminControlPanel() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" size="sm" variant="secondary" className="rounded-xl" onClick={() => setGrantTarget(null)}>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" onClick={() => setGrantTarget(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" variant="ivory" className="rounded-xl" disabled={grantMutation.isPending}>
+                <Button type="submit" size="sm" variant="ivory" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" disabled={grantMutation.isPending}>
                   {grantMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
                   <span>Assign Subscription</span>
                 </Button>
@@ -1134,11 +1134,11 @@ export function AdminControlPanel() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" size="sm" variant="secondary" className="rounded-xl" onClick={() => setEditSub(null)}>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" onClick={() => setEditSub(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" variant="ivory" className="rounded-xl" disabled={updateSubMutation.isPending}>
+                <Button type="submit" size="sm" variant="ivory" className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-xl" disabled={updateSubMutation.isPending}>
                   {updateSubMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sliders className="size-3.5" />}
                   <span>Save Subscription &amp; Plan</span>
                 </Button>

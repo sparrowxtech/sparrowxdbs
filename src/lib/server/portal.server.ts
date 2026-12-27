@@ -4,6 +4,13 @@ import { decryptText, encryptText, generatePassword, sanitizeUsername } from "./
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "../user-uid";
 import * as db from "./db.server";
 import * as ptero from "./ptero.server";
+import { checkDbRateLimit } from "./db-auth.server";
+import {
+  assertValidPteroIdentifier,
+  assertValidPteroIntId,
+  checkGameAccountStanding,
+  sanitizePublicErrorMessage,
+} from "./tenant-security.server";
 import {
   BOOTSTRAP_PRIMARY_ADMIN_EMAIL,
   MASTER_SSO_COOKIE_NAME,
@@ -59,15 +66,168 @@ type DirectPteroCacheEntry = {
 // keep working seamlessly even when PostgREST is offline or unconfigured.
 const directPteroCache = new Map<string, DirectPteroCacheEntry>();
 const lastPteroSyncErrors = new Map<string, string>();
+const lastPteroServerErrors = new Map<string, string>();
+const lastPteroSyncAt = new Map<string, string>();
+
+export type PanelConnectivityStatus = "connected" | "degraded" | "unlinked" | "unconfigured";
+
+export type PanelHealthMeta = {
+  status: PanelConnectivityStatus;
+  configured: boolean;
+  linked: boolean;
+  ssoReady: boolean;
+  liveTelemetry: boolean;
+  lastSyncedAt: string | null;
+  message: string;
+};
+
+export type DashboardBillingSummary = {
+  activeServices: number;
+  suspendedServices: number;
+  unpaidInvoices: number;
+  unpaidInvoicesTotalInr: number;
+  openTickets: number;
+  nextDueDate: string | null;
+  dueSoonCount: number;
+  degraded: boolean;
+};
+
+export type GameDashboardPayload = DashboardData & {
+  panelHealth: PanelHealthMeta;
+  billingSummary: DashboardBillingSummary;
+};
+
+export type GameServerView = ServerView & {
+  diskUsedMb: number | null;
+  uptimeMs: number | null;
+  isSuspended: boolean;
+  isInstalling: boolean;
+  telemetryDegraded: boolean;
+  ssoUrl: string;
+};
 
 export class PortalError extends Error {
   constructor(
-    public code: "UNAUTHENTICATED" | "FORBIDDEN" | "INSUFFICIENT_COINS" | "NOT_FOUND" | "BAD_REQUEST" | "UNAVAILABLE",
+    public code:
+      | "UNAUTHENTICATED"
+      | "FORBIDDEN"
+      | "INSUFFICIENT_COINS"
+      | "NOT_FOUND"
+      | "BAD_REQUEST"
+      | "UNAVAILABLE"
+      | "RATE_LIMITED",
     message: string,
   ) {
     super(message);
     this.name = "PortalError";
   }
+}
+
+export function resetPortalCachesForTests(): void {
+  directPteroCache.clear();
+  lastPteroSyncErrors.clear();
+  lastPteroServerErrors.clear();
+  lastPteroSyncAt.clear();
+}
+
+async function assertActiveGameAccount(email: string): Promise<void> {
+  const standing = await checkGameAccountStanding(email).catch(() => ({
+    isBanned: false,
+    banReason: null,
+  }));
+  if (standing.isBanned) {
+    throw new PortalError("FORBIDDEN", "Your account is suspended from SparrowX Game Hosting.");
+  }
+  const { isMemberBlocked } = await import("./paymenter-engine.server");
+  const memberStanding = await isMemberBlocked(email).catch(() => ({
+    blocked: false,
+    status: "active" as const,
+  }));
+  if (memberStanding.blocked) {
+    throw new PortalError("FORBIDDEN", "Your account is suspended from SparrowX Game Hosting.");
+  }
+}
+
+function enforceActionRateLimit(
+  scope: string,
+  email: string,
+  limit: number,
+  windowMs = 60_000,
+): void {
+  const key = `${scope}:${email.trim().toLowerCase()}`;
+  const res = checkDbRateLimit(key, limit, windowMs);
+  if (!res.allowed) {
+    throw new PortalError(
+      "RATE_LIMITED",
+      `Too many requests. Please retry in ${res.retryAfterSec}s.`,
+    );
+  }
+}
+
+function buildPanelHealthMeta(input: {
+  configured: boolean;
+  linked: boolean;
+  ssoReady: boolean;
+  liveTelemetry: boolean;
+  email: string;
+}): PanelHealthMeta {
+  const cleanEmail = input.email.trim().toLowerCase();
+  const syncError = lastPteroSyncErrors.get(cleanEmail) ?? lastPteroServerErrors.get(cleanEmail) ?? null;
+  const lastSyncedAt = lastPteroSyncAt.get(cleanEmail) ?? null;
+
+  if (!input.configured) {
+    return {
+      status: "unconfigured",
+      configured: false,
+      linked: false,
+      ssoReady: false,
+      liveTelemetry: false,
+      lastSyncedAt,
+      message: "Game Panel integration is not configured.",
+    };
+  }
+  if (syncError) {
+    return {
+      status: "degraded",
+      configured: true,
+      linked: input.linked,
+      ssoReady: input.ssoReady,
+      liveTelemetry: input.liveTelemetry,
+      lastSyncedAt,
+      message: sanitizePublicErrorMessage(syncError, "Game Panel sync is temporarily degraded."),
+    };
+  }
+  if (!input.linked) {
+    return {
+      status: "unlinked",
+      configured: true,
+      linked: false,
+      ssoReady: false,
+      liveTelemetry: input.liveTelemetry,
+      lastSyncedAt,
+      message: "Game Panel account link is pending.",
+    };
+  }
+  if (!input.ssoReady) {
+    return {
+      status: "degraded",
+      configured: true,
+      linked: true,
+      ssoReady: false,
+      liveTelemetry: input.liveTelemetry,
+      lastSyncedAt,
+      message: "Panel API synced; 1-click SSO bridge is temporarily unavailable.",
+    };
+  }
+  return {
+    status: "connected",
+    configured: true,
+    linked: true,
+    ssoReady: true,
+    liveTelemetry: input.liveTelemetry,
+    lastSyncedAt,
+    message: "Connected to Game Panel",
+  };
 }
 
 const uid = () => crypto.randomUUID();
@@ -128,7 +288,7 @@ async function syncLivePteroUser(
   if (!integrations().pterodactyl) {
     lastPteroSyncErrors.set(
       claims.email.trim().toLowerCase(),
-      "PTERO_APPLICATION_API_KEY is not configured on the server yet. Run ovh/update.sh to auto-sync the Game Panel API key.",
+      "Game Panel API is not configured on this server.",
     );
     return null;
   }
@@ -152,6 +312,8 @@ async function syncLivePteroUser(
       liveUser = await ptero.findUserByEmail(email);
     }
 
+    const shouldBeAdmin = await isEffectiveGameAdmin(email);
+
     let passwordEnc: string | null = cached?.passwordEnc ?? client?.ptero_password_enc ?? null;
     if (passwordEnc && !(await tryDecrypt(passwordEnc))) {
       passwordEnc = null;
@@ -164,8 +326,14 @@ async function syncLivePteroUser(
         username: sanitizeUsername(displayName, claims.sub),
         firstName: displayName,
         password: freshPassword,
+        rootAdmin: shouldBeAdmin,
       });
       passwordEnc = await encryptText(freshPassword);
+    } else if (Boolean(liveUser.root_admin) !== shouldBeAdmin) {
+      const currentUser = liveUser;
+      liveUser = await ptero
+        .setUserRootAdmin(currentUser.id, shouldBeAdmin, currentUser)
+        .catch(() => currentUser);
     }
 
     let updatedClient = client;
@@ -191,6 +359,7 @@ async function syncLivePteroUser(
       passwordEnc,
     });
     lastPteroSyncErrors.delete(email);
+    lastPteroSyncAt.set(email, new Date().toISOString());
 
     return {
       client: updatedClient,
@@ -202,8 +371,8 @@ async function syncLivePteroUser(
   } catch (err) {
     const msg =
       err instanceof ptero.PteroError
-        ? `Game Panel API returned HTTP ${err.status}. Verify PTERO_APPLICATION_API_KEY permissions (Users Read+Write).`
-        : "Unable to reach Pterodactyl Game Panel API.";
+        ? `Game Panel API temporarily returned HTTP ${err.status}.`
+        : "Unable to reach Game Panel API. Please retry shortly.";
     lastPteroSyncErrors.set(email, msg);
     return null;
   }
@@ -283,17 +452,62 @@ async function ensureDirectPteroAccount(claims: MasterSsoClaims): Promise<Direct
   };
 }
 
-export async function dashboard(): Promise<DashboardData> {
+export async function dashboard(): Promise<GameDashboardPayload> {
   const claims = await requireGoogleUser();
   const ints = integrations();
   const client = await resolveLiveClient(claims);
-  const directPtero = !client?.ptero_user_id ? await ensureDirectPteroAccount(claims) : null;
-  const cachedDirect = directPteroCache.get(claims.email.trim().toLowerCase()) ?? directPtero;
+  const email = claims.email.trim().toLowerCase();
+  const cachedBefore = directPteroCache.get(email) ?? null;
+  const directPtero =
+    !client?.ptero_user_id && !cachedBefore ? await ensureDirectPteroAccount(claims) : null;
+  const cachedDirect = directPteroCache.get(email) ?? directPtero;
   const username = claims.email.split("@")[0] || "player";
+  const pteroUserId = client?.ptero_user_id ?? cachedDirect?.pteroUserId ?? null;
+  const base = panelUrl();
 
-  const hasValidPassword = Boolean(
-    (await tryDecrypt(cachedDirect?.passwordEnc)) || (await tryDecrypt(client?.ptero_password_enc)),
-  );
+  const [hasValidPassword, ssoReady, billing] = await Promise.all([
+    Promise.all([tryDecrypt(cachedDirect?.passwordEnc), tryDecrypt(client?.ptero_password_enc)]).then(
+      ([a, b]) => Boolean(a || b),
+    ),
+    pteroUserId && ints.pterodactyl
+      ? import("./ptero-sso.server")
+          .then(({ isPteroSsoReady }) => isPteroSsoReady(base))
+          .catch(() => false)
+      : Promise.resolve(false),
+    import("./paymenter-engine.server")
+      .then(({ getClientBillingDashboard }) => getClientBillingDashboard(email))
+      .catch(() => null),
+  ]);
+
+  const panelHealth = buildPanelHealthMeta({
+    configured: ints.pterodactyl,
+    linked: Boolean(pteroUserId),
+    ssoReady,
+    liveTelemetry: ints.pteroLiveUsage,
+    email,
+  });
+
+  const billingSummary: DashboardBillingSummary = billing
+    ? {
+        activeServices: billing.kpis.activeServices,
+        suspendedServices: billing.kpis.suspendedServices,
+        unpaidInvoices: billing.kpis.unpaidInvoicesCount,
+        unpaidInvoicesTotalInr: billing.kpis.unpaidInvoicesTotalInr,
+        openTickets: billing.kpis.openTicketsCount,
+        nextDueDate: billing.kpis.nextDueDate ?? billing.kpis.nextRenewalAt ?? null,
+        dueSoonCount: billing.kpis.dueSoonCount ?? 0,
+        degraded: Boolean(billing.degraded),
+      }
+    : {
+        activeServices: 0,
+        suspendedServices: 0,
+        unpaidInvoices: 0,
+        unpaidInvoicesTotalInr: 0,
+        openTickets: 0,
+        nextDueDate: null,
+        dueSoonCount: 0,
+        degraded: true,
+      };
 
   return {
     mode: "live",
@@ -311,18 +525,22 @@ export async function dashboard(): Promise<DashboardData> {
     },
     coins: client?.coins ?? 0,
     panel: {
-      url: panelUrl(),
+      url: base,
       username: cachedDirect?.pteroUsername ?? client?.ptero_username ?? null,
       hasPassword: hasValidPassword,
       email: cachedDirect?.email ?? client?.email ?? claims.email,
     },
     integrations: ints,
+    panelHealth,
+    billingSummary,
   };
 }
 
 export async function revealPassword(): Promise<string> {
   const claims = await requireGoogleUser();
   const email = claims.email.trim().toLowerCase();
+  await assertActiveGameAccount(email);
+  enforceActionRateLimit("game-pw-reveal", email, 15, 60_000);
 
   // Check freshest in-memory cache first (guaranteed up-to-date right after a password reset)
   const cached = directPteroCache.get(email);
@@ -348,6 +566,9 @@ export async function resetPassword(
 ): Promise<{ password: string; username: string; email: string }> {
   const claims = await requireGoogleUser();
   const email = claims.email.trim().toLowerCase();
+  await assertActiveGameAccount(email);
+  enforceActionRateLimit("game-pw-reset", email, 5, 60_000);
+
   const client = await resolveLiveClient(claims);
   const synced = await syncLivePteroUser(claims, client);
 
@@ -355,7 +576,7 @@ export async function resetPassword(
   if (!pteroUserId) {
     throw new PortalError(
       "NOT_FOUND",
-      "Pterodactyl panel account is not linked yet (check PTERO_URL and PTERO_APPLICATION_API_KEY).",
+      "Game Panel account is not linked yet. Please retry once panel sync completes.",
     );
   }
 
@@ -364,7 +585,12 @@ export async function resetPassword(
     throw new PortalError("BAD_REQUEST", "Password must be between 8 and 64 characters");
   }
 
-  const updatedUser = await ptero.setUserPassword(pteroUserId, pw);
+  let updatedUser: Awaited<ReturnType<typeof ptero.setUserPassword>>;
+  try {
+    updatedUser = await ptero.setUserPassword(pteroUserId, pw);
+  } catch (err) {
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(err));
+  }
   const enc = await encryptText(pw);
 
   if (client) {
@@ -402,6 +628,14 @@ export async function subscriptions(): Promise<Subscription[]> {
 
 export async function renewSubscription(subscriptionId: string, days = RENEWAL_DAYS) {
   const claims = await requireGoogleUser();
+  const email = claims.email.trim().toLowerCase();
+  await assertActiveGameAccount(email);
+  enforceActionRateLimit("game-renew", email, 10, 60_000);
+
+  if (!Number.isInteger(days) || days < 1 || days > 365) {
+    throw new PortalError("BAD_REQUEST", "Renewal duration must be between 1 and 365 days.");
+  }
+
   const client = await resolveLiveClient(claims);
   if (!client) {
     throw new PortalError("UNAVAILABLE", "Database connection is required to renew subscriptions.");
@@ -410,6 +644,9 @@ export async function renewSubscription(subscriptionId: string, days = RENEWAL_D
   const sub = subs.find((s) => s.id === subscriptionId);
   if (!sub) {
     throw new PortalError("NOT_FOUND", "Subscription not found on your account.");
+  }
+  if (sub.status === "cancelled") {
+    throw new PortalError("BAD_REQUEST", "Cancelled subscriptions cannot be renewed.");
   }
   const cost = Math.max(1, Math.round((sub.priceCoins * days) / RENEWAL_DAYS));
   let balance: number;
@@ -428,10 +665,24 @@ export async function renewSubscription(subscriptionId: string, days = RENEWAL_D
 
   const baseTime = Math.max(Date.now(), new Date(sub.expiresAt).getTime());
   const nextExpiry = new Date(baseTime + days * 86400000).toISOString();
-  const updated = await db.updateSubscription(sub.id, {
-    status: "active",
-    expires_at: nextExpiry,
-  });
+  let updated: Subscription;
+  try {
+    updated = await db.updateSubscription(sub.id, {
+      status: "active",
+      expires_at: nextExpiry,
+    });
+  } catch {
+    await db
+      .creditCoins(
+        client.id,
+        cost,
+        "refund",
+        `Refund: ${sub.planName} renewal failed`,
+        `renew-refund:${uid()}`,
+      )
+      .catch(() => {});
+    throw new PortalError("UNAVAILABLE", "Subscription renewal failed and your credits were refunded.");
+  }
 
   if (sub.pteroServerId && integrations().pterodactyl) {
     await ptero.unsuspendServer(sub.pteroServerId).catch(() => {});
@@ -480,18 +731,27 @@ export async function transactions(): Promise<Transaction[]> {
   return db.listTransactions(client.id);
 }
 
-export async function servers(): Promise<ServerView[]> {
+export async function servers(): Promise<GameServerView[]> {
   const claims = await requireGoogleUser();
+  const email = claims.email.trim().toLowerCase();
   const client = await resolveLiveClient(claims);
   const direct = !client?.ptero_user_id ? await ensureDirectPteroAccount(claims) : null;
   const pteroUserId = client?.ptero_user_id ?? direct?.pteroUserId ?? null;
   if (!pteroUserId || !integrations().pterodactyl) return [];
 
   const base = panelUrl();
-  const [live, subs] = await Promise.all([
-    ptero.listUserServers(pteroUserId),
-    client ? db.listSubscriptions(client.id).catch(() => []) : Promise.resolve([]),
-  ]);
+  let live: ptero.LiveServer[];
+  const subsPromise = client ? db.listSubscriptions(client.id).catch(() => []) : Promise.resolve([]);
+  try {
+    live = await ptero.listUserServers(pteroUserId);
+    lastPteroServerErrors.delete(email);
+    lastPteroSyncAt.set(email, new Date().toISOString());
+  } catch (err) {
+    lastPteroServerErrors.set(email, ptero.formatPteroError(err));
+    return [];
+  }
+  const subs = await subsPromise;
+
   return live.map((s) => {
     const sub = subs.find((x) => x.pteroServerId === s.id);
     return {
@@ -512,26 +772,55 @@ export async function servers(): Promise<ServerView[]> {
       cpuLimit: s.cpuLimit,
       cpuUsed: s.cpuUsed,
       diskLimitGb: s.diskLimitGb,
+      diskUsedMb: s.diskUsedMb ?? null,
+      uptimeMs: s.uptimeMs ?? null,
+      isSuspended: Boolean(s.isSuspended || s.status === "SUSPENDED"),
+      isInstalling: Boolean(s.isInstalling || s.status === "INSTALLING"),
+      telemetryDegraded: Boolean(s.telemetryDegraded),
       expiresAt: sub?.expiresAt ?? null,
       manageUrl: `${base}/server/${s.identifier}`,
+      ssoUrl: `/api/game/panel-sso?next=${encodeURIComponent(`/server/${s.identifier}`)}`,
     };
   });
 }
 
-async function requireOwnedServer(serverId: number): Promise<{ pteroUserId: number; server: ptero.LiveServer }> {
+async function requireOwnedServer(
+  serverId: number,
+  options?: { allowSuspended?: boolean },
+): Promise<{ email: string; pteroUserId: number; server: ptero.LiveServer }> {
   const claims = await requireGoogleUser();
+  const email = claims.email.trim().toLowerCase();
+  await assertActiveGameAccount(email);
+
+  let validServerId: number;
+  try {
+    validServerId = assertValidPteroIntId(serverId, "serverId");
+  } catch {
+    throw new PortalError("BAD_REQUEST", "Invalid server ID.");
+  }
+
   const client = await resolveLiveClient(claims);
   const direct = !client?.ptero_user_id ? await ensureDirectPteroAccount(claims) : null;
   const pteroUserId = client?.ptero_user_id ?? direct?.pteroUserId ?? null;
   if (!pteroUserId || !integrations().pterodactyl) {
-    throw new PortalError("NOT_FOUND", "Pterodactyl panel account is not linked yet.");
+    throw new PortalError("NOT_FOUND", "Game Panel account is not linked yet.");
   }
-  const owned = await ptero.listUserServers(pteroUserId);
-  const server = owned.find((s) => s.id === serverId);
+
+  let owned: ptero.LiveServer[];
+  try {
+    owned = await ptero.listUserServers(pteroUserId);
+  } catch (err) {
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(err));
+  }
+
+  const server = owned.find((s) => s.id === validServerId);
   if (!server) {
-    throw new PortalError("BAD_REQUEST", "Server does not belong to your account.");
+    throw new PortalError("FORBIDDEN", "Server does not belong to your account.");
   }
-  return { pteroUserId, server };
+  if (!options?.allowSuspended && (server.status === "SUSPENDED" || server.isSuspended)) {
+    throw new PortalError("FORBIDDEN", "This server is suspended. Renew or contact support to restore access.");
+  }
+  return { email, pteroUserId, server };
 }
 
 export async function getEggDetails(nestId?: number, eggId?: number, service?: ServiceId) {
@@ -572,11 +861,11 @@ export async function getEggDetails(nestId?: number, eggId?: number, service?: S
 }
 
 export async function getServerConfig(serverId: number) {
-  await requireOwnedServer(serverId);
+  await requireOwnedServer(serverId, { allowSuspended: true });
   try {
     return await ptero.getServerConfig(serverId);
   } catch (e) {
-    throw new PortalError("UNAVAILABLE", e instanceof Error ? e.message : "Unable to load live server configuration");
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
   }
 }
 
@@ -591,7 +880,8 @@ export async function updateServerConfig(input: {
   reinstallAfter?: boolean | undefined;
   restartAfter?: boolean | undefined;
 }) {
-  const { server } = await requireOwnedServer(input.serverId);
+  const { email, server } = await requireOwnedServer(input.serverId);
+  enforceActionRateLimit("game-config", email, 12, 60_000);
   try {
     if (typeof input.name === "string" && input.name.trim().length > 0) {
       await ptero.updateServerDetails(input.serverId, {
@@ -615,17 +905,21 @@ export async function updateServerConfig(input: {
 
     return updated;
   } catch (e) {
-    throw new PortalError("UNAVAILABLE", e instanceof Error ? e.message : "Unable to save server configuration to Panel");
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
   }
 }
 
 export async function triggerServerReinstall(serverId: number) {
-  await requireOwnedServer(serverId);
+  const { email, server } = await requireOwnedServer(serverId);
+  enforceActionRateLimit("game-reinstall", email, 4, 60_000);
+  if (server.status === "INSTALLING" || server.isInstalling) {
+    throw new PortalError("BAD_REQUEST", "Server is already installing.");
+  }
   try {
     await ptero.reinstallServer(serverId);
     return { ok: true, message: "Server reinstall queued in Pterodactyl Panel." };
   } catch (e) {
-    throw new PortalError("UNAVAILABLE", e instanceof Error ? e.message : "Unable to reinstall server");
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
   }
 }
 
@@ -646,6 +940,8 @@ export async function deploy(
   const name = serverName.trim() || `${plan.name} Server`;
 
   const claims = await requireGoogleUser();
+  await assertActiveGameAccount(claims.email);
+  enforceActionRateLimit("game-deploy", claims.email, 6, 60_000);
   const client = await resolveLiveClient(claims);
   if (!client?.ptero_user_id) {
     throw new PortalError(
@@ -849,6 +1145,50 @@ export async function creditTopup(clientId: string, coins: number, paymentId: st
 }
 
 /**
+ * Ensures an email's Pterodactyl `root_admin` flag matches its Client Area admin role.
+ * Never demotes bootstrap or env-configured admins, and swallows panel network failures
+ * so Client Area IAM updates never fail when Pterodactyl is temporarily unreachable.
+ */
+export async function syncPteroAdminRoleForEmail(
+  email: string,
+  options?: { pteroUserId?: number | null; forceAdmin?: boolean },
+): Promise<{ synced: boolean; rootAdmin: boolean; pteroUserId: number | null }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !integrations().pterodactyl) {
+    return { synced: false, rootAdmin: false, pteroUserId: null };
+  }
+
+  const shouldBeAdmin =
+    options?.forceAdmin !== undefined
+      ? Boolean(options.forceAdmin) || isGameAdminEmail(cleanEmail)
+      : await isEffectiveGameAdmin(cleanEmail);
+
+  try {
+    let liveUser: ptero.PteroUserAttributes | null = null;
+    if (options?.pteroUserId) {
+      const byId = await ptero.getUserById(options.pteroUserId).catch(() => null);
+      if (byId && byId.email.trim().toLowerCase() === cleanEmail) {
+        liveUser = byId;
+      }
+    }
+    if (!liveUser) {
+      liveUser = await ptero.findUserByEmail(cleanEmail);
+    }
+    if (!liveUser) {
+      return { synced: false, rootAdmin: shouldBeAdmin, pteroUserId: null };
+    }
+    const updated = await ptero.setUserRootAdmin(liveUser.id, shouldBeAdmin, liveUser);
+    return {
+      synced: true,
+      rootAdmin: Boolean(updated.root_admin),
+      pteroUserId: updated.id,
+    };
+  } catch {
+    return { synced: false, rootAdmin: shouldBeAdmin, pteroUserId: null };
+  }
+}
+
+/**
  * Proactively provisions/links the Pterodactyl Game Panel user immediately upon
  * signup or sign-in (Google OAuth or Master SSO) so the account already exists
  * in game.panel.sparrowx.net before the user opens the dashboard or panel bridge.
@@ -918,7 +1258,14 @@ export async function getPanelLaunchInfo() {
   const hasPassword = Boolean(
     (await tryDecrypt(cachedDirect?.passwordEnc)) || (await tryDecrypt(client?.ptero_password_enc)),
   );
-  const ssoReady = pteroUserId ? await isPteroSsoReady(base) : false;
+  const ssoReady = pteroUserId ? await isPteroSsoReady(base).catch(() => false) : false;
+  const panelHealth = buildPanelHealthMeta({
+    configured: ints.pterodactyl,
+    linked: Boolean(pteroUserId),
+    ssoReady,
+    liveTelemetry: ints.pteroLiveUsage,
+    email,
+  });
   return {
     mode: "live" as const,
     panelUrl: base,
@@ -929,24 +1276,62 @@ export async function getPanelLaunchInfo() {
     hasPassword,
     syncError: pteroUserId ? null : (lastPteroSyncErrors.get(email) ?? null),
     ssoReady,
+    panelHealth,
   };
 }
 
-export async function powerAction(identifier: string, signal: "start" | "stop" | "restart") {
+export async function powerAction(
+  identifier: string,
+  signal: "start" | "stop" | "restart" | "kill",
+) {
   const claims = await requireGoogleUser();
-  const client = await resolveLiveClient(claims);
-  if (!client?.ptero_user_id) {
-    throw new PortalError("NOT_FOUND", "Pterodactyl panel account is not linked yet");
+  const email = claims.email.trim().toLowerCase();
+  await assertActiveGameAccount(email);
+  enforceActionRateLimit("game-power", email, 20, 60_000);
+
+  let cleanIdentifier: string;
+  try {
+    cleanIdentifier = assertValidPteroIdentifier(identifier);
+  } catch {
+    throw new PortalError("BAD_REQUEST", "Invalid server identifier.");
   }
-  const owned = await ptero.listUserServers(client.ptero_user_id);
-  if (!owned.some((s) => s.identifier === identifier)) {
-    throw new PortalError("BAD_REQUEST", "Server does not belong to your account");
+
+  const client = await resolveLiveClient(claims);
+  const direct = !client?.ptero_user_id ? await ensureDirectPteroAccount(claims) : null;
+  const pteroUserId = client?.ptero_user_id ?? direct?.pteroUserId ?? null;
+  if (!pteroUserId || !integrations().pterodactyl) {
+    throw new PortalError("NOT_FOUND", "Game Panel account is not linked yet.");
+  }
+
+  let owned: ptero.LiveServer[];
+  try {
+    owned = await ptero.listUserServers(pteroUserId);
+  } catch (err) {
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(err));
+  }
+
+  const target = owned.find(
+    (s) => s.identifier.toLowerCase() === cleanIdentifier.toLowerCase(),
+  );
+  if (!target) {
+    throw new PortalError("FORBIDDEN", "Server does not belong to your account.");
+  }
+  if (target.status === "SUSPENDED" || target.isSuspended) {
+    throw new PortalError("FORBIDDEN", "This server is suspended. Renew or contact support to restore access.");
+  }
+  if (target.status === "INSTALLING" || target.isInstalling) {
+    throw new PortalError("BAD_REQUEST", "Server is currently installing. Wait for installation to finish.");
   }
   try {
-    await ptero.sendServerPower(identifier, signal);
-    return { ok: true, signal, identifier, message: `Power signal (${signal}) sent to ${identifier}` };
+    await ptero.sendServerPower(target.identifier, signal);
+    return {
+      ok: true,
+      signal,
+      identifier: target.identifier,
+      message: `Power signal (${signal}) sent to ${target.identifier}`,
+    };
   } catch (e) {
-    throw new PortalError("UNAVAILABLE", e instanceof Error ? e.message : "Unable to send power signal");
+    throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
   }
 }
 
@@ -1435,6 +1820,11 @@ export async function adminSetClientAdminRole(input: {
       makeAdmin: input.makeAdmin,
     });
 
+    const pteroSync = await syncPteroAdminRoleForEmail(updated.email, {
+      pteroUserId: client.ptero_user_id,
+      forceAdmin: updated.isAdmin,
+    });
+
     void import("./discord-webhook.server")
       .then(({ emitServerTelemetry }) =>
         emitServerTelemetry({
@@ -1446,6 +1836,7 @@ export async function adminSetClientAdminRole(input: {
             "Acting Admin": actingAdmin.email,
             "Target User": targetEmail,
             "Is Admin": String(input.makeAdmin),
+            "Pterodactyl Root Admin": pteroSync.synced ? String(pteroSync.rootAdmin) : "pending-next-login",
           },
         }),
       )
@@ -1457,6 +1848,7 @@ export async function adminSetClientAdminRole(input: {
       email: updated.email,
       isAdmin: updated.isAdmin,
       appointedBy: actingAdmin.email,
+      pteroAdminSynced: pteroSync.synced,
     };
   } catch (err) {
     rethrowAdminDbError("Failed to update admin role", err);

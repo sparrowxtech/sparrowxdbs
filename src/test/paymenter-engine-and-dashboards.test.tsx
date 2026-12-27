@@ -339,6 +339,124 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     expect(linkedItem?.dueSoon).toBe(true);
     expect(linkedItem?.healthState).toBe("warning");
   });
+
+  it("prevents double-charging on concurrent payInvoiceWithCoins calls and never allows negative balances", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+
+    const email = "atomic@sparrowx.net";
+    await wallet.creditUnifiedWalletCoins({
+      email,
+      coins: 500,
+      description: "Initial credits",
+      reference: "ref-atomic-1",
+    });
+
+    const svc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "game",
+      productName: "MC Survival 4GB",
+      planId: "mc-4gb",
+      billingCycle: "monthly",
+      priceInr: 400,
+      status: "pending",
+    });
+
+    const inv = await eng.createInvoice({
+      email,
+      serviceId: svc.id,
+      items: [{ description: "MC Survival 4GB", unitPriceInr: 400, serviceId: svc.id }],
+    });
+
+    // Fire two concurrent payments for the same invoice -> must debit only once!
+    const [r1, r2] = await Promise.all([
+      eng.payInvoiceWithCoins(inv.id, email),
+      eng.payInvoiceWithCoins(inv.id, email),
+    ]);
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
+
+    const wAfter = await wallet.getUnifiedWalletForEmail(email, 10);
+    expect(wAfter.coins).toBe(100);
+
+    // Attempting to pay another 400 INR invoice with only 100 balance must fail cleanly with 402
+    const inv2 = await eng.createInvoice({
+      email,
+      serviceId: svc.id,
+      items: [{ description: "MC Survival 4GB renewal", unitPriceInr: 400, serviceId: svc.id }],
+    });
+    const insufficient = await eng.payInvoiceWithCoins(inv2.id, email);
+    expect(insufficient.ok).toBe(false);
+    if (!insufficient.ok) {
+      expect(insufficient.status).toBe(402);
+      expect(insufficient.shortfall).toBe(300);
+    }
+    expect((await wallet.getUnifiedWalletForEmail(email, 10)).coins).toBe(100);
+  });
+
+  it("enforces strict ownership on services, auto-renew, cancellations, renewal invoices, and tickets + exposes summary KPIs", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const owner = "owner@sparrowx.net";
+    const attacker = "attacker@sparrowx.net";
+
+    const svc = await eng.adminGrantOrCreateService({
+      email: owner,
+      serviceKey: "game",
+      productName: "FiveM Starter",
+      planId: "fivem-starter",
+      billingCycle: "monthly",
+      priceInr: 599,
+      status: "active",
+      autoRenew: true,
+    });
+
+    // Attacker IDOR blocked on auto-renew, renewal invoice, cancellation, and ticket linking
+    await expect(eng.toggleServiceAutoRenew(svc.id, attacker, false)).rejects.toThrow(/Forbidden/i);
+    await expect(eng.createRenewalInvoiceForService(svc.id, attacker)).rejects.toThrow(/Forbidden/i);
+    await expect(eng.requestServiceCancellation(svc.id, attacker, "Hijack")).rejects.toThrow(/Forbidden/i);
+    await expect(
+      eng.createTicket({
+        userEmail: attacker,
+        subject: "Trying to link victim service",
+        serviceId: svc.id,
+        message: "Should be blocked by ownership check",
+      }),
+    ).rejects.toThrow(/Forbidden/i);
+
+    // Owner toggles auto-renew and creates renewal invoice (deduplicated)
+    const toggled = await eng.toggleServiceAutoRenew(svc.id, owner, false);
+    expect(toggled.autoRenew).toBe(false);
+
+    const [ren1, ren2] = await Promise.all([
+      eng.createRenewalInvoiceForService(svc.id, owner),
+      eng.createRenewalInvoiceForService(svc.id, owner),
+    ]);
+    expect(ren1.id).toBe(ren2.id);
+
+    // Owner opens a ticket linked to their own service
+    await eng.createTicket({
+      userEmail: owner,
+      subject: "Need modpack setup",
+      serviceId: svc.id,
+      message: "Can you help with txAdmin?",
+    });
+
+    // Dashboard KPIs expose both canonical and alias summary fields
+    const dash = await eng.getClientBillingDashboard(owner);
+    expect(dash.kpis.activeServices).toBe(1);
+    expect(dash.kpis.unpaidInvoices).toBe(1);
+    expect(dash.kpis.unpaidInvoicesCount).toBe(1);
+    expect(dash.kpis.openTickets).toBe(1);
+    expect(dash.kpis.openTicketsCount).toBe(1);
+    expect(dash.kpis.nextDueDate).toBe(svc.nextDueDate);
+
+    // Owner cancels service -> autoRenew forced off, cannot re-enable autoRenew or renew
+    const cancelled = await eng.requestServiceCancellation(svc.id, owner, "Switching plans");
+    expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.autoRenew).toBe(false);
+    await expect(eng.toggleServiceAutoRenew(svc.id, owner, true)).rejects.toThrow(/cancelled/i);
+    await expect(eng.createRenewalInvoiceForService(svc.id, owner)).rejects.toThrow(/cancelled/i);
+  });
 });
 
 describe("Paymenter UI Components & Upgraded Login Page", () => {
@@ -429,8 +547,8 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
               userEmail: "client@sparrowx.net",
               userUid: "12345",
               serviceKey: "infra",
-              productName: "Ryzen VDS-1",
-              planId: "ryzen-vds-1",
+              productName: "Core VDS-1",
+              planId: "xeon-vds-1",
               billingCycle: "monthly",
               priceInr: 839,
               currency: "INR",
@@ -459,7 +577,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
                 {
                   id: "ITM-1",
                   invoiceId: "INV-DUE",
-                  description: "Ryzen VDS-1 renewal",
+                  description: "Core VDS-1 renewal",
                   quantity: 1,
                   unitPriceInr: 839,
                   totalInr: 839,
@@ -481,7 +599,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
       <ClientBillingHub initialTab="services" customerEmail="client@sparrowx.net" />,
     );
     await waitFor(() => {
-      expect(screen.getByText("Ryzen VDS-1")).toBeDefined();
+      expect(screen.getByText("Core VDS-1")).toBeDefined();
     });
     expect(screen.getByText(/Wallet sync temporarily degraded/i)).toBeDefined();
     expect(screen.getByText(/Due in [23]d/i)).toBeDefined();
@@ -497,7 +615,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
 
     // Toggle INR / Coin renewal preview
     fireEvent.click(screen.getByRole("button", { name: /^Preview$/i }));
-    expect(screen.getByText(/INR \/ Coin Renewal Preview — Ryzen VDS-1/i)).toBeDefined();
+    expect(screen.getByText(/INR \/ Coin Renewal Preview — Core VDS-1/i)).toBeDefined();
     expect(screen.getByText(/Shortfall: 439 Coins/i)).toBeDefined();
 
     // Verify invoice copy button & ticket action exist on Invoices tab

@@ -582,35 +582,35 @@ export function SparrowXVirusFileScanner({
 
   return (
     <div
-      className={`rounded-2xl border border-cyan-500/30 bg-[#040814] p-4 sm:p-6 shadow-[0_0_40px_rgba(0,229,255,0.12)] text-white font-sans ${className}`}
+      className={`rounded-2xl border border-cyan-500/30 bg-[#040814] p-3.5 sm:p-5 lg:p-6 shadow-[0_0_40px_rgba(0,229,255,0.12)] text-white font-sans min-w-0 overflow-x-clip ${className}`}
     >
       {/* TOP HEADER: Prominent "POWERED BY SPARROWX SECURITY" Branding */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-cyan-500/20 pb-4 mb-5">
-        <div className="flex items-center gap-3">
-          <div className="relative grid size-10 place-items-center rounded-xl bg-gradient-to-br from-cyan-950/60 to-black border border-cyan-500/40 p-2 shadow-[0_0_15px_rgba(0,229,255,0.3)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-cyan-500/20 pb-4 mb-5 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="relative grid size-10 place-items-center rounded-xl bg-gradient-to-br from-cyan-950/60 to-black border border-cyan-500/40 p-2 shadow-[0_0_15px_rgba(0,229,255,0.3)] shrink-0">
             <Shield className="size-full text-cyan-400" />
             <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 animate-ping" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-xs font-mono font-extrabold uppercase tracking-widest text-cyan-400">
                 SPARROWX SHIELD
               </span>
-              <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.2 text-[9px] font-mono font-bold text-cyan-300">
-                MALWARE & VIRUS SCANNER
+              <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[9px] font-mono font-bold text-cyan-300">
+                MALWARE &amp; VIRUS SCANNER
               </span>
             </div>
-            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <span>Deep File & Payload Threat Inspection</span>
+            <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-snug break-words mt-0.5">
+              Deep File &amp; Payload Threat Inspection
             </h2>
           </div>
         </div>
 
         {/* EXPLICIT BRANDING BADGE & AUDIO TOGGLE */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-gradient-to-r from-primary/20 via-orange-500/15 to-transparent px-3 py-1 shadow-[0_0_12px_rgba(249,115,22,0.25)]">
-            <Zap className="size-3 text-primary animate-pulse" />
-            <span className="text-[10px] sm:text-xs font-mono font-extrabold tracking-wide text-orange-200">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 self-stretch sm:self-auto shrink-0">
+          <div className="flex items-center gap-1.5 rounded-lg border border-primary/40 bg-gradient-to-r from-primary/20 via-orange-500/15 to-transparent px-3 py-1.5 shadow-[0_0_12px_rgba(249,115,22,0.25)] min-w-0">
+            <Zap className="size-3 text-primary animate-pulse shrink-0" />
+            <span className="text-[10px] sm:text-xs font-mono font-extrabold tracking-wide text-orange-200 truncate">
               POWERED BY SPARROWX SECURITY
             </span>
           </div>
@@ -618,20 +618,24 @@ export function SparrowXVirusFileScanner({
           <button
             type="button"
             onClick={() => setVoiceAlertsEnabled(!voiceAlertsEnabled)}
-            className="flex size-8 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-950/30 text-cyan-300 hover:text-white hover:border-cyan-400 transition-colors"
+            className="flex size-11 sm:size-8 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-950/30 text-cyan-300 hover:text-white hover:border-cyan-400 transition-colors shrink-0 cursor-pointer"
             title={voiceAlertsEnabled ? "Mute Voice Alerts" : "Enable Voice Announcements"}
             aria-label="Toggle Voice Alerts"
           >
-            {voiceAlertsEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4 text-zinc-500" />}
+            {voiceAlertsEnabled ? (
+              <Volume2 className="size-4" />
+            ) : (
+              <VolumeX className="size-4 text-zinc-500" />
+            )}
           </button>
         </div>
       </div>
 
       {/* SAMPLE TEST PAYLOADS SELECTION BAR */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+      <div className="mb-4 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 mb-2">
           <span className="font-mono text-[11px] text-cyan-400/90 font-bold flex items-center gap-1.5">
-            <Bug className="size-3.5" />
+            <Bug className="size-3.5 shrink-0" />
             <span>Select Simulated Threat Sample or Upload Your Own File:</span>
           </span>
           <span className="text-[10px] text-zinc-500 font-mono hidden sm:inline">
@@ -639,7 +643,7 @@ export function SparrowXVirusFileScanner({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="flex flex-nowrap sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
           {SAMPLE_PAYLOADS.map((sample) => {
             const isSelected = selectedSampleId === sample.id;
             return (
@@ -647,13 +651,13 @@ export function SparrowXVirusFileScanner({
                 key={sample.id}
                 type="button"
                 onClick={() => loadSamplePayload(sample)}
-                className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                className={`flex flex-col justify-center text-left p-2.5 rounded-xl border transition-all cursor-pointer min-w-[168px] sm:min-w-0 shrink-0 min-h-[56px] ${
                   isSelected
                     ? "border-cyan-400 bg-cyan-950/40 text-cyan-200 shadow-[0_0_15px_rgba(0,229,255,0.2)]"
                     : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                 }`}
               >
-                <div className="flex items-center justify-between w-full mb-1">
+                <div className="flex items-center justify-between gap-1.5 w-full mb-1">
                   <span className="text-[10px] font-mono font-bold truncate">{sample.label}</span>
                   {sample.isMalicious ? (
                     <span className="size-1.5 rounded-full bg-red-400 shrink-0" />
@@ -661,7 +665,9 @@ export function SparrowXVirusFileScanner({
                     <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" />
                   )}
                 </div>
-                <div className="text-[9px] font-mono text-zinc-500 truncate">{sample.name}</div>
+                <div className="text-[9px] font-mono text-zinc-500 truncate w-full">
+                  {sample.name}
+                </div>
               </button>
             );
           })}
@@ -676,7 +682,7 @@ export function SparrowXVirusFileScanner({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`relative rounded-xl border-2 border-dashed p-4 sm:p-5 transition-all text-center ${
+        className={`relative rounded-xl border-2 border-dashed p-3.5 sm:p-5 transition-all text-center min-w-0 ${
           isDragging
             ? "border-cyan-400 bg-cyan-950/30 shadow-[0_0_25px_rgba(0,229,255,0.25)]"
             : "border-cyan-500/25 bg-[#060D1E]/60 hover:border-cyan-500/50"
@@ -690,16 +696,18 @@ export function SparrowXVirusFileScanner({
           id="sparrowx-file-input"
         />
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 text-left">
-            <div className="grid size-12 place-items-center rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 shrink-0">
-              <UploadCloud className="size-6 text-cyan-400" />
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 min-w-0">
+          <div className="flex items-start sm:items-center gap-3 text-left min-w-0">
+            <div className="grid size-11 sm:size-12 place-items-center rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 shrink-0">
+              <UploadCloud className="size-5 sm:size-6 text-cyan-400" />
             </div>
-            <div>
-              <div className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                <span>{selectedFile ? selectedFile.name : "Drop any file to scan"}</span>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-bold text-white flex flex-wrap items-center gap-2">
+                <span className="break-all sm:truncate">
+                  {selectedFile ? selectedFile.name : "Drop any file to scan"}
+                </span>
                 {selectedFile && (
-                  <span className="rounded bg-cyan-500/20 px-1.5 py-0.2 font-mono text-[10px] text-cyan-300">
+                  <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300 shrink-0">
                     {(selectedFile.size / 1024).toFixed(1)} KB
                   </span>
                 )}
@@ -710,11 +718,11 @@ export function SparrowXVirusFileScanner({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl border border-zinc-700 bg-black/60 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] rounded-xl border border-zinc-700 bg-black/60 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer"
             >
               Browse Local File
             </button>
@@ -723,16 +731,16 @@ export function SparrowXVirusFileScanner({
               type="button"
               onClick={startFileScan}
               disabled={isScanning || !selectedFile}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-primary px-5 py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(0,229,255,0.35)] transition-all hover:shadow-[0_0_28px_rgba(0,229,255,0.5)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-primary px-5 py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(0,229,255,0.35)] transition-all hover:shadow-[0_0_28px_rgba(0,229,255,0.5)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               {isScanning ? (
                 <>
-                  <RefreshCw className="size-3.5 animate-spin" />
+                  <RefreshCw className="size-3.5 animate-spin shrink-0" />
                   <span>Scanning ({scanProgress}%)...</span>
                 </>
               ) : (
                 <>
-                  <Radar className="size-3.5" />
+                  <Radar className="size-3.5 shrink-0" />
                   <span>Scan via SparrowX Shield</span>
                 </>
               )}
@@ -745,7 +753,7 @@ export function SparrowXVirusFileScanner({
       {/* HOLOGRAPHIC FILE SCAN ANIMATION SUITE */}
       {/* ==================================================================== */}
       {isScanning && (
-        <div className="mt-5 rounded-xl border border-cyan-500/40 bg-[#030612] p-4 sm:p-5 relative overflow-hidden shadow-[0_0_35px_rgba(0,229,255,0.2)]">
+        <div className="mt-5 rounded-xl border border-cyan-500/40 bg-[#030612] p-3.5 sm:p-5 relative overflow-hidden shadow-[0_0_35px_rgba(0,229,255,0.2)] min-w-0">
           {/* Background Matrix Binary Stream */}
           <div className="absolute inset-0 opacity-10 font-mono text-[9px] text-cyan-400 select-none overflow-hidden leading-tight pointer-events-none p-2">
             01001100 01101111 01100001 01100100 01101001 01101110 01100111 00100000 01010011
@@ -755,9 +763,9 @@ export function SparrowXVirusFileScanner({
             0x7F 0x45 0x4C 0x46 0x02 0x01 0x01 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
           </div>
 
-          <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-4 sm:gap-6 min-w-0">
             {/* Holographic File Container with Vertical Laser Scanline */}
-            <div className="relative size-36 sm:size-40 rounded-2xl border-2 border-cyan-400/50 bg-[#061024] p-3 flex flex-col items-center justify-center shrink-0 shadow-[0_0_25px_rgba(0,229,255,0.3)] overflow-hidden">
+            <div className="relative size-32 sm:size-40 rounded-2xl border-2 border-cyan-400/50 bg-[#061024] p-3 flex flex-col items-center justify-center shrink-0 shadow-[0_0_25px_rgba(0,229,255,0.3)] overflow-hidden">
               {/* Rotating Radar Rings */}
               <div
                 className="absolute inset-2 rounded-full border border-dashed border-cyan-500/40 animate-spin pointer-events-none"
@@ -777,9 +785,9 @@ export function SparrowXVirusFileScanner({
                 }}
               />
 
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <FileCode className="size-12 text-cyan-300 drop-shadow-[0_0_12px_rgba(0,229,255,0.7)] animate-pulse" />
-                <span className="mt-2 text-[10px] font-mono font-bold text-white max-w-[120px] truncate">
+              <div className="relative z-10 flex flex-col items-center text-center min-w-0 max-w-full">
+                <FileCode className="size-10 sm:size-12 text-cyan-300 drop-shadow-[0_0_12px_rgba(0,229,255,0.7)] animate-pulse" />
+                <span className="mt-2 text-[10px] font-mono font-bold text-white max-w-[104px] sm:max-w-[120px] truncate">
                   {selectedFile?.name ?? "Unknown artifact"}
                 </span>
                 <span className="text-[9px] font-mono text-cyan-400">
@@ -789,13 +797,13 @@ export function SparrowXVirusFileScanner({
             </div>
 
             {/* Live Telemetry Terminal & Hex Parsing Logs */}
-            <div className="flex-1 w-full space-y-3">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-cyan-300 font-bold flex items-center gap-2">
-                  <RefreshCw className="size-3.5 animate-spin text-cyan-400" />
-                  {currentStage}
+            <div className="flex-1 w-full min-w-0 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span className="text-cyan-300 font-bold flex items-center gap-2 min-w-0 break-words">
+                  <RefreshCw className="size-3.5 animate-spin text-cyan-400 shrink-0" />
+                  <span>{currentStage}</span>
                 </span>
-                <span className="text-emerald-400 font-extrabold">{scanProgress}%</span>
+                <span className="text-emerald-400 font-extrabold shrink-0">{scanProgress}%</span>
               </div>
 
               {/* Progress Bar */}
@@ -807,13 +815,13 @@ export function SparrowXVirusFileScanner({
               </div>
 
               {/* Streaming Disassembly Hex Window */}
-              <div className="rounded-lg border border-cyan-500/25 bg-black/80 p-2.5 font-mono text-[10px] text-zinc-300 space-y-0.5 overflow-hidden shadow-inner">
-                <div className="text-[9px] text-zinc-500 uppercase tracking-widest border-b border-zinc-800 pb-1 mb-1 flex justify-between">
+              <div className="rounded-lg border border-cyan-500/25 bg-black/80 p-2.5 font-mono text-[10px] text-zinc-300 space-y-0.5 overflow-x-auto shadow-inner">
+                <div className="text-[9px] text-zinc-500 uppercase tracking-widest border-b border-zinc-800 pb-1 mb-1 flex flex-wrap justify-between gap-2">
                   <span>SparrowX Shield Binary Decompiler Feed</span>
                   <span className="text-cyan-400">OFFSET / HEX / ASCII</span>
                 </div>
                 {hexPreviewLines.slice(0, 4).map((line, idx) => (
-                  <div key={idx} className="truncate text-cyan-300/90 hover:text-white">
+                  <div key={idx} className="whitespace-pre text-cyan-300/90 hover:text-white">
                     {line}
                   </div>
                 ))}
@@ -827,122 +835,122 @@ export function SparrowXVirusFileScanner({
       {/* FINAL VERDICT & VERIFIED SPARROWX SECURITY AUDIT CARD */}
       {/* ==================================================================== */}
       {report && (
-        <div className="mt-5 rounded-2xl border border-cyan-500/30 bg-[#060B1A] p-4 sm:p-5 space-y-4 animate-in fade-in-50 duration-300 shadow-[0_0_35px_rgba(0,0,0,0.8)]">
+        <div className="mt-5 rounded-2xl border border-cyan-500/30 bg-[#060B1A] p-3.5 sm:p-5 space-y-4 animate-in fade-in-50 duration-300 shadow-[0_0_35px_rgba(0,0,0,0.8)] min-w-0 overflow-hidden">
           {/* Result Banner */}
           <div
-            className={`rounded-xl p-4 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+            className={`rounded-xl p-3.5 sm:p-4 border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0 ${
               report.status === "clean"
                 ? "border-emerald-500/40 bg-emerald-950/20 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.15)]"
                 : "border-red-500/50 bg-red-950/30 text-red-200 shadow-[0_0_25px_rgba(239,68,68,0.25)]"
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
               <div
-                className={`grid size-11 place-items-center rounded-xl border shrink-0 ${
+                className={`grid size-10 sm:size-11 place-items-center rounded-xl border shrink-0 ${
                   report.status === "clean"
                     ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-400"
                     : "border-red-500/60 bg-red-500/20 text-red-400 animate-pulse"
                 }`}
               >
                 {report.status === "clean" ? (
-                  <ShieldCheck className="size-6" />
+                  <ShieldCheck className="size-5 sm:size-6" />
                 ) : (
-                  <ShieldAlert className="size-6" />
+                  <ShieldAlert className="size-5 sm:size-6" />
                 )}
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[10px] font-mono font-extrabold uppercase tracking-widest opacity-80">
                   {report.status === "clean"
                     ? "VERIFIED CLEAN BY SPARROWX SHIELD"
                     : "MALICIOUS VECTOR NEUTRALIZED"}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-white">
+                <div className="text-sm sm:text-lg font-extrabold text-white break-words leading-snug mt-0.5">
                   {report.overallVerdict}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleDownloadCertificate}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/40 px-3.5 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 hover:text-white transition-all cursor-pointer shadow-xs"
+                className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/40 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 hover:text-white transition-all cursor-pointer shadow-xs"
               >
-                <Download className="size-3.5" />
+                <Download className="size-3.5 shrink-0" />
                 <span>Download Certificate</span>
               </button>
             </div>
           </div>
 
           {/* Cryptographic & Forensic Metrics Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-[11px]">
-            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-[11px]">
+            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1 min-w-0">
               <div className="text-[10px] text-zinc-500">FILE METRICS</div>
-              <div className="font-bold text-white truncate">{report.fileName}</div>
-              <div className="text-[10px] text-zinc-400">
+              <div className="font-bold text-white break-all sm:truncate">{report.fileName}</div>
+              <div className="text-[10px] text-zinc-400 break-words">
                 {report.fileSizeFormatted} · {report.fileType}
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1">
+            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1 min-w-0">
               <div className="text-[10px] text-zinc-500">SHANNON ENTROPY</div>
               <div className="font-bold text-cyan-300">
                 {report.entropy} <span className="text-zinc-500 text-[10px]">/ 8.0</span>
               </div>
-              <div className="text-[10px] text-zinc-400 truncate">{report.entropyRating}</div>
+              <div className="text-[10px] text-zinc-400 break-words">{report.entropyRating}</div>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1">
+            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1 min-w-0">
               <div className="text-[10px] text-zinc-500">SHIELD DEFENSE STATUS</div>
               <div
                 className={`font-bold ${report.status === "clean" ? "text-emerald-400" : "text-red-400"}`}
               >
                 {report.status === "clean" ? "PASSED" : "QUARANTINED"}
               </div>
-              <div className="text-[10px] text-zinc-400">{report.shieldAction}</div>
+              <div className="text-[10px] text-zinc-400 break-words">{report.shieldAction}</div>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1">
-              <div className="text-[10px] text-zinc-500">SCAN RTT & DB VERSION</div>
+            <div className="rounded-xl border border-zinc-800 bg-black/60 p-3 space-y-1 min-w-0">
+              <div className="text-[10px] text-zinc-500">SCAN RTT &amp; DB VERSION</div>
               <div className="font-bold text-white">{report.scanDurationMs} ms</div>
-              <div className="text-[10px] text-zinc-400">{report.signatureDbVersion}</div>
+              <div className="text-[10px] text-zinc-400 break-all">{report.signatureDbVersion}</div>
             </div>
           </div>
 
           {/* Cryptographic Digest */}
-          <div className="rounded-xl border border-zinc-800/80 bg-black/50 p-2.5 font-mono text-[10px] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-zinc-400">
-            <span className="text-zinc-500 uppercase tracking-wider">SHA-256 Digest:</span>
+          <div className="rounded-xl border border-zinc-800/80 bg-black/50 p-2.5 font-mono text-[10px] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-zinc-400 min-w-0">
+            <span className="text-zinc-500 uppercase tracking-wider shrink-0">SHA-256 Digest:</span>
             <span className="text-cyan-300 break-all select-all font-semibold">
               {report.sha256}
             </span>
           </div>
 
           {/* Detailed Findings & Exploit Breakdowns */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <div className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-400">
-              Detailed Heuristic & Sandbox Findings ({report.findings.length}):
+              Detailed Heuristic &amp; Sandbox Findings ({report.findings.length}):
             </div>
 
             {report.findings.map((fnd) => (
               <div
                 key={fnd.id}
-                className={`rounded-xl border p-3 font-mono text-xs space-y-1.5 ${
+                className={`rounded-xl border p-3 font-mono text-xs space-y-1.5 min-w-0 ${
                   fnd.severity === "clean"
                     ? "border-emerald-500/30 bg-emerald-950/10"
                     : "border-red-500/30 bg-red-950/20"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="font-bold text-white flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-bold text-white flex items-center gap-2 min-w-0 break-words">
                     {fnd.severity === "clean" ? (
                       <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
                     ) : (
                       <AlertTriangle className="size-4 text-red-400 shrink-0" />
                     )}
-                    <span>{fnd.threatName}</span>
+                    <span className="break-words">{fnd.threatName}</span>
                   </span>
                   <span
-                    className={`rounded px-1.5 py-0.2 text-[9px] uppercase font-bold tracking-wider ${
+                    className={`rounded px-1.5 py-0.5 text-[9px] uppercase font-bold tracking-wider shrink-0 ${
                       fnd.severity === "clean"
                         ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                         : "bg-red-500/20 text-red-300 border border-red-500/40"
@@ -952,11 +960,15 @@ export function SparrowXVirusFileScanner({
                   </span>
                 </div>
 
-                <p className="text-[11px] text-zinc-300 font-sans leading-relaxed">{fnd.description}</p>
+                <p className="text-[11px] text-zinc-300 font-sans leading-relaxed break-words">
+                  {fnd.description}
+                </p>
 
-                <div className="flex flex-wrap items-center justify-between text-[10px] text-zinc-400 pt-1 border-t border-white/5">
-                  <span>MITRE: {fnd.mitreTechnique}</span>
-                  <span className="text-primary font-semibold">Remediation: {fnd.remediation}</span>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1 text-[10px] text-zinc-400 pt-1 border-t border-white/5">
+                  <span className="break-words">MITRE: {fnd.mitreTechnique}</span>
+                  <span className="text-primary font-semibold break-words">
+                    Remediation: {fnd.remediation}
+                  </span>
                 </div>
               </div>
             ))}
@@ -964,8 +976,8 @@ export function SparrowXVirusFileScanner({
 
           {/* Explicit "Powered by SparrowX Security" Watermark Footer */}
           <div className="pt-2 border-t border-cyan-500/15 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-500">
-            <span className="flex items-center gap-1.5 text-zinc-400">
-              <Lock className="size-3 text-cyan-400" />
+            <span className="flex items-center gap-1.5 text-zinc-400 break-all">
+              <Lock className="size-3 text-cyan-400 shrink-0" />
               <span>Cryptographic Tamper-Proof Audit Seal: #{report.sha256.slice(0, 16)}</span>
             </span>
             <span className="font-bold text-cyan-400 uppercase tracking-widest">

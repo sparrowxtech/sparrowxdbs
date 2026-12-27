@@ -51,7 +51,7 @@ export function SparrowxLoginLayout({
   return (
     <div
       data-spx-login-shell="master-backdrop"
-      className="min-h-screen bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+      className="min-h-dvh bg-[#06070A] text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
     >
       {/* Master Page Live Obsidian Dot-Matrix, Fiber Data Packets & Outer Telemetry Rails */}
       <SparrowxAmbientBackdrop activeChapter="hero" />
@@ -83,8 +83,8 @@ export function SparrowxLoginLayout({
       </div>
 
       {/* Top Architectural Header Bar (Matches Master Page Header) */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06070A]/80 backdrop-blur-md">
-        <div className="max-w-[1280px] mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4 border-x border-white/[0.08]">
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06070A]/80 backdrop-blur-md pt-safe">
+        <div className="max-w-[1280px] mx-auto min-h-14 py-2 px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 border-x border-white/[0.08]">
           <div className="flex items-center gap-3 min-w-0">
             <a href="/" className="flex items-center gap-2.5 shrink-0 group">
               <img
@@ -121,14 +121,14 @@ export function SparrowxLoginLayout({
             </a>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
             {backAction ?? (
               <a
                 href={profile.homeHref}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-200 hover:text-white transition-colors max-w-[160px] sm:max-w-none"
               >
-                <ArrowLeft className="size-3.5" aria-hidden="true" />
-                <span>Back to {profile.shortLabel}</span>
+                <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Back to {profile.shortLabel}</span>
               </a>
             )}
           </div>
@@ -140,11 +140,11 @@ export function SparrowxLoginLayout({
         id="main-content"
         className="relative z-10 flex-1 w-full max-w-[1280px] mx-auto border-x border-white/[0.08] flex items-center"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-8 sm:py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* LEFT COLUMN: Service Identity & What They Are Signing In For */}
           <section
             aria-label={`About ${profile.title}`}
-            className="lg:col-span-6 space-y-6 text-left"
+            className="lg:col-span-6 min-w-0 space-y-6 text-left"
           >
             {/* Official Service Logo Tile */}
             <div className="flex items-center gap-4">
@@ -198,7 +198,7 @@ export function SparrowxLoginLayout({
           </section>
 
           {/* RIGHT COLUMN: Sign-In Card with Zero-Space Die-Cut Rowie Corner Sticker */}
-          <div className="lg:col-span-6 w-full flex justify-center lg:justify-end">
+          <div className="lg:col-span-6 min-w-0 w-full flex justify-center lg:justify-end">
             <div className="relative w-full max-w-md">
               <RowieSticker
                 pose={resolveLoginRowiePose(profile.id)}
@@ -215,7 +215,7 @@ export function SparrowxLoginLayout({
       </main>
 
       {/* Architectural Footer */}
-      <footer className="relative z-20 border-t border-white/[0.08] bg-[#06070A]/80 backdrop-blur-md">
+      <footer className="relative z-20 border-t border-white/[0.08] bg-[#06070A]/80 backdrop-blur-md pb-safe">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-3.5 border-x border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
           <div className="flex items-center gap-2">
             <img

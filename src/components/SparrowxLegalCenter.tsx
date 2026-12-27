@@ -37,30 +37,33 @@ export function SparrowxLegalCenter({
   >(IAAS_ONLY_REVIEW_MODE ? "db" : "infra");
 
   return (
-    <div className="min-h-screen bg-[#000000] text-[#F4F6FA] flex flex-col font-sans selection:bg-[#FFA14A] selection:text-black antialiased">
+    <div className="min-h-dvh overflow-x-clip bg-[#000000] text-[#F4F6FA] flex flex-col font-sans selection:bg-[#FFA14A] selection:text-black antialiased">
       {/* Top Header Navigation */}
-      <header className="border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <header className="border-b border-white/[0.08] bg-[#000000]/90 backdrop-blur-md sticky top-0 z-40 pt-safe">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-3">
           <a
             href={buildMasterHref("/")}
-            className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFA14A] rounded-lg"
+            className="flex items-center gap-2.5 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFA14A] rounded-lg"
           >
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX Sovereign Cloud Logo"
               width={30}
               height={30}
-              className="size-7.5 object-contain"
+              className="size-7.5 object-contain shrink-0"
             />
-            <span className="font-bold tracking-tight text-white text-base">
-              SparrowX <span className="text-[#FFA14A] font-medium text-xs uppercase tracking-wider ml-1 px-1.5 py-0.5 rounded bg-[#FFA14A]/10 border border-[#FFA14A]/20">Legal &amp; Trust Center</span>
+            <span className="font-bold tracking-tight text-white text-sm sm:text-base flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0">SparrowX</span>
+              <span className="hidden sm:inline-block text-[#FFA14A] font-medium text-xs uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#FFA14A]/10 border border-[#FFA14A]/20 truncate">
+                Legal &amp; Trust Center
+              </span>
             </span>
           </a>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <a
               href={buildMasterHref("/")}
-              className="text-xs text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
+              className="min-h-[40px] px-2 text-xs text-zinc-400 hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               &larr; Back to Platform
             </a>
@@ -86,53 +89,53 @@ export function SparrowxLegalCenter({
             <button
               type="button"
               onClick={() => setActiveTab("terms")}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === "terms"
                   ? "bg-[#FFA14A] text-black shadow-lg shadow-[#FFA14A]/20"
                   : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10"
               }`}
             >
-              <FileText className="size-4" />
-              Terms of Service
+              <FileText className="size-4 shrink-0" />
+              <span>Terms of Service</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("refund")}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === "refund"
                   ? "bg-[#FFA14A] text-black shadow-lg shadow-[#FFA14A]/20"
                   : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10"
               }`}
             >
-              <CreditCard className="size-4" />
-              Refund Policy (Strict No-Refund)
+              <CreditCard className="size-4 shrink-0" />
+              <span>Refund Policy (Strict No-Refund)</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("security")}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === "security"
                   ? "bg-[#FFA14A] text-black shadow-lg shadow-[#FFA14A]/20"
                   : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10"
               }`}
             >
-              <Lock className="size-4" />
-              Data Security Guarantee
+              <Lock className="size-4 shrink-0" />
+              <span>Data Security Guarantee</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("services")}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === "services"
                   ? "bg-[#FFA14A] text-black shadow-lg shadow-[#FFA14A]/20"
                   : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10"
               }`}
             >
-              <Server className="size-4" />
-              Service-Specific Appendices
+              <Server className="size-4 shrink-0" />
+              <span>Service-Specific Appendices</span>
             </button>
           </div>
         </div>
@@ -170,7 +173,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">1</span>
                 Acceptance of Terms &amp; Scope of Services
               </h2>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   SparrowX Technologies provides sovereign cloud computing infrastructure, high-frequency bare-metal
                   instances, virtual private servers (Cloud VPS), virtual dedicated servers (VDS), managed PostgreSQL
@@ -190,7 +193,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">2</span>
                 Acceptable Use Policy (AUP) &amp; Strict Prohibitions
               </h2>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   SparrowX infrastructure is engineered for developers, engineering teams, and production applications.
                   The following activities are strictly prohibited across all nodes, subnets, and databases:
@@ -214,7 +217,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">3</span>
                 Service Level Agreement (SLA) &amp; Uptime Guarantee
               </h2>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   We target an operational uptime of <strong>99.9%</strong> on core compute nodes, power feeds, and backbone network connectivity across our Mumbai, Chennai, and Singapore datacenter facilities.
                 </p>
@@ -230,7 +233,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">4</span>
                 Limitation of Liability &amp; Disclaimers
               </h2>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   Services are provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. SparrowX Technologies
                   shall not be liable for indirect, incidental, special, consequential, or punitive damages, including loss of profits,
@@ -268,7 +271,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">1</span>
                 Technical &amp; Operational Reasons for the Strict Policy
               </h3>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   Unlike non-tangible software subscriptions, deploying a SparrowX infrastructure node causes immediate, irrevocable physical and financial commitments:
                 </p>
@@ -322,7 +325,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">2</span>
                 Pre-Deployment vs. Post-Deployment Clarifications
               </h3>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <div className="space-y-3">
                   <div className="p-4 rounded-xl bg-[#0A0A0A] border border-emerald-500/25 flex items-start gap-3">
                     <CheckCircle2 className="size-5 text-emerald-400 shrink-0 mt-0.5" />
@@ -353,7 +356,7 @@ export function SparrowxLegalCenter({
                 <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">3</span>
                 Chargebacks, Payment Disputes &amp; Abuse
               </h3>
-              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-8">
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
                 <p>
                   Initiating a chargeback, bank dispute, or payment reversal through your bank, credit card issuer, or UPI payment provider without first contacting SparrowX Engineering violates this agreement.
                 </p>
@@ -491,7 +494,7 @@ export function SparrowxLegalCenter({
                     key={s.id}
                     type="button"
                     onClick={() => setActiveService(s.id as any)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-all ${
                       isSelected
                         ? "bg-[#FFA14A] text-black font-bold shadow-md"
                         : "bg-white/5 text-zinc-400 hover:text-white border border-white/10"

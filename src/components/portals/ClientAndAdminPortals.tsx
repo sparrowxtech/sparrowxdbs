@@ -654,20 +654,20 @@ export function ClientPortalView({
         : "My Services";
 
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 max-w-full flex-col gap-6">
         {/* Client Area Top Banner */}
-        <section className="flex flex-col justify-between gap-4 border border-border bg-card p-5 sm:flex-row sm:items-center">
-          <div>
+        <section className="flex flex-col justify-between gap-4 border border-border bg-card p-4 sm:p-5 sm:flex-row sm:items-center">
+          <div className="min-w-0">
             <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase text-primary">
               <img
                 src="/logos/sparrowx-silver.png"
                 alt="SparrowX Logo"
-                className="size-4 object-contain inline-block"
+                className="size-4 object-contain inline-block shrink-0"
               />
-              SparrowX Client Area
+              <span>SparrowX Client Area</span>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-semibold text-foreground">
+              <h1 className="text-xl sm:text-2xl font-semibold text-foreground break-words">
                 Welcome, {currentUser?.fullName || "Client Account"}
               </h1>
               {resolvedAccountUid && (
@@ -693,17 +693,18 @@ export function ClientPortalView({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => onNavigate("Billing & Credits")}
-              className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-all shadow-sm cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 sm:py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-all shadow-sm cursor-pointer"
               type="button"
               title="View SparrowX Coins wallet & plans"
             >
-              <SparrowxCoinIcon className="size-4" />
+              <SparrowxCoinIcon className="size-4 shrink-0" />
               <span>SparrowX Coins: {effectiveCreditBalance.toLocaleString("en-IN")}</span>
             </button>
             <Button
               onClick={() => void loadUnifiedOverview()}
               size="sm"
               variant="outline"
+              className="min-h-[44px] sm:min-h-0"
               disabled={loadingUnifiedOverview}
               title="Refresh live services across all SparrowX platforms"
             >
@@ -716,17 +717,18 @@ export function ClientPortalView({
                 setShowAddServiceForm(true);
               }}
               size="sm"
+              className="min-h-[44px] sm:min-h-0"
             >
               <Plus className="size-4" /> Add Service
             </Button>
-            <Button onClick={onSignOut} size="sm" variant="outline">
+            <Button onClick={onSignOut} size="sm" variant="outline" className="min-h-[44px] sm:min-h-0">
               <LockKeyhole className="size-3.5" /> Log Out
             </Button>
           </div>
         </section>
 
         {/* Client Area Sub-Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-border pb-3 overflow-x-auto no-scrollbar sm:flex-wrap">
+        <div className="flex items-center gap-2 border-b border-border pb-3 overflow-x-auto max-w-full no-scrollbar sm:flex-wrap">
           {[
             { label: "My Services", icon: Boxes, count: totalActiveServicesCount },
             {
@@ -749,7 +751,7 @@ export function ClientPortalView({
               (currentAreaTab === "Billing & Credits" && tab.label === "Billing & SparrowX Coins");
             return (
               <button
-                className={`flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-0 flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -758,7 +760,7 @@ export function ClientPortalView({
                 onClick={() => onNavigate(tab.targetNav || tab.label)}
                 type="button"
               >
-                <Icon className="size-3.5" />
+                <Icon className="size-3.5 shrink-0" />
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && (
                   <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
@@ -989,12 +991,12 @@ export function ClientPortalView({
                   {/* Quick-Command KPI Strip */}
                   <section
                     aria-label="Unified client account KPIs"
-                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3"
                   >
                     <button
                       type="button"
                       onClick={() => setServiceCategoryFilter("all")}
-                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
+                      className="min-w-0 text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
                     >
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
                         Active Services
@@ -1009,7 +1011,7 @@ export function ClientPortalView({
                       onClick={() =>
                         setBillingDrawer({ open: true, mode: "client", tab: "invoices" })
                       }
-                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-amber-400/40 transition-colors cursor-pointer"
+                      className="min-w-0 text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-amber-400/40 transition-colors cursor-pointer"
                     >
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
                         Unpaid Invoices
@@ -1027,7 +1029,7 @@ export function ClientPortalView({
                       onClick={() =>
                         setBillingDrawer({ open: true, mode: "client", tab: "services" })
                       }
-                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
+                      className="min-w-0 text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-white/25 transition-colors cursor-pointer"
                     >
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
                         Next Renewal
@@ -1051,7 +1053,7 @@ export function ClientPortalView({
                       onClick={() =>
                         setBillingDrawer({ open: true, mode: "client", tab: "tickets" })
                       }
-                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-sky-400/40 transition-colors cursor-pointer"
+                      className="min-w-0 text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-sky-400/40 transition-colors cursor-pointer"
                     >
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
                         Open Tickets
@@ -1066,12 +1068,12 @@ export function ClientPortalView({
                       onClick={() =>
                         setBillingDrawer({ open: true, mode: "client", tab: "credits" })
                       }
-                      className="text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-emerald-400/40 transition-colors cursor-pointer col-span-2 sm:col-span-1"
+                      className="min-w-0 text-left rounded-xl border border-white/[0.09] bg-[#080808] p-3.5 hover:border-emerald-400/40 transition-colors cursor-pointer sm:col-span-2 lg:col-span-4 xl:col-span-1"
                     >
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
                         Wallet Balance
                       </span>
-                      <span className="mt-1 text-xl font-bold text-emerald-300 tabular-nums block">
+                      <span className="mt-1 text-xl font-bold text-emerald-300 tabular-nums block truncate">
                         ₹{effectiveCreditBalance.toLocaleString("en-IN")}
                       </span>
                       <span className="text-[10px] font-mono text-zinc-400">
@@ -1081,15 +1083,15 @@ export function ClientPortalView({
                   </section>
 
                   {/* Category Filter & Quick Search */}
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-border bg-card/70 p-3">
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-border bg-card/70 p-3 min-w-0">
+                    <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5">
                       {categories.map((cat) => (
                         <button
                           key={cat.id}
                           type="button"
                           aria-pressed={serviceCategoryFilter === cat.id}
                           onClick={() => setServiceCategoryFilter(cat.id)}
-                          className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          className={`min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                             serviceCategoryFilter === cat.id
                               ? "bg-white text-black font-semibold"
                               : "border border-white/[0.1] bg-[#080808] text-zinc-300 hover:text-white"
@@ -1099,7 +1101,7 @@ export function ClientPortalView({
                         </button>
                       ))}
                     </div>
-                    <div className="relative flex items-center gap-2">
+                    <div className="relative flex items-center gap-2 w-full md:w-auto">
                       <Search
                         className="size-3.5 text-zinc-400 absolute left-2.5 pointer-events-none"
                         aria-hidden="true"
@@ -1110,7 +1112,7 @@ export function ClientPortalView({
                         value={serviceSearchQuery}
                         onChange={(e) => setServiceSearchQuery(e.target.value)}
                         placeholder="Search service, endpoint, invoice…"
-                        className="h-8 w-full md:w-64 rounded-lg border border-white/[0.12] bg-[#000000] pl-8 pr-8 text-xs text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+                        className="h-11 sm:h-8 w-full md:w-64 rounded-lg border border-white/[0.12] bg-[#000000] pl-8 pr-8 text-xs text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
                       />
                       {serviceSearchQuery && (
                         <button
@@ -1587,19 +1589,19 @@ export function ClientPortalView({
                 className="fixed inset-0 z-50 grid place-items-center bg-background/75 p-3 sm:p-4 backdrop-blur-xs"
                 role="dialog"
               >
-                <div className="w-full max-w-md max-h-[92vh] overflow-y-auto border border-border bg-card p-4 sm:p-6 shadow-2xl">
-                  <div className="flex items-start justify-between border-b border-border pb-3">
-                    <div>
+                <div className="w-full max-w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-border bg-card p-4 sm:p-6 shadow-2xl">
+                  <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+                    <div className="min-w-0">
                       <span className="text-[10px] font-semibold uppercase text-primary">
                         {clickedService.id} · {resolveServicePlatformLabel(clickedService)}
                       </span>
-                      <h2 className="mt-0.5 text-lg font-semibold">{clickedService.name}</h2>
-                      <p className="font-mono text-xs text-muted-foreground">
+                      <h2 className="mt-0.5 text-lg font-semibold break-words">{clickedService.name}</h2>
+                      <p className="font-mono text-xs text-muted-foreground break-all">
                         {clickedService.primaryDomain}
                       </p>
                     </div>
                     <Button
-                      className="size-8"
+                      className="min-h-[44px] min-w-[44px] sm:size-8 shrink-0"
                       onClick={() => setClickedServiceId(null)}
                       size="icon"
                       variant="ghost"
@@ -1688,7 +1690,7 @@ export function ClientPortalView({
                           Rename Service
                         </label>
                         <input
-                          className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                          className="mt-1 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                           id="rename-srv-input"
                           onChange={(e) => setRenameValue(e.target.value)}
                           value={renameValue}
@@ -1703,7 +1705,7 @@ export function ClientPortalView({
                           Target Domain / Endpoint
                         </label>
                         <input
-                          className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                          className="mt-1 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                           id="domain-srv-input"
                           onChange={(e) => setDomainValue(e.target.value)}
                           value={domainValue}
@@ -1718,7 +1720,7 @@ export function ClientPortalView({
                           Subscription Plan
                         </label>
                         <select
-                          className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
+                          className="mt-1 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
                           id="plan-srv-input"
                           onChange={(e) => setPlanValue(e.target.value as PlanTier)}
                           value={planValue}
@@ -1732,9 +1734,9 @@ export function ClientPortalView({
                         </select>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-border pt-4">
+                      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">
                         <Button
-                          className="text-destructive hover:text-destructive"
+                          className="min-h-[44px] sm:min-h-0 text-destructive hover:text-destructive"
                           onClick={async () => {
                             await onDeleteTenant(clickedService.id);
                             setClickedServiceId(null);
@@ -1746,8 +1748,9 @@ export function ClientPortalView({
                           <Trash2 className="size-3.5" /> Delete Service
                         </Button>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <Button
+                            className="min-h-[44px] sm:min-h-0"
                             onClick={() => setManageSubView("choose")}
                             size="sm"
                             type="button"
@@ -1756,6 +1759,7 @@ export function ClientPortalView({
                             Back
                           </Button>
                           <Button
+                            className="min-h-[44px] sm:min-h-0"
                             onClick={async () => {
                               await onRenameOrUpdateTenant(clickedService.id, {
                                 name: renameValue.trim() || clickedService.name,
@@ -1917,13 +1921,13 @@ export function ClientPortalView({
 
         {currentAreaTab === "Billing & Credits" && (() => {
           return (
-            <section className="space-y-6">
+            <section className="space-y-6 min-w-0">
               {/* 1. Hero SparrowX Coins Central Wallet HUD */}
-              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050505] p-6">
+              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050505] p-4 sm:p-6">
                 <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
-                  <div className="lg:col-span-7">
+                  <div className="lg:col-span-7 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C7D2FE]">
-                      <SparrowxCoinIcon className="size-5" />
+                      <SparrowxCoinIcon className="size-5 shrink-0" />
                       <span>SparrowX Central Wallet</span>
                       <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
                         <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -1934,12 +1938,12 @@ export function ClientPortalView({
                       </span>
                     </div>
                     <div className="mt-3 flex items-center gap-3">
-                      <SparrowxCoinIcon className="size-10" size={40} />
-                      <div className="flex flex-wrap items-baseline gap-2.5">
-                        <span className="font-display text-4xl font-extrabold tracking-tight text-white tabular-nums">
+                      <SparrowxCoinIcon className="size-8 sm:size-10 shrink-0" size={40} />
+                      <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                        <span className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white tabular-nums">
                           {effectiveCreditBalance.toLocaleString("en-IN")}
                         </span>
-                        <span className="font-mono text-lg font-bold text-[#A5B4FC]">
+                        <span className="font-mono text-base sm:text-lg font-bold text-[#A5B4FC]">
                           SparrowX Coins
                         </span>
                         <span className="text-xs text-muted-foreground font-mono">
@@ -2003,7 +2007,7 @@ export function ClientPortalView({
                 </div>
 
                 {/* Department Auto-Debit Integration Bar */}
-                <div className="mt-6 pt-4 border-t border-border/70 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div className="mt-6 pt-4 border-t border-border/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX NetSec</div>
                     <div className="mt-1 font-mono text-xs font-bold text-emerald-400">Pay-as-you-go WAF</div>
@@ -2172,30 +2176,30 @@ export function ClientPortalView({
               </div>
 
               {/* 5. Subscription Invoices & Receipts Ledger */}
-              <div className="rounded-xl border border-border bg-card shadow-sm">
-                <div className="border-b border-border px-5 py-4 flex items-center justify-between">
-                  <div>
+              <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+                <div className="border-b border-border px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-foreground">Official Subscription Invoices & Tax Receipts</h3>
                     <p className="text-xs text-muted-foreground">
                       Download official verified VAT/Tax invoices and cryptographic payment proofs.
                     </p>
                   </div>
-                  <span className="text-xs font-mono text-muted-foreground">
+                  <span className="text-xs font-mono text-muted-foreground shrink-0">
                     {billingTransactions.length} Recorded Invoices
                   </span>
                 </div>
 
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-border overflow-x-auto">
                   {billingTransactions.length > 0 ? (
                     billingTransactions.map((tx) => (
                       <div
                         key={tx.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 text-xs hover:bg-muted/10 transition-colors"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-xs hover:bg-muted/10 transition-colors"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-foreground">{tx.title}</span>
-                            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-foreground break-words">{tx.title}</span>
+                            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground break-all">
                               {tx.receiptNumber}
                             </span>
                           </div>
@@ -2204,12 +2208,12 @@ export function ClientPortalView({
                             <span>·</span>
                             <span>Via {tx.paymentMethod}</span>
                             <span>·</span>
-                            <span className="font-mono">{tx.id}</span>
+                            <span className="font-mono break-all">{tx.id}</span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0">
+                          <div className="text-left sm:text-right">
                             <div className="font-mono font-bold text-sm text-foreground">
                               ${(tx.costUsd ?? 0).toFixed(2)} USD
                             </div>
@@ -2218,26 +2222,28 @@ export function ClientPortalView({
                             </div>
                           </div>
 
-                          <Button
-                            onClick={() => downloadTransactionReceipt(tx)}
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2.5 text-xs"
-                            title="Download Official Receipt (.txt)"
-                          >
-                            <Download className="size-3 mr-1" /> Receipt
-                          </Button>
-                          <Button
-                            onClick={() =>
-                              downloadPrintableInvoiceHtml(tx, currentUser?.email, activeTenant?.name)
-                            }
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2.5 text-xs"
-                            title="Download Printable Tax Invoice (.html)"
-                          >
-                            <Download className="size-3 mr-1" /> Invoice
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              onClick={() => downloadTransactionReceipt(tx)}
+                              size="sm"
+                              variant="outline"
+                              className="min-h-[36px] sm:h-7 px-2.5 text-xs"
+                              title="Download Official Receipt (.txt)"
+                            >
+                              <Download className="size-3 mr-1" /> Receipt
+                            </Button>
+                            <Button
+                              onClick={() =>
+                                downloadPrintableInvoiceHtml(tx, currentUser?.email, activeTenant?.name)
+                              }
+                              size="sm"
+                              variant="outline"
+                              className="min-h-[36px] sm:h-7 px-2.5 text-xs"
+                              title="Download Printable Tax Invoice (.html)"
+                            >
+                              <Download className="size-3 mr-1" /> Invoice
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ))
@@ -2254,7 +2260,7 @@ export function ClientPortalView({
 
         {/* TAB 3: PROFILE MANAGEMENT */}
         {currentAreaTab === "Profile Management" && (
-          <section className="max-w-2xl border border-border bg-card p-6">
+          <section className="max-w-2xl border border-border bg-card p-4 sm:p-6">
             <h2 className="text-base font-semibold">Profile & Account Security</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Update your account holder name, email address, and password.
@@ -2286,7 +2292,7 @@ export function ClientPortalView({
                     size="sm"
                     variant="outline"
                     onClick={handleCopyAccountUid}
-                    className="h-7 gap-1.5 text-xs font-mono"
+                    className="min-h-[36px] sm:h-7 gap-1.5 text-xs font-mono"
                   >
                     {copiedAccountUid ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
                     {copiedAccountUid ? "Copied" : "Copy UID"}
@@ -2299,7 +2305,7 @@ export function ClientPortalView({
                     Full Name
                   </label>
                   <input
-                    className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                    className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                     id="prof-name"
                     onChange={(e) => setProfileName(e.target.value)}
                     required
@@ -2311,7 +2317,7 @@ export function ClientPortalView({
                     Email Address
                   </label>
                   <input
-                    className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                    className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                     id="prof-email"
                     onChange={(e) => setProfileEmail(e.target.value)}
                     required
@@ -2326,7 +2332,7 @@ export function ClientPortalView({
                   New Password (leave blank to keep current password)
                 </label>
                 <input
-                  className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                  className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                   id="prof-pass"
                   onChange={(e) => setProfileNewPassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -2335,9 +2341,9 @@ export function ClientPortalView({
                 />
               </div>
 
-              <div className="flex items-center justify-between border-t border-border pt-4">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">
                 <Button
-                  className="text-destructive hover:text-destructive"
+                  className="min-h-[44px] sm:min-h-0 text-destructive hover:text-destructive"
                   onClick={onSignOut}
                   size="sm"
                   type="button"
@@ -2345,7 +2351,7 @@ export function ClientPortalView({
                 >
                   <LockKeyhole className="size-3.5" /> Log Out of Account
                 </Button>
-                <Button size="sm" type="submit">
+                <Button size="sm" type="submit" className="min-h-[44px] sm:min-h-0">
                   <Check className="size-3.5" /> Save Profile Changes
                 </Button>
               </div>
@@ -3632,7 +3638,7 @@ function AdminMasterAiBrainConsole({
               e.preventDefault();
               void askAdminBrain(promptInput);
             }}
-            className="mt-3 flex gap-2"
+            className="mt-3 flex flex-col sm:flex-row gap-2"
           >
             <input
               type="text"
@@ -3643,12 +3649,12 @@ function AdminMasterAiBrainConsole({
                   ? `Ask AI Brain about ${focusedTenant.name}'s dashboard (${focusedTenant.primaryDomain}) or reports...`
                   : `Ask AI Brain about any user's dashboard, blocked threats, SDK status, or compliance report...`
               }
-              className="h-10 flex-1 rounded-lg border border-border bg-card px-3.5 text-xs text-foreground outline-none focus:border-primary"
+              className="h-11 sm:h-10 flex-1 rounded-lg border border-border bg-card px-3.5 text-xs text-foreground outline-none focus:border-primary"
             />
             <Button
               type="submit"
               disabled={isThinking || !promptInput.trim()}
-              className="h-10 gap-1.5 bg-primary px-4 text-xs font-semibold text-primary-foreground"
+              className="h-11 sm:h-10 gap-1.5 bg-primary px-4 text-xs font-semibold text-primary-foreground shrink-0"
             >
               <Brain className="size-3.5" />
               {isThinking ? "Analyzing..." : "Ask AI Brain"}
@@ -3758,7 +3764,7 @@ export function AdminPortalView({
       {/* Compact Admin Master Quick-Switch Command Bar */}
       <nav
         aria-label="Admin Master Tools"
-        className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#050505] p-1.5"
+        className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1.5"
       >
         {[
           "Members & Clients",
@@ -3779,7 +3785,7 @@ export function AdminPortalView({
               key={label}
               type="button"
               onClick={() => onSelectAdminNav?.(label)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 isActive
                   ? "bg-sky-500 text-zinc-950 font-semibold"
                   : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
@@ -3868,10 +3874,10 @@ export function AdminPortalView({
             <div className="text-xs font-semibold uppercase text-muted-foreground">
               Provision New Client Tenant
             </div>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <input
                 aria-label="Client organization name"
-                className="h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                className="h-11 sm:h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Client name (e.g. Acme Corp)"
                 required
@@ -3879,7 +3885,7 @@ export function AdminPortalView({
               />
               <input
                 aria-label="Client contact email"
-                className="h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                className="h-11 sm:h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="secops@yourcompany.com"
                 required
@@ -3888,7 +3894,7 @@ export function AdminPortalView({
               />
               <input
                 aria-label="Primary domain or URI"
-                className="h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
+                className="h-11 sm:h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none"
                 onChange={(e) => setNewDomain(e.target.value)}
                 placeholder="https://app.yourcompany.com"
                 required
@@ -3896,7 +3902,7 @@ export function AdminPortalView({
               />
               <select
                 aria-label="Subscription tier"
-                className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
+                className="h-11 sm:h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none"
                 onChange={(e) => setNewTier(e.target.value as PlanTier)}
                 value={newTier}
               >
@@ -4736,14 +4742,14 @@ export function PortalLoginScreen({
             )}
 
             {/* Right Action CTAs & Mobile Toggle */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setMobileNavOpen(false);
                   openAuthGateway("signin");
                 }}
-                className="group inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white whitespace-nowrap shadow-xs"
+                className="hidden sm:inline-flex group items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white whitespace-nowrap shadow-xs"
               >
                 <LockKeyhole className="size-3.5 text-primary group-hover:text-orange-400 group-hover:rotate-[-6deg] transition-transform duration-200" />
                 <span>Sign In</span>
@@ -4754,11 +4760,11 @@ export function PortalLoginScreen({
                   setMobileNavOpen(false);
                   openAuthGateway("signup");
                 }}
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-black transition-colors hover:bg-zinc-200 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 rounded-full bg-white px-3 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-black transition-colors hover:bg-zinc-200 whitespace-nowrap"
               >
                 <Shield className="size-3.5 text-black shrink-0" />
                 <span>Get Protected</span>
-                <ArrowRight className="size-3.5 text-black/80 shrink-0" />
+                <ArrowRight className="size-3.5 text-black/80 shrink-0 hidden xs:inline-block sm:inline-block" />
               </button>
 
               {/* Mobile Menu Hamburger Toggle */}
@@ -4766,7 +4772,7 @@ export function PortalLoginScreen({
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen((prev) => !prev)}
-                  className="md:hidden flex size-8.5 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-300 hover:text-white hover:border-white/25 hover:bg-white/[0.1] transition-all"
+                  className="md:hidden flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-300 hover:text-white hover:border-white/25 hover:bg-white/[0.1] transition-all"
                   aria-label="Toggle navigation menu"
                 >
                   {mobileNavOpen ? <X className="size-4 text-primary" /> : <Menu className="size-4" />}
@@ -4880,7 +4886,7 @@ export function PortalLoginScreen({
                     setMobileNavOpen(false);
                     openAuthGateway("signin");
                   }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-semibold text-zinc-200"
+                  className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-semibold text-zinc-200"
                 >
                   <LockKeyhole className="size-3.5 text-primary" />
                   <span>Sign In</span>
@@ -4891,7 +4897,7 @@ export function PortalLoginScreen({
                     setMobileNavOpen(false);
                     openAuthGateway("signup");
                   }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-bold text-black hover:bg-zinc-200 transition-colors"
+                  className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-bold text-black hover:bg-zinc-200 transition-colors"
                 >
                   <Shield className="size-3.5" />
                   <span>Get Protected</span>
@@ -4939,23 +4945,23 @@ export function PortalLoginScreen({
                 </p>
 
                 {/* Primary Hero CTAs */}
-                <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => openAuthGateway("signup")}
-                    className="inline-flex items-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-zinc-200"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-zinc-200"
                   >
-                    <Shield className="size-4" />
+                    <Shield className="size-4 shrink-0" />
                     <span>Protect My App in 60s</span>
-                    <ArrowRight className="size-4" />
+                    <ArrowRight className="size-4 shrink-0" />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => openAuthGateway("signin")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#262626] bg-[#0A0A0A] px-5 py-3.5 text-sm font-semibold text-white transition-all hover:border-zinc-600 hover:bg-zinc-900"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#262626] bg-[#0A0A0A] px-5 py-3.5 text-sm font-semibold text-white transition-all hover:border-zinc-600 hover:bg-zinc-900"
                   >
-                    <LockKeyhole className="size-4 text-primary" />
+                    <LockKeyhole className="size-4 text-primary shrink-0" />
                     <span>Sign In to SOC Console</span>
                   </button>
                 </div>

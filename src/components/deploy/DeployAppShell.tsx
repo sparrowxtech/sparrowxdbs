@@ -2,11 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
-  ArrowUpRight,
   BarChart3,
   BookOpen,
   ChevronDown,
-  Database,
   ExternalLink,
   GitBranch,
   Globe,
@@ -18,8 +16,6 @@ import {
   Rocket,
   Search,
   Server,
-  Shield,
-  Sparkles,
   Terminal,
   User,
   X,
@@ -107,28 +103,29 @@ export function DeployAppShell({
 
   return (
     <div
-      className="spx-dash-root min-h-screen bg-[#05060A] text-[#E2E8F0] font-sans antialiased flex flex-col"
+      className="spx-dash-root min-h-[100dvh] bg-[#05060A] text-[#E2E8F0] font-sans antialiased flex flex-col overflow-x-clip"
       data-dash-theme={dashTheme}
     >
       <Toaster theme={dashTheme} position="bottom-right" richColors />
 
       {/* 56px Glassmorphic Top Bar */}
       <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#05060A]/80 backdrop-blur-md">
-        <div className="h-full px-4 lg:px-5 flex items-center justify-between gap-3">
+        <div className="h-full px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Mobile Drawer Trigger + SparrowX Mark + Workspace Breadcrumb */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation"
-              className="lg:hidden size-8 rounded-md spx-ghost-btn grid place-items-center cursor-pointer"
+              className="lg:hidden size-11 sm:size-9 rounded-md spx-ghost-btn grid place-items-center cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <Menu className="size-4" />
             </button>
 
             <a
               href="/deploy"
-              className="flex items-center gap-2 shrink-0 hover:opacity-90 transition-opacity"
+              aria-label="SparrowX Deploy Home"
+              className="flex items-center gap-2 shrink-0 hover:opacity-90 transition-opacity rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <img
                 src="/sparrowx-logo.png"
@@ -163,7 +160,8 @@ export function DeployAppShell({
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
-            className="hidden sm:flex items-center justify-between gap-4 w-full max-w-sm h-8 rounded-lg spx-obsidian-input px-3 text-xs text-zinc-400 hover:border-white/20 hover:text-zinc-200 transition-colors cursor-pointer"
+            aria-label="Open command palette"
+            className="hidden sm:flex items-center justify-between gap-4 w-full max-w-sm h-8 rounded-lg spx-obsidian-input px-3 text-xs text-zinc-400 hover:border-white/20 hover:text-zinc-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="size-3.5 shrink-0 text-zinc-500" />
@@ -174,13 +172,23 @@ export function DeployAppShell({
             </kbd>
           </button>
 
-          {/* Right: Wallet + Theme + Docs + User Avatar Menu */}
-          <div className="flex items-center gap-2 shrink-0 relative">
-            <SparrowxWalletPill compact customerEmail={user.email} />
+          {/* Right: Search (mobile) + Wallet + Theme + Docs + User Avatar Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Open command palette"
+              className="sm:hidden size-11 rounded-lg spx-ghost-btn grid place-items-center cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              <Search className="size-4 text-zinc-300" />
+            </button>
+            <div className="hidden sm:block">
+              <SparrowxWalletPill compact customerEmail={user.email} />
+            </div>
             <DashboardThemeToggle compact />
             <a
               href={buildMasterHref("/docs")}
-              className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg spx-ghost-btn px-2.5 text-xs font-medium"
+              className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg spx-ghost-btn px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <BookOpen className="size-3.5 text-zinc-400" />
               <span>Docs</span>
@@ -190,12 +198,15 @@ export function DeployAppShell({
             <div className="relative">
               <button
                 type="button"
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Account menu"
                 onClick={() => {
                   setUserMenuOpen((v) => !v);
                 }}
-                className="inline-flex h-8 items-center gap-2 rounded-lg spx-ghost-btn pl-1.5 pr-2.5 text-xs cursor-pointer"
+                className="inline-flex h-11 sm:h-8 items-center gap-1.5 sm:gap-2 rounded-lg spx-ghost-btn pl-1.5 pr-2 sm:pr-2.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
-                <span className="size-5 rounded-md bg-gradient-to-b from-[#E2E8F0] to-[#94A3B8] text-[#05060A] text-[10px] font-bold grid place-items-center">
+                <span className="size-6 sm:size-5 rounded-md bg-gradient-to-b from-[#E2E8F0] to-[#94A3B8] text-[#05060A] text-[10px] font-bold grid place-items-center">
                   {initials || "SX"}
                 </span>
                 <span className="hidden lg:inline max-w-[130px] truncate text-zinc-200">
@@ -205,7 +216,16 @@ export function DeployAppShell({
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-xl spx-obsidian-card p-1.5 shadow-2xl z-50">
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    aria-hidden="true"
+                    onClick={() => setUserMenuOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 rounded-xl spx-obsidian-card p-1.5 shadow-2xl z-50"
+                  >
                   <div className="px-2.5 py-2 border-b border-white/[0.07]">
                     <div className="text-xs font-semibold text-white truncate">{user.fullName}</div>
                     <div className="text-[11px] spx-mono text-zinc-400 truncate">{user.email}</div>
@@ -237,13 +257,14 @@ export function DeployAppShell({
                     <button
                       type="button"
                       onClick={() => void handleSignOut()}
-                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-400 hover:bg-red-500/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40"
                     >
                       <LogOut className="size-3.5" />
                       <span>Sign Out</span>
                     </button>
                   </div>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -257,7 +278,7 @@ export function DeployAppShell({
           <div className="space-y-4">
             <a
               href="/deploy/new"
-              className="w-full h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+              className="w-full h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             >
               <Plus className="size-3.5" />
               <span>New Project</span>
@@ -271,7 +292,8 @@ export function DeployAppShell({
                   <a
                     key={item.id}
                     href={item.href}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
                       isActive
                         ? "bg-white/[0.08] text-white border border-white/[0.1]"
                         : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200 border border-transparent"
@@ -292,12 +314,6 @@ export function DeployAppShell({
               onOpen={(target) => setBillingDrawer({ open: true, ...target })}
             />
           </div>
-          <ServiceBillingDrawer
-            state={billingDrawer}
-            onClose={() => setBillingDrawer({ open: false })}
-            serviceFilter="deploy"
-            customerEmail={user.email}
-          />
         </aside>
 
         {/* Mobile Drawer */}
@@ -307,10 +323,14 @@ export function DeployAppShell({
               className="fixed inset-0 bg-black/75 backdrop-blur-sm"
               onClick={() => setMobileNavOpen(false)}
             />
-            <div className="relative w-64 max-w-[82vw] bg-[#07090F] border-r border-white/10 p-4 flex flex-col justify-between z-10">
+            <div className="relative w-72 max-w-[85vw] h-[100dvh] overflow-y-auto bg-[#07090F] border-r border-white/10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6 z-10">
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <a href="/deploy" className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <a
+                    href="/deploy"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex items-center gap-2 min-w-0"
+                  >
                     <img
                       src="/sparrowx-logo.png"
                       alt="SparrowX Deploy"
@@ -325,19 +345,23 @@ export function DeployAppShell({
                     type="button"
                     onClick={() => setMobileNavOpen(false)}
                     aria-label="Close navigation"
-                    className="size-8 rounded-md spx-ghost-btn grid place-items-center"
+                    className="size-11 rounded-md spx-ghost-btn grid place-items-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
+                <div className="sm:hidden">
+                  <SparrowxWalletPill compact customerEmail={user.email} />
+                </div>
                 <a
                   href="/deploy/new"
-                  className="w-full h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="w-full min-h-[44px] rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
                 >
                   <Plus className="size-3.5" />
                   <span>New Project</span>
                 </a>
-                <nav className="space-y-1">
+                <nav aria-label="Mobile Deploy Navigation" className="space-y-1">
                   {NAV_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isActive = activeNav === item.id;
@@ -345,23 +369,42 @@ export function DeployAppShell({
                       <a
                         key={item.id}
                         href={item.href}
-                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium ${
+                        onClick={() => setMobileNavOpen(false)}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex items-center gap-2.5 rounded-lg px-3 min-h-[44px] text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
                           isActive
                             ? "bg-white/[0.08] text-white border border-white/[0.1]"
-                            : "text-zinc-400 hover:text-white"
+                            : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
                         }`}
                       >
-                        <Icon className="size-4" />
+                        <Icon className="size-4 shrink-0" />
                         <span>{item.label}</span>
                       </a>
                     );
                   })}
+                  <a
+                    href={buildMasterHref("/docs")}
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex items-center gap-2.5 rounded-lg px-3 min-h-[44px] text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                  >
+                    <BookOpen className="size-4 shrink-0" />
+                    <span>Docs</span>
+                  </a>
                 </nav>
+                <div className="pt-3 border-t border-white/[0.07]">
+                  <PaymenterSidebarBillingLinks
+                    isAdmin={user.role === "admin"}
+                    onOpen={(target) => {
+                      setMobileNavOpen(false);
+                      setBillingDrawer({ open: true, ...target });
+                    }}
+                  />
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-red-400 hover:bg-red-500/10"
+                className="flex items-center gap-2 rounded-lg px-3 min-h-[44px] text-xs text-red-400 hover:bg-red-500/10 cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign Out</span>
@@ -370,8 +413,15 @@ export function DeployAppShell({
           </div>
         )}
 
+        <ServiceBillingDrawer
+          state={billingDrawer}
+          onClose={() => setBillingDrawer({ open: false })}
+          serviceFilter="deploy"
+          customerEmail={user.email}
+        />
+
         {/* Main Workspace Canvas (Free Starter tier allows immediate dashboard access) */}
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] mx-auto w-full">
+        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-[1400px] mx-auto w-full">
           <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
           {children}
         </main>
@@ -380,11 +430,11 @@ export function DeployAppShell({
       {/* Cmd/Ctrl + K Command Palette */}
       {cmdOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center pt-[14vh] px-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center pt-[8vh] sm:pt-[14vh] px-3 sm:px-4"
           onClick={() => setCmdOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl spx-obsidian-card shadow-2xl overflow-hidden"
+            className="w-full max-w-lg max-h-[82dvh] rounded-2xl spx-obsidian-card shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <Command label="SparrowX Command Palette" className="bg-transparent">

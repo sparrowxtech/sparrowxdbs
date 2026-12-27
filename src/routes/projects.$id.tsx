@@ -708,6 +708,29 @@ function ProjectControlPlanePage() {
     });
   }, [streamLogs, logSearch, logLevel]);
 
+  const previousRollbackTarget = useMemo(() => {
+    if (!data) return null;
+    return (
+      data.deployments.find(
+        (d) => Boolean(d.imageTag) && d.id !== data.project.activeDeploymentId,
+      ) ?? null
+    );
+  }, [data]);
+
+  const copyLogsToClipboard = () => {
+    if (filteredLogs.length === 0) {
+      toast.warning("No logs to copy yet.");
+      return;
+    }
+    const body = filteredLogs
+      .map(
+        (l) =>
+          `[${new Date(l.createdAt).toLocaleTimeString("en-US", { hour12: false })}] [${l.stage.toUpperCase()}] ${l.message}`,
+      )
+      .join("\n");
+    copyText("copy-all-logs", body);
+  };
+
   const downloadLogs = () => {
     const body = filteredLogs
       .map(
@@ -726,7 +749,7 @@ function ProjectControlPlanePage() {
 
   if (checking || !user) {
     return (
-      <div className="min-h-screen bg-[#05060A] flex items-center justify-center text-xs spx-mono text-zinc-400">
+      <div className="min-h-[100dvh] bg-[#05060A] flex items-center justify-center px-4 text-xs spx-mono text-zinc-400">
         Verifying SparrowX session...
       </div>
     );
@@ -821,10 +844,10 @@ function ProjectControlPlanePage() {
           <div className="h-44 rounded-2xl spx-obsidian-card" />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6 min-w-0">
           {/* Header + Lifecycle Actions */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <a
                 href="/deploy"
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white"
@@ -832,13 +855,13 @@ function ProjectControlPlanePage() {
                 <ArrowLeft className="size-3.5" />
                 <span>All Projects</span>
               </a>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="size-9 rounded-lg border border-white/10 bg-[#090B11] grid place-items-center">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="size-9 rounded-lg border border-white/10 bg-[#090B11] grid place-items-center shrink-0">
                   <FrameworkIcon framework={project.framework} className="size-5" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <h1 className="text-xl font-semibold tracking-tight text-white">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-white break-words">
                       {project.name}
                     </h1>
                     <StatusBadge status={project.status} />
@@ -847,34 +870,54 @@ function ProjectControlPlanePage() {
                     href={primaryUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs spx-mono text-zinc-400 hover:text-white mt-0.5"
+                    className="inline-flex items-center gap-1 text-xs spx-mono text-zinc-400 hover:text-white mt-0.5 max-w-full break-all"
                   >
-                    <span>{primaryUrl}</span>
-                    <ExternalLink className="size-3" />
+                    <span className="break-all">{primaryUrl}</span>
+                    <ExternalLink className="size-3 shrink-0" />
                   </a>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={primaryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <ExternalLink className="size-3.5 text-emerald-400" />
+                <span>Open Live</span>
+              </a>
               <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void runLifecycle("redeploy")}
-                className="h-9 rounded-lg spx-silver-btn inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
               >
                 <RefreshCw
                   className={`size-3.5 ${busyAction === "redeploy" ? "animate-spin" : ""}`}
                 />
                 <span>Redeploy</span>
               </button>
+              {previousRollbackTarget && (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void runLifecycle("rollback", previousRollbackTarget.id)}
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3 text-xs text-sky-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/40"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Rollback</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void runLifecycle("restart")}
-                className="h-9 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
-                <RotateCcw className="size-3.5" />
+                <RefreshCw className="size-3.5" />
                 <span>Restart</span>
               </button>
               {project.status === "Stopped" ? (
@@ -882,17 +925,17 @@ function ProjectControlPlanePage() {
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void runLifecycle("start")}
-                  className="h-9 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs text-emerald-300 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3 text-xs text-emerald-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40"
                 >
                   <Play className="size-3.5" />
                   <span>Start</span>
                 </button>
               ) : (
-                <button
+                  <button
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void runLifecycle("stop")}
-                  className="h-9 rounded-lg spx-ghost-btn inline-flex items-center gap-1.5 px-3 text-xs text-amber-300 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-ghost-btn inline-flex items-center justify-center gap-1.5 px-3 text-xs text-amber-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
                 >
                   <Square className="size-3.5" />
                   <span>Stop</span>
@@ -904,7 +947,7 @@ function ProjectControlPlanePage() {
           {/* 6 URL-Synced Control Plane Tabs */}
           <nav
             aria-label="Project Control Plane Tabs"
-            className="flex items-center gap-1 border-b border-white/[0.07] overflow-x-auto"
+            className="flex items-center gap-1 border-b border-white/[0.07] overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0"
           >
             {(
               [
@@ -923,7 +966,7 @@ function ProjectControlPlanePage() {
                   key={item.id}
                   type="button"
                   onClick={() => switchTab(item.id)}
-                  className={`inline-flex items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 whitespace-nowrap px-3.5 min-h-[44px] sm:min-h-0 sm:py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors cursor-pointer shrink-0 ${
                     active
                       ? "border-white text-white"
                       : "border-transparent text-zinc-400 hover:text-zinc-200"
@@ -1063,8 +1106,8 @@ function ProjectControlPlanePage() {
                           <span>Visitor, Usage &amp; WAF Analytics</span>
                         </h2>
                         <p className="text-xs text-zinc-400 mt-0.5">
-                          Live {analytics.windowHours}h edge telemetry parsed from structured access
-                          logs for <span className="spx-mono text-zinc-200">{defaultProjectDomain}</span>
+                          Live {analytics.windowHours}h traffic &amp; WAF logs for{" "}
+                          <span className="spx-mono text-zinc-200">{defaultProjectDomain}</span>
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[10px] spx-mono">
@@ -1082,7 +1125,7 @@ function ProjectControlPlanePage() {
                     </div>
 
                     {/* 4 Vercel-Style KPI Cards */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 space-y-1">
                         <div className="text-[11px] text-zinc-400">Unique Visitors (24h)</div>
                         <div className="text-2xl font-semibold text-white tabular-nums spx-mono">
@@ -1183,7 +1226,7 @@ function ProjectControlPlanePage() {
                           <div className="text-xs font-medium text-zinc-200">
                             HTTP Status Breakdown
                           </div>
-                          <div className="grid grid-cols-4 gap-2 text-center text-[11px] spx-mono tabular-nums">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] spx-mono tabular-nums">
                             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 py-2">
                               <div className="text-emerald-300 font-semibold">
                                 {analytics.statusBreakdown.s2xx}
@@ -1555,21 +1598,21 @@ function ProjectControlPlanePage() {
               )}
 
               {/* Log Toolbar */}
-              <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[180px]">
+              <div className="px-3.5 sm:px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:flex-1 sm:min-w-[180px]">
                   <Search className="size-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
                     placeholder="Filter build & runtime logs..."
-                    className="w-full h-8 rounded-md spx-obsidian-input pl-8 pr-3 text-xs spx-mono"
+                    className="w-full min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-obsidian-input pl-8 pr-3 text-xs spx-mono"
                   />
                 </div>
                 <select
                   value={logLevel}
                   onChange={(e) => setLogLevel(e.target.value as typeof logLevel)}
-                  className="h-8 rounded-md spx-obsidian-input px-2.5 text-xs"
+                  className="min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-obsidian-input px-2.5 text-xs"
                 >
                   <option value="all" className="bg-[#090B11]">
                     All Levels
@@ -1587,44 +1630,56 @@ function ProjectControlPlanePage() {
                     Error
                   </option>
                 </select>
-                <button
-                  type="button"
-                  onClick={() => setAutoScroll((v) => !v)}
-                  className={`h-8 rounded-md px-2.5 text-xs border cursor-pointer ${
-                    autoScroll
-                      ? "border-sky-400/35 bg-sky-400/10 text-sky-300"
-                      : "border-white/10 text-zinc-400"
-                  }`}
-                >
-                  Auto-scroll: {autoScroll ? "ON" : "OFF"}
-                </button>
-                <button
-                  type="button"
-                  onClick={downloadLogs}
-                  className="h-8 rounded-md spx-ghost-btn inline-flex items-center gap-1.5 px-2.5 text-xs cursor-pointer"
-                >
-                  <Download className="size-3.5" />
-                  <span>Download</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoScroll((v) => !v)}
+                    className={`min-h-[40px] sm:min-h-0 sm:h-8 rounded-md px-2.5 text-xs border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                      autoScroll
+                        ? "border-sky-400/35 bg-sky-400/10 text-sky-300"
+                        : "border-white/10 text-zinc-400"
+                    }`}
+                  >
+                    Auto-scroll: {autoScroll ? "ON" : "OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copyLogsToClipboard}
+                    className="min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-ghost-btn inline-flex items-center gap-1.5 px-2.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                  >
+                    {copiedId === "copy-all-logs" ? (
+                      <Check className="size-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )}
+                    <span>{copiedId === "copy-all-logs" ? "Copied" : "Copy Logs"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadLogs}
+                    className="min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-ghost-btn inline-flex items-center gap-1.5 px-2.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                  >
+                    <Download className="size-3.5" />
+                    <span>Download</span>
+                  </button>
               </div>
 
               {/* Terminal Viewport */}
-              <div className="bg-[#040508] p-4 h-[460px] overflow-y-auto spx-mono text-xs space-y-1.5">
+              <div className="bg-[#040508] p-3 sm:p-4 h-[55dvh] sm:h-[460px] overflow-auto spx-mono text-xs space-y-1.5">
                 {filteredLogs.length === 0 ? (
                   <div className="text-zinc-500 py-10 text-center">
                     Waiting for deployment output...
                   </div>
                 ) : (
                   filteredLogs.map((l) => (
-                    <div key={l.id} className="flex items-start gap-2.5 leading-relaxed">
-                      <span className="text-zinc-600 shrink-0 tabular-nums">
+                    <div key={l.id} className="flex items-start gap-2 sm:gap-2.5 leading-relaxed min-w-0">
+                      <span className="text-zinc-600 shrink-0 tabular-nums text-[10px] sm:text-xs">
                         {new Date(l.createdAt).toLocaleTimeString("en-US", { hour12: false })}
                       </span>
-                      <span className="text-zinc-500 uppercase shrink-0 w-20 truncate">
+                      <span className="text-zinc-500 uppercase shrink-0 w-16 sm:w-20 truncate text-[10px] sm:text-xs">
                         [{l.stage}]
                       </span>
                       <span
-                        className={`whitespace-pre-wrap break-all ${
+                        className={`whitespace-pre-wrap break-all min-w-0 ${
                           l.level === "error"
                             ? "text-red-400"
                             : l.level === "warn"
@@ -1736,10 +1791,10 @@ function ProjectControlPlanePage() {
                     return (
                       <div
                         key={v.id}
-                        className="px-5 py-3.5 flex items-center justify-between gap-3"
+                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs spx-mono font-semibold text-white truncate">
+                          <div className="text-xs spx-mono font-semibold text-white break-all">
                             {v.key}
                           </div>
                           <div className="text-[11px] spx-mono text-zinc-400 mt-0.5 break-all">
@@ -1748,11 +1803,25 @@ function ProjectControlPlanePage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {revealed !== undefined && (
+                            <button
+                              type="button"
+                              onClick={() => copyText(`env-${v.id}`, revealed)}
+                              aria-label={`Copy ${v.key} value`}
+                              className="size-10 sm:size-8 rounded-md spx-ghost-btn grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                            >
+                              {copiedId === `env-${v.id}` ? (
+                                <Check className="size-3.5 text-emerald-400" />
+                              ) : (
+                                <Copy className="size-3.5" />
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => void handleRevealEnv(v.id)}
                             aria-label="Reveal value"
-                            className="size-8 rounded-md spx-ghost-btn grid place-items-center cursor-pointer"
+                            className="size-10 sm:size-8 rounded-md spx-ghost-btn grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
                           >
                             {revealed !== undefined ? (
                               <EyeOff className="size-3.5" />
@@ -1764,7 +1833,7 @@ function ProjectControlPlanePage() {
                             type="button"
                             onClick={() => void handleDeleteEnv(v.id)}
                             aria-label="Delete variable"
-                            className="size-8 rounded-md spx-ghost-btn hover:text-red-400 grid place-items-center cursor-pointer"
+                            className="size-10 sm:size-8 rounded-md spx-ghost-btn hover:text-red-400 grid place-items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/35"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -1828,10 +1897,10 @@ function ProjectControlPlanePage() {
 
               <div className="rounded-2xl spx-obsidian-card divide-y divide-white/[0.06]">
                 {data.domains.map((dom) => (
-                  <div key={dom.id} className="p-5 space-y-3">
+                  <div key={dom.id} className="p-4 sm:p-5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-sm spx-mono font-semibold text-white">
+                      <div className="min-w-0">
+                        <div className="text-sm spx-mono font-semibold text-white break-all">
                           {dom.domain}
                         </div>
                         <div className="text-[11px] text-zinc-400 mt-0.5">
@@ -1839,14 +1908,14 @@ function ProjectControlPlanePage() {
                           <span className="spx-mono text-zinc-200">{dom.tlsStatus}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <StatusBadge status={dom.verified ? "Active" : "Pending"} />
                         {!dom.isDefault && (
                           <button
                             type="button"
                             disabled={verifyingDomainId === dom.id}
                             onClick={() => void handleVerifyDomain(dom.id)}
-                            className="h-8 rounded-md spx-ghost-btn px-3 text-xs cursor-pointer"
+                            className="min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-ghost-btn px-3 text-xs cursor-pointer"
                           >
                             {verifyingDomainId === dom.id ? "Checking DNS..." : "Verify DNS"}
                           </button>
@@ -1855,24 +1924,25 @@ function ProjectControlPlanePage() {
                     </div>
 
                     {!dom.isDefault && !dom.verified && (
-                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs spx-mono">
+                      <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs spx-mono">
                         <div>
                           <div className="text-[10px] text-zinc-500">TYPE</div>
                           <div className="text-zinc-200 mt-0.5">CNAME</div>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[10px] text-zinc-500">NAME</div>
-                          <div className="text-zinc-200 mt-0.5 truncate">{dom.domain}</div>
+                          <div className="text-zinc-200 mt-0.5 break-all">{dom.domain}</div>
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="min-w-0">
                             <div className="text-[10px] text-zinc-500">VALUE</div>
-                            <div className="text-sky-400 mt-0.5">{dom.verificationTarget}</div>
+                            <div className="text-sky-400 mt-0.5 break-all">{dom.verificationTarget}</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => copyText(dom.id, dom.verificationTarget)}
-                            className="size-7 rounded spx-ghost-btn grid place-items-center cursor-pointer"
+                            aria-label="Copy verification target"
+                            className="size-10 sm:size-7 rounded spx-ghost-btn grid place-items-center cursor-pointer shrink-0"
                           >
                             {copiedId === dom.id ? (
                               <Check className="size-3.5 text-emerald-400" />
@@ -1895,17 +1965,16 @@ function ProjectControlPlanePage() {
             <div className="space-y-6 max-w-4xl">
               <form
                 onSubmit={handleSaveSettings}
-                className="rounded-2xl spx-obsidian-card p-6 space-y-5"
+                className="rounded-2xl spx-obsidian-card p-4 sm:p-6 space-y-5"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold text-white">Build &amp; Git Settings</h2>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Configure branch auto-deploy webhooks, build overrides, and healthcheck
-                      probes.
+                      Auto-deploy branch webhooks, build commands, and healthchecks.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={cfgAutoDeploy}
@@ -1984,13 +2053,13 @@ function ProjectControlPlanePage() {
                 </div>
 
                 {/* GitHub Webhook Endpoint Info */}
-                <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="rounded-xl border border-white/[0.07] bg-[#06080E] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="space-y-0.5 min-w-0">
                     <div className="text-zinc-300 font-medium flex items-center gap-1.5">
-                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                      <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
                       <span>GitHub Push Webhook (HMAC-SHA256)</span>
                     </div>
-                    <div className="spx-mono text-[11px] text-zinc-400 truncate">
+                    <div className="spx-mono text-[11px] text-zinc-400 break-all">
                       https://deploy.{hostDomain}/api/webhooks/github
                     </div>
                   </div>
@@ -1999,7 +2068,7 @@ function ProjectControlPlanePage() {
                     onClick={() =>
                       copyText("wh-url", `https://deploy.${hostDomain}/api/webhooks/github`)
                     }
-                    className="h-8 rounded-md spx-ghost-btn px-3 text-xs cursor-pointer"
+                    className="min-h-[40px] sm:min-h-0 sm:h-8 rounded-md spx-ghost-btn px-3 text-xs cursor-pointer shrink-0"
                   >
                     Copy Webhook URL
                   </button>
@@ -2009,7 +2078,7 @@ function ProjectControlPlanePage() {
                   <button
                     type="submit"
                     disabled={busyAction === "settings"}
-                    className="h-9 rounded-lg spx-silver-btn px-4 text-xs font-semibold cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg spx-silver-btn px-4 text-xs font-semibold cursor-pointer"
                   >
                     {busyAction === "settings" ? "Saving..." : "Save Changes"}
                   </button>
@@ -2017,19 +2086,18 @@ function ProjectControlPlanePage() {
               </form>
 
               {/* Danger Zone */}
-              <div className="rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-semibold text-red-300">Danger Zone</h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Permanently remove this project, its encrypted env vars, routes, and running
-                    container.
+                    Deletes this project, secrets, routes, and container permanently.
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={busyAction === "delete"}
                   onClick={() => setConfirmDeleteOpen(true)}
-                  className="h-9 rounded-lg border border-red-500/40 bg-red-500/15 hover:bg-red-500/25 px-4 text-xs font-semibold text-red-200 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9 rounded-lg border border-red-500/40 bg-red-500/15 hover:bg-red-500/25 px-4 text-xs font-semibold text-red-200 cursor-pointer shrink-0"
                 >
                   Delete Project
                 </button>

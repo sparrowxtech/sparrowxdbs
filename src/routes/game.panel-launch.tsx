@@ -121,6 +121,7 @@ function PanelLaunchPage() {
   const [revealedPass, setRevealedPass] = useState<string | null>(null);
   const [syncedUsername, setSyncedUsername] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const infoQ = useQuery({
     queryKey: ["game-panel-launch-context"],
@@ -142,14 +143,20 @@ function PanelLaunchPage() {
 
   const resetMut = useMutation({
     mutationFn: () => resetPanelPassword({ data: {} }),
+    onMutate: () => setResetNotice(null),
     onSuccess: (res) => {
       const nextPassword = typeof res === "string" ? res : res.password;
       const nextUsername = typeof res === "string" ? null : res.username;
       setRevealedPass(nextPassword);
       if (nextUsername) setSyncedUsername(nextUsername);
+      setResetNotice({ tone: "success", text: "Panel password reset & synced live." });
       toast.success("Panel password reset & synced live");
     },
-    onError: (e) => toast.error(formatPanelLaunchError(e)),
+    onError: (e) => {
+      const msg = formatPanelLaunchError(e);
+      setResetNotice({ tone: "error", text: msg });
+      toast.error(msg);
+    },
   });
 
   const info = infoQ.data;
@@ -183,10 +190,10 @@ function PanelLaunchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white px-4 py-8 sm:py-12">
+    <div className="min-h-screen overflow-x-clip bg-[#000000] text-white px-3 sm:px-4 py-6 sm:py-12">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="mb-5 sm:mb-6 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <img
               src="/sparrowx-logo.png"
               alt="SparrowX logo"
@@ -198,7 +205,7 @@ function PanelLaunchPage() {
               asChild
               variant="outline"
               size="sm"
-              className="border-white/[0.1] bg-[#0A0A0A] text-zinc-200 hover:bg-white/[0.08] hover:text-white"
+              className="min-h-[44px] sm:min-h-0 border-white/[0.1] bg-[#0A0A0A] text-zinc-200 hover:bg-white/[0.08] hover:text-white"
             >
               <Link to="/game/dashboard">
                 <ArrowLeft className="size-4" /> Back to Client Area
@@ -210,16 +217,16 @@ function PanelLaunchPage() {
           </span>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-8">
-          <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-[#0A0A0A] text-zinc-200">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-8">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-[#0A0A0A] text-zinc-200">
               <Terminal className="size-5" />
             </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
                 Game Control Panel Bridge
               </h1>
-              <p className="mt-1 text-sm text-zinc-400">
+              <p className="mt-1 text-xs sm:text-sm text-zinc-400">
                 {info?.ssoReady
                   ? "Signed auto-login SSO bridge is online. Continue directly into your panel session."
                   : "Direct Credential Assist is ready while the host SSO bridge initializes."}
@@ -232,16 +239,16 @@ function PanelLaunchPage() {
               role="alert"
               className="mt-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-[#0A0505] p-4 text-xs text-rose-200"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
-                <span>{formatPanelLaunchError(bannerError)}</span>
+                <span className="break-words">{formatPanelLaunchError(bannerError)}</span>
               </div>
               {infoQ.error && (
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
-                  className="h-7 rounded-lg border border-white/10 bg-[#0A0A0A] text-xs text-white"
+                  className="min-h-[44px] sm:min-h-0 sm:h-7 w-full sm:w-auto rounded-lg border border-white/10 bg-[#0A0A0A] text-xs text-white"
                   onClick={() => void infoQ.refetch()}
                 >
                   Retry
@@ -256,12 +263,24 @@ function PanelLaunchPage() {
             </div>
           ) : info ? (
             <div className="mt-6 space-y-4">
-              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5 sm:p-4 space-y-3.5 sm:space-y-3">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 border-b border-white/[0.08] pb-2.5 min-w-0">
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 shrink-0">
                     Target Panel Route
                   </span>
-                  <span className="font-mono text-xs text-zinc-200 break-all">{targetPanelUrl}</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-xs text-zinc-200 break-all">{targetPanelUrl}</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="size-9 sm:size-auto sm:h-7 sm:px-2 shrink-0 text-zinc-400 hover:text-white"
+                      onClick={() => copyValue("url", targetPanelUrl, "Panel URL")}
+                      aria-label="Copy panel URL"
+                    >
+                      {copiedKey === "url" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -277,37 +296,38 @@ function PanelLaunchPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-zinc-400">Panel Username / Email</span>
-                  <div className="flex items-center gap-2">
-                    <code className="rounded bg-black border border-white/[0.08] px-2.5 py-1 font-mono text-xs text-white select-all">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 min-w-0">
+                  <span className="text-xs text-zinc-400 shrink-0">Panel Username / Email</span>
+                  <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                    <code className="min-w-0 flex-1 sm:flex-none rounded bg-black border border-white/[0.08] px-2.5 py-1.5 sm:py-1 font-mono text-xs text-white break-all select-all">
                       {displayUsername}
                     </code>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-zinc-400 hover:text-white"
+                      className="size-11 sm:size-auto sm:h-7 sm:px-2 shrink-0 text-zinc-400 hover:text-white"
                       onClick={() => copyValue("user", displayUsername, "Username")}
+                      aria-label="Copy panel username"
                     >
                       {copiedKey === "user" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                     </Button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 min-w-0">
+                  <span className="flex items-center gap-1.5 text-xs text-zinc-400 shrink-0">
                     <KeyRound className="size-3.5" /> Panel Password
                   </span>
-                  <div className="flex items-center gap-2">
-                    <code className="rounded bg-black border border-white/[0.08] px-2.5 py-1 font-mono text-xs text-white break-all select-all">
+                  <div className="flex items-center gap-1 min-w-0 max-w-full">
+                    <code className="min-w-0 flex-1 sm:flex-none rounded bg-black border border-white/[0.08] px-2.5 py-1.5 sm:py-1 font-mono text-xs text-white break-all select-all">
                       {revealedPass ?? (pteroLinked ? "••••••••••••••••" : "Pending panel sync")}
                     </code>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-zinc-400 hover:text-white"
+                      className="size-11 sm:size-auto sm:h-7 sm:px-2 shrink-0 text-zinc-400 hover:text-white"
                       onClick={() => (revealedPass ? setRevealedPass(null) : revealMut.mutate())}
                       disabled={revealMut.isPending}
                       aria-label={revealedPass ? "Hide password" : "Reveal password"}
@@ -324,10 +344,11 @@ function PanelLaunchPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-zinc-400 hover:text-white"
+                      className="size-11 sm:size-auto sm:h-7 sm:px-2 shrink-0 text-zinc-400 hover:text-white"
                       onClick={() => resetMut.mutate()}
                       disabled={resetMut.isPending}
                       title="Reset & sync new password"
+                      aria-label="Reset and sync new password"
                     >
                       {resetMut.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
                     </Button>
@@ -336,25 +357,38 @@ function PanelLaunchPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-zinc-400 hover:text-white"
+                        className="size-11 sm:size-auto sm:h-7 sm:px-2 shrink-0 text-zinc-400 hover:text-white"
                         onClick={() => copyValue("pass", revealedPass, "Password")}
+                        aria-label="Copy password"
                       >
                         {copiedKey === "pass" ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                       </Button>
                     )}
                   </div>
                 </div>
+                {resetNotice && (
+                  <div
+                    role={resetNotice.tone === "error" ? "alert" : "status"}
+                    className={`rounded-lg border px-3 py-2 text-xs ${
+                      resetNotice.tone === "success"
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                        : "border-rose-500/35 bg-[#0A0505] text-rose-200"
+                    }`}
+                  >
+                    {resetNotice.text}
+                  </div>
+                )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:gap-3 sm:grid-cols-2">
                 {info.ssoReady ? (
                   <Button
                     asChild
                     size="lg"
-                    className="rounded-xl bg-white text-black font-semibold hover:bg-zinc-200 sm:col-span-2"
+                    className="min-h-[44px] w-full rounded-xl bg-white text-black font-semibold hover:bg-zinc-200 sm:col-span-2"
                   >
                     <a href={`/api/game/panel-sso?next=${encodeURIComponent(safeNext)}`}>
-                      <ShieldCheck className="size-4" /> Auto-Login Into Game Panel <ExternalLink className="size-4" />
+                      <ShieldCheck className="size-4 shrink-0" /> Auto-Login Into Game Panel <ExternalLink className="size-4 shrink-0" />
                     </a>
                   </Button>
                 ) : (
@@ -362,19 +396,19 @@ function PanelLaunchPage() {
                     <Button
                       type="button"
                       size="lg"
-                      className="rounded-xl bg-white text-black font-semibold hover:bg-zinc-200"
+                      className="min-h-[44px] w-full rounded-xl bg-white text-black font-semibold hover:bg-zinc-200"
                       onClick={copyPasswordAndLaunch}
                     >
-                      <Copy className="size-4" /> Copy Password &amp; Open Panel
+                      <Copy className="size-4 shrink-0" /> Copy Password &amp; Open Panel
                     </Button>
                     <Button
                       asChild
                       size="lg"
                       variant="outline"
-                      className="rounded-xl border-white/[0.12] bg-[#0A0A0A] text-white hover:bg-white/[0.08]"
+                      className="min-h-[44px] w-full rounded-xl border-white/[0.12] bg-[#0A0A0A] text-white hover:bg-white/[0.08]"
                     >
                       <a href={targetPanelUrl} target="_blank" rel="noreferrer">
-                        Open Game Panel <ExternalLink className="size-4" />
+                        Open Game Panel <ExternalLink className="size-4 shrink-0" />
                       </a>
                     </Button>
                   </>
@@ -384,7 +418,7 @@ function PanelLaunchPage() {
               {!pteroLinked && info.syncError && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-[#0A0505] p-3.5 text-xs text-rose-200">
                   <RefreshCw className="mt-0.5 size-4 shrink-0 text-rose-400" />
-                  <span>{formatPanelLaunchError(info.syncError)}</span>
+                  <span className="break-words">{formatPanelLaunchError(info.syncError)}</span>
                 </div>
               )}
 

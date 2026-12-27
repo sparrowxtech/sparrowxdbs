@@ -317,25 +317,26 @@ export function SiemAndDetectionRulesView({
   });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6 min-w-0 overflow-x-clip">
       {/* SIEM Top Header */}
-      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-5 sm:flex-row sm:items-center">
-        <div>
+      <section className="flex flex-col justify-between gap-4 border border-border bg-card p-3.5 sm:p-5 lg:p-6 sm:flex-row sm:items-center min-w-0">
+        <div className="min-w-0">
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-            <Radio className="size-4 text-cyan-400" /> SIEM & Event Correlation Engine
+            <Radio className="size-4 text-cyan-400 shrink-0" />
+            <span>SIEM &amp; Event Correlation Engine</span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            SIEM Detection Rules & Log Sources
+          <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl">
+            SIEM Detection Rules &amp; Log Sources
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Continuous event ingestion, SIGMA rule evaluation, and automated alert triggering mapped
-            across MITRE ATT&CK enterprise tactics.
+            across MITRE ATT&amp;CK enterprise tactics.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
           <Button
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-[36px] sm:h-8 gap-1.5 text-xs justify-center"
             onClick={() => onNavigate("Threat Hunting")}
             size="sm"
             variant="outline"
@@ -344,7 +345,7 @@ export function SiemAndDetectionRulesView({
           </Button>
 
           <Button
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-[36px] sm:h-8 gap-1.5 text-xs justify-center"
             onClick={() => setShowAddRuleModal(true)}
             size="sm"
           >
@@ -354,13 +355,13 @@ export function SiemAndDetectionRulesView({
       </section>
 
       {/* Real-Time SIEM Ingestion Health KPIs */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="border border-border bg-card p-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="border border-border bg-card p-3.5 sm:p-4 min-w-0">
           <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
             Log Ingestion Rate
           </span>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold text-foreground">
               {onlineSourcesCount > 0 ? (onlineSourcesCount * 280).toLocaleString() : "0"}
             </span>
             <span className="text-xs text-cyan-400 font-mono">events / sec</span>
@@ -370,17 +371,17 @@ export function SiemAndDetectionRulesView({
               onlineSourcesCount > 0 ? "text-success" : "text-amber-400"
             }`}
           >
-            <CheckCircle2 className="size-3.5" /> {onlineSourcesCount} of {totalSourcesCount} Log
-            Sources Online
+            <CheckCircle2 className="size-3.5 shrink-0" /> {onlineSourcesCount} of{" "}
+            {totalSourcesCount} Log Sources Online
           </div>
         </div>
 
-        <div className="border border-border bg-card p-4">
+        <div className="border border-border bg-card p-3.5 sm:p-4 min-w-0">
           <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
             Pipeline Ingestion Delay
           </span>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold text-foreground">
               {onlineSourcesCount > 0 ? "1.0" : "0.0"}
             </span>
             <span className="text-xs text-muted-foreground font-mono">seconds</span>
@@ -392,27 +393,29 @@ export function SiemAndDetectionRulesView({
           </div>
         </div>
 
-        <div className="border border-border bg-card p-4">
+        <div className="border border-border bg-card p-3.5 sm:p-4 min-w-0">
           <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
             Active Detection Rules
           </span>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold text-foreground">
               {rules.filter((r) => r.status === "Active").length}
             </span>
             <span className="text-xs text-muted-foreground font-mono">
               / {rules.length} deployed
             </span>
           </div>
-          <div className="mt-2 text-[11px] text-primary">100% MITRE ATT&CK Mapped</div>
+          <div className="mt-2 text-[11px] text-primary">100% MITRE ATT&amp;CK Mapped</div>
         </div>
 
-        <div className="border border-border bg-card p-4">
+        <div className="border border-border bg-card p-3.5 sm:p-4 min-w-0">
           <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
             Correlation Matches (24h)
           </span>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{totalTriggersEvaluated}</span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold text-foreground">
+              {totalTriggersEvaluated}
+            </span>
             <span className="text-xs text-orange-400 font-mono">evaluated triggers</span>
           </div>
           <div className="mt-2 text-[11px] text-muted-foreground">
@@ -424,19 +427,50 @@ export function SiemAndDetectionRulesView({
       </section>
 
       {/* Log Sources Roster */}
-      <section className="border border-border bg-card">
-        <div className="border-b border-border px-5 py-3.5">
+      <section className="border border-border bg-card min-w-0 overflow-hidden">
+        <div className="border-b border-border px-3.5 sm:px-5 py-3.5">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <Server className="size-4 text-primary" /> Active SIEM Ingestion Pipelines & Log Sources
+            <Server className="size-4 text-primary shrink-0" />
+            <span>Active SIEM Ingestion Pipelines &amp; Log Sources</span>
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Ingestion streams connected to SparrowX distributed SIEM agents and cloud telemetry
             adapters.
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        {/* Mobile Cards (< md) */}
+        <div className="md:hidden divide-y divide-border">
+          {computedLogSources.map((ls) => (
+            <div className="p-3.5 space-y-2 min-w-0" key={`mobile-${ls.name}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground break-words">{ls.name}</span>
+                {ls.status === "Streaming" ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30 shrink-0">
+                    <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    {ls.status}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground border border-border shrink-0">
+                    <span className="size-1.5 rounded-full bg-muted-foreground" />
+                    {ls.status}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-muted-foreground">{ls.type}</span>
+                <div className="flex items-center gap-3 font-mono">
+                  <span className="text-cyan-300">{ls.rate}</span>
+                  <span className="text-muted-foreground">{ls.delay}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tablet/Desktop Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-xs">
             <thead className="border-b border-border bg-secondary/40 text-[11px] uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-2.5 font-semibold">Log Source Target</th>
@@ -476,23 +510,25 @@ export function SiemAndDetectionRulesView({
       </section>
 
       {/* Detection Rules Engine Catalog */}
-      <section className="border border-border bg-card">
-        <div className="flex flex-col justify-between gap-3 border-b border-border p-4 sm:flex-row sm:items-center">
-          <div>
+      <section className="border border-border bg-card min-w-0 overflow-hidden">
+        <div className="flex flex-col justify-between gap-3 border-b border-border p-3.5 sm:p-5 sm:flex-row sm:items-center">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <FileCode className="size-4 text-cyan-400" /> Deployed Detection Rules
+              <FileCode className="size-4 text-cyan-400 shrink-0" />
+              <span>Deployed Detection Rules</span>
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Evaluated against incoming log streams in real-time. Triggers escalate automatically
               to the Incident Response case management lifecycle.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <input
-                className="h-8 w-44 rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                aria-label="Filter detection rules"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-44 rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground outline-none"
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter rules..."
                 value={search}
@@ -500,7 +536,8 @@ export function SiemAndDetectionRulesView({
             </div>
 
             <select
-              className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none"
+              aria-label="Filter rules by severity"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto rounded-md border border-border bg-background px-2.5 text-xs text-foreground outline-none"
               onChange={(e) => setFilterSeverity(e.target.value)}
               value={filterSeverity}
             >
@@ -514,9 +551,12 @@ export function SiemAndDetectionRulesView({
 
         <div className="divide-y divide-border">
           {filteredRules.map((rule) => (
-            <div className="p-4 sm:p-5 hover:bg-secondary/20 transition-colors" key={rule.id}>
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                <div className="flex-1">
+            <div
+              className="p-3.5 sm:p-5 hover:bg-secondary/20 transition-colors min-w-0"
+              key={rule.id}
+            >
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start min-w-0">
+                <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-foreground">{rule.id}</span>
                     <span
@@ -538,17 +578,21 @@ export function SiemAndDetectionRulesView({
                     </span>
                   </div>
 
-                  <h3 className="mt-1 text-sm font-semibold text-foreground">{rule.name}</h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{rule.description}</p>
+                  <h3 className="mt-1 text-sm font-semibold text-foreground break-words">
+                    {rule.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground break-words">
+                    {rule.description}
+                  </p>
 
-                  <div className="mt-2.5 rounded bg-background p-2 font-mono text-[11px] text-muted-foreground border border-border/80">
+                  <div className="mt-2.5 overflow-x-auto rounded bg-background p-2 font-mono text-[11px] text-muted-foreground border border-border/80 break-all sm:break-words">
                     <span className="text-cyan-400 font-semibold">LOGIC: </span>
                     {rule.queryLogic}
                   </div>
                 </div>
 
-                <div className="flex flex-row items-center gap-3 sm:flex-col sm:items-end">
-                  <div className="text-right">
+                <div className="flex flex-row items-center justify-between sm:justify-end gap-3 sm:flex-col sm:items-end pt-2 sm:pt-0 border-t border-border/50 sm:border-t-0 shrink-0">
+                  <div className="text-left sm:text-right">
                     <div className="font-mono text-sm font-bold text-foreground">
                       {rule.triggers24h}
                     </div>
@@ -556,7 +600,7 @@ export function SiemAndDetectionRulesView({
                   </div>
 
                   <Button
-                    className="h-7 px-2.5 text-xs gap-1.5"
+                    className="min-h-[44px] sm:min-h-[32px] sm:h-7 px-3 sm:px-2.5 text-xs gap-1.5"
                     onClick={() => handleToggleRule(rule.id)}
                     size="sm"
                     variant={rule.status === "Active" ? "outline" : "secondary"}
@@ -580,17 +624,19 @@ export function SiemAndDetectionRulesView({
 
       {/* Create Detection Rule Modal */}
       {showAddRuleModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
           <form
-            className="w-full max-w-lg border border-border bg-card p-5 shadow-2xl"
+            className="w-full max-w-lg border border-border bg-card p-4 sm:p-5 shadow-2xl max-h-[90vh] overflow-y-auto"
             onSubmit={handleCreateRule}
           >
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-                <FileCode className="size-4 text-primary" /> Deploy Custom SIEM Detection Rule
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+              <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
+                <FileCode className="size-4 text-primary shrink-0" />
+                <span>Deploy Custom SIEM Detection Rule</span>
               </h2>
               <button
-                className="text-xs text-muted-foreground hover:text-foreground"
+                aria-label="Close modal"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] grid place-items-center text-xs text-muted-foreground hover:text-foreground shrink-0"
                 onClick={() => setShowAddRuleModal(false)}
                 type="button"
               >
@@ -602,7 +648,7 @@ export function SiemAndDetectionRulesView({
               <div>
                 <label className="font-medium text-muted-foreground">Rule Name</label>
                 <input
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-foreground outline-none"
+                  className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-foreground outline-none"
                   onChange={(e) => setNewRuleName(e.target.value)}
                   placeholder="e.g. Detect Unauthorized AWS S3 Bucket Public ACL Change"
                   required
@@ -610,11 +656,11 @@ export function SiemAndDetectionRulesView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-muted-foreground">Severity</label>
                   <select
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
+                    className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
                     onChange={(e) => setNewRuleSeverity(e.target.value as Severity)}
                     value={newRuleSeverity}
                   >
@@ -625,9 +671,9 @@ export function SiemAndDetectionRulesView({
                 </div>
 
                 <div>
-                  <label className="font-medium text-muted-foreground">MITRE ATT&CK ID</label>
+                  <label className="font-medium text-muted-foreground">MITRE ATT&amp;CK ID</label>
                   <input
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-foreground outline-none"
+                    className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-foreground outline-none"
                     onChange={(e) => setNewRuleMitreId(e.target.value)}
                     placeholder="e.g. T1530"
                     required
@@ -636,11 +682,11 @@ export function SiemAndDetectionRulesView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-muted-foreground">Tactic</label>
                   <select
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
+                    className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
                     onChange={(e) => setNewRuleTactic(e.target.value)}
                     value={newRuleTactic}
                   >
@@ -657,7 +703,7 @@ export function SiemAndDetectionRulesView({
                 <div>
                   <label className="font-medium text-muted-foreground">Target Log Source</label>
                   <select
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
+                    className="mt-1 min-h-[44px] sm:min-h-0 sm:h-9 w-full rounded-md border border-border bg-background px-2.5 text-foreground outline-none"
                     onChange={(e) => setNewRuleLogSource(e.target.value)}
                     value={newRuleLogSource}
                   >
@@ -673,7 +719,7 @@ export function SiemAndDetectionRulesView({
               <div>
                 <label className="font-medium text-muted-foreground">Detection Query Logic</label>
                 <textarea
-                  className="mt-1 min-h-20 w-full rounded-md border border-border bg-background p-2.5 font-mono text-[11px] text-foreground outline-none"
+                  className="mt-1 min-h-24 w-full rounded-md border border-border bg-background p-2.5 font-mono text-[11px] text-foreground outline-none"
                   onChange={(e) => setNewRuleLogic(e.target.value)}
                   placeholder="e.g. event.name == 'PutBucketAcl' && request.parameters.acl in ['public-read', 'public-read-write']"
                   required
@@ -682,8 +728,9 @@ export function SiemAndDetectionRulesView({
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+            <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-border pt-4">
               <Button
+                className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto"
                 onClick={() => setShowAddRuleModal(false)}
                 size="sm"
                 type="button"
@@ -691,7 +738,11 @@ export function SiemAndDetectionRulesView({
               >
                 Cancel
               </Button>
-              <Button size="sm" type="submit">
+              <Button
+                className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto"
+                size="sm"
+                type="submit"
+              >
                 Deploy Rule to Pipeline
               </Button>
             </div>

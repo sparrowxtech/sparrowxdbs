@@ -226,12 +226,12 @@ export function AdminCoinsManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-primary">
-            <SparrowxCoinIcon className="size-4" size={16} />
-            SparrowX Universal Wallet &amp; 5-Digit UID Registry
+            <SparrowxCoinIcon className="size-4 shrink-0" size={16} />
+            <span>SparrowX Universal Wallet &amp; 5-Digit UID Registry</span>
           </div>
           <h1 className="text-2xl font-semibold text-foreground sm:text-[28px]">
             Coins &amp; Users Management
@@ -248,7 +248,7 @@ export function AdminCoinsManager({
             size="sm"
             onClick={() => void loadUsers(search)}
             disabled={loading}
-            className="gap-1.5 text-xs"
+            className="min-h-[44px] sm:min-h-0 gap-1.5 text-xs"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Registry
@@ -257,33 +257,33 @@ export function AdminCoinsManager({
       </section>
 
       {/* Summary KPI strip */}
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-border bg-card p-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Registered Users</span>
-            <Users className="size-4 text-primary" />
+            <Users className="size-4 text-primary shrink-0" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-foreground">{users.length}</div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
             Every account assigned a unique 5-digit UID
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Total Circulating Coins</span>
-            <SparrowxCoinIcon className="size-4" size={16} />
+            <SparrowxCoinIcon className="size-4 shrink-0" size={16} />
           </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-foreground tabular-nums">
+          <div className="mt-1.5 text-2xl font-bold font-mono text-foreground tabular-nums truncate">
             {totalCoins.toLocaleString("en-IN")}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
             Equivalent Value: ₹{totalCoins.toLocaleString("en-IN")}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4 sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Selected Account</span>
-            <UserCheck className="size-4 text-emerald-500" />
+            <UserCheck className="size-4 text-emerald-500 shrink-0" />
           </div>
           <div className="mt-1.5 truncate text-sm font-bold font-mono text-foreground">
             {selectedUser ? `${formatUserUid(selectedUser.uid)} · ${selectedUser.coins.toLocaleString("en-IN")} Coins` : "None selected"}
@@ -328,28 +328,28 @@ export function AdminCoinsManager({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: User directory with 5-digit UID */}
-        <section className="lg:col-span-7 rounded-lg border border-border bg-card overflow-hidden">
+        <section className="lg:col-span-7 min-w-0 rounded-lg border border-border bg-card overflow-hidden">
           <div className="border-b border-border p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground">All Users &amp; Wallet Balances</h2>
               <p className="text-[11px] text-muted-foreground">
                 Click a user row to load their 5-digit UID into the Coins editor.
               </p>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+            <div className="relative w-full sm:w-64 shrink-0">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search 5-digit UID, email, name..."
-                className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-primary"
+                className="h-11 sm:h-8 w-full rounded-md border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-primary"
               />
             </div>
           </div>
 
-          <div className="max-h-[460px] overflow-auto">
-            <table className="w-full text-left text-xs">
+          <div className="max-h-[460px] overflow-x-auto overflow-y-auto max-w-full">
+            <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="sticky top-0 bg-muted/60 backdrop-blur border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-3.5 py-2.5">#</th>
@@ -437,16 +437,16 @@ export function AdminCoinsManager({
         </section>
 
         {/* Right: Quick Coins Editor */}
-        <section className="lg:col-span-5 space-y-4">
+        <section className="lg:col-span-5 min-w-0 space-y-4">
           <form
             onSubmit={(e) => void handleApplyCoins(e)}
-            className="rounded-lg border border-border bg-card p-5 space-y-4"
+            className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                  <Coins className="size-4 text-primary" />
-                  Grant / Adjust SparrowCoins
+                  <Coins className="size-4 text-primary shrink-0" />
+                  <span>Grant / Adjust SparrowCoins</span>
                 </h2>
                 <p className="text-[11px] text-muted-foreground">
                   Applies immediately across Cloud Infra, Game, DB, Deploy, AI &amp; Shield.
@@ -467,13 +467,13 @@ export function AdminCoinsManager({
                 value={targetInput}
                 onChange={(e) => setTargetInput(e.target.value)}
                 placeholder="e.g. 48291 or user@domain.com"
-                className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
+                className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
               />
             </div>
 
             <div>
               <span className="text-xs font-medium text-muted-foreground">Adjustment Mode</span>
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
+              <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { id: "add" as const, label: "Add Coins", icon: Plus },
                   { id: "set" as const, label: "Set Exact", icon: Coins },
@@ -486,14 +486,14 @@ export function AdminCoinsManager({
                       key={opt.id}
                       type="button"
                       onClick={() => setMode(opt.id)}
-                      className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? "border-primary bg-primary/15 text-primary"
                           : "border-border bg-background text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Icon className="size-3.5" />
-                      {opt.label}
+                      <Icon className="size-3.5 shrink-0" />
+                      <span>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -514,7 +514,7 @@ export function AdminCoinsManager({
                 step={1}
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
-                className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-sm font-bold text-foreground outline-none focus:border-primary"
+                className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-sm font-bold text-foreground outline-none focus:border-primary"
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {PRESET_AMOUNTS.map((preset) => (
@@ -522,7 +522,7 @@ export function AdminCoinsManager({
                     key={preset}
                     type="button"
                     onClick={() => setAmountInput(String(preset))}
-                    className="rounded border border-border bg-muted/40 hover:bg-primary/15 hover:border-primary/40 px-2 py-1 font-mono text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                    className="min-h-[36px] sm:min-h-0 rounded border border-border bg-muted/40 hover:bg-primary/15 hover:border-primary/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
                   >
                     {mode === "subtract" ? `-${preset.toLocaleString("en-IN")}` : `+${preset.toLocaleString("en-IN")}`}
                   </button>
@@ -543,14 +543,14 @@ export function AdminCoinsManager({
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
                 placeholder="e.g. Manual UPI credit verification or giveaway bonus"
-                className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
+                className="mt-1.5 h-11 sm:h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
               />
             </div>
 
             <Button
               type="submit"
               disabled={submitting}
-              className="w-full gap-2 text-xs font-semibold"
+              className="min-h-[44px] w-full gap-2 text-xs font-semibold"
             >
               <SparrowxCoinIcon className="size-4" size={16} />
               {submitting
