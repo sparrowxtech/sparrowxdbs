@@ -24,7 +24,7 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
-import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
+import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -480,11 +480,11 @@ export function SparrowxInfraEngine() {
               {/* Right Column: Interactive 3D Core Compute Node */}
               <div className="lg:col-span-4 flex flex-col items-center lg:items-end justify-center">
                 <div className="w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[340px]">
-                  <Floating3DVisual
-                    src="/3d/intel-xeon-processor.svg"
-                    alt="3D floating Intel Xeon Gold Enterprise Processor"
-                    accent="cyan"
+                  <Real3DProcessorChip
+                    variant="xeon"
+                    alt="Interactive 3D Core Compute Node"
                     size="lg"
+                    autoActivate
                   />
                 </div>
                 <p className="mt-2 font-mono text-[11px] tracking-[0.14em] uppercase text-zinc-400 text-center lg:text-right">

@@ -21,15 +21,18 @@ export function IntelXeonChipPinIcon({ className = "size-14", size }: ProcessorC
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(56,189,248,0.22),transparent_65%)]"
       />
-      <img
-        src="/3d/intel-xeon-processor.svg"
-        alt="Intel Xeon Gold Processor"
-        width={96}
-        height={96}
-        loading="lazy"
-        decoding="async"
-        className="relative z-10 size-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)] transition-transform duration-300 group-hover:scale-105"
-      />
+      <picture className="relative z-10 flex size-full items-center justify-center">
+        <source srcSet="/3d/intel-xeon-processor.webp" type="image/webp" />
+        <img
+          src="/3d/intel-xeon-processor.png"
+          alt="Core Compute Module"
+          width={96}
+          height={96}
+          loading="lazy"
+          decoding="async"
+          className="size-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)] transition-transform duration-300 group-hover:scale-105"
+        />
+      </picture>
     </span>
   );
 }
