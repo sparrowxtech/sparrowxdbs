@@ -40,6 +40,7 @@ import {
 import type { ServerConfigView, ServerView } from "@/lib/portal-types";
 import type { EggCatalogItem, EggSectionSummary } from "@/routes/api/game/eggs-catalog";
 import { errorText, useRefreshAll } from "./hooks";
+import { humanizeVariableLabel } from "./ServerDeployWizard";
 
 type ConfigTab = "startup" | "egg-switch" | "profile" | "panel-map";
 
@@ -163,7 +164,7 @@ export function ServerConfigModal({
     staleTime: 60_000,
   });
 
-  // Sync draft state whenever live Pterodactyl config loads
+  // Sync draft state whenever live server config loads
   useEffect(() => {
     if (!liveConfig) return;
     const nextEnv: Record<string, string> = {};
@@ -489,7 +490,7 @@ export function ServerConfigModal({
           </div>
         </div>
 
-        {/* Direct Auto-SSO Deep-Link Bar into Pterodactyl Panel */}
+        {/* Direct Auto-SSO Deep-Link Bar into Game Control Panel */}
         <nav aria-label="Game Control Panel direct SSO shortcuts" className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground shrink-0 pr-1">
             Panel SSO:
@@ -583,7 +584,7 @@ export function ServerConfigModal({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-5 space-y-5">
         {configLoading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
             <Loader2 className="size-6 animate-spin text-sky-400" />
@@ -663,26 +664,24 @@ export function ServerConfigModal({
                         {liveConfig.variables.map((v) => {
                           const inputId = `${tabBaseId}-var-${v.envVariable}`;
                           const helpId = `${inputId}-help`;
+                          const label = humanizeVariableLabel(v.envVariable, v.name);
                           const sensitive = isSensitiveEnvKey(v.envVariable);
                           const revealed = Boolean(revealedSecrets[v.envVariable]);
                           const required = isRequiredRule(v.rules);
                           return (
                             <div
                               key={v.envVariable}
-                              className="flex flex-col gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-3.5"
+                              className="min-w-0 flex flex-col gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-3.5"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <label htmlFor={inputId} className="text-xs font-semibold text-foreground">
-                                  {v.name}{" "}
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <label htmlFor={inputId} className="text-xs font-semibold text-foreground break-words">
+                                  {label}{" "}
                                   {required && (
-                                    <span className="text-rose-400" aria-hidden="true">
-                                      *
+                                    <span className="text-amber-300 font-mono text-[10px] ml-1">
+                                      Required
                                     </span>
                                   )}
                                 </label>
-                                <code className="rounded bg-[#05060a] px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
-                                  {v.envVariable}
-                                </code>
                               </div>
 
                               <div className="relative">
@@ -700,13 +699,13 @@ export function ServerConfigModal({
                                   onChange={(e) =>
                                     setEnvDraft((prev) => ({ ...prev, [v.envVariable]: e.target.value }))
                                   }
-                                  className="spx-field-input h-10 w-full rounded-xl border border-white/[0.08] bg-black px-3 pr-9 font-mono text-xs text-foreground placeholder:text-muted-foreground disabled:opacity-60"
+                                  className="spx-field-input h-10 w-full min-w-0 rounded-xl border border-white/[0.08] bg-black px-3 pr-9 font-mono text-xs text-foreground placeholder:text-muted-foreground disabled:opacity-60"
                                 />
                                 {sensitive && (
                                   <button
                                     type="button"
                                     aria-pressed={revealed}
-                                    aria-label={revealed ? `Hide ${v.name}` : `Show ${v.name}`}
+                                    aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
                                     onClick={() =>
                                       setRevealedSecrets((prev) => ({
                                         ...prev,
@@ -721,7 +720,7 @@ export function ServerConfigModal({
                               </div>
 
                               {v.description && (
-                                <p id={helpId} className="text-[11px] leading-relaxed text-muted-foreground">
+                                <p id={helpId} className="text-[11px] leading-relaxed text-muted-foreground break-words [overflow-wrap:anywhere]">
                                   {v.description}
                                 </p>
                               )}

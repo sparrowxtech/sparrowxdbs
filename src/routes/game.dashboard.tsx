@@ -665,8 +665,8 @@ function GameDashboard() {
                 </div>
               </div>
 
-              {/* 4 Clean Jet-Black KPI Tiles */}
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+              {/* Clean Jet-Black KPI Tiles (Panel Sync Health visible to admins only) */}
+              <div className={`grid grid-cols-2 gap-2.5 sm:gap-3 ${data?.isAdmin ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab("servers")}
@@ -731,30 +731,32 @@ function GameDashboard() {
                   </p>
                 </button>
 
-                <div className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 flex flex-col justify-between">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
-                      Panel Sync Health
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => void handleManualSync()}
-                      disabled={isAnySyncing}
-                      aria-label="Refresh panel sync status"
-                      className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:border-white/25 hover:text-white transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
-                    >
-                      <RefreshCw className={`size-3 ${isAnySyncing ? "animate-spin" : ""}`} />
-                      <span className="hidden sm:inline">Refresh</span>
-                    </button>
+                {data?.isAdmin && (
+                  <div className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
+                        Panel Sync Health
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleManualSync()}
+                        disabled={isAnySyncing}
+                        aria-label="Refresh panel sync status"
+                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:border-white/25 hover:text-white transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                      >
+                        <RefreshCw className={`size-3 ${isAnySyncing ? "animate-spin" : ""}`} />
+                        <span className="hidden sm:inline">Refresh</span>
+                      </button>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                      <span className={`size-2 rounded-full shrink-0 ${panelSyncState.dotClass}`} aria-hidden="true" />
+                      <span className={`font-display text-lg sm:text-xl font-bold truncate ${panelSyncState.textClass}`}>
+                        {panelSyncState.label}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">{panelSyncState.detail}</p>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-2 min-w-0">
-                    <span className={`size-2 rounded-full shrink-0 ${panelSyncState.dotClass}`} aria-hidden="true" />
-                    <span className={`font-display text-lg sm:text-xl font-bold truncate ${panelSyncState.textClass}`}>
-                      {panelSyncState.label}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] text-zinc-400">{panelSyncState.detail}</p>
-                </div>
+                )}
               </div>
 
               {/* Clean Quick-Action Bar */}

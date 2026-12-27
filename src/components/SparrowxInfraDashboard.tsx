@@ -60,6 +60,7 @@ import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-featu
 import type { ManagedInfraServer, ProxmoxConfigStatus } from "@/lib/server/proxmox.server";
 import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
 import { InfraTelemetryCharts } from "@/components/infra/InfraTelemetryCharts";
+import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
@@ -2750,6 +2751,35 @@ export function SparrowxInfraDashboard() {
                         </div>
                       </div>
                     )}
+
+                  {/* Compute Silicon & Hardware Profile */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 flex flex-col sm:flex-row items-center justify-between gap-5 overflow-hidden">
+                    <div className="space-y-2.5 min-w-0 flex-1 w-full">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-sky-400">
+                        Compute Silicon · Core Compute ECC
+                      </p>
+                      <h2 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                        {activeServer.hostname} · {activeServer.planName}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono text-zinc-300">
+                        <span>{activeServer.cpuCores} vCPU</span>
+                        <span>{activeServer.ramTotalGb} GB ECC</span>
+                        <span>{activeServer.diskTotalGb} GB NVMe</span>
+                        <span>{activeServer.os}</span>
+                        <span>{activeServer.region}</span>
+                      </div>
+                      <p className="text-xs text-zinc-400">
+                        Interactive 3D processor preview — drag or hover to inspect hardware.
+                      </p>
+                    </div>
+                    <div className="w-full sm:w-[190px] md:w-[210px] shrink-0">
+                      <Real3DProcessorChip
+                        variant="xeon"
+                        alt="Interactive 3D Core Compute Node"
+                        size="sm"
+                      />
+                    </div>
+                  </div>
 
                   {/* Unified 4-Column Hairline Telemetry Strip */}
                   <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">

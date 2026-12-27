@@ -24,6 +24,7 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
+import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -475,6 +476,20 @@ export function SparrowxInfraEngine() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Right Column: Interactive 3D Core Compute Node */}
+              <div className="lg:col-span-4 flex flex-col items-center lg:items-end justify-center">
+                <div className="w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[340px]">
+                  <Real3DProcessorChip
+                    variant="xeon"
+                    alt="Interactive 3D Core Compute Node"
+                    size="lg"
+                  />
+                </div>
+                <p className="mt-2 font-mono text-[11px] tracking-[0.14em] uppercase text-zinc-400 text-center lg:text-right">
+                  Core Compute ECC · Drag or Hover
+                </p>
               </div>
             </div>
           </div>

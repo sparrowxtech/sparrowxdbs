@@ -14,11 +14,14 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   HardDrive,
   Layers,
   Loader2,
   Lock,
   MessageCircle,
+  Minus,
+  Plus,
   Rocket,
   Server,
   ShieldAlert,
@@ -38,6 +41,7 @@ import {
   validateAnalyzedVariables,
   type AnalyzedEggVariable,
 } from "@/lib/egg-variable-intelligence";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -46,9 +50,234 @@ import {
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
 import { cn } from "@/lib/utils";
-import { errorText, useRefreshAll } from "./hooks";
+import { useRefreshAll } from "./hooks";
 
 type WizardStep = 1 | 2 | 3;
+
+const KNOWN_VARIABLE_LABELS: Record<string, string> = {
+  FIVEM_LICENSE: "FiveM License Key",
+  STEAM_WEBAPIKEY: "Steam Web API Key",
+  STEAM_API_KEY: "Steam Web API Key",
+  MAX_PLAYERS: "Max Players",
+  MAX_CLIENTS: "Max Players",
+  SERVER_SLOTS: "Max Players",
+  MAXPLAYERS: "Max Players",
+  SV_MAXCLIENTS: "Max Players",
+  FIVEM_VERSION: "FiveM Version",
+  TXADMIN_ENABLE: "Enable txAdmin",
+  TXADMIN_PORT: "txAdmin Port",
+  FIVEM_DOWNLOAD_URL: "FiveM Download URL",
+  ONESYNC: "OneSync",
+  RCON_PASSWORD: "RCON Password",
+  HOSTNAME: "Server Hostname",
+  SERVER_NAME: "Server Name",
+  SV_HOSTNAME: "Server Hostname",
+  GAMEMODE0: "Gamemode 0",
+  SERVER_JARFILE: "Server Jar File",
+  MC_VERSION: "Minecraft Version",
+  MINECRAFT_VERSION: "Minecraft Version",
+  EULA: "Minecraft EULA",
+  AUTO_UPDATE: "Auto Update",
+  BOT_TOKEN: "Discord Bot Token",
+  DISCORD_TOKEN: "Discord Bot Token",
+  SRCDS_TOKEN: "Steam GSLT Token",
+};
+
+const WORD_OVERRIDES: Record<string, string> = {
+  fivem: "FiveM",
+  redm: "RedM",
+  txadmin: "txAdmin",
+  onesync: "OneSync",
+  cfx: "Cfx.re",
+  samp: "SA-MP",
+  rcon: "RCON",
+  api: "API",
+  apikey: "API Key",
+  webapikey: "Web API Key",
+  url: "URL",
+  id: "ID",
+  ip: "IP",
+  ssl: "SSL",
+  db: "DB",
+  sql: "SQL",
+  mysql: "MySQL",
+  eula: "EULA",
+  gslt: "GSLT",
+  motd: "MOTD",
+  pvp: "PvP",
+  pve: "PvE",
+  ram: "RAM",
+  cpu: "CPU",
+  ui: "UI",
+  jar: "Jar",
+  jarfile: "Jar File",
+  fxserver: "FXServer",
+  steam: "Steam",
+  discord: "Discord",
+};
+
+export function humanizeVariableLabel(envKey: string, rawName?: string): string {
+  const upperKey = envKey.trim().toUpperCase();
+  if (KNOWN_VARIABLE_LABELS[upperKey]) {
+    return KNOWN_VARIABLE_LABELS[upperKey]!;
+  }
+
+  const source = (rawName?.trim() || envKey.trim())
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!source) return "Setting";
+
+  return source
+    .split(" ")
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (WORD_OVERRIDES[lower]) return WORD_OVERRIDES[lower]!;
+      // Preserve intentional internal capitals like "SA-MP" or "Java21" when already mixed-case
+      if (/[a-z]/.test(word) && /[A-Z]/.test(word)) return word;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
+function isSlotEnvKey(envKey: string): boolean {
+  return /(^MAX_PLAYERS$|^MAX_CLIENTS$|^SERVER_SLOTS$|^MAXPLAYERS$|^SV_MAXCLIENTS$)/i.test(envKey);
+}
+
+export function getEffectiveNumericBounds(
+  item: AnalyzedEggVariable,
+  planSlots?: number,
+): { min?: number; max?: number } {
+  let min = item.min;
+  let max = item.max;
+
+  if (isSlotEnvKey(item.variable.envVariable) && planSlots !== undefined && planSlots > 0) {
+    max = max !== undefined ? Math.min(max, planSlots) : planSlots;
+  }
+
+  if (min !== undefined && max !== undefined && min > max) {
+    min = max;
+  }
+
+  return {
+    ...(min !== undefined ? { min } : {}),
+    ...(max !== undefined ? { max } : {}),
+  };
+}
+
+export function clampInitialVariableValue(
+  item: AnalyzedEggVariable,
+  planSlots?: number,
+): string {
+  const val = item.initialValue;
+  if (item.controlKind !== "numeric" || !val.trim()) {
+    return val;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) return val;
+
+  const { min, max } = getEffectiveNumericBounds(item, planSlots);
+  let clamped = n;
+  if (max !== undefined && clamped > max) clamped = max;
+  if (min !== undefined && clamped < min) clamped = min;
+  return String(clamped);
+}
+
+const URL_MATCH_RE =
+  /(?:https?:\/\/[^\s<>"')]+|\b(?:runtime\.fivem\.net|portal\.cfx\.re|keymaster\.fivem\.net|steamcommunity\.com|discord\.com|docs\.fivem\.net|github\.com)(?:\/[^\s<>"'),]*)?)/gi;
+
+function inferActionLinkLabel(url: string, fallback?: string): string {
+  if (/keymaster\.fivem\.net|portal\.cfx\.re|steamcommunity\.com\/dev\/apikey|steamcommunity\.com\/dev\/managegameservers|discord\.com\/developers/i.test(url)) {
+    return "Get key";
+  }
+  if (/runtime\.fivem\.net/i.test(url)) {
+    return "View builds";
+  }
+  if (fallback) {
+    return fallback.replace(/\s*→\s*$/, "");
+  }
+  return "Learn more";
+}
+
+export function formatVariableDescription(
+  rawHint: string,
+  item: AnalyzedEggVariable,
+): { text: string; actionLink?: { label: string; url: string } } {
+  const extractedUrls: string[] = [];
+  const stripped = rawHint
+    .replace(URL_MATCH_RE, (match) => {
+      const cleanedUrl = match.replace(/[.,;:!?)]+$/, "");
+      if (cleanedUrl) {
+        extractedUrls.push(/^https?:\/\//i.test(cleanedUrl) ? cleanedUrl : `https://${cleanedUrl}`);
+      }
+      return "";
+    })
+    // Strip raw env variable tokens like (FIVEM_LICENSE) or standalone uppercase env keys
+    .replace(new RegExp(`\\(\\s*${item.variable.envVariable}\\s*\\)`, "gi"), "")
+    .replace(/\(\s*\)/g, "")
+    // Strip dangling prepositions left after URL removal
+    .replace(/\b(?:available|found|generated|obtain(?:ed)?|get\s+(?:one|yours|it))?\s*(?:at|from|via|on|see|visit)\s*(?:[:.,;-]\s*|$)/gi, ". ")
+    .replace(/\bPterodactyl\s+Panel\b/gi, "Game Control Panel")
+    .replace(/\bPterodactyl\b/gi, "Game Control Panel")
+    .replace(/\bProxmox\s+VE\b/gi, "Cloud Platform")
+    .replace(/\bProxmox\b/gi, "Cloud Platform")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[.,;:\s-]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  let actionLink: { label: string; url: string } | undefined;
+  if (item.helperLink) {
+    actionLink = {
+      label: inferActionLinkLabel(item.helperLink.url, item.helperLink.label),
+      url: item.helperLink.url,
+    };
+  } else if (extractedUrls[0]) {
+    actionLink = {
+      label: inferActionLinkLabel(extractedUrls[0]),
+      url: extractedUrls[0],
+    };
+  }
+
+  return { text: stripped, ...(actionLink ? { actionLink } : {}) };
+}
+
+function validateWizardVariables(
+  analyzed: AnalyzedEggVariable[],
+  values: Record<string, string>,
+  planSlots?: number,
+): Record<string, string> {
+  const baseErrors = validateAnalyzedVariables(analyzed, values);
+  const errors: Record<string, string> = {};
+
+  for (const item of analyzed) {
+    const key = item.variable.envVariable;
+    const label = humanizeVariableLabel(key, item.variable.name);
+    const val = (values[key] ?? "").trim();
+
+    if (baseErrors[key]) {
+      // Rewrite raw egg variable name in error to clean humanized label
+      errors[key] = baseErrors[key]!.replace(item.variable.name, label);
+      continue;
+    }
+
+    if (item.controlKind === "numeric" && val) {
+      const n = Number(val);
+      const { min, max } = getEffectiveNumericBounds(item, planSlots);
+      if (!Number.isFinite(n)) {
+        errors[key] = `${label} must be a valid number.`;
+      } else if (min !== undefined && n < min) {
+        errors[key] = `Must be at least ${min}.`;
+      } else if (max !== undefined && n > max) {
+        errors[key] = `Cannot exceed ${max} on this plan.`;
+      }
+    }
+  }
+
+  return errors;
+}
 
 export function ServerDeployWizard({
   open,
@@ -83,9 +312,11 @@ export function ServerDeployWizard({
   const [nameError, setNameError] = useState("");
   const [dockerImage, setDockerImage] = useState("");
   const [envValues, setEnvValues] = useState<Record<string, string>>({});
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
+  const [attemptedStep2Submit, setAttemptedStep2Submit] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
+  const [showOptionalSettings, setShowOptionalSettings] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [deployError, setDeployError] = useState<string | null>(null);
 
@@ -114,9 +345,11 @@ export function ServerDeployWizard({
     setActivePlan(initialPlan);
     setServerName("");
     setNameError("");
-    setFieldErrors({});
     setTouchedFields({});
+    setAttemptedStep2Submit(false);
     setRevealedKeys({});
+    setExpandedDescriptions({});
+    setShowOptionalSettings(true);
     setShowAdvanced(false);
     setDeployError(null);
   }, [open, initialPlan, selectedEgg?.id]);
@@ -134,6 +367,7 @@ export function ServerDeployWizard({
     }
   }, [open]);
 
+  // Support Esc key & native close cleanly
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !open) return;
@@ -141,8 +375,19 @@ export function ServerDeployWizard({
       dialog.returnValue = "";
       onClose();
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dialog.close();
+        onClose();
+      }
+    };
     dialog.addEventListener("close", onNativeClose);
-    return () => dialog.removeEventListener("close", onNativeClose);
+    dialog.addEventListener("keydown", onKeyDown);
+    return () => {
+      dialog.removeEventListener("close", onNativeClose);
+      dialog.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
   // Analyze live egg variables whenever egg details load
@@ -156,7 +401,7 @@ export function ServerDeployWizard({
     });
   }, [eggDetails, activePlan.slots, selectedEgg?.name, serverName]);
 
-  // Seed initial docker image & variable values once egg details arrive
+  // Seed initial docker image & plan-clamped variable values once egg details arrive
   const seededEggKeyRef = useRef<string>("");
   useEffect(() => {
     if (!open || !eggDetails) return;
@@ -173,7 +418,7 @@ export function ServerDeployWizard({
       eggName: selectedEgg?.name ?? eggDetails.name,
     });
     for (const item of initialAnalyzed) {
-      initialMap[item.variable.envVariable] = item.initialValue;
+      initialMap[item.variable.envVariable] = clampInitialVariableValue(item, activePlan.slots);
     }
     setEnvValues(initialMap);
   }, [open, eggDetails, initialPlan.id, activePlan.slots, selectedEgg?.name, serverName]);
@@ -206,16 +451,21 @@ export function ServerDeployWizard({
     });
   }, [serverName, analyzedVars, touchedFields]);
 
-  // Sync plan slot limits into MAX_PLAYERS / MAX_CLIENTS when user changes plan tier in Step 1
+  // Sync & clamp plan slot limits into MAX_PLAYERS / MAX_CLIENTS when user changes plan tier
   useEffect(() => {
-    if (!activePlan.slots || analyzedVars.length === 0) return;
+    const planSlots = activePlan.slots;
+    if (!planSlots || analyzedVars.length === 0) return;
     setEnvValues((prev) => {
       let changed = false;
       const next = { ...prev };
       for (const item of analyzedVars) {
         const key = item.variable.envVariable;
-        if (/(^MAX_PLAYERS$|^MAX_CLIENTS$|^SERVER_SLOTS$|^MAXPLAYERS$|^SV_MAXCLIENTS$)/i.test(key) && !touchedFields[key]) {
-          const val = String(activePlan.slots);
+        if (isSlotEnvKey(key) && !touchedFields[key]) {
+          const { min, max } = getEffectiveNumericBounds(item, planSlots);
+          let target = planSlots;
+          if (max !== undefined && target > max) target = max;
+          if (min !== undefined && target < min) target = min;
+          const val = String(target);
           if (next[key] !== val) {
             next[key] = val;
             changed = true;
@@ -231,8 +481,8 @@ export function ServerDeployWizard({
   const advancedVars = useMemo(() => analyzedVars.filter((v) => v.priority === "advanced"), [analyzedVars]);
 
   const liveValidationErrors = useMemo(
-    () => validateAnalyzedVariables(analyzedVars, envValues),
-    [analyzedVars, envValues],
+    () => validateWizardVariables(analyzedVars, envValues, activePlan.slots),
+    [analyzedVars, envValues, activePlan.slots],
   );
 
   const requiredReadyCount = useMemo(
@@ -240,6 +490,19 @@ export function ServerDeployWizard({
     [requiredVars, liveValidationErrors],
   );
   const missingRequiredCount = requiredVars.length - requiredReadyCount;
+  const step2InvalidCount = Object.keys(liveValidationErrors).length;
+  const isStep2Blocked = eggLoading || step2InvalidCount > 0;
+
+  const step2BlockedReason = useMemo(() => {
+    if (eggLoading) return "Loading configuration options…";
+    if (missingRequiredCount > 0) {
+      return `Complete ${missingRequiredCount} required ${missingRequiredCount === 1 ? "field" : "fields"} to continue`;
+    }
+    if (step2InvalidCount > 0) {
+      return `Fix ${step2InvalidCount} invalid ${step2InvalidCount === 1 ? "field" : "fields"} to continue`;
+    }
+    return undefined;
+  }, [eggLoading, missingRequiredCount, step2InvalidCount]);
 
   const deploy = useMutation({
     onMutate: () => {
@@ -271,7 +534,7 @@ export function ServerDeployWizard({
       setDeployError(null);
       await refresh();
       toast.success(`${r.serverName} provisioned & starting!`, {
-        description: `All custom variables synced to your server · Balance: ${r.coins} SparrowCoins.`,
+        description: `All custom settings synced to your server · Balance: ${r.coins} SparrowCoins.`,
       });
       onDeployed?.();
       dialogRef.current?.close();
@@ -279,7 +542,10 @@ export function ServerDeployWizard({
       document.getElementById("servers")?.scrollIntoView({ behavior: "smooth" });
     },
     onError: (e) => {
-      const message = errorText(e);
+      const message = sanitizePublicUiError(
+        e,
+        "Could not launch your server right now. Please try again or contact support.",
+      );
       setDeployError(message);
       toast.error(message);
     },
@@ -308,11 +574,14 @@ export function ServerDeployWizard({
   };
 
   const handleStep2Next = () => {
-    const errors = validateAnalyzedVariables(analyzedVars, envValues);
-    setFieldErrors(errors);
+    if (eggLoading) return;
+    setAttemptedStep2Submit(true);
+    const errors = validateWizardVariables(analyzedVars, envValues, activePlan.slots);
     const firstKey = Object.keys(errors)[0];
     if (firstKey) {
-      // Expand advanced section if error lives inside an advanced field
+      if (recommendedVars.some((v) => v.variable.envVariable === firstKey)) {
+        setShowOptionalSettings(true);
+      }
       if (advancedVars.some((v) => v.variable.envVariable === firstKey)) {
         setShowAdvanced(true);
       }
@@ -320,7 +589,9 @@ export function ServerDeployWizard({
         description: errors[firstKey],
       });
       requestAnimationFrame(() => {
-        document.getElementById(`${baseId}-var-${firstKey}`)?.focus();
+        const el = document.getElementById(`${baseId}-var-${firstKey}`);
+        el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        el?.focus();
       });
       return;
     }
@@ -330,24 +601,17 @@ export function ServerDeployWizard({
   const updateVarValue = (key: string, value: string) => {
     setTouchedFields((prev) => ({ ...prev, [key]: true }));
     setEnvValues((prev) => ({ ...prev, [key]: value }));
-    // Clear existing inline error on input as soon as user edits (modern-web-guidance: forms)
-    setFieldErrors((prev) => {
-      if (!prev[key]) return prev;
-      const copy = { ...prev };
-      delete copy[key];
-      return copy;
-    });
   };
 
-  const validateSingleVarOnBlur = (item: AnalyzedEggVariable) => {
+  const handleStepNumeric = (item: AnalyzedEggVariable, delta: number) => {
     const key = item.variable.envVariable;
-    const singleErr = validateAnalyzedVariables([item], envValues)[key];
-    setFieldErrors((prev) => {
-      const next = { ...prev };
-      if (singleErr) next[key] = singleErr;
-      else delete next[key];
-      return next;
-    });
+    const { min, max } = getEffectiveNumericBounds(item, activePlan.slots);
+    const current = Number(envValues[key] ?? "");
+    const base = Number.isFinite(current) ? current : (min ?? 0);
+    let next = base + delta;
+    if (min !== undefined && next < min) next = min;
+    if (max !== undefined && next > max) next = max;
+    updateVarValue(key, String(next));
   };
 
   const handleGeneratePassword = (key: string, label: string) => {
@@ -355,7 +619,7 @@ export function ServerDeployWizard({
     updateVarValue(key, pw);
     setRevealedKeys((prev) => ({ ...prev, [key]: true }));
     toast.success(`Generated strong ${label}`, {
-      description: "Saved into your server config — you can view or edit it anytime in Panel & Client Area.",
+      description: "Saved into your server config — you can view or edit it anytime in your dashboard.",
     });
   };
 
@@ -375,73 +639,120 @@ export function ServerDeployWizard({
     }
   };
 
+  const handleStep2KeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === "BUTTON" || tag === "A" || tag === "TEXTAREA" || tag === "SELECT") return;
+    e.preventDefault();
+    if (!isStep2Blocked) {
+      handleStep2Next();
+    } else {
+      handleStep2Next();
+    }
+  };
+
   const renderVariableField = (item: AnalyzedEggVariable) => {
     const v = item.variable;
     const key = v.envVariable;
+    const label = humanizeVariableLabel(key, v.name);
     const inputId = `${baseId}-var-${key}`;
     const helpId = `${inputId}-help`;
     const errId = `${inputId}-err`;
     const val = envValues[key] ?? "";
-    const err = fieldErrors[key];
+    const liveErr = liveValidationErrors[key];
+    const isTouchedOrSubmitted = Boolean(touchedFields[key] || attemptedStep2Submit);
+    const showError = Boolean(liveErr && isTouchedOrSubmitted);
     const revealed = Boolean(revealedKeys[key]);
     const isSecret = item.controlKind === "password" || item.controlKind === "secret-key";
+    const { min, max } = item.controlKind === "numeric" ? getEffectiveNumericBounds(item, activePlan.slots) : {};
+    const { text: cleanDesc, actionLink } = formatVariableDescription(item.smartHint, item);
+    const isLongDesc = cleanDesc.length > 110;
+    const descExpanded = Boolean(expandedDescriptions[key]);
+
+    const numericVal = item.controlKind === "numeric" ? Number(val) : NaN;
+    const atMin = min !== undefined && Number.isFinite(numericVal) && numericVal <= min;
+    const atMax = max !== undefined && Number.isFinite(numericVal) && numericVal >= max;
 
     return (
       <div
         key={key}
         className={cn(
-          "rounded-2xl border p-4 space-y-2 transition-colors",
-          err
-            ? "border-rose-500/60 bg-rose-500/[0.06]"
-            : item.isRequired && !val.trim()
-              ? "border-amber-500/45 bg-amber-500/[0.05]"
-              : item.isRequired && val.trim()
-                ? "border-emerald-500/40 bg-emerald-500/[0.04]"
-                : "border-white/[0.08] bg-[#0A0A0A]",
+          "min-w-0 rounded-2xl border p-4 space-y-2.5 transition-colors",
+          showError
+            ? "border-rose-500/55 bg-rose-500/[0.06]"
+            : item.isRequired && val.trim() && !liveErr
+              ? "border-emerald-500/35 bg-[#0A0A0A]"
+              : "border-white/[0.08] bg-[#0A0A0A]",
         )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <label htmlFor={inputId} className="text-xs font-semibold text-white">
-              {v.name}
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <label htmlFor={inputId} className="text-xs font-semibold text-white break-words">
+              {label}
             </label>
             {item.isRequired && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-amber-200">
+              <span className="font-mono text-[10px] font-medium text-amber-300/90 shrink-0">
                 Required
               </span>
             )}
             {item.wasPlaceholderDefault && !val.trim() && (
-              <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-rose-200">
+              <span className="font-mono text-[10px] font-medium text-zinc-400 shrink-0">
                 Default Cleared
               </span>
             )}
           </div>
-          <code className="rounded border border-white/[0.08] bg-[#000000] px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
-            {key}
-          </code>
+          {actionLink && (
+            <a
+              href={actionLink.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-300 hover:text-sky-200 hover:underline shrink-0"
+            >
+              <span>{actionLink.label} →</span>
+              <ExternalLink className="size-3" aria-hidden="true" />
+            </a>
+          )}
         </div>
 
         {/* Smart Control Renderer */}
         {item.controlKind === "boolean" && item.booleanFormat ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5">
-            <label htmlFor={inputId} className="text-xs text-zinc-200 cursor-pointer flex-1">
-              {val.toLowerCase() === item.booleanFormat.trueVal.toLowerCase() ? "Enabled" : "Disabled"}{" "}
-              <span className="font-mono text-[10px] text-zinc-400">({val || item.booleanFormat.falseVal})</span>
-            </label>
-            <input
-              id={inputId}
-              name={key}
-              type="checkbox"
-              checked={val.toLowerCase() === item.booleanFormat.trueVal.toLowerCase()}
-              onChange={(e) =>
-                updateVarValue(
-                  key,
-                  e.target.checked ? item.booleanFormat!.trueVal : item.booleanFormat!.falseVal,
-                )
-              }
-              className="size-4 accent-emerald-500 cursor-pointer"
-            />
-          </div>
+          (() => {
+            const checked = val.toLowerCase() === item.booleanFormat.trueVal.toLowerCase();
+            return (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5">
+                <span className="text-xs text-zinc-200 select-none">
+                  {checked ? "Enabled" : "Disabled"}
+                </span>
+                <button
+                  id={inputId}
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  aria-label={label}
+                  aria-describedby={cleanDesc ? helpId : undefined}
+                  onClick={() =>
+                    updateVarValue(
+                      key,
+                      checked ? item.booleanFormat!.falseVal : item.booleanFormat!.trueVal,
+                    )
+                  }
+                  className={cn(
+                    "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+                    checked
+                      ? "border-emerald-400/60 bg-emerald-500"
+                      : "border-white/15 bg-zinc-800",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "pointer-events-none block size-3.5 rounded-full bg-white transition-transform",
+                      checked ? "translate-x-4" : "translate-x-0.5",
+                    )}
+                  />
+                </button>
+              </div>
+            );
+          })()
         ) : item.controlKind === "radio" && item.options ? (
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby={inputId}>
             {item.options.map((opt) => {
@@ -477,53 +788,105 @@ export function ServerDeployWizard({
             id={inputId}
             name={key}
             value={val}
-            required={item.isRequired}
-            aria-invalid={err ? "true" : undefined}
-            aria-describedby={`${helpId}${err ? ` ${errId}` : ""}`}
+            aria-required={item.isRequired || undefined}
+            aria-invalid={showError ? "true" : undefined}
+            aria-describedby={`${cleanDesc ? helpId : ""}${showError ? ` ${errId}` : ""}`.trim() || undefined}
             onChange={(e) => updateVarValue(key, e.target.value)}
-            onBlur={() => validateSingleVarOnBlur(item)}
-            className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white"
+            onBlur={() => setTouchedFields((prev) => ({ ...prev, [key]: true }))}
+            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
           >
-            {!item.options.includes(val) && <option value="">Select {v.name}…</option>}
+            {!item.options.includes(val) && <option value="">Select {label}…</option>}
             {item.options.map((opt) => (
               <option key={opt} value={opt}>
                 {opt}
               </option>
             ))}
           </select>
+        ) : item.controlKind === "numeric" ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label={`Decrease ${label}`}
+                disabled={atMin}
+                onClick={() => handleStepNumeric(item, -1)}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#000000] text-zinc-300 hover:border-white/25 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Minus className="size-3.5" aria-hidden="true" />
+              </button>
+              <input
+                id={inputId}
+                name={key}
+                type="text"
+                inputMode="numeric"
+                value={val}
+                aria-required={item.isRequired || undefined}
+                aria-invalid={showError ? "true" : undefined}
+                aria-describedby={`${cleanDesc ? helpId : ""}${showError ? ` ${errId}` : ""}`.trim() || undefined}
+                placeholder={`Enter ${label.toLowerCase()}…`}
+                onChange={(e) => updateVarValue(key, e.target.value)}
+                onBlur={() => setTouchedFields((prev) => ({ ...prev, [key]: true }))}
+                className={cn(
+                  "h-10 w-full min-w-0 rounded-xl border bg-[#000000] px-3 text-center font-mono text-xs text-white placeholder:text-zinc-500 tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30",
+                  showError ? "border-rose-500/70" : "border-white/[0.08]",
+                )}
+              />
+              <button
+                type="button"
+                aria-label={`Increase ${label}`}
+                disabled={atMax}
+                onClick={() => handleStepNumeric(item, 1)}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#000000] text-zinc-300 hover:border-white/25 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            {(min !== undefined || max !== undefined) && (
+              <p className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                {min !== undefined && max !== undefined
+                  ? `Range: ${min}–${max}${isSlotEnvKey(key) && activePlan.slots ? " (plan limit)" : ""}`
+                  : max !== undefined
+                    ? `Maximum: ${max}${isSlotEnvKey(key) && activePlan.slots ? " (plan limit)" : ""}`
+                    : `Minimum: ${min}`}
+              </p>
+            )}
+          </div>
         ) : (
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <input
                 id={inputId}
                 name={key}
                 type={isSecret && !revealed ? "password" : "text"}
-                inputMode={item.controlKind === "numeric" ? "numeric" : undefined}
                 value={val}
-                required={item.isRequired}
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                aria-invalid={err ? "true" : undefined}
-                aria-describedby={`${helpId}${err ? ` ${errId}` : ""}`}
+                aria-required={item.isRequired || undefined}
+                aria-invalid={showError ? "true" : undefined}
+                aria-describedby={`${cleanDesc ? helpId : ""}${showError ? ` ${errId}` : ""}`.trim() || undefined}
                 placeholder={
                   item.wasPlaceholderDefault
-                    ? `Enter your own ${v.name.toLowerCase()}…`
+                    ? `Enter your own ${label.toLowerCase()}…`
                     : item.controlKind === "password"
-                      ? `Set secure ${v.name.toLowerCase()}…`
-                      : `Enter ${v.name.toLowerCase()}…`
+                      ? `Set secure ${label.toLowerCase()}…`
+                      : `Enter ${label.toLowerCase()}…`
                 }
                 onChange={(e) => updateVarValue(key, e.target.value)}
-                onBlur={() => validateSingleVarOnBlur(item)}
-                className="spx-field-input h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 pr-9 font-mono text-xs text-white placeholder:text-zinc-500"
+                onBlur={() => setTouchedFields((prev) => ({ ...prev, [key]: true }))}
+                className={cn(
+                  "h-10 w-full min-w-0 rounded-xl border bg-[#000000] px-3 font-mono text-xs text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30",
+                  isSecret ? "pr-9" : "pr-3",
+                  showError ? "border-rose-500/70" : "border-white/[0.08]",
+                )}
               />
               {isSecret && (
                 <button
                   type="button"
                   aria-pressed={revealed}
-                  aria-label={revealed ? `Hide ${v.name}` : `Show ${v.name}`}
+                  aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
                   onClick={() => setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
                 >
                   {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                 </button>
@@ -536,7 +899,7 @@ export function ServerDeployWizard({
                 size="sm"
                 variant="secondary"
                 className="h-10 shrink-0 rounded-xl px-3 text-xs border border-emerald-500/35 text-emerald-200 hover:bg-emerald-500/15"
-                onClick={() => handleGeneratePassword(key, v.name)}
+                onClick={() => handleGeneratePassword(key, label)}
               >
                 <Dices className="size-3.5" aria-hidden="true" />
                 <span>Generate</span>
@@ -545,27 +908,36 @@ export function ServerDeployWizard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p id={helpId} className="text-[11px] leading-relaxed text-muted-foreground">
-            {item.smartHint}
-          </p>
-          {item.helperLink && (
-            <a
-              href={item.helperLink.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-300 hover:underline shrink-0"
+        {cleanDesc && (
+          <div className="min-w-0 space-y-1">
+            <p
+              id={helpId}
+              className={cn(
+                "text-[11px] leading-relaxed text-zinc-400 break-words [overflow-wrap:anywhere]",
+                isLongDesc && !descExpanded && "line-clamp-2",
+              )}
             >
-              <span>{item.helperLink.label}</span>
-              <ExternalLink className="size-3" aria-hidden="true" />
-            </a>
-          )}
-        </div>
+              {cleanDesc}
+            </p>
+            {isLongDesc && (
+              <button
+                type="button"
+                aria-expanded={descExpanded}
+                onClick={() =>
+                  setExpandedDescriptions((prev) => ({ ...prev, [key]: !prev[key] }))
+                }
+                className="text-[11px] font-medium text-zinc-300 hover:text-white underline-offset-2 hover:underline cursor-pointer"
+              >
+                {descExpanded ? "Less" : "More"}
+              </button>
+            )}
+          </div>
+        )}
 
-        {err && (
-          <p id={errId} role="alert" className="flex items-center gap-1.5 text-[11px] font-medium text-rose-300">
+        {showError && (
+          <p id={errId} role="alert" className="flex items-center gap-1.5 text-[11px] font-medium text-rose-300 break-words">
             <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>{err}</span>
+            <span>{liveErr}</span>
           </p>
         )}
       </div>
@@ -581,11 +953,15 @@ export function ServerDeployWizard({
 
   const stepsMeta: Array<{ num: WizardStep; title: string; subtitle: string }> = [
     { num: 1, title: "Identity & Plan", subtitle: "Name, Tier & Runtime" },
-    { num: 2, title: "Required Setup", subtitle: requiredVars.length > 0 ? `${requiredReadyCount}/${requiredVars.length} Required` : "Egg Variables" },
-    { num: 3, title: "Review & Launch", subtitle: `${cost} Coins` },
+    {
+      num: 2,
+      title: "Required Setup",
+      subtitle: requiredVars.length > 0 ? `${requiredReadyCount}/${requiredVars.length} Required` : "Server Settings",
+    },
+    { num: 3, title: "Review & Launch", subtitle: `${cost.toLocaleString("en-IN")} Coins` },
   ];
 
-  const closedByProps = { closedby: "none" } as Record<string, string>;
+  const closedByProps = { closedby: "any" } as Record<string, string>;
 
   return (
     <dialog
@@ -595,12 +971,20 @@ export function ServerDeployWizard({
       {...closedByProps}
     >
       {/* Top Wizard Header + Stepper */}
-      <header className="shrink-0 border-b border-white/[0.08] bg-[#050505] px-6 py-4 space-y-4">
-        <div className="flex items-start justify-between gap-4">
+      <header className="shrink-0 border-b border-white/[0.08] bg-[#050505] px-5 sm:px-6 py-4 space-y-4">
+        <div className="flex items-start justify-between gap-4 min-w-0">
           <div className="min-w-0 space-y-1">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
-              Server Creator · {eggTitle} · {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
-            </p>
+            <div className="flex items-center gap-2 min-w-0">
+              <img
+                src="/sparrowx-logo.png"
+                alt=""
+                aria-hidden="true"
+                className="size-4 shrink-0 object-contain"
+              />
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 truncate">
+                Server Creator · {eggTitle} · {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
+              </p>
+            </div>
             <h2 id={titleId} className="font-display text-lg font-bold text-white truncate">
               Configure &amp; Create Your {eggTitle} Server
             </h2>
@@ -625,7 +1009,7 @@ export function ServerDeployWizard({
               const active = step === s.num;
               const completed = step > s.num;
               return (
-                <li key={s.num} aria-current={active ? "step" : undefined}>
+                <li key={s.num} aria-current={active ? "step" : undefined} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -634,7 +1018,7 @@ export function ServerDeployWizard({
                       else if (s.num === 3 && step === 2) handleStep2Next();
                     }}
                     className={cn(
-                      "w-full rounded-xl border px-3 py-2 text-left transition-colors flex items-center gap-2.5 cursor-pointer",
+                      "w-full min-w-0 rounded-xl border px-2.5 sm:px-3 py-2 text-left transition-colors flex items-center gap-2 cursor-pointer",
                       active
                         ? "border-emerald-500/60 bg-[#0A0A0A] text-white"
                         : completed
@@ -656,7 +1040,7 @@ export function ServerDeployWizard({
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold truncate">{s.title}</p>
-                      <p className="font-mono text-[10px] text-zinc-400 truncate tabular-nums">{s.subtitle}</p>
+                      <p className="font-mono text-[10px] text-zinc-400 truncate tabular-nums hidden sm:block">{s.subtitle}</p>
                     </div>
                   </button>
                 </li>
@@ -666,31 +1050,31 @@ export function ServerDeployWizard({
         </nav>
       </header>
 
-      {/* Scrollable Step Body */}
-      <div className="flex-1 overflow-y-auto bg-[#000000] px-6 py-5 space-y-5">
+      {/* Scrollable Step Body — strictly zero horizontal overflow */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden bg-[#000000] px-5 sm:px-6 py-5 space-y-5">
         {/* STEP 1: Identity, Smart Plan Tier & Runtime */}
         {step === 1 && (
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0">
             <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
               Step 1 · Name Your Server &amp; Pick Hardware Runtime
             </h3>
 
-            {/* Server Name Input (Never Left Blank/Default) */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            {/* Server Name Input */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor={`${baseId}-server-name`} className="text-xs font-semibold text-white">
-                  Custom Server Name <span className="text-amber-300 font-mono text-[10px] ml-1">REQUIRED</span>
+                  Custom Server Name <span className="text-amber-300/90 font-mono text-[10px] ml-1">Required</span>
                 </label>
-                <span className="font-mono text-[10px] text-zinc-400">Auto-syncs to Panel &amp; Hostname</span>
+                <span className="font-mono text-[10px] text-zinc-400">Auto-syncs to Hostname</span>
               </div>
               <input
                 id={`${baseId}-server-name`}
                 name="serverName"
                 type="text"
                 autoFocus
-                required
                 maxLength={60}
                 value={serverName}
+                aria-required="true"
                 aria-invalid={nameError ? "true" : undefined}
                 placeholder={`e.g. My ${eggTitle} Community Server`}
                 onChange={(e) => {
@@ -703,7 +1087,10 @@ export function ServerDeployWizard({
                     handleStep1Next();
                   }
                 }}
-                className="spx-field-input h-11 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3.5 text-sm text-white placeholder:text-zinc-500"
+                className={cn(
+                  "h-11 w-full min-w-0 rounded-xl border bg-[#000000] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30",
+                  nameError ? "border-rose-500/70" : "border-white/[0.08]",
+                )}
               />
               {nameError ? (
                 <p role="alert" className="flex items-center gap-1.5 text-xs text-rose-300">
@@ -717,12 +1104,12 @@ export function ServerDeployWizard({
               )}
             </div>
 
-            {/* 5 Smart Egg-Themed Plan Tiers (Switchable Live Inside Wizard) */}
-            <fieldset className="space-y-2.5">
+            {/* 5 Smart Egg-Themed Plan Tiers */}
+            <fieldset className="space-y-2.5 min-w-0">
               <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Selected {profile.themeLabel ?? eggTitle} Plan ({profile.ramRangeLabel})
               </legend>
-              <div className="grid gap-2 sm:grid-cols-5">
+              <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">
                 {profile.plans.map((tier) => {
                   const picked = tier.id === activePlan.id;
                   return (
@@ -731,7 +1118,7 @@ export function ServerDeployWizard({
                       type="button"
                       onClick={() => setActivePlan(tier)}
                       className={cn(
-                        "rounded-xl border p-3 text-left transition-colors cursor-pointer",
+                        "min-w-0 rounded-xl border p-3 text-left transition-colors cursor-pointer",
                         picked
                           ? "border-emerald-500/70 bg-[#0A0A0A] ring-1 ring-emerald-500/40"
                           : "border-white/[0.08] bg-[#050505] hover:border-white/25",
@@ -742,7 +1129,7 @@ export function ServerDeployWizard({
                         {picked && <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" aria-hidden="true" />}
                       </div>
                       <p className="mt-1 font-mono text-xs font-bold text-emerald-300 tabular-nums">{formatRam(tier.ramMb)}</p>
-                      <p className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                      <p className="font-mono text-[10px] text-zinc-400 tabular-nums truncate">
                         {tier.vcpu} vCPU · {tier.diskGb}GB
                       </p>
                       <p className="mt-1.5 font-mono text-xs font-semibold text-white tabular-nums">
@@ -754,15 +1141,15 @@ export function ServerDeployWizard({
               </div>
             </fieldset>
 
-            {/* Live Container Runtime / Docker Image Selector */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            {/* Live Container Runtime Selector */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor={`${baseId}-docker`} className="text-xs font-semibold text-white">
-                  Container Runtime / Docker Image
+                  Container Runtime
                 </label>
                 {eggLoading ? (
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-sky-300">
-                    <Loader2 className="size-3 animate-spin" /> Syncing egg from Panel…
+                    <Loader2 className="size-3 animate-spin" /> Syncing options…
                   </span>
                 ) : eggDetails ? (
                   <span className="font-mono text-[10px] text-emerald-300 tabular-nums">
@@ -776,43 +1163,43 @@ export function ServerDeployWizard({
                   id={`${baseId}-docker`}
                   value={dockerImage}
                   onChange={(e) => setDockerImage(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white"
+                  className="h-10 w-full min-w-0 rounded-xl border border-white/[0.08] bg-[#000000] px-3 font-mono text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                 >
                   {Object.entries(eggDetails.dockerImages).map(([label, img]) => (
                     <option key={img} value={img}>
-                      {label} — {img}
+                      {label}
                     </option>
                   ))}
                 </select>
               ) : (
-                <p className="rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-[11px] text-zinc-400">
-                  {selectedEgg?.dockerImage || "Configured automatically on deployment."}
+                <p className="rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-[11px] text-zinc-400 truncate">
+                  Configured automatically on deployment.
                 </p>
               )}
             </div>
           </div>
         )}
 
-        {/* STEP 2: Required & Egg-Specific Configuration (Zero Blind Defaults!) */}
+        {/* STEP 2: Required & Optional Configuration */}
         {step === 2 && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+          <div className="space-y-5 min-w-0" onKeyDown={handleStep2KeyDown}>
+            <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+              <div className="min-w-0">
                 <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
                   Step 2 · Required {eggTitle} Configuration
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Every required input and unsafe default (like RCON passwords, tokens, or licenses) must be configured before launch.
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Configure required keys and passwords before launching your server.
                 </p>
               </div>
 
               {requiredVars.length > 0 && (
                 <div
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold",
+                    "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold shrink-0",
                     missingRequiredCount === 0
-                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                      : "border-amber-400/50 bg-amber-500/15 text-amber-200",
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                      : "border-amber-500/40 bg-amber-500/10 text-amber-200",
                   )}
                 >
                   {missingRequiredCount === 0 ? (
@@ -831,15 +1218,18 @@ export function ServerDeployWizard({
             </div>
 
             {eggLoading ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-zinc-400">
                 <Loader2 className="size-6 animate-spin text-emerald-400" />
                 <p className="font-mono text-xs">Loading live {eggTitle} configuration options…</p>
               </div>
             ) : eggLoadError ? (
               <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-1.5">
                 <p className="font-semibold text-amber-200">Unable to load configuration options</p>
-                <p className="text-muted-foreground">
-                  We ran into an error loading configuration options. Please try again or contact support.
+                <p className="text-zinc-300">
+                  {sanitizePublicUiError(
+                    eggLoadError,
+                    "We ran into an error loading configuration options. Please try again or contact support.",
+                  )}
                 </p>
               </div>
             ) : analyzedVars.length === 0 ? (
@@ -847,7 +1237,7 @@ export function ServerDeployWizard({
                 <p className="font-semibold flex items-center gap-2">
                   <CheckCircle2 className="size-4" aria-hidden="true" /> No manual startup variables required for {eggTitle}
                 </p>
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-1 text-zinc-300">
                   This runtime is ready to boot immediately with your selected hardware tier ({formatRam(activePlan.ramMb)} RAM).
                 </p>
               </div>
@@ -855,12 +1245,12 @@ export function ServerDeployWizard({
               <>
                 {/* 2A. REQUIRED VARIABLES */}
                 {requiredVars.length > 0 && (
-                  <section className="space-y-3">
+                  <section className="space-y-3 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                         <Lock className="size-3.5" aria-hidden="true" />
                         <span>Required Setup ({requiredVars.length})</span>
-                      </h3>
+                      </h4>
                       {hasBlankAutoGenPasswords && (
                         <Button
                           type="button"
@@ -874,39 +1264,57 @@ export function ServerDeployWizard({
                         </Button>
                       )}
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {requiredVars.map(renderVariableField)}
                     </div>
                   </section>
                 )}
 
-                {/* 2B. RECOMMENDED VARIABLES */}
+                {/* 2B. OPTIONAL / RECOMMENDED CUSTOMIZATION (Collapsible Advanced Settings) */}
                 {recommendedVars.length > 0 && (
-                  <section className="space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
-                      <Sliders className="size-3.5" aria-hidden="true" />
-                      <span>Recommended Customization ({recommendedVars.length})</span>
-                    </h3>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      {recommendedVars.map(renderVariableField)}
-                    </div>
+                  <section className="space-y-3 min-w-0">
+                    <button
+                      type="button"
+                      aria-expanded={showOptionalSettings}
+                      onClick={() => setShowOptionalSettings((v) => !v)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-white/25 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Sliders className="size-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Advanced settings · Optional customization ({recommendedVars.length})</span>
+                      </span>
+                      {showOptionalSettings ? (
+                        <ChevronUp className="size-4 shrink-0 text-zinc-400" />
+                      ) : (
+                        <ChevronDown className="size-4 shrink-0 text-zinc-400" />
+                      )}
+                    </button>
+                    {showOptionalSettings && (
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        {recommendedVars.map(renderVariableField)}
+                      </div>
+                    )}
                   </section>
                 )}
 
-                {/* 2C. ALL REMAINING ADVANCED VARIABLES (Zero Truncation!) */}
+                {/* 2C. ADDITIONAL RUNTIME OPTIONS */}
                 {advancedVars.length > 0 && (
-                  <section className="space-y-3">
+                  <section className="space-y-3 min-w-0">
                     <button
                       type="button"
                       aria-expanded={showAdvanced}
                       onClick={() => setShowAdvanced((v) => !v)}
-                      className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-white/25 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:border-white/25 cursor-pointer"
                     >
-                      <span>Advanced Egg Options ({advancedVars.length} additional variables)</span>
-                      {showAdvanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                      <span className="truncate">More runtime options ({advancedVars.length})</span>
+                      {showAdvanced ? (
+                        <ChevronUp className="size-4 shrink-0 text-zinc-400" />
+                      ) : (
+                        <ChevronDown className="size-4 shrink-0 text-zinc-400" />
+                      )}
                     </button>
                     {showAdvanced && (
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {advancedVars.map(renderVariableField)}
                       </div>
                     )}
@@ -919,33 +1327,33 @@ export function ServerDeployWizard({
 
         {/* STEP 3: Pre-Flight Review, Summary & Deploy */}
         {step === 3 && (
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0">
             <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-white focus:outline-none">
               Step 3 · Review Configuration &amp; Launch Server
             </h3>
 
             {/* Server & Hardware Summary Card */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-emerald-500/35 bg-[#0A0A0A] p-4 space-y-2">
+            <div className="grid gap-3 sm:grid-cols-2 min-w-0">
+              <div className="min-w-0 rounded-2xl border border-emerald-500/35 bg-[#0A0A0A] p-4 space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                   <Server className="size-3" aria-hidden="true" /> Server Blueprint
                 </p>
-                <p className="font-display text-base font-bold text-white">{serverName}</p>
-                <p className="text-xs text-zinc-300 flex items-center gap-1.5">
-                  <Layers className="size-3.5 text-emerald-300" aria-hidden="true" />
-                  <span>{eggTitle}</span>
-                  {selectedEgg?.nestName && <span className="text-zinc-400">({selectedEgg.nestName})</span>}
+                <p className="font-display text-base font-bold text-white break-words">{serverName}</p>
+                <p className="text-xs text-zinc-300 flex items-center gap-1.5 min-w-0">
+                  <Layers className="size-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{eggTitle}</span>
                 </p>
-                {dockerImage && (
-                  <p className="font-mono text-[10px] text-zinc-400 truncate">{dockerImage}</p>
-                )}
+                <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                  <Globe className="size-3 text-zinc-400 shrink-0" aria-hidden="true" />
+                  <span>Region: Singapore (sg-sin)</span>
+                </p>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">
+              <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                   {activePlan.name} · {profile.themeLabel ?? profile.label}
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-xs tabular-nums">
+                <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-xs tabular-nums">
                   <div className="rounded-lg border border-white/[0.06] bg-[#000000] p-2">
                     <p className="text-[10px] text-zinc-400">RAM</p>
                     <p className="font-bold text-white">{formatRam(activePlan.ramMb)}</p>
@@ -966,31 +1374,44 @@ export function ServerDeployWizard({
               </div>
             </div>
 
-            {/* Configured Startup Variables Audit */}
+            {/* Configured Settings Audit */}
             {analyzedVars.length > 0 && (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-white">
-                    Configured Startup Variables ({analyzedVars.length})
+                    Configured Settings ({analyzedVars.length})
                   </p>
                   <button
                     type="button"
                     onClick={() => goToStep(2)}
                     className="text-[11px] font-medium text-sky-300 hover:underline cursor-pointer"
                   >
-                    ← Edit Variables
+                    ← Edit Settings
                   </button>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2 max-h-44 overflow-y-auto pr-1">
+                <div className="grid gap-2 sm:grid-cols-2 max-h-48 overflow-y-auto pr-1">
                   {analyzedVars.map((item) => {
                     const key = item.variable.envVariable;
+                    const label = humanizeVariableLabel(key, item.variable.name);
                     const val = envValues[key] ?? "";
                     const isSecret = item.controlKind === "password" || item.controlKind === "secret-key";
+                    const displayVal = !val
+                      ? "—"
+                      : isSecret
+                        ? "••••••••••"
+                        : item.controlKind === "boolean" && item.booleanFormat
+                          ? val.toLowerCase() === item.booleanFormat.trueVal.toLowerCase()
+                            ? "Enabled"
+                            : "Disabled"
+                          : val;
                     return (
-                      <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#000000] px-3 py-1.5 text-[11px]">
-                        <span className="text-zinc-400 truncate">{item.variable.name}</span>
+                      <div
+                        key={key}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#000000] px-3 py-1.5 text-[11px] min-w-0"
+                      >
+                        <span className="text-zinc-400 truncate">{label}</span>
                         <span className="font-mono text-emerald-300 truncate max-w-[55%]">
-                          {!val ? "—" : isSecret ? "••••••••••" : val}
+                          {displayVal}
                         </span>
                       </div>
                     );
@@ -1001,17 +1422,17 @@ export function ServerDeployWizard({
 
             {/* Billing & Coin Balance Summary */}
             <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 text-sm space-y-1.5 tabular-nums">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-zinc-400">Plan Cost (30 days)</span>
-                <span className="font-mono font-semibold text-white flex items-center gap-1.5">
+                <span className="font-mono font-semibold text-white flex items-center gap-1.5 shrink-0">
                   <SparrowxCoinIcon className="size-4" /> {cost.toLocaleString("en-IN")} SparrowCoins
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-zinc-400">Your Wallet Balance</span>
                 <span className="font-mono text-zinc-200">{coins.toLocaleString("en-IN")} coins</span>
               </div>
-              <div className="flex justify-between border-t border-white/[0.08] pt-2 font-semibold text-white">
+              <div className="flex justify-between gap-2 border-t border-white/[0.08] pt-2 font-semibold text-white">
                 <span>Balance After Creation</span>
                 <span className={cn("font-mono", short > 0 ? "text-rose-400" : "text-emerald-400")}>
                   {(coins - cost).toLocaleString("en-IN")} coins
@@ -1037,8 +1458,8 @@ export function ServerDeployWizard({
         )}
       </div>
 
-      {/* Wizard Footer Controls */}
-      <footer className="shrink-0 border-t border-white/[0.08] bg-[#050505] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Sticky Wizard Footer Controls + Live Cost Summary */}
+      <footer className="shrink-0 border-t border-white/[0.08] bg-[#050505] px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {step > 1 ? (
             <Button
@@ -1056,7 +1477,7 @@ export function ServerDeployWizard({
               type="button"
               variant="ghost"
               size="sm"
-              className="rounded-xl text-muted-foreground"
+              className="rounded-xl text-zinc-400 hover:text-white"
               onClick={() => {
                 dialogRef.current?.close();
                 onClose();
@@ -1066,7 +1487,7 @@ export function ServerDeployWizard({
             </Button>
           )}
           {step === 3 && (
-            <div className="hidden sm:inline-flex items-center gap-2">
+            <div className="hidden md:inline-flex items-center gap-2">
               <a
                 href={DISCORD_SUPPORT_URL}
                 target="_blank"
@@ -1074,7 +1495,7 @@ export function ServerDeployWizard({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-3 py-2 text-xs font-medium text-indigo-200 hover:bg-[#5865F2]/28"
               >
                 <DiscordLogo className="size-3.5 text-[#8B95FF]" />
-                <span>Discord Support</span>
+                <span>Discord</span>
               </a>
               <a
                 href={buildWhatsAppSupportUrl(
@@ -1091,7 +1512,14 @@ export function ServerDeployWizard({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {/* Live Cost Summary */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 py-1.5 font-mono text-xs tabular-nums">
+            <SparrowxCoinIcon className="size-3.5 shrink-0" />
+            <span className="font-semibold text-white">{cost.toLocaleString("en-IN")}</span>
+            <span className="text-[10px] text-zinc-400">coins/30d</span>
+          </div>
+
           {step === 1 && (
             <Button type="button" variant="ivory" size="sm" className="rounded-xl px-4" onClick={handleStep1Next}>
               <span>Next: Required Setup</span>
@@ -1100,10 +1528,28 @@ export function ServerDeployWizard({
           )}
 
           {step === 2 && (
-            <Button type="button" variant="ivory" size="sm" className="rounded-xl px-4" onClick={handleStep2Next}>
-              <span>Next: Review &amp; Launch</span>
-              <ArrowRight className="size-3.5" />
-            </Button>
+            <div className="flex items-center gap-2.5">
+              {step2BlockedReason && (
+                <span className="hidden sm:inline text-[11px] font-medium text-amber-300/90">
+                  {step2BlockedReason}
+                </span>
+              )}
+              <Button
+                type="button"
+                variant={isStep2Blocked ? "secondary" : "ivory"}
+                size="sm"
+                aria-disabled={isStep2Blocked ? "true" : undefined}
+                title={step2BlockedReason}
+                className={cn(
+                  "rounded-xl px-4 transition-opacity",
+                  isStep2Blocked && "opacity-55 cursor-not-allowed border border-white/[0.08] bg-[#0A0A0A] text-zinc-400 hover:bg-[#0A0A0A]",
+                )}
+                onClick={handleStep2Next}
+              >
+                <span>Next: Review &amp; Launch</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
           )}
 
           {step === 3 && (
@@ -1120,7 +1566,7 @@ export function ServerDeployWizard({
                 }}
               >
                 <SparrowxCoinIcon className="size-4" />
-                <span>Pay ₹{short.toLocaleString("en-IN")} via Razorpay</span>
+                <span>Add {short.toLocaleString("en-IN")} SparrowCoins</span>
               </Button>
             ) : (
               <Button
@@ -1133,7 +1579,7 @@ export function ServerDeployWizard({
               >
                 {deploy.isPending ? <Loader2 className="size-4 animate-spin" /> : <Rocket className="size-4" />}
                 <span>
-                  {deploy.isPending ? "Provisioning Server…" : `Create & Launch Server (${cost} Coins)`}
+                  {deploy.isPending ? "Provisioning Server…" : `Create & Launch Server (${cost.toLocaleString("en-IN")} Coins)`}
                 </span>
               </Button>
             )

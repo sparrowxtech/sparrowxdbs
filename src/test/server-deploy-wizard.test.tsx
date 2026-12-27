@@ -20,6 +20,85 @@ vi.mock("@/lib/portal.functions", () => ({
 
 import { ServerDeployWizard } from "@/components/dashboard/ServerDeployWizard";
 
+const FIVEM_EGG: EggCatalogItem = {
+  id: "games:fivem-1",
+  section: "games",
+  nestName: "SparrowX Game Servers",
+  nestId: 10,
+  eggId: 88,
+  installed: true,
+  name: "FiveM",
+  category: "Gta / FiveM",
+  description: "FiveM GTA V multiplayer server",
+  author: "sparrowx",
+  dockerImage: "ghcr.io/ptero-eggs/games:fivem",
+  repoPath: "gta/fivem/egg-five-m.json",
+};
+
+const FIVEM_EGG_DETAILS: EggDetailsView = {
+  nestId: 10,
+  eggId: 88,
+  name: "FiveM",
+  description: "FiveM GTA V",
+  dockerImage: "ghcr.io/ptero-eggs/games:fivem",
+  dockerImages: {
+    "FiveM Latest": "ghcr.io/ptero-eggs/games:fivem",
+  },
+  startup: "./run.sh",
+  variables: [
+    {
+      name: "fivem license",
+      description: "Get your license key from https://keymaster.fivem.net or portal.cfx.re/servers/registration-keys before starting.",
+      envVariable: "FIVEM_LICENSE",
+      defaultValue: "",
+      serverValue: "",
+      userViewable: true,
+      userEditable: true,
+      rules: "required|string",
+    },
+    {
+      name: "steam webapi key",
+      description: "Optional Steam Web API key available at https://steamcommunity.com/dev/apikey for player authentication and extended Discord/Steam integrations across your community.",
+      envVariable: "STEAM_WEBAPIKEY",
+      defaultValue: "",
+      serverValue: "",
+      userViewable: true,
+      userEditable: true,
+      rules: "nullable|string",
+    },
+    {
+      name: "max players",
+      description: "Maximum player slots for this FiveM server.",
+      envVariable: "MAX_PLAYERS",
+      defaultValue: "64",
+      serverValue: "64",
+      userViewable: true,
+      userEditable: true,
+      rules: "required|numeric|between:1,64",
+    },
+    {
+      name: "fivem version",
+      description: "Specify a build from runtime.fivem.net/artifacts/fivem/build_proot_linux/master/ or leave as latest for automatic recommended builds.",
+      envVariable: "FIVEM_VERSION",
+      defaultValue: "latest",
+      serverValue: "latest",
+      userViewable: true,
+      userEditable: true,
+      rules: "nullable|string",
+    },
+    {
+      name: "enable txadmin",
+      description: "Enable built-in txAdmin web console.",
+      envVariable: "TXADMIN_ENABLE",
+      defaultValue: "1",
+      serverValue: "1",
+      userViewable: true,
+      userEditable: true,
+      rules: "required|boolean",
+    },
+  ],
+};
+
 const SAMP_EGG: EggCatalogItem = {
   id: "games:samp-1",
   section: "games",
@@ -188,5 +267,91 @@ describe("ServerDeployWizard (Guided 3-Step Smart Creator)", () => {
         },
       });
     });
+  });
+
+  it("fixes all FiveM Step 2 UX bugs: hides env tags, Title Cases labels, clamps Max Players to plan slots, strips bare URLs, uses boolean toggles, disables Next until valid, and never shows Razorpay", async () => {
+    mockGetEggConfigDetails.mockResolvedValueOnce(FIVEM_EGG_DETAILS);
+    const profile = resolveEggResourceProfile(FIVEM_EGG);
+    const plan = { ...profile.plans[0]!, slots: 48 };
+    const onClose = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <ServerDeployWizard
+          open={true}
+          onClose={onClose}
+          coins={50}
+          service="fivem"
+          profile={profile}
+          initialPlan={plan}
+          selectedEgg={FIVEM_EGG}
+          onNeedCoins={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/5 egg variables loaded live/i)).toBeDefined();
+    });
+
+    // Step 1 -> Step 2
+    fireEvent.change(screen.getByLabelText(/Custom Server Name/i), {
+      target: { value: "SparrowX RP City" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Next: Required Setup/i }));
+
+    // 1. No raw env var tags visible in public UI
+    for (const envTag of ["FIVEM_LICENSE", "STEAM_WEBAPIKEY", "MAX_PLAYERS", "FIVEM_VERSION", "TXADMIN_ENABLE"]) {
+      expect(screen.queryByText(envTag)).toBeNull();
+    }
+
+    // 2. Title Case labels via known map
+    const licenseInput = screen.getByLabelText(/^FiveM License Key$/i, { selector: "input" }) as HTMLInputElement;
+    expect(licenseInput).toBeDefined();
+    expect(screen.getByLabelText(/^Steam Web API Key$/i, { selector: "input" })).toBeDefined();
+    const maxPlayersInput = screen.getByLabelText(/^Max Players$/i, { selector: "input" }) as HTMLInputElement;
+    expect(screen.getByLabelText(/^FiveM Version$/i, { selector: "input" })).toBeDefined();
+
+    // 3. Max Players clamped from 64 down to plan limit 48 — starts valid (no error alert)
+    expect(maxPlayersInput.value).toBe("48");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // 4. Boolean var rendered as accessible switch toggle (not text input)
+    const txSwitch = screen.getByRole("switch", { name: /^Enable txAdmin$/i });
+    expect(txSwitch.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(txSwitch);
+    expect(txSwitch.getAttribute("aria-checked")).toBe("false");
+
+    // 5. Bare URLs stripped from descriptions, replaced with clean action links
+    expect(screen.queryByText(/runtime\.fivem\.net/i)).toBeNull();
+    expect(screen.queryByText(/steamcommunity\.com/i)).toBeNull();
+    expect(screen.getAllByRole("link", { name: /Get key/i }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("link", { name: /View builds/i })).toBeDefined();
+
+    // 6. Long description has More/Less toggle
+    const moreBtn = screen.getAllByRole("button", { name: /^More$/i })[0]!;
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole("button", { name: /^Less$/i })).toBeDefined();
+
+    // 7. Next button is marked disabled while 1 Required Missing, and clicking it shows validation error without advancing
+    const nextBtn = screen.getByRole("button", { name: /Next: Review & Launch/i });
+    expect(nextBtn.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole("alert").textContent).toContain("FiveM License Key is required");
+    expect(screen.queryByText(/Step 3 · Review Configuration/i)).toBeNull();
+
+    // Fill FiveM License Key -> Next becomes active and advances to Step 3
+    fireEvent.change(licenseInput, { target: { value: "cfxk_super_secret_license_123" } });
+    expect(nextBtn.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(nextBtn);
+
+    // Step 3 Review: secrets masked, region shown, NO visible "Razorpay" when coins are short
+    expect(screen.getByText(/Step 3 · Review Configuration/i)).toBeDefined();
+    expect(screen.getByText(/Region: Singapore \(sg-sin\)/i)).toBeDefined();
+    expect(screen.queryByText("cfxk_super_secret_license_123")).toBeNull();
+    expect(screen.getByText("••••••••••")).toBeDefined();
+    expect(screen.queryByText(/Razorpay/i)).toBeNull();
+    expect(screen.getByRole("button", { name: /Add .* SparrowCoins/i })).toBeDefined();
   });
 });
