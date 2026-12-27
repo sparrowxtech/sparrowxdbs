@@ -49,7 +49,6 @@ import {
   DEVELOPER_CONNECTION_EVENT,
   ensureDeveloperConnection,
   getCachedDeveloperConnection,
-  getNetsecSsoUrl,
   type DeveloperDbConnectionInfo,
 } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
@@ -67,7 +66,7 @@ interface SparrowxMasterLandingProps {
   onUserAuthenticated?: (user: AppUser) => void;
 }
 
-type PlatformCategory = "all" | "infrastructure" | "security" | "ai-utilities";
+type PlatformCategory = "all" | "infrastructure" | "ai-utilities";
 
 interface PlatformEntry {
   id: string;
@@ -79,7 +78,6 @@ interface PlatformEntry {
   badge: string;
   category: Exclude<PlatformCategory, "all">;
   logo: string;
-  isNetsec?: boolean;
 }
 
 const SPARROWX_PLATFORMS: PlatformEntry[] = [
@@ -126,18 +124,6 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     badge: "LOW PING",
     category: "infrastructure",
     logo: "/logos/sparrowx-main.png",
-  },
-  {
-    id: "netsec",
-    name: "SparrowX NetSec Guard",
-    shortName: "NetSec Guard",
-    domain: "netsec.sparrowx.net",
-    prodUrl: "https://netsec.sparrowx.net",
-    desc: "Linux firewall agent, WireGuard tunnels, and real-time IP threat radar.",
-    badge: "WIREGUARD",
-    category: "security",
-    logo: "/logos/sparrowx-netsec-3d.png",
-    isNetsec: true,
   },
   {
     id: "api",
@@ -211,7 +197,7 @@ const CODE_SNIPPETS = [
   {
     id: "shield",
     filename: "shield.policy.json",
-    pathHint: "edge/netsec.policy.json",
+    pathHint: "edge/shield.policy.json",
     lines: [
       { ln: 1, code: `{`, tone: "text-zinc-300" },
       { ln: 2, code: `  "zone": "api.yourdomain.in",`, tone: "text-emerald-300" },
@@ -240,7 +226,7 @@ const WORKLOAD_CONSOLES = [
       "[09:42:14] Built immutable OCI layer in 9.8s (cache hit)",
       "[09:42:16] Healthcheck /api/health -> 200 OK (6ms)",
       "[09:42:17] Edge SSL live -> https://storefront.deploy.sparrowx.net",
-      "[09:42:18] NetSec Shield attached (0% egress overhead)",
+      "[09:42:18] Edge Shield attached (0% egress overhead)",
     ],
   },
   {
@@ -276,7 +262,7 @@ const WORKLOAD_CONSOLES = [
 const SECURITY_HOPS = [
   {
     hop: "Edge WAF & XDP",
-    endpoint: "netsec.sparrowx.net",
+    endpoint: "edge-waf.sparrowx.internal",
     latency: "0.4 ms",
     checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
     note: "request scrubbed in 0.4ms",
@@ -738,9 +724,7 @@ export function SparrowxMasterLanding({
   };
 
   const getPlatformHref = (svc: PlatformEntry) =>
-    svc.isNetsec
-      ? getNetsecSsoUrl({ autoSso: Boolean(sessionUser) })
-      : resolveServiceHref(svc.id, svc.prodUrl);
+    resolveServiceHref(svc.id, svc.prodUrl);
 
   const handleLaunch = (targetId: string, url: string, _param?: string) => {
     if (typeof window === "undefined") return;
@@ -813,7 +797,6 @@ export function SparrowxMasterLanding({
     () => ({
       all: visiblePlatforms.length,
       infrastructure: visiblePlatforms.filter((i) => i.category === "infrastructure").length,
-      security: visiblePlatforms.filter((i) => i.category === "security").length,
       "ai-utilities": visiblePlatforms.filter((i) => i.category === "ai-utilities").length,
     }),
     [visiblePlatforms],
@@ -1217,14 +1200,6 @@ export function SparrowxMasterLanding({
                 <Database className="size-3.5" aria-hidden="true" />
                 <span>DB Studio</span>
               </a>
-              <a
-                href={getNetsecSsoUrl({ autoSso: true })}
-                className="px-3 py-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-mono font-semibold text-emerald-200 inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Shield className="size-3.5 text-emerald-400" aria-hidden="true" />
-                <span>NetSec Panel</span>
-                <ArrowUpRight className="size-3.5" aria-hidden="true" />
-              </a>
               <button
                 type="button"
                 onClick={() => onOpenLogin()}
@@ -1587,23 +1562,17 @@ export function SparrowxMasterLanding({
                     touch your browser or our logs.
                   </p>
                   <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed">
-                    Origin servers sit cloaked behind SparrowX NetSec Guard WireGuard
+                    Origin servers sit cloaked behind SparrowX edge WireGuard
                     tunnels—blocking L3/L4 floods at the kernel with eBPF/XDP and scrubbing prompt
                     injections at the AI edge.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
-                      href="https://netsec.sparrowx.net"
+                      href="/security"
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-white/[0.12] bg-[#0A0A0A] hover:bg-[#141414] hover:border-white/[0.22] text-xs font-medium text-zinc-100 transition-colors"
                     >
-                      <span>Open NetSec Guard</span>
-                      <ArrowUpRight className="size-3.5 text-emerald-400" aria-hidden="true" />
-                    </a>
-                    <a
-                      href="/security"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-white/[0.1] hover:border-white/[0.22] text-xs font-medium text-zinc-300 hover:text-white transition-colors"
-                    >
                       <span>Security Architecture</span>
+                      <ArrowUpRight className="size-3.5 text-emerald-400" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -2271,11 +2240,6 @@ export function SparrowxMasterLanding({
                         key: "infrastructure",
                         label: `${categoryCounts.infrastructure} infrastructure`,
                         tone: "emerald" as DotAccentTone,
-                      },
-                      {
-                        key: "security",
-                        label: `${categoryCounts.security} security`,
-                        tone: "violet" as DotAccentTone,
                       },
                       {
                         key: "ai-utilities",

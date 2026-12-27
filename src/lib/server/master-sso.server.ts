@@ -752,7 +752,75 @@ export interface GoogleOAuthStatePayload {
   exp: number;
 }
 
-export function sanitizeGoogleNextUrl(rawNext: string | null | undefined, origin: string): string {
+export function isNetsecTargetUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const configuredDomain = (env("DOMAIN_NETSEC") || "").trim().toLowerCase();
+    if (configuredDomain && (host === configuredDomain || host.endsWith(`.${configuredDomain}`))) {
+      return true;
+    }
+    return host === "netsec.sparrowx.net" || host.endsWith(".netsec.sparrowx.net");
+  } catch {
+    return false;
+  }
+}
+
+export async function assertNetsecSsoAccess(
+  targetUrl: string | null | undefined,
+  principal: MasterSsoClaims | MasterSsoUser | null | undefined,
+): Promise<{ allowed: boolean; status: 200 | 401 | 403; error?: string }> {
+  if (!isNetsecTargetUrl(targetUrl)) {
+    return { allowed: true, status: 200 };
+  }
+  if (!principal) {
+    return {
+      allowed: false,
+      status: 401,
+      error: "Authentication required. NetSec is restricted to SparrowX Administrators.",
+    };
+  }
+  if (principal.role !== "admin") {
+    return {
+      allowed: false,
+      status: 403,
+      error: "Forbidden: NetSec is restricted to SparrowX Administrators.",
+    };
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  const claimsToVerify: MasterSsoClaims =
+    "sub" in principal
+      ? principal
+      : {
+          sub: principal.id,
+          uid: normalizeFiveDigitUid(principal.uid) || deriveFiveDigitUid(principal.email),
+          email: principal.email.trim().toLowerCase(),
+          fullName: principal.fullName,
+          role: principal.role,
+          tenantId: principal.tenantId ?? null,
+          iat: nowSec,
+          exp: nowSec + 60,
+        };
+
+  const activeAdmin = await isActiveAdminClaims(claimsToVerify);
+  if (!activeAdmin) {
+    return {
+      allowed: false,
+      status: 403,
+      error: "Forbidden: NetSec is restricted to SparrowX Administrators.",
+    };
+  }
+  return { allowed: true, status: 200 };
+}
+
+export function sanitizeGoogleNextUrl(
+  rawNext: string | null | undefined,
+  origin: string,
+  options?: { role?: "admin" | "client" | null },
+): string {
   const fallback = `${origin}/`;
   if (!rawNext || typeof rawNext !== "string") return fallback;
   const trimmed = rawNext.trim();
@@ -772,6 +840,9 @@ export function sanitizeGoogleNextUrl(rawNext: string | null | undefined, origin
     const isLocal =
       process.env.NODE_ENV !== "production" && (host === "127.0.0.1" || host === "localhost");
     if ((parsed.protocol === "https:" && isSparrowx) || (parsed.protocol === "http:" && isLocal)) {
+      if (isNetsecTargetUrl(parsed.toString()) && options?.role && options.role !== "admin") {
+        return fallback;
+      }
       return parsed.toString();
     }
   } catch {

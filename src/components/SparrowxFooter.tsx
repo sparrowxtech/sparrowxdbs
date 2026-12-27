@@ -189,11 +189,6 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
     serviceKey: "api",
   },
   {
-    label: "NetSec Guard",
-    sublabel: "netsec.sparrowx.net",
-    href: "https://netsec.sparrowx.net",
-  },
-  {
     label: "Drop File Vault",
     sublabel: "file.sparrowx.net",
     href: "https://file.sparrowx.net",

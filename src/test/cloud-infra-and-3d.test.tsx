@@ -32,6 +32,12 @@ import {
   getUpiOrder,
   processUpiAutoWebhook,
 } from "@/lib/server/upi-payments.server";
+import {
+  addOvhTunnelIp,
+  allocateOvhTunnelIp,
+  listOvhTunnelIps,
+  resetOvhIpPoolForTests,
+} from "@/lib/server/ovh-ip-pool.server";
 
 describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Processors", () => {
   it("maps only unambiguous assigned IP pool entries to VMIDs", () => {
@@ -1070,6 +1076,349 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
         expect(c.url).not.toContain("/nodes/sg-sin/");
       }
     } finally {
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("terminates unprovisioned, awaiting-IP, and missing-VMID servers cleanly without failing on Proxmox", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    try {
+      clearInfraServerStoreForTests();
+      resetOvhIpPoolForTests();
+
+      // 1. Awaiting-IP server with no VMID (Proxmox unconfigured)
+      const awaitingSrv = provisionServerFromPaidOrder({
+        orderId: "ORD-TERM-AWAIT-1",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        category: "vps",
+        hostname: "awaiting-ip.sparrowx.net",
+        region: "in-mum",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 420,
+      });
+      awaitingSrv.proxmoxBacked = true;
+      awaitingSrv.provisioningState = "awaiting_ip";
+      awaitingSrv.vmid = 0;
+      awaitingSrv.ipv4 = "Allocating IP...";
+
+      const resAwait = await executeServerAction(
+        { serverId: awaitingSrv.id, action: "terminate" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(resAwait.ok).toBe(true);
+      expect(awaitingSrv.subscriptionStatus).toBe("terminated");
+      expect(awaitingSrv.terminatedAt).toBeTruthy();
+
+      // 2. Failed unprovisioned server that had an IP pool entry assigned
+      await addOvhTunnelIp({
+        publicIpv4: "51.79.190.210",
+        tunnelPrivateIp: "10.10.10.210",
+        region: "in-mum",
+      });
+      const failedSrv = provisionServerFromPaidOrder({
+        orderId: "ORD-TERM-FAIL-2",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        category: "vps",
+        hostname: "failed-deploy.sparrowx.net",
+        region: "in-mum",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 420,
+      });
+      failedSrv.proxmoxBacked = true;
+      failedSrv.provisioningState = "failed";
+      failedSrv.vmid = 0;
+      await allocateOvhTunnelIp({
+        region: "in-mum",
+        serverId: failedSrv.id,
+        vmid: 0,
+        ownerEmail: "owner@sparrowx.net",
+      });
+      failedSrv.ipv4 = "51.79.190.210";
+
+      const resFailed = await executeServerAction(
+        { serverId: failedSrv.id, action: "terminate" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(resFailed.ok).toBe(true);
+      expect(failedSrv.subscriptionStatus).toBe("terminated");
+
+      const poolAfter = await listOvhTunnelIps();
+      const releasedEntry = poolAfter.find((e) => e.publicIpv4 === "51.79.190.210");
+      expect(releasedEntry?.status).toBe("free");
+      expect(releasedEntry?.assignedServerId).toBeUndefined();
+
+      // Terminated servers no longer appear in active managed list
+      const fleet = await listManagedInfraServers();
+      expect(fleet.servers.some((s) => s.id === awaitingSrv.id || s.id === failedSrv.id)).toBe(false);
+    } finally {
+      resetOvhIpPoolForTests();
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("terminates a live Proxmox VM on real node 'spa' (stop + DELETE purge), marks terminated, and releases its IP", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    const calls: Array<{ method: string; url: string }> = [];
+    const mockProxmox = http.createServer((req, res) => {
+      const url = req.url || "";
+      const method = req.method || "GET";
+      calls.push({ method, url });
+      res.setHeader("Content-Type", "application/json");
+
+      if (method === "GET" && /\/nodes\/spa\/qemu\/\d+\/status\/current$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: { status: "running" } }));
+        return;
+      }
+      if (method === "POST" && /\/nodes\/spa\/qemu\/\d+\/status\/stop$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: "UPID:spa:00001001:00000001:00000001:qmstop:201:root@pam:" }));
+        return;
+      }
+      if (method === "DELETE" && /\/nodes\/spa\/qemu\/\d+\?purge=1&destroy-unreferenced-disks=1$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: "UPID:spa:00001002:00000002:00000002:qmdestroy:201:root@pam:" }));
+        return;
+      }
+      if (method === "GET" && /\/nodes\/spa\/tasks\/[^/]+\/status$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: { status: "stopped", exitstatus: "OK" } }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ message: `Unhandled mock route: ${method} ${url}` }));
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      clearInfraServerStoreForTests();
+      resetOvhIpPoolForTests();
+
+      await addOvhTunnelIp({
+        publicIpv4: "51.79.190.215",
+        tunnelPrivateIp: "10.10.10.215",
+        region: "sg-sin",
+      });
+
+      const srv = provisionServerFromPaidOrder({
+        orderId: "ORD-TERM-LIVE-1",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-2",
+        planName: "Core VPS-2",
+        category: "vps",
+        hostname: "live-term-01.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 839,
+      });
+      srv.node = "sg-sin"; // UI region label must resolve to real Proxmox node 'spa'
+      srv.proxmoxBacked = true;
+      srv.provisioningState = "ready";
+      srv.vmid = 201;
+      await allocateOvhTunnelIp({
+        region: "sg-sin",
+        serverId: srv.id,
+        vmid: 201,
+        ownerEmail: "owner@sparrowx.net",
+      });
+      srv.ipv4 = "51.79.190.215";
+
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      const termRes = await executeServerAction(
+        { serverId: srv.id, action: "terminate" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(termRes.ok).toBe(true);
+      expect(termRes.proxmoxTask).toContain("qmdestroy");
+      expect(srv.subscriptionStatus).toBe("terminated");
+      expect(srv.status).toBe("stopped");
+
+      // Verify stop and DELETE purge calls targeted real node 'spa', never 'sg-sin'
+      expect(calls.some((c) => c.method === "POST" && c.url === "/api2/json/nodes/spa/qemu/201/status/stop")).toBe(true);
+      expect(
+        calls.some(
+          (c) =>
+            c.method === "DELETE" &&
+            c.url === "/api2/json/nodes/spa/qemu/201?purge=1&destroy-unreferenced-disks=1",
+        ),
+      ).toBe(true);
+      expect(calls.some((c) => c.url.includes("/nodes/sg-sin/"))).toBe(false);
+
+      // Verify IP pool entry was released
+      const poolAfter = await listOvhTunnelIps();
+      const releasedEntry = poolAfter.find((e) => e.publicIpv4 === "51.79.190.215");
+      expect(releasedEntry?.status).toBe("free");
+      expect(releasedEntry?.assignedServerId).toBeUndefined();
+    } finally {
+      resetOvhIpPoolForTests();
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("terminates cleanly when a VM was already deleted on Proxmox (404 or 500 does not exist)", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    let mode: "500-missing" | "404-missing" = "500-missing";
+    const mockProxmox = http.createServer((req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (mode === "500-missing") {
+        res.statusCode = 500;
+        res.end(
+          JSON.stringify({
+            message: "Configuration file 'nodes/spa/qemu-server/205.conf' does not exist\n",
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ message: "VM 206 not found" }));
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      clearInfraServerStoreForTests();
+      resetOvhIpPoolForTests();
+
+      await addOvhTunnelIp({
+        publicIpv4: "51.79.190.220",
+        tunnelPrivateIp: "10.10.10.220",
+        region: "sg-sin",
+      });
+      await addOvhTunnelIp({
+        publicIpv4: "51.79.190.221",
+        tunnelPrivateIp: "10.10.10.221",
+        region: "sg-sin",
+      });
+
+      const srv500 = provisionServerFromPaidOrder({
+        orderId: "ORD-TERM-GONE-500",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        category: "vps",
+        hostname: "gone-500.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 420,
+      });
+      srv500.node = "sg-sin";
+      srv500.proxmoxBacked = true;
+      srv500.provisioningState = "ready";
+      srv500.vmid = 205;
+      await allocateOvhTunnelIp({
+        region: "sg-sin",
+        serverId: srv500.id,
+        vmid: 205,
+        ownerEmail: "owner@sparrowx.net",
+      });
+      srv500.ipv4 = "51.79.190.220";
+
+      const srv404 = provisionServerFromPaidOrder({
+        orderId: "ORD-TERM-GONE-404",
+        ownerEmail: "owner@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        category: "vps",
+        hostname: "gone-404.sparrowx.net",
+        region: "sg-sin",
+        os: "Ubuntu 24.04 LTS",
+        monthlyPriceInr: 420,
+      });
+      srv404.node = "sg-sin";
+      srv404.proxmoxBacked = true;
+      srv404.provisioningState = "ready";
+      srv404.vmid = 206;
+      await allocateOvhTunnelIp({
+        region: "sg-sin",
+        serverId: srv404.id,
+        vmid: 206,
+        ownerEmail: "owner@sparrowx.net",
+      });
+      srv404.ipv4 = "51.79.190.221";
+
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "spa";
+
+      // Case A: Proxmox HTTP 500 "does not exist"
+      mode = "500-missing";
+      const res500 = await executeServerAction(
+        { serverId: srv500.id, action: "terminate" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(res500.ok).toBe(true);
+      expect(srv500.subscriptionStatus).toBe("terminated");
+
+      // Case B: Proxmox HTTP 404
+      mode = "404-missing";
+      const res404 = await executeServerAction(
+        { serverId: srv404.id, action: "terminate" },
+        { email: "owner@sparrowx.net", isAdmin: false },
+      );
+      expect(res404.ok).toBe(true);
+      expect(srv404.subscriptionStatus).toBe("terminated");
+
+      const poolAfter = await listOvhTunnelIps();
+      expect(poolAfter.find((e) => e.publicIpv4 === "51.79.190.220")?.status).toBe("free");
+      expect(poolAfter.find((e) => e.publicIpv4 === "51.79.190.221")?.status).toBe("free");
+    } finally {
+      resetOvhIpPoolForTests();
       await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
       for (const [k, v] of Object.entries(savedProxmoxEnv)) {
         if (v === undefined) delete process.env[k];

@@ -19,20 +19,49 @@ export const Route = createFileRoute("/login")({
   head: () =>
     buildNoIndexHead(
       "Sign In — SparrowX",
-      "Sign in once with SparrowX Unified SSO across Cloud Infra, Game Hosting, Cloud DB, Deploy PaaS, NetSec Guard, and API Gateway.",
+      "Sign in once with SparrowX Unified SSO across Cloud Infra, Game Hosting, Cloud DB, Deploy PaaS, and API Gateway.",
     ),
   component: SparrowxLoginPage,
 });
 
+export function isNetsecLoginFlow(
+  rawService: string | null | undefined,
+  rawNext: string | null | undefined,
+  hostname?: string | null,
+): boolean {
+  const svc = (rawService || "").trim().toLowerCase();
+  if (svc === "netsec") return true;
+  const host = (hostname || "").trim().toLowerCase();
+  if (host === "netsec.sparrowx.net" || host.startsWith("netsec.")) return true;
+  const next = (rawNext || "").trim();
+  if (!next) return false;
+  if (/^https?:\/\/netsec\.sparrowx\.net(?:\/|\?|#|$)/i.test(next)) return true;
+  try {
+    const parsed = new URL(next, "https://sparrowx.net");
+    if (parsed.hostname.toLowerCase() === "netsec.sparrowx.net") return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export function sanitizeNextPath(raw: string | null): string {
   if (!raw) return "/";
   const trimmed = raw.trim();
-  if (
-    !trimmed.startsWith("/") ||
-    trimmed.startsWith("//") ||
-    trimmed.includes("\\") ||
-    /[\x00-\x1f\x7f]/.test(trimmed)
-  ) {
+  if (trimmed.includes("\\") || /[\x00-\x1f\x7f]/.test(trimmed)) {
+    return "/";
+  }
+  if (/^https:\/\/netsec\.sparrowx\.net(?:\/|\?|#|$)/i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" && parsed.hostname.toLowerCase() === "netsec.sparrowx.net") {
+        return parsed.toString();
+      }
+    } catch {
+      return "/";
+    }
+  }
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
     return "/";
   }
   try {
@@ -47,9 +76,11 @@ export function sanitizeNextPath(raw: string | null): string {
 export function SparrowxLoginPage({
   initialNextPath,
   initialHost,
+  initialService,
 }: {
   initialNextPath?: string;
   initialHost?: string;
+  initialService?: string;
 } = {}) {
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [email, setEmail] = useState("");
@@ -64,24 +95,36 @@ export function SparrowxLoginPage({
   const [signingOut, setSigningOut] = useState(false);
   const { resolvedTheme } = useDashboardTheme(true);
 
-  const { nextPath, authError, hostname } = useMemo(() => {
-    if (initialNextPath !== undefined) {
+  const { nextPath, authError, hostname, isNetsecAdminFlow } = useMemo(() => {
+    if (initialNextPath !== undefined || initialService !== undefined) {
       return {
-        nextPath: sanitizeNextPath(initialNextPath),
+        nextPath: sanitizeNextPath(initialNextPath ?? null),
         authError: "",
         hostname: initialHost || "",
+        isNetsecAdminFlow: isNetsecLoginFlow(initialService, initialNextPath, initialHost),
       };
     }
     if (typeof window === "undefined") {
-      return { nextPath: "/", authError: "", hostname: initialHost || "" };
+      return {
+        nextPath: "/",
+        authError: "",
+        hostname: initialHost || "",
+        isNetsecAdminFlow: isNetsecLoginFlow(undefined, undefined, initialHost),
+      };
     }
     const sp = new URLSearchParams(window.location.search);
+    const rawNext = sp.get("next");
+    const rawService = sp.get("service");
+    const currentHost = window.location.hostname || "";
     return {
-      nextPath: sanitizeNextPath(sp.get("next")),
+      nextPath: sanitizeNextPath(rawNext),
       authError: sp.get("auth_error") || "",
-      hostname: window.location.hostname || "",
+      hostname: currentHost,
+      isNetsecAdminFlow: isNetsecLoginFlow(rawService, rawNext, currentHost),
     };
-  }, [initialNextPath, initialHost]);
+  }, [initialNextPath, initialHost, initialService]);
+
+  const effectiveMode: "signin" | "register" = isNetsecAdminFlow ? "signin" : mode;
 
   const profile = useMemo(
     () => resolveLoginServiceProfile(nextPath, hostname),
@@ -128,8 +171,8 @@ export function SparrowxLoginPage({
         body: JSON.stringify({
           email: email.trim(),
           password,
-          mode,
-          ...(mode === "register" && fullName.trim() ? { fullName: fullName.trim() } : {}),
+          mode: effectiveMode,
+          ...(effectiveMode === "register" && fullName.trim() ? { fullName: fullName.trim() } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -192,58 +235,77 @@ export function SparrowxLoginPage({
 
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
-              {mode === "signin"
-                ? `Sign in to ${profile.shortLabel}`
-                : `Create your SparrowX account`}
+              {isNetsecAdminFlow
+                ? "Sign in to SparrowX NetSec"
+                : effectiveMode === "signin"
+                  ? `Sign in to ${profile.shortLabel}`
+                  : `Create your SparrowX account`}
             </h2>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              {mode === "signin"
-                ? `Sign in with your email and password to open ${profile.domain}.`
-                : `One account grants access to ${profile.title} and all SparrowX Cloud services.`}
+              {isNetsecAdminFlow
+                ? "Authenticate with your SparrowX Admin account to access netsec.sparrowx.net."
+                : effectiveMode === "signin"
+                  ? `Sign in with your email and password to open ${profile.domain}.`
+                  : `One account grants access to ${profile.title} and all SparrowX Cloud services.`}
             </p>
           </div>
 
-          {/* Paymenter-style Segmented Sign In / Create Account Tabs */}
-          <div
-            role="tablist"
-            aria-label="Authentication mode"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.1] bg-[#06070A]/90 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "signin"}
-              onClick={() => {
-                setMode("signin");
-                setError("");
-                setShowForgotHelp(false);
-              }}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                mode === "signin"
-                  ? "bg-white text-[#06070A]"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+          {isNetsecAdminFlow ? (
+            <div
+              role="status"
+              className="rounded-xl border border-white/[0.14] bg-black px-3.5 py-3 space-y-1"
             >
-              Sign In
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "register"}
-              onClick={() => {
-                setMode("register");
-                setError("");
-                setShowForgotHelp(false);
-              }}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                mode === "register"
-                  ? "bg-white text-[#06070A]"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-[0.14em] text-white">
+                <Lock className="size-3.5 text-zinc-300 shrink-0" aria-hidden="true" />
+                <span>Restricted · SparrowX Admin Only</span>
+              </div>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Public sign-up is disabled for NetSec. Authorized SparrowX administrators only.
+              </p>
+            </div>
+          ) : (
+            /* Paymenter-style Segmented Sign In / Create Account Tabs */
+            <div
+              role="tablist"
+              aria-label="Authentication mode"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.1] bg-[#06070A]/90 p-1"
             >
-              Create Account
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "signin"}
+                onClick={() => {
+                  setMode("signin");
+                  setError("");
+                  setShowForgotHelp(false);
+                }}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  effectiveMode === "signin"
+                    ? "bg-white text-[#06070A]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "register"}
+                onClick={() => {
+                  setMode("register");
+                  setError("");
+                  setShowForgotHelp(false);
+                }}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  effectiveMode === "register"
+                    ? "bg-white text-[#06070A]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Active Session Switcher */}
@@ -292,7 +354,7 @@ export function SparrowxLoginPage({
 
         {/* Email / Password Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode === "register" && (
+          {effectiveMode === "register" && (
             <div className="space-y-1.5">
               <label htmlFor="spx-login-fullname" className="text-xs font-medium text-zinc-300 block">
                 Full Name
@@ -347,7 +409,7 @@ export function SparrowxLoginPage({
               <label htmlFor="spx-login-password" className="text-xs font-medium text-zinc-300 block">
                 Password
               </label>
-              {mode === "signin" && (
+              {effectiveMode === "signin" && (
                 <button
                   type="button"
                   onClick={() => setShowForgotHelp((v) => !v)}
@@ -366,10 +428,10 @@ export function SparrowxLoginPage({
                 id="spx-login-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                autoComplete={effectiveMode === "signin" ? "current-password" : "new-password"}
                 enterKeyHint="done"
                 required
-                minLength={mode === "register" ? 8 : 6}
+                minLength={effectiveMode === "register" ? 8 : 6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
@@ -400,7 +462,7 @@ export function SparrowxLoginPage({
             </div>
           )}
 
-          {mode === "signin" && (
+          {effectiveMode === "signin" && (
             <label className="flex items-center gap-2 text-xs text-zinc-400 select-none cursor-pointer">
               <input
                 type="checkbox"
@@ -420,7 +482,7 @@ export function SparrowxLoginPage({
             <span>
               {loading
                 ? "Authenticating..."
-                : mode === "signin"
+                : effectiveMode === "signin"
                   ? "Sign in with Email"
                   : "Create Account"}
             </span>
@@ -428,37 +490,39 @@ export function SparrowxLoginPage({
           </button>
         </form>
 
-        <div className="text-center text-xs text-zinc-400">
-          {mode === "signin" ? (
-            <>
-              New to {profile.title}?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("register");
-                  setError("");
-                }}
-                className="text-zinc-200 hover:text-white underline underline-offset-4 cursor-pointer"
-              >
-                Create an account
-              </button>
-            </>
-          ) : (
-            <>
-              Already have a SparrowX account?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signin");
-                  setError("");
-                }}
-                className="text-zinc-200 hover:text-white underline underline-offset-4 cursor-pointer"
-              >
-                Sign in
-              </button>
-            </>
-          )}
-        </div>
+        {!isNetsecAdminFlow && (
+          <div className="text-center text-xs text-zinc-400">
+            {effectiveMode === "signin" ? (
+              <>
+                New to {profile.title}?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("register");
+                    setError("");
+                  }}
+                  className="text-zinc-200 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have a SparrowX account?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("signin");
+                    setError("");
+                  }}
+                  className="text-zinc-200 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </SparrowxLoginLayout>
     </div>

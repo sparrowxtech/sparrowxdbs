@@ -1403,14 +1403,13 @@ export default {
         const llmsBody = [
           "# SparrowX Technologies",
           "",
-          "> Affordable Indian cloud infrastructure: KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.",
+          "> Affordable Indian cloud infrastructure: KVM VPS/VDS hosting across Mumbai (India), Singapore, and Sydney, managed PostgreSQL 16 + native Realtime Studio, Git-to-Edge Deploy PaaS, APAC game server hosting (321+ eggs with automated diagnostics & unified Paymenter billing), API Gateway, and encrypted file drop.",
           "",
           "## Core Platforms",
           "- https://sparrowx.net/ — SparrowX Platform Hub, Support, Status & Client Area",
           "- https://infra.sparrowx.net/ — Cloud Infra (Mumbai, Singapore & Sydney KVM VPS & Dedicated VDS with per-region IPv4 allocation)",
           "- https://db.sparrowx.net/ — Managed PostgreSQL 16, Native Realtime SSE & pgvector Studio",
           "- https://deploy.sparrowx.net/ — Zero-Config Git-to-Edge PaaS",
-          "- https://netsec.sparrowx.net/ — NetSec Guard DDoS Protection, eBPF/XDP & WireGuard Tunnels",
           "- https://sparrowx.net/game — Low-Latency India & Asia Game Hosting (321+ Eggs, 1-Click Pterodactyl SSO & Unified Paymenter Billing)",
           "- https://sparrowx.net/free-hosting — Free Game Server Hosting (Batch #1 in India)",
           "- https://api.sparrowx.net/ — Sovereign PostgREST API Gateway",
@@ -1419,7 +1418,6 @@ export default {
           "## Support, Documentation & Trust",
           "- https://sparrowx.net/docs — Official Support & Documentation Hub",
           "- https://infra.sparrowx.net/infra/configure — Interactive Mumbai, Singapore & Sydney VPS/VDS Configurator",
-          "- https://netsec.sparrowx.net/docs — NetSec Linux DDoS & WireGuard Documentation",
           "- https://sparrowx.net/story — About SparrowX",
           "- https://sparrowx.net/security — Security, Privacy & Sovereignty",
           "- https://sparrowx.net/terms — Terms of Service",
@@ -1498,6 +1496,19 @@ export default {
             },
           });
         }
+      }
+
+      // 0c. Internal Nginx auth_request gate for admin-only netsec.sparrowx.net
+      if (url.pathname === "/api/auth/netsec-admin-check") {
+        const { handleNetsecAdminCheck } = await import("./routes/api/auth/netsec-admin-check");
+        const gateRes = await handleNetsecAdminCheck(request);
+        const gateHeaders = new Headers(gateRes.headers);
+        applyBackendSecurityHeaders(gateHeaders, request);
+        return new Response(gateRes.body, {
+          status: gateRes.status,
+          statusText: gateRes.statusText,
+          headers: gateHeaders,
+        });
       }
 
       // 1. Apply global API mutation hardening (payload cap, CSRF Origin check, global rate guard)

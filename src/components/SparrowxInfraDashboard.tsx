@@ -66,6 +66,7 @@ import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { RowieEmoji } from "@/components/SparrowxMascot";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 
 function sanitizeInfraBrandText(value: string): string {
   return value
@@ -1384,7 +1385,8 @@ export function SparrowxInfraDashboard() {
           ...extra,
         }),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      type ActionResponse = {
         ok?: boolean;
         message?: string;
         error?: string;
@@ -1400,17 +1402,55 @@ export function SparrowxInfraDashboard() {
         guestAgentOnline?: boolean;
         rebootTriggered?: boolean;
       };
-      if (json.ok && action === "terminate") {
+      let json: ActionResponse | null = null;
+      if (rawText) {
+        try {
+          const parsed = JSON.parse(rawText) as unknown;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            json = parsed as ActionResponse;
+          }
+        } catch {
+          json = null;
+        }
+      }
+      if (!json) {
+        const nonJsonFallback =
+          res.status === 504
+            ? "The server action timed out while waiting for the compute platform. Refreshing server status."
+            : res.status === 502 || res.status === 503
+              ? "The compute control plane is temporarily unavailable. Please try again in a moment."
+              : "Server action failed. Please try again.";
+        const trimmedRaw = rawText.trim();
+        const isHtmlResponse = /^<!doctype\s+html\b|^<html\b|<\/(?:html|body|head|title)>/i.test(trimmedRaw);
+        const errText =
+          !trimmedRaw || isHtmlResponse || trimmedRaw.length > 240
+            ? nonJsonFallback
+            : sanitizePublicUiError(trimmedRaw, nonJsonFallback);
+        if (res.status === 504) {
+          void fetchServers();
+        }
+        if (isPasswordReset) {
+          setResetError(errText);
+          setResetResult({
+            appliedLive: false,
+            rebootRequired: false,
+            message: errText,
+          });
+        }
+        notify("err", errText);
+        return false;
+      }
+      if (res.ok && json.ok && action === "terminate") {
         const removedId = activeServer.id;
-        setServers((prev) => prev.filter((s) => s.id !== removedId));
-        setSelectedId((prev) =>
-          prev === removedId
-            ? (servers.find((s) => s.id !== removedId)?.id ?? "")
-            : prev,
-        );
+        setServers((prev) => {
+          const remaining = prev.filter((s) => s.id !== removedId);
+          setSelectedId((curr) => (curr === removedId ? (remaining[0]?.id ?? "") : curr));
+          return remaining;
+        });
         notify("ok", json.message || "Subscription terminated and server deleted.");
+        void fetchServers();
         return true;
-      } else if (json.ok && (json.server || isPasswordReset)) {
+      } else if (res.ok && json.ok && (json.server || isPasswordReset)) {
         const updatedServer = json.server ?? activeServer;
         if (json.server) {
           setServers((prev) =>
@@ -1506,7 +1546,10 @@ export function SparrowxInfraDashboard() {
         notify("ok", json.message || "Action executed.");
         return true;
       } else {
-        const errText = json.error || json.message || "Server action failed.";
+        const errText = sanitizePublicUiError(
+          json.error || json.message || "",
+          "Server action failed. Please try again.",
+        );
         if (isPasswordReset) {
           setResetError(errText);
           setResetResult({
@@ -1518,8 +1561,11 @@ export function SparrowxInfraDashboard() {
         notify("err", errText);
         return false;
       }
-    } catch {
-      const netErr = "Network error communicating with SparrowX Infra control plane.";
+    } catch (err) {
+      const netErr = sanitizePublicUiError(
+        err,
+        "Unable to reach SparrowX Infra control plane. Please check your connection and try again.",
+      );
       if (isPasswordReset) {
         setResetError(netErr);
       }
@@ -1540,14 +1586,32 @@ export function SparrowxInfraDashboard() {
         credentials: "include",
         body: JSON.stringify({ action: "retry_queued", includeFailed: true }),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      type RetryQueuedResponse = {
         ok?: boolean;
         error?: string;
         autoDeployTriggered?: number;
         reason?: string;
       };
-      if (!res.ok || !json.ok) {
-        notify("err", json.error || "Failed to assign IP and start deployment.");
+      let json: RetryQueuedResponse | null = null;
+      if (rawText) {
+        try {
+          const parsed = JSON.parse(rawText) as unknown;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            json = parsed as RetryQueuedResponse;
+          }
+        } catch {
+          json = null;
+        }
+      }
+      if (!res.ok || !json?.ok) {
+        const trimmedRaw = rawText.trim();
+        const isHtmlResponse = /^<!doctype\s+html\b|^<html\b|<\/(?:html|body|head|title)>/i.test(trimmedRaw);
+        const rawErr = json?.error || (isHtmlResponse || trimmedRaw.length > 240 ? "" : trimmedRaw);
+        notify(
+          "err",
+          sanitizePublicUiError(rawErr, "Failed to assign IP and start deployment."),
+        );
         return;
       }
       if (json.autoDeployTriggered && json.autoDeployTriggered > 0) {
@@ -1557,10 +1621,16 @@ export function SparrowxInfraDashboard() {
           void fetchServers();
         }, 3000);
       } else {
-        notify("err", json.reason || "No queued server could be deployed right now.");
+        notify("err", sanitizePublicUiError(json.reason, "No queued server could be deployed right now."));
       }
-    } catch {
-      notify("err", "Network error communicating with SparrowX Infra control plane.");
+    } catch (err) {
+      notify(
+        "err",
+        sanitizePublicUiError(
+          err,
+          "Unable to reach SparrowX Infra control plane. Please check your connection and try again.",
+        ),
+      );
     } finally {
       setActionBusy("");
     }

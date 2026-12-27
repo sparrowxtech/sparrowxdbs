@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { Button } from "@/components/ui/button";
-import { ServiceSwitcher } from "@/components/site/ServiceSwitcher";
 import { findPlan, formatRam, planCostCoins, type ServiceId } from "@/lib/services";
 import {
   getDefaultProfileForService,
@@ -69,23 +68,19 @@ export function DeployPlans({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 mb-1">
-            {activeProfile.themeLabel ?? activeProfile.label} · {activeProfile.ramRangeLabel}
+            {selectedEgg
+              ? `${activeProfile.themeLabel ?? activeProfile.label} · ${activeProfile.ramRangeLabel}`
+              : `All Catalog Eggs & Runtimes · ${activeProfile.ramRangeLabel}`}
           </p>
           <h2 className="font-display text-lg font-semibold text-white">
             {selectedEgg ? `Smart Plans for ${selectedEgg.name}` : "Deploy & Configure a New Server"}
           </h2>
           <p className="text-xs text-zinc-400 max-w-2xl mt-0.5">
-            {activeProfile.reasoning}
+            {selectedEgg
+              ? activeProfile.reasoning
+              : "Pick any game, bot, or app from the Egg Catalog below, or choose a compute tier to launch the guided server creator."}
           </p>
         </div>
-        <ServiceSwitcher
-          value={service}
-          onChange={(nextSvc) => {
-            onClearEgg?.();
-            setService(nextSvc);
-          }}
-          layoutId="dash-pill"
-        />
       </div>
 
       {/* Active Egg Selected Banner */}

@@ -973,18 +973,7 @@ export function ServerDeployWizard({
       {/* Top Wizard Header + Stepper */}
       <header className="shrink-0 border-b border-white/[0.08] bg-[#050505] px-5 sm:px-6 py-4 space-y-4">
         <div className="flex items-start justify-between gap-4 min-w-0">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <img
-                src="/sparrowx-logo.png"
-                alt=""
-                aria-hidden="true"
-                className="size-4 shrink-0 object-contain"
-              />
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 truncate">
-                Server Creator · {eggTitle} · {activePlan.name} · {formatRam(activePlan.ramMb)} · {activePlan.vcpu} vCPU
-              </p>
-            </div>
+          <div className="min-w-0">
             <h2 id={titleId} className="font-display text-lg font-bold text-white truncate">
               Configure &amp; Create Your {eggTitle} Server
             </h2>

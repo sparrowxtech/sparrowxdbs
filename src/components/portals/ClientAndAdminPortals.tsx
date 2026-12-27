@@ -211,16 +211,6 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     badge: "Agentics",
   },
   {
-    id: "netsec",
-    name: "SparrowX NetSec (Linux & Edge Guard)",
-    tagline: "Autonomous L3/L4/L7 XDP/eBPF packet scrubbing, WireGuard tunnels & live threat radar.",
-    domain: "netsec.sparrowx.net",
-    prodUrl: "https://netsec.sparrowx.net/login?sso=master",
-    url: "https://netsec.sparrowx.net/login?sso=master",
-    external: true,
-    badge: "Protection",
-  },
-  {
     id: "drop",
     name: "SparrowX Drop (Encrypted Vault)",
     tagline: "Private expiring file transfers and a 10 GB saved vault.",
@@ -242,10 +232,10 @@ function resolveCatalogUrl(svc: SparrowxCatalogService): string {
   return isProductionSparrowxHost() ? svc.prodUrl : svc.url;
 }
 
-function resolveServiceDashboardUrl(srv: ClientTenant): string {
+function resolveServiceDashboardUrl(srv: ClientTenant, isAdmin = false): string {
   const prod = isProductionSparrowxHost();
   const hay = `${srv.name} ${srv.primaryDomain} ${srv.enabledModules.join(" ")}`.toLowerCase();
-  if (hay.includes("netsec") || hay.includes("ddos") || hay.includes("xdp")) {
+  if (isAdmin && (hay.includes("netsec") || hay.includes("ddos") || hay.includes("xdp"))) {
     return getNetsecSsoUrl({ autoSso: true });
   }
   if (
@@ -280,7 +270,7 @@ function resolveServiceDashboardUrl(srv: ClientTenant): string {
 
 function resolveServicePlatformLabel(srv: ClientTenant): string {
   const hay = `${srv.name} ${srv.primaryDomain} ${srv.enabledModules.join(" ")}`.toLowerCase();
-  if (hay.includes("netsec") || hay.includes("ddos") || hay.includes("xdp")) return "SparrowX NetSec";
+  if (hay.includes("netsec") || hay.includes("ddos") || hay.includes("xdp")) return "SparrowX Edge Shield";
   if (hay.includes("game") || hay.includes("fivem") || hay.includes("minecraft") || hay.includes("samp") || hay.includes("discord")) return "SparrowX Game Hosting";
   if (hay.includes("deploy") || hay.includes("paas") || hay.includes("vercel")) return "SparrowX Deploy";
   if (hay.includes("agent")) return "SparrowX Agents";
@@ -290,7 +280,7 @@ function resolveServicePlatformLabel(srv: ClientTenant): string {
   if (hay.includes("db") || hay.includes("postgres") || hay.includes("database")) return "SparrowX Cloud DB";
   if (hay.includes("drop") || hay.includes("file") || hay.includes("vault")) return "SparrowX Drop";
   if (hay.includes("infra") || hay.includes("vps") || hay.includes("vds") || hay.includes("metal")) return "SparrowX Cloud Infra";
-  return "SparrowX NetSec";
+  return "SparrowX Cloud";
 }
 
 export function ClientPortalView({
@@ -336,7 +326,7 @@ export function ClientPortalView({
   onToggleTenantModule: (tenantId: string, moduleId: ServiceModuleId) => Promise<void>;
   onVerifyTenantSdk: (tenant: ClientTenant) => Promise<void>;
   onOpenServiceSdk: (serviceId: string) => void;
-  currentUser: { fullName: string; email: string } | null;
+  currentUser: { fullName: string; email: string; role?: string } | null;
   onUpdateUserProfile: (updates: {
     fullName: string;
     email: string;
@@ -353,6 +343,7 @@ export function ClientPortalView({
   supabaseAnonKey?: string;
   showToast: (msg: string) => void;
 }) {
+  const isAdmin = currentUser?.role === "admin";
   // Add Service Modal / Form state in Client Area
   const [showAddServiceForm, setShowAddServiceForm] = useState(false);
   const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>(
@@ -964,7 +955,7 @@ export function ClientPortalView({
                 { id: "game", label: "Game" },
                 { id: "db", label: "DB" },
                 { id: "deploy", label: "Deploy" },
-                { id: "shield", label: "NetSec" },
+                { id: "shield", label: "Edge Shield" },
                 { id: "gateway", label: "API Gateway" },
                 { id: "drop", label: "Drop" },
               ];
@@ -1392,7 +1383,7 @@ export function ClientPortalView({
                           const srvModules = SERVICE_MODULES.filter((m) =>
                             srv.enabledModules.includes(m.id),
                           );
-                          const destUrl = resolveServiceDashboardUrl(srv);
+                          const destUrl = resolveServiceDashboardUrl(srv, isAdmin);
                           const copyId = `copy-tnt-${srv.id}`;
                           return (
                             <article
@@ -1831,7 +1822,7 @@ export function ClientPortalView({
                   Active Department Services &amp; Renewal Status
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Verified live subscriptions across Game Hosting, NetSec Guard, Sovereign DB, Deploy PaaS, Cloud Infra, and AI Hosting.
+                  Verified live subscriptions across Game Hosting, Sovereign DB, Deploy PaaS, Cloud Infra, and AI Hosting.
                 </p>
               </div>
               <div className="divide-y divide-border">
@@ -1888,7 +1879,7 @@ export function ClientPortalView({
                           <Button
                             className="h-8 px-3 text-xs"
                             onClick={() =>
-                              launchServiceDestination(resolveServiceDashboardUrl(srv), srv.name)
+                              launchServiceDestination(resolveServiceDashboardUrl(srv, isAdmin), srv.name)
                             }
                             size="sm"
                           >
@@ -2009,9 +2000,9 @@ export function ClientPortalView({
                 {/* Department Auto-Debit Integration Bar */}
                 <div className="mt-6 pt-4 border-t border-border/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
-                    <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX NetSec</div>
-                    <div className="mt-1 font-mono text-xs font-bold text-emerald-400">Pay-as-you-go WAF</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">DDoS &amp; L7 Auto-debit</div>
+                    <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX Edge Shield</div>
+                    <div className="mt-1 font-mono text-xs font-bold text-emerald-400">Always-on WAF</div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">Included edge protection</div>
                   </div>
                   <div className="rounded-xl border border-border/60 bg-background/50 p-3">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">Cloud Database</div>
@@ -2157,7 +2148,7 @@ export function ClientPortalView({
                   </h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  <strong>NetSec Guard</strong>, <strong>Cloud DB</strong>, <strong>Cloud Infra</strong>, and <strong>Game Hosting</strong> are integrated departments of SparrowX. Instead of forcing you into rigid, siloed monthly subscription tiers (such as legacy single-domain or request caps), the entire platform runs on a unified <strong>SparrowX Coins wallet</strong>.
+                  <strong>Cloud DB</strong>, <strong>Cloud Infra</strong>, <strong>Deploy PaaS</strong>, and <strong>Game Hosting</strong> are integrated departments of SparrowX. Instead of forcing you into rigid, siloed monthly subscription tiers (such as legacy single-domain or request caps), the entire platform runs on a unified <strong>SparrowX Coins wallet</strong>.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-[11px] text-zinc-300">
                   <div className="rounded-xl border border-border/60 bg-background/60 p-3">
@@ -2401,10 +2392,12 @@ export function ClientPortalView({
             showToast={showToast}
             onOpenAttackSimulator={() => {
               setIntegrationTenant(null);
-              if (typeof window !== "undefined") {
-                window.open("https://netsec.sparrowx.net", "_blank", "noopener,noreferrer");
+              if (isAdmin && typeof window !== "undefined") {
+                window.open(getNetsecSsoUrl({ autoSso: true }), "_blank", "noopener,noreferrer");
+                showToast("Opened SparrowX NetSec (Admin Only).");
+                return;
               }
-              showToast("Opened SparrowX NetSec Protection System (netsec.sparrowx.net).");
+              showToast("Edge DDoS protection is managed automatically by SparrowX infrastructure.");
             }}
           />
         )}
@@ -3157,10 +3150,12 @@ export async function emitSecurityTelemetry(event: {
           showToast={showToast}
           onOpenAttackSimulator={() => {
             setIntegrationTenant(null);
-            if (typeof window !== "undefined") {
-              window.open("https://netsec.sparrowx.net", "_blank", "noopener,noreferrer");
+            if (isAdmin && typeof window !== "undefined") {
+              window.open(getNetsecSsoUrl({ autoSso: true }), "_blank", "noopener,noreferrer");
+              showToast("Opened SparrowX NetSec (Admin Only).");
+              return;
             }
-            showToast("Opened SparrowX NetSec Protection System (netsec.sparrowx.net).");
+            showToast("Edge DDoS protection is managed automatically by SparrowX infrastructure.");
           }}
         />
       )}
@@ -3198,6 +3193,7 @@ function AdminMasterAiBrainConsole({
     target: string,
     severity?: AuditLogEntry["severity"],
   ) => Promise<void>;
+  isAdmin?: boolean;
 }) {
   const [selectedTenantId, setSelectedTenantId] = useState<string>("ALL");
   const [brainModel, setBrainModel] = useState<SparrowxBrainModel>(
@@ -3691,6 +3687,7 @@ export function AdminPortalView({
   ipAllowlistStrict,
   setIpAllowlistStrict,
   onRecordAudit,
+  isAdmin = true,
 }: {
   activeNav: string;
   tenants: ClientTenant[];
@@ -3726,6 +3723,7 @@ export function AdminPortalView({
     target: string,
     severity?: AuditLogEntry["severity"],
   ) => Promise<void>;
+  isAdmin?: boolean;
 }) {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -3795,6 +3793,18 @@ export function AdminPortalView({
             </button>
           );
         })}
+        {isAdmin && (
+          <a
+            href={getNetsecSsoUrl({ autoSso: true })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-black px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-100 hover:border-white/30 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Shield className="size-3.5 text-emerald-400" aria-hidden="true" />
+            <span>NetSec (Admin Only)</span>
+            <ArrowUpRight className="size-3.5 text-zinc-400" aria-hidden="true" />
+          </a>
+        )}
       </nav>
 
       {/* AI Brain Console — strictly scoped to its own nav tab so it never clutters real admin tools */}

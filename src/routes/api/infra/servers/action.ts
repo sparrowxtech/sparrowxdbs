@@ -61,7 +61,15 @@ export const Route = createFileRoute("/api/infra/servers/action")({
           }
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
-          const body = await request.json();
+          let body: unknown;
+          try {
+            body = await request.json();
+          } catch {
+            return Response.json(
+              { ok: false, error: "Invalid action payload" },
+              { status: 400, headers: { "Cache-Control": "no-store" } },
+            );
+          }
           if (
             !body ||
             typeof body !== "object" ||
@@ -77,10 +85,13 @@ export const Route = createFileRoute("/api/infra/servers/action")({
           const { executeServerAction } = await import(
             "@/lib/server/proxmox.server"
           );
-          const result = await executeServerAction(body, {
-            email: claims?.email,
-            isAdmin,
-          });
+          const result = await executeServerAction(
+            body as Parameters<typeof executeServerAction>[0],
+            {
+              email: claims?.email,
+              isAdmin,
+            },
+          );
           // Security (H-5): Strip internal hypervisor & tunnel fields from non-admin server payloads
           const rawTunnelPrivateIp = result.server?.tunnelPrivateIp?.trim();
           const sanitizedCredentials =
@@ -130,8 +141,8 @@ export const Route = createFileRoute("/api/infra/servers/action")({
           });
         } catch {
           return Response.json(
-            { ok: false, error: "Invalid action payload" },
-            { status: 400, headers: { "Cache-Control": "no-store" } },
+            { ok: false, error: "Unable to complete server action right now. Please try again." },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
           );
         }
       },

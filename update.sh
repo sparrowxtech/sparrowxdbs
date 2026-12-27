@@ -779,7 +779,7 @@ ensure_netsec_dashboard_running() {
   upsert_env_kv_file "${netsec_env}" "PGDATABASE" "${pg_db}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_JWT_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_SSO_SECRET" "${ns_sso_secret}"
-  upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "${NETSEC_AUTO_APPROVE:-true}"
+  upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "false"
   [ -n "${ns_url}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_URL" "${ns_url}"
   [ -n "${ns_anon}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_ANON_KEY" "${ns_anon}"
   [ -n "${ns_svc}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_SERVICE_KEY" "${ns_svc}"
@@ -875,6 +875,8 @@ Type=simple
 WorkingDirectory=${netsec_dir}
 EnvironmentFile=-${netsec_env}
 Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=BIND_HOST=127.0.0.1
 Environment=PORT=${netsec_p}
 Environment=SPARROWX_DOMAIN=${netsec_domain}
 ExecStart=${node_bin} ${netsec_dir}/server.js
@@ -3210,7 +3212,27 @@ render_sparrowx_nginx_conf() {
   fi
   local netsec_backend=""
   if [ -n "${NETSEC_UPSTREAM_URL:-}" ]; then
-    netsec_backend="    location / {
+    netsec_backend="    location /api/ {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_api_unauthorized;
+        error_page 403 = @netsec_api_forbidden;
+        proxy_pass ${NETSEC_UPSTREAM_URL};
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \$proxy_host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location / {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_admin_login;
+        error_page 403 = @netsec_admin_forbidden;
         proxy_pass ${NETSEC_UPSTREAM_URL};
         proxy_http_version 1.1;
         proxy_ssl_server_name on;
@@ -3224,7 +3246,29 @@ render_sparrowx_nginx_conf() {
         proxy_send_timeout 3600s;
     }"
   else
-    netsec_backend="    location / {
+    netsec_backend="    location /api/ {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_api_unauthorized;
+        error_page 403 = @netsec_api_forbidden;
+        set \$upstream_netsec http://sparrowx-netsec:${netsec_p};
+        proxy_pass \$upstream_netsec;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @netsec_host_fallback;
+    }
+
+    location / {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_admin_login;
+        error_page 403 = @netsec_admin_forbidden;
         set \$upstream_netsec http://sparrowx-netsec:${netsec_p};
         proxy_pass \$upstream_netsec;
         proxy_http_version 1.1;
@@ -3784,7 +3828,7 @@ server {
 ${gamesec_backend}
 }
 
-# 8. Network DDoS Dashboard (${netsec_domain})
+# 8. Network DDoS Dashboard (${netsec_domain}) — Admin-Only Edge Lockdown
 server {
     listen 80;
     listen 443 ssl;
@@ -3796,8 +3840,55 @@ server {
     server_tokens off;
     resolver 127.0.0.11 valid=5s ipv6=off;
 
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
     location /.well-known/acme-challenge/ {
+        auth_request off;
         root /var/www/certbot;
+    }
+
+    location = /_sparrowx_netsec_admin_check {
+        internal;
+        set \$upstream_netsec_auth http://sparrowx-app:3000;
+        proxy_pass \$upstream_netsec_auth/api/auth/netsec-admin-check;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host \$host;
+        proxy_set_header Cookie \$http_cookie;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header X-Original-URI \$request_uri;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 5s;
+    }
+
+    location @netsec_admin_login {
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 302 https://${SPARROWX_DOMAIN}/login?service=netsec&next=https://${netsec_domain}\$request_uri;
+    }
+
+    location @netsec_admin_forbidden {
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 403 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>403 Forbidden — SparrowX NetSec</title></head><body style="background:#000;color:#e5e7eb;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><main><h1 style="font-size:1.5rem;margin:0 0 8px">403 Forbidden</h1><p style="color:#9ca3af;margin:0 0 16px">Restricted to SparrowX Administrators.</p><a href="https://${SPARROWX_DOMAIN}/" style="color:#fff">Return to ${SPARROWX_DOMAIN}</a></main></body></html>';
+    }
+
+    location @netsec_api_unauthorized {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 401 '{"ok":false,"error":"Authentication required. Restricted to SparrowX Administrators."}';
+    }
+
+    location @netsec_api_forbidden {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 403 '{"ok":false,"error":"Restricted to SparrowX Administrators."}';
     }
 
 ${netsec_backend}

@@ -687,7 +687,7 @@ async function callProxmoxApi(
   method: "GET" | "POST" | "PUT" | "DELETE",
   apiPath: string,
   body?: Record<string, string | number | string[]>,
-): Promise<{ ok: boolean; data?: unknown; error?: string }> {
+): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string }> {
   const active = resolveActiveProxmoxCredentials();
   if (!active.url || !active.tokenId || !active.tokenSecret) {
     return { ok: false, error: "Proxmox API credentials not configured in server environment" };
@@ -759,9 +759,9 @@ async function callProxmoxApi(
         json = {};
       }
       if (!res.ok) {
-        return { ok: false, error: formatProxmoxApiError(res.status, json.message) };
+        return { ok: false, status: res.status, error: formatProxmoxApiError(res.status, json.message) };
       }
-      return { ok: true, data: json.data };
+      return { ok: true, status: res.status, data: json.data };
     }
 
     const res = await fetch(target, {
@@ -771,9 +771,9 @@ async function callProxmoxApi(
     });
     const json = (await res.json().catch(() => ({}))) as { data?: unknown; message?: string };
     if (!res.ok) {
-      return { ok: false, error: formatProxmoxApiError(res.status, json.message) };
+      return { ok: false, status: res.status, error: formatProxmoxApiError(res.status, json.message) };
     }
-    return { ok: true, data: json.data };
+    return { ok: true, status: res.status, data: json.data };
   } catch (err) {
     return {
       ok: false,
@@ -1093,16 +1093,28 @@ async function fetchGuestAgentRootDiskUsedGb(
   return bestUsedBytes > 0 ? Number((bestUsedBytes / 1073741824).toFixed(2)) : null;
 }
 
+function isProxmoxVmMissingError(res: { status?: number; error?: string }): boolean {
+  if (res.status === 404) return true;
+  const msg = (res.error || "").toLowerCase();
+  return (
+    msg.includes("does not exist") ||
+    msg.includes("no such") ||
+    msg.includes("not found") ||
+    /\bhttp\s*404\b/.test(msg)
+  );
+}
+
 async function waitForProxmoxTask(
   node: string,
   upid: string,
   timeoutMs = 90_000,
   onLogLines?: (lines: string[]) => void,
-): Promise<{ ok: boolean; exitstatus?: string; error?: string }> {
+): Promise<{ ok: boolean; exitstatus?: string; error?: string; timedOut?: boolean }> {
   const started = Date.now();
   const realNode = resolveRealProxmoxNode(node);
   const encNode = encodeURIComponent(realNode);
   const encUpid = encodeURIComponent(upid);
+  const pollIntervalMs = timeoutMs <= 20_000 ? 750 : 1500;
 
   while (Date.now() - started < timeoutMs) {
     const res = await callProxmoxApi("GET", `/nodes/${encNode}/tasks/${encUpid}/status`);
@@ -1123,9 +1135,9 @@ async function waitForProxmoxTask(
         };
       }
     }
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
   }
-  return { ok: false, error: "Proxmox task timed out waiting for completion." };
+  return { ok: false, timedOut: true, error: "Proxmox task timed out waiting for completion." };
 }
 
 async function allocateNextProxmoxVmid(): Promise<number> {
@@ -2601,6 +2613,63 @@ export async function executeServerAction(
   let proxmoxTask: string | undefined;
 
   if (input.action === "terminate") {
+    const finalizeServerTermination = async () => {
+      const sharedPublicIp =
+        hasRealIpv4(server.ipv4) &&
+        Array.from(serverStore.values()).some(
+          (other) =>
+            other.id !== server.id &&
+            other.subscriptionStatus !== "terminated" &&
+            other.ipv4.trim() === server.ipv4.trim(),
+        );
+      if (!sharedPublicIp) {
+        const releasedById = await releaseOvhTunnelIp(server.id).catch((err) => {
+          console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
+          return null;
+        });
+        if (!releasedById && hasRealIpv4(server.ipv4)) {
+          await releaseOvhTunnelIp(server.ipv4.trim()).catch((err) => {
+            console.warn(
+              `[SparrowX Infra] Could not release IP ${server.ipv4} for terminated server ${server.id}:`,
+              err,
+            );
+          });
+        }
+      }
+      provisioningInFlight.delete(server.id);
+      drainPendingIds.delete(server.id);
+      server.subscriptionStatus = "terminated";
+      server.terminatedAt = new Date().toISOString();
+      server.status = "stopped";
+      server.uptimeSeconds = 0;
+      server.sshKeys = [];
+      delete server.sshPublicKey;
+      delete server.initialRootPassword;
+      delete server.initialPasswordGeneratedAt;
+      serverStore.set(server.id, server);
+      infraListCache = null;
+      persistServerStoreToDisk();
+      return {
+        ok: true,
+        message: sharedPublicIp
+          ? `Subscription terminated and ${server.name} permanently deleted. Shared IP ${server.ipv4} remains reserved because another active server still uses it; reconcile the IP Pool before reassigning it.`
+          : `Subscription terminated and server ${server.name} permanently deleted.`,
+        ...(proxmoxTask ? { proxmoxTask } : {}),
+      };
+    };
+
+    const hasValidVmid = Number.isInteger(server.vmid) && server.vmid > 0;
+    const isUnprovisionedNoVm =
+      !hasValidVmid ||
+      !server.proxmoxBacked ||
+      server.provisioningState === "awaiting_ip" ||
+      server.provisioningState === "pending_ryzen_delivery" ||
+      (server.provisioningState === "failed" && !hasRealIpv4(server.ipv4));
+
+    if (isUnprovisionedNoVm) {
+      return finalizeServerTermination();
+    }
+
     if (!getProxmoxConfigStatus().configured) {
       return {
         ok: false,
@@ -2610,17 +2679,31 @@ export async function executeServerAction(
     }
 
     const statusRes = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`);
-    if (!statusRes.ok || !statusRes.data || typeof statusRes.data !== "object") {
+    if (!statusRes.ok) {
+      if (isProxmoxVmMissingError(statusRes)) {
+        return finalizeServerTermination();
+      }
       return {
         ok: false,
         statusCode: 502,
         message: statusRes.error || "Could not verify the live server state. Nothing was deleted.",
       };
     }
+    if (!statusRes.data || typeof statusRes.data !== "object") {
+      return {
+        ok: false,
+        statusCode: 502,
+        message: "Could not verify the live server state. Nothing was deleted.",
+      };
+    }
+
     const liveStatus = String((statusRes.data as { status?: unknown }).status || "");
-    if (liveStatus === "running") {
+    if (liveStatus && liveStatus !== "stopped") {
       const stopRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/stop`);
       if (!stopRes.ok) {
+        if (isProxmoxVmMissingError(stopRes)) {
+          return finalizeServerTermination();
+        }
         return {
           ok: false,
           statusCode: 502,
@@ -2628,21 +2711,36 @@ export async function executeServerAction(
         };
       }
       if (typeof stopRes.data === "string" && stopRes.data.startsWith("UPID:")) {
-        const stopped = await waitForProxmoxTask(realNode, stopRes.data, 90_000);
+        const stopped = await waitForProxmoxTask(realNode, stopRes.data, 12_000);
         if (!stopped.ok) {
-          return {
-            ok: false,
-            statusCode: 502,
-            message: stopped.error || "Server shutdown did not finish. Nothing was deleted.",
-          };
+          if (isProxmoxVmMissingError(stopped)) {
+            return finalizeServerTermination();
+          }
+          if (stopped.timedOut) {
+            const recheck = await callProxmoxApi("GET", `/nodes/${node}/qemu/${vmid}/status/current`);
+            if (!recheck.ok && isProxmoxVmMissingError(recheck)) {
+              return finalizeServerTermination();
+            }
+            const recheckStatus =
+              recheck.ok && recheck.data && typeof recheck.data === "object"
+                ? String((recheck.data as { status?: unknown }).status || "")
+                : "";
+            if (recheckStatus !== "stopped") {
+              return {
+                ok: false,
+                statusCode: 504,
+                message: "Server is still stopping. Please retry termination in a few seconds.",
+              };
+            }
+          } else {
+            return {
+              ok: false,
+              statusCode: 502,
+              message: stopped.error || "Server shutdown did not finish. Nothing was deleted.",
+            };
+          }
         }
       }
-    } else if (liveStatus !== "stopped") {
-      return {
-        ok: false,
-        statusCode: 409,
-        message: `Server is in '${liveStatus || "unknown"}' state and cannot be safely terminated right now.`,
-      };
     }
 
     const deleteRes = await callProxmoxApi(
@@ -2650,6 +2748,9 @@ export async function executeServerAction(
       `/nodes/${node}/qemu/${vmid}?purge=1&destroy-unreferenced-disks=1`,
     );
     if (!deleteRes.ok) {
+      if (isProxmoxVmMissingError(deleteRes)) {
+        return finalizeServerTermination();
+      }
       return {
         ok: false,
         statusCode: 502,
@@ -2657,47 +2758,18 @@ export async function executeServerAction(
       };
     }
     if (typeof deleteRes.data === "string" && deleteRes.data.startsWith("UPID:")) {
-      const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 90_000);
-      if (!deleted.ok) {
+      proxmoxTask = deleteRes.data;
+      const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 10_000);
+      if (!deleted.ok && !deleted.timedOut && !isProxmoxVmMissingError(deleted)) {
         return {
           ok: false,
           statusCode: 502,
           message: deleted.error || "Server deletion did not finish successfully.",
         };
       }
-      proxmoxTask = deleteRes.data;
     }
 
-    const sharedPublicIp =
-      hasRealIpv4(server.ipv4) &&
-      Array.from(serverStore.values()).some(
-        (other) =>
-          other.id !== server.id &&
-          other.subscriptionStatus !== "terminated" &&
-          other.ipv4.trim() === server.ipv4.trim(),
-      );
-    if (!sharedPublicIp) {
-      await releaseOvhTunnelIp(server.id).catch((err) => {
-        console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
-      });
-    }
-    server.subscriptionStatus = "terminated";
-    server.terminatedAt = new Date().toISOString();
-    server.status = "stopped";
-    server.uptimeSeconds = 0;
-    server.sshKeys = [];
-    delete server.sshPublicKey;
-    delete server.initialRootPassword;
-    delete server.initialPasswordGeneratedAt;
-    serverStore.set(server.id, server);
-    persistServerStoreToDisk();
-    return {
-      ok: true,
-      message: sharedPublicIp
-        ? `Subscription terminated and ${server.name} permanently deleted. Shared IP ${server.ipv4} remains reserved because another active server still uses it; reconcile the IP Pool before reassigning it.`
-        : `Subscription terminated and server ${server.name} permanently deleted.`,
-      ...(proxmoxTask ? { proxmoxTask } : {}),
-    };
+    return finalizeServerTermination();
   }
 
   if (["start", "stop", "shutdown", "reboot"].includes(input.action)) {

@@ -1097,6 +1097,9 @@ const authMiddleware = async (req, res, next) => {
   if (!token) return res.status(401).json({ error: 'No token provided' });
   try {
     const { user, profile } = await getApprovedProfileFromToken(token);
+    if (profile.role !== 'admin') {
+      return res.status(403).json({ error: 'Restricted to SparrowX Administrators.' });
+    }
     req.user = { ...user, ...profile };
     
     // Cache the role for WebSocket broadcasts and performance
@@ -1179,16 +1182,16 @@ const agentAuthMiddleware = async (req, res, next) => {
 
 // Auth & Master SSO Routes
 app.get('/api/auth/providers', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     pgEnabled: PG_ENABLED,
     supabaseEnabled: Boolean(SUPABASE_URL && SUPABASE_ANON_KEY),
     masterSsoEnabled: true,
     googleOAuthEnabled: true,
     githubOAuthEnabled: true,
-    autoApprove: PG_ENABLED
-      ? String(process.env.NETSEC_REQUIRE_APPROVAL || '').toLowerCase() !== 'true' &&
-        String(process.env.NETSEC_AUTO_APPROVE || '').toLowerCase() !== 'false'
-      : false,
+    registrationEnabled: false,
+    adminOnly: true,
+    autoApprove: false,
     masterUrl: MASTER_PORTAL_URL,
   });
 });
@@ -1290,6 +1293,7 @@ async function verifyMasterSsoCookieOrRemote(req, rawToken) {
 }
 
 app.get('/api/auth/master-sso', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const peek = req.query.peek === '1' || req.query.peek === 'true';
   const cookies = pgCompat.parseCookies(req.headers.cookie || '');
   const rawToken = String(req.query.token || cookies[pgCompat.MASTER_SSO_COOKIE_NAME] || '').trim();
@@ -1306,6 +1310,13 @@ app.get('/api/auth/master-sso', async (req, res) => {
       });
     }
     return res.status(401).json({ error: 'No active SparrowX Master session detected.' });
+  }
+
+  if (claims.role !== 'admin') {
+    return res.status(403).json({
+      ok: false,
+      error: 'Restricted to SparrowX Administrators.',
+    });
   }
 
   const database = PG_ENABLED
@@ -1359,6 +1370,7 @@ app.get('/api/auth/master-sso', async (req, res) => {
 });
 
 app.post('/api/auth/master-sso', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const clientIp = normalizeIp(req.headers['x-forwarded-for'] || req.socket.remoteAddress);
   if (!checkRateLimit(clientIp, 20, 60000)) {
     return res.status(429).json({ error: 'Too many SSO exchange attempts. Please try again shortly.' });
@@ -1370,6 +1382,12 @@ app.post('/api/auth/master-sso', async (req, res) => {
   const claims = await verifyMasterSsoCookieOrRemote(req, rawToken);
   if (!claims) {
     return res.status(401).json({ error: 'Invalid or expired SparrowX Master session.' });
+  }
+  if (claims.role !== 'admin') {
+    return res.status(403).json({
+      ok: false,
+      error: 'Restricted to SparrowX Administrators.',
+    });
   }
   if (!PG_ENABLED) {
     return res.status(503).json({ error: 'Master SSO requires PostgreSQL backend connection.' });
@@ -1404,71 +1422,16 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/auth/register', async (req, res) => {
-  const clientIp = normalizeIp(req.headers['x-forwarded-for'] || req.socket.remoteAddress);
-  if (!checkRateLimit(clientIp, 10, 60000)) {
-    return res.status(429).json({ error: 'Too many registration attempts. Please try again later.' });
-  }
-  const username = String(req.body?.username || '').trim();
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const password = String(req.body?.password || '');
-  if (!email || !password || !username) {
-    return res.status(400).json({ error: 'username, email, and password are required.' });
-  }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
-  }
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { username }
-    }
-  });
-
-  if (error) return res.status(400).json({ error: error.message });
-
-  const accessToken = data?.session?.access_token || null;
-  if (accessToken && data?.user?.id) {
-    const userClient = getUserScopedClient(accessToken);
-    const { data: profile } = await userClient
-      .from('user_profiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .single();
-
-    if (profile && profile.status !== 'pending' && profile.status !== 'rejected') {
-      const database = PG_ENABLED
-        ? await pgCompat.getDeveloperDbSummary(profile.email || email, profile.tenant_id)
-        : null;
-      return res.json({
-        success: true,
-        isPending: false,
-        token: accessToken,
-        masterConnected: Boolean(profile.master_user_id),
-        user: {
-          id: profile.id,
-          username: profile.username || username,
-          email: profile.email || email,
-          apiKey: profile.api_key,
-          agentId: profile.agent_id,
-          role: profile.role,
-          tenantId: profile.tenant_id || null,
-        },
-        database,
-      });
-    }
-  }
-
-  res.json({
-    success: true,
-    isPending: true,
-    message: 'Account created and awaiting administrator approval.',
+app.post('/api/auth/register', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(403).json({
+    ok: false,
+    error: 'Public registration is disabled. NetSec is restricted to SparrowX Administrators.',
   });
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const clientIp = normalizeIp(req.headers['x-forwarded-for'] || req.socket.remoteAddress);
   if (!checkRateLimit(clientIp, 15, 60000)) {
     return res.status(429).json({ error: 'Too many login attempts. Please try again in a minute.' });
@@ -1494,6 +1457,12 @@ app.post('/api/auth/login', async (req, res) => {
   }
   if (profile?.status === 'rejected') {
     return res.status(403).json({ error: 'Account rejected.' });
+  }
+  if (profile?.role !== 'admin') {
+    return res.status(403).json({
+      ok: false,
+      error: 'Restricted to SparrowX Administrators.',
+    });
   }
 
   const database = PG_ENABLED
@@ -4147,8 +4116,9 @@ if (PG_ENABLED) {
     .catch((err) => console.error('\x1b[31m[!] PostgreSQL schema sync warning:\x1b[0m', err.message));
 }
 
-server.listen(PORT, () => {
-  console.log(`\x1b[32m[ok] ${PRODUCT_NAME} server listening on port ${PORT} (auth=${PG_ENABLED ? 'PostgreSQL' : 'Supabase'})\x1b[0m`);
+const BIND_HOST = process.env.BIND_HOST || process.env.HOST || '0.0.0.0';
+server.listen(PORT, BIND_HOST, () => {
+  console.log(`\x1b[32m[ok] ${PRODUCT_NAME} server listening on ${BIND_HOST}:${PORT} (auth=${PG_ENABLED ? 'PostgreSQL' : 'Supabase'})\x1b[0m`);
   /* Discord webhook disabled to prevent spam on restart loops
   sendDiscordWebhook('info', { ... });
   */

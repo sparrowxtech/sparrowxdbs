@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getSessionSummary } from "@/lib/portal.functions";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
-import { buildMasterHref, buildProductHref } from "@/lib/routing";
+import { buildMasterHref } from "@/lib/routing";
 import type { ServiceId } from "@/lib/services";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
@@ -124,9 +124,6 @@ export function Navbar({
           <a href="#performance" className={navLinkClass}>
             Benchmarks
           </a>
-          <a href={buildProductHref("netsec")} className={navLinkClass}>
-            DDoS Protection
-          </a>
           <a href={buildMasterHref("/")} className={navLinkClass}>
             SparrowX Cloud
           </a>
@@ -195,13 +192,6 @@ export function Navbar({
             className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             Benchmarks
-          </a>
-          <a
-            href={buildProductHref("netsec")}
-            onClick={() => setMobileOpen(false)}
-            className="flex min-h-11 items-center rounded-lg px-3 hover:bg-white/[0.06] hover:text-white transition-colors"
-          >
-            DDoS Protection
           </a>
           <a
             href={buildMasterHref("/")}
