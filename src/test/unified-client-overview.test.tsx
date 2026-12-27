@@ -309,4 +309,63 @@ describe("Unified Main Client Area cross-service integration", () => {
       expect(screen.getByText("Linked Service ID: SVC-INFRA-1")).toBeTruthy();
     });
   });
+
+  it("never defaults or refills SparrowX Coins to 2,000 from stale localStorage or failed API fallback", async () => {
+    window.localStorage.setItem("spx_billing_credits_v1", "2000");
+    window.localStorage.setItem("spx_billing_credits_v1_TNT-STALE", "2000");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string | URL) => {
+        const s = String(url);
+        if (s.includes("/api/client/overview")) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ ok: false, error: "Temporary outage" }), {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify([{ balance: 2000 }]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }),
+    );
+
+    render(
+      <ClientPortalView
+        activeNav="My Services"
+        assets={[]}
+        currentUser={{ email: "new-client@sparrowx.net", fullName: "Fresh Client" }}
+        incidents={[]}
+        onCreateTenant={vi.fn()}
+        onDeleteTenant={vi.fn()}
+        onGenerateReport={vi.fn()}
+        onNavigate={vi.fn()}
+        onOpenServiceSdk={vi.fn()}
+        onRenameOrUpdateTenant={vi.fn()}
+        onSelectTenant={vi.fn()}
+        onSignOut={vi.fn()}
+        onToggleTenantModule={vi.fn()}
+        onUpdateUserProfile={vi.fn()}
+        onVerifyTenantSdk={vi.fn()}
+        protectedServices={[]}
+        reports={[]}
+        selectedTenantId={null}
+        showToast={vi.fn()}
+        tenants={[]}
+        vulnerabilities={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/SparrowX Coins: 0/i)).toBeTruthy();
+    });
+    expect(screen.queryByText(/2,000/)).toBeNull();
+    window.localStorage.removeItem("spx_billing_credits_v1");
+    window.localStorage.removeItem("spx_billing_credits_v1_TNT-STALE");
+  });
 });

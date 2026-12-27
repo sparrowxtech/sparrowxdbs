@@ -4252,23 +4252,16 @@ if [ "${HAS_DOCKER}" = "true" ] && [ -n "${PG_CTR:-}" ] && docker ps --format '{
         END LOOP;
       END IF;
 
-      -- Reconcile wallet drift between public.clients.coins and public.billing_credits.balance
+      -- Mirror authoritative public.clients.coins -> legacy public.billing_credits.balance
+      -- NEVER copy billing_credits.balance up into public.clients.coins (doing so refills spent wallets).
       IF to_regclass('public.clients') IS NOT NULL AND to_regclass('public.billing_credits') IS NOT NULL THEN
         UPDATE public.billing_credits bc
-        SET balance = c.coins::numeric, updated_at = NOW()
+        SET balance = GREATEST(0, COALESCE(c.coins, 0))::numeric, updated_at = NOW()
         FROM public.clients c
         WHERE bc.user_email IS NOT NULL
           AND c.email IS NOT NULL
           AND lower(bc.user_email) = lower(c.email)
-          AND c.coins > COALESCE(bc.balance::bigint, 0);
-
-        UPDATE public.clients c
-        SET coins = bc.balance::integer
-        FROM public.billing_credits bc
-        WHERE bc.user_email IS NOT NULL
-          AND c.email IS NOT NULL
-          AND lower(bc.user_email) = lower(c.email)
-          AND COALESCE(bc.balance::integer, 0) > COALESCE(c.coins, 0);
+          AND COALESCE(bc.balance::bigint, -1) <> GREATEST(0, COALESCE(c.coins, 0));
       END IF;
     END $$;
 SQL_UID_HEAL

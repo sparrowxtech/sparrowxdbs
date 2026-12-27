@@ -104,6 +104,28 @@ function writeDiskStore(store: DiskWalletStore): void {
   }
 }
 
+/**
+ * Keeps the local disk ledger mirrored to the authoritative PostgreSQL balance
+ * so a transient PG outage/restart can never revert a spent wallet to a stale higher balance.
+ */
+function syncDiskMirrorForEmail(email: string, coins: number, uid?: string | null): void {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return;
+  const safeCoins = Math.max(0, Math.round(Number(coins) || 0));
+  const store = readDiskStore();
+  const existing = store.accounts[clean];
+  if (existing && existing.coins === safeCoins && (!uid || existing.uid === uid)) {
+    return;
+  }
+  store.accounts[clean] = {
+    ...(existing ?? { email: clean, transactions: [] }),
+    uid: normalizeFiveDigitUid(uid) || normalizeFiveDigitUid(existing?.uid) || deriveFiveDigitUid(clean),
+    email: clean,
+    coins: safeCoins,
+  };
+  writeDiskStore(store);
+}
+
 export function resetDiskWalletForTests(): void {
   const fp = getWalletDiskPath();
   try {
@@ -157,8 +179,10 @@ export async function getUnifiedWalletForEmail(email: string, limit = 20): Promi
     try {
       const txs = await db.listTransactions(pgClient.id, limit);
       const coins = Math.max(0, Number(pgClient.coins) || 0);
+      const resolvedUid = normalizeFiveDigitUid(pgClient.user_uid) || deriveFiveDigitUid(clean);
+      syncDiskMirrorForEmail(clean, coins, resolvedUid);
       return {
-        uid: normalizeFiveDigitUid(pgClient.user_uid) || deriveFiveDigitUid(clean),
+        uid: resolvedUid,
         email: clean,
         coins,
         inrValue: coins,
@@ -206,7 +230,10 @@ export async function creditUnifiedWalletCoins(input: {
   const pgClient = await ensurePgClientForEmail(clean);
   if (pgClient) {
     try {
-      return await db.creditCoins(pgClient.id, amount, txType, input.description, ref);
+      const res = await db.creditCoins(pgClient.id, amount, txType, input.description, ref);
+      syncDiskMirrorForEmail(clean, res.balance, pgClient.user_uid);
+      void db.syncBillingCreditsForEmail(clean, res.balance).catch(() => {});
+      return res;
     } catch {
       // Fall through to disk ledger
     }
@@ -257,6 +284,8 @@ export async function spendUnifiedWalletCoins(input: {
     }
     try {
       const nextBalance = await db.spendCoins(pgClient.id, cost, input.description);
+      syncDiskMirrorForEmail(clean, nextBalance, pgClient.user_uid);
+      void db.syncBillingCreditsForEmail(clean, nextBalance).catch(() => {});
       return { ok: true, balance: nextBalance };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -501,6 +530,11 @@ export async function adminAdjustUserCoinsByUidOrEmail(input: {
     }
 
     await db.syncBillingCreditsForEmail(targetEmail, targetBalance);
+    syncDiskMirrorForEmail(
+      targetEmail,
+      targetBalance,
+      normalizeFiveDigitUid(pgClient.user_uid) || resolvedUid,
+    );
 
     return {
       uid: normalizeFiveDigitUid(pgClient.user_uid) || resolvedUid,

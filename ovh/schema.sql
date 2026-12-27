@@ -532,22 +532,32 @@ ON CONFLICT (code) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.spend_coins(p_client_id UUID, p_amount INTEGER, p_description TEXT)
 RETURNS INTEGER LANGUAGE plpgsql AS $$
-DECLARE new_balance INTEGER;
+DECLARE
+  new_balance INTEGER;
+  v_email TEXT;
 BEGIN
   IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
   UPDATE public.clients SET coins = coins - p_amount
    WHERE id = p_client_id AND coins >= p_amount
-   RETURNING coins INTO new_balance;
+   RETURNING coins, email INTO new_balance, v_email;
   IF new_balance IS NULL THEN RAISE EXCEPTION 'insufficient_coins'; END IF;
   INSERT INTO public.coin_transactions (client_id, amount, type, description)
   VALUES (p_client_id, -p_amount, 'purchase', p_description);
+  IF v_email IS NOT NULL AND to_regclass('public.billing_credits') IS NOT NULL THEN
+    UPDATE public.billing_credits
+       SET balance = GREATEST(0, new_balance)::numeric, updated_at = NOW()
+     WHERE LOWER(user_email) = LOWER(v_email);
+  END IF;
   RETURN new_balance;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.credit_coins(
   p_client_id UUID, p_amount INTEGER, p_type TEXT, p_description TEXT, p_reference TEXT
 ) RETURNS TABLE (balance INTEGER, applied BOOLEAN) LANGUAGE plpgsql AS $$
-DECLARE inserted BOOLEAN := FALSE;
+DECLARE
+  inserted BOOLEAN := FALSE;
+  v_coins INTEGER;
+  v_email TEXT;
 BEGIN
   IF p_amount <= 0 THEN RAISE EXCEPTION 'invalid_amount'; END IF;
   INSERT INTO public.coin_transactions (client_id, amount, type, description, reference)
@@ -555,7 +565,13 @@ BEGIN
   ON CONFLICT (reference) DO NOTHING
   RETURNING TRUE INTO inserted;
   IF COALESCE(inserted, FALSE) THEN
-    UPDATE public.clients SET coins = coins + p_amount WHERE id = p_client_id;
+    UPDATE public.clients SET coins = coins + p_amount WHERE id = p_client_id
+     RETURNING coins, email INTO v_coins, v_email;
+    IF v_email IS NOT NULL AND to_regclass('public.billing_credits') IS NOT NULL THEN
+      UPDATE public.billing_credits
+         SET balance = GREATEST(0, COALESCE(v_coins, 0))::numeric, updated_at = NOW()
+       WHERE LOWER(user_email) = LOWER(v_email);
+    END IF;
   END IF;
   RETURN QUERY SELECT c.coins, COALESCE(inserted, FALSE) FROM public.clients c WHERE c.id = p_client_id;
 END $$;

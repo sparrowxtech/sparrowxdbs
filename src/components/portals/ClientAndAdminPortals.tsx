@@ -93,7 +93,6 @@ import {
   downloadPrintableInvoiceHtml,
   downloadTransactionReceipt,
   fetchBillingTransactions,
-  fetchCreditBalance,
   getStoredBillingTransactions,
   getStoredCreditBalance,
   recordBillingTransaction,
@@ -429,9 +428,9 @@ export function ClientPortalView({
       // Clipboard blocked
     }
   };
-  const [creditBalance, setCreditBalance] = useState<number>(() =>
-    getStoredCreditBalance(activeTenant?.id),
-  );
+  // Authoritative SparrowX Coins balance always defaults to 0 and hydrates strictly
+  // from `/api/client/overview` (PostgreSQL `public.clients.coins`), never stale localStorage.
+  const [creditBalance, setCreditBalance] = useState<number>(0);
   const [billingTransactions, setBillingTransactions] = useState<BillingTransaction[]>(() =>
     getStoredBillingTransactions(activeTenant?.id),
   );
@@ -470,7 +469,7 @@ export function ClientPortalView({
             : null,
         );
         if (payload.wallet.connected) {
-          setCreditBalance(payload.wallet.coins);
+          setCreditBalance(Math.max(0, Number(payload.wallet.coins) || 0));
         }
       }
     } catch {
@@ -508,11 +507,10 @@ export function ClientPortalView({
     setTimeout(() => setCopiedAccountUid(false), 1500);
   };
 
-  // Synchronize live credit balance, transactions & ALL connected SparrowX services
+  // Synchronize live transactions & ALL connected SparrowX services (including authoritative wallet)
   useEffect(() => {
-    void fetchCreditBalance(activeTenant?.id, currentUser?.email).then((cloudBal) => {
-      setCreditBalance((prev) => (unifiedOverview?.wallet.connected ? prev : cloudBal));
-    });
+    setCreditBalance(0);
+    setUnifiedOverview(null);
     void fetchBillingTransactions(activeTenant?.id, currentUser?.email).then((cloudTxs) => {
       setBillingTransactions(cloudTxs);
     });
@@ -528,8 +526,8 @@ export function ClientPortalView({
   }, [activeTenant?.id, currentUser?.email]);
 
   const effectiveCreditBalance = unifiedOverview?.wallet.connected
-    ? unifiedOverview.wallet.coins
-    : creditBalance;
+    ? Math.max(0, Number(unifiedOverview.wallet.coins) || 0)
+    : Math.max(0, Number(creditBalance) || 0);
   const unifiedServices: UnifiedServiceItem[] = unifiedOverview?.services ?? [];
   const unifiedSubscriptions = unifiedOverview?.subscriptions ?? [];
   const totalActiveServicesCount = unifiedServices.length + tenants.length;

@@ -292,4 +292,46 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(queryByTestId("sparrowx-wallet-popover")).toBeNull();
   });
+
+  it("defaults new/uncredited wallets strictly to 0 Coins and never refills spent coins to 2,000 on reload or duplicate credit", async () => {
+    const freshEmail = "fresh-zero@sparrowx.net";
+    const freshWallet = await getUnifiedWalletForEmail(freshEmail);
+    expect(freshWallet.coins).toBe(0);
+    expect(freshWallet.inrValue).toBe(0);
+    expect(freshWallet.transactions).toEqual([]);
+
+    // Credit 2,000 coins once, then spend all 2,000 coins
+    const creditRes = await creditUnifiedWalletCoins({
+      email: freshEmail,
+      coins: 2000,
+      description: "Verified top-up",
+      reference: "REFILL-REGRESSION-2000",
+    });
+    expect(creditRes.applied).toBe(true);
+    expect(creditRes.balance).toBe(2000);
+
+    const spendRes = await spendUnifiedWalletCoins({
+      email: freshEmail,
+      coins: 2000,
+      description: "Full server purchase",
+    });
+    expect(spendRes.ok).toBe(true);
+    if (spendRes.ok) {
+      expect(spendRes.balance).toBe(0);
+    }
+
+    // Re-reading after spend (simulating restart/reload) must stay 0 — never revert/refill to 2,000
+    const afterSpend = await getUnifiedWalletForEmail(freshEmail);
+    expect(afterSpend.coins).toBe(0);
+
+    // Re-applying the same reference must be idempotently ignored
+    const replay = await creditUnifiedWalletCoins({
+      email: freshEmail,
+      coins: 2000,
+      description: "Replay attempt after restart",
+      reference: "REFILL-REGRESSION-2000",
+    });
+    expect(replay.applied).toBe(false);
+    expect(replay.balance).toBe(0);
+  });
 });
