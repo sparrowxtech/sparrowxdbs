@@ -20,6 +20,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { downloadPrintableInvoiceHtml } from "@/lib/billing-credits";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
 import type {
@@ -344,7 +345,7 @@ export function ClientBillingHub({
       showToast("ok", `Auto-renew ${!svc.autoRenew ? "enabled" : "disabled"} for ${svc.productName}.`);
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Update failed.");
+      showToast("err", sanitizePublicUiError(err, "Update failed."));
     } finally {
       setBusyId(null);
     }
@@ -365,7 +366,7 @@ export function ClientBillingHub({
       setTab("invoices");
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Renewal failed.");
+      showToast("err", sanitizePublicUiError(err, "Renewal failed."));
     } finally {
       setBusyId(null);
     }
@@ -394,7 +395,7 @@ export function ClientBillingHub({
       showToast("ok", "Service cancellation recorded.");
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Cancellation failed.");
+      showToast("err", sanitizePublicUiError(err, "Cancellation failed."));
     } finally {
       setBusyId(null);
     }
@@ -414,7 +415,7 @@ export function ClientBillingHub({
       showToast("ok", `Invoice ${inv.invoiceNumber} paid via SparrowX Coins.`);
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Payment failed.");
+      showToast("err", sanitizePublicUiError(err, "Payment failed."));
     } finally {
       setBusyId(null);
     }
@@ -437,7 +438,7 @@ export function ClientBillingHub({
       setCouponInputs((prev) => ({ ...prev, [inv.id]: "" }));
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Invalid coupon.");
+      showToast("err", sanitizePublicUiError(err, "Invalid coupon."));
     } finally {
       setBusyId(null);
     }
@@ -492,7 +493,7 @@ export function ClientBillingHub({
       showToast("ok", `Support ticket #${json.ticket?.ticketNumber ?? ""} opened.`);
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Could not open ticket.");
+      showToast("err", sanitizePublicUiError(err, "Could not open ticket."));
     } finally {
       setBusyId(null);
     }
@@ -514,7 +515,7 @@ export function ClientBillingHub({
       setReplyText("");
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Reply failed.");
+      showToast("err", sanitizePublicUiError(err, "Reply failed."));
     } finally {
       setBusyId(null);
     }
@@ -534,7 +535,7 @@ export function ClientBillingHub({
       if (!res.ok || !json.ok) throw new Error(json.error || "Action failed.");
       await loadDashboard();
     } catch (err) {
-      showToast("err", err instanceof Error ? err.message : "Action failed.");
+      showToast("err", sanitizePublicUiError(err, "Action failed."));
     } finally {
       setBusyId(null);
     }

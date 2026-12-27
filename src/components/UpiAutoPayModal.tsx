@@ -17,6 +17,7 @@ import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxMascotAvatar } from "@/components/SparrowxMascot";
 import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 
 export type CheckoutPayMethod = "razorpay" | "sparrowx_coins";
 
@@ -202,7 +203,7 @@ export function UpiAutoPayModal({
             exactAmountInr: json.order.exactAmountInr || json.order.exactAmount || `${amountInr}.00`,
           });
         } else {
-          setError(json.error || "Unable to initialize SparrowX Pay order.");
+          setError(sanitizePublicUiError(json.error, "Unable to initialize SparrowX Pay order."));
         }
       })
       .catch(() => {
@@ -283,7 +284,7 @@ export function UpiAutoPayModal({
         onPaymentConfirmed?.(normalized);
       } else {
         if (typeof json.balance === "number") setWalletCoins(json.balance);
-        setError(json.error || "Unable to complete SparrowX Coins checkout.");
+        setError(sanitizePublicUiError(json.error, "Unable to complete SparrowX Coins checkout."));
       }
     } catch {
       setError("Network error processing SparrowX Coins payment.");
@@ -350,7 +351,7 @@ export function UpiAutoPayModal({
                   }
                   onPaymentConfirmed?.(normalized);
                 } else {
-                  setError(json.message || json.error || "Payment verification failed.");
+                  setError(sanitizePublicUiError(json.message || json.error, "Payment verification failed."));
                 }
               },
             )
@@ -372,7 +373,7 @@ export function UpiAutoPayModal({
       });
       rz.open();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load checkout.");
+      setError(sanitizePublicUiError(err, "Unable to load checkout."));
       setOpeningRazorpay(false);
     }
   };

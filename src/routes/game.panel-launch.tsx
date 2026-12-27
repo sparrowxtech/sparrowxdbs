@@ -97,7 +97,11 @@ function formatPanelLaunchError(raw: unknown): string {
     .replace(/https?:\/\/\S+/gi, "[panel]")
     .replace(/\s+/g, " ")
     .trim();
-  if (!stripped || stripped.length > 180 || /stack|trace|select\s+|syntaxerror|typeerror/i.test(stripped)) {
+  if (
+    !stripped ||
+    stripped.length > 180 ||
+    /stack|trace|select\s+|syntaxerror|typeerror|pterodactyl|proxmox|sudo\s+|\/etc\/sparrowx|http\s*(?:401|403|500|502|503)/i.test(stripped)
+  ) {
     return "Panel authentication encountered an error. Please retry or open the panel from Client Area.";
   }
   return stripped;
@@ -185,9 +189,9 @@ function PanelLaunchPage() {
       const pw = revealedPass ?? (await revealPanelPassword());
       setRevealedPass(pw);
       await navigator.clipboard.writeText(pw);
-      toast.success("Panel password copied — opening Pterodactyl Panel");
+      toast.success("Panel password copied — opening Game Control Panel");
     } catch {
-      toast.info("Opening Pterodactyl Panel");
+      toast.info("Opening Game Control Panel");
     }
     window.open(targetPanelUrl, "_blank", "noopener,noreferrer");
   };

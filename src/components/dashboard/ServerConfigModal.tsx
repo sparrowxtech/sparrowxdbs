@@ -66,7 +66,7 @@ export const PANEL_DEEP_LINKS: PanelDeepLink[] = [
   { id: "network", label: "Network", subpath: "/network", description: "Inspect primary IP:Port & extra port allocations", icon: Network },
   { id: "schedules", label: "Schedules", subpath: "/schedules", description: "Automated restarts, daily backups & cron tasks", icon: CalendarClock },
   { id: "users", label: "Sub-Users", subpath: "/users", description: "Grant staff granular Console/Files/Startup access", icon: Users },
-  { id: "startup", label: "Panel Startup", subpath: "/startup", description: "Inspect Pterodactyl's native Startup view directly", icon: Sliders },
+  { id: "startup", label: "Panel Startup", subpath: "/startup", description: "Inspect your server's native Startup view directly", icon: Sliders },
 ];
 
 export function buildPanelSsoHref(identifier: string, subpath = ""): string {
@@ -304,10 +304,10 @@ export function ServerConfigModal({
     onSuccess: async (_res, vars) => {
       await Promise.all([refetchConfig(), refreshAll()]);
       const msg = vars.restartAfter
-        ? "Startup settings synced to Pterodactyl Panel and server restart triggered."
-        : "Startup settings synced live to Pterodactyl Panel.";
+        ? "Startup settings synced and server restart triggered."
+        : "Startup settings synced live.";
       setStatusMessage(msg);
-      toast.success("Synced to Pterodactyl Panel", { description: msg });
+      toast.success("Synced to Panel", { description: msg });
     },
     onError: (e) => {
       const msg = errorText(e);
@@ -337,7 +337,7 @@ export function ServerConfigModal({
       setTab("startup");
       const msg = reinstallOnSwitch
         ? `Switched egg to ${switchedName} & queued reinstall in Panel.`
-        : `Switched egg to ${switchedName} in Pterodactyl Panel.`;
+        : `Switched egg to ${switchedName}.`;
       setStatusMessage(msg);
       toast.success(`Runtime switched to ${switchedName}`, { description: msg });
     },
@@ -368,7 +368,7 @@ export function ServerConfigModal({
       await refreshAll();
       setStatusMessage(res.message);
       toast.success("Server reinstall started", {
-        description: "Track live installation output in the Pterodactyl Console.",
+        description: "Track live installation output in the Server Console.",
       });
     },
     onError: (e) => toast.error(errorText(e)),
@@ -490,7 +490,7 @@ export function ServerConfigModal({
         </div>
 
         {/* Direct Auto-SSO Deep-Link Bar into Pterodactyl Panel */}
-        <nav aria-label="Pterodactyl Panel direct SSO shortcuts" className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <nav aria-label="Game Control Panel direct SSO shortcuts" className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground shrink-0 pr-1">
             Panel SSO:
           </span>
@@ -551,7 +551,7 @@ export function ServerConfigModal({
       >
         <span className="inline-flex items-center gap-1.5 font-medium">
           <AlertTriangle className="size-3.5 text-amber-400" aria-hidden="true" />
-          You have unsaved changes not synced to Pterodactyl Panel yet.
+          You have unsaved changes not synced to Panel yet.
         </span>
         <div className="flex items-center gap-2">
           <Button
@@ -587,7 +587,7 @@ export function ServerConfigModal({
         {configLoading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
             <Loader2 className="size-6 animate-spin text-sky-400" />
-            <p className="text-xs font-mono">Pulling live startup variables &amp; runtime from Pterodactyl Panel…</p>
+            <p className="text-xs font-mono">Pulling live startup variables &amp; runtime…</p>
           </div>
         ) : configError ? (
           <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-5 space-y-3 text-xs">
@@ -645,7 +645,7 @@ export function ServerConfigModal({
                       ))}
                     </select>
                     <p className="text-[11px] text-muted-foreground">
-                      Switch Java, Node.js, Python, or game runtime versions cleanly — applied live to Pterodactyl without recreating your server.
+                      Switch Java, Node.js, Python, or game runtime versions cleanly — applied live without recreating your server.
                     </p>
                   </div>
 
@@ -727,7 +727,7 @@ export function ServerConfigModal({
                               )}
                               {!v.userEditable && (
                                 <span className="font-mono text-[10px] text-amber-300/80">
-                                  Managed by Pterodactyl (read-only)
+                                  Managed by system (read-only)
                                 </span>
                               )}
                             </div>
@@ -751,7 +751,7 @@ export function ServerConfigModal({
                   {/* Sticky Action Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                     <span className="text-[11px] text-muted-foreground">
-                      {isStartupDirty ? "Unsaved changes ready to sync to Panel." : "In sync with Pterodactyl Panel."}
+                      {isStartupDirty ? "Unsaved changes ready to sync to Panel." : "In sync with Panel."}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
@@ -792,7 +792,7 @@ export function ServerConfigModal({
                   <div>
                     <h2 className="text-sm font-bold text-foreground">Switch Server Egg / Software Stack</h2>
                     <p className="text-xs text-muted-foreground">
-                      Swap between all 3 official Pterodactyl repositories (Games, Applications &amp; Bots, Generic Runtimes) without buying a new server.
+                      Swap between all 3 official runtime libraries (Games, Applications &amp; Bots, Generic Runtimes) without buying a new server.
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -932,7 +932,7 @@ export function ServerConfigModal({
                                   : "bg-secondary text-muted-foreground"
                             }`}
                           >
-                            {isCurrent ? "Active" : egg.installed ? "Ready" : "Sync VPS"}
+                            {isCurrent ? "Active" : egg.installed ? "Ready" : "Unavailable"}
                           </span>
                         </div>
                         <p className="mt-1 text-[11px] text-muted-foreground truncate">{egg.category}</p>
@@ -1034,7 +1034,7 @@ export function ServerConfigModal({
                           Reinstall Server Runtime
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Re-runs the active egg&apos;s official installer script inside Pterodactyl Wings. Back up important worlds first.
+                          Re-runs the active egg&apos;s official installer script. Back up important worlds first.
                         </p>
                       </div>
                       {!confirmReinstall ? (
@@ -1085,9 +1085,9 @@ export function ServerConfigModal({
             >
               <div className="space-y-4">
                 <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-xs">
-                  <p className="font-semibold text-emerald-300">How Client Area &amp; Pterodactyl Panel Work Together</p>
+                  <p className="font-semibold text-emerald-300">How Client Area &amp; Game Control Panel Work Together</p>
                   <p className="mt-1 text-muted-foreground leading-relaxed">
-                    Use the <strong className="text-foreground">Client Area</strong> for 1-click deployments, coin wallet renewals, live Startup Variable edits, Docker image switching, and swapping among all 321 eggs. Click any tile below to jump directly into <strong className="text-foreground">Pterodactyl Panel</strong> with instant single sign-on (zero extra login).
+                    Use the <strong className="text-foreground">Client Area</strong> for 1-click deployments, coin wallet renewals, live Startup Variable edits, Docker image switching, and swapping among all 321 eggs. Click any tile below to jump directly into <strong className="text-foreground">Game Control Panel</strong> with instant single sign-on (zero extra login).
                   </p>
                 </div>
 

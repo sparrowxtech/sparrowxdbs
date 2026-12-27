@@ -42,7 +42,7 @@ export const Route = createFileRoute("/free-hosting")({
       {
         name: "description",
         content:
-          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) in India with instant Pterodactyl panel access, DDoS protection, and zero credit card required.",
+          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) in India with instant Game Control Panel access, DDoS protection, and zero credit card required.",
       },
       {
         name: "keywords",
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/free-hosting")({
       {
         name: "twitter:description",
         content:
-          "Deploy a free low-ping game server in India with instant Pterodactyl panel access.",
+          "Deploy a free low-ping game server in India with instant Game Control Panel access.",
       },
       { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
       { name: "twitter:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
@@ -95,7 +95,7 @@ export const Route = createFileRoute("/free-hosting")({
               serviceType: "Free Game Server Hosting",
               url: "https://sparrowx.net/free-hosting",
               description:
-                "Free India game server slots for open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC with Pterodactyl panel access.",
+                "Free India game server slots for open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC with Game Control Panel access.",
               provider: {
                 "@type": "Organization",
                 name: "SparrowX Technologies",

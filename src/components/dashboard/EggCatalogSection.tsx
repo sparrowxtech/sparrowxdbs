@@ -95,7 +95,7 @@ export function EggCatalogSection({
   return (
     <section
       id="sparrowx-egg-library"
-      aria-label="SparrowX Pterodactyl Egg Package Library"
+      aria-label="SparrowX Egg Package Library"
       className="rounded-2xl border border-white/[0.08] bg-[#06070B] p-4 sm:p-6 space-y-5 min-w-0"
     >
       {/* Header Row */}
@@ -108,7 +108,7 @@ export function EggCatalogSection({
             Supported Games, Applications &amp; Generic Runtimes
           </h2>
           <p className="text-xs text-muted-foreground max-w-2xl">
-            Synced directly from official Pterodactyl repositories into 3 separate Panel Nests.{" "}
+            Synced directly from official package repositories into 3 separate categories.{" "}
             New packages appear automatically when the catalog refreshes.
           </p>
         </div>
@@ -182,7 +182,7 @@ export function EggCatalogSection({
                 <div className="min-w-0">
                   <div className="text-xs font-semibold truncate">{label}</div>
                   <div className="font-mono text-[10px] text-muted-foreground truncate">
-                    {meta ? `pterodactyl/${secId === "games" ? "game-eggs" : secId === "applications" ? "application-eggs" : "generic-eggs"} @ ${meta.commit}` : secId}
+                    {meta ? `${secId === "games" ? "game-eggs" : secId === "applications" ? "application-eggs" : "generic-eggs"} @ ${meta.commit}` : secId}
                   </div>
                 </div>
               </div>
@@ -340,7 +340,7 @@ export function EggCatalogSection({
                       </div>
                     </div>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                      {egg.description || `Official Pterodactyl ${egg.category} package (${egg.repoPath}).`}
+                      {egg.description || `Official ${egg.category} package (${egg.repoPath}).`}
                     </p>
                   </div>
 

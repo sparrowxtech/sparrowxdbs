@@ -265,10 +265,10 @@ export function PlatformFeatures() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2 text-sm">
                 {[
-                  { title: "Live Startup Variables", detail: "Read and write Pterodactyl env vars and Docker runtimes live." },
+                  { title: "Live Startup Variables", detail: "Read and write startup environment variables and Docker runtimes live." },
                   { title: "321-Egg Switcher", detail: "Swap Paper to Purpur, Node to Python, or switch games anytime." },
                   { title: "Direct SSO Deep Links", detail: "Open Console, Files, Databases, Backups, and Schedules in one click." },
-                  { title: "Automatic Repo Sync", detail: "All three official Pterodactyl egg repositories stay updated via CLI." },
+                  { title: "Automatic Repo Sync", detail: "All three official egg repositories stay updated automatically." },
                 ].map((row) => (
                   <div key={row.title} className="rounded-2xl border border-white/[0.08] bg-[#05060a] p-4">
                     <p className="font-semibold text-white flex items-center gap-2">

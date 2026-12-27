@@ -195,11 +195,13 @@ export function SystemReadinessMatrix({
     return (
       <NotConfiguredNotice
         feature="System Readiness API"
-        requirement="Unable to reach /api/system/config-status. Ensure the SparrowX backend server is running."
+        requirement="Unable to reach system readiness status. Please retry shortly."
         className={className}
       />
     );
   }
+
+  if (status.isAdmin === false) return null;
 
   return (
     <div className={`rounded-xl border border-white/10 bg-[#090B11] overflow-hidden ${className}`}>

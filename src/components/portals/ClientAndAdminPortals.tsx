@@ -177,7 +177,7 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
   {
     id: "game-hosting",
     name: "SparrowX Game Hosting",
-    tagline: "NVMe Gen4 FiveM, SA-MP, Minecraft & Discord Bot servers with 1-click Pterodactyl SSO.",
+    tagline: "NVMe Gen4 FiveM, SA-MP, Minecraft & Discord Bot servers with 1-click Game Control Panel SSO.",
     domain: "sparrowx.net/game/dashboard",
     prodUrl: "https://sparrowx.net/game/dashboard",
     url: "/game/dashboard",

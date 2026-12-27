@@ -4243,7 +4243,7 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
                     <p className="text-[11px] text-zinc-300">
                       {agentOnlineNow
                         ? `Updates ${targetUser} immediately on the running VM and syncs Cloud-Init.`
-                        : "Updates Cloud-Init credentials on Proxmox. Reboot once (or check auto-reboot below) for the OS to apply it."}
+                        : "Updates Cloud-Init credentials on your cloud server. Reboot once (or check auto-reboot below) for the OS to apply it."}
                     </p>
                   </div>
                 </div>

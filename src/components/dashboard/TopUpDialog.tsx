@@ -66,7 +66,6 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
   const [code, setCode] = useState("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [liveConfigured, setLiveConfigured] = useState<boolean | null>(null);
-  const [missingEnvVars, setMissingEnvVars] = useState<string[]>([]);
   const [checkingConfig, setCheckingConfig] = useState(false);
   const refresh = useRefreshAll();
 
@@ -83,11 +82,6 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
         if (!active || !json?.ok || !json.config) return;
         const ready = Boolean(json.config.checkoutReady || json.config.razorpay?.configured);
         setLiveConfigured(ready);
-        setMissingEnvVars(
-          Array.isArray(json.config.razorpay?.missingEnvVars)
-            ? json.config.razorpay.missingEnvVars
-            : [],
-        );
       })
       .catch(() => {
         // Keep prop fallback when live config probe is unreachable
@@ -296,15 +290,7 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                 role="status"
                 className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed"
               >
-                {missingEnvVars.length > 0 ? (
-                  <>
-                    Online checkout requires server configuration (
-                    <span className="font-mono text-white">{missingEnvVars.join(", ")}</span>
-                    ). Contact{" "}
-                  </>
-                ) : (
-                  <>Online checkout is not configured on this server yet. Contact </>
-                )}
+                Online checkout is temporarily unavailable. Contact{" "}
                 <a
                   href="mailto:support@sparrowx.net"
                   className="text-white underline underline-offset-2"

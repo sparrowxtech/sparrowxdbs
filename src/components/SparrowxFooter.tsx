@@ -137,7 +137,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/logos/sparrowx-main.png",
     logoAlt: "SparrowX Game Hosting — Low-Latency APAC Game Servers",
     description:
-      "High-frequency game server hosting with 321+ eggs, instant Pterodactyl SSO provisioning, NVMe Gen4 storage, and unified Paymenter billing.",
+      "High-frequency game server hosting with 321+ eggs, instant Game Control Panel SSO provisioning, NVMe Gen4 storage, and unified billing.",
     sectionTitle: "Game Hosting",
     docsPath: "/docs",
     links: [

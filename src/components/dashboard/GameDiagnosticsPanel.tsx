@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RowieMascot3D, type RowiePose } from "@/components/mascot/RowieMascot3D";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import type { ServerView } from "@/lib/portal-types";
 import type {
   GameAutoFixResult,
@@ -70,10 +71,7 @@ function formatDiagnosticError(status: number, code?: string, rawErr?: string): 
     .replace(/^[A-Z0-9_]+:\s*/i, "")
     .replace(/https?:\/\/\S+/gi, "[panel]")
     .trim();
-  if (!clean || /pterodactyl|http\s*401|unauthenticated|sudo\s+/i.test(clean)) {
-    return "Service status syncing — please refresh shortly.";
-  }
-  return clean;
+  return sanitizePublicUiError(clean, "Service status syncing — please refresh shortly.");
 }
 
 export function GameDiagnosticsPanel({
@@ -143,7 +141,7 @@ export function GameDiagnosticsPanel({
         );
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Network error running diagnostic scan.";
+      const msg = sanitizePublicUiError(err, "Network error running diagnostic scan.");
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -196,7 +194,7 @@ export function GameDiagnosticsPanel({
       }
       if (onRefreshServers) await onRefreshServers();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Network error executing auto-fix.";
+      const msg = sanitizePublicUiError(err, "Network error executing auto-fix.");
       setErrorMsg(msg);
       toast.error(msg);
     } finally {

@@ -72,8 +72,9 @@ export function useRefreshAll() {
     ]);
 }
 
-/** Server errors arrive as "CODE: message" — show only the human part. */
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
+
+/** Server errors arrive as "CODE: message" — show only a clean, user-friendly message. */
 export function errorText(e: unknown): string {
-  const m = e instanceof Error ? e.message : String(e);
-  return m.replace(/^[A-Z_]+:\s*/, "");
+  return sanitizePublicUiError(e, "Something went wrong. Please try again or contact support.");
 }

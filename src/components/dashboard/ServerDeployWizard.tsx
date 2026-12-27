@@ -271,7 +271,7 @@ export function ServerDeployWizard({
       setDeployError(null);
       await refresh();
       toast.success(`${r.serverName} provisioned & starting!`, {
-        description: `All custom variables synced to Pterodactyl Panel · Balance: ${r.coins} SparrowCoins.`,
+        description: `All custom variables synced to your server · Balance: ${r.coins} SparrowCoins.`,
       });
       onDeployed?.();
       dialogRef.current?.close();
@@ -786,7 +786,7 @@ export function ServerDeployWizard({
                 </select>
               ) : (
                 <p className="rounded-xl border border-white/[0.08] bg-[#000000] px-3 py-2.5 font-mono text-[11px] text-zinc-400">
-                  {selectedEgg?.dockerImage || "Runtime image will sync from your active Pterodactyl Panel egg."}
+                  {selectedEgg?.dockerImage || "Configured automatically on deployment."}
                 </p>
               )}
             </div>
@@ -833,13 +833,13 @@ export function ServerDeployWizard({
             {eggLoading ? (
               <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
                 <Loader2 className="size-6 animate-spin text-emerald-400" />
-                <p className="font-mono text-xs">Loading live {eggTitle} variables from Pterodactyl Panel…</p>
+                <p className="font-mono text-xs">Loading live {eggTitle} configuration options…</p>
               </div>
             ) : eggLoadError ? (
               <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-1.5">
-                <p className="font-semibold text-amber-200">Configuration presets are temporarily syncing</p>
+                <p className="font-semibold text-amber-200">Unable to load configuration options</p>
                 <p className="text-muted-foreground">
-                  Configuration presets are temporarily syncing. Proceed with safe defaults and adjust anytime from your panel.
+                  We ran into an error loading configuration options. Please try again or contact support.
                 </p>
               </div>
             ) : analyzedVars.length === 0 ? (
