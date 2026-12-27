@@ -341,11 +341,23 @@ run_maintain() {
     fi
   fi
 
-  if [ -f /etc/wireguard/wg0.conf ]; then
+  # Multi-region WireGuard self-heal (wg0, wg-in, or any future wg*.conf)
+  if ls /etc/wireguard/wg*.conf >/dev/null 2>&1; then
     if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
       bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
     elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
       bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+    fi
+  fi
+
+  # Adaptive 24/7 OVH Additional IP Auto-Pool & NAT Binder daemon guard
+  if [ -f /usr/local/sbin/sparrowx-ip-auto.sh ] || [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files 2>/dev/null | grep -q '^sparrowx-ip-auto\.service'; then
+      if ! systemctl is-active --quiet sparrowx-ip-auto.service 2>/dev/null; then
+        log_msg "HEAL" "sparrowx-ip-auto.service was inactive — restarting..."
+        systemctl restart sparrowx-ip-auto.service >/dev/null 2>&1 || true
+        healed+=("sparrowx-ip-auto")
+      fi
     fi
   fi
 
@@ -393,18 +405,33 @@ run_maintain() {
     fi
   fi
 
-  # 2-LL3. WireGuard Tunnel RTT Health Guard
-  if ip link show wg0 >/dev/null 2>&1; then
-    if ! ping -c 2 -W 2 10.99.0.2 >/dev/null 2>&1; then
-      log_msg "HEAL" "WireGuard peer 10.99.0.2 unreachable over wg0 — invoking tunnel self-heal..."
-      if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
-        bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
-      elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
-        bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
-      fi
-      healed+=("wg-rtt-heal")
+  # 2-LL3. Multi-Region WireGuard RTT, rp_filter & MSS Health Guard (wg0, wg-in, ...)
+  for _wg_conf in /etc/wireguard/wg*.conf; do
+    [ -f "${_wg_conf}" ] || continue
+    local _wg_if _wg_addr _wg_net
+    _wg_if="$(basename "${_wg_conf}" .conf)"
+    _wg_addr="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' "${_wg_conf}" 2>/dev/null | tr -d '[:space:]' || true)"
+    _wg_net="10.99.0"
+    if [[ "${_wg_addr}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+ ]]; then
+      _wg_net="${BASH_REMATCH[1]}"
+    elif [ "${_wg_if}" = "wg-in" ]; then
+      _wg_net="10.99.1"
     fi
-  fi
+    if ip link show "${_wg_if}" >/dev/null 2>&1; then
+      sysctl -w "net.ipv4.conf.${_wg_if}.rp_filter=0" >/dev/null 2>&1 || true
+      iptables -w -t mangle -C FORWARD -o "${_wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+        iptables -w -t mangle -A FORWARD -o "${_wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+      if ! ping -c 2 -W 2 "${_wg_net}.2" >/dev/null 2>&1; then
+        log_msg "HEAL" "WireGuard peer ${_wg_net}.2 unreachable over ${_wg_if} — invoking tunnel self-heal..."
+        if [ -x /usr/local/sbin/sparrowx-wg-heal.sh ]; then
+          bash /usr/local/sbin/sparrowx-wg-heal.sh --once >/dev/null 2>&1 || true
+        elif [ -f "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" ]; then
+          bash "${INSTALL_DIR}/scripts/ovh-wg-heal.sh" --once >/dev/null 2>&1 || true
+        fi
+        healed+=("wg-rtt-heal:${_wg_if}")
+      fi
+    fi
+  done
 
   # 2A. Kill rogue sparrowx-traefik if it tries to compete with sparrowx-nginx on :80/:443, then verify core containers
   if command -v docker >/dev/null 2>&1; then

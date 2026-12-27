@@ -294,6 +294,18 @@ if systemctl list-unit-files 2>/dev/null | grep -q '^pveproxy.service'; then
     systemctl restart pveproxy >/dev/null 2>&1 || true
   fi
 fi
+if [ -d /etc/wireguard ] && ip link show wg-in >/dev/null 2>&1; then
+  sysctl -w net.ipv4.conf.wg-in.rp_filter=0 >/dev/null 2>&1 || true
+  iptables -w -t mangle -C FORWARD -o wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+    iptables -w -t mangle -A FORWARD -o wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+  if ip rule show 2>/dev/null | grep -q "from 10\.10\.20\.0/24" && ip link show vmbr2 >/dev/null 2>&1; then
+    if ! ip -4 addr show dev vmbr2 2>/dev/null | grep -qE "[[:space:]]10\.10\.20\.1/24"; then
+      log_msg "HEAL" "Proxmox vmbr2 missing 10.10.20.1/24 (detected drift) — restoring gateway 10.10.20.1/24"
+      ip addr replace 10.10.20.1/24 dev vmbr2 >/dev/null 2>&1 || true
+      ip link set dev vmbr2 up >/dev/null 2>&1 || true
+    fi
+  fi
+fi
 [ -f /etc/wireguard/wg0.conf ] || exit 0
 WG_NET="10.99.0"
 VM_NET="10.10.10"

@@ -4163,8 +4163,34 @@ fi
 if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
   chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" /usr/local/bin/sparrowx-ip-auto 2>/dev/null || true
-  run_live_step "Installing 24/7 OVH Additional IP Auto-Pool & NAT Binder daemon (sparrowx-ip-auto.service)" \
-    bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon || \
+  _ip_auto_region="${SPARROWX_IP_AUTO_REGION:-}"
+  if [ -z "${_ip_auto_region}" ]; then
+    if command -v ip >/dev/null 2>&1 && ip link show wg-in >/dev/null 2>&1; then
+      _ip_auto_region="in-mum"
+    elif command -v ip >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1; then
+      _ip_auto_region="sg-sin"
+    else
+      _ip_auto_region="in-mum"
+    fi
+  fi
+  _ip_auto_args=(--region "${_ip_auto_region}")
+  _ip_auto_admin_key="${SPARROWX_ADMIN_API_KEY:-${SPARROWX_SERVICE_KEY:-}}"
+  if ! (command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "${SPARROWX_PG_CONTAINER:-sparrowx-postgres}"); then
+    if [ -n "${_ip_auto_admin_key}" ]; then
+      _ip_auto_args+=(--api-base "${SPARROWX_API_BASE:-https://infra.${SPARROWX_DOMAIN:-sparrowx.net}}" --admin-key "${_ip_auto_admin_key}")
+    fi
+  fi
+  [ -n "${OVH_ENDPOINT:-}" ] && _ip_auto_args+=(--ovh-endpoint "${OVH_ENDPOINT}")
+  [ -n "${OVH_APP_KEY:-}" ] && _ip_auto_args+=(--ovh-app-key "${OVH_APP_KEY}")
+  [ -n "${OVH_APP_SECRET:-}" ] && _ip_auto_args+=(--ovh-app-secret "${OVH_APP_SECRET}")
+  [ -n "${OVH_CONSUMER_KEY:-}" ] && _ip_auto_args+=(--ovh-consumer-key "${OVH_CONSUMER_KEY}")
+  if [ "${_ip_auto_region}" = "in-mum" ] && [ -n "${OVH_INDIA_SERVICE_NAME:-}" ]; then
+    _ip_auto_args+=(--ovh-service "${OVH_INDIA_SERVICE_NAME}")
+  elif [ -n "${OVH_SERVICE_NAME:-}" ]; then
+    _ip_auto_args+=(--ovh-service "${OVH_SERVICE_NAME}")
+  fi
+  run_live_step "Installing adaptive 24/7 OVH Additional IP Auto-Pool & NAT Binder (${_ip_auto_region})" \
+    bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon "${_ip_auto_args[@]}" || \
     log_warn "OVH IP Auto-Pool daemon install reported a non-fatal warning"
 fi
 

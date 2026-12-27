@@ -4099,8 +4099,34 @@ fi
 if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
   chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" /usr/local/bin/sparrowx-ip-auto 2>/dev/null || true
-  bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon >/dev/null 2>&1 || true
-  log_ok "Installed & enabled 24/7 OVH Additional IP Auto-Pool & NAT Binder daemon (sparrowx-ip-auto.service)"
+  _ip_auto_region="${SPARROWX_IP_AUTO_REGION:-}"
+  if [ -z "${_ip_auto_region}" ]; then
+    if command -v ip >/dev/null 2>&1 && ip link show wg-in >/dev/null 2>&1; then
+      _ip_auto_region="in-mum"
+    elif command -v ip >/dev/null 2>&1 && ip link show wg0 >/dev/null 2>&1; then
+      _ip_auto_region="sg-sin"
+    else
+      _ip_auto_region="in-mum"
+    fi
+  fi
+  _ip_auto_args=(--region "${_ip_auto_region}")
+  _ip_auto_admin_key="${SPARROWX_ADMIN_API_KEY:-${SPARROWX_SERVICE_KEY:-}}"
+  if ! (command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "${SPARROWX_PG_CONTAINER:-sparrowx-postgres}"); then
+    if [ -n "${_ip_auto_admin_key}" ]; then
+      _ip_auto_args+=(--api-base "${SPARROWX_API_BASE:-https://infra.${SPARROWX_DOMAIN:-sparrowx.net}}" --admin-key "${_ip_auto_admin_key}")
+    fi
+  fi
+  [ -n "${OVH_ENDPOINT:-}" ] && _ip_auto_args+=(--ovh-endpoint "${OVH_ENDPOINT}")
+  [ -n "${OVH_APP_KEY:-}" ] && _ip_auto_args+=(--ovh-app-key "${OVH_APP_KEY}")
+  [ -n "${OVH_APP_SECRET:-}" ] && _ip_auto_args+=(--ovh-app-secret "${OVH_APP_SECRET}")
+  [ -n "${OVH_CONSUMER_KEY:-}" ] && _ip_auto_args+=(--ovh-consumer-key "${OVH_CONSUMER_KEY}")
+  if [ "${_ip_auto_region}" = "in-mum" ] && [ -n "${OVH_INDIA_SERVICE_NAME:-}" ]; then
+    _ip_auto_args+=(--ovh-service "${OVH_INDIA_SERVICE_NAME}")
+  elif [ -n "${OVH_SERVICE_NAME:-}" ]; then
+    _ip_auto_args+=(--ovh-service "${OVH_SERVICE_NAME}")
+  fi
+  bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon "${_ip_auto_args[@]}" >/dev/null 2>&1 || true
+  log_ok "Installed & enabled adaptive 24/7 OVH Additional IP Auto-Pool & NAT Binder (${_ip_auto_region})"
 fi
 
 if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
@@ -4252,23 +4278,16 @@ if [ "${HAS_DOCKER}" = "true" ] && [ -n "${PG_CTR:-}" ] && docker ps --format '{
         END LOOP;
       END IF;
 
-      -- Reconcile wallet drift between public.clients.coins and public.billing_credits.balance
+      -- Mirror authoritative public.clients.coins -> legacy public.billing_credits.balance
+      -- NEVER copy billing_credits.balance up into public.clients.coins (doing so refills spent wallets).
       IF to_regclass('public.clients') IS NOT NULL AND to_regclass('public.billing_credits') IS NOT NULL THEN
         UPDATE public.billing_credits bc
-        SET balance = c.coins::numeric, updated_at = NOW()
+        SET balance = GREATEST(0, COALESCE(c.coins, 0))::numeric, updated_at = NOW()
         FROM public.clients c
         WHERE bc.user_email IS NOT NULL
           AND c.email IS NOT NULL
           AND lower(bc.user_email) = lower(c.email)
-          AND c.coins > COALESCE(bc.balance::bigint, 0);
-
-        UPDATE public.clients c
-        SET coins = bc.balance::integer
-        FROM public.billing_credits bc
-        WHERE bc.user_email IS NOT NULL
-          AND c.email IS NOT NULL
-          AND lower(bc.user_email) = lower(c.email)
-          AND COALESCE(bc.balance::integer, 0) > COALESCE(c.coins, 0);
+          AND COALESCE(bc.balance::bigint, -1) <> GREATEST(0, COALESCE(c.coins, 0));
       END IF;
     END $$;
 SQL_UID_HEAL
