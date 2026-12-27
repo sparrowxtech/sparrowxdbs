@@ -176,7 +176,7 @@ describe("Test Full Index Rendering", () => {
 
     // Official running software & silicon logo marquee replaces the legacy text bullet strip
     expect(screen.getByText(/Powered by Open-Source Software & Enterprise Silicon/i)).toBeDefined();
-    expect(screen.getAllByText("Proxmox VE").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("SparrowX Compute").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Linux").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Docker").length).toBeGreaterThan(0);
     expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0);

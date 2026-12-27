@@ -122,8 +122,14 @@ export const Route = createFileRoute("/api/gateway/keys")({
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to create API key." },
+            {
+              ok: false,
+              error: sanitizePublicErrorMessage(err, "Failed to create API key."),
+            },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -157,8 +163,11 @@ export const Route = createFileRoute("/api/gateway/keys")({
           }
           return Response.json({ ok: true, revokedId: id }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Forbidden." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "Forbidden.") },
             { status: 403, headers: { "Cache-Control": "no-store" } },
           );
         }

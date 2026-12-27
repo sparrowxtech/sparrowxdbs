@@ -62,7 +62,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     homeHref: "/infra",
     badge: "KVM VPS · VDS · RDP",
     tagline:
-      "Provision and control dedicated Intel Xeon Gold ECC NVMe KVM servers in Mumbai, India.",
+      "Provision and control dedicated Enterprise ECC NVMe KVM servers in Mumbai, India.",
     highlights: [
       {
         title: "Dedicated NVMe KVM Compute",

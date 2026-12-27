@@ -439,7 +439,7 @@ export function ServiceOnboardingWizard({
                     type="text"
                     value={originIp}
                     onChange={(e) => setOriginIp(e.target.value)}
-                    placeholder="e.g. 51.68.21.44 (Your OVH or VPS host)"
+                    placeholder="e.g. 51.68.21.44 (Your origin or VPS host)"
                     className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary font-mono"
                   />
                   <p className="mt-1 text-[10px] text-muted-foreground">SparrowX forwards clean requests to this origin IP.</p>

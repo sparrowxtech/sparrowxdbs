@@ -76,8 +76,18 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             { email: claims?.email, isAdmin },
             { probeOnly: true },
           );
-          return Response.json(result, {
-            status: result.ok ? 200 : result.statusCode || 400,
+          const payload =
+            !isAdmin && !result.ok && result.error
+              ? {
+                  ...result,
+                  error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                    result.error,
+                    "Console is temporarily unavailable. Please try again or contact support.",
+                  ),
+                }
+              : result;
+          return Response.json(payload, {
+            status: payload.ok ? 200 : payload.statusCode || 400,
             headers: { "Cache-Control": "no-store" },
           });
         } catch {
@@ -187,8 +197,18 @@ export const Route = createFileRoute("/api/infra/servers/console")({
               email: claims?.email,
               isAdmin,
             });
-            return Response.json(ticketRes, {
-              status: ticketRes.ok ? 200 : ticketRes.statusCode || 400,
+            const payload =
+              !isAdmin && !ticketRes.ok && ticketRes.error
+                ? {
+                    ...ticketRes,
+                    error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                      ticketRes.error,
+                      "Console ticket is temporarily unavailable. Please try again or contact support.",
+                    ),
+                  }
+                : ticketRes;
+            return Response.json(payload, {
+              status: payload.ok ? 200 : payload.statusCode || 400,
               headers: { "Cache-Control": "no-store" },
             });
           }
@@ -202,8 +222,18 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             },
             body.action === "status" || body.probeOnly === true ? { probeOnly: true } : undefined,
           );
-          return Response.json(result, {
-            status: result.ok ? 200 : result.statusCode || 404,
+          const payload =
+            !isAdmin && !result.ok && result.error
+              ? {
+                  ...result,
+                  error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                    result.error,
+                    "Console is temporarily unavailable. Please try again or contact support.",
+                  ),
+                }
+              : result;
+          return Response.json(payload, {
+            status: payload.ok ? 200 : payload.statusCode || 404,
             headers: { "Cache-Control": "no-store" },
           });
         } catch {

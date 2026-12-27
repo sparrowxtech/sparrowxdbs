@@ -12,6 +12,7 @@ import {
 } from "@/lib/developer-connection";
 
 import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
@@ -195,7 +196,7 @@ export function SparrowxLoginPage({
       }
       window.location.replace(nextPath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to sign in.");
+      setError(sanitizePublicUiError(err, "Unable to sign in. Please try again."));
     } finally {
       setLoading(false);
     }

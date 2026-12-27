@@ -103,8 +103,11 @@ export const Route = createFileRoute("/api/admin/promos")({
           const promos = await listPromoCodes();
           return Response.json({ ok: true, promo, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to save promo code." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "Failed to save promo code.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -131,8 +134,11 @@ export const Route = createFileRoute("/api/admin/promos")({
           const promos = await listPromoCodes();
           return Response.json({ ok: true, promo, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to update promo code." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "Failed to update promo code.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -157,8 +163,11 @@ export const Route = createFileRoute("/api/admin/promos")({
           const promos = await listPromoCodes();
           return Response.json({ ok: true, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to delete promo code." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "Failed to delete promo code.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }

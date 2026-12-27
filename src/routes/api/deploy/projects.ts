@@ -121,7 +121,13 @@ export const Route = createFileRoute("/api/deploy/projects")({
               { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }
-          const message = err instanceof Error ? err.message : "Failed to create deployment";
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const message = sanitizePublicErrorMessage(
+            err,
+            "We ran into an error creating this deployment. Please try again or contact support.",
+          );
           if (
             err &&
             typeof err === "object" &&
@@ -259,7 +265,13 @@ export const Route = createFileRoute("/api/deploy/projects")({
               { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }
-          const message = err instanceof Error ? err.message : "Failed to update project";
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const message = sanitizePublicErrorMessage(
+            err,
+            "We ran into an error updating this project. Please try again or contact support.",
+          );
           const code =
             err && typeof err === "object" && "code" in err
               ? String((err as { code?: unknown }).code || "")

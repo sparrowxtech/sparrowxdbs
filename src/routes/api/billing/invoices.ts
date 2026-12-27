@@ -158,8 +158,13 @@ export const Route = createFileRoute("/api/billing/invoices")({
           });
           return Response.json({ ok: true, order, invoice: inv }, { headers: NO_STORE });
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "Invoice action failed.";
-          const status = /forbidden/i.test(msg) ? 403 : /not found/i.test(msg) ? 404 : 400;
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const raw = err instanceof Error ? err.message : "";
+          const status = /forbidden/i.test(raw) ? 403 : /not found/i.test(raw) ? 404 : 400;
+          const msg = sanitizePublicErrorMessage(
+            err,
+            "We ran into an error processing this invoice. Please try again or contact support.",
+          );
           return Response.json({ ok: false, error: msg }, { status, headers: NO_STORE });
         }
       },

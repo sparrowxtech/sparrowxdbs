@@ -368,7 +368,7 @@ export function UpiAutoPayModal({
         },
       });
       rz.on("payment.failed", (resp) => {
-        setError(resp.error?.description || "Payment failed. Please try again.");
+        setError(sanitizePublicUiError(resp.error?.description, "Payment failed. Please try again."));
         setOpeningRazorpay(false);
       });
       rz.open();

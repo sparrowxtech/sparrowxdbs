@@ -148,7 +148,7 @@ export const startTopup = createServerFn({ method: "POST" })
     run(async () => {
       const { integrations } = await import("./server/config.server");
       const portal = await import("./server/portal.server");
-      if (!integrations().razorpay) throw new Error("UNAVAILABLE: Online payments aren't enabled yet — configure Razorpay keys or redeem a promo code");
+      if (!integrations().razorpay) throw new Error("UNAVAILABLE: Online payments are temporarily unavailable — please try again later or redeem a promo code.");
       const clientId = await portal.liveClientId();
       const { createOrder } = await import("./server/razorpay.server");
       const o = await createOrder(clientId, data.amount);

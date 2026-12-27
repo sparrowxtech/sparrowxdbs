@@ -5,7 +5,7 @@
  */
 
 const INTERNAL_ERROR_PATTERN =
-  /(?:pterodactyl(?:\s+panel)?\s*(?:\[?\d{3}\]?|request\s+failed|is\s+temporarily)|proxmox(?:\s+ve)?\s*(?:\[?\d{3}\]?|request\s+failed|api)|http\s*(?:401|403|500|502|503|504)|\[(?:401|403|500|502|503|504)\]|sudo\s+sparrowx-|\/etc\/sparrowx|\.env(?:\.local)?\b|RAZORPAY_KEY_|PTERO_APPLICATION_API_KEY|PTERO_URL|PTERO_CLIENT_API_KEY|PROXMOX_TOKEN|PROXMOX_API_URL|POSTGRES_PASSWORD|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|fetch failed|Unexpected token|JSON\.parse|SyntaxError|TypeError|stack\s*trace)/i;
+  /(?:pterodactyl(?:\s+panel)?\s*(?:\[?\d{3}\]?|request\s+failed|is\s+temporarily)|proxmox(?:\s+ve)?\s*(?:\[?\d{3}\]?|request\s+failed|api)|http\s*(?:401|403|500|502|503|504)|\[(?:401|403|500|502|503|504)\]|sudo\s+sparrowx-|\/etc\/sparrowx|\.env(?:\.local)?\b|RAZORPAY_KEY_|PTERO_APPLICATION_API_KEY|PTERO_URL|PTERO_CLIENT_API_KEY|PTERO_SSO_SECRET|PROXMOX_TOKEN|PROXMOX_API_URL|POSTGRES_PASSWORD|DATABASE_URL|SPARROWX_UPI_|SQLITE_|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|EACCES|ENOENT|fetch failed|Unexpected token|JSON\.parse|SyntaxError|TypeError|stack\s*trace)/i;
 
 export function sanitizePublicUiError(
   err: unknown,
@@ -42,5 +42,8 @@ export function sanitizePublicUiError(
     .replace(/\bPterodactyl\s+Panel\b/gi, "Game Control Panel")
     .replace(/\bPterodactyl\b/gi, "Game Control Panel")
     .replace(/\bProxmox\s+VE\b/gi, "Cloud Platform")
-    .replace(/\bProxmox\b/gi, "Cloud Platform");
+    .replace(/\bProxmox\b/gi, "Cloud Platform")
+    .replace(/\bOVHcloud\b/gi, "SparrowX Cloud")
+    .replace(/\bOVH\b/gi, "SparrowX Cloud")
+    .replace(/\bRazorpay\b/gi, "SparrowX Pay");
 }

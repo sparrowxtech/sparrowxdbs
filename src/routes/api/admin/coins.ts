@@ -178,10 +178,13 @@ export const Route = createFileRoute("/api/admin/coins")({
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
             {
               ok: false,
-              error: err instanceof Error ? err.message : "Failed to adjust user coins.",
+              error: sanitizePublicErrorMessage(err, "Failed to adjust user coins."),
             },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );

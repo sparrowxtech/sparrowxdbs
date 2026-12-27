@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import {
   Activity,
   ArrowLeft,
@@ -358,7 +359,7 @@ function ProjectControlPlanePage() {
       setCfgAutoDeploy(payload.project.autoDeploy);
       setCfgTier(payload.project.tier);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load project");
+      toast.error(sanitizePublicUiError(err, "Failed to load project."));
     } finally {
       setLoading(false);
     }
@@ -488,7 +489,7 @@ function ProjectControlPlanePage() {
       await loadProject();
       if (action === "redeploy" || action === "rollback") switchTab("logs");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : `${action} failed`);
+      toast.error(sanitizePublicUiError(err, `${action} failed.`));
     } finally {
       setBusyAction(null);
     }
@@ -516,7 +517,7 @@ function ProjectControlPlanePage() {
       toast.success("Project deleted.");
       window.location.replace("/deploy");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
+      toast.error(sanitizePublicUiError(err, "Delete failed."));
       setBusyAction(null);
     }
   };
@@ -542,7 +543,7 @@ function ProjectControlPlanePage() {
       toast.success("Encrypted secret stored (AES-256-GCM).");
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save secret");
+      toast.error(sanitizePublicUiError(err, "Failed to save secret."));
     }
   };
 
@@ -583,7 +584,7 @@ function ProjectControlPlanePage() {
       toast.success(`Imported & encrypted ${items.length} variables.`);
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Bulk import failed");
+      toast.error(sanitizePublicUiError(err, "Bulk import failed."));
     }
   };
 
@@ -607,7 +608,7 @@ function ProjectControlPlanePage() {
       if (!res.ok || !json?.ok) throw new Error(json?.error || "Unable to decrypt secret");
       setRevealedEnvMap((prev) => ({ ...prev, [envId]: json.envVar.value }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Unable to reveal secret");
+      toast.error(sanitizePublicUiError(err, "Unable to reveal secret."));
     }
   };
 
@@ -624,7 +625,7 @@ function ProjectControlPlanePage() {
       toast.success("Environment variable removed.");
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to remove env var");
+      toast.error(sanitizePublicUiError(err, "Failed to remove env var."));
     }
   };
 
@@ -644,7 +645,7 @@ function ProjectControlPlanePage() {
       toast.success("Custom domain added — configure CNAME/A record then verify DNS.");
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to attach domain");
+      toast.error(sanitizePublicUiError(err, "Failed to attach domain."));
     }
   };
 
@@ -663,7 +664,7 @@ function ProjectControlPlanePage() {
       else toast.warning(json.detail || "DNS record not detected yet.");
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "DNS check failed");
+      toast.error(sanitizePublicUiError(err, "DNS check failed."));
     } finally {
       setVerifyingDomainId(null);
     }
@@ -693,7 +694,7 @@ function ProjectControlPlanePage() {
       toast.success("Project settings updated.");
       await loadProject();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save settings");
+      toast.error(sanitizePublicUiError(err, "Failed to save settings."));
     } finally {
       setBusyAction(null);
     }

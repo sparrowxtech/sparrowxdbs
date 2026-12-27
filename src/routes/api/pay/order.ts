@@ -37,6 +37,9 @@ export const Route = createFileRoute("/api/pay/order")({
           const url = new URL(request.url);
           const mod = await import("@/lib/server/sparrowx-pay.server");
           const { razorpayCredentials } = await import("@/lib/server/config.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const claims = await readMasterSsoFromRequest(request);
+          const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 
           if (url.searchParams.get("config") === "1") {
             const baseConfig = mod.getSparrowxPayPublicConfig();
@@ -49,7 +52,7 @@ export const Route = createFileRoute("/api/pay/order")({
                   razorpay: {
                     configured: rzCreds.configured,
                     keyId: rzCreds.keyId ?? null,
-                    missingEnvVars: rzCreds.missingEnvVars,
+                    ...(isAdmin ? { missingEnvVars: rzCreds.missingEnvVars } : {}),
                   },
                   checkoutReady: rzCreds.configured,
                 },
@@ -57,10 +60,6 @@ export const Route = createFileRoute("/api/pay/order")({
               { headers: { "Cache-Control": "no-store" } },
             );
           }
-
-          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-          const claims = await readMasterSsoFromRequest(request);
-          const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 
           // Authenticated customer order history (`GET /api/pay/order?mine=1`)
           if (url.searchParams.get("mine") === "1") {
@@ -453,8 +452,13 @@ export const Route = createFileRoute("/api/pay/order")({
                   rz.keyId,
                 ) || { ...order, razorpayOrderId: rz.razorpayOrderId, razorpayKeyId: rz.keyId };
             } catch (rzErr) {
-              const msg =
-                rzErr instanceof Error ? rzErr.message : "Razorpay order initialization failed.";
+              const { sanitizePublicErrorMessage } = await import(
+                "@/lib/server/tenant-security.server"
+              );
+              const msg = sanitizePublicErrorMessage(
+                rzErr,
+                "Online checkout is temporarily unavailable. Please try again or contact support.",
+              );
               return Response.json(
                 { ok: false, error: msg },
                 { status: 503, headers: { "Cache-Control": "no-store" } },
@@ -491,7 +495,6 @@ export const Route = createFileRoute("/api/pay/order")({
                 razorpay: {
                   configured: rzCreds.configured,
                   keyId: rzCreds.keyId ?? null,
-                  missingEnvVars: rzCreds.missingEnvVars,
                 },
                 checkoutReady: rzCreds.configured,
               },
@@ -499,8 +502,17 @@ export const Route = createFileRoute("/api/pay/order")({
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
-          const message = err instanceof Error ? err.message : "Failed to create payment order";
-          return Response.json({ ok: false, error: message }, { status: 400 });
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const message = sanitizePublicErrorMessage(
+            err,
+            "We ran into an error creating your payment order. Please try again or contact support.",
+          );
+          return Response.json(
+            { ok: false, error: message },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
         }
       },
     },

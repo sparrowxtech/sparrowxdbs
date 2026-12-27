@@ -18,6 +18,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
@@ -170,7 +171,7 @@ export function SparrowxDeployDashboard() {
       toast.success("Redeploy queued — opening live build logs.");
       await loadWorkspace();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Redeploy failed");
+      toast.error(sanitizePublicUiError(err, "Redeploy failed."));
     } finally {
       setRedeployingId(null);
     }

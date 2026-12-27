@@ -74,7 +74,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold ECC KVM VPS and Dedicated VDS in Mumbai, India), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Enterprise ECC KVM VPS and Dedicated VDS in Mumbai, India), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified billing & 1-click Game Panel SSO), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
@@ -296,17 +296,17 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://sparrowx.net/game",
     title: "SparrowX Game Hosting — FiveM, Minecraft & Bot Servers India (₹49/mo)",
     description:
-      "Host low-ping FiveM, Minecraft, SA-MP & 24/7 Discord bots in India from ₹49/mo with NVMe Gen4, DDoS defense, Pterodactyl SSO & free Batch #1 slots.",
+      "Host low-ping FiveM, Minecraft, SA-MP & 24/7 Discord bots in India from ₹49/mo with NVMe Gen4, DDoS defense, 1-click Game Panel SSO & free Batch #1 slots.",
     keywords:
-      "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, pterodactyl panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
+      "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, game panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
     ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
-      "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Pterodactyl SSO, unified billing & tickets, and free Batch #1 slots.",
+      "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Game Panel SSO, unified billing & tickets, and free Batch #1 slots.",
     ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
     ogImageAlt: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Discord Bot Servers",
     twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting (₹49/mo)",
     twitterDescription:
-      "12ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Pterodactyl SSO, Paymenter billing, and free Batch #1 slots.",
+      "12ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Game Panel SSO, unified billing, and free Batch #1 slots.",
     iconHref: "/logos/sparrowx-main.png",
     themeColor: "#FF6B00",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -321,7 +321,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://sparrowx.net/game",
           image: "https://sparrowx.net/logos/sparrowx-main.jpg",
           description:
-            "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Pterodactyl SSO, unified Paymenter billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
+            "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Game Panel SSO, unified billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -351,15 +351,15 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "What ping and hardware do SparrowX Game Hosting nodes deliver?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "All game nodes run on high-clock enterprise Intel Xeon processors with NVMe Gen4 SSDs in Asia-IN data centers, delivering 12–15ms latency across India and sub-second DDoS mitigation.",
+                text: "All game nodes run on high-clock enterprise SparrowX Compute processors with NVMe Gen4 SSDs in India data centers, delivering 12–15ms latency across India and sub-second DDoS mitigation.",
               },
             },
             {
               "@type": "Question",
-              name: "Does every game server include Pterodactyl Panel access and billing management?",
+              name: "Does every game server include Game Panel access and billing management?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Yes. Every server is automatically provisioned on our Pterodactyl Game Panel at game.panel.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL allocations — paired with unified Paymenter-backed invoices, renewals, and support tickets inside the Game Client Area.",
+                text: "Yes. Every server is automatically provisioned on our SparrowX Game Panel at game.panel.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL allocations — paired with unified invoices, renewals, and support tickets inside the Game Client Area.",
               },
             },
           ],
@@ -385,17 +385,17 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://infra.sparrowx.net/",
     title: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     description:
-      "Deploy Intel Xeon Gold ECC KVM VPS & Dedicated VDS in Mumbai, India (IN · BOM) with dedicated IPv4 allocation and zero surprise overage fees.",
+      "Deploy Enterprise ECC KVM VPS & Dedicated VDS in Mumbai, India (IN · BOM) with dedicated IPv4 allocation and zero surprise overage fees.",
     keywords:
-      "india vps, mumbai vps, budget game server vps, intel xeon gold game hosting, intel xeon gold vps, dedicated vds mumbai, dedicated vds india, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+      "india vps, mumbai vps, budget game server vps, enterprise ecc game hosting, sparrowx compute vps, dedicated vds mumbai, dedicated vds india, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
     ogTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     ogDescription:
-      "Intel Xeon Gold ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage fees.",
+      "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage fees.",
     ogImage: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
     ogImageAlt: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterDescription:
-      "Intel Xeon Gold ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage bills.",
+      "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage bills.",
     iconHref: "/logos/sparrowx-silver.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
@@ -412,7 +412,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://infra.sparrowx.net/",
           image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
           description:
-            "Enterprise Intel Xeon Gold ECC KVM VPS and 1:1 pinned-core VDS in our Mumbai, India (IN · BOM) infrastructure node with automatic dedicated IPv4 allocation.",
+            "Enterprise ECC KVM VPS and 1:1 pinned-core VDS in our Mumbai, India (IN · BOM) infrastructure node with automatic dedicated IPv4 allocation.",
           areaServed: ["India"],
           provider: {
             "@type": "Organization",
@@ -456,10 +456,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
             {
               "@type": "Question",
-              name: "What workloads run best on SparrowX Intel Xeon Gold ECC servers?",
+              name: "What workloads run best on SparrowX Enterprise ECC Compute servers?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Intel Xeon Gold ECC servers deliver dependable multi-core stability and maximum memory per dollar for game server hosting, production databases, Docker/Kubernetes stacks, web apps, and 24/7 enterprise backends.",
+                text: "SparrowX Enterprise ECC Compute servers deliver dependable multi-core stability and maximum memory per dollar for game server hosting, production databases, Docker/Kubernetes stacks, web apps, and 24/7 enterprise backends.",
               },
             },
           ],

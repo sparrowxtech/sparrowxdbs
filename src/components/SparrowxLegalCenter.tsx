@@ -423,7 +423,7 @@ export function SparrowxLegalCenter({
                 </div>
                 <h3 className="text-base font-bold text-white">Hypervisor-Level Tenant Isolation</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Our Cloud VPS and VDS servers run on hardened Proxmox VE hypervisors with Linux namespaces, cgroups v2, and CPU microcode security patches active. Cross-tenant memory leaks and side-channel snooping are blocked at the hardware silicon level.
+                  Our Cloud VPS and VDS servers run on hardened SparrowX Cloud KVM hypervisors with Linux namespaces, cgroups v2, and CPU microcode security patches active. Cross-tenant memory leaks and side-channel snooping are blocked at the hardware silicon level.
                 </p>
               </div>
 
@@ -516,7 +516,7 @@ export function SparrowxLegalCenter({
                     Cloud VPS &amp; Dedicated VDS Appendix
                   </h3>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Deployment Terms:</strong> Nodes are provisioned with root access, automated Proxmox Linux bridge (<code className="font-mono text-white">vmbr0</code>), and Cloud-Init network configuration. Customers are the sole root administrators of their operating system.
+                    <strong>Deployment Terms:</strong> Nodes are provisioned with root access, automated SparrowX Cloud Linux bridge networking, and Cloud-Init network configuration. Customers are the sole root administrators of their operating system.
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                     <strong>Refund Clause:</strong> Once the hypervisor reserves your dedicated compute threads, commits NVMe Gen5 storage, and assigns your static public IP, the server is deployed and <strong>strictly non-refundable</strong>.

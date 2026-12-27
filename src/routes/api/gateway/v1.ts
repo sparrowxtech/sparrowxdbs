@@ -172,12 +172,21 @@ export const Route = createFileRoute("/api/gateway/v1")({
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 400;
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Query failed." },
+            {
+              ok: false,
+              error:
+                status >= 500
+                  ? "We ran into an error executing your query. Please try again."
+                  : sanitizePublicErrorMessage(err, "Query failed."),
+            },
             { status, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -211,12 +220,21 @@ export const Route = createFileRoute("/api/gateway/v1")({
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 400;
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Insert failed." },
+            {
+              ok: false,
+              error:
+                status >= 500
+                  ? "We ran into an error inserting data. Please try again."
+                  : sanitizePublicErrorMessage(err, "Insert failed."),
+            },
             { status, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -255,12 +273,21 @@ export const Route = createFileRoute("/api/gateway/v1")({
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 400;
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Update failed." },
+            {
+              ok: false,
+              error:
+                status >= 500
+                  ? "We ran into an error updating data. Please try again."
+                  : sanitizePublicErrorMessage(err, "Update failed."),
+            },
             { status, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -295,12 +322,21 @@ export const Route = createFileRoute("/api/gateway/v1")({
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 400;
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Delete failed." },
+            {
+              ok: false,
+              error:
+                status >= 500
+                  ? "We ran into an error deleting data. Please try again."
+                  : sanitizePublicErrorMessage(err, "Delete failed."),
+            },
             { status, headers: { "Cache-Control": "no-store" } },
           );
         }

@@ -429,16 +429,13 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
       ok: boolean;
       config: {
         checkoutReady: boolean;
-        razorpay: { configured: boolean; keyId: string | null; missingEnvVars: string[] };
+        razorpay: { configured: boolean; keyId: string | null; missingEnvVars?: string[] };
       };
     };
     expect(uncfgJson.ok).toBe(true);
     expect(uncfgJson.config.checkoutReady).toBe(false);
     expect(uncfgJson.config.razorpay.configured).toBe(false);
-    expect(uncfgJson.config.razorpay.missingEnvVars).toEqual([
-      "RAZORPAY_KEY_ID",
-      "RAZORPAY_KEY_SECRET",
-    ]);
+    expect(uncfgJson.config.razorpay.missingEnvVars).toBeUndefined();
 
     // 2. Quoted values and whitespace are stripped cleanly
     process.env.RAZORPAY_KEY_ID = '  "rzp_live_quoted_123"  ';
@@ -490,14 +487,14 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
         ok: boolean;
         config: {
           checkoutReady: boolean;
-          razorpay: { configured: boolean; keyId: string | null; missingEnvVars: string[] };
+          razorpay: { configured: boolean; keyId: string | null; missingEnvVars?: string[] };
         };
       };
       expect(cfgJson.ok).toBe(true);
       expect(cfgJson.config.checkoutReady).toBe(true);
       expect(cfgJson.config.razorpay.configured).toBe(true);
       expect(cfgJson.config.razorpay.keyId).toBe("rzp_live_hotreload_555");
-      expect(cfgJson.config.razorpay.missingEnvVars).toEqual([]);
+      expect(cfgJson.config.razorpay.missingEnvVars).toBeUndefined();
     } finally {
       if (fs.existsSync(envFile)) fs.unlinkSync(envFile);
       clearRzpEnv();

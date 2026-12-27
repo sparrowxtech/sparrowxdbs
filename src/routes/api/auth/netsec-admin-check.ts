@@ -70,7 +70,7 @@ export async function handleNetsecAdminCheck(request: Request): Promise<Response
     : Response.json({ ok: true, role: "admin" }, { status: 200, headers: NETSEC_AUTH_HEADERS });
 }
 
-export const Route = createFileRoute("/api/auth/netsec-admin-check" as never)({
+export const Route = createFileRoute("/api/auth/netsec-admin-check")({
   server: {
     handlers: {
       GET: async ({ request }) => handleNetsecAdminCheck(request),

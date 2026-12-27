@@ -779,7 +779,7 @@ ensure_netsec_dashboard_running() {
   upsert_env_kv_file "${netsec_env}" "PGDATABASE" "${pg_db}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_JWT_SECRET" "${ns_sso_secret}"
   upsert_env_kv_file "${netsec_env}" "SPARROWX_MASTER_SSO_SECRET" "${ns_sso_secret}"
-  upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "${NETSEC_AUTO_APPROVE:-true}"
+  upsert_env_kv_file "${netsec_env}" "NETSEC_AUTO_APPROVE" "false"
   [ -n "${ns_url}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_URL" "${ns_url}"
   [ -n "${ns_anon}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_ANON_KEY" "${ns_anon}"
   [ -n "${ns_svc}" ] && upsert_env_kv_file "${netsec_env}" "SUPABASE_SERVICE_KEY" "${ns_svc}"
@@ -875,6 +875,8 @@ Type=simple
 WorkingDirectory=${netsec_dir}
 EnvironmentFile=-${netsec_env}
 Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=BIND_HOST=127.0.0.1
 Environment=PORT=${netsec_p}
 Environment=SPARROWX_DOMAIN=${netsec_domain}
 ExecStart=${node_bin} ${netsec_dir}/server.js
@@ -1950,7 +1952,12 @@ if [ -d "/usr/local/bin" ]; then
     chmod 755 "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" 2>/dev/null || true
     ln -sf "${INSTALL_DIR}/deploy/sparrowx-ai-manager.py" /usr/local/bin/sparrowx-manager 2>/dev/null || true
   fi
-  [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ] && chmod +x "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" 2>/dev/null && ln -sf "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" /usr/local/bin/sparrowx-eggs 2>/dev/null || true
+  if [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
+    sed -i 's/\r$//' "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" 2>/dev/null || true
+    chmod +x "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" 2>/dev/null || true
+    ln -sf "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" /usr/local/bin/sparrowx-eggs 2>/dev/null || true
+    log_ok "Installed/updated Egg Manager CLI (/usr/local/bin/sparrowx-eggs)"
+  fi
   [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ] && ln -sf "${INSTALL_DIR}/deploy/ddos-setup.sh" /usr/local/bin/sparrowx-ddos 2>/dev/null || true
   [ -f "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" ] && ln -sf "${INSTALL_DIR}/deploy/xdp/attach-xdp.sh" /usr/local/bin/sparrowx-xdp 2>/dev/null || true
   if [ -f "${INSTALL_DIR}/deploy/sparrowx-noc.py" ]; then
@@ -1975,6 +1982,601 @@ mkdir -p /etc/sparrowx 2>/dev/null || true
 chmod 700 /etc/sparrowx 2>/dev/null || true
 [ -f "/etc/sparrowx/app.env" ] || (umask 077; : > /etc/sparrowx/app.env)
 chmod 600 /etc/sparrowx/app.env 2>/dev/null || true
+SPARROWX_LAST_GOOD_ENV="/etc/sparrowx/last-good.env"
+[ -f "${SPARROWX_LAST_GOOD_ENV}" ] || (umask 077; : > "${SPARROWX_LAST_GOOD_ENV}")
+chmod 600 "${SPARROWX_LAST_GOOD_ENV}" 2>/dev/null || true
+
+SPARROWX_CRITICAL_ENV_KEYS=(
+  PROXMOX_API_URL
+  PROXMOX_NODE
+  PROXMOX_TOKEN_ID
+  PROXMOX_TOKEN_SECRET
+  PROXMOX_TLS_INSECURE
+  PROXMOX_TLS_FINGERPRINT
+  PROXMOX_BRIDGE
+  PROXMOX_GATEWAY
+  PROXMOX_STORAGE
+  RAZORPAY_KEY_ID
+  RAZORPAY_KEY_SECRET
+  RAZORPAY_WEBHOOK_SECRET
+  SPARROWX_UPI_ID
+  SPARROWX_UPI_BRIDGE_SECRET
+  GITHUB_CLIENT_ID
+  GITHUB_CLIENT_SECRET
+  GITHUB_CALLBACK_URL
+  GITHUB_REDIRECT_URI
+)
+
+read_env_kv_file() {
+  local env_file="$1" key="$2"
+  [ -f "${env_file}" ] || return 0
+  awk -v k="${key}" '
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      sub(/^[[:space:]]*(export[[:space:]]+)?/, "", line)
+      if (index(line, k "=") == 1) {
+        v = substr(line, length(k) + 2)
+        sub(/[[:space:]]*$/, "", v)
+        if (length(v) >= 2 && ((substr(v, 1, 1) == "\"" && substr(v, length(v), 1) == "\"") ||
+            (substr(v, 1, 1) == "\047" && substr(v, length(v), 1) == "\047"))) {
+          v = substr(v, 2, length(v) - 2)
+        }
+        val = v
+      }
+    }
+    END { if (val != "") print val }
+  ' "${env_file}" 2>/dev/null || true
+}
+
+read_env_kv_text() {
+  local text="$1" key="$2"
+  [ -n "${text}" ] || return 0
+  printf '%s\n' "${text}" | awk -v k="${key}" '
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      if (index(line, k "=") == 1) {
+        v = substr(line, length(k) + 2)
+        sub(/[[:space:]]*$/, "", v)
+        if (length(v) >= 2 && ((substr(v, 1, 1) == "\"" && substr(v, length(v), 1) == "\"") ||
+            (substr(v, 1, 1) == "\047" && substr(v, length(v), 1) == "\047"))) {
+          v = substr(v, 2, length(v) - 2)
+        }
+        val = v
+      }
+    }
+    END { if (val != "") print val }
+  ' 2>/dev/null || true
+}
+
+get_running_app_container_env() {
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && \
+     docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app"; then
+    local out=""
+    out="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sparrowx-app 2>/dev/null || true)"
+    if [ -z "${out}" ]; then
+      out="$(docker exec sparrowx-app env 2>/dev/null || true)"
+    fi
+    printf '%s' "${out}"
+  fi
+}
+
+upsert_nonempty_env_kv() {
+  local env_file="$1" key="$2" val="$3"
+  [ -n "${env_file}" ] && [ -n "${key}" ] && [ -n "${val}" ] || return 0
+  local dir
+  dir="$(dirname "${env_file}")"
+  mkdir -p "${dir}" 2>/dev/null || true
+  if [ "${dir}" = "/etc/sparrowx" ]; then
+    chmod 700 /etc/sparrowx 2>/dev/null || true
+    [ -f "${env_file}" ] || (umask 077; : > "${env_file}")
+  fi
+  (umask 077; upsert_env_kv_file "${env_file}" "${key}" "${val}")
+  if [ "${dir}" = "/etc/sparrowx" ] || [ "${env_file}" = "${INSTALL_DIR}/.env" ]; then
+    chmod 600 "${env_file}" 2>/dev/null || true
+  fi
+}
+
+normalize_proxmox_url() {
+  local u="${1:-}"
+  u="${u#"${u%%[![:space:]]*}"}"
+  u="${u%"${u##*[![:space:]]}"}"
+  while [[ "${u}" == */ ]]; do
+    u="${u%/}"
+  done
+  printf '%s' "${u}"
+}
+
+normalize_proxmox_node() {
+  local n="${1:-}" lower=""
+  n="${n#"${n%%[![:space:]]*}"}"
+  n="${n%"${n##*[![:space:]]}"}"
+  lower="$(printf '%s' "${n}" | tr '[:upper:]' '[:lower:]')"
+  case "${lower}" in
+    ""|sg-sin|in-mum|in-bom|au-syd|de-fra|us-east|cloud|ryzen-manual-queue)
+      printf 'spa'
+      ;;
+    *)
+      printf '%s' "${n}"
+      ;;
+  esac
+}
+
+probe_proxmox_credentials() {
+  local url node tid tsec code
+  url="$(normalize_proxmox_url "${1:-}")"
+  node="$(normalize_proxmox_node "${2:-}")"
+  tid="${3:-}"
+  tsec="${4:-}"
+  if [ -z "${url}" ] || [ -z "${tid}" ] || [ -z "${tsec}" ]; then
+    printf '000'
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    printf '000'
+    return 0
+  fi
+  code="$(curl -sk --max-time 6 -o /dev/null -w '%{http_code}' \
+    -H "Authorization: PVEAPIToken=${tid}=${tsec}" \
+    -H "Accept: application/json" \
+    "${url%/}/api2/json/nodes/${node}/status" 2>/dev/null || echo '000')"
+  [ -z "${code}" ] && code="000"
+  printf '%s' "${code}"
+}
+
+snapshot_last_good_env() {
+  local env_file="${INSTALL_DIR}/.env"
+  local app_env="/etc/sparrowx/app.env"
+  local k val
+  mkdir -p /etc/sparrowx 2>/dev/null || true
+  chmod 700 /etc/sparrowx 2>/dev/null || true
+  [ -f "${SPARROWX_LAST_GOOD_ENV}" ] || (umask 077; : > "${SPARROWX_LAST_GOOD_ENV}")
+  chmod 600 "${SPARROWX_LAST_GOOD_ENV}" 2>/dev/null || true
+
+  for k in "${SPARROWX_CRITICAL_ENV_KEYS[@]}"; do
+    val="$(read_env_kv_file "${env_file}" "${k}")"
+    [ -z "${val}" ] && val="$(read_env_kv_file "${app_env}" "${k}")"
+    [ -z "${val}" ] && val="${!k:-}"
+    if [ "${k}" = "PROXMOX_API_URL" ] && [ -n "${val}" ]; then
+      val="$(normalize_proxmox_url "${val}")"
+    elif [ "${k}" = "PROXMOX_NODE" ] && [ -n "${val}" ]; then
+      val="$(normalize_proxmox_node "${val}")"
+    elif [ "${k}" = "RAZORPAY_KEY_ID" ] || [ "${k}" = "RAZORPAY_KEY_SECRET" ] || \
+         [ "${k}" = "RAZORPAY_WEBHOOK_SECRET" ] || [ "${k}" = "SPARROWX_UPI_ID" ] || \
+         [ "${k}" = "SPARROWX_UPI_BRIDGE_SECRET" ]; then
+      val="$(normalize_payment_val "${val}")"
+    fi
+    if [ -n "${val}" ]; then
+      upsert_nonempty_env_kv "${SPARROWX_LAST_GOOD_ENV}" "${k}" "${val}"
+    fi
+  done
+  chmod 600 "${SPARROWX_LAST_GOOD_ENV}" 2>/dev/null || true
+}
+
+sync_proxmox_keys_from_source() {
+  local mode="$1" src="$2" norm_url="$3" norm_node="$4"
+  local env_file="${INSTALL_DIR}/.env"
+  local app_env="/etc/sparrowx/app.env"
+  local pve_keys=(
+    PROXMOX_API_URL
+    PROXMOX_NODE
+    PROXMOX_TOKEN_ID
+    PROXMOX_TOKEN_SECRET
+    PROXMOX_TLS_INSECURE
+    PROXMOX_TLS_FINGERPRINT
+    PROXMOX_BRIDGE
+    PROXMOX_GATEWAY
+    PROXMOX_STORAGE
+  )
+  local k val
+  for k in "${pve_keys[@]}"; do
+    if [ "${mode}" = "file" ]; then
+      val="$(read_env_kv_file "${src}" "${k}")"
+    else
+      val="$(read_env_kv_text "${src}" "${k}")"
+    fi
+    case "${k}" in
+      PROXMOX_API_URL)
+        [ -n "${norm_url}" ] && val="${norm_url}"
+        ;;
+      PROXMOX_NODE)
+        [ -n "${norm_node}" ] && val="${norm_node}"
+        ;;
+      PROXMOX_TOKEN_ID)
+        if [ -z "${val}" ]; then
+          [ "${mode}" = "file" ] && val="$(read_env_kv_file "${src}" "PVE_TOKEN_ID")" || val="$(read_env_kv_text "${src}" "PVE_TOKEN_ID")"
+        fi
+        ;;
+      PROXMOX_TOKEN_SECRET)
+        if [ -z "${val}" ]; then
+          [ "${mode}" = "file" ] && val="$(read_env_kv_file "${src}" "PVE_TOKEN_SECRET")" || val="$(read_env_kv_text "${src}" "PVE_TOKEN_SECRET")"
+        fi
+        ;;
+      PROXMOX_TLS_FINGERPRINT)
+        if [ -z "${val}" ]; then
+          [ "${mode}" = "file" ] && val="$(read_env_kv_file "${src}" "PVE_TLS_FINGERPRINT")" || val="$(read_env_kv_text "${src}" "PVE_TLS_FINGERPRINT")"
+        fi
+        ;;
+    esac
+    if [ -n "${val}" ]; then
+      upsert_nonempty_env_kv "${env_file}" "${k}" "${val}"
+      upsert_nonempty_env_kv "${app_env}" "${k}" "${val}"
+      upsert_nonempty_env_kv "${SPARROWX_LAST_GOOD_ENV}" "${k}" "${val}"
+      export "${k}=${val}"
+    fi
+  done
+}
+
+auto_heal_proxmox_env() {
+  local env_file="${INSTALL_DIR}/.env"
+  local app_env="/etc/sparrowx/app.env"
+  local cur_url cur_node cur_tid cur_tsec norm_url norm_node cur_http
+
+  cur_url="$(read_env_kv_file "${env_file}" "PROXMOX_API_URL")"
+  [ -z "${cur_url}" ] && cur_url="$(read_env_kv_file "${env_file}" "PVE_URL")"
+  cur_node="$(read_env_kv_file "${env_file}" "PROXMOX_NODE")"
+  [ -z "${cur_node}" ] && cur_node="$(read_env_kv_file "${env_file}" "PVE_NODE")"
+  cur_tid="$(read_env_kv_file "${env_file}" "PROXMOX_TOKEN_ID")"
+  [ -z "${cur_tid}" ] && cur_tid="$(read_env_kv_file "${env_file}" "PVE_TOKEN_ID")"
+  cur_tsec="$(read_env_kv_file "${env_file}" "PROXMOX_TOKEN_SECRET")"
+  [ -z "${cur_tsec}" ] && cur_tsec="$(read_env_kv_file "${env_file}" "PVE_TOKEN_SECRET")"
+
+  norm_url="$(normalize_proxmox_url "${cur_url}")"
+  norm_node="$(normalize_proxmox_node "${cur_node}")"
+
+  if [ -n "${cur_url}" ] && [ "${cur_url}" != "${norm_url}" ]; then
+    upsert_nonempty_env_kv "${env_file}" "PROXMOX_API_URL" "${norm_url}"
+    export PROXMOX_API_URL="${norm_url}"
+  fi
+  if [ -n "${cur_node}" ] && [ "${cur_node}" != "${norm_node}" ]; then
+    log_warn "Normalized PROXMOX_NODE '${cur_node}' -> '${norm_node}'"
+    upsert_nonempty_env_kv "${env_file}" "PROXMOX_NODE" "${norm_node}"
+    export PROXMOX_NODE="${norm_node}"
+  fi
+
+  cur_http="$(probe_proxmox_credentials "${norm_url}" "${norm_node}" "${cur_tid}" "${cur_tsec}")"
+  if [ "${cur_http}" = "200" ]; then
+    sync_proxmox_keys_from_source "file" "${env_file}" "${norm_url}" "${norm_node}"
+    log_ok "Proxmox credentials verified live (HTTP 200 on node ${norm_node}) — synced to /etc/sparrowx/app.env & last-good.env"
+    return 0
+  fi
+
+  # Current .env failed live probe — test fallback candidates in priority order
+  local cand_file cand_url cand_node cand_tid cand_tsec cand_http
+  for cand_file in "${app_env}" "${SPARROWX_LAST_GOOD_ENV}"; do
+    [ -s "${cand_file}" ] || continue
+    cand_url="$(read_env_kv_file "${cand_file}" "PROXMOX_API_URL")"
+    [ -z "${cand_url}" ] && cand_url="$(read_env_kv_file "${cand_file}" "PVE_URL")"
+    cand_node="$(read_env_kv_file "${cand_file}" "PROXMOX_NODE")"
+    [ -z "${cand_node}" ] && cand_node="$(read_env_kv_file "${cand_file}" "PVE_NODE")"
+    cand_tid="$(read_env_kv_file "${cand_file}" "PROXMOX_TOKEN_ID")"
+    [ -z "${cand_tid}" ] && cand_tid="$(read_env_kv_file "${cand_file}" "PVE_TOKEN_ID")"
+    cand_tsec="$(read_env_kv_file "${cand_file}" "PROXMOX_TOKEN_SECRET")"
+    [ -z "${cand_tsec}" ] && cand_tsec="$(read_env_kv_file "${cand_file}" "PVE_TOKEN_SECRET")"
+
+    cand_url="$(normalize_proxmox_url "${cand_url}")"
+    cand_node="$(normalize_proxmox_node "${cand_node}")"
+    cand_http="$(probe_proxmox_credentials "${cand_url}" "${cand_node}" "${cand_tid}" "${cand_tsec}")"
+    if [ "${cand_http}" = "200" ]; then
+      sync_proxmox_keys_from_source "file" "${cand_file}" "${cand_url}" "${cand_node}"
+      log_warn "Self-healed Proxmox credentials from ${cand_file} (HTTP 200 on node ${cand_node}) -> synced .env, /etc/sparrowx/app.env & last-good.env"
+      return 0
+    fi
+  done
+
+  local ctr_env=""
+  ctr_env="$(get_running_app_container_env)"
+  if [ -n "${ctr_env}" ]; then
+    cand_url="$(read_env_kv_text "${ctr_env}" "PROXMOX_API_URL")"
+    [ -z "${cand_url}" ] && cand_url="$(read_env_kv_text "${ctr_env}" "PVE_URL")"
+    cand_node="$(read_env_kv_text "${ctr_env}" "PROXMOX_NODE")"
+    [ -z "${cand_node}" ] && cand_node="$(read_env_kv_text "${ctr_env}" "PVE_NODE")"
+    cand_tid="$(read_env_kv_text "${ctr_env}" "PROXMOX_TOKEN_ID")"
+    [ -z "${cand_tid}" ] && cand_tid="$(read_env_kv_text "${ctr_env}" "PVE_TOKEN_ID")"
+    cand_tsec="$(read_env_kv_text "${ctr_env}" "PROXMOX_TOKEN_SECRET")"
+    [ -z "${cand_tsec}" ] && cand_tsec="$(read_env_kv_text "${ctr_env}" "PVE_TOKEN_SECRET")"
+
+    cand_url="$(normalize_proxmox_url "${cand_url}")"
+    cand_node="$(normalize_proxmox_node "${cand_node}")"
+    cand_http="$(probe_proxmox_credentials "${cand_url}" "${cand_node}" "${cand_tid}" "${cand_tsec}")"
+    if [ "${cand_http}" = "200" ]; then
+      sync_proxmox_keys_from_source "text" "${ctr_env}" "${cand_url}" "${cand_node}"
+      log_warn "Self-healed Proxmox credentials from running sparrowx-app container (HTTP 200 on node ${cand_node}) -> synced .env, /etc/sparrowx/app.env & last-good.env"
+      return 0
+    fi
+  fi
+
+  # Even if Proxmox is temporarily unreachable, restore any missing non-empty keys into .env without overwriting existing values
+  local pve_k pve_cur pve_rec
+  for pve_k in PROXMOX_API_URL PROXMOX_NODE PROXMOX_TOKEN_ID PROXMOX_TOKEN_SECRET PROXMOX_TLS_INSECURE PROXMOX_TLS_FINGERPRINT PROXMOX_BRIDGE PROXMOX_GATEWAY PROXMOX_STORAGE; do
+    pve_cur="$(read_env_kv_file "${env_file}" "${pve_k}")"
+    if [ -z "${pve_cur}" ]; then
+      pve_rec="$(read_env_kv_file "${app_env}" "${pve_k}")"
+      [ -z "${pve_rec}" ] && pve_rec="$(read_env_kv_file "${SPARROWX_LAST_GOOD_ENV}" "${pve_k}")"
+      [ -z "${pve_rec}" ] && [ -n "${ctr_env}" ] && pve_rec="$(read_env_kv_text "${ctr_env}" "${pve_k}")"
+      if [ "${pve_k}" = "PROXMOX_API_URL" ] && [ -n "${pve_rec}" ]; then
+        pve_rec="$(normalize_proxmox_url "${pve_rec}")"
+      elif [ "${pve_k}" = "PROXMOX_NODE" ] && [ -n "${pve_rec}" ]; then
+        pve_rec="$(normalize_proxmox_node "${pve_rec}")"
+      fi
+      if [ -n "${pve_rec}" ]; then
+        upsert_nonempty_env_kv "${env_file}" "${pve_k}" "${pve_rec}"
+        export "${pve_k}=${pve_rec}"
+      fi
+    fi
+  done
+  return 1
+}
+
+normalize_payment_val() {
+  local v="${1:-}"
+  v="${v//$'\r'/}"
+  local prev=""
+  while [ "${v}" != "${prev}" ]; do
+    prev="${v}"
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    if [ "${#v}" -ge 2 ]; then
+      if { [ "${v:0:1}" = '"' ] && [ "${v: -1}" = '"' ]; } || \
+         { [ "${v:0:1}" = "'" ] && [ "${v: -1}" = "'" ]; }; then
+        v="${v:1:${#v}-2}"
+      fi
+    fi
+  done
+  printf '%s' "${v}"
+}
+
+read_payment_key_from_source() {
+  local mode="$1" src="$2" canonical="$3" alias_key="${4:-}"
+  local val=""
+  if [ "${mode}" = "file" ]; then
+    [ -s "${src}" ] || return 0
+    val="$(read_env_kv_file "${src}" "${canonical}")"
+    if [ -z "${val}" ] && [ -n "${alias_key}" ]; then
+      val="$(read_env_kv_file "${src}" "${alias_key}")"
+    fi
+  else
+    [ -n "${src}" ] || return 0
+    val="$(read_env_kv_text "${src}" "${canonical}")"
+    if [ -z "${val}" ] && [ -n "${alias_key}" ]; then
+      val="$(read_env_kv_text "${src}" "${alias_key}")"
+    fi
+  fi
+  normalize_payment_val "${val}"
+}
+
+probe_razorpay_credentials() {
+  local rzp_id rzp_sec code
+  rzp_id="$(normalize_payment_val "${1:-}")"
+  rzp_sec="$(normalize_payment_val "${2:-}")"
+  if [ -z "${rzp_id}" ] || [ -z "${rzp_sec}" ]; then
+    printf '000'
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    printf '000'
+    return 0
+  fi
+  code="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 8 \
+    -u "${rzp_id}:${rzp_sec}" \
+    "https://api.razorpay.com/v1/orders?count=1" 2>/dev/null || echo '000')"
+  [ -z "${code}" ] && code="000"
+  printf '%s' "${code}"
+}
+
+persist_payment_kv_all() {
+  local key="$1" val="$2"
+  local env_file="${INSTALL_DIR}/.env"
+  local app_env="/etc/sparrowx/app.env"
+  val="$(normalize_payment_val "${val}")"
+  [ -n "${key}" ] && [ -n "${val}" ] || return 0
+  upsert_nonempty_env_kv "${env_file}" "${key}" "${val}"
+  upsert_nonempty_env_kv "${app_env}" "${key}" "${val}"
+  upsert_nonempty_env_kv "${SPARROWX_LAST_GOOD_ENV}" "${key}" "${val}"
+  export "${key}=${val}"
+}
+
+auto_heal_payment_env() {
+  local env_file="${INSTALL_DIR}/.env"
+  local app_env="/etc/sparrowx/app.env"
+  local ctr_env=""
+  ctr_env="$(get_running_app_container_env)"
+
+  # 1. Live-probe Razorpay credentials from .env first, then fallback candidates:
+  #    /etc/sparrowx/app.env -> /etc/sparrowx/last-good.env -> running sparrowx-app container
+  local cur_id cur_sec cur_http=""
+  local rzp_verified="false" rzp_healed="false" rzp_net_unreachable="false"
+  local rzp_win_id="" rzp_win_sec="" rzp_win_src="" rzp_last_http=""
+
+  cur_id="$(read_payment_key_from_source "file" "${env_file}" "RAZORPAY_KEY_ID" "SPARROWX_RAZORPAY_KEY_ID")"
+  cur_sec="$(read_payment_key_from_source "file" "${env_file}" "RAZORPAY_KEY_SECRET" "SPARROWX_RAZORPAY_KEY_SECRET")"
+
+  if [ -n "${cur_id}" ] && [ -n "${cur_sec}" ]; then
+    cur_http="$(probe_razorpay_credentials "${cur_id}" "${cur_sec}")"
+    rzp_last_http="${cur_http}"
+    if [ "${cur_http}" = "200" ]; then
+      rzp_verified="true"
+      rzp_win_id="${cur_id}"
+      rzp_win_sec="${cur_sec}"
+      rzp_win_src="${env_file}"
+    elif [ "${cur_http}" = "000" ]; then
+      rzp_net_unreachable="true"
+    fi
+  fi
+
+  if [ "${rzp_verified}" != "true" ]; then
+    local cand_file cand_id cand_sec cand_http
+    for cand_file in "${app_env}" "${SPARROWX_LAST_GOOD_ENV}"; do
+      [ -s "${cand_file}" ] || continue
+      cand_id="$(read_payment_key_from_source "file" "${cand_file}" "RAZORPAY_KEY_ID" "SPARROWX_RAZORPAY_KEY_ID")"
+      cand_sec="$(read_payment_key_from_source "file" "${cand_file}" "RAZORPAY_KEY_SECRET" "SPARROWX_RAZORPAY_KEY_SECRET")"
+      [ -n "${cand_id}" ] && [ -n "${cand_sec}" ] || continue
+      if [ "${cand_id}" = "${cur_id}" ] && [ "${cand_sec}" = "${cur_sec}" ] && [ -n "${cur_http}" ]; then
+        continue
+      fi
+      cand_http="$(probe_razorpay_credentials "${cand_id}" "${cand_sec}")"
+      rzp_last_http="${cand_http}"
+      if [ "${cand_http}" = "200" ]; then
+        rzp_verified="true"
+        rzp_healed="true"
+        rzp_win_id="${cand_id}"
+        rzp_win_sec="${cand_sec}"
+        rzp_win_src="${cand_file}"
+        break
+      elif [ "${cand_http}" = "000" ]; then
+        rzp_net_unreachable="true"
+      fi
+    done
+  fi
+
+  if [ "${rzp_verified}" != "true" ] && [ -n "${ctr_env}" ]; then
+    local ctr_id ctr_sec ctr_http
+    ctr_id="$(read_payment_key_from_source "text" "${ctr_env}" "RAZORPAY_KEY_ID" "SPARROWX_RAZORPAY_KEY_ID")"
+    ctr_sec="$(read_payment_key_from_source "text" "${ctr_env}" "RAZORPAY_KEY_SECRET" "SPARROWX_RAZORPAY_KEY_SECRET")"
+    if [ -n "${ctr_id}" ] && [ -n "${ctr_sec}" ]; then
+      if [ "${ctr_id}" != "${cur_id}" ] || [ "${ctr_sec}" != "${cur_sec}" ] || [ -z "${cur_http}" ]; then
+        ctr_http="$(probe_razorpay_credentials "${ctr_id}" "${ctr_sec}")"
+        rzp_last_http="${ctr_http}"
+        if [ "${ctr_http}" = "200" ]; then
+          rzp_verified="true"
+          rzp_healed="true"
+          rzp_win_id="${ctr_id}"
+          rzp_win_sec="${ctr_sec}"
+          rzp_win_src="running sparrowx-app container"
+        elif [ "${ctr_http}" = "000" ]; then
+          rzp_net_unreachable="true"
+        fi
+      fi
+    fi
+  fi
+
+  # 2. Apply verified Razorpay pair OR gracefully preserve non-empty keys without wiping
+  if [ "${rzp_verified}" = "true" ]; then
+    persist_payment_kv_all "RAZORPAY_KEY_ID" "${rzp_win_id}"
+    persist_payment_kv_all "RAZORPAY_KEY_SECRET" "${rzp_win_sec}"
+    if [ "${rzp_healed}" = "true" ]; then
+      log_warn "Self-healed Razorpay API credentials from ${rzp_win_src} (live HTTP 200) -> synced .env, /etc/sparrowx/app.env & last-good.env"
+    else
+      log_ok "Razorpay API credentials verified live (HTTP 200) — synced .env, /etc/sparrowx/app.env & last-good.env"
+    fi
+  else
+    # Preserve any non-empty RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET (normalized, never wiped)
+    local rk ralias rval
+    for rk in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET; do
+      ralias="SPARROWX_${rk}"
+      rval="$(read_payment_key_from_source "file" "${env_file}" "${rk}" "${ralias}")"
+      [ -z "${rval}" ] && rval="$(read_payment_key_from_source "file" "${app_env}" "${rk}" "${ralias}")"
+      [ -z "${rval}" ] && rval="$(read_payment_key_from_source "file" "${SPARROWX_LAST_GOOD_ENV}" "${rk}" "${ralias}")"
+      [ -z "${rval}" ] && [ -n "${ctr_env}" ] && rval="$(read_payment_key_from_source "text" "${ctr_env}" "${rk}" "${ralias}")"
+      [ -z "${rval}" ] && rval="$(normalize_payment_val "${!rk:-${!ralias:-}}")"
+      if [ -n "${rval}" ]; then
+        persist_payment_kv_all "${rk}" "${rval}"
+      fi
+    done
+
+    if [ "${rzp_net_unreachable}" = "true" ]; then
+      log_warn "Razorpay API unreachable during live probe (HTTP 000) — preserved existing non-empty credentials across .env, /etc/sparrowx/app.env & last-good.env"
+    elif [ -t 0 ] && [ "${AUTO_MODE:-false}" != "true" ] && [ "${SPARROWX_RAZORPAY_PROMPTED:-false}" != "true" ]; then
+      SPARROWX_RAZORPAY_PROMPTED="true"
+      local _rzp_ans=""
+      read -r -p "  Razorpay API keys missing or unauthorized (HTTP ${rzp_last_http:-none}). Enter Razorpay credentials now? [y/N]: " _rzp_ans || _rzp_ans=""
+      case "${_rzp_ans}" in
+        [yY]|[yY][eE][sS])
+          local _in_id="" _in_sec="" _in_wh="" _new_http=""
+          read -r -p "  RAZORPAY_KEY_ID (blank to skip & keep existing): " _in_id || _in_id=""
+          read -r -s -p "  RAZORPAY_KEY_SECRET (blank to skip & keep existing): " _in_sec || _in_sec=""
+          echo ""
+          read -r -s -p "  RAZORPAY_WEBHOOK_SECRET (blank to skip & keep existing): " _in_wh || _in_wh=""
+          echo ""
+          _in_id="$(normalize_payment_val "${_in_id}")"
+          _in_sec="$(normalize_payment_val "${_in_sec}")"
+          _in_wh="$(normalize_payment_val "${_in_wh}")"
+          [ -n "${_in_id}" ] && persist_payment_kv_all "RAZORPAY_KEY_ID" "${_in_id}"
+          [ -n "${_in_sec}" ] && persist_payment_kv_all "RAZORPAY_KEY_SECRET" "${_in_sec}"
+          [ -n "${_in_wh}" ] && persist_payment_kv_all "RAZORPAY_WEBHOOK_SECRET" "${_in_wh}"
+          if [ -n "${RAZORPAY_KEY_ID:-}" ] && [ -n "${RAZORPAY_KEY_SECRET:-}" ]; then
+            _new_http="$(probe_razorpay_credentials "${RAZORPAY_KEY_ID}" "${RAZORPAY_KEY_SECRET}")"
+            if [ "${_new_http}" = "200" ]; then
+              log_ok "Entered Razorpay API credentials verified live (HTTP 200) — persisted to .env, /etc/sparrowx/app.env & last-good.env"
+            else
+              log_warn "Saved Razorpay credentials, but live probe returned HTTP ${_new_http} (verify key pair in Razorpay Dashboard)"
+            fi
+          fi
+          ;;
+        *)
+          log_warn "Skipped Razorpay credential prompt — existing values preserved (configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET & RAZORPAY_WEBHOOK_SECRET in ${env_file} or /etc/sparrowx/app.env)"
+          ;;
+      esac
+    else
+      log_warn "Razorpay API credentials missing or unauthorized (HTTP ${rzp_last_http:-none}) — set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET & RAZORPAY_WEBHOOK_SECRET in ${env_file} or /etc/sparrowx/app.env"
+    fi
+  fi
+
+  # 3. Sync & normalize RAZORPAY_WEBHOOK_SECRET, SPARROWX_UPI_ID, SPARROWX_UPI_BRIDGE_SECRET
+  local extra_keys=(
+    RAZORPAY_WEBHOOK_SECRET
+    SPARROWX_UPI_ID
+    SPARROWX_UPI_BRIDGE_SECRET
+  )
+  local k alias_k val src recovered=0
+  for k in "${extra_keys[@]}"; do
+    alias_k=""
+    [ "${k}" = "RAZORPAY_WEBHOOK_SECRET" ] && alias_k="SPARROWX_RAZORPAY_WEBHOOK_SECRET"
+    val=""
+    src=""
+    if [ "${k}" = "RAZORPAY_WEBHOOK_SECRET" ] && [ -n "${rzp_win_src}" ]; then
+      if [ "${rzp_win_src}" = "running sparrowx-app container" ]; then
+        val="$(read_payment_key_from_source "text" "${ctr_env}" "${k}" "${alias_k}")"
+      else
+        val="$(read_payment_key_from_source "file" "${rzp_win_src}" "${k}" "${alias_k}")"
+      fi
+      [ -n "${val}" ] && [ "${rzp_win_src}" != "${env_file}" ] && src="${rzp_win_src}"
+    fi
+    if [ -z "${val}" ]; then
+      val="$(read_payment_key_from_source "file" "${env_file}" "${k}" "${alias_k}")"
+    fi
+    if [ -z "${val}" ]; then
+      val="$(read_payment_key_from_source "file" "${app_env}" "${k}" "${alias_k}")"
+      [ -n "${val}" ] && src="/etc/sparrowx/app.env"
+    fi
+    if [ -z "${val}" ]; then
+      val="$(read_payment_key_from_source "file" "${SPARROWX_LAST_GOOD_ENV}" "${k}" "${alias_k}")"
+      [ -n "${val}" ] && src="${SPARROWX_LAST_GOOD_ENV}"
+    fi
+    if [ -z "${val}" ] && [ -n "${ctr_env}" ]; then
+      val="$(read_payment_key_from_source "text" "${ctr_env}" "${k}" "${alias_k}")"
+      [ -n "${val}" ] && src="sparrowx-app container"
+    fi
+    if [ -z "${val}" ]; then
+      if [ -n "${!k:-}" ]; then
+        val="$(normalize_payment_val "${!k}")"
+        [ -n "${val}" ] && src="environment"
+      elif [ -n "${alias_k}" ] && [ -n "${!alias_k:-}" ]; then
+        val="$(normalize_payment_val "${!alias_k}")"
+        [ -n "${val}" ] && src="environment"
+      fi
+    fi
+
+    if [ -n "${val}" ]; then
+      [ -n "${src}" ] && recovered=$((recovered + 1))
+      persist_payment_kv_all "${k}" "${val}"
+    fi
+  done
+
+  if [ -z "${SPARROWX_UPI_BRIDGE_SECRET:-}" ]; then
+    local gen_upi_secret=""
+    gen_upi_secret="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    if [ -n "${gen_upi_secret}" ]; then
+      persist_payment_kv_all "SPARROWX_UPI_BRIDGE_SECRET" "${gen_upi_secret}"
+      log_warn "Auto-generated 64-hex SPARROWX_UPI_BRIDGE_SECRET -> persisted to .env, /etc/sparrowx/app.env & last-good.env"
+    fi
+  fi
+
+  if [ "${recovered}" -gt 0 ]; then
+    log_warn "Self-healed ${recovered} Payment Webhook / UPI env key(s) -> synced .env, /etc/sparrowx/app.env & last-good.env"
+  fi
+}
 
 load_env_file() {
   local f="$1" line="" key="" val=""
@@ -2297,13 +2899,19 @@ fi
 
 # Guard against UI display region labels mistakenly set as real Proxmox node hostname
 case "${PROXMOX_NODE:-}" in
-  sg-sin|in-bom|de-fra|us-east|cloud|ryzen-manual-queue)
+  sg-sin|in-mum|in-bom|au-syd|de-fra|us-east|cloud|ryzen-manual-queue)
     log_warn "PROXMOX_NODE='${PROXMOX_NODE}' is a UI region label — correcting to real Proxmox node 'spa'"
     PROXMOX_NODE="spa"
     ensure_env_key "PROXMOX_NODE" "spa"
     export PROXMOX_NODE
     ;;
 esac
+
+# Pre-update persistent env snapshot + self-healing for Proxmox, Payment Gateway & UPI
+snapshot_last_good_env
+auto_heal_proxmox_env || true
+auto_heal_payment_env
+snapshot_last_good_env
 
 # Preserve Discord Free-Hosting OAuth/Bot configuration keys without overwriting operator values
 [ -n "${DISCORD_CLIENT_ID:-}" ] && ensure_env_key "DISCORD_CLIENT_ID" "${DISCORD_CLIENT_ID}"
@@ -2604,7 +3212,27 @@ render_sparrowx_nginx_conf() {
   fi
   local netsec_backend=""
   if [ -n "${NETSEC_UPSTREAM_URL:-}" ]; then
-    netsec_backend="    location / {
+    netsec_backend="    location /api/ {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_api_unauthorized;
+        error_page 403 = @netsec_api_forbidden;
+        proxy_pass ${NETSEC_UPSTREAM_URL};
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \$proxy_host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location / {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_admin_login;
+        error_page 403 = @netsec_admin_forbidden;
         proxy_pass ${NETSEC_UPSTREAM_URL};
         proxy_http_version 1.1;
         proxy_ssl_server_name on;
@@ -2618,7 +3246,29 @@ render_sparrowx_nginx_conf() {
         proxy_send_timeout 3600s;
     }"
   else
-    netsec_backend="    location / {
+    netsec_backend="    location /api/ {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_api_unauthorized;
+        error_page 403 = @netsec_api_forbidden;
+        set \$upstream_netsec http://sparrowx-netsec:${netsec_p};
+        proxy_pass \$upstream_netsec;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @netsec_host_fallback;
+    }
+
+    location / {
+        auth_request /_sparrowx_netsec_admin_check;
+        error_page 401 = @netsec_admin_login;
+        error_page 403 = @netsec_admin_forbidden;
         set \$upstream_netsec http://sparrowx-netsec:${netsec_p};
         proxy_pass \$upstream_netsec;
         proxy_http_version 1.1;
@@ -3178,7 +3828,7 @@ server {
 ${gamesec_backend}
 }
 
-# 8. Network DDoS Dashboard (${netsec_domain})
+# 8. Network DDoS Dashboard (${netsec_domain}) — Admin-Only Edge Lockdown
 server {
     listen 80;
     listen 443 ssl;
@@ -3190,8 +3840,55 @@ server {
     server_tokens off;
     resolver 127.0.0.11 valid=5s ipv6=off;
 
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
     location /.well-known/acme-challenge/ {
+        auth_request off;
         root /var/www/certbot;
+    }
+
+    location = /_sparrowx_netsec_admin_check {
+        internal;
+        set \$upstream_netsec_auth http://sparrowx-app:3000;
+        proxy_pass \$upstream_netsec_auth/api/auth/netsec-admin-check;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host \$host;
+        proxy_set_header Cookie \$http_cookie;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header X-Original-URI \$request_uri;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 5s;
+    }
+
+    location @netsec_admin_login {
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 302 https://${SPARROWX_DOMAIN}/login?service=netsec&next=https://${netsec_domain}\$request_uri;
+    }
+
+    location @netsec_admin_forbidden {
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 403 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>403 Forbidden — SparrowX NetSec</title></head><body style="background:#000;color:#e5e7eb;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><main><h1 style="font-size:1.5rem;margin:0 0 8px">403 Forbidden</h1><p style="color:#9ca3af;margin:0 0 16px">Restricted to SparrowX Administrators.</p><a href="https://${SPARROWX_DOMAIN}/" style="color:#fff">Return to ${SPARROWX_DOMAIN}</a></main></body></html>';
+    }
+
+    location @netsec_api_unauthorized {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 401 '{"ok":false,"error":"Authentication required. Restricted to SparrowX Administrators."}';
+    }
+
+    location @netsec_api_forbidden {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        return 403 '{"ok":false,"error":"Restricted to SparrowX Administrators."}';
     }
 
 ${netsec_backend}
@@ -3589,6 +4286,12 @@ if [ "${HAS_DOCKER}" = "true" ]; then
 
   reconcile_compose_containers
 
+  # Sync & self-heal Proxmox, Payment Gateway & UPI env across .env, /etc/sparrowx/app.env & last-good.env
+  # BEFORE rebuilding/recreating sparrowx-app so docker-compose.ovh.yml loads clean working credentials
+  auto_heal_proxmox_env || true
+  auto_heal_payment_env
+  snapshot_last_good_env
+
   IS_PG_RUNNING="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx "sparrowx-postgres" || true)"
   IS_PGRST_RUNNING="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx "sparrowx-postgrest" || true)"
 
@@ -3922,7 +4625,11 @@ if is_pterodactyl_installed; then
   fi
   if [ "${FAST_MODE}" != "true" ] && [ -f "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" ]; then
     log_info "Checking & syncing ALL official Pterodactyl eggs, first-boot default gamemodes & server repairs..."
-    bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
+    if [ -x /usr/local/bin/sparrowx-eggs ]; then
+      /usr/local/bin/sparrowx-eggs sync && log_ok "Egg Manager (sparrowx-eggs sync) completed." || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
+    else
+      bash "${INSTALL_DIR}/deploy/ptero-egg-packager.sh" sync && log_ok "Egg Manager (ptero-egg-packager.sh sync) completed." || log_warn "Full Pterodactyl egg packager sync had non-fatal warnings."
+    fi
   fi
   # Always restore www-data ownership after egg/theme scripts bootstrap Laravel as root
   fix_ptero_permissions
@@ -4120,6 +4827,52 @@ elif [ "${_FLOW_NEEDS_PVE_WIZARD}" = "true" ]; then
   log_warn "Non-interactive run: Proxmox API (HTTP ${_UPD_PVE_HTTP}), WireGuard (handshakes=${_UPD_WG_HS:-0}), or OVH IP Pool (free=${_UPD_IP_POOL_FREE:-0}) unconfigured. Run: sparrowx-fix --proxmox-wizard (or bash ${INSTALL_DIR}/scripts/ovh-proxmox-setup.sh)"
 else
   log_ok "Full-Flow Verification Passed: Subdomains + Backend + Proxmox (${_UPD_PVE_NODE}) + OVH IP Pool (${_UPD_IP_POOL_FREE} free)"
+fi
+
+# Post-update persistent last-good env snapshot (never overwrites non-empty values with empty)
+snapshot_last_good_env
+
+# Post-update live Payment Gateway & Webhook check (secret-free)
+_PAY_CFG_HTTP="000"
+_PAY_CFG_BODY=""
+if command -v curl >/dev/null 2>&1; then
+  _PAY_CFG_TMP="$(mktemp "${TMPDIR:-/tmp}/sparrowx-pay-cfg.XXXXXX" 2>/dev/null || true)"
+  if [ -n "${_PAY_CFG_TMP}" ]; then
+    _PAY_CFG_HTTP="$(curl -sS --max-time 6 -o "${_PAY_CFG_TMP}" -w "%{http_code}" \
+      "http://127.0.0.1:${APP_HOST_PORT:-3000}/api/pay/order?config=1" 2>/dev/null || echo '000')"
+    [ -z "${_PAY_CFG_HTTP}" ] && _PAY_CFG_HTTP="000"
+    _PAY_CFG_BODY="$(cat "${_PAY_CFG_TMP}" 2>/dev/null || true)"
+    rm -f "${_PAY_CFG_TMP}" 2>/dev/null || true
+  fi
+fi
+_PAY_WH_CONFIGURED="false"
+if [ -n "$(normalize_payment_val "${RAZORPAY_WEBHOOK_SECRET:-}")" ] || \
+   [ -n "$(read_payment_key_from_source "file" "${INSTALL_DIR}/.env" "RAZORPAY_WEBHOOK_SECRET" "SPARROWX_RAZORPAY_WEBHOOK_SECRET")" ] || \
+   [ -n "$(read_payment_key_from_source "file" "/etc/sparrowx/app.env" "RAZORPAY_WEBHOOK_SECRET" "SPARROWX_RAZORPAY_WEBHOOK_SECRET")" ]; then
+  _PAY_WH_CONFIGURED="true"
+fi
+if [ "${_PAY_CFG_HTTP}" = "200" ] && \
+   printf '%s' "${_PAY_CFG_BODY}" | grep -qE '"checkoutReady"[[:space:]]*:[[:space:]]*true' && \
+   printf '%s' "${_PAY_CFG_BODY}" | grep -qE '"configured"[[:space:]]*:[[:space:]]*true'; then
+  if [ "${_PAY_WH_CONFIGURED}" = "true" ]; then
+    log_ok "Payment Gateway: LIVE (Razorpay checkoutReady=true, configured=true, webhook secret configured)"
+    inspector_check "PASS" "Payment Gateway: LIVE (Razorpay checkoutReady=true, configured=true, webhook secret configured)."
+  else
+    log_warn "Payment Gateway: LIVE (Razorpay checkoutReady=true, configured=true) — CHECK: missing RAZORPAY_WEBHOOK_SECRET"
+    inspector_check "PASS" "Payment Gateway: LIVE (Razorpay checkoutReady=true, configured=true)."
+    inspector_finding "WARNING" "Payment Gateway webhook secret missing (RAZORPAY_WEBHOOK_SECRET)" "Set RAZORPAY_WEBHOOK_SECRET in ${INSTALL_DIR}/.env and /etc/sparrowx/app.env to verify Razorpay webhook signatures."
+  fi
+elif [ "${_PAY_CFG_HTTP}" = "200" ]; then
+  _PAY_MISSING_VARS=""
+  if printf '%s' "${_PAY_CFG_BODY}" | grep -q '"missingEnvVars"'; then
+    _PAY_MISSING_VARS="$(printf '%s' "${_PAY_CFG_BODY}" | sed -n 's/.*"missingEnvVars"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ' | sed 's/[^A-Z0-9_ ]//g; s/[[:space:]]\+/ /g; s/^ //; s/ $//')"
+  fi
+  [ -z "${_PAY_MISSING_VARS}" ] && _PAY_MISSING_VARS="RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET"
+  log_warn "Payment Gateway: CHECK — missing ${_PAY_MISSING_VARS}"
+  inspector_finding "CONFIG" "Payment Gateway: CHECK — missing ${_PAY_MISSING_VARS}" "Configure Razorpay API credentials in ${INSTALL_DIR}/.env and /etc/sparrowx/app.env; secret values are never printed."
+else
+  log_warn "Payment Gateway: CHECK — /api/pay/order?config=1 returned HTTP ${_PAY_CFG_HTTP}"
+  inspector_finding "WARNING" "Payment Gateway probe /api/pay/order?config=1 returned HTTP ${_PAY_CFG_HTTP}" "Verify sparrowx-app is running on port ${APP_HOST_PORT:-3000} and inspect container logs."
 fi
 
 # ============================================================================

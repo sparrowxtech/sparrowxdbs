@@ -146,9 +146,13 @@ export const Route = createFileRoute("/api/db/provision")({
             ip,
             fields: { Email: email, TenantId: tenantId, Plan: planId || "free" },
           });
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const clientMessage =
-            status < 500 && err instanceof Error
-              ? err.message
+            status < 500
+              ? sanitizePublicErrorMessage(
+                  err,
+                  "We ran into an error provisioning your database. Please try again or contact support.",
+                )
               : "Database provisioning temporarily unavailable.";
           return Response.json(
             { ok: false, error: clientMessage },

@@ -94,7 +94,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
               fields: { OrderId: p.notes.sparrowx_order_id, PaymentId: p.id, AmountPaise: p.amount },
             });
             return Response.json(
-              { ok: false, error: "Failed to fulfill Razorpay order." },
+              { ok: false, error: "Failed to fulfill payment order." },
               { status: 500, headers: { "Cache-Control": "no-store" } },
             );
           }

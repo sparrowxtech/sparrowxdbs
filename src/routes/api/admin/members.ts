@@ -370,8 +370,12 @@ export const Route = createFileRoute("/api/admin/members")({
             }
           }
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "Admin action failed.";
-          const status = /not found/i.test(msg) ? 404 : 400;
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const raw = err instanceof Error ? err.message : "";
+          const status = /not found/i.test(raw) ? 404 : 400;
+          const msg = sanitizePublicErrorMessage(err, "Admin action failed.");
           return Response.json({ ok: false, error: msg }, { status, headers: NO_STORE });
         }
       },

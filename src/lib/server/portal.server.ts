@@ -917,7 +917,7 @@ export async function triggerServerReinstall(serverId: number) {
   }
   try {
     await ptero.reinstallServer(serverId);
-    return { ok: true, message: "Server reinstall queued in Pterodactyl Panel." };
+    return { ok: true, message: "Server reinstall queued in SparrowX Game Panel." };
   } catch (e) {
     throw new PortalError("UNAVAILABLE", ptero.formatPteroError(e));
   }

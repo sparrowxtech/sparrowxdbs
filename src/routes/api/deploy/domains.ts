@@ -72,12 +72,15 @@ export const Route = createFileRoute("/api/deploy/domains")({
             err && typeof err === "object" && "code" in err
               ? String((err as { code?: unknown }).code || "")
               : "";
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           if (code === "CUSTOM_DOMAIN_PAID_ONLY") {
             return Response.json(
               {
                 ok: false,
                 code: "CUSTOM_DOMAIN_PAID_ONLY",
-                error: err instanceof Error ? err.message : "Custom domains require a Paid Plan.",
+                error: sanitizePublicErrorMessage(err, "Custom domains require a Paid Plan."),
               },
               { status: 403, headers: NO_STORE },
             );
@@ -87,13 +90,13 @@ export const Route = createFileRoute("/api/deploy/domains")({
               {
                 ok: false,
                 code: "DOMAIN_ALREADY_EXISTS",
-                error: err instanceof Error ? err.message : "Domain is already registered.",
+                error: sanitizePublicErrorMessage(err, "Domain is already registered."),
               },
               { status: 409, headers: NO_STORE },
             );
           }
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Failed to add domain." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "Failed to add domain.") },
             { status: 400, headers: NO_STORE },
           );
         }
@@ -129,8 +132,11 @@ export const Route = createFileRoute("/api/deploy/domains")({
           const res = await verifyDomainDnsForActor(domainId, auth.actor);
           return Response.json({ ok: true, ...res }, { headers: NO_STORE });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "DNS check failed." },
+            { ok: false, error: sanitizePublicErrorMessage(err, "DNS check failed.") },
             { status: 400, headers: NO_STORE },
           );
         }

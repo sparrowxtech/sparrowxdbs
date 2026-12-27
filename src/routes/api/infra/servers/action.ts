@@ -108,9 +108,31 @@ export const Route = createFileRoute("/api/infra/servers/action")({
                       : result.credentials.privateIp,
                 }
               : result.credentials;
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const safeError =
+            !isAdmin && !result.ok
+              ? sanitizePublicErrorMessage(
+                  result.error || result.message,
+                  "We ran into an error completing this server action. Please try again or contact support.",
+                )
+              : !result.ok && !result.error
+                ? result.message
+                : result.error;
+          const safeMessage =
+            !isAdmin && result.message
+              ? sanitizePublicErrorMessage(
+                  result.message,
+                  result.ok
+                    ? "Server action completed."
+                    : "We ran into an error completing this server action. Please try again or contact support.",
+                )
+              : result.message;
           const baseResult = {
             ...result,
-            ...(!result.ok && !result.error ? { error: result.message } : {}),
+            ...(safeMessage !== undefined ? { message: safeMessage } : {}),
+            ...(safeError !== undefined ? { error: safeError } : {}),
             ...(sanitizedCredentials ? { credentials: sanitizedCredentials } : {}),
           };
           const sanitizedResult =

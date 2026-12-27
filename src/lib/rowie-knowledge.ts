@@ -111,7 +111,7 @@ export function getRowieQuickPrompts(service: RowieServiceId): RowieQuickPrompt[
         {
           id: "infra-cpu",
           label: "Cloud VPS vs Dedicated VDS",
-          question: "Should I choose Cloud VPS or Dedicated VDS on Intel Xeon Gold for my workload?",
+          question: "Should I choose Cloud VPS or Dedicated VDS on SparrowX Compute for my workload?",
           pose: "coding",
         },
         {
@@ -276,7 +276,7 @@ export function resolveRowieInstantReply(
     return {
       pose: "coding",
       answer:
-        "All SparrowX Cloud Infra plans run on enterprise Intel Xeon Gold ECC compute with NVMe/RAID storage. Pick Cloud VPS for burst-friendly fair-share vCPUs on websites, bots, Docker stacks, and staging—or pick Dedicated VDS for 1:1 pinned physical cores, unshared ECC RAM, and an included Dedicated IPv4 for sustained 100% production load.",
+        "All SparrowX Cloud Infra plans run on enterprise SparrowX ECC Compute with NVMe/RAID storage. Pick Cloud VPS for burst-friendly fair-share vCPUs on websites, bots, Docker stacks, and staging—or pick Dedicated VDS for 1:1 pinned physical cores, unshared ECC RAM, and an included Dedicated IPv4 for sustained 100% production load.",
       actions: [{ label: "Compare VPS & VDS Plans", href: "/infra#catalog" }],
     };
   }
@@ -359,7 +359,7 @@ export function resolveRowieInstantReply(
   return {
     pose: "greeting",
     answer:
-      "Chirp! I'm Rowie, your SparrowX Support Engineer! Here's a quick map: use Cloud Infra (`/infra`) for Intel Xeon Gold KVM VPS/VDS/RDP, Game Hosting (`/game`) for 321+ game & bot servers, Cloud DB (`/db`) for isolated PostgreSQL 16 + Realtime, Deploy (`/deploy`) for Git-to-Edge apps, and Shield (`/shield`) for L7 WAF & DDoS defense—or tap WhatsApp/Discord below to chat live with our human engineers!",
+      "Chirp! I'm Rowie, your SparrowX Support Engineer! Here's a quick map: use Cloud Infra (`/infra`) for Enterprise ECC KVM VPS/VDS/RDP, Game Hosting (`/game`) for 321+ game & bot servers, Cloud DB (`/db`) for isolated PostgreSQL 16 + Realtime, Deploy (`/deploy`) for Git-to-Edge apps, and Shield (`/shield`) for L7 WAF & DDoS defense—or tap WhatsApp/Discord below to chat live with our human engineers!",
     actions: [
       { label: "Browse All Platforms", href: "/#platforms" },
       { label: "Documentation Hub", href: "/docs" },

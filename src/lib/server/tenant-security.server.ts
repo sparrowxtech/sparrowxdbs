@@ -410,8 +410,9 @@ export function assertSafeConsoleCommand(rawCommand: string): string {
 }
 
 /**
- * Sanitizes error messages returned to clients so internal URLs, Pterodactyl API keys,
- * Bearer tokens, filesystem paths, and stack traces are never exposed.
+ * Sanitizes error messages returned to clients so internal URLs, env var names,
+ * third-party vendor names, API keys, Bearer tokens, filesystem paths, and stack
+ * traces are never exposed.
  */
 export function sanitizePublicErrorMessage(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
@@ -420,15 +421,22 @@ export function sanitizePublicErrorMessage(err: unknown, fallback: string): stri
   const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? "";
   if (!firstLine) return fallback;
 
-  // Never expose internal infrastructure, secrets, or stack traces
+  // Never expose internal infrastructure, ports, secrets, env var names, file paths,
+  // third-party vendor names, raw upstream HTTP/socket/DB errors, or stack traces
   if (
-    /https?:\/\/|sparrowx-nginx|host\.docker\.internal|127\.0\.0\.1|localhost:\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+/i.test(
+    /https?:\/\/|sparrowx-(?:nginx|postgres|postgrest|phpmyadmin|smtp|redis|app)|postgrest(?::\d+)?|host\.docker\.internal|127\.0\.0\.1|localhost(?::\d+)?|:(?:3001|8006|3306|5432|6379)\b|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+/i.test(
       firstLine,
     ) ||
-    /\b(ptla_|ptlc_|Bearer\s+[A-Za-z0-9._-]+|spx_[a-zA-Z0-9._-]+|PTERO_[A-Z_]+|SESSION_SECRET|DATABASE_URL)\b/i.test(
+    /\b(ptla_|ptlc_|Bearer\s+[A-Za-z0-9._-]+|spx_[a-zA-Z0-9._-]+|PROXMOX_[A-Z0-9_]*|PVE_[A-Z0-9_]*|RAZORPAY_[A-Z0-9_]*|PTERO_[A-Z0-9_]*|SPARROWX_[A-Z0-9_]*|POSTGRES_[A-Z0-9_]*|SMTP_[A-Z0-9_]*|CASHFREE_[A-Z0-9_]*|GITHUB_CLIENT_[A-Z0-9_]*|GOOGLE_CLIENT_[A-Z0-9_]*|DISCORD_CLIENT_[A-Z0-9_]*|GEMINI_API_KEY|REDIS_URL|SESSION_SECRET|DATABASE_URL|PGHOST|PGPASSWORD)\b/i.test(
       firstLine,
     ) ||
-    /\bat\s+\S+\s+\([^)]+:\d+:\d+\)|\/opt\/|\/app\/|[A-Z]:\\/i.test(firstLine)
+    /\bat\s+\S+\s+\([^)]+:\d+:\d+\)|\/etc\/sparrowx|\/opt\/|\/app\/|\/var\/|\b\.env\b|[A-Z]:\\/i.test(
+      firstLine,
+    ) ||
+    /\b(proxmox|pterodactyl|ovh|razorpay|cashfree|paymenter)\b/i.test(firstLine) ||
+    /\[\d{3}\]|\b(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|ECONNRESET|fetch failed)\b|relation\s+"|column\s+"|violates\s+|duplicate key value|syntax error at or near|permission denied for/i.test(
+      firstLine,
+    )
   ) {
     return fallback;
   }

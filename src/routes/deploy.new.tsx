@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
 import {
@@ -391,7 +392,7 @@ function NewDeployProjectPage() {
       toast.success("Build enqueued — streaming live deployment logs.");
       window.location.href = `/projects/${data.project.id}?tab=logs`;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to launch deployment.";
+      const msg = sanitizePublicUiError(err, "Failed to launch deployment.");
       setError(msg);
       toast.error(msg);
     } finally {

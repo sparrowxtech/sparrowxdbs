@@ -52,9 +52,22 @@ export const Route = createFileRoute("/api/infra/servers/metrics")({
             email: claims?.email,
             isAdmin,
           });
+          let safePayload = result;
+          if (!isAdmin && !result.ok && result.error) {
+            const { sanitizePublicErrorMessage } = await import(
+              "@/lib/server/tenant-security.server"
+            );
+            safePayload = {
+              ...result,
+              error: sanitizePublicErrorMessage(
+                result.error,
+                "Failed to fetch live compute telemetry.",
+              ),
+            };
+          }
 
-          return Response.json(result, {
-            status: result.ok ? 200 : result.statusCode || 400,
+          return Response.json(safePayload, {
+            status: safePayload.ok ? 200 : safePayload.statusCode || 400,
             headers: { "Cache-Control": "no-store" },
           });
         } catch {

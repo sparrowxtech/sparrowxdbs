@@ -16,6 +16,7 @@ import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { renewSubscription } from "@/lib/portal.functions";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { SERVICES } from "@/lib/services";
 import type { PaymenterInvoice, PaymenterService } from "@/lib/server/paymenter-engine.server";
 import { errorText, usePaymenterBilling, useRefreshAll, useSubscriptions } from "./hooks";
@@ -173,7 +174,7 @@ export function SubscriptionManager({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Could not update auto-renew.");
+        toast.error(sanitizePublicUiError(json.error, "Could not update auto-renew."));
         return;
       }
       toast.success(`Auto-renew ${!svc.autoRenew ? "enabled" : "disabled"} for ${svc.productName}`);
@@ -205,7 +206,7 @@ export function SubscriptionManager({
         error?: string;
       };
       if (!invRes.ok || !invJson.ok || !invJson.invoice) {
-        toast.error(invJson.error || "Failed to generate renewal invoice.");
+        toast.error(sanitizePublicUiError(invJson.error, "Failed to generate renewal invoice."));
         return;
       }
 
@@ -224,7 +225,7 @@ export function SubscriptionManager({
         error?: string;
       };
       if (!payRes.ok || !payJson.ok) {
-        toast.error(payJson.error || "Invoice created — pay it in Billing & Invoices.");
+        toast.error(sanitizePublicUiError(payJson.error, "Invoice created — pay it in Billing & Invoices."));
         if (payRes.status === 402) onOpenCoinStore();
         await refresh();
         return;
@@ -257,7 +258,7 @@ export function SubscriptionManager({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Could not submit cancellation request.");
+        toast.error(sanitizePublicUiError(json.error, "Could not submit cancellation request."));
         return;
       }
       toast.success(`Cancellation recorded for ${cancelTarget.productName}`);

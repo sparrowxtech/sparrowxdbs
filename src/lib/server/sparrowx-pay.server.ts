@@ -272,7 +272,7 @@ export function createSparrowxPayOrder(input: {
     };
   } else if (input.method === "sparrowx_coins") {
     if (input.service === "wallet") {
-      throw new Error("Use Razorpay to top up your Sparrow Credits wallet.");
+      throw new Error("Use online checkout to top up your Sparrow Credits wallet.");
     }
     order = {
       orderId,
@@ -686,13 +686,13 @@ export async function pollBinanceDepositForOrder(
     return {
       verified: false,
       order: initialOrder,
-      message: `Binance API returned HTTP ${res.status}.`,
+      message: "Crypto payment verification is temporarily unavailable. Please try again shortly.",
     };
   }
 
   const deposits = (await res.json()) as BinanceDepositRecord[];
   if (!Array.isArray(deposits)) {
-    return { verified: false, order: initialOrder, message: "Unexpected Binance API response." };
+    return { verified: false, order: initialOrder, message: "Unable to verify crypto transfer right now. Please try again." };
   }
 
   // Re-read fresh ledger INSIDE lock before matching & finalizing atomically
@@ -769,7 +769,7 @@ export async function confirmRazorpayOrderPayment(input: {
   const cleanSignature = input.razorpaySignature.trim();
 
   if (!cleanRzOrderId || !cleanPaymentId || !cleanSignature) {
-    return { verified: false, order: null, message: "Missing Razorpay payment verification fields." };
+    return { verified: false, order: null, message: "Missing payment verification fields." };
   }
 
   const valid = await verifyCheckoutSignature(cleanRzOrderId, cleanPaymentId, cleanSignature);
@@ -778,7 +778,7 @@ export async function confirmRazorpayOrderPayment(input: {
       verified: false,
       order: null,
       badSignature: true,
-      message: "Invalid Razorpay payment signature.",
+      message: "Invalid payment signature.",
     };
   }
 
@@ -797,12 +797,12 @@ export async function confirmRazorpayOrderPayment(input: {
         verified: false,
         order,
         badSignature: true,
-        message: "Razorpay order ID mismatch.",
+        message: "Payment order ID mismatch.",
       };
     }
     order.razorpayOrderId = cleanRzOrderId;
     const finalized = await finalizePaidOrder(ledger, order, cleanPaymentId, "razorpay");
-    return { verified: true, order: finalized, message: "Payment verified via Razorpay." };
+    return { verified: true, order: finalized, message: "Payment verified via SparrowX Pay." };
   });
 }
 
@@ -828,7 +828,7 @@ export async function confirmRazorpayWebhookOrder(
       return { applied: false, order, message: "Captured amount is less than order total." };
     }
     const finalized = await finalizePaidOrder(ledger, order, cleanPaymentId, "razorpay");
-    return { applied: true, order: finalized, message: "Order fulfilled via Razorpay webhook." };
+    return { applied: true, order: finalized, message: "Order fulfilled via SparrowX Pay." };
   });
 }
 
@@ -880,7 +880,7 @@ export async function payOrderWithSparrowxCoins(input: {
       return {
         ok: false,
         status: 400,
-        error: "Use Razorpay to top up Sparrow Credits.",
+        error: "Use online checkout to top up Sparrow Credits.",
       };
     }
     if (order.customerEmail && order.customerEmail.toLowerCase() !== cleanEmail) {

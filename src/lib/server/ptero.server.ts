@@ -15,7 +15,7 @@ import {
 export function formatPteroError(err: unknown): string {
   if (err instanceof PteroError) {
     if (err.status >= 500) {
-      return `Pterodactyl Panel is temporarily unavailable (HTTP ${err.status}). Please retry shortly.`;
+      return "SparrowX Game Panel is temporarily unavailable. Please retry shortly.";
     }
     try {
       const parsed = JSON.parse(err.body) as {
@@ -36,23 +36,23 @@ export function formatPteroError(err: unknown): string {
             sanitizePublicErrorMessage(detail, `Panel rejected request [HTTP ${err.status}].`),
           );
         if (details.length > 0) {
-          return `Pterodactyl Panel [${err.status}]: ${details.join(" · ")}`;
+          return `SparrowX Game Panel [${err.status}]: ${details.join(" · ")}`;
         }
       }
     } catch {
       // non-JSON body
     }
-    return `Pterodactyl Panel request failed [HTTP ${err.status}].`;
+    return `SparrowX Game Panel request failed [HTTP ${err.status}].`;
   }
   if (err instanceof Error && /timeout|timed out|abort/i.test(err.name + err.message)) {
-    return "Pterodactyl Panel request timed out. Please retry shortly.";
+    return "SparrowX Game Panel request timed out. Please retry shortly.";
   }
-  return "Unable to complete the Pterodactyl Panel request.";
+  return "Unable to complete the SparrowX Game Panel request.";
 }
 
 export class PteroError extends Error {
   constructor(public status: number, public body: string) {
-    super(`Pterodactyl Panel request failed [HTTP ${status}].`);
+    super(`SparrowX Game Panel request failed [HTTP ${status}].`);
     this.body = status >= 500 ? "" : body.slice(0, 8192);
     this.name = "PteroError";
   }

@@ -158,7 +158,7 @@ export async function sendSmtpEmail(input: SendMailInput): Promise<SendMailResul
     return {
       delivered: false,
       smtpConfigured: false,
-      error: "SMTP_HOST is not configured. Run deploy/smtp-setup.sh or set SMTP_HOST in .env.",
+      error: "SparrowX Mail delivery is temporarily unavailable. Please try again or contact support.",
     };
   }
 

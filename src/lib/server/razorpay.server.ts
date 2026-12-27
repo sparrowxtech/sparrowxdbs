@@ -5,7 +5,7 @@ function auth() {
   const creds = razorpayCredentials();
   if (!creds.keyId || !creds.keySecret) {
     throw new Error(
-      `Online checkout is not configured (missing ${creds.missingEnvVars.join(", ")})`,
+      "Online checkout is temporarily unavailable. Please try again or contact support.",
     );
   }
   return {
@@ -23,7 +23,7 @@ export async function createOrder(clientId: string, amountInr: number) {
     body: JSON.stringify({ amount: amountInr * 100, currency: "INR", receipt: `sx_${Date.now()}`, notes: { client_id: clientId, coins: String(amountInr) } }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Checkout order failed [${res.status}]: ${text}`);
+  if (!res.ok) throw new Error("Unable to initialize online checkout right now. Please try again or contact support.");
   const o = JSON.parse(text) as { id: string; amount: number };
   return { orderId: o.id, amount: o.amount, keyId: a.id };
 }
@@ -61,7 +61,7 @@ export async function createServiceOrder(input: {
     }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Razorpay order failed [${res.status}]: ${text}`);
+  if (!res.ok) throw new Error("Unable to initialize online checkout right now. Please try again or contact support.");
   const o = JSON.parse(text) as { id: string; amount: number; currency?: string };
   return { razorpayOrderId: o.id, amountPaise: o.amount, keyId: a.id, currency: "INR" as const };
 }
@@ -70,7 +70,7 @@ export async function fetchOrder(orderId: string) {
   const a = auth();
   const res = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: a.header } });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Razorpay order lookup failed [${res.status}]: ${text}`);
+  if (!res.ok) throw new Error("Unable to verify checkout order right now. Please try again or contact support.");
   return JSON.parse(text) as { id: string; amount_paid: number; status: string; notes: { client_id?: string } };
 }
 

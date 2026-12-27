@@ -695,6 +695,162 @@ check_disk_pressure() {
   fi
 }
 
+self_secure_files_and_host() {
+  local target="" mode="" fixed=0
+
+  # Lock sensitive directories to 700
+  for target in /etc/sparrowx "${INSTALL_DIR}/data"; do
+    if [ -d "${target}" ]; then
+      mode="$(stat -c '%a' "${target}" 2>/dev/null || echo "")"
+      if [ -n "${mode}" ] && [ "${mode}" != "700" ]; then
+        chmod 700 "${target}" 2>/dev/null || true
+        log_msg "SECURE" "Tightened directory permissions ${target} (${mode} -> 700)"
+        fixed=1
+      fi
+    fi
+  done
+
+  # Lock sensitive secret/env/ledger files to 600
+  for target in \
+    /etc/sparrowx/*.env \
+    "${INSTALL_DIR}/.env" \
+    "${INSTALL_DIR}/.env.production" \
+    "${INSTALL_DIR}/deploy/secrets.vault.enc" \
+    /var/www/pterodactyl/.env \
+    "${INSTALL_DIR}/data"/*.json; do
+    if [ -f "${target}" ]; then
+      mode="$(stat -c '%a' "${target}" 2>/dev/null || echo "")"
+      if [ -n "${mode}" ] && [ "${mode}" != "600" ]; then
+        chmod 600 "${target}" 2>/dev/null || true
+        log_msg "SECURE" "Tightened file permissions ${target} (${mode} -> 600)"
+        fixed=1
+      fi
+    fi
+  done
+
+  # Strip world-writable bits from executable ops scripts
+  for target in \
+    /usr/local/sbin/sparrowx-keeper.sh \
+    "${INSTALL_DIR}/scripts"/*.sh \
+    "${INSTALL_DIR}/deploy"/*.sh \
+    "${INSTALL_DIR}/update.sh" \
+    "${INSTALL_DIR}/fix.sh"; do
+    if [ -f "${target}" ]; then
+      mode="$(stat -c '%a' "${target}" 2>/dev/null || echo "")"
+      if [ -n "${mode}" ] && [ $((8#${mode} & 002)) -ne 0 ]; then
+        chmod o-w "${target}" 2>/dev/null || true
+        log_msg "SECURE" "Removed world-writable bit from ${target}"
+        fixed=1
+      fi
+    fi
+  done
+
+  [ "${fixed}" -eq 1 ] && HEALED+=("self-secure:permissions")
+
+  # Keep fail2ban alive if enabled on the host
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-enabled --quiet fail2ban.service 2>/dev/null; then
+    if ! systemctl is-active --quiet fail2ban.service 2>/dev/null; then
+      log_msg "SECURE" "fail2ban inactive — restarting..."
+      systemctl restart fail2ban >/dev/null 2>&1 || true
+      HEALED+=("self-secure:fail2ban")
+    fi
+  fi
+
+  # Auto-renew Let's Encrypt certs when < 14 days (1209600s) remain
+  if command -v openssl >/dev/null 2>&1 && [ -d /etc/letsencrypt/live ]; then
+    local cert="" needs_renew=0
+    for cert in /etc/letsencrypt/live/*/fullchain.pem; do
+      [ -f "${cert}" ] || continue
+      if ! openssl x509 -checkend 1209600 -noout -in "${cert}" >/dev/null 2>&1; then
+        needs_renew=1
+        break
+      fi
+    done
+    if [ "${needs_renew}" -eq 1 ]; then
+      log_msg "SECURE" "TLS certificate expires within 14 days — attempting renewal..."
+      if [ -x "${INSTALL_DIR}/deploy/ssl-renew.sh" ]; then
+        bash "${INSTALL_DIR}/deploy/ssl-renew.sh" >/dev/null 2>&1 || true
+      elif command -v certbot >/dev/null 2>&1; then
+        certbot renew --quiet >/dev/null 2>&1 || true
+      fi
+      if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-nginx"; then
+        docker exec sparrowx-nginx nginx -t >/dev/null 2>&1 && docker exec sparrowx-nginx nginx -s reload >/dev/null 2>&1 || true
+      fi
+      HEALED+=("self-secure:tls-renew")
+    fi
+  fi
+}
+
+_validate_json_file() {
+  local jf="$1"
+  [ -s "${jf}" ] || return 1
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -m json.tool "${jf}" >/dev/null 2>&1
+    return $?
+  elif command -v node >/dev/null 2>&1; then
+    node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "${jf}" >/dev/null 2>&1
+    return $?
+  fi
+  return 0
+}
+
+self_care_files_and_runtime() {
+  local f="" base="" ts="" logf="" sz=0
+
+  # 1. JSON ledger integrity check, quarantine + restore from .bak, and 6h rolling backup
+  if [ -d "${INSTALL_DIR}/data" ]; then
+    for f in "${INSTALL_DIR}/data"/*.json; do
+      [ -f "${f}" ] || continue
+      base="$(basename "${f}")"
+      if ! _validate_json_file "${f}"; then
+        ts="$(date +%s)"
+        mv -f "${f}" "${f}.corrupt.${ts}" 2>/dev/null || true
+        chmod 600 "${f}.corrupt.${ts}" 2>/dev/null || true
+        if [ -f "${f}.bak" ] && _validate_json_file "${f}.bak"; then
+          cp -f "${f}.bak" "${f}.tmp" 2>/dev/null && chmod 600 "${f}.tmp" 2>/dev/null && mv -f "${f}.tmp" "${f}" 2>/dev/null || true
+          log_msg "HEAL" "Restored corrupt JSON ledger ${base} from rolling backup"
+          HEALED+=("self-care:json-restored:${base}")
+        else
+          log_msg "ERR" "Corrupt JSON ledger ${base} quarantined with no valid .bak"
+          FAILED+=("self-care:corrupt-json:${base}")
+        fi
+      else
+        if [ ! -f "${f}.bak" ] || [ -n "$(find "${f}.bak" -mmin +360 2>/dev/null)" ]; then
+          cp -f "${f}" "${f}.bak.tmp" 2>/dev/null && chmod 600 "${f}.bak.tmp" 2>/dev/null && mv -f "${f}.bak.tmp" "${f}.bak" 2>/dev/null || true
+        fi
+      fi
+    done
+
+    # Clean stale data temp files older than 60 minutes
+    find "${INSTALL_DIR}/data" -maxdepth 1 -type f -name '*.tmp*' -mmin +60 -delete 2>/dev/null || true
+  fi
+
+  # 2. Rotate oversized /var/log/sparrowx-*.log (> 10MB -> keep last 1000 lines atomically)
+  for logf in /var/log/sparrowx-*.log; do
+    [ -f "${logf}" ] || continue
+    sz="$(stat -c%s "${logf}" 2>/dev/null || wc -c < "${logf}" 2>/dev/null || echo 0)"
+    if [ "${sz:-0}" -gt 10485760 ]; then
+      tail -n 1000 "${logf}" > "${logf}.tmp" 2>/dev/null && mv -f "${logf}.tmp" "${logf}" 2>/dev/null || true
+      log_msg "CLEAN" "Rotated oversized log ${logf} (${sz} bytes)"
+    fi
+  done
+
+  # 3. Clean stale /tmp/sparrowx-*.tmp files older than 24h
+  find /tmp -maxdepth 1 -type f -name 'sparrowx-*.tmp*' -mmin +1440 -delete 2>/dev/null || true
+
+  # 4. Maintain executable bits on critical ops scripts
+  for f in \
+    "${INSTALL_DIR}/scripts"/*.sh \
+    "${INSTALL_DIR}/deploy"/*.sh \
+    "${INSTALL_DIR}/deploy/sparrowx-noc.py" \
+    "${INSTALL_DIR}/update.sh" \
+    "${INSTALL_DIR}/fix.sh"; do
+    if [ -f "${f}" ] && [ ! -x "${f}" ]; then
+      chmod +x "${f}" 2>/dev/null || true
+    fi
+  done
+}
+
 show_status() {
   local wan_if pub_ip wg_net
   wan_if="$(detect_wan_if)"
@@ -823,6 +979,8 @@ heal_docker_and_external_web "${WAN_IF}" "${PUB_IP}"
 heal_ptero_and_host_services
 probe_all_websites_and_dashboards
 check_disk_pressure
+self_secure_files_and_host
+self_care_files_and_runtime
 
 HEALED_STR="None"
 FAILED_STR="None"

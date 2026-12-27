@@ -134,14 +134,16 @@ describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inli
         ],
       }),
     );
-    expect(formatPteroError(err)).toContain("Pterodactyl Panel [422]: The environment.FIVEM_LICENSE field is required.");
+    expect(formatPteroError(err)).toContain("SparrowX Game Panel [422]: The environment.FIVEM_LICENSE field is required.");
   });
 
   it("keeps panel HTTP 500 HTML bodies out of user-facing errors", () => {
     const err = new PteroError(500, "<html>database password leaked in upstream stack trace</html>");
     expect(err.message).not.toContain("database password");
-    expect(formatPteroError(err)).toContain("temporarily failing (HTTP 500)");
-    expect(formatPteroError(err)).not.toContain("database password");
+    expect(formatPteroError(err)).toBe(
+      "SparrowX Game Panel is temporarily unavailable. Please retry shortly.",
+    );
+    expect(formatPteroError(err)).not.toMatch(/Pterodactyl|HTTP 500|database password/i);
   });
 
   it("does not retry a possibly completed file write through the public panel after an internal 502", async () => {
@@ -194,9 +196,11 @@ describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inli
     fireEvent.change(nameInput, { target: { value: "Mumbai RP" } });
     fireEvent.click(screen.getByRole("button", { name: /Next: Required Setup/i }));
 
-    // Step 2: Advance to Review & Launch
+    // Step 2: Advance to Review & Launch (wait for egg details query to finish)
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Next: Review & Launch/i })).toBeInTheDocument();
+      const nextBtn = screen.getByRole("button", { name: /Next: Review & Launch/i });
+      expect(nextBtn).toBeInTheDocument();
+      expect(nextBtn).not.toHaveAttribute("aria-disabled", "true");
     });
     fireEvent.click(screen.getByRole("button", { name: /Next: Review & Launch/i }));
 

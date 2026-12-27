@@ -364,7 +364,7 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
       { email: "startuser@sparrowx.net", isAdmin: false },
     );
     expect(triggeredStart.ok).toBe(true);
-    expect(triggeredStart.message).toMatch(/automated Proxmox VM provisioning started/i);
+    expect(triggeredStart.message).toMatch(/automated SparrowX Cloud provisioning started/i);
 
     await waitForProvisioningState("srv-ord-start-408", "ready");
     const readySrv = await getManagedInfraServerById("srv-ord-start-408");

@@ -39,7 +39,10 @@ import {
   guardApiRequestHardening,
 } from "./lib/server/backend-hardening.server";
 import { startNetworkPulseScheduler } from "./lib/server/network-telemetry-reporter.server";
+import { installProcessSelfCareGuards } from "./lib/server/self-care.server";
 
+// Install idempotent process-level self-care guards (no-op in tests)
+installProcessSelfCareGuards();
 // Launch the 10-minute OVH network, IP pool & All-India latency Discord pulse (no-op in tests)
 startNetworkPulseScheduler();
 
@@ -1410,7 +1413,7 @@ export default {
           "- https://infra.sparrowx.net/ — Cloud Infra (Mumbai, India KVM VPS & Dedicated VDS with dedicated IPv4 allocation)",
           "- https://db.sparrowx.net/ — Managed PostgreSQL 16, Native Realtime SSE & pgvector Studio",
           "- https://deploy.sparrowx.net/ — Zero-Config Git-to-Edge PaaS",
-          "- https://sparrowx.net/game — Low-Latency India Game Hosting (321+ Eggs, 1-Click Pterodactyl SSO & Unified Paymenter Billing)",
+          "- https://sparrowx.net/game — Low-Latency India Game Hosting (321+ Eggs, 1-Click Game Panel SSO & Unified Billing)",
           "- https://sparrowx.net/free-hosting — Free Game Server Hosting (Batch #1 in India)",
           "- https://api.sparrowx.net/ — Sovereign PostgREST API Gateway",
           "- https://file.sparrowx.net/ — SparrowX Drop Encrypted File Transfer & 10 GB Vault",

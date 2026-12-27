@@ -228,13 +228,17 @@ export const Route = createFileRoute("/api/db/lifecycle")({
               );
           }
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 503;
           const message =
-            status < 500 && err instanceof Error
-              ? err.message
+            status < 500
+              ? sanitizePublicErrorMessage(
+                  err,
+                  "We ran into an error with your database request. Please try again or contact support.",
+                )
               : "Database lifecycle service temporarily unavailable.";
           return Response.json(
             { ok: false, error: message },

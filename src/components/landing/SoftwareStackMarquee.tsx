@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
-import { SiDebian, SiIntel, SiRedis, SiUbuntu } from "react-icons/si";
+import { Cpu } from "lucide-react";
+import { SiDebian, SiRedis, SiUbuntu } from "react-icons/si";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 export interface SoftwareLogoEntry {
@@ -8,18 +9,19 @@ export interface SoftwareLogoEntry {
   role: string;
   brandColor: string;
   glowRgba: string;
-  kind: "proxmox-svg" | "img" | "ubuntu" | "debian" | "intel" | "redis";
+  kind: "img" | "ubuntu" | "debian" | "compute" | "redis";
   src?: string;
 }
 
 export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   {
-    id: "proxmox",
-    name: "Proxmox VE",
+    id: "sparrowx-compute",
+    name: "SparrowX Compute",
     role: "KVM Virtualization",
     brandColor: "#E57000",
     glowRgba: "rgba(229, 112, 0, 0.32)",
-    kind: "proxmox-svg",
+    kind: "img",
+    src: "/logos/sparrowx-silver.png",
   },
   {
     id: "linux",
@@ -92,21 +94,21 @@ export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
     src: "/logos/tech/ebpf.svg",
   },
   {
-    id: "pterodactyl",
-    name: "Pterodactyl",
+    id: "sparrowx-game",
+    name: "SparrowX Game Panel",
     role: "Game Engine",
     brandColor: "#38BDF8",
     glowRgba: "rgba(56, 189, 248, 0.30)",
     kind: "img",
-    src: "/logos/tech/pterodactyl.svg",
+    src: "/logos/sparrowx-main.png",
   },
   {
-    id: "intel",
+    id: "compute",
     name: "Enterprise Compute",
     role: "Enterprise ECC",
     brandColor: "#0071C5",
     glowRgba: "rgba(0, 113, 197, 0.34)",
-    kind: "intel",
+    kind: "compute",
   },
   {
     id: "redis",
@@ -127,46 +129,15 @@ export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   },
 ];
 
-/**
- * Official dark-mode Proxmox VE two-tone mark (crisp white top/bottom chevrons + Proxmox orange sides)
- * so both halves stay razor-sharp against obsidian surfaces.
- */
-function ProxmoxOfficialDarkIcon({ className = "size-6" }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 34 512 444"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M137.9 34.1c-10.5 0-19.7 1.9-28.5 5.7-8.6 3.8-16.2 8.9-22.9 15.6l170 186.4L426.1 55.3c-6.7-6.7-14.3-11.8-23.4-15.6-8.3-3.8-18-5.7-28-5.7-10.5 0-20.5 2.2-29.4 6.2-9.2 4-16.7 10-23.7 17l-65.2 72.2-66-72.2c-6.7-7-14.3-12.9-23.7-17-8.3-4-18.3-6.1-28.8-6.1M256.4 270l-170 186.7c6.7 6.5 14.3 11.8 22.9 15.6 8.9 3.8 18.1 5.7 28 5.7 11 0 20.5-2.4 29.4-6.2 9.4-4.3 17.5-10 24.2-17l65.5-72.2 65.4 72.2c6.7 7 14.3 12.7 23.4 17 8.9 3.8 18.6 6.2 29.4 6.2 10 0 19.7-1.9 28-5.7 9.2-3.8 16.7-9.2 23.4-15.6z"
-        fill="#F4F6FA"
-        fillRule="evenodd"
-        clipRule="evenodd"
-      />
-      <path
-        d="M56 90.1c-10.8.3-21.3 2.4-30.7 6.5-9.7 4-18 9.7-25.3 16.7L129.8 256 0 398.5c7.3 7.3 15.6 12.9 25.3 17.2 9.4 4.3 19.9 6.2 30.7 6.7 11.6-.5 22.4-2.4 32.3-7.3q15-6.9 25.8-18.6l128-140.5-127.9-140.3c-7.8-7.5-16.2-13.7-26.1-18.6-10-4.6-20.5-6.7-32.1-7m399.7 0c-11.6.3-21.8 2.4-31.8 7-10 4.8-18.6 11-26.1 18.6L270.4 256l127.4 140.6q11.25 11.7 26.1 18.6c10 4.8 20.2 6.7 31.8 7.3 11.6-.5 21.5-2.4 31-6.7 10.2-4.3 18-10 25.3-17.2L382.5 256 512 113.3c-7.3-7-15.1-12.7-25.3-16.7-9.4-4.1-19.4-6.2-31-6.5"
-        fill="#E57000"
-        fillRule="evenodd"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
 function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
-  if (item.kind === "proxmox-svg") {
-    return <ProxmoxOfficialDarkIcon className="size-9 sm:size-10 shrink-0" />;
-  }
   if (item.kind === "ubuntu") {
     return <SiUbuntu className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
   }
   if (item.kind === "debian") {
     return <SiDebian className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
   }
-  if (item.kind === "intel") {
-    return <SiIntel className="size-10 sm:size-11 shrink-0" style={{ color: "#38BDF8" }} aria-hidden="true" />;
+  if (item.kind === "compute") {
+    return <Cpu className="size-9 sm:size-10 shrink-0" style={{ color: "#38BDF8" }} aria-hidden="true" />;
   }
   if (item.kind === "redis") {
     return <SiRedis className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
@@ -189,7 +160,7 @@ export function SoftwareStackMarquee() {
   const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
   const tiltRafRef = useRef<number>(0);
   const visibleStack = IAAS_ONLY_REVIEW_MODE
-    ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "pterodactyl")
+    ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "sparrowx-game")
     : RUNNING_SOFTWARE_STACK;
   const trackItems = [...visibleStack, ...visibleStack];
 

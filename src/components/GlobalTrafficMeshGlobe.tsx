@@ -88,11 +88,11 @@ export function sanitizeDomainName(raw: string): string {
 export const PRESET_ORIGINS: OriginHostConfig[] = [
   {
     id: "origin-sparrowx-net",
-    name: "SparrowX OVH Sovereign Node",
+    name: "SparrowX Sovereign Cloud Node",
     domain: "sparrowx.net",
     ip: "139.99.131.135",
     allIps: ["139.99.131.135"],
-    provider: "OVHcloud (AS16276)",
+    provider: "SparrowX Cloud Network",
     region: "Mumbai, India · IN-MUM",
     geo: {
       lat: 19.076,
@@ -107,7 +107,7 @@ export const PRESET_ORIGINS: OriginHostConfig[] = [
     uptimePct: 99.99,
     baseLatencyMs: 9,
     dnsVerified: true,
-    dnsResolver: "SparrowX Authoritative OVH DNS (139.99.131.135)",
+    dnsResolver: "SparrowX Authoritative DNS (139.99.131.135)",
   },
 ];
 
@@ -160,10 +160,10 @@ export async function resolveDomainLiveDns(rawDomain: string): Promise<{
   let resolvedIps: string[] = [];
   let resolverUsed = "SparrowX Authoritative Anycast DNS";
 
-  // Special canonical resolution for sparrowx.net / sec.sparrowx.net matching live OVH server IP (139.99.131.135)
+  // Special canonical resolution for sparrowx.net matching live edge IP (139.99.131.135)
   if (clean === "sparrowx.net" || clean.endsWith(".sparrowx.net")) {
     resolvedIps = ["139.99.131.135"];
-    resolverUsed = "SparrowX Authoritative OVH DNS (139.99.131.135)";
+    resolverUsed = "SparrowX Authoritative DNS (139.99.131.135)";
   }
 
   // 1. Check local scanner records first (ignoring any stale cached demo IPs)
@@ -238,7 +238,7 @@ export async function resolveDomainLiveDns(rawDomain: string): Promise<{
 
   // 4. Query live IP Geolocation to place the pin on the REAL datacenter
   const isSparrowxDomain = clean === "sparrowx.net" || clean.endsWith(".sparrowx.net");
-  let provider = isSparrowxDomain ? "OVHcloud (AS16276)" : "Direct Host Provider";
+  let provider = isSparrowxDomain ? "SparrowX Cloud Network" : "Direct Host Provider";
   let region = isSparrowxDomain ? "Mumbai, India · IN-MUM" : "Global Edge Point";
   let geo: GeoLocation = isSparrowxDomain
     ? {

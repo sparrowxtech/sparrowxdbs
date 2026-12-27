@@ -119,8 +119,11 @@ export const Route = createFileRoute("/api/client/entitlements")({
           }
           return Response.json({ ok: true, grant }, { headers: NO_STORE });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
-            { error: err instanceof Error ? err.message : "Unable to save grant." },
+            { error: sanitizePublicErrorMessage(err, "Unable to save grant.") },
             { status: 400, headers: NO_STORE },
           );
         }

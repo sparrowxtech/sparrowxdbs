@@ -65,14 +65,22 @@ export const Route = createFileRoute("/api/db/realtime")({
             auth.tenantId,
           );
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 503;
+          const safeError =
+            status < 500
+              ? sanitizePublicErrorMessage(
+                  err,
+                  "Unable to connect to Realtime right now. Please try again.",
+                )
+              : "Realtime service is temporarily unavailable. Please try again shortly.";
           return Response.json(
             {
               ok: false,
-              error: err instanceof Error ? err.message : "Unable to connect PostgreSQL Realtime listener",
+              error: safeError,
             },
             { status, headers: { "Cache-Control": "no-store" } },
           );
@@ -254,12 +262,20 @@ export const Route = createFileRoute("/api/db/realtime")({
           }
           return Response.json({ ok: false, error: `Unsupported action: ${String(action)}` }, { status: 400 });
         } catch (err) {
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
               : 400;
+          const safeError =
+            status < 500
+              ? sanitizePublicErrorMessage(
+                  err,
+                  "We ran into an error with your Realtime request. Please try again.",
+                )
+              : "Realtime service is temporarily unavailable. Please try again shortly.";
           return Response.json(
-            { ok: false, error: err instanceof Error ? err.message : "Realtime operation failed" },
+            { ok: false, error: safeError },
             { status, headers: { "Cache-Control": "no-store" } },
           );
         }

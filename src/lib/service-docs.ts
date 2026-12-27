@@ -111,17 +111,17 @@ CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);`,
       },
       {
         id: "backups-cli",
-        title: "5. Automated Backups & Terminal TUI",
+        title: "5. Automated Backups & PostgreSQL CLI",
         summary:
-          "Manage tables, trigger logical backups, and inspect live row counts directly on your OVH Linux host using the built-in CLI.",
+          "Manage tables, trigger logical backups, and inspect live row counts directly using standard PostgreSQL tools and SparrowX Cloud DB Studio.",
         code: {
-          label: "Linux Server CLI",
+          label: "PostgreSQL CLI Backup",
           language: "bash",
-          snippet: `# Open the interactive Supabase-style Database TUI
-sudo sparrowx-db
+          snippet: `# Export a compressed logical backup of your SparrowX Cloud DB
+pg_dump "$DATABASE_URL" --format=custom --file=sparrowx-backup.dump
 
-# Export full compressed backup of all databases
-sudo bash /opt/sparrowxdbs/deploy/backup-all-dbs.sh`,
+# Restore to a target database
+pg_restore --dbname="$DATABASE_URL" sparrowx-backup.dump`,
         },
       },
     ],
@@ -130,7 +130,7 @@ sudo bash /opt/sparrowxdbs/deploy/backup-all-dbs.sh`,
   infra: {
     id: "infra",
     name: "SparrowX Cloud Infra",
-    tagline: "Bare Metal, Dedicated Servers, KVM NVMe VPS, Proxmox VE Panel & UPI Auto-Pay",
+    tagline: "Bare Metal, Dedicated Servers, KVM NVMe VPS, SparrowX Cloud Panel & SparrowX Pay",
     domain: "infra.sparrowx.net",
     launchPath: "/infra",
     logo: "/logos/sparrowx-main.png",
@@ -141,27 +141,23 @@ sudo bash /opt/sparrowxdbs/deploy/backup-all-dbs.sh`,
         id: "deploy",
         title: "1. Deploying Bare Metal, Dedicated & KVM VPS",
         summary:
-          "Choose from Bare Metal, Dedicated Servers, or Cloud KVM NVMe VPS plans at https://infra.sparrowx.net, configure your hostname, OS image, and region, then complete checkout with Unified UPI Auto-Confirmation.",
+          "Choose from Bare Metal, Dedicated Servers, or Cloud KVM NVMe VPS plans at https://infra.sparrowx.net, configure your hostname, OS image, and region, then complete checkout with SparrowX Pay.",
         bullets: [
-          "Supported OS images: Ubuntu 24.04 LTS, Debian 12, Rocky Linux 9, AlmaLinux 9, and Proxmox-ready templates.",
+          "Supported OS images: Ubuntu 24.04 LTS, Debian 12, Rocky Linux 9, AlmaLinux 9, and Cloud-Init ready templates.",
           "After checkout completes, your server appears immediately inside the SparrowX Cloud Panel (/infra/dashboard).",
           "Zero mock servers: the dashboard remains empty until you provision your first real server.",
         ],
       },
       {
-        id: "proxmox-link",
-        title: "2. Connecting Your Proxmox VE Cluster",
+        id: "cloud-panel-controls",
+        title: "2. Real-Time Cloud Panel & Telemetry",
         summary:
-          "Bind your OVH Proxmox VE host in /opt/sparrowxdbs/.env to enable real-time VM start/stop/reboot, Cloud-Init OS reinstalls, snapshots, and live CPU/RAM/disk telemetry.",
-        code: {
-          label: "/opt/sparrowxdbs/.env",
-          language: "bash",
-          snippet: `PROXMOX_API_URL="https://pve.yourdomain.com:8006"
-PROXMOX_API_TOKEN_ID="sparrowx@pam!infra-panel"
-PROXMOX_API_TOKEN_SECRET="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-PROXMOX_NODE="pve"
-PROXMOX_VERIFY_TLS="false"`,
-        },
+          "Manage VM power state (start, stop, reboot), trigger 1-click Cloud-Init OS reinstalls, create point-in-time snapshots, and monitor live CPU, RAM, and NVMe telemetry directly from /infra/dashboard.",
+        bullets: [
+          "Instant browser VNC/SSH console access without installing extra client software.",
+          "Automated dedicated IPv4 assignment with built-in L3/L4/L7 DDoS protection.",
+          "One-click diagnostics and automated recovery for boot, network, and firewall checks.",
+        ],
       },
       {
         id: "ssh-network",
@@ -177,16 +173,13 @@ cat ~/.ssh/id_ed25519.pub   # Paste into Cloud Panel -> SSH & Web Terminal`,
       },
       {
         id: "upi-autopay",
-        title: "4. Unified UPI Auto-Confirmation Billing",
+        title: "4. Unified SparrowX Pay & Wallet Billing",
         summary:
-          "Configure your merchant UPI VPA and webhook secret to auto-verify UPI QR / deep-link top-ups across Cloud Infra, Cloud DB, and Game Hosting.",
-        code: {
-          label: "/opt/sparrowxdbs/.env",
-          language: "bash",
-          snippet: `SPARROWX_UPI_VPA="sparrowx@okhdfcbank"
-SPARROWX_UPI_MERCHANT_NAME="SparrowX Cloud"
-SPARROWX_UPI_WEBHOOK_SECRET="replace_with_32_char_secret"`,
-        },
+          "Top up SparrowCoins or pay invoices directly via SparrowX Pay (UPI, cards, and netbanking) with automatic confirmation across Cloud Infra, Cloud DB, and Game Hosting.",
+        bullets: [
+          "1 SparrowCoin = ₹1 INR with instant ledger reconciliation and GST-ready invoices.",
+          "Enable or disable auto-renewal per server anytime inside Billing & Subscriptions.",
+        ],
       },
     ],
   },
@@ -194,7 +187,7 @@ SPARROWX_UPI_WEBHOOK_SECRET="replace_with_32_char_secret"`,
   game: {
     id: "game",
     name: "SparrowX Game Hosting",
-    tagline: "FiveM, SA-MP, Minecraft & Bot Hosting with Google Sign-In & Pterodactyl SSO",
+    tagline: "FiveM, SA-MP, Minecraft & Bot Hosting with Google Sign-In & 1-Click Game Panel SSO",
     domain: "game.sparrowx.net",
     launchPath: "/game",
     logo: "/logos/sparrowx-main.png",
@@ -205,26 +198,22 @@ SPARROWX_UPI_WEBHOOK_SECRET="replace_with_32_char_secret"`,
         id: "google-sso",
         title: "1. Google & GitHub Sign-In + Client Area",
         summary:
-          "All Game Hosting accounts authenticate via Google or GitHub Sign-In (/api/auth/google/login, /api/auth/github/login), linked automatically to your SparrowX Master SSO session and Pterodactyl panel user.",
+          "All Game Hosting accounts authenticate via Google or GitHub Sign-In (/api/auth/google/login, /api/auth/github/login), linked automatically to your SparrowX Master SSO session and Game Panel account.",
         bullets: [
           "Click 'Continue with Google' or 'Continue with GitHub' on https://sparrowx.net/game to open your live Client Area (/game/dashboard).",
           "New accounts start cleanly at 0 SparrowCoins and 0 servers — no simulated demo data.",
-          "1 SparrowCoin = ₹1 INR; top up via Razorpay UPI/cards or redeem an active database promo code.",
+          "1 SparrowCoin = ₹1 INR; top up via SparrowX Pay (UPI/cards) or redeem an active promo code.",
         ],
       },
       {
         id: "ptero-sso",
-        title: "2. One-Click Pterodactyl Panel Auto-Login",
+        title: "2. One-Click Game Panel Auto-Login",
         summary:
-          "Click 'Panel Auto-Login' in your Client Area to sign straight into game.panel.sparrowx.net via HMAC-signed short-lived SSO tokens without typing a separate password.",
-        code: {
-          label: "/opt/sparrowxdbs/.env",
-          language: "bash",
-          snippet: `PTERO_URL="https://game.panel.sparrowx.net"
-PTERO_APPLICATION_API_KEY="ptla_your_application_key"
-PTERO_CLIENT_API_KEY="ptlc_your_client_key"
-PTERO_SSO_SECRET="your_shared_hmac_secret"`,
-        },
+          "Click 'Panel Auto-Login' in your Client Area to sign straight into game.panel.sparrowx.net via signed short-lived SSO tokens without typing a separate password.",
+        bullets: [
+          "Full live console, SFTP file manager, scheduled backups, and startup variable editor.",
+          "Built-in Master Auto-Fix diagnostics for crash loops, EULA prompts, Java versions, and port conflicts.",
+        ],
       },
       {
         id: "netsec-ddos",

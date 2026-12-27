@@ -139,7 +139,13 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             err && typeof err === "object" && "code" in err
               ? String((err as { code?: unknown }).code || "")
               : "";
-          const msg = err instanceof Error ? err.message : "Action failed.";
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
+          const msg = sanitizePublicErrorMessage(
+            err,
+            "We ran into an error performing this action. Please try again or contact support.",
+          );
           return Response.json(
             { ok: false, ...(code ? { code } : {}), error: msg },
             { status: code === "FORBIDDEN" ? 403 : 400, headers: NO_STORE },
@@ -187,11 +193,17 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             err && typeof err === "object" && "code" in err
               ? String((err as { code?: unknown }).code || "")
               : "";
+          const { sanitizePublicErrorMessage } = await import(
+            "@/lib/server/tenant-security.server"
+          );
           return Response.json(
             {
               ok: false,
               ...(code ? { code } : {}),
-              error: err instanceof Error ? err.message : "Failed to update settings.",
+              error: sanitizePublicErrorMessage(
+                err,
+                "We ran into an error updating settings. Please try again or contact support.",
+              ),
             },
             { status: code === "FORBIDDEN" ? 403 : 400, headers: NO_STORE },
           );

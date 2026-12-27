@@ -81,17 +81,26 @@ export const Route = createFileRoute("/api/db/query")({
             position?: string;
           };
           const status = pgErr?.statusCode ? Number(pgErr.statusCode) : 400;
-          const message = err instanceof Error ? err.message : "Query execution failed";
+          const isSqlError = Boolean(pgErr?.pgCode || (pgErr?.code && /^[0-9A-Z]{5}$/.test(pgErr.code)));
+          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const message =
+            status >= 500
+              ? "Database query service is temporarily unavailable. Please try again."
+              : isSqlError && err instanceof Error
+                ? err.message
+                : sanitizePublicErrorMessage(err, "Query execution failed.");
           return Response.json(
             {
               ok: false,
               error: message,
-              ...(pgErr?.pgCode || pgErr?.code ? { pgCode: pgErr.pgCode || pgErr.code } : {}),
-              ...(pgErr?.detail ? { detail: pgErr.detail } : {}),
-              ...(pgErr?.hint ? { hint: pgErr.hint } : {}),
-              ...(pgErr?.position ? { position: pgErr.position } : {}),
+              ...(isSqlError && (pgErr?.pgCode || pgErr?.code)
+                ? { pgCode: pgErr.pgCode || pgErr.code }
+                : {}),
+              ...(isSqlError && pgErr?.detail ? { detail: pgErr.detail } : {}),
+              ...(isSqlError && pgErr?.hint ? { hint: pgErr.hint } : {}),
+              ...(isSqlError && pgErr?.position ? { position: pgErr.position } : {}),
             },
-            { status },
+            { status, headers: { "Cache-Control": "no-store" } },
           );
         }
       },

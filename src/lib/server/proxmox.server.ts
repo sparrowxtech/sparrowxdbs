@@ -2807,7 +2807,7 @@ export async function executeServerAction(
         if (drain.triggeredIds.includes(server.id)) {
           return {
             ok: true,
-            message: "Free IPv4 detected — automated Proxmox VM provisioning started.",
+            message: "Dedicated IPv4 allocated — automated SparrowX Cloud provisioning started.",
             server: serverStore.get(server.id) ?? server,
           };
         }
@@ -2828,7 +2828,7 @@ export async function executeServerAction(
 
     if (!getProxmoxConfigStatus().configured) {
       const msg =
-        "No live Proxmox VE hypervisor is connected. Configure PVE_URL and PVE_TOKEN_ID in server environment to execute physical power states.";
+        "Compute power controls are temporarily unavailable. Please try again or contact support.";
       return {
         ok: false,
         statusCode: 503,
@@ -2838,7 +2838,7 @@ export async function executeServerAction(
     }
     const pveRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/${input.action}`);
     if (!pveRes.ok) {
-      const msg = pveRes.error || `Failed to execute ${input.action} on Proxmox VE node.`;
+      const msg = `Failed to execute '${input.action}' on ${server.name}. Please try again or contact support.`;
       return {
         ok: false,
         statusCode: 502,
@@ -2865,7 +2865,7 @@ export async function executeServerAction(
     persistServerStoreToDisk();
     return {
       ok: true,
-      message: `Executed Proxmox '${input.action}' on ${server.name} (VMID ${server.vmid}).`,
+      message: `Executed '${input.action}' on ${server.name}.`,
       server,
       ...(proxmoxTask ? { proxmoxTask } : {}),
     };
@@ -2878,7 +2878,7 @@ export async function executeServerAction(
     }
     if (!getProxmoxConfigStatus().configured) {
       const msg =
-        "No live Proxmox VE hypervisor is connected. Configure Proxmox credentials to reinstall this server.";
+        "Server reinstall is temporarily unavailable. Please try again or contact support.";
       return {
         ok: false,
         statusCode: 503,
@@ -2889,7 +2889,7 @@ export async function executeServerAction(
     const nextOs = (input.os || "Ubuntu 24.04 LTS (Hardened)").trim();
     const regenRes = await regenerateProxmoxCloudInit(realNode, server.vmid);
     if (!regenRes.ok) {
-      const msg = regenRes.error || "Failed to regenerate Cloud-Init configuration on Proxmox.";
+      const msg = "Failed to prepare Cloud-Init configuration for reinstall. Please try again or contact support.";
       return {
         ok: false,
         statusCode: 502,
@@ -3116,7 +3116,7 @@ export async function executeServerAction(
 
     if (!getProxmoxConfigStatus().configured) {
       const msg =
-        "No live Proxmox VE hypervisor is connected. Configure Proxmox credentials before resetting VM passwords.";
+        "Password reset is temporarily unavailable. Please try again or contact support.";
       return {
         ok: false,
         statusCode: 503,
@@ -4079,7 +4079,7 @@ export async function getProxmoxVmRrdMetrics(
     return {
       ok: false,
       statusCode: 503,
-      error: "Proxmox VE credentials not configured.",
+      error: "Live compute telemetry is temporarily unavailable.",
       timeframe: safeTf,
       current: null,
       points: [],
@@ -4097,7 +4097,7 @@ export async function getProxmoxVmRrdMetrics(
     return {
       ok: false,
       statusCode: 502,
-      error: statusRes.error || rrdRes.error || "Failed to fetch live Proxmox metrics.",
+      error: "Failed to fetch live compute metrics.",
       timeframe: safeTf,
       current: null,
       points: [],

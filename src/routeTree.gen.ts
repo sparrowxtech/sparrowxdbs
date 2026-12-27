@@ -45,6 +45,7 @@ import { Route as ApiAdminMembersRouteImport } from './routes/api/admin/members'
 import { Route as ApiAdminPromosRouteImport } from './routes/api/admin/promos'
 import { Route as ApiAdminPteroSecurityRouteImport } from './routes/api/admin/ptero-security'
 import { Route as ApiAuthMasterSsoRouteImport } from './routes/api/auth/master-sso'
+import { Route as ApiAuthNetsecAdminCheckRouteImport } from './routes/api/auth/netsec-admin-check'
 import { Route as ApiAuthVerifyEmailRouteImport } from './routes/api/auth/verify-email'
 import { Route as ApiBillingDashboardRouteImport } from './routes/api/billing/dashboard'
 import { Route as ApiBillingInvoicesRouteImport } from './routes/api/billing/invoices'
@@ -72,6 +73,7 @@ import { Route as ApiGameEggsCatalogRouteImport } from './routes/api/game/eggs-c
 import { Route as ApiGamePanelSsoRouteImport } from './routes/api/game/panel-sso'
 import { Route as ApiGatewayKeysRouteImport } from './routes/api/gateway/keys'
 import { Route as ApiGatewayV1RouteImport } from './routes/api/gateway/v1'
+import { Route as ApiHealthSelfCareRouteImport } from './routes/api/health/self-care'
 import { Route as ApiInfraDiagnosticsRouteImport } from './routes/api/infra/diagnostics'
 import { Route as ApiInfraIpPoolRouteImport } from './routes/api/infra/ip-pool'
 import { Route as ApiInfraLatencyProbeRouteImport } from './routes/api/infra/latency-probe'
@@ -287,6 +289,11 @@ const ApiAuthMasterSsoRoute = ApiAuthMasterSsoRouteImport.update({
   path: '/api/auth/master-sso',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthNetsecAdminCheckRoute = ApiAuthNetsecAdminCheckRouteImport.update({
+  id: '/api/auth/netsec-admin-check',
+  path: '/api/auth/netsec-admin-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthVerifyEmailRoute = ApiAuthVerifyEmailRouteImport.update({
   id: '/api/auth/verify-email',
   path: '/api/auth/verify-email',
@@ -422,6 +429,11 @@ const ApiGatewayKeysRoute = ApiGatewayKeysRouteImport.update({
 const ApiGatewayV1Route = ApiGatewayV1RouteImport.update({
   id: '/api/gateway/v1',
   path: '/api/gateway/v1',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthSelfCareRoute = ApiHealthSelfCareRouteImport.update({
+  id: '/api/health/self-care',
+  path: '/api/health/self-care',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiInfraDiagnosticsRoute = ApiInfraDiagnosticsRouteImport.update({
@@ -636,6 +648,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
+  '/api/auth/netsec-admin-check': typeof ApiAuthNetsecAdminCheckRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/billing/dashboard': typeof ApiBillingDashboardRoute
   '/api/billing/invoices': typeof ApiBillingInvoicesRoute
@@ -663,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/gateway/keys': typeof ApiGatewayKeysRoute
   '/api/gateway/v1': typeof ApiGatewayV1Route
+  '/api/health/self-care': typeof ApiHealthSelfCareRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
@@ -735,6 +749,7 @@ export interface FileRoutesByTo {
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
+  '/api/auth/netsec-admin-check': typeof ApiAuthNetsecAdminCheckRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/billing/dashboard': typeof ApiBillingDashboardRoute
   '/api/billing/invoices': typeof ApiBillingInvoicesRoute
@@ -762,6 +777,7 @@ export interface FileRoutesByTo {
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/gateway/keys': typeof ApiGatewayKeysRoute
   '/api/gateway/v1': typeof ApiGatewayV1Route
+  '/api/health/self-care': typeof ApiHealthSelfCareRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
@@ -835,6 +851,7 @@ export interface FileRoutesById {
   '/api/admin/promos': typeof ApiAdminPromosRoute
   '/api/admin/ptero-security': typeof ApiAdminPteroSecurityRoute
   '/api/auth/master-sso': typeof ApiAuthMasterSsoRoute
+  '/api/auth/netsec-admin-check': typeof ApiAuthNetsecAdminCheckRoute
   '/api/auth/verify-email': typeof ApiAuthVerifyEmailRoute
   '/api/billing/dashboard': typeof ApiBillingDashboardRoute
   '/api/billing/invoices': typeof ApiBillingInvoicesRoute
@@ -862,6 +879,7 @@ export interface FileRoutesById {
   '/api/game/panel-sso': typeof ApiGamePanelSsoRoute
   '/api/gateway/keys': typeof ApiGatewayKeysRoute
   '/api/gateway/v1': typeof ApiGatewayV1Route
+  '/api/health/self-care': typeof ApiHealthSelfCareRoute
   '/api/infra/diagnostics': typeof ApiInfraDiagnosticsRoute
   '/api/infra/ip-pool': typeof ApiInfraIpPoolRoute
   '/api/infra/latency-probe': typeof ApiInfraLatencyProbeRoute
@@ -936,6 +954,7 @@ export interface FileRouteTypes {
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
     | '/api/auth/master-sso'
+    | '/api/auth/netsec-admin-check'
     | '/api/auth/verify-email'
     | '/api/billing/dashboard'
     | '/api/billing/invoices'
@@ -963,6 +982,7 @@ export interface FileRouteTypes {
     | '/api/game/panel-sso'
     | '/api/gateway/keys'
     | '/api/gateway/v1'
+    | '/api/health/self-care'
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
@@ -1035,6 +1055,7 @@ export interface FileRouteTypes {
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
     | '/api/auth/master-sso'
+    | '/api/auth/netsec-admin-check'
     | '/api/auth/verify-email'
     | '/api/billing/dashboard'
     | '/api/billing/invoices'
@@ -1062,6 +1083,7 @@ export interface FileRouteTypes {
     | '/api/game/panel-sso'
     | '/api/gateway/keys'
     | '/api/gateway/v1'
+    | '/api/health/self-care'
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
@@ -1134,6 +1156,7 @@ export interface FileRouteTypes {
     | '/api/admin/promos'
     | '/api/admin/ptero-security'
     | '/api/auth/master-sso'
+    | '/api/auth/netsec-admin-check'
     | '/api/auth/verify-email'
     | '/api/billing/dashboard'
     | '/api/billing/invoices'
@@ -1161,6 +1184,7 @@ export interface FileRouteTypes {
     | '/api/game/panel-sso'
     | '/api/gateway/keys'
     | '/api/gateway/v1'
+    | '/api/health/self-care'
     | '/api/infra/diagnostics'
     | '/api/infra/ip-pool'
     | '/api/infra/latency-probe'
@@ -1233,6 +1257,7 @@ export interface RootRouteChildren {
   ApiAdminPromosRoute: typeof ApiAdminPromosRoute
   ApiAdminPteroSecurityRoute: typeof ApiAdminPteroSecurityRoute
   ApiAuthMasterSsoRoute: typeof ApiAuthMasterSsoRoute
+  ApiAuthNetsecAdminCheckRoute: typeof ApiAuthNetsecAdminCheckRoute
   ApiAuthVerifyEmailRoute: typeof ApiAuthVerifyEmailRoute
   ApiBillingDashboardRoute: typeof ApiBillingDashboardRoute
   ApiBillingInvoicesRoute: typeof ApiBillingInvoicesRoute
@@ -1260,6 +1285,7 @@ export interface RootRouteChildren {
   ApiGamePanelSsoRoute: typeof ApiGamePanelSsoRoute
   ApiGatewayKeysRoute: typeof ApiGatewayKeysRoute
   ApiGatewayV1Route: typeof ApiGatewayV1Route
+  ApiHealthSelfCareRoute: typeof ApiHealthSelfCareRoute
   ApiInfraDiagnosticsRoute: typeof ApiInfraDiagnosticsRoute
   ApiInfraIpPoolRoute: typeof ApiInfraIpPoolRoute
   ApiInfraLatencyProbeRoute: typeof ApiInfraLatencyProbeRoute
@@ -1548,6 +1574,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthMasterSsoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/netsec-admin-check': {
+      id: '/api/auth/netsec-admin-check'
+      path: '/api/auth/netsec-admin-check'
+      fullPath: '/api/auth/netsec-admin-check'
+      preLoaderRoute: typeof ApiAuthNetsecAdminCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/verify-email': {
       id: '/api/auth/verify-email'
       path: '/api/auth/verify-email'
@@ -1735,6 +1768,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gateway/v1'
       fullPath: '/api/gateway/v1'
       preLoaderRoute: typeof ApiGatewayV1RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health/self-care': {
+      id: '/api/health/self-care'
+      path: '/api/health/self-care'
+      fullPath: '/api/health/self-care'
+      preLoaderRoute: typeof ApiHealthSelfCareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/infra/diagnostics': {
@@ -2047,6 +2087,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPromosRoute: ApiAdminPromosRoute,
   ApiAdminPteroSecurityRoute: ApiAdminPteroSecurityRoute,
   ApiAuthMasterSsoRoute: ApiAuthMasterSsoRoute,
+  ApiAuthNetsecAdminCheckRoute: ApiAuthNetsecAdminCheckRoute,
   ApiAuthVerifyEmailRoute: ApiAuthVerifyEmailRoute,
   ApiBillingDashboardRoute: ApiBillingDashboardRoute,
   ApiBillingInvoicesRoute: ApiBillingInvoicesRoute,
@@ -2074,6 +2115,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGamePanelSsoRoute: ApiGamePanelSsoRoute,
   ApiGatewayKeysRoute: ApiGatewayKeysRoute,
   ApiGatewayV1Route: ApiGatewayV1Route,
+  ApiHealthSelfCareRoute: ApiHealthSelfCareRoute,
   ApiInfraDiagnosticsRoute: ApiInfraDiagnosticsRoute,
   ApiInfraIpPoolRoute: ApiInfraIpPoolRoute,
   ApiInfraLatencyProbeRoute: ApiInfraLatencyProbeRoute,

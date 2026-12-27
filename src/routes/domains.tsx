@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 
 export const Route = createFileRoute("/domains")({
   head: () =>
@@ -105,7 +106,7 @@ function GlobalDomainsPage() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        toast.error(d?.error || "Could not remove domain.");
+        toast.error(sanitizePublicUiError(d?.error, "Could not remove domain."));
         return;
       }
       toast.success("Domain removed.");

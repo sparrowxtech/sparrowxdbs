@@ -130,7 +130,7 @@ export function enrichEggCatalogWithLivePanel(
       installed: true,
       name: live.eggName || `Egg #${live.egg}`,
       category: live.nestName || "Custom",
-      description: live.description || `Live installed egg on Pterodactyl Panel (${live.nestName}).`,
+      description: live.description || `Live installed runtime on SparrowX Game Panel (${live.nestName}).`,
       author: "sparrowx-panel",
       dockerImage: live.dockerImage || "",
       repoPath: `panel/nest-${live.nest}/egg-${live.egg}.json`,
