@@ -16,13 +16,10 @@ import type { InfraRegionId } from "@/lib/infra-plans";
 
 export function Pricing({ service }: { service: Service }) {
   const { data: me } = useSessionSummary();
-  const [selectedRegion, setSelectedRegion] = useState<InfraRegionId>("sg-sin");
+  const [selectedRegion, setSelectedRegion] = useState<InfraRegionId>("in-mum");
 
   const regionNames: Record<string, string> = {
     "in-mum": "Mumbai, India (BOM)",
-    "in-maa": "Tamil Nadu, India (MAA)",
-    "sg-sin": "Singapore APAC (SIN)",
-    "uk-lon": "London, UK (LON)",
   };
 
   return (
@@ -48,10 +45,7 @@ export function Pricing({ service }: { service: Service }) {
         >
           {(
             [
-              { id: "in-mum", label: "Mumbai, IN" },
-              { id: "in-maa", label: "Tamil Nadu, IN" },
-              { id: "sg-sin", label: "Singapore" },
-              { id: "uk-lon", label: "London, UK" },
+              { id: "in-mum", label: "Mumbai, India (BOM)" },
             ] as const
           ).map((r) => {
             const isSelected = selectedRegion === r.id;

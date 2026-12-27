@@ -62,7 +62,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     homeHref: "/infra",
     badge: "KVM VPS · VDS · RDP",
     tagline:
-      "Provision and control dedicated Intel Xeon Gold ECC NVMe KVM servers across Mumbai, Singapore, and Sydney.",
+      "Provision and control dedicated Intel Xeon Gold ECC NVMe KVM servers in Mumbai, India.",
     highlights: [
       {
         title: "Dedicated NVMe KVM Compute",
@@ -73,8 +73,8 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
         detail: "Scan boot, network, firewall, disk, and RDP health with one-click automated repair.",
       },
       {
-        title: "Low-Latency APAC Infrastructure",
-        detail: "Singapore and Sydney nodes protected by always-on SparrowX NetSec filtering.",
+        title: "Low-Latency India Infrastructure",
+        detail: "Mumbai, India (IN · BOM) nodes protected by always-on SparrowX NetSec filtering.",
       },
     ],
   },

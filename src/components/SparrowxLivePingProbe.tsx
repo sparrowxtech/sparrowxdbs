@@ -42,7 +42,7 @@ export function SparrowxLivePingProbe({
   });
   const [latencyEstimate, setLatencyEstimate] = useState<LatencyEstimate | null>(null);
   const [targetMeta, setTargetMeta] = useState<LatencyTargetRegion>(
-    SPARROWX_PRIMARY_REGIONS[selectedRegion] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!,
+    SPARROWX_PRIMARY_REGIONS[selectedRegion] || SPARROWX_PRIMARY_REGIONS["in-mum"]!,
   );
 
   const fetchClientGeoAndProbe = useCallback(async (regionId: string) => {
@@ -51,7 +51,7 @@ export function SparrowxLivePingProbe({
       const tz =
         typeof Intl !== "undefined"
           ? Intl.DateTimeFormat().resolvedOptions().timeZone
-          : "Asia/Singapore";
+          : "Asia/Kolkata";
       const res = await fetch(
         `/api/infra/latency-probe?region=${regionId}&tz=${encodeURIComponent(tz)}`,
         { cache: "no-store" },
@@ -95,11 +95,11 @@ export function SparrowxLivePingProbe({
       countryCode: "IN",
       latitude: 13.0827,
       longitude: 80.2707,
-      isp: "APAC Fiber Network",
+      isp: "India Fiber Network",
     };
     setClientInfo(fallbackClient);
     const target =
-      SPARROWX_PRIMARY_REGIONS[regionId] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+      SPARROWX_PRIMARY_REGIONS[regionId] || SPARROWX_PRIMARY_REGIONS["in-mum"]!;
     setTargetMeta(target);
     const est = estimateFiberLatency(
       { lat: fallbackClient.latitude, lon: fallbackClient.longitude },
@@ -120,7 +120,7 @@ export function SparrowxLivePingProbe({
   const activeTarget =
     SPARROWX_PRIMARY_REGIONS[selectedRegion] ||
     targetMeta ||
-    SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+    SPARROWX_PRIMARY_REGIONS["in-mum"]!;
 
   if (compact) {
     return (
@@ -150,7 +150,7 @@ export function SparrowxLivePingProbe({
 
   return (
     <div
-      aria-label="Pre-Sale APAC Looking Glass and Live Latency Probe"
+      aria-label="Pre-Sale India Looking Glass and Live Latency Probe"
       className="relative overflow-hidden rounded-2xl border border-sky-400/20 bg-gradient-to-br from-[#0c101a] via-[#080b12] to-[#05060A] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
     >
       <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-sky-500/10 blur-[60px]" />
@@ -164,7 +164,7 @@ export function SparrowxLivePingProbe({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-display text-sm font-semibold text-white tracking-wide">
-                APAC Pre-Sale Looking Glass &amp; Latency Probe
+                India Pre-Sale Looking Glass &amp; Latency Probe
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
                 <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -172,7 +172,7 @@ export function SparrowxLivePingProbe({
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Verify real-world round-trip latency from your connection to our Singapore and Sydney APAC infrastructure nodes.
+              Verify real-world round-trip latency from your connection to our Mumbai, India (in-mum · BOM) infrastructure node.
             </p>
           </div>
         </div>
@@ -207,8 +207,6 @@ export function SparrowxLivePingProbe({
             <div className="font-semibold text-white text-sm flex items-center gap-2">
               <span>{clientInfo ? `${clientInfo.city}, ${clientInfo.country}` : "Detecting Location..."}</span>
               {clientInfo?.countryCode === "IN" && <span>🇮🇳</span>}
-              {clientInfo?.countryCode === "SG" && <span>🇸🇬</span>}
-              {clientInfo?.countryCode === "AU" && <span>🇦🇺</span>}
               {clientInfo?.countryCode === "GB" && <span>🇬🇧</span>}
             </div>
             <div className="font-mono text-xs text-zinc-400 mt-1 flex items-center gap-2">
@@ -223,12 +221,12 @@ export function SparrowxLivePingProbe({
           </div>
         </div>
 
-        {/* Box 2: Target APAC Node */}
+        {/* Box 2: Target India Node */}
         <div className="rounded-xl border border-white/10 bg-[#07090F] p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
               <span className="flex items-center gap-1.5">
-                <Globe2 className="size-3.5 text-sky-400" aria-hidden="true" /> Target APAC Node
+                <Globe2 className="size-3.5 text-sky-400" aria-hidden="true" /> Target India Node
               </span>
               <span className="font-mono text-[10px] text-sky-400 font-bold">
                 {activeTarget.code}
@@ -279,16 +277,16 @@ export function SparrowxLivePingProbe({
             </div>
           </div>
           <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-sky-400/90 truncate">
-            {latencyEstimate?.cableTransit || "APAC Regional Fiber Route"}
+            {latencyEstimate?.cableTransit || "India Direct Fiber Route"}
           </div>
         </div>
       </div>
 
-      {/* Unified APAC Region Selector Pills: Singapore & Sydney, Australia */}
+      {/* India Infrastructure Region Selector Pills: Mumbai, India (in-mum / BOM) */}
       {onSelectRegion && (
         <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-zinc-400">
-            Test APAC Infrastructure Node (Same Price · 0% Sydney Surcharge):
+            Test India Infrastructure Node (Mumbai · in-mum / BOM):
           </span>
           <div className="flex flex-wrap gap-2">
             {INFRA_REGIONS.map((hub) => {

@@ -63,7 +63,7 @@ export interface RegionNetworkDefaults {
 
 export function normalizeInfraRegion(region?: string): string {
   const raw = (region || "").trim().toLowerCase();
-  if (!raw) return "sg-sin";
+  if (!raw) return "in-mum";
   if (
     raw === "in-bom" ||
     raw === "in-bom1" ||
@@ -212,7 +212,7 @@ async function ensurePgTable(pool: pg.Pool): Promise<boolean> {
         cidr_prefix INTEGER NOT NULL DEFAULT 24,
         gateway TEXT NOT NULL DEFAULT '10.10.10.1',
         bridge TEXT NOT NULL DEFAULT 'vmbr1',
-        region TEXT NOT NULL DEFAULT 'sg-sin',
+        region TEXT NOT NULL DEFAULT 'in-mum',
         status TEXT NOT NULL DEFAULT 'free',
         assigned_server_id TEXT,
         assigned_vmid INTEGER,
@@ -264,7 +264,7 @@ function mapPgRow(row: Record<string, unknown>): OvhTunnelIpEntry {
     cidrPrefix: Number(row.cidr_prefix || 24),
     gateway: String(row.gateway || getDefaultGateway()),
     bridge: String(row.bridge || getDefaultBridge()),
-    region: String(row.region || "sg-sin"),
+    region: String(row.region || "in-mum"),
     status:
       row.status === "assigned" || row.status === "reserved" ? row.status : "free",
     ...(row.assigned_server_id ? { assignedServerId: String(row.assigned_server_id) } : {}),
@@ -354,9 +354,9 @@ async function insertDiskEntryToPg(
 
 /**
  * Parses bulk IP pair lines such as:
- *   51.79.10.11=10.10.10.11
- *   51.79.10.12,10.10.10.12,10.10.10.1,vmbr1,sg-sin
- *   51.79.10.13:10.10.10.13
+ *   51.79.10.11=10.10.20.11
+ *   51.79.10.12,10.10.20.12,10.10.20.1,vmbr2,in-mum
+ *   51.79.10.13:10.10.20.13
  */
 export function parseOvhIpPoolLines(raw: string): Array<{
   publicIpv4: string;
@@ -604,7 +604,7 @@ export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {
   const skipped: string[] = [];
 
   for (const item of parsed) {
-    const region = normalizeInfraRegion(item.region || defaults?.region || "sg-sin");
+    const region = normalizeInfraRegion(item.region || defaults?.region || "in-mum");
     const regionDefaults = getRegionNetworkDefaults(region);
     const res = await addOvhTunnelIp({
       publicIpv4: item.publicIpv4,
@@ -625,9 +625,9 @@ export async function bulkImportOvhTunnelIps(rawText: string, defaults?: {
 }
 
 /**
- * Atomically allocates the next free OVH Public IPv4 <-> Proxmox Tunnel IP pair.
- * Strictly matches the requested region (no cross-region fallback) so Singapore VMs
- * always get Singapore IPs (vmbr1) and India VMs always get India IPs (vmbr2).
+ * Atomically allocates the next free Public IPv4 <-> Proxmox Tunnel IP pair.
+ * Strictly matches the requested region (no cross-region fallback) so India VMs
+ * always receive Mumbai, India (in-mum / vmbr2) IPs.
  */
 export async function allocateOvhTunnelIp(input: {
   serverId: string;

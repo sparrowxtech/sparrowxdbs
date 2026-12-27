@@ -8,9 +8,7 @@ interface OvhIpPoolManagerProps {
 }
 
 const REGION_PRESETS = [
-  { id: "sg-sin", label: "Singapore (sg-sin · vmbr1)", shortLabel: "SG", gateway: "10.10.10.1", bridge: "vmbr1" },
   { id: "in-mum", label: "Mumbai, India (in-mum · vmbr2)", shortLabel: "IN", gateway: "10.10.20.1", bridge: "vmbr2" },
-  { id: "au-syd", label: "Sydney (au-syd)", shortLabel: "AU", gateway: "10.10.10.1", bridge: "vmbr1" },
 ] as const;
 
 export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
@@ -29,9 +27,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
   // Single-add form
   const [publicIpv4, setPublicIpv4] = useState("");
   const [tunnelPrivateIp, setTunnelPrivateIp] = useState("");
-  const [gateway, setGateway] = useState("10.10.10.1");
-  const [bridge, setBridge] = useState("vmbr1");
-  const [region, setRegion] = useState("sg-sin");
+  const [gateway, setGateway] = useState("10.10.20.1");
+  const [bridge, setBridge] = useState("vmbr2");
+  const [region, setRegion] = useState("in-mum");
   const [notes, setNotes] = useState("");
 
   const handleRegionChange = (nextRegion: string) => {
@@ -122,9 +120,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         body: JSON.stringify({
           publicIpv4: publicIpv4.trim(),
           tunnelPrivateIp: tunnelPrivateIp.trim(),
-          gateway: gateway.trim() || "10.10.10.1",
-          bridge: bridge.trim() || "vmbr1",
-          region: region.trim() || "sg-sin",
+          gateway: gateway.trim() || "10.10.20.1",
+          bridge: bridge.trim() || "vmbr2",
+          region: region.trim() || "in-mum",
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         }),
       });
@@ -171,9 +169,9 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         body: JSON.stringify({
           action: "bulk",
           lines: bulkLines,
-          gateway: gateway.trim() || "10.10.10.1",
-          bridge: bridge.trim() || "vmbr1",
-          region: region.trim() || "sg-sin",
+          gateway: gateway.trim() || "10.10.20.1",
+          bridge: bridge.trim() || "vmbr2",
+          region: region.trim() || "in-mum",
         }),
       });
       const data = (await res.json()) as {
@@ -366,7 +364,6 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           </h3>
           <p className="text-xs text-zinc-400 mt-1 break-words">
             Paid <span className="text-sky-300 font-semibold">Core Compute</span> VPS orders route{" "}
-            <code className="text-sky-300">Singapore (sg-sin · vmbr1 · 10.10.10.x)</code> or{" "}
             <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.
           </p>
         </div>

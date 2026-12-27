@@ -61,7 +61,7 @@ const TIER_OPTIONS = [
     name: "Scale",
     price: "₹1,999 / mo",
     specs: "4 vCPU · 8 GB RAM · 300 Mbps · 2 TB/mo",
-    note: "High-concurrency APAC workloads",
+    note: "High-concurrency India workloads",
   },
 ];
 
@@ -137,7 +137,7 @@ function NewDeployProjectPage() {
   const [detectRequiresAuth, setDetectRequiresAuth] = useState(false);
   const [showManualOverrides, setShowManualOverrides] = useState(false);
   const [customOverridesEdited, setCustomOverridesEdited] = useState(false);
-  const [region, setRegion] = useState<"Mumbai IN-1" | "Chennai IN-2" | "Singapore SG-1">(
+  const [region, setRegion] = useState<"Mumbai IN-1" | "Chennai IN-2">(
     "Mumbai IN-1",
   );
   const [tier, setTier] = useState<"starter" | "growth" | "scale">("starter");
@@ -837,9 +837,6 @@ function NewDeployProjectPage() {
                   </option>
                   <option value="Chennai IN-2" className="bg-[#090B11]">
                     Chennai IN-2 (MAA)
-                  </option>
-                  <option value="Singapore SG-1" className="bg-[#090B11]">
-                    Singapore SG-1 (SIN)
                   </option>
                 </select>
               </div>

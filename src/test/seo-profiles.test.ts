@@ -212,8 +212,8 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     const infraText = JSON.stringify(SEO_PROFILES.infra).toLowerCase();
     expect(infraText).toContain("mumbai");
     expect(infraText).toContain("india");
-    expect(infraText).toContain("singapore");
-    expect(infraText).toContain("sydney");
+    expect(infraText).not.toContain("singapore");
+    expect(infraText).not.toContain("sydney");
 
     // Clean non-redirecting master sitemap & subdomain sitemaps
     const masterSitemap = buildHostSitemapXml("sparrowx.net");

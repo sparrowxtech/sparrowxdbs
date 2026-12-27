@@ -1318,10 +1318,10 @@ export async function getDbClusterHealth(): Promise<DbClusterHealth> {
       hostMemUsedPct,
       latencyMs: Date.now() - started,
       sslMode: process.env.NODE_ENV === "production" ? "prefer" : "local",
-      originRegion: process.env.SPARROWX_ORIGIN_REGION || "ap-southeast-2",
-      originLocation: process.env.SPARROWX_ORIGIN_LOCATION || "Sydney, Australia",
+      originRegion: process.env.SPARROWX_ORIGIN_REGION || "in-mum",
+      originLocation: process.env.SPARROWX_ORIGIN_LOCATION || "Mumbai, India",
       originDatacenter:
-        process.env.SPARROWX_ORIGIN_DATACENTER || "SparrowX SYD-1 · Sovereign PostgreSQL Node",
+        process.env.SPARROWX_ORIGIN_DATACENTER || "SparrowX BOM-1 · Sovereign PostgreSQL Node",
       checkedAt: new Date().toISOString(),
     };
   } finally {

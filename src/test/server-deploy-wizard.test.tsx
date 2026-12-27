@@ -348,7 +348,7 @@ describe("ServerDeployWizard (Guided 3-Step Smart Creator)", () => {
 
     // Step 3 Review: secrets masked, region shown, NO visible "Razorpay" when coins are short
     expect(screen.getByText(/Step 3 · Review Configuration/i)).toBeDefined();
-    expect(screen.getByText(/Region: Singapore \(sg-sin\)/i)).toBeDefined();
+    expect(screen.getByText(/Region: Mumbai, India \(in-mum\)/i)).toBeDefined();
     expect(screen.queryByText("cfxk_super_secret_license_123")).toBeNull();
     expect(screen.getByText("••••••••••")).toBeDefined();
     expect(screen.queryByText(/Razorpay/i)).toBeNull();

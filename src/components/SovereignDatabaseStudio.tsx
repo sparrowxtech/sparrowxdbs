@@ -708,15 +708,15 @@ function TopologyClusterPanel({
           {/* Database Hosting Location & Node Info */}
           {(() => {
             const HOST_LOCATIONS: Record<string, { city: string; country: string; node: string }> = {
-              "ap-southeast-2": {
-                city: "Sydney",
-                country: "Australia (Asia-Pacific)",
-                node: "SparrowX SYD-1 · Sovereign PostgreSQL Node",
-              },
               "ap-south-1": {
-                city: "Mumbai / Chennai",
-                country: "India (South Asia)",
-                node: "SparrowX IN-1 · Tier-IV Sovereign Node",
+                city: "Mumbai",
+                country: "India (in-mum · BOM)",
+                node: "SparrowX BOM-1 · Sovereign PostgreSQL Node",
+              },
+              "in-mum": {
+                city: "Mumbai",
+                country: "India (in-mum · BOM)",
+                node: "SparrowX BOM-1 · Sovereign PostgreSQL Node",
               },
               "eu-central-1": {
                 city: "Frankfurt",
@@ -972,7 +972,7 @@ export function SovereignDatabaseStudio({
   const [landingRegisterName, setLandingRegisterName] = useState<string>("");
   const [landingRegisterEmail, setLandingRegisterEmail] = useState<string>("");
   const [landingRegisterPassword, setLandingRegisterPassword] = useState<string>("");
-  const [landingRegisterRegion, setLandingRegisterRegion] = useState<"apac-sgp" | "eu-fra">("apac-sgp");
+  const [landingRegisterRegion, setLandingRegisterRegion] = useState<"in-mum" | "ap-south-1">("in-mum");
   const [landingSqlCustomResult, setLandingSqlCustomResult] = useState<{
     columns: string[];
     rows: Record<string, string>[];
@@ -1020,7 +1020,7 @@ export function SovereignDatabaseStudio({
 
   // Project General Settings state
   const [projectDisplayName, setProjectDisplayName] = useState<string>("sparrowx");
-  const [projectRegion, setProjectRegion] = useState<"ap-southeast-2" | "ap-south-1" | "eu-central-1">("ap-southeast-2");
+  const [projectRegion, setProjectRegion] = useState<"ap-south-1" | "in-mum">("ap-south-1");
   const [projectRefId] = useState<string>("spxdgufjgfyxflgvboq");
 
   useEffect(() => {
@@ -1030,7 +1030,7 @@ export function SovereignDatabaseStudio({
         const savedRegion = localStorage.getItem(`spx_project_region_${tenantSlug}`);
         if (savedName) setProjectDisplayName(savedName);
         else setProjectDisplayName(tenantSlug || "sparrowx");
-        if (savedRegion === "ap-southeast-2" || savedRegion === "ap-south-1" || savedRegion === "eu-central-1") {
+        if (savedRegion === "ap-south-1" || savedRegion === "in-mum") {
           setProjectRegion(savedRegion);
         }
       } catch {
@@ -3637,7 +3637,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 <ul className="space-y-1.5 text-zinc-300">
                   <li>• Focused startup engineering team rather than a mega-conglomerate.</li>
                   <li>• Purpose-built for PostgreSQL + pgvector workloads, not 50 legacy DB engines.</li>
-                  <li>• Primary compute cluster hosted in Sydney, Australia (SparrowX SYD-1) with global edge routing.</li>
+                  <li>• Primary compute cluster hosted in Mumbai, India (SparrowX BOM-1 · in-mum) with low-latency edge routing.</li>
                 </ul>
               </div>
             </div>
@@ -6964,14 +6964,13 @@ stream.addEventListener("change", (event) => {
                             value={projectRegion}
                             onChange={(e) =>
                               setProjectRegion(
-                                e.target.value as "ap-southeast-2" | "ap-south-1" | "eu-central-1"
+                                e.target.value as "ap-south-1" | "in-mum"
                               )
                             }
                             className="flex-1 h-9 rounded-md border border-[#2E2E2E] bg-[#050505] px-3 font-mono text-xs text-zinc-200"
                           >
-                            <option value="ap-southeast-2">ap-southeast-2 — Australia (Sydney · Primary Origin)</option>
-                            <option value="ap-south-1">ap-south-1 — South Asia (Chennai / Mumbai)</option>
-                            <option value="eu-central-1">eu-central-1 — Central Europe (Frankfurt)</option>
+                            <option value="ap-south-1">ap-south-1 — Mumbai, India (BOM · Primary Origin)</option>
+                            <option value="in-mum">in-mum — Mumbai, India (Direct KVM Origin)</option>
                           </select>
                           <button
                             type="button"

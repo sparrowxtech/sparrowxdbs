@@ -71,13 +71,13 @@ const PROMISES = [
     body: "Fair-share vCPU or 1:1 pinned cores—labeled clearly. Fixed monthly transfer with soft throttling, never surprise overages.",
   },
   {
-    title: "Strategic Footprint Across India, Singapore & Sydney",
+    title: "Dedicated India Infrastructure · Mumbai (in-mum)",
     heart: "💙",
     icon: Globe,
     accentText: "text-[#93B4FF]",
     accentBorder: "hover:border-[#5B87FF]/45",
     spotColor: "rgba(91, 135, 255, 0.16)",
-    body: "Low-latency routing in India, Singapore, and Sydney—close to your real users.",
+    body: "Low-latency routing anchored in Mumbai, India (in-mum / BOM)—close to your real users.",
   },
   {
     title: "Security Baked Into the Network",
@@ -629,8 +629,8 @@ export function SparrowxStoryPage() {
                       The early days were brutal.
                     </p>
                     <p>
-                      There were weeks when everything that could go wrong did. Power fluctuations tested our battery backups. Routing bottlenecks forced us to rethink how packets travel across the Asia-Pacific corridor between{" "}
-                      <strong className="text-white font-semibold">India, Singapore, and Sydney</strong>. Automated bots and DDoS floods hit our test nodes at the worst possible hours, teaching us cybersecurity not from a textbook, but in the trenches—packet by packet, rule by rule.
+                      There were weeks when everything that could go wrong did. Power fluctuations tested our battery backups. Routing bottlenecks forced us to rethink how packets travel across the India backbone from{" "}
+                      <strong className="text-white font-semibold">Mumbai, India (in-mum)</strong>. Automated bots and DDoS floods hit our test nodes at the worst possible hours, teaching us cybersecurity not from a textbook, but in the trenches—packet by packet, rule by rule.
                     </p>
                   </div>
 
@@ -651,8 +651,8 @@ export function SparrowxStoryPage() {
 
                   <p className="text-base leading-[1.75] text-zinc-300 text-pretty break-words">
                     Every failure forced us to become sharper. When a setup broke, we didn&apos;t patch over it—we stayed up until we understood{" "}
-                    <em className="text-zinc-100">why</em> it broke and engineered it so it wouldn&apos;t happen again. Slowly, the late-night crashes turned into rock-solid uptime. High latency turned into clean, low-ping paths spanning{" "}
-                    <strong className="text-white font-semibold">India, Singapore, and Sydney</strong>. Fragile setups turned into hardened, battle-tested infrastructure.
+                    <em className="text-zinc-100">why</em> it broke and engineered it so it wouldn&apos;t happen again. Slowly, the late-night crashes turned into rock-solid uptime. High latency turned into clean, low-ping paths anchored in{" "}
+                    <strong className="text-white font-semibold">Mumbai, India</strong>. Fragile setups turned into hardened, battle-tested infrastructure.
                   </p>
                 </div>
               </article>
@@ -837,7 +837,7 @@ export function SparrowxStoryPage() {
                           <>
                             Whether you are deploying your very first web app, running production databases, or scaling a business across{" "}
                             <strong className="text-white font-semibold">
-                              India, Singapore, and Sydney
+                              Mumbai and across India
                             </strong>
                             , you shouldn&apos;t have to fight your cloud infrastructure provider just to build something great.
                           </>
@@ -845,7 +845,7 @@ export function SparrowxStoryPage() {
                           <>
                             Whether you are launching your very first server, hosting a community of hundreds of players, or scaling a business across{" "}
                             <strong className="text-white font-semibold">
-                              India, Singapore, and Sydney
+                              Mumbai and across India
                             </strong>
                             , you shouldn&apos;t have to fight your hosting provider just to build something great.
                           </>

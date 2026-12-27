@@ -123,7 +123,7 @@ export interface SerializedDeployProject {
   rootDir: string;
   port: number;
   healthcheckPath: string;
-  region: "Mumbai IN-1" | "Chennai IN-2" | "Singapore SG-1";
+  region: "Mumbai IN-1" | "Chennai IN-2";
   tier: DeployTierId;
   status: "Ready" | "Building" | "Queued" | "Stopped" | "Failed";
   autoDeploy: boolean;
@@ -534,7 +534,7 @@ export async function listProjectsForActor(actor: DeployActor) {
       rootDir: r.rootDir,
       port: r.port,
       healthcheckPath: r.healthcheckPath,
-      region: (r.region as SerializedDeployProject["region"]) || "Mumbai IN-1",
+      region: r.region === "Chennai IN-2" ? "Chennai IN-2" : "Mumbai IN-1",
       tier: ((r.tier as DeployTierId) in DEPLOY_TIERS ? r.tier : "starter") as DeployTierId,
       status: (r.status as SerializedDeployProject["status"]) || "Queued",
       autoDeploy: r.autoDeploy,

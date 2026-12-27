@@ -52,7 +52,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "Where are SparrowX platform nodes hosted and what currency is pricing in?",
           answer:
-            "Primary Asia-Pacific database and edge nodes operate across Mumbai (India), Singapore, and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+            "Primary database and edge nodes operate in Mumbai, India (IN · BOM), backed by low-latency domestic routing. All plans are transparently priced in INR (₹) with zero surprise bandwidth overage fees.",
         },
         {
           question: "Does SparrowX include automated diagnostics and DDoS protection?",
@@ -74,12 +74,12 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold ECC KVM VPS and Dedicated VDS across Mumbai, Singapore & Sydney), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
+            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Intel Xeon Gold ECC KVM VPS and Dedicated VDS in Mumbai, India), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified Paymenter billing & 1-click Pterodactyl SSO), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
           answer:
-            "Primary Asia-Pacific compute and database nodes operate in Mumbai (India), Singapore, and Sydney, Australia, backed by global edge routing. All plans are transparently priced in INR (₹) with unified APAC pricing and zero surprise bandwidth overage fees.",
+            "Primary compute and database nodes operate in Mumbai, India (IN · BOM), backed by direct domestic routing. All plans are transparently priced in INR (₹) with zero surprise bandwidth overage fees.",
         },
         {
           question: "Does SparrowX include automated error diagnostics and DDoS protection?",
@@ -111,10 +111,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://sparrowx.net/",
     title: IAAS_ONLY_REVIEW_MODE
       ? "SparrowX — Managed Databases, Deploy PaaS & NetSec DDoS Defense"
-      : "SparrowX — APAC Cloud VPS, Managed Databases & Game Hosting",
+      : "SparrowX — India Cloud VPS, Managed Databases & Game Hosting",
     description: IAAS_ONLY_REVIEW_MODE
       ? "SparrowX Technologies: Managed PostgreSQL 16 databases, Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, API Gateway, and encrypted file drop."
-      : "SparrowX Technologies: Mumbai, Singapore & Sydney KVM VPS, managed PostgreSQL 16, NetSec DDoS defense, game hosting, Deploy PaaS, and encrypted file drop.",
+      : "SparrowX Technologies: Mumbai, India KVM VPS, managed PostgreSQL 16, NetSec DDoS defense, game hosting, Deploy PaaS, and encrypted file drop.",
     keywords:
       "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx iaas, sparrowx client area, sparrowx login, sparrowx ecosystem",
     ogTitle: IAAS_ONLY_REVIEW_MODE
@@ -122,7 +122,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
       : "SparrowX — Cloud Infra, Managed Databases, Game Hosting & NetSec",
     ogDescription: IAAS_ONLY_REVIEW_MODE
       ? "Developer cloud platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, NetSec Guard DDoS protection, and encrypted file transfer."
-      : "One account for Mumbai, Singapore & Sydney VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
+      : "One account for Mumbai, India VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
     ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
     twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
@@ -154,7 +154,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
-          areaServed: ["IN", "SG", "AU", "DE", "Global"],
+          areaServed: ["IN", "Global"],
           sameAs: [...SPARROWX_OFFICIAL_SOCIALS],
           contactPoint: [
             {
@@ -327,7 +327,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             name: "SparrowX Technologies",
             url: "https://sparrowx.net/",
           },
-          areaServed: ["India", "Singapore", "Asia", "Global"],
+          areaServed: ["India", "Global"],
           offers: {
             "@type": "AggregateOffer",
             lowPrice: "49",
@@ -383,19 +383,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "infra",
     siteName: "SparrowX Cloud Infra",
     canonicalUrl: "https://infra.sparrowx.net/",
-    title: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
+    title: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     description:
-      "Deploy Intel Xeon Gold ECC KVM VPS & Dedicated VDS in Mumbai (India), Singapore, and Sydney at unified APAC pricing with dedicated IPv4 allocation and zero surprise overage fees.",
+      "Deploy Intel Xeon Gold ECC KVM VPS & Dedicated VDS in Mumbai, India (IN · BOM) with dedicated IPv4 allocation and zero surprise overage fees.",
     keywords:
-      "india vps, mumbai vps, singapore vps, sydney vps, apac vps, budget game server vps, intel xeon gold game hosting, intel xeon gold vps, dedicated vds mumbai, dedicated vds singapore, dedicated vds sydney, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
-    ogTitle: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
+      "india vps, mumbai vps, budget game server vps, intel xeon gold game hosting, intel xeon gold vps, dedicated vds mumbai, dedicated vds india, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+    ogTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     ogDescription:
-      "Intel Xeon Gold ECC VPS & Dedicated VDS with identical unified pricing across Mumbai (India), Singapore, and Sydney, Australia.",
+      "Intel Xeon Gold ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage fees.",
     ogImage: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
-    ogImageAlt: "SparrowX Cloud Infra — Mumbai, Singapore and Sydney VPS & VDS",
-    twitterTitle: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney VPS & VDS",
+    ogImageAlt: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
+    twitterTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterDescription:
-      "Intel Xeon Gold ECC VPS & Dedicated VDS with unified Mumbai, Singapore & Sydney APAC pricing and zero surprise overage bills.",
+      "Intel Xeon Gold ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage bills.",
     iconHref: "/logos/sparrowx-silver.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
@@ -407,13 +407,13 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "Service",
           "@id": "https://infra.sparrowx.net/#service",
-          name: "SparrowX Cloud Infra — Mumbai (India), Singapore & Sydney VPS & VDS",
+          name: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
           serviceType: "Cloud VPS & Virtual Dedicated Server (VDS) Hosting",
           url: "https://infra.sparrowx.net/",
           image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
           description:
-            "Enterprise Intel Xeon Gold ECC KVM VPS and 1:1 pinned-core VDS across our Mumbai (India), Singapore, and Sydney, Australia APAC infrastructure nodes with automatic per-region IPv4 allocation.",
-          areaServed: ["India", "Singapore", "Australia", "Asia-Pacific"],
+            "Enterprise Intel Xeon Gold ECC KVM VPS and 1:1 pinned-core VDS in our Mumbai, India (IN · BOM) infrastructure node with automatic dedicated IPv4 allocation.",
+          areaServed: ["India"],
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -432,10 +432,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           mainEntity: [
             {
               "@type": "Question",
-              name: "How does automatic IPv4 allocation work for Mumbai (India) and Singapore VPS deployments?",
+              name: "How does automatic IPv4 allocation work for Mumbai, India VPS deployments?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Each APAC region maintains its own dedicated IPv4 pool. When you deploy in Mumbai (India) or Singapore, an available dedicated IPv4 from that exact region is assigned automatically—and if a region pool is temporarily exhausted, your server queues by priority and receives its dedicated IPv4 automatically as soon as capacity is added.",
+                text: "Our Mumbai, India (IN · BOM) node maintains a dedicated IPv4 pool. When you deploy in Mumbai, India, an available dedicated IPv4 is assigned automatically—and if the pool is temporarily exhausted, your server queues by priority and receives its dedicated IPv4 automatically as soon as capacity is added.",
               },
             },
             {
@@ -730,19 +730,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "netsec",
     siteName: "SparrowX NetSec Guard",
     canonicalUrl: "https://netsec.sparrowx.net/",
-    title: "SparrowX NetSec — Asia-Pacific L3/L4/L7 DDoS Protection, XDP & WireGuard",
+    title: "SparrowX NetSec — India L3/L4/L7 DDoS Protection, XDP & WireGuard",
     description:
-      "Stop DDoS attacks before they reach your server with SparrowX NetSec (netsec.sparrowx.net): 4 Asia-Pacific PoPs (Singapore, Mumbai, Tokyo, Sydney), kernel eBPF/XDP filtering, smart firewall, and WireGuard origin cloaking.",
+      "Stop DDoS attacks before they reach your server with SparrowX NetSec (netsec.sparrowx.net): Mumbai, India scrubbing PoP, kernel eBPF/XDP filtering, smart firewall, and WireGuard origin cloaking.",
     keywords:
-      "linux ddos protection, game server ddos protection, asia ddos mitigation, singapore ddos protection, india ddos protection, xdp firewall, ebpf ddos mitigation, wireguard tunnel protection, syn flood mitigation, udp flood protection, sparrowx netsec, netsec.sparrowx.net",
+      "linux ddos protection, game server ddos protection, india ddos mitigation, mumbai ddos protection, india ddos protection, xdp firewall, ebpf ddos mitigation, wireguard tunnel protection, syn flood mitigation, udp flood protection, sparrowx netsec, netsec.sparrowx.net",
     ogTitle: "SparrowX NetSec — Stop DDoS Attacks Before They Reach Your Server",
     ogDescription:
-      "Asia-Pacific L3/L4/L7 DDoS mitigation across Singapore, Mumbai, Tokyo, and Sydney with kernel eBPF/XDP scrubbing, WireGuard tunnels, and live threat radar.",
+      "India L3/L4/L7 DDoS mitigation in Mumbai with kernel eBPF/XDP scrubbing, WireGuard tunnels, and live threat radar.",
     ogImage: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
     ogImageAlt: "SparrowX NetSec — Autonomous Linux & Game Server DDoS Protection",
-    twitterTitle: "SparrowX NetSec — APAC L3/L4/L7 DDoS Protection & XDP Shield",
+    twitterTitle: "SparrowX NetSec — India L3/L4/L7 DDoS Protection & XDP Shield",
     twitterDescription:
-      "Filter SYN, UDP, and HTTP floods across 4 Asia-Pacific PoPs with eBPF/XDP scrubbing and WireGuard origin cloaking.",
+      "Filter SYN, UDP, and HTTP floods at our Mumbai, India scrubbing PoP with eBPF/XDP scrubbing and WireGuard origin cloaking.",
     iconHref: "/logos/sparrowx-netsec-3d.png",
     themeColor: "#FF223A",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -758,7 +758,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://netsec.sparrowx.net/",
           image: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
           description:
-            "Asia-Pacific L3/L4/L7 DDoS protection platform with 4 regional PoPs (Singapore, Mumbai, Tokyo, Sydney), eBPF/XDP scrubbing, smart firewall orchestration, WireGuard origin cloaking, and live threat radar.",
+            "India L3/L4/L7 DDoS protection platform powered by our Mumbai, India scrubbing PoP, eBPF/XDP filtering, smart firewall orchestration, WireGuard origin cloaking, and live threat radar.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -766,7 +766,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           featureList: [
             "Real-Time SYN, UDP, ICMP, and HTTP Flood Mitigation (<1s)",
-            "4 Asia-Pacific Scrubbing PoPs (Singapore, Mumbai, Tokyo, Sydney)",
+            "Mumbai, India Low-Latency Scrubbing PoP (IN · BOM)",
             "Encrypted WireGuard Origin IP Cloaking",
             "Managed Smart Firewall, Rate Limits & Live Attack Telemetry Dashboard",
           ],
@@ -785,7 +785,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "How does SparrowX NetSec protect game and Linux servers from DDoS attacks?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX NetSec routes inbound traffic through our 4 Asia-Pacific edge PoPs (Singapore, Mumbai, Tokyo, Sydney), strips SYN/UDP/ICMP/HTTP floods at kernel eBPF/XDP speed, and forwards only clean traffic over an encrypted WireGuard tunnel so attackers never see your real IP.",
+                text: "SparrowX NetSec routes inbound traffic through our Mumbai, India edge PoP, strips SYN/UDP/ICMP/HTTP floods at kernel eBPF/XDP speed, and forwards only clean traffic over an encrypted WireGuard tunnel so attackers never see your real IP.",
               },
             },
             {

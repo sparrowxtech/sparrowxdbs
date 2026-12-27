@@ -19,7 +19,7 @@ import {
 } from "./ovh-ip-pool.server";
 
 export interface GatewayProbeResult {
-  id: "ovh-sg" | "ovh-in" | "proxmox";
+  id: "ovh-in" | "proxmox";
   label: string;
   region: string;
   target: string | null;
@@ -59,7 +59,6 @@ export interface NetworkPulseReport {
     assigned: number;
     reserved: number;
     natReady: number;
-    singapore: RegionIpBreakdown;
     india: RegionIpBreakdown;
     other: RegionIpBreakdown;
   };
@@ -158,9 +157,8 @@ function summarizeBucket(region: string, items: OvhTunnelIpEntry[]): RegionIpBre
   };
 }
 
-function classifyRegion(rawRegion: string | undefined | null): "singapore" | "india" | "other" {
+function classifyRegion(rawRegion: string | undefined | null): "india" | "other" {
   const canonical = normalizeInfraRegion(rawRegion ?? undefined);
-  if (canonical === "sg-sin") return "singapore";
   if (canonical === "in-mum") return "india";
   return "other";
 }
@@ -265,45 +263,27 @@ export async function collectNetworkPulseReport(opts?: {
     // Keep empty counts if pool lookup fails temporarily
   }
 
-  const sgEntries: OvhTunnelIpEntry[] = [];
   const inEntries: OvhTunnelIpEntry[] = [];
   const otherEntries: OvhTunnelIpEntry[] = [];
   for (const entry of poolEntries) {
     const bucket = classifyRegion(entry.region);
-    if (bucket === "singapore") sgEntries.push(entry);
-    else if (bucket === "india") inEntries.push(entry);
+    if (bucket === "india") inEntries.push(entry);
     else otherEntries.push(entry);
   }
 
   // Resolve gateway probe targets
-  const sgCandidates = [
-    env("OVH_SG_GATEWAY_IP"),
-    env("OVH_SG_GATEWAY_HOST"),
-    env("SPARROWX_PUBLIC_IP"),
-  ].filter((v): v is string => Boolean(v && !isLoopbackHost(v)));
-  const sgHost = sgCandidates[0] || "ec2.ap-southeast-1.amazonaws.com";
-  const sgPort = Number(env("OVH_SG_PROBE_PORT")) || 443;
-
   const explicitInHost =
     env("OVH_INDIA_GATEWAY_IP") ||
     env("OVH_IN_GATEWAY_IP") ||
-    env("OVH_INDIA_GATEWAY_HOST");
+    env("OVH_INDIA_GATEWAY_HOST") ||
+    (env("SPARROWX_PUBLIC_IP") && !isLoopbackHost(env("SPARROWX_PUBLIC_IP") || "")
+      ? env("SPARROWX_PUBLIC_IP")
+      : undefined);
   const inHost = explicitInHost || inEntries[0]?.publicIpv4 || null;
   const explicitInPort = env("OVH_INDIA_PROBE_PORT");
   const inPort = Number(explicitInPort) || 22;
 
   const pveTarget = parseProxmoxTarget();
-
-  const sgProbePromise = probe(sgHost, sgPort, 2500).then(
-    (res): GatewayProbeResult => ({
-      id: "ovh-sg",
-      label: "OVH Singapore",
-      region: "sg-sin",
-      target: `${sgHost}:${sgPort}`,
-      status: res.ok ? "active" : "offline",
-      latencyMs: res.latencyMs,
-    }),
-  );
 
   const inProbePromise: Promise<GatewayProbeResult> = inHost
     ? (async () => {
@@ -311,7 +291,7 @@ export async function collectNetworkPulseReport(opts?: {
         if (primary.ok || explicitInPort) {
           return {
             id: "ovh-in" as const,
-            label: "OVH India",
+            label: "Mumbai, India Gateway",
             region: "in-mum",
             target: `${inHost}:${inPort}`,
             status: primary.ok ? ("active" as const) : ("offline" as const),
@@ -321,7 +301,7 @@ export async function collectNetworkPulseReport(opts?: {
         const fallback = await probe(inHost, 443, 2500);
         return {
           id: "ovh-in" as const,
-          label: "OVH India",
+          label: "Mumbai, India Gateway",
           region: "in-mum",
           target: fallback.ok ? `${inHost}:443` : `${inHost}:${inPort}`,
           status: fallback.ok ? ("active" as const) : ("offline" as const),
@@ -330,7 +310,7 @@ export async function collectNetworkPulseReport(opts?: {
       })()
     : Promise.resolve({
         id: "ovh-in" as const,
-        label: "OVH India",
+        label: "Mumbai, India Gateway",
         region: "in-mum",
         target: null,
         status: "unconfigured" as const,
@@ -364,8 +344,7 @@ export async function collectNetworkPulseReport(opts?: {
     }),
   );
 
-  const [sgRes, inRes, pveRes, indiaStates] = await Promise.all([
-    sgProbePromise,
+  const [inRes, pveRes, indiaStates] = await Promise.all([
     inProbePromise,
     pveProbePromise,
     indiaProbesPromise,
@@ -389,10 +368,9 @@ export async function collectNetworkPulseReport(opts?: {
   return {
     generatedAt,
     host: hostName,
-    gateways: [sgRes, inRes, pveRes],
+    gateways: [inRes, pveRes],
     ipPool: {
       ...poolTotals,
-      singapore: summarizeBucket("sg-sin", sgEntries),
       india: summarizeBucket("in-mum", inEntries),
       other: summarizeBucket("other", otherEntries),
     },
@@ -419,12 +397,11 @@ function formatZoneLines(items: IndiaStateLatencyResult[]): string {
 }
 
 export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
-  const sg = report.gateways.find((g) => g.id === "ovh-sg");
   const ind = report.gateways.find((g) => g.id === "ovh-in");
   const pve = report.gateways.find((g) => g.id === "proxmox");
 
   const hasOffline =
-    sg?.status === "offline" || ind?.status === "offline" || pve?.status === "offline";
+    ind?.status === "offline" || pve?.status === "offline";
   const hasDegraded =
     pve?.status === "unconfigured" ||
     (report.indiaStats.total > 0 &&
@@ -482,9 +459,6 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
     `Free: **${report.ipPool.free}**\nAssigned: **${report.ipPool.assigned}**\nTotal: **${report.ipPool.total}** · NAT: **${report.ipPool.natReady}**` +
     (report.ipPool.reserved > 0 ? `\nReserved: **${report.ipPool.reserved}**` : "");
 
-  const sgPoolValue =
-    `Free: **${report.ipPool.singapore.free}**\nAssigned: **${report.ipPool.singapore.assigned}**\nTotal: **${report.ipPool.singapore.total}** · NAT: **${report.ipPool.singapore.natReady}**`;
-
   const indiaPoolValue =
     report.ipPool.india.total === 0
       ? "Free: **0**\nAssigned: **0**\nTotal: **0** · _Standby_"
@@ -495,12 +469,12 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
       name: "SparrowX Infrastructure Telemetry",
       icon_url: logoUrl,
     },
-    title: "Live OVH Network, IP Pool & All-India Latency Pulse",
+    title: "Live India Network, IP Pool & All-India Latency Pulse",
     description: `${statusPill} · India Avg: \`${avgText}\` · Best: \`${bestText}\` · Reachable: **${report.indiaStats.reachable}/${report.indiaStats.total}** · Updated <t:${unixSec}:R>`,
     color,
     fields: [
       {
-        name: "OVH & Proxmox Nodes",
+        name: "India & Proxmox Nodes",
         value: gatewayLines.join("\n").slice(0, 1020),
         inline: false,
       },
@@ -510,12 +484,7 @@ export function formatNetworkPulseDiscordPayload(report: NetworkPulseReport) {
         inline: true,
       },
       {
-        name: "OVH Singapore (sg-sin)",
-        value: sgPoolValue,
-        inline: true,
-      },
-      {
-        name: "OVH India (in-mum)",
+        name: "Mumbai, India (in-mum)",
         value: indiaPoolValue,
         inline: true,
       },

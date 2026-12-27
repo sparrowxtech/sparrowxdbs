@@ -9,7 +9,7 @@ import {
   INDIA_STATE_PROBES,
 } from "@/lib/server/network-telemetry-reporter.server";
 
-describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", () => {
+describe("Network Telemetry Reporter (10-min India Network & All-India Latency Pulse)", () => {
   const prevEnv = { ...process.env };
   const testDataDir = path.join(process.cwd(), "data-test-net-pulse");
 
@@ -38,18 +38,8 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     process.env = { ...prevEnv };
   });
 
-  it("aggregates Singapore & India IP pool counts, gateway status, and all 22 Indian states", async () => {
-    // Seed 2 Singapore IPs (1 free, 1 assigned) and 1 India IP (free)
-    await addOvhTunnelIp({
-      publicIpv4: "51.79.190.10",
-      tunnelPrivateIp: "10.10.10.10",
-      region: "sg-sin",
-    });
-    await addOvhTunnelIp({
-      publicIpv4: "51.79.190.11",
-      tunnelPrivateIp: "10.10.10.11",
-      region: "sg-sin",
-    });
+  it("aggregates India IP pool counts, gateway status, and all 22 Indian states", async () => {
+    // Seed 2 India IPs (1 free, 1 assigned) and 1 legacy non-India IP (classified as other)
     await addOvhTunnelIp({
       publicIpv4: "148.113.10.20",
       tunnelPrivateIp: "10.10.20.10",
@@ -57,17 +47,28 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
       bridge: "vmbr2",
       region: "in-mum",
     });
-
-    // Mark one Singapore IP as assigned via the real IP pool allocator
-    const allocated = await allocateOvhTunnelIp({
-      serverId: "srv_test_sg_1",
-      vmid: 101,
-      ownerEmail: "owner@sparrowx.net",
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.10.21",
+      tunnelPrivateIp: "10.10.20.11",
+      gateway: "10.10.20.1",
+      bridge: "vmbr2",
+      region: "in-mum",
+    });
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.10",
+      tunnelPrivateIp: "10.10.10.10",
       region: "sg-sin",
     });
-    expect(allocated?.region).toBe("sg-sin");
 
-    process.env.OVH_SG_GATEWAY_IP = "51.79.190.179";
+    // Mark one India IP as assigned via the real IP pool allocator
+    const allocated = await allocateOvhTunnelIp({
+      serverId: "srv_test_in_1",
+      vmid: 101,
+      ownerEmail: "owner@sparrowx.net",
+      region: "in-mum",
+    });
+    expect(allocated?.region).toBe("in-mum");
+
     process.env.OVH_INDIA_GATEWAY_IP = "148.113.10.1";
     process.env.PROXMOX_API_URL = "https://10.99.0.2:8006";
 
@@ -82,19 +83,19 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
       },
     });
 
-    expect(report.gateways.find((g) => g.id === "ovh-sg")?.status).toBe("active");
+    expect(report.gateways.map((g) => g.id)).toEqual(["ovh-in", "proxmox"]);
     expect(report.gateways.find((g) => g.id === "ovh-in")?.status).toBe("active");
     expect(report.gateways.find((g) => g.id === "proxmox")?.status).toBe("active");
 
     expect(report.ipPool.total).toBe(3);
     expect(report.ipPool.free).toBe(2);
     expect(report.ipPool.assigned).toBe(1);
-    expect(report.ipPool.singapore.total).toBe(2);
-    expect(report.ipPool.singapore.free).toBe(1);
-    expect(report.ipPool.singapore.assigned).toBe(1);
-    expect(report.ipPool.india.total).toBe(1);
+    expect(report.ipPool.india.total).toBe(2);
     expect(report.ipPool.india.free).toBe(1);
-    expect(report.ipPool.india.assigned).toBe(0);
+    expect(report.ipPool.india.assigned).toBe(1);
+    expect(report.ipPool.other.total).toBe(1);
+    expect(report.ipPool.other.free).toBe(1);
+    expect(report.ipPool.other.assigned).toBe(0);
 
     expect(report.indiaStates).toHaveLength(INDIA_STATE_PROBES.length);
     expect(report.indiaStates).toHaveLength(22);
@@ -103,7 +104,7 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     expect(report.indiaStats.avgMs).toBeGreaterThan(0);
   });
 
-  it("reports OVH India as STANDBY without leaking env hints, brands with SparrowX logo, and respects Discord field limits", async () => {
+  it("reports Mumbai, India gateway as STANDBY without leaking env hints, brands with SparrowX logo, and respects Discord field limits", async () => {
     const report = await collectNetworkPulseReport({
       probeFn: async () => ({ ok: true, latencyMs: 32 }),
     });
@@ -127,9 +128,11 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     expect(totalEmbedLen).toBeLessThanOrEqual(6000);
 
     const joined = embed.fields.map((f) => `${f.name}\n${f.value}`).join("\n");
-    expect(joined).toContain("OVH Singapore");
-    expect(joined).toContain("OVH India");
+    expect(joined).toContain("India & Proxmox Nodes");
+    expect(joined).toContain("Mumbai, India Gateway");
+    expect(joined).toContain("Mumbai, India (in-mum)");
     expect(joined).toContain("STANDBY");
+    expect(joined).not.toContain("OVH Singapore");
     expect(joined).not.toContain("OVH_INDIA_GATEWAY_IP");
     expect(joined).toContain("Free:");
     expect(joined).toContain("Assigned:");
@@ -138,7 +141,7 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     expect(joined).toContain("North India Latency");
     expect(joined).toContain("East & Central India Latency");
 
-    // When SG + Proxmox are active, standby OVH India alone keeps the embed green
+    // When Proxmox is active, standby India gateway alone keeps the embed green
     process.env.PROXMOX_API_URL = "https://10.99.0.2:8006";
     const healthyReport = await collectNetworkPulseReport({
       probeFn: async () => ({ ok: true, latencyMs: 32 }),
@@ -152,25 +155,29 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     expect(formatNetworkPulseDiscordPayload(offlineReport).embeds[0]!.color).toBe(0xef4444);
   });
 
-  it("classifies region aliases (in-bom, singapore) via normalizeInfraRegion", async () => {
-    await addOvhTunnelIp({
-      publicIpv4: "51.79.190.50",
-      tunnelPrivateIp: "10.10.10.50",
-      region: "singapore",
-    });
+  it("classifies India region aliases (in-bom, mumbai) into india bucket and legacy aliases into other", async () => {
     await addOvhTunnelIp({
       publicIpv4: "148.113.10.50",
       tunnelPrivateIp: "10.10.20.50",
       region: "in-bom",
+    });
+    await addOvhTunnelIp({
+      publicIpv4: "148.113.10.51",
+      tunnelPrivateIp: "10.10.20.51",
+      region: "mumbai",
+    });
+    await addOvhTunnelIp({
+      publicIpv4: "51.79.190.50",
+      tunnelPrivateIp: "10.10.10.50",
+      region: "sg-sin",
     });
 
     const report = await collectNetworkPulseReport({
       probeFn: async () => ({ ok: true, latencyMs: 25 }),
     });
 
-    expect(report.ipPool.singapore.total).toBe(1);
-    expect(report.ipPool.india.total).toBe(1);
-    expect(report.ipPool.other.total).toBe(0);
+    expect(report.ipPool.india.total).toBe(2);
+    expect(report.ipPool.other.total).toBe(1);
   });
 
   it("creates, edits in place, enforces cooldown, and recreates after 404", async () => {
@@ -213,10 +220,11 @@ describe("Network Telemetry Reporter (10-min OVH & All-India Latency Pulse)", ()
     expect(first.messageId).toBe("msg_1001");
     expect(calls[0]!.method).toBe("POST");
     expect(calls[0]!.url).toBe(`${webhook}?wait=true`);
-    expect(calls[0]!.body).toContain("Live OVH Network, IP Pool & All-India Latency Pulse");
+    expect(calls[0]!.body).toContain("Live India Network, IP Pool & All-India Latency Pulse");
     expect(calls[0]!.body).toContain("https://sparrowx.net/sparrowx-logo.png");
-    expect(calls[0]!.body).toContain("OVH Singapore");
-    expect(calls[0]!.body).toContain("OVH India");
+    expect(calls[0]!.body).toContain("Mumbai, India Gateway");
+    expect(calls[0]!.body).toContain("Proxmox Core");
+    expect(calls[0]!.body).not.toContain("OVH Singapore");
     expect(calls[0]!.body).toContain("29ms");
 
     // 2. Rapid tick with cooldown enabled is skipped without calling Discord

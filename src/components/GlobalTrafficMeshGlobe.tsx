@@ -93,14 +93,14 @@ export const PRESET_ORIGINS: OriginHostConfig[] = [
     ip: "139.99.131.135",
     allIps: ["139.99.131.135"],
     provider: "OVHcloud (AS16276)",
-    region: "Singapore / APAC Edge",
+    region: "Mumbai, India · IN-MUM",
     geo: {
-      lat: 1.3521,
-      lng: 103.8198,
-      country: "Singapore",
-      countryCode: "SG",
-      city: "Singapore",
-      flag: "🇸🇬",
+      lat: 19.076,
+      lng: 72.8777,
+      country: "India",
+      countryCode: "IN",
+      city: "Mumbai",
+      flag: "🇮🇳",
     },
     status: "Protected & Active",
     wafMode: "Active Shield",
@@ -128,9 +128,9 @@ const GLOBAL_VISITOR_NODES: Array<{
   { ipPrefix: "103.21.244", country: "India", countryCode: "IN", city: "Mumbai", flag: "🇮🇳", lat: 19.076, lng: 72.8777, isp: "Airtel Enterprise" },
   { ipPrefix: "51.15.42", country: "United Kingdom", countryCode: "GB", city: "London", flag: "🇬🇧", lat: 51.5074, lng: -0.1278, isp: "Vodafone UK" },
   { ipPrefix: "177.18.230", country: "Brazil", countryCode: "BR", city: "São Paulo", flag: "🇧🇷", lat: -23.5505, lng: -46.6333, isp: "Claro Brasil" },
-  { ipPrefix: "139.130.4", country: "Australia", countryCode: "AU", city: "Sydney", flag: "🇦🇺", lat: -33.8688, lng: 151.2093, isp: "Telstra Australia" },
+  { ipPrefix: "103.52.14", country: "India", countryCode: "IN", city: "Bengaluru", flag: "🇮🇳", lat: 12.9716, lng: 77.5946, isp: "Jio Fiber India" },
   { ipPrefix: "105.112.33", country: "Nigeria", countryCode: "NG", city: "Lagos", flag: "🇳🇬", lat: 6.5244, lng: 3.3792, isp: "MTN Nigeria" },
-  { ipPrefix: "146.190.11", country: "Singapore", countryCode: "SG", city: "Singapore", flag: "🇸🇬", lat: 1.3521, lng: 103.8198, isp: "Singtel Fiber" },
+  { ipPrefix: "103.98.11", country: "India", countryCode: "IN", city: "Chennai", flag: "🇮🇳", lat: 13.0827, lng: 80.2707, isp: "ACT Fibernet India" },
   { ipPrefix: "142.250.80", country: "Canada", countryCode: "CA", city: "Toronto", flag: "🇨🇦", lat: 43.6532, lng: -79.3832, isp: "Rogers Cable" },
   { ipPrefix: "194.67.210", country: "Netherlands", countryCode: "NL", city: "Amsterdam", flag: "🇳🇱", lat: 52.3676, lng: 4.9041, isp: "KPN Internet" },
   { ipPrefix: "185.190.141", country: "France", countryCode: "FR", city: "Paris", flag: "🇫🇷", lat: 48.8566, lng: 2.3522, isp: "Orange Telecom" },
@@ -239,15 +239,15 @@ export async function resolveDomainLiveDns(rawDomain: string): Promise<{
   // 4. Query live IP Geolocation to place the pin on the REAL datacenter
   const isSparrowxDomain = clean === "sparrowx.net" || clean.endsWith(".sparrowx.net");
   let provider = isSparrowxDomain ? "OVHcloud (AS16276)" : "Direct Host Provider";
-  let region = isSparrowxDomain ? "Singapore / APAC Edge" : "Global Edge Point";
+  let region = isSparrowxDomain ? "Mumbai, India · IN-MUM" : "Global Edge Point";
   let geo: GeoLocation = isSparrowxDomain
     ? {
-        lat: 1.3521,
-        lng: 103.8198,
-        country: "Singapore",
-        countryCode: "SG",
-        city: "Singapore",
-        flag: "🇸🇬",
+        lat: 19.076,
+        lng: 72.8777,
+        country: "India",
+        countryCode: "IN",
+        city: "Mumbai",
+        flag: "🇮🇳",
       }
     : {
         lat: 34.0119,

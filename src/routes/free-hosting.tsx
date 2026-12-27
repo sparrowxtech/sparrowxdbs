@@ -782,7 +782,7 @@ function FreeHostingPage() {
                 <Zap className="mt-0.5 size-4 shrink-0 text-sky-400" aria-hidden="true" />
                 <span>
                   {status?.upgradeBannerText ??
-                    "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF."}
+                    "Want Modpacks, Backups, Zero-Lag NVMe & Mumbai (in-mum) nodes? Upgrade with Sparrow Coins or 50% OFF."}
                 </span>
               </div>
               <div className="flex shrink-0 gap-2">
@@ -1115,7 +1115,7 @@ function FreeHostingPage() {
                       )}
 
                       <p className="text-[11px] leading-snug text-zinc-400">
-                        Need Modpacks, Backups, NVMe &amp; SG/SYD nodes?{" "}
+                        Need Modpacks, Backups, NVMe &amp; Mumbai (in-mum) nodes?{" "}
                         <Link to="/game/dashboard" search={{}} className="text-zinc-200 underline underline-offset-2 hover:text-white">
                           Upgrade with Sparrow Coins or 50% OFF
                         </Link>

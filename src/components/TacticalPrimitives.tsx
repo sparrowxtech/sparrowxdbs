@@ -297,7 +297,7 @@ export function LivingPerimeterRadar({
 
   const bomLatency = latencyMs;
   const maaLatency = Math.max(6, latencyMs - 2);
-  const sinLatency = latencyMs + 14;
+  const blrLatency = latencyMs + 6;
   const orgLatency = latencyMs + 6;
 
   const blips = [
@@ -320,11 +320,11 @@ export function LivingPerimeterRadar({
       alert: false,
     },
     {
-      id: "sin",
-      label: "SIN-EDGE",
-      region: "Singapore Core",
-      latencyVal: sinLatency,
-      latency: `${sinLatency}ms`,
+      id: "blr",
+      label: "BLR-EDGE",
+      region: "Bengaluru Core",
+      latencyVal: blrLatency,
+      latency: `${blrLatency}ms`,
       tls: "TLS 1.3",
       alert: isElevated,
     },

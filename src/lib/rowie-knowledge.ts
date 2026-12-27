@@ -116,8 +116,8 @@ export function getRowieQuickPrompts(service: RowieServiceId): RowieQuickPrompt[
         },
         {
           id: "infra-regions",
-          label: "Singapore vs Sydney nodes",
-          question: "Which APAC datacenter region should I deploy in?",
+          label: "Mumbai, India node & latency",
+          question: "Which India datacenter region and latency does SparrowX Cloud Infra offer?",
           pose: "running",
         },
       ];
@@ -281,13 +281,13 @@ export function resolveRowieInstantReply(
     };
   }
 
-  // 5. Regions / Ping / Singapore / Sydney / India latency
-  if (/region|ping|latency|singapore|sydney|apac|india|location|datacenter/.test(q)) {
+  // 5. Regions / Ping / India latency
+  if (/region|ping|latency|singapore|sydney|apac|india|mumbai|location|datacenter/.test(q)) {
     return {
       pose: "running",
       answer:
-        "Choose Singapore APAC for the lowest ping across India, Southeast Asia, and Middle East (~30–48 ms from South/West India). Choose Sydney APAC for Australia, New Zealand, and Oceania workloads. Every node includes always-on SparrowX NetSec L4/L7 DDoS mitigation.",
-      actions: [{ label: "Launch APAC Server", href: "/infra#catalog" }],
+        "All SparrowX Cloud Infra nodes operate directly in Mumbai, India (IN · BOM) for ultra-low latency across India (~5–35 ms nationwide). Every server includes always-on SparrowX NetSec L4/L7 DDoS mitigation.",
+      actions: [{ label: "Launch India Server", href: "/infra#catalog" }],
     };
   }
 

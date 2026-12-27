@@ -387,7 +387,7 @@ export const createProjectSchema = z.object({
     .default("./"),
   port: z.coerce.number().int().min(80).max(65535).default(3000),
   healthcheckPath: z.string().trim().startsWith("/").max(120).default("/"),
-  region: z.enum(["Mumbai IN-1", "Chennai IN-2", "Singapore SG-1"]).default("Mumbai IN-1"),
+  region: z.enum(["Mumbai IN-1", "Chennai IN-2"]).default("Mumbai IN-1"),
   tier: z.enum(["starter", "growth", "scale"]).default("starter"),
   attachManagedPostgres: z.boolean().default(false),
   autoDeploy: z.boolean().default(true),

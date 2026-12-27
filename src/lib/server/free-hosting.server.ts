@@ -267,7 +267,7 @@ export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
   discordInviteUrl: "https://discord.gg/JutnArETVD",
   motdBranding: "Powered by SparrowX.net",
   upgradeBannerText:
-    "Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.",
+    "Want Modpacks, Backups, Zero-Lag NVMe & Mumbai, India nodes? Upgrade with Sparrow Coins or 50% OFF.",
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -373,7 +373,7 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_config (
   discord_guild_id           TEXT,
   discord_invite_url         TEXT,
   motd_branding              TEXT NOT NULL DEFAULT 'Powered by SparrowX.net',
-  upgrade_banner_text        TEXT NOT NULL DEFAULT 'Want Modpacks, Backups, Zero-Lag NVMe & Singapore/Sydney nodes? Upgrade with Sparrow Coins or 50% OFF.',
+  upgrade_banner_text        TEXT NOT NULL DEFAULT 'Want Modpacks, Backups, Zero-Lag NVMe & Mumbai, India nodes? Upgrade with Sparrow Coins or 50% OFF.',
   updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS public.free_hosting_nodes (

@@ -1312,7 +1312,7 @@ export async function listManagedInfraServers(options?: {
           category: existing?.category || "vps",
           planId: existing?.planId || "proxmox-vm",
           planName: existing?.planName || "SparrowX KVM Instance",
-          region: existing?.region || mappedIp?.region || "Singapore APAC",
+          region: existing?.region || mappedIp?.region || "Mumbai, India",
           os: existing?.os || "Linux (Cloud-Init)",
           ...(existing?.osId ? { osId: existing.osId } : {}),
           status,

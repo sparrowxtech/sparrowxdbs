@@ -1334,7 +1334,7 @@ export function ServerDeployWizard({
                 </p>
                 <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
                   <Globe className="size-3 text-zinc-400 shrink-0" aria-hidden="true" />
-                  <span>Region: Singapore (sg-sin)</span>
+                  <span>Region: Mumbai, India (in-mum)</span>
                 </p>
               </div>
 

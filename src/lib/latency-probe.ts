@@ -1,7 +1,7 @@
 /**
- * SparrowX Live Latency Probe & APAC Looking Glass Engine
+ * SparrowX Live Latency Probe & India Looking Glass Engine
  * Measures real-time client round-trip latency and calculates
- * Great-Circle fiber optic transit times to our Singapore and Sydney APAC infrastructure nodes.
+ * Great-Circle fiber optic transit times to our Mumbai, India (IN · BOM) infrastructure node.
  */
 
 export interface LatencyTargetRegion {
@@ -11,7 +11,7 @@ export interface LatencyTargetRegion {
   flag: string;
   country: string;
   city: string;
-  hub: "Singapore" | "India" | "Australia";
+  hub: "India";
   coordinates: { lat: number; lon: number };
   description: string;
   tier: string;
@@ -20,20 +20,6 @@ export interface LatencyTargetRegion {
 }
 
 export const SPARROWX_PRIMARY_REGIONS: Record<string, LatencyTargetRegion> = {
-  "sg-sin": {
-    id: "sg-sin",
-    name: "Singapore",
-    code: "SIN",
-    flag: "🇸🇬",
-    country: "Singapore",
-    city: "Singapore",
-    hub: "Singapore",
-    coordinates: { lat: 1.3521, lon: 103.8198 },
-    description: "SEA & India Low-Latency APAC Infrastructure Node",
-    tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
-    lookingGlassHost: "lg-sg.sparrowx.net",
-    transitRoutes: ["APAC Regional Backbone", "SEA & India Low-Latency Path", "Direct Dual-Stack IPv4/IPv6"],
-  },
   "in-mum": {
     id: "in-mum",
     name: "Mumbai, India",
@@ -43,24 +29,10 @@ export const SPARROWX_PRIMARY_REGIONS: Record<string, LatencyTargetRegion> = {
     city: "Mumbai, MH",
     hub: "India",
     coordinates: { lat: 19.076, lon: 72.8777 },
-    description: "India Direct Low-Latency APAC Infrastructure Node (0% Surcharge)",
+    description: "India Direct Low-Latency Infrastructure Node",
     tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
     lookingGlassHost: "lg-in.sparrowx.net",
     transitRoutes: ["India Direct Backbone", "West Coast Subsea Path", "Direct Dual-Stack IPv4/IPv6"],
-  },
-  "au-syd": {
-    id: "au-syd",
-    name: "Sydney, Australia",
-    code: "SYD",
-    flag: "🇦🇺",
-    country: "Australia",
-    city: "Sydney, NSW",
-    hub: "Australia",
-    coordinates: { lat: -33.8688, lon: 151.2093 },
-    description: "Oceania / ANZ Low-Latency APAC Infrastructure Node (0% Surcharge)",
-    tier: "Always-On L3/L4 DDoS · 1 Gbps Port",
-    lookingGlassHost: "lg-syd.sparrowx.net",
-    transitRoutes: ["ANZ Regional Backbone", "Trans-Tasman & APAC Path", "Direct Dual-Stack IPv4/IPv6"],
   },
 };
 
@@ -118,7 +90,7 @@ export function estimateFiberLatency(
   clientCoords: { lat: number; lon: number },
   targetRegionId: string,
 ): LatencyEstimate {
-  const target = SPARROWX_PRIMARY_REGIONS[targetRegionId] || SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+  const target = SPARROWX_PRIMARY_REGIONS[targetRegionId] || SPARROWX_PRIMARY_REGIONS["in-mum"]!;
   const distance = calculateHaversineDistanceKm(
     clientCoords.lat,
     clientCoords.lon,
@@ -126,19 +98,19 @@ export function estimateFiberLatency(
     target.coordinates.lon,
   );
 
-  // Metro / Local peering (e.g. Singapore to Singapore or Sydney to Sydney)
+  // Metro / Local peering (e.g. Mumbai metro peering)
   if (distance < 60) {
     return {
       distanceKm: distance,
       minMs: 2,
       maxMs: 5,
       typicalMs: 3,
-      cableTransit: "Metro Direct APAC Node Path",
+      cableTransit: "Metro Direct India Node Path",
       quality: "ultra-low",
     };
   }
 
-  // Regional terrestrial / short-haul path (< 1,500 km)
+  // Regional terrestrial / short-haul path (< 1,500 km across India)
   if (distance < 1500) {
     const rawRtt = (distance * 2) / 200;
     const routed = rawRtt * 1.32 + 4;
@@ -147,12 +119,12 @@ export function estimateFiberLatency(
       minMs: Math.max(8, Math.round(routed * 0.9)),
       maxMs: Math.round(routed * 1.2),
       typicalMs: Math.round(routed),
-      cableTransit: "Regional APAC Optical Backbone",
+      cableTransit: "Regional India Optical Backbone",
       quality: "optimal",
     };
   }
 
-  // Regional APAC Subsea (e.g. India to Singapore ~2,900–3,900 km or ANZ corridor)
+  // Regional Subsea (e.g. South Asia / Middle East corridor to Mumbai)
   if (distance < 5000) {
     const rawRtt = (distance * 2) / 200;
     const routed = rawRtt * 1.28 + 6;
@@ -161,12 +133,12 @@ export function estimateFiberLatency(
       minMs: Math.max(18, Math.round(routed * 0.92)),
       maxMs: Math.round(routed * 1.15),
       typicalMs: Math.round(routed),
-      cableTransit: "APAC Regional Subsea Fiber Route",
+      cableTransit: "Regional Subsea Fiber Route to Mumbai",
       quality: "optimal",
     };
   }
 
-  // Long-haul inter-APAC / intercontinental (e.g. Singapore ↔ Sydney ~6,300 km or Europe/US)
+  // Long-haul intercontinental path (e.g. Europe/US to Mumbai)
   const rawRtt = (distance * 2) / 200;
   const routed = rawRtt * 1.32 + 8;
   return {
@@ -174,7 +146,7 @@ export function estimateFiberLatency(
     minMs: Math.round(routed * 0.92),
     maxMs: Math.round(routed * 1.12),
     typicalMs: Math.round(routed),
-    cableTransit: "Long-Haul Subsea APAC & Global Path",
+    cableTransit: "Long-Haul Subsea Global Path",
     quality: distance > 8000 ? "global" : "transcontinental",
   };
 }

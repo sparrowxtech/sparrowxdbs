@@ -201,7 +201,7 @@ const CODE_SNIPPETS = [
     lines: [
       { ln: 1, code: `{`, tone: "text-zinc-300" },
       { ln: 2, code: `  "zone": "api.yourdomain.in",`, tone: "text-emerald-300" },
-      { ln: 3, code: `  "edgePop": ["BOM", "MAA", "SIN"],`, tone: "text-sky-300" },
+      { ln: 3, code: `  "edgePop": ["BOM", "MAA", "BLR"],`, tone: "text-sky-300" },
       { ln: 4, code: `  "originCloaking": "wireguard-mesh",`, tone: "text-violet-300" },
       { ln: 5, code: `  "rateLimit": { "rpm": 1200, "burst": 180 },`, tone: "text-amber-200" },
       { ln: 6, code: `  "aiGuardrails": {`, tone: "text-zinc-200" },
@@ -293,10 +293,10 @@ const WORKLOAD_LINKS: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], { targetI
 };
 
 const ZONE_MATRIX_NODES = [
-  { name: "Singapore · SIN", latency: "18ms", status: "Active · APAC Hub" },
-  { name: "Sydney · SYD", latency: "22ms", status: "Active · Oceania Hub" },
-  { name: "Mumbai · BOM", latency: "8ms", status: "Active · India West" },
-  { name: "Chennai · MAA", latency: "4ms", status: "Active · India South" },
+  { name: "Mumbai · BOM", latency: "8ms", status: "Active · India Primary" },
+  { name: "Chennai · MAA", latency: "12ms", status: "Active · India South" },
+  { name: "Bengaluru · BLR", latency: "10ms", status: "Active · India Tech Hub" },
+  { name: "New Delhi · DEL", latency: "14ms", status: "Active · India North" },
 ] as const;
 
 // -----------------------------------------------------------------------------
@@ -467,7 +467,7 @@ export function SparrowxMasterLanding({
     const eventByTab: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], string> = {
       paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (5ms)`,
       db: `[${ts}] Snapshot verified · pgvector index hit 99.8%`,
-      game: `[${ts}] Tick health 20.0 TPS · Singapore & Sydney relay clean`,
+      game: `[${ts}] Tick health 20.0 TPS · Mumbai (in-mum) relay clean`,
     };
     setExtraWorkloadLog((prev) => ({ ...prev, [workloadId]: eventByTab[workloadId] }));
   };
@@ -1729,7 +1729,7 @@ export function SparrowxMasterLanding({
                       <div className="flex items-center justify-between gap-2 text-zinc-300">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[#5B87FF] font-bold">$</span>
-                          <span className="truncate">npx sparrowx deploy --region sg-sin --attach-db</span>
+                          <span className="truncate">npx sparrowx deploy --region in-mum --attach-db</span>
                           <span
                             aria-hidden="true"
                             className="spx-cursor-blink inline-block w-1.5 h-3.5 bg-[#5B87FF] rounded-[1px] shrink-0"
@@ -1759,7 +1759,7 @@ export function SparrowxMasterLanding({
                             </span>
                           </div>
                           <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
-                            <span>pg16-apac</span>
+                            <span>pg16-in-mum</span>
                             <span className="text-zinc-400 truncate">db.sparrowx.net:5432</span>
                             <span className={`text-right ${deploySimStep >= 3 ? "text-emerald-400" : "text-sky-300"}`}>
                               {deploySimStep >= 3 ? "pooled" : "binding"}
@@ -1968,7 +1968,7 @@ export function SparrowxMasterLanding({
                           <span className="text-rose-300">
                             {hoveredZoneIdx !== null
                               ? ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.name
-                              : "apac-global-mesh"}
+                              : "india-edge-mesh"}
                           </span>
                         </span>
                         <span className="text-zinc-400 text-[11px] tabular-nums">
@@ -2039,7 +2039,7 @@ export function SparrowxMasterLanding({
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                         <span>Predictable INR &amp; USD pricing</span>
-                        <span className="text-emerald-400">APAC &amp; EU network</span>
+                        <span className="text-emerald-400">India-first network</span>
                       </div>
                     </div>
 
@@ -2100,7 +2100,7 @@ export function SparrowxMasterLanding({
                 Platform Traffic &amp; Mitigations
               </span>
               <span className="text-[11px] font-mono text-zinc-500">
-                SparrowX Global Edge · BOM / MAA / SIN / FRA
+                SparrowX India Edge · BOM / MAA / BLR
               </span>
             </div>
 
@@ -2427,7 +2427,7 @@ export function SparrowxMasterLanding({
                       <span className="text-emerald-400">Online</span>
                     </div>
                     <div className="text-[10px] text-zinc-500">
-                      APAC · EU · US on-call coverage · instant auto-fix help
+                      India 24/7 on-call coverage · instant auto-fix help
                     </div>
                   </div>
                 </div>

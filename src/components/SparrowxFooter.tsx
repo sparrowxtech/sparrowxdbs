@@ -58,7 +58,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/sparrowx-logo.png",
     logoAlt: "SparrowX Cloud Infra — Sovereign KVM VPS and Dedicated VDS",
     description:
-      "Hardware-virtualized VPS and Dedicated VDS across Mumbai (India), Singapore, and Sydney APAC nodes with NVMe storage, per-region IPv4 allocation, and soft-cap bandwidth.",
+      "Hardware-virtualized VPS and Dedicated VDS in Mumbai, India (in-mum / BOM) with NVMe storage, dedicated IPv4 allocation, and soft-cap bandwidth.",
     sectionTitle: "Cloud Infra",
     docsPath: "/docs",
     links: [
@@ -135,7 +135,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     brandTitle: "SPARROWX GAME",
     domain: "sparrowx.net/game",
     logoSrc: "/logos/sparrowx-main.png",
-    logoAlt: "SparrowX Game Hosting — Low-Latency APAC Game Servers",
+    logoAlt: "SparrowX Game Hosting — Low-Latency India Game Servers",
     description:
       "High-frequency game server hosting with 321+ eggs, instant Game Control Panel SSO provisioning, NVMe Gen4 storage, and unified billing.",
     sectionTitle: "Game Hosting",

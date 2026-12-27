@@ -13,13 +13,7 @@ type ConfigureSearch = {
 };
 
 const VALID_REGIONS = new Set<InfraRegionId>([
-  "sg-sin",
-  "au-syd",
   "in-mum",
-  "in-maa",
-  "uk-lon",
-  "de-fra",
-  "fr-gra",
 ]);
 const VALID_CYCLES = new Set<BillingCycle>(["monthly", "quarterly", "annual"]);
 
@@ -43,24 +37,24 @@ export const Route = createFileRoute("/infra/configure")({
   }),
   head: () => ({
     meta: [
-      { title: "Configure Server — SparrowX Cloud Infra (Mumbai, Singapore & Sydney)" },
+      { title: "Configure Server — SparrowX Cloud Infra (Mumbai, India · in-mum)" },
       {
         name: "description",
         content:
-          "Configure your SparrowX VPS or Dedicated VDS across Mumbai (India), Singapore, and Sydney with unified APAC pricing, per-region IPv4 allocation, soft-cap bandwidth, and full root SSH.",
+          "Configure your SparrowX VPS or Dedicated VDS in Mumbai, India (in-mum / BOM) with transparent India pricing, dedicated IPv4 allocation, soft-cap bandwidth, and full root SSH.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       {
         name: "keywords",
         content:
-          "configure vps india, configure vps mumbai, configure vps singapore, configure vds sydney, kvm vps configurator, cloud server configurator india, sparrowx infra",
+          "configure vps india, configure vps mumbai, configure vds mumbai, kvm vps configurator india, cloud server configurator india, sparrowx infra",
       },
       { property: "og:site_name", content: "SparrowX Cloud Infra" },
-      { property: "og:title", content: "Configure Your Mumbai, Singapore or Sydney VPS / VDS — SparrowX Cloud Infra" },
+      { property: "og:title", content: "Configure Your Mumbai, India VPS / VDS — SparrowX Cloud Infra" },
       {
         property: "og:description",
         content:
-          "Choose your compute tier, pick Mumbai (India), Singapore, or Sydney at identical APAC pricing, and deploy with dedicated IPv4 and zero surprise overage fees.",
+          "Choose your compute tier in Mumbai, India (in-mum / BOM) and deploy with dedicated IPv4 and zero surprise overage fees.",
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
@@ -69,16 +63,16 @@ export const Route = createFileRoute("/infra/configure")({
       { property: "og:image:type", content: "image/jpeg" },
       { property: "og:image:width", content: "800" },
       { property: "og:image:height", content: "800" },
-      { property: "og:image:alt", content: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney Server Configurator" },
+      { property: "og:image:alt", content: "SparrowX Cloud Infra — Mumbai, India Server Configurator" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Configure Mumbai, Singapore & Sydney VPS / VDS — SparrowX Cloud Infra" },
+      { name: "twitter:title", content: "Configure Mumbai, India VPS / VDS — SparrowX Cloud Infra" },
       {
         name: "twitter:description",
         content:
-          "Custom VPS and VDS configurator across Mumbai (India), Singapore, and Sydney with unified APAC pricing.",
+          "Custom VPS and VDS configurator in Mumbai, India (in-mum / BOM) with transparent INR & USD pricing.",
       },
       { name: "twitter:image", content: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg" },
-      { name: "twitter:image:alt", content: "SparrowX Cloud Infra — Mumbai, Singapore & Sydney Server Configurator" },
+      { name: "twitter:image:alt", content: "SparrowX Cloud Infra — Mumbai, India Server Configurator" },
     ],
     links: [
       { rel: "canonical", href: "https://infra.sparrowx.net/infra/configure" },
@@ -100,7 +94,7 @@ export const Route = createFileRoute("/infra/configure")({
               url: "https://infra.sparrowx.net/infra/configure",
               inLanguage: "en",
               description:
-                "Interactive server configurator for VPS and Dedicated VDS plans across Mumbai (India), Singapore, and Sydney, Australia.",
+                "Interactive server configurator for VPS and Dedicated VDS plans in Mumbai, India (in-mum / BOM).",
             },
             {
               "@type": "BreadcrumbList",

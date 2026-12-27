@@ -441,7 +441,7 @@ export function IsolationSchematicArt() {
 
   const nodes = [
     {
-      name: "pg-sg-01",
+      name: "pg-bom-01",
       role: "PostgreSQL 16 · ECC",
       state: burstSimulated ? "isolated · 0% steal" : "idle",
       atQuota: false,
@@ -461,7 +461,7 @@ export function IsolationSchematicArt() {
       nvmeIops: burstSimulated ? "64.0k IOPS (cap)" : "22.1k IOPS",
     },
     {
-      name: "deploy-syd-02",
+      name: "deploy-maa-02",
       role: "Docker OCI · Edge",
       state: burstSimulated ? "isolated · 0% steal" : "idle",
       atQuota: false,
@@ -864,7 +864,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
     pops: [
       { code: "BOM", city: "Mumbai", share: "42%", latency: "8ms", reqBlocks: 8, scrubBlocks: 4 },
       { code: "MAA", city: "Chennai", share: "24%", latency: "10ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "SIN", city: "Singapore", share: "19%", latency: "22ms", reqBlocks: 5, scrubBlocks: 3 },
+      { code: "BLR", city: "Bengaluru", share: "19%", latency: "12ms", reqBlocks: 5, scrubBlocks: 3 },
       { code: "FRA", city: "Frankfurt", share: "15%", latency: "34ms", reqBlocks: 4, scrubBlocks: 2 },
     ],
   },
@@ -909,7 +909,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
     pops: [
       { code: "BOM", city: "Mumbai", share: "44%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
       { code: "MAA", city: "Chennai", share: "25%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "SIN", city: "Singapore", share: "18%", latency: "21ms", reqBlocks: 5, scrubBlocks: 2 },
+      { code: "BLR", city: "Bengaluru", share: "18%", latency: "11ms", reqBlocks: 5, scrubBlocks: 2 },
       { code: "FRA", city: "Frankfurt", share: "13%", latency: "33ms", reqBlocks: 4, scrubBlocks: 2 },
     ],
   },
@@ -954,7 +954,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
     pops: [
       { code: "BOM", city: "Mumbai", share: "46%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
       { code: "MAA", city: "Chennai", share: "24%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "SIN", city: "Singapore", share: "17%", latency: "21ms", reqBlocks: 5, scrubBlocks: 2 },
+      { code: "BLR", city: "Bengaluru", share: "17%", latency: "11ms", reqBlocks: 5, scrubBlocks: 2 },
       { code: "FRA", city: "Frankfurt", share: "13%", latency: "32ms", reqBlocks: 4, scrubBlocks: 2 },
     ],
   },

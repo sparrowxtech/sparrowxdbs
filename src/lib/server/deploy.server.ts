@@ -85,7 +85,7 @@ export interface DeployProjectRecord {
   buildCommand: string;
   outputDir: string;
   rootDir: string;
-  region: "Mumbai IN-1" | "Chennai IN-2" | "Singapore SG-1";
+  region: "Mumbai IN-1" | "Chennai IN-2";
   status: "Ready" | "Building" | "Queued" | "Failed";
   commitSha?: string;
   livePath?: string;

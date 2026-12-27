@@ -22,7 +22,7 @@ export interface InfraRegion {
   city: string;
   code: string;
   flag: string;
-  hub: "Singapore" | "India" | "Australia";
+  hub: "India";
   role: string;
   latencyHint: string;
   uplink: string;

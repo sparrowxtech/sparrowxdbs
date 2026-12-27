@@ -1979,7 +1979,7 @@ export function SparrowxInfraDashboard() {
             service="infra"
             serviceName="SparrowX Cloud Infra"
             embedded
-            description="Launch dedicated Core & Performance KVM VPS/VDS nodes across India, Singapore, and Sydney. Contact our team on Discord or WhatsApp for a live demo and instant activation."
+            description="Launch dedicated Core & Performance KVM VPS/VDS nodes in Mumbai, India (in-mum). Contact our team on Discord or WhatsApp for a live demo and instant activation."
           >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
@@ -4211,12 +4211,12 @@ export function SparrowxInfraDashboard() {
                         onClick={() =>
                           copyText(
                             "sudo bash /opt/sparrowxdbs/ovh/optimize-and-maintain.sh --all",
-                            "sg-ovh-ll-cmd",
+                            "in-host-ll-cmd",
                           )
                         }
                         className="rounded border border-white/15 bg-white/5 hover:bg-white/10 px-2 py-1 text-zinc-200 cursor-pointer shrink-0"
                       >
-                        {copiedKey === "sg-ovh-ll-cmd" ? "Copied" : "Copy SG Host Cmd"}
+                        {copiedKey === "in-host-ll-cmd" ? "Copied" : "Copy Host Cmd"}
                       </button>
                     </div>
 

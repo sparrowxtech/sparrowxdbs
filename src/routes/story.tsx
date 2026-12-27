@@ -11,12 +11,12 @@ export const Route = createFileRoute("/story")({
       {
         name: "description",
         content:
-          "How SparrowX started at 3:14 AM with zero outside funding—building radically honest, security-first cloud and server infrastructure across India, Singapore, and Sydney.",
+          "How SparrowX started at 3:14 AM with zero outside funding—building radically honest, security-first cloud and server infrastructure in Mumbai, India.",
       },
       {
         name: "keywords",
         content:
-          "sparrowx story, built in the dark, indie cloud infrastructure, india singapore sydney servers, honest vps vds pricing, ddos protected hosting, sparrowx technologies",
+          "sparrowx story, built in the dark, indie cloud infrastructure, mumbai india servers, honest vps vds pricing, ddos protected hosting, sparrowx technologies",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX" },
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/story")({
       {
         property: "og:description",
         content:
-          "No investors. No shortcuts. How SparrowX was engineered from the ground up across India, Singapore, and Sydney for builders who deserve radical honesty.",
+          "No investors. No shortcuts. How SparrowX was engineered from the ground up in Mumbai, India for builders who deserve radical honesty.",
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/story")({
       {
         name: "twitter:description",
         content:
-          "Born at 3:14 AM with zero outside funding: radically honest cloud and server infrastructure across India, Singapore, and Sydney.",
+          "Born at 3:14 AM with zero outside funding: radically honest cloud and server infrastructure in Mumbai, India.",
       },
       { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
       { name: "twitter:image:alt", content: "SparrowX — Built in the Dark, Made for Builders Like You" },
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/story")({
               url: "https://sparrowx.net/story",
               inLanguage: "en",
               description:
-                "Born at 3:14 AM with zero outside funding: radically honest, security-first cloud and server infrastructure spanning India, Singapore, and Sydney.",
+                "Born at 3:14 AM with zero outside funding: radically honest, security-first cloud and server infrastructure hosted in Mumbai, India.",
               publisher: {
                 "@type": "Organization",
                 name: "SparrowX Technologies",

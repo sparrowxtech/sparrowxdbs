@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
           }
 
           const url = new URL(request.url);
-          const reqRegion = url.searchParams.get("region") || "sg-sin";
+          const reqRegion = url.searchParams.get("region") || "in-mum";
           const queryTz = url.searchParams.get("tz") || "";
 
           // Extract Client IP via hardened extractClientIp (never blindly trust spoofed forwarded headers)
@@ -87,35 +87,7 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
             };
           } else {
             // Timezone-based origin estimate when edge GeoIP headers are absent
-            if (
-              queryTz.includes("Sydney") ||
-              queryTz.includes("Melbourne") ||
-              queryTz.includes("Brisbane") ||
-              queryTz.includes("Australia") ||
-              queryTz.includes("Auckland")
-            ) {
-              client = {
-                ip: rawClientIp === "127.0.0.1" ? "203.0.113.24" : rawClientIp,
-                city: "Sydney",
-                region: "New South Wales",
-                country: "Australia",
-                countryCode: "AU",
-                latitude: -33.8688,
-                longitude: 151.2093,
-                isp: "Oceania Broadband Network",
-              };
-            } else if (queryTz.includes("Singapore") || queryTz.includes("Asia/Singapore")) {
-              client = {
-                ip: rawClientIp === "127.0.0.1" ? "198.51.100.12" : rawClientIp,
-                city: "Singapore",
-                region: "Singapore Central",
-                country: "Singapore",
-                countryCode: "SG",
-                latitude: 1.3521,
-                longitude: 103.8198,
-                isp: "Southeast Asia Fiber Network",
-              };
-            } else if (queryTz.includes("London") || queryTz.includes("Europe/London") || queryTz.includes("GMT")) {
+            if (queryTz.includes("London") || queryTz.includes("Europe/London") || queryTz.includes("GMT")) {
               client = {
                 ip: rawClientIp === "127.0.0.1" ? "198.51.100.44" : rawClientIp,
                 city: "London",
@@ -138,16 +110,16 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
                 isp: "India Broadband Fiber Network",
               };
             } else {
-              // Default APAC client origin fallback
+              // Default India client origin fallback
               client = {
                 ip: rawClientIp === "127.0.0.1" ? "203.0.113.88" : rawClientIp,
-                city: "Chennai",
-                region: "Tamil Nadu",
+                city: "Mumbai",
+                region: "Maharashtra",
                 country: "India",
                 countryCode: "IN",
-                latitude: 13.0827,
-                longitude: 80.2707,
-                isp: "APAC Fiber Network",
+                latitude: 19.076,
+                longitude: 72.8777,
+                isp: "India Fiber Network",
               };
             }
           }
@@ -155,7 +127,7 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
           // Target region lookup
           const target =
             SPARROWX_PRIMARY_REGIONS[reqRegion] ||
-            SPARROWX_PRIMARY_REGIONS["sg-sin"]!;
+            SPARROWX_PRIMARY_REGIONS["in-mum"]!;
 
           // Compute exact physical fiber propagation & latency bounds
           const estimate = estimateFiberLatency(
