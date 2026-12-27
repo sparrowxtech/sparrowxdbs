@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Loader2, RefreshCw, Save, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, Loader2, RefreshCw, Save, ShieldAlert, ShieldCheck, Trash2, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +63,8 @@ export function AdminPteroSecurityAuditor() {
   const [unbannedHistory, setUnbannedHistory] = useState<UnbannedClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const isBusy = busy !== null;
 
   const [banEmail, setBanEmail] = useState("");
   const [banReason, setBanReason] = useState("");
@@ -101,8 +103,9 @@ export function AdminPteroSecurityAuditor() {
     void loadAll();
   }, [loadAll]);
 
-  const postAction = async (payload: Record<string, unknown>, label: string) => {
+  const postAction = async (payload: Record<string, unknown>, label: string): Promise<boolean> => {
     setBusy(label);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/ptero-security", {
         method: "POST",
@@ -110,7 +113,8 @@ export function AdminPteroSecurityAuditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         ok?: boolean;
         policy?: SecurityPolicy;
         logs?: AuditLog[];
@@ -121,10 +125,19 @@ export function AdminPteroSecurityAuditor() {
         actionsTaken?: number;
         purgedCount?: number;
         error?: string;
-      };
+        message?: string;
+        backendNote?: string;
+      } = {};
+      try {
+        json = rawText ? (JSON.parse(rawText) as typeof json) : {};
+      } catch {
+        throw new Error(`Unexpected server response (${res.status})`);
+      }
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Security action failed.");
-        return;
+        const errText = json.error || `Security action failed (${res.status}).`;
+        setNotice({ tone: "err", text: errText });
+        toast.error(errText);
+        return false;
       }
       if (json.policy) {
         setPolicy(json.policy);
@@ -133,15 +146,26 @@ export function AdminPteroSecurityAuditor() {
       if (json.logs) setLogs(json.logs);
       if (json.bannedClients) setBanned(json.bannedClients);
       if (json.unbannedHistory) setUnbannedHistory(json.unbannedHistory);
+
+      const extra = json.backendNote || json.message;
+      let okText = extra || "Security policy updated.";
       if (typeof json.scannedServers === "number") {
-        toast.success(
-          `Scanned ${json.scannedServers} servers · ${json.findingsCount ?? 0} findings · ${json.actionsTaken ?? 0} enforced (${json.purgedCount ?? 0} purged).`,
-        );
+        okText = `Scanned ${json.scannedServers} servers · ${json.findingsCount ?? 0} findings · ${json.actionsTaken ?? 0} enforced (${json.purgedCount ?? 0} purged).`;
       } else if (payload.operation === "purge") {
-        toast.success(`Server #${String(payload.pteroServerId)} terminated & permanently purged.`);
-      } else {
-        toast.success("Security policy updated.");
+        okText = extra || `Server #${String(payload.pteroServerId)} terminated & permanently purged.`;
+      } else if (payload.action === "ban_client") {
+        okText = extra || `Banned ${String(payload.email || payload.clientId)} & suspended linked servers.`;
+      } else if (payload.action === "unban_client") {
+        okText = extra || "Account unbanned & servers restored.";
       }
+      setNotice({ tone: "ok", text: okText });
+      toast.success(okText);
+      return true;
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : "Security request failed.";
+      setNotice({ tone: "err", text: errText });
+      toast.error(errText);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -175,15 +199,26 @@ export function AdminPteroSecurityAuditor() {
             size="sm"
             variant="secondary"
             className="min-h-[44px] sm:min-h-0"
-            disabled={busy === "dry-scan"}
+            disabled={loading}
+            onClick={() => void loadAll()}
+          >
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="min-h-[44px] sm:min-h-0"
+            disabled={isBusy}
             onClick={() => void postAction({ action: "scan_now", dryRun: true }, "dry-scan")}
           >
+            {busy === "dry-scan" && <Loader2 className="size-3.5 animate-spin" />}
             Dry-Run Audit
           </Button>
           <Button
             type="button"
             size="sm"
-            disabled={busy === "live-scan"}
+            disabled={isBusy}
             className="min-h-[44px] sm:min-h-0 bg-amber-500 text-zinc-950 font-semibold hover:bg-amber-400"
             onClick={() => void postAction({ action: "scan_now", dryRun: false }, "live-scan")}
           >
@@ -192,6 +227,34 @@ export function AdminPteroSecurityAuditor() {
           </Button>
         </div>
       </div>
+
+      {notice && (
+        <div
+          role={notice.tone === "err" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-3 ${
+            notice.tone === "ok"
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+              : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0 break-words">
+            {notice.tone === "ok" ? (
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
+            ) : (
+              <XCircle className="size-4 shrink-0 text-rose-400" />
+            )}
+            <span>{notice.text}</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice(null)}
+            className="shrink-0 opacity-75 hover:opacity-100 cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
 
       {policy && (
         <form
@@ -307,8 +370,8 @@ export function AdminPteroSecurityAuditor() {
             ))}
           </div>
 
-          <Button type="submit" disabled={busy === "save-policy"} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-white text-black font-semibold hover:bg-zinc-200">
-            <Save className="size-3.5" /> Save Security Policy
+          <Button type="submit" disabled={isBusy} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-white text-black font-semibold hover:bg-zinc-200">
+            {busy === "save-policy" ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} Save Security Policy
           </Button>
         </form>
       )}
@@ -316,10 +379,17 @@ export function AdminPteroSecurityAuditor() {
       {/* Manual Ban */}
       <form
         className="grid grid-cols-1 gap-2.5 rounded-xl border border-rose-500/25 bg-[#0A0505] p-4 sm:grid-cols-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!banEmail.trim() || !banReason.trim()) return;
-          void postAction(
+          if (
+            !window.confirm(
+              `Ban ${banEmail.trim()} and suspend ALL their Pterodactyl game servers?\n\nReason: ${banReason.trim()}`,
+            )
+          ) {
+            return;
+          }
+          const ok = await postAction(
             {
               action: "ban_client",
               email: banEmail.trim(),
@@ -328,8 +398,10 @@ export function AdminPteroSecurityAuditor() {
             },
             "ban-client",
           );
-          setBanEmail("");
-          setBanReason("");
+          if (ok) {
+            setBanEmail("");
+            setBanReason("");
+          }
         }}
       >
         <Input
@@ -345,8 +417,8 @@ export function AdminPteroSecurityAuditor() {
           onChange={(e) => setBanReason(e.target.value)}
           className="h-11 sm:h-9 border-white/[0.08] bg-[#000000] text-xs sm:col-span-2"
         />
-        <Button type="submit" variant="destructive" size="sm" className="min-h-[44px] sm:min-h-0" disabled={busy === "ban-client"}>
-          <Ban className="size-3.5" /> Ban &amp; Suspend
+        <Button type="submit" variant="destructive" size="sm" className="min-h-[44px] sm:min-h-0" disabled={isBusy}>
+          {busy === "ban-client" ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />} Ban &amp; Suspend
         </Button>
       </form>
 
@@ -378,7 +450,7 @@ export function AdminPteroSecurityAuditor() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    disabled={busy === `unban-${b.id}`}
+                    disabled={isBusy}
                     onClick={() =>
                       void postAction(
                         { action: "unban_client", clientId: b.id, unsuspendServers: true },
@@ -386,7 +458,12 @@ export function AdminPteroSecurityAuditor() {
                       )
                     }
                   >
-                    <ShieldCheck className="size-3.5 text-emerald-400" /> Unban &amp; Restore
+                    {busy === `unban-${b.id}` ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="size-3.5 text-emerald-400" />
+                    )}
+                    Unban &amp; Restore
                   </Button>
                 </div>
               ))}
@@ -473,7 +550,7 @@ export function AdminPteroSecurityAuditor() {
                         type="button"
                         size="sm"
                         variant="destructive"
-                        disabled={busy === `purge-${l.pteroServerId}`}
+                        disabled={isBusy}
                         onClick={() => {
                           if (
                             !window.confirm(
@@ -495,7 +572,12 @@ export function AdminPteroSecurityAuditor() {
                           );
                         }}
                       >
-                        <Trash2 className="size-3.5" /> Purge
+                        {busy === `purge-${l.pteroServerId}` ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
+                        Purge
                       </Button>
                     ) : (
                       <span className="text-[10px] text-zinc-500">—</span>

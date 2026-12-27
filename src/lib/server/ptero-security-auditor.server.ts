@@ -3,13 +3,15 @@
  * Inspects live Panel servers against configurable abuse rules:
  * - BLOCKED_EGG: disallowed egg or dangerous startup script on Free Pool nodes
  * - MINER_SIGNATURE: known crypto-miner, tunnel, or DDoS binary names in root files
- * - GHOST_RUNNER: orphan/rogue free-node servers, CI/CD runners, stealth tunnels, or detached persistence
+ * - GHOST_RUNNER: confirmed CI/CD runners, stealth tunnels, detached persistence, or servers owned by banned accounts
+ * - UNLINKED_MANUAL_SERVER: informational-only notice for manually created/unlinked panel servers (never auto-enforced)
  * - CPU_PEG / DISK_ABUSE: sustained CPU saturation (with strike counter) or disk ceiling abuse
  * - ALT_FARM_IP: multi-account free-tier farming from the same IP
  * Executes Master Admin policy: `audit_only` | `auto_suspend` | `auto_ban` | `auto_purge`.
  */
 import * as ptero from "./ptero.server";
-import { integrations } from "./config.server";
+import { env, integrations } from "./config.server";
+import { getBootstrapAdminEmails, listAppointedAdminEmailsInDb } from "./master-sso.server";
 import {
   getFreeHostingPgPool,
   isHardBlockedFreeEggName,
@@ -751,6 +753,7 @@ export function evaluateServerStaticAbuse(params: {
   isFreePoolServer: boolean;
   isOrphanFreeServer?: boolean | undefined;
   ownerIsBanned?: boolean | undefined;
+  ownerIsAdmin?: boolean | undefined;
   allowedEggIds: Set<number>;
   eggId: number | null;
   eggName: string | null;
@@ -759,23 +762,36 @@ export function evaluateServerStaticAbuse(params: {
   policy: Pick<PteroSecurityPolicy, "blockDisallowedEggs" | "detectMinerSignatures"> & {
     detectGhostRunners?: boolean | undefined;
   };
-}): Array<{ ruleCode: string; severity: "medium" | "high" | "critical"; evidence: Record<string, unknown> }> {
-  const hits: Array<{ ruleCode: string; severity: "medium" | "high" | "critical"; evidence: Record<string, unknown> }> = [];
+}): Array<{ ruleCode: string; severity: "low" | "medium" | "high" | "critical"; evidence: Record<string, unknown> }> {
+  const hits: Array<{ ruleCode: string; severity: "low" | "medium" | "high" | "critical"; evidence: Record<string, unknown> }> = [];
   const checkGhost = params.policy.detectGhostRunners !== false;
 
-  if (checkGhost && params.isFreePoolServer && (params.isOrphanFreeServer || params.ownerIsBanned)) {
+  // Explicitly banned client accounts are still enforced as GHOST_RUNNER
+  if (checkGhost && params.ownerIsBanned) {
     hits.push({
       ruleCode: "GHOST_RUNNER",
       severity: "critical",
       evidence: {
-        reason: "Orphan/rogue ghost server on free node without active subscription or owned by banned user",
-        isOrphanFreeServer: Boolean(params.isOrphanFreeServer),
-        ownerIsBanned: Boolean(params.ownerIsBanned),
+        reason: "Server owned by an explicitly banned client account",
+        ownerIsBanned: true,
       },
     });
   }
 
-  if (params.policy.blockDisallowedEggs && params.isFreePoolServer) {
+  // Manually created / unlinked servers (!sub) are NEVER flagged as GHOST_RUNNER or auto-enforced.
+  // Skip admin-owned servers completely; otherwise record an informational low-severity notice only.
+  if (params.isOrphanFreeServer && !params.ownerIsAdmin && !params.ownerIsBanned) {
+    hits.push({
+      ruleCode: "UNLINKED_MANUAL_SERVER",
+      severity: "low",
+      evidence: {
+        reason: "Manually created or unlinked panel server without a matching subscription record (informational only; never auto-enforced)",
+        isOrphanFreeServer: true,
+      },
+    });
+  }
+
+  if (params.policy.blockDisallowedEggs && params.isFreePoolServer && !params.isOrphanFreeServer) {
     if (params.eggName && isHardBlockedFreeEggName(params.eggName)) {
       hits.push({
         ruleCode: "BLOCKED_EGG",
@@ -882,6 +898,33 @@ export interface AuditScanSummary {
   skippedReason?: string;
 }
 
+async function getConfiguredAdminEmails(): Promise<Set<string>> {
+  const admins = new Set<string>();
+  const rawLists = [
+    env("SPARROWX_ADMIN_EMAIL"),
+    env("SPARROWX_ADMIN_EMAILS"),
+    env("SPARROWX_BOOTSTRAP_ADMIN_EMAILS"),
+    env("SPARROWX_GAME_ADMIN_EMAILS"),
+  ];
+  for (const raw of rawLists) {
+    if (!raw) continue;
+    for (const part of raw.split(",")) {
+      const clean = part.trim().toLowerCase();
+      if (clean) admins.add(clean);
+    }
+  }
+  for (const em of getBootstrapAdminEmails()) {
+    const clean = em.trim().toLowerCase();
+    if (clean) admins.add(clean);
+  }
+  const dbAdmins = await listAppointedAdminEmailsInDb().catch((): string[] => []);
+  for (const em of dbAdmins) {
+    const clean = em.trim().toLowerCase();
+    if (clean) admins.add(clean);
+  }
+  return admins;
+}
+
 export async function runPteroSecurityAuditScan(options: {
   dryRun?: boolean;
   ignoreDisabled?: boolean;
@@ -895,10 +938,11 @@ export async function runPteroSecurityAuditScan(options: {
     return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, purgedCount: 0, findings: [], skippedReason: "Pterodactyl API not configured" };
   }
 
-  const [servers, freeNodes, freePlans] = await Promise.all([
+  const [servers, freeNodes, freePlans, adminEmails] = await Promise.all([
     ptero.listAllServers(),
     listFreeHostingNodes(),
     listFreeHostingPlans(),
+    getConfiguredAdminEmails(),
   ]);
   const freeNodeIds = new Set(freeNodes.map((n) => n.pteroNodeId));
   const allowedEggIds = new Set<number>();
@@ -1028,12 +1072,15 @@ export async function runPteroSecurityAuditScan(options: {
     if (whitelist.has(srv.id)) continue;
 
     const sub = subByServerId.get(srv.id);
+    const ownerEmailClean = (srv.ownerEmail ?? sub?.email ?? "").trim().toLowerCase();
+    const ownerIsAdmin = Boolean(ownerEmailClean && adminEmails.has(ownerEmailClean));
+    const isUnlinkedManualServer = !sub;
     const isFreePoolServer = Boolean(sub?.isFree || (srv.nodeId && freeNodeIds.has(srv.nodeId)));
-    const isOrphanFreeServer = Boolean(isFreePoolServer && pool && !sub);
+    const isOrphanFreeServer = Boolean(isFreePoolServer && !sub);
     const ownerIsBanned = Boolean(sub?.isBanned);
 
-    // Skip already-suspended servers unless they are orphan/banned ghost runners
-    if (srv.suspended && !isOrphanFreeServer && !ownerIsBanned) continue;
+    // Skip already-suspended servers unless owned by an explicitly banned client
+    if (srv.suspended && !ownerIsBanned) continue;
 
     let rootFileNames: string[] = [];
     if ((policy.detectMinerSignatures || policy.detectGhostRunners) && integrations().pteroLiveUsage) {
@@ -1053,6 +1100,7 @@ export async function runPteroSecurityAuditScan(options: {
       isFreePoolServer,
       isOrphanFreeServer,
       ownerIsBanned,
+      ownerIsAdmin,
       allowedEggIds,
       eggId: srv.eggId,
       eggName: srv.eggName,
@@ -1105,16 +1153,30 @@ export async function runPteroSecurityAuditScan(options: {
 
     if (staticHits.length === 0) continue;
 
-    // Take the highest-severity hit for enforcement
-    const worst = staticHits[0]!;
-    const hasGhostRunnerHit = staticHits.some((h) => h.ruleCode === "GHOST_RUNNER");
+    // Separate informational-only UNLINKED_MANUAL_SERVER findings from actionable abuse hits.
+    // Manually created / unlinked servers (!sub) are NEVER auto-suspended or auto-deleted
+    // unless they have a confirmed malicious payload (GHOST_RUNNER or MINER_SIGNATURE).
+    const enforceableHits = staticHits.filter((h) => h.ruleCode !== "UNLINKED_MANUAL_SERVER");
+    const confirmedMaliciousHits = enforceableHits.filter(
+      (h) => h.ruleCode === "GHOST_RUNNER" || h.ruleCode === "MINER_SIGNATURE",
+    );
+    const activeEnforceableHits = isUnlinkedManualServer ? confirmedMaliciousHits : enforceableHits;
+
+    const severityRank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+    const sortedEnforceable = [...activeEnforceableHits].sort(
+      (a, b) => (severityRank[b.severity] ?? 0) - (severityRank[a.severity] ?? 0),
+    );
+    const hasEnforceableHit = sortedEnforceable.length > 0;
+    const worst = sortedEnforceable[0] ?? staticHits[0]!;
+    const hasGhostRunnerHit = activeEnforceableHits.some((h) => h.ruleCode === "GHOST_RUNNER");
     const shouldPurge =
-      policy.enforcementMode === "auto_purge" ||
-      (hasGhostRunnerHit && policy.autoPurgeGhostRunners);
+      hasEnforceableHit &&
+      (policy.enforcementMode === "auto_purge" ||
+        (hasGhostRunnerHit && policy.autoPurgeGhostRunners));
     let actionTaken = "logged";
     let alreadyLoggedByPurge = false;
 
-    if (!dryRun) {
+    if (!dryRun && hasEnforceableHit) {
       if (shouldPurge) {
         const purgeRes = await purgeSuspiciousServer({
           pteroServerId: srv.id,
@@ -1124,7 +1186,7 @@ export async function runPteroSecurityAuditScan(options: {
           clientEmail: sub?.email ?? srv.ownerEmail ?? null,
           ruleCode: hasGhostRunnerHit ? "GHOST_RUNNER" : worst.ruleCode,
           reason: String(
-            (hasGhostRunnerHit ? staticHits.find((h) => h.ruleCode === "GHOST_RUNNER")?.evidence.reason : worst.evidence.reason) ||
+            (hasGhostRunnerHit ? activeEnforceableHits.find((h) => h.ruleCode === "GHOST_RUNNER")?.evidence.reason : worst.evidence.reason) ||
               `Auto-purged by Security Auditor (${worst.ruleCode})`,
           ),
           actor: "ptero-security-auditor",
@@ -1160,12 +1222,20 @@ export async function runPteroSecurityAuditScan(options: {
     }
 
     for (const hit of staticHits) {
+      const hitActionTaken =
+        hit.ruleCode === "UNLINKED_MANUAL_SERVER"
+          ? dryRun
+            ? "dry_run:logged"
+            : "logged"
+          : dryRun
+            ? `dry_run:${hasEnforceableHit ? (shouldPurge ? "auto_purge" : policy.enforcementMode) : "logged"}`
+            : actionTaken;
       const rec = {
         pteroServerId: srv.id,
         serverIdent: srv.identifier,
         ruleCode: hit.ruleCode,
         severity: hit.severity,
-        actionTaken: dryRun ? `dry_run:${shouldPurge ? "auto_purge" : policy.enforcementMode}` : actionTaken,
+        actionTaken: hitActionTaken,
         evidence: { ...hit.evidence, serverName: srv.name, nodeId: srv.nodeId },
       };
       findings.push(rec);

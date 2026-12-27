@@ -50,6 +50,12 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     cancellationReason: z.string().trim().max(300).optional(),
   }),
   z.object({
+    action: z.literal("approve_cancellation"),
+    serviceId: z.string().trim().min(3).max(80),
+    terminateBackend: z.boolean().default(true),
+    reason: z.string().trim().max(300).optional(),
+  }),
+  z.object({
     action: z.literal("create_invoice"),
     email: z.string().trim().email(),
     serviceId: z.string().trim().max(80).optional(),
@@ -230,7 +236,68 @@ export const Route = createFileRoute("/api/admin/members")({
               return Response.json({ ok: true, profile }, { headers: NO_STORE });
             }
             case "set_member_status": {
+              const previousProfile = await eng.getMemberProfile(input.email);
               const profile = await eng.setMemberStatus(input.email, input.status, input.reason);
+              const notes: string[] = [];
+              let backendSynced = true;
+
+              if (input.status === "banned") {
+                // Suspend active Paymenter services on real backends
+                const memberServices = await eng.listServicesForEmail(input.email);
+                let suspendedServices = 0;
+                for (const svc of memberServices) {
+                  if (svc.status === "active") {
+                    await eng
+                      .updateServiceStatusWithSync(svc.id, "suspended", {
+                        cancellationReason: input.reason || "Account banned by admin",
+                        actorEmail: auth.actorEmail,
+                      })
+                      .catch(() => {});
+                    suspendedServices += 1;
+                  }
+                }
+                if (suspendedServices > 0) {
+                  notes.push(`Suspended ${suspendedServices} active service(s).`);
+                }
+                // Mirror ban to PostgreSQL clients + Pterodactyl game servers
+                try {
+                  const sec = await import("@/lib/server/ptero-security-auditor.server");
+                  const banRes = await sec.banClientAccount({
+                    email: input.email,
+                    reason: input.reason || "Banned via Master Admin Console",
+                    suspendAllServers: true,
+                    actor: auth.actorEmail,
+                  });
+                  notes.push(
+                    `PG client banned (${banRes.suspendedCount} game server(s) suspended).`,
+                  );
+                } catch {
+                  // Client may not exist in PG `clients` table yet; member profile ban is still active
+                }
+              } else if (input.status === "active" && previousProfile.status === "banned") {
+                try {
+                  const db = await import("@/lib/server/db.server");
+                  const client = await db.findClientByEmail(input.email).catch(() => null);
+                  if (client) {
+                    const sec = await import("@/lib/server/ptero-security-auditor.server");
+                    const unbanRes = await sec.unbanClientAccount({
+                      clientId: client.id,
+                      unsuspendServers: true,
+                      actor: auth.actorEmail,
+                    });
+                    notes.push(
+                      `PG client unbanned (${unbanRes.restoredCount} game server(s) restored).`,
+                    );
+                  }
+                } catch {
+                  // Non-fatal if PG is offline or client has no game row
+                }
+              }
+
+              const backendNote =
+                notes.length > 0
+                  ? notes.join(" ")
+                  : `Member status updated to ${input.status}.`;
               const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
               emitServerTelemetry({
                 category: input.status === "active" ? "audit" : "security",
@@ -245,7 +312,10 @@ export const Route = createFileRoute("/api/admin/members")({
                   ...(input.reason ? { Reason: input.reason } : {}),
                 },
               });
-              return Response.json({ ok: true, profile }, { headers: NO_STORE });
+              return Response.json(
+                { ok: true, profile, backendSynced, backendNote },
+                { headers: NO_STORE },
+              );
             }
             case "adjust_member_coins": {
               const { adminAdjustUserCoinsByUidOrEmail } = await import(
@@ -258,19 +328,29 @@ export const Route = createFileRoute("/api/admin/members")({
                 note: input.note || `Admin console adjustment by ${auth.actorEmail}`,
                 actorEmail: auth.actorEmail,
               });
-              return Response.json({ ok: true, result }, { headers: NO_STORE });
+              return Response.json(
+                {
+                  ok: true,
+                  result,
+                  backendSynced: true,
+                  backendNote: `Wallet synced: ${result.previousCoins.toLocaleString("en-IN")} -> ${result.newCoins.toLocaleString("en-IN")} Coins.`,
+                },
+                { headers: NO_STORE },
+              );
             }
             case "grant_service": {
-              const service = await eng.adminGrantOrCreateService({
-                email: input.email,
-                serviceKey: input.serviceKey,
-                productName: input.productName,
-                planId: input.planId,
-                billingCycle: input.billingCycle,
-                priceInr: input.priceInr,
-                durationDays: input.durationDays,
-                autoRenew: input.autoRenew,
-              });
+              const { service, backendSynced, backendNote } =
+                await eng.adminGrantOrCreateServiceWithSync({
+                  email: input.email,
+                  serviceKey: input.serviceKey,
+                  productName: input.productName,
+                  planId: input.planId,
+                  billingCycle: input.billingCycle,
+                  priceInr: input.priceInr,
+                  durationDays: input.durationDays,
+                  autoRenew: input.autoRenew,
+                  actorEmail: auth.actorEmail,
+                });
               const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
@@ -284,16 +364,69 @@ export const Route = createFileRoute("/api/admin/members")({
                   "Service ID": service.id,
                   Price: `₹${input.priceInr}`,
                   Days: input.durationDays,
+                  "Backend Sync": backendNote,
                 },
               });
-              return Response.json({ ok: true, service }, { headers: NO_STORE });
+              return Response.json(
+                { ok: true, service, backendSynced, backendNote },
+                { headers: NO_STORE },
+              );
             }
             case "update_service": {
-              const service = await eng.updateServiceStatus(input.serviceId, input.status, {
-                extendDays: input.extendDays,
-                cancellationReason: input.cancellationReason,
+              const { service, backendSynced, backendNote } =
+                await eng.updateServiceStatusWithSync(input.serviceId, input.status, {
+                  extendDays: input.extendDays,
+                  cancellationReason: input.cancellationReason,
+                  actorEmail: auth.actorEmail,
+                });
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: input.status === "terminated" ? "medium" : "info",
+                service: "Admin Billing",
+                title: `Service ${input.status} · ${service.productName}`,
+                ip,
+                fields: {
+                  Actor: auth.actorEmail,
+                  "Service ID": service.id,
+                  Target: service.userEmail,
+                  Status: service.status,
+                  "Backend Synced": String(backendSynced),
+                  Note: backendNote,
+                },
               });
-              return Response.json({ ok: true, service }, { headers: NO_STORE });
+              return Response.json(
+                { ok: true, service, backendSynced, backendNote },
+                { headers: NO_STORE },
+              );
+            }
+            case "approve_cancellation": {
+              const targetStatus = input.terminateBackend ? "terminated" : "cancelled";
+              const { service, backendSynced, backendNote } =
+                await eng.updateServiceStatusWithSync(input.serviceId, targetStatus, {
+                  cancellationReason: input.reason || "Cancellation approved by admin",
+                  autoRenew: false,
+                  actorEmail: auth.actorEmail,
+                });
+              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              emitServerTelemetry({
+                category: "audit",
+                severity: "medium",
+                service: "Admin Billing",
+                title: `Cancellation approved (${targetStatus}) · ${service.productName}`,
+                ip,
+                fields: {
+                  Actor: auth.actorEmail,
+                  "Service ID": service.id,
+                  Target: service.userEmail,
+                  "Backend Synced": String(backendSynced),
+                  Note: backendNote,
+                },
+              });
+              return Response.json(
+                { ok: true, service, backendSynced, backendNote },
+                { headers: NO_STORE },
+              );
             }
             case "create_invoice": {
               const dueDate = new Date(Date.now() + input.dueDays * 86_400_000).toISOString();

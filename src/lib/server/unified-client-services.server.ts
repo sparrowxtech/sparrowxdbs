@@ -509,7 +509,11 @@ export async function getUnifiedClientOverview(
         item.daysUntilRenewal = days;
         item.dueSoon = dueSoon;
         item.healthState = deriveHealthState(
-          matchedPay.status === "suspended" ? "suspended" : item.status,
+          matchedPay.status === "suspended" ||
+            matchedPay.status === "terminated" ||
+            matchedPay.status === "cancelled"
+            ? "suspended"
+            : item.status,
           linkedInv?.status ?? null,
           dueSoon,
         );

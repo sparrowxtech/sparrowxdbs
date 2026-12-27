@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as freeHosting from "@/lib/server/free-hosting.server";
+import * as ptero from "@/lib/server/ptero.server";
 import {
   DEFAULT_FREE_PLANS,
   HARD_FREE_TIER_RESOURCE_CAPS,
@@ -17,6 +19,7 @@ import { evaluatePromoEligibility } from "@/lib/server/promo-codes.server";
 import {
   DEFAULT_SECURITY_POLICY,
   evaluateServerStaticAbuse,
+  runPteroSecurityAuditScan,
   sanitizeSecurityError,
 } from "@/lib/server/ptero-security-auditor.server";
 import {
@@ -432,17 +435,34 @@ describe("Pterodactyl Real-Time Security Auditor — Abuse Detection", () => {
       expect(hits.some((h) => h.ruleCode === "GHOST_RUNNER" && h.severity === "critical")).toBe(true);
     }
 
+    // Unlinked/manual server (!sub) on a free node must NEVER be flagged as GHOST_RUNNER or BLOCKED_EGG
     const orphanHits = evaluateServerStaticAbuse({
       isFreePoolServer: true,
       isOrphanFreeServer: true,
       allowedEggIds: allowed,
-      eggId: 30,
-      eggName: "PaperMC",
-      startup: "java -jar server.jar",
-      rootFileNames: ["server.jar"],
+      eggId: 99,
+      eggName: "FiveM txAdmin",
+      startup: "./FXServer",
+      rootFileNames: ["server.cfg"],
       policy: DEFAULT_SECURITY_POLICY,
     });
-    expect(orphanHits.some((h) => h.ruleCode === "GHOST_RUNNER")).toBe(true);
+    expect(orphanHits.some((h) => h.ruleCode === "GHOST_RUNNER")).toBe(false);
+    expect(orphanHits.some((h) => h.ruleCode === "BLOCKED_EGG")).toBe(false);
+    expect(orphanHits.some((h) => h.ruleCode === "UNLINKED_MANUAL_SERVER" && h.severity === "low")).toBe(true);
+
+    // Admin-owned unlinked/manual server is skipped completely (zero warnings)
+    const adminOrphanHits = evaluateServerStaticAbuse({
+      isFreePoolServer: true,
+      isOrphanFreeServer: true,
+      ownerIsAdmin: true,
+      allowedEggIds: allowed,
+      eggId: 99,
+      eggName: "FiveM txAdmin",
+      startup: "./FXServer",
+      rootFileNames: ["server.cfg"],
+      policy: DEFAULT_SECURITY_POLICY,
+    });
+    expect(adminOrphanHits).toHaveLength(0);
 
     const bannedHits = evaluateServerStaticAbuse({
       isFreePoolServer: true,
@@ -515,6 +535,306 @@ describe("Pterodactyl Real-Time Security Auditor — Abuse Detection", () => {
     expect(safe).not.toContain("secretpass");
     expect(safe).not.toContain("/opt/sparrowx");
     expect(safe).not.toContain("\n");
+  });
+
+  it("never auto-purges or auto-suspends manually created unlinked servers (!sub) even under auto_purge + autoPurgeGhostRunners", async () => {
+    const prevUrl = process.env.PTERO_URL;
+    const prevAppKey = process.env.PTERO_APPLICATION_API_KEY;
+    const prevClientKey = process.env.PTERO_CLIENT_API_KEY;
+    const prevAdminEmail = process.env.SPARROWX_ADMIN_EMAIL;
+
+    process.env.PTERO_URL = "https://panel.sparrowx.test";
+    process.env.PTERO_APPLICATION_API_KEY = "ptla_test_key_1234567890";
+    process.env.PTERO_CLIENT_API_KEY = "ptlc_test_key_1234567890";
+    process.env.SPARROWX_ADMIN_EMAIL = "owner-admin@sparrowx.net";
+
+    const fakePool = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("FROM public.ptero_security_policy")) {
+          return {
+            rows: [
+              {
+                enabled: true,
+                scan_interval_minutes: 5,
+                enforcement_mode: "auto_purge",
+                cpu_abuse_threshold_pct: 95,
+                cpu_abuse_strikes: 3,
+                disk_abuse_threshold_pct: 98,
+                block_disallowed_eggs: true,
+                detect_miner_signatures: true,
+                detect_ghost_runners: true,
+                auto_purge_ghost_runners: true,
+                block_multi_account_ip: false,
+                block_device_fingerprint_alts: false,
+                max_free_per_ip: 1,
+                whitelisted_server_ids: [],
+                updated_at: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM public.subscriptions")) {
+          // Neither server #101 nor #102 has a subscription row (!sub)
+          return { rows: [] };
+        }
+        return { rows: [] };
+      }),
+    };
+
+    const poolSpy = vi.spyOn(freeHosting, "getFreeHostingPgPool").mockReturnValue(fakePool as never);
+    const nodesSpy = vi.spyOn(freeHosting, "listFreeHostingNodes").mockResolvedValue([
+      {
+        pteroNodeId: 7,
+        pteroLocationId: 1,
+        name: "free-node-1",
+        fqdn: "free1.sparrowx.net",
+        publicAlias: "SG-Free-01",
+        enabled: true,
+        maxSlots: 60,
+        priority: 1,
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    const plansSpy = vi.spyOn(freeHosting, "listFreeHostingPlans").mockResolvedValue(makePlans());
+    const listServersSpy = vi.spyOn(ptero, "listAllServers").mockResolvedValue([
+      {
+        id: 101,
+        identifier: "manual01",
+        name: "Manual Custom Server",
+        nodeId: 7,
+        userId: 55,
+        ownerEmail: "manual-user@example.com",
+        nestId: 1,
+        eggId: 99,
+        eggName: "FiveM txAdmin",
+        dockerImage: "ghcr.io/pterodactyl/yolks:debian",
+        startup: "./FXServer +exec server.cfg",
+        suspended: false,
+        status: null,
+        limits: { memory: 4096, disk: 20480, cpu: 200, io: 500 },
+      },
+      {
+        id: 102,
+        identifier: "admin01",
+        name: "Admin Manual Server",
+        nodeId: 7,
+        userId: 1,
+        ownerEmail: "owner-admin@sparrowx.net",
+        nestId: 1,
+        eggId: 99,
+        eggName: "Python Generic",
+        dockerImage: "ghcr.io/pterodactyl/yolks:python_3.12",
+        startup: "python3 main.py",
+        suspended: false,
+        status: null,
+        limits: { memory: 2048, disk: 10240, cpu: 100, io: 500 },
+      },
+    ]);
+    const listFilesSpy = vi.spyOn(ptero, "listServerFiles").mockResolvedValue([
+      { name: "server.cfg", isFile: true, size: 100, modifiedAt: "" },
+    ] as never);
+    const liveResSpy = vi.spyOn(ptero, "getClientServerResources").mockResolvedValue(null);
+    const forceDeleteSpy = vi.spyOn(ptero, "forceDeleteServer").mockResolvedValue(undefined as never);
+    const suspendSpy = vi.spyOn(ptero, "suspendServer").mockResolvedValue(undefined as never);
+
+    try {
+      const summary = await runPteroSecurityAuditScan({ dryRun: false });
+
+      expect(forceDeleteSpy).not.toHaveBeenCalled();
+      expect(suspendSpy).not.toHaveBeenCalled();
+      expect(summary.purgedCount).toBe(0);
+      expect(summary.actionsTaken).toBe(0);
+
+      // Regular manual server logged as non-destructive UNLINKED_MANUAL_SERVER only
+      const manualFindings = summary.findings.filter((f) => f.pteroServerId === 101);
+      expect(manualFindings).toHaveLength(1);
+      expect(manualFindings[0]).toMatchObject({
+        ruleCode: "UNLINKED_MANUAL_SERVER",
+        severity: "low",
+        actionTaken: "logged",
+      });
+
+      // Admin-owned manual server skipped completely
+      const adminFindings = summary.findings.filter((f) => f.pteroServerId === 102);
+      expect(adminFindings).toHaveLength(0);
+    } finally {
+      poolSpy.mockRestore();
+      nodesSpy.mockRestore();
+      plansSpy.mockRestore();
+      listServersSpy.mockRestore();
+      listFilesSpy.mockRestore();
+      liveResSpy.mockRestore();
+      forceDeleteSpy.mockRestore();
+      suspendSpy.mockRestore();
+      if (prevUrl === undefined) delete process.env.PTERO_URL;
+      else process.env.PTERO_URL = prevUrl;
+      if (prevAppKey === undefined) delete process.env.PTERO_APPLICATION_API_KEY;
+      else process.env.PTERO_APPLICATION_API_KEY = prevAppKey;
+      if (prevClientKey === undefined) delete process.env.PTERO_CLIENT_API_KEY;
+      else process.env.PTERO_CLIENT_API_KEY = prevClientKey;
+      if (prevAdminEmail === undefined) delete process.env.SPARROWX_ADMIN_EMAIL;
+      else process.env.SPARROWX_ADMIN_EMAIL = prevAdminEmail;
+    }
+  });
+
+  it("still detects and enforces confirmed malicious signatures (xmrig, ngrok) and explicitly banned client accounts", async () => {
+    const prevUrl = process.env.PTERO_URL;
+    const prevAppKey = process.env.PTERO_APPLICATION_API_KEY;
+    const prevClientKey = process.env.PTERO_CLIENT_API_KEY;
+
+    process.env.PTERO_URL = "https://panel.sparrowx.test";
+    process.env.PTERO_APPLICATION_API_KEY = "ptla_test_key_1234567890";
+    process.env.PTERO_CLIENT_API_KEY = "ptlc_test_key_1234567890";
+
+    const fakePool = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("FROM public.ptero_security_policy")) {
+          return {
+            rows: [
+              {
+                enabled: true,
+                scan_interval_minutes: 5,
+                enforcement_mode: "auto_purge",
+                cpu_abuse_threshold_pct: 95,
+                cpu_abuse_strikes: 3,
+                disk_abuse_threshold_pct: 98,
+                block_disallowed_eggs: true,
+                detect_miner_signatures: true,
+                detect_ghost_runners: true,
+                auto_purge_ghost_runners: true,
+                block_multi_account_ip: false,
+                block_device_fingerprint_alts: false,
+                max_free_per_ip: 1,
+                whitelisted_server_ids: [],
+                updated_at: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM public.subscriptions s")) {
+          return {
+            rows: [
+              {
+                id: "sub-banned-1",
+                ptero_server_id: 203,
+                client_id: "client-banned-1",
+                email: "banned-abuser@example.com",
+                is_free_tier: true,
+                claimed_ip: "203.0.113.55",
+                is_banned: true,
+              },
+            ],
+          };
+        }
+        if (sql.includes("SELECT id, email FROM public.clients")) {
+          return { rows: [{ id: "client-banned-1", email: "banned-abuser@example.com" }] };
+        }
+        return { rows: [] };
+      }),
+    };
+
+    const poolSpy = vi.spyOn(freeHosting, "getFreeHostingPgPool").mockReturnValue(fakePool as never);
+    const nodesSpy = vi.spyOn(freeHosting, "listFreeHostingNodes").mockResolvedValue([
+      {
+        pteroNodeId: 7,
+        pteroLocationId: 1,
+        name: "free-node-1",
+        fqdn: "free1.sparrowx.net",
+        publicAlias: "SG-Free-01",
+        enabled: true,
+        maxSlots: 60,
+        priority: 1,
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    const plansSpy = vi.spyOn(freeHosting, "listFreeHostingPlans").mockResolvedValue(makePlans());
+    const listServersSpy = vi.spyOn(ptero, "listAllServers").mockResolvedValue([
+      {
+        id: 201,
+        identifier: "miner01",
+        name: "Miner Node",
+        nodeId: 7,
+        userId: 60,
+        ownerEmail: "miner@example.com",
+        nestId: 2,
+        eggId: 30,
+        eggName: "PaperMC",
+        dockerImage: "ghcr.io/pterodactyl/yolks:java_21",
+        startup: "java -jar server.jar",
+        suspended: false,
+        status: null,
+        limits: { memory: 2048, disk: 10240, cpu: 100, io: 500 },
+      },
+      {
+        id: 202,
+        identifier: "tunnel01",
+        name: "Stealth Tunnel",
+        nodeId: 7,
+        userId: 61,
+        ownerEmail: "tunnel@example.com",
+        nestId: 2,
+        eggId: 30,
+        eggName: "PaperMC",
+        dockerImage: "ghcr.io/pterodactyl/yolks:java_21",
+        startup: "./ngrok tcp 25565",
+        suspended: false,
+        status: null,
+        limits: { memory: 2048, disk: 10240, cpu: 100, io: 500 },
+      },
+      {
+        id: 203,
+        identifier: "banned01",
+        name: "Banned User Server",
+        nodeId: 7,
+        userId: 62,
+        ownerEmail: "banned-abuser@example.com",
+        nestId: 2,
+        eggId: 30,
+        eggName: "PaperMC",
+        dockerImage: "ghcr.io/pterodactyl/yolks:java_21",
+        startup: "java -jar server.jar",
+        suspended: false,
+        status: null,
+        limits: { memory: 2048, disk: 10240, cpu: 100, io: 500 },
+      },
+    ]);
+    const listFilesSpy = vi.spyOn(ptero, "listServerFiles").mockImplementation(async (ident, dir) => {
+      if (ident === "miner01" && dir === "/") {
+        return [{ name: "xmrig", isFile: true, size: 1024, modifiedAt: "" }] as never;
+      }
+      return [{ name: "server.jar", isFile: true, size: 1024, modifiedAt: "" }] as never;
+    });
+    const liveResSpy = vi.spyOn(ptero, "getClientServerResources").mockResolvedValue(null);
+    const forceDeleteSpy = vi.spyOn(ptero, "forceDeleteServer").mockResolvedValue(undefined as never);
+    const suspendSpy = vi.spyOn(ptero, "suspendServer").mockResolvedValue(undefined as never);
+
+    try {
+      const summary = await runPteroSecurityAuditScan({ dryRun: false });
+
+      expect(summary.purgedCount).toBe(3);
+      expect(forceDeleteSpy).toHaveBeenCalledTimes(3);
+      expect(forceDeleteSpy).toHaveBeenCalledWith(201, "miner01");
+      expect(forceDeleteSpy).toHaveBeenCalledWith(202, "tunnel01");
+      expect(forceDeleteSpy).toHaveBeenCalledWith(203, "banned01");
+      expect(summary.findings.some((f) => f.pteroServerId === 201 && f.ruleCode === "MINER_SIGNATURE")).toBe(true);
+      expect(summary.findings.some((f) => f.pteroServerId === 202 && f.ruleCode === "MINER_SIGNATURE")).toBe(true);
+      expect(summary.findings.some((f) => f.pteroServerId === 203 && f.ruleCode === "GHOST_RUNNER")).toBe(true);
+    } finally {
+      poolSpy.mockRestore();
+      nodesSpy.mockRestore();
+      plansSpy.mockRestore();
+      listServersSpy.mockRestore();
+      listFilesSpy.mockRestore();
+      liveResSpy.mockRestore();
+      forceDeleteSpy.mockRestore();
+      suspendSpy.mockRestore();
+      if (prevUrl === undefined) delete process.env.PTERO_URL;
+      else process.env.PTERO_URL = prevUrl;
+      if (prevAppKey === undefined) delete process.env.PTERO_APPLICATION_API_KEY;
+      else process.env.PTERO_APPLICATION_API_KEY = prevAppKey;
+      if (prevClientKey === undefined) delete process.env.PTERO_CLIENT_API_KEY;
+      else process.env.PTERO_CLIENT_API_KEY = prevClientKey;
+    }
   });
 });
 

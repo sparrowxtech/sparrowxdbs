@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Eye, EyeOff, Lock, LogOut, Mail, User } from "lucide-react";
+import {
+  buildGithubLoginHref,
+  buildGoogleLoginHref,
+  GitHubBrandIcon,
+  GoogleBrandIcon,
+} from "@/components/GoogleSignInButton";
 import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
+import { useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
 import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
 import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
 import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
@@ -94,6 +101,7 @@ export function SparrowxLoginPage({
   const [error, setError] = useState("");
   const [activeUser, setActiveUser] = useState<HydratedMasterSsoUser | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const { status: configStatus } = useSystemConfigStatus();
   const { resolvedTheme } = useDashboardTheme(true);
 
   const { nextPath, authError, hostname, isNetsecAdminFlow } = useMemo(() => {
@@ -131,6 +139,13 @@ export function SparrowxLoginPage({
     () => resolveLoginServiceProfile(nextPath, hostname),
     [nextPath, hostname],
   );
+
+  const githubUrl = buildGithubLoginHref(nextPath);
+  const googleUrl = buildGoogleLoginHref(nextPath);
+  const githubCfg = configStatus?.integrations.githubOAuth;
+  const googleCfg = configStatus?.integrations.googleOAuth;
+  const githubNotConfigured = githubCfg !== undefined && !githubCfg.configured;
+  const googleNotConfigured = googleCfg !== undefined && !googleCfg.configured;
 
   useEffect(() => {
     let active = true;
@@ -246,7 +261,7 @@ export function SparrowxLoginPage({
               {isNetsecAdminFlow
                 ? "Authenticate with your SparrowX Admin account to access netsec.sparrowx.net."
                 : effectiveMode === "signin"
-                  ? `Sign in with your email and password to open ${profile.domain}.`
+                  ? `Continue with GitHub, Google, or email to open ${profile.domain}.`
                   : `One account grants access to ${profile.title} and all SparrowX Cloud services.`}
             </p>
           </div>
@@ -353,6 +368,55 @@ export function SparrowxLoginPage({
           </div>
         )}
 
+        {/* OAuth Providers */}
+        <div className="space-y-2.5">
+          {githubNotConfigured ? (
+            <button
+              type="button"
+              disabled
+              title="Temporarily unavailable"
+              className="w-full h-11 rounded-lg bg-white/80 text-zinc-900 inline-flex items-center justify-center gap-2.5 text-sm font-semibold opacity-60 cursor-not-allowed"
+            >
+              <GitHubBrandIcon className="size-4" />
+              <span>Continue with GitHub</span>
+            </button>
+          ) : (
+            <a
+              href={githubUrl}
+              className="w-full h-11 rounded-lg bg-gradient-to-r from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] hover:from-white hover:to-white text-[#06070A] inline-flex items-center justify-center gap-2.5 text-sm font-semibold shadow-sm transition-all"
+            >
+              <GitHubBrandIcon className="size-4" />
+              <span>Continue with GitHub</span>
+            </a>
+          )}
+
+          {googleNotConfigured ? (
+            <button
+              type="button"
+              disabled
+              title="Temporarily unavailable"
+              className="w-full h-11 rounded-lg border border-white/15 bg-white/[0.04] text-zinc-200 inline-flex items-center justify-center gap-2.5 text-sm font-medium opacity-60 cursor-not-allowed"
+            >
+              <GoogleBrandIcon className="size-4" />
+              <span>Continue with Google</span>
+            </button>
+          ) : (
+            <a
+              href={googleUrl}
+              className="w-full h-11 rounded-lg border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-white inline-flex items-center justify-center gap-2.5 text-sm font-medium transition-colors"
+            >
+              <GoogleBrandIcon className="size-4" />
+              <span>Continue with Google</span>
+            </a>
+          )}
+        </div>
+
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-1 border-t border-white/[0.08]" />
+          <span className="px-3 text-[11px] font-mono uppercase text-zinc-500">or email</span>
+          <div className="flex-1 border-t border-white/[0.08]" />
+        </div>
+
         {/* Email / Password Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {effectiveMode === "register" && (
@@ -455,11 +519,12 @@ export function SparrowxLoginPage({
               role="status"
               className="rounded-lg border border-[#5B87FF]/30 bg-[#5B87FF]/10 px-3 py-2 text-[11px] text-zinc-200 leading-relaxed"
             >
-              For password resets, contact{" "}
+              If you signed up using GitHub or Google, click the button above to enter instantly.
+              For email-only password resets, contact{" "}
               <a href="mailto:support@sparrowx.net" className="text-[#93B4FF] underline underline-offset-2">
                 support@sparrowx.net
               </a>{" "}
-              from your registered email address.
+              from your registered address.
             </div>
           )}
 

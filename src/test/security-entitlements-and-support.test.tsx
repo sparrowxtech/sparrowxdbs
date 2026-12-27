@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hashSecretPassword, verifyPasswordMatch } from "@/lib/password-digest";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 import { hashPasswordScrypt, verifyPasswordScrypt } from "@/lib/server/crypto.server";
-import { resolveDiscordChannel, sanitizeTelemetryFields } from "@/lib/server/discord-webhook.server";
+import {
+  buildDiscordTelemetryPayload,
+  resolveDiscordChannel,
+  resolveDiscordWebhookUrl,
+  sanitizeTelemetryFields,
+} from "@/lib/server/discord-webhook.server";
 import {
   clearEntitlementGrantsForTests,
   resolveEntitlementsForEmail,
@@ -59,6 +64,41 @@ describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", (
     expect(resolveDiscordChannel("form")).toBe("business");
     expect(resolveDiscordChannel("account")).toBe("business");
     expect(resolveDiscordChannel("billing")).toBe("business");
+    expect(resolveDiscordChannel("deploy")).toBe("deploy");
+
+    const prevDeploy = process.env.SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL;
+    const prevSec = process.env.SPARROWX_DISCORD_SECURITY_WEBHOOK_URL;
+    const prevGen = process.env.SPARROWX_DISCORD_WEBHOOK_URL;
+    try {
+      const deployHook = "https://discord.com/api/webhooks/111111111111111111/deploy_test_token";
+      const secHook = "https://discord.com/api/webhooks/222222222222222222/security_test_token";
+      const genHook = "https://discord.com/api/webhooks/333333333333333333/general_test_token";
+
+      process.env.SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL = deployHook;
+      process.env.SPARROWX_DISCORD_SECURITY_WEBHOOK_URL = secHook;
+      process.env.SPARROWX_DISCORD_WEBHOOK_URL = genHook;
+      expect(resolveDiscordWebhookUrl("deploy")).toBe(deployHook);
+
+      delete process.env.SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL;
+      expect(resolveDiscordWebhookUrl("deploy")).toBe(secHook);
+
+      delete process.env.SPARROWX_DISCORD_SECURITY_WEBHOOK_URL;
+      expect(resolveDiscordWebhookUrl("deploy")).toBe(genHook);
+    } finally {
+      if (prevDeploy !== undefined) process.env.SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL = prevDeploy;
+      else delete process.env.SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL;
+      if (prevSec !== undefined) process.env.SPARROWX_DISCORD_SECURITY_WEBHOOK_URL = prevSec;
+      else delete process.env.SPARROWX_DISCORD_SECURITY_WEBHOOK_URL;
+      if (prevGen !== undefined) process.env.SPARROWX_DISCORD_WEBHOOK_URL = prevGen;
+      else delete process.env.SPARROWX_DISCORD_WEBHOOK_URL;
+    }
+
+    const deployBody = buildDiscordTelemetryPayload({
+      category: "deploy",
+      title: "VPS Deployed — test-node",
+      service: "SparrowX Cloud Infra",
+    });
+    expect(deployBody.username).toBe("SparrowX Server Deployments");
 
     const safe = sanitizeTelemetryFields({
       Email: "user@example.com",

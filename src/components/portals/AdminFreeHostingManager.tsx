@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Check,
+  CheckCircle2,
   Loader2,
   Plus,
   RefreshCw,
@@ -9,6 +10,8 @@ import {
   Sliders,
   Trash2,
   Users,
+  X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -105,6 +108,8 @@ export function AdminFreeHostingManager() {
   const [servers, setServers] = useState<FreeServer[]>([]);
   const [panelError, setPanelError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const isBusy = busy !== null;
 
   const [manualNodeId, setManualNodeId] = useState("");
   const [manualLocId, setManualLocId] = useState("1");
@@ -154,6 +159,7 @@ export function AdminFreeHostingManager() {
 
   const postAction = async (payload: Record<string, unknown>, label: string) => {
     setBusy(label);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/free-hosting", {
         method: "POST",
@@ -161,50 +167,80 @@ export function AdminFreeHostingManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         ok?: boolean;
         error?: string;
+        message?: string;
+        backendNote?: string;
         config?: FreeConfig;
         nodes?: FreeNode[];
         plans?: FreePlan[];
         freeServers?: FreeServer[];
         suspendedExpired?: number;
         deletedPastGrace?: number;
-      };
+      } = {};
+      try {
+        json = rawText ? (JSON.parse(rawText) as typeof json) : {};
+      } catch {
+        throw new Error(`Unexpected server response (${res.status})`);
+      }
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Action failed.");
+        const errText = json.error || `Action failed (${res.status}).`;
+        setNotice({ tone: "err", text: errText });
+        toast.error(errText);
         return;
       }
       if (json.config) setConfig(json.config);
       if (json.nodes) setNodes(json.nodes);
       if (json.plans) setPlans(json.plans);
       if (json.freeServers) setServers(json.freeServers);
-      toast.success(
+      const extra = json.backendNote || json.message;
+      const baseMsg =
         typeof json.suspendedExpired === "number"
           ? `Cleanup done: ${json.suspendedExpired} suspended, ${json.deletedPastGrace ?? 0} deleted.`
-          : "Saved to live Free Hosting configuration.",
-      );
-    } catch {
-      toast.error("Request failed.");
+          : extra || "Saved to live Free Hosting configuration.";
+      setNotice({ tone: "ok", text: baseMsg });
+      toast.success(baseMsg);
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : "Request failed.";
+      setNotice({ tone: "err", text: errText });
+      toast.error(errText);
     } finally {
       setBusy(null);
     }
   };
 
   const removeNode = async (nodeId: number) => {
+    if (!window.confirm(`Remove Node #${nodeId} from the Free Hosting Pool?`)) return;
     setBusy(`del-node-${nodeId}`);
+    setNotice(null);
     try {
       const res = await fetch(`/api/admin/free-hosting?nodeId=${nodeId}`, {
         method: "DELETE",
         credentials: "include",
       });
-      const json = (await res.json()) as { ok?: boolean; nodes?: FreeNode[]; error?: string };
+      const rawText = await res.text();
+      let json: { ok?: boolean; nodes?: FreeNode[]; error?: string; message?: string; backendNote?: string } = {};
+      try {
+        json = rawText ? (JSON.parse(rawText) as typeof json) : {};
+      } catch {
+        throw new Error(`Unexpected server response (${res.status})`);
+      }
       if (!res.ok || !json.ok) {
-        toast.error(json.error || "Failed to remove node.");
+        const errText = json.error || `Failed to remove node (${res.status}).`;
+        setNotice({ tone: "err", text: errText });
+        toast.error(errText);
         return;
       }
       setNodes(json.nodes ?? []);
-      toast.success(`Removed Node #${nodeId} from Free Pool.`);
+      const okMsg = json.backendNote || json.message || `Removed Node #${nodeId} from Free Pool.`;
+      setNotice({ tone: "ok", text: okMsg });
+      toast.success(okMsg);
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : "Failed to remove node.";
+      setNotice({ tone: "err", text: errText });
+      toast.error(errText);
     } finally {
       setBusy(null);
     }
@@ -225,18 +261,18 @@ export function AdminFreeHostingManager() {
 
   if (loading && !config) {
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#090B11] p-6 text-sm text-zinc-400">
+      <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#050505] p-6 text-sm text-zinc-400">
         <Loader2 className="size-4 animate-spin text-sky-400" /> Loading Free Hosting &amp; Nodes…
       </div>
     );
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090B11] p-4 sm:p-5 text-zinc-100 min-w-0 max-w-full overflow-hidden">
+    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 text-zinc-100 min-w-0 max-w-full overflow-hidden">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <img
-            src="/logos/sparrowx-silver.png"
+            src="/sparrowx-logo.png"
             alt="SparrowX"
             className="size-7 object-contain shrink-0"
           />
@@ -255,17 +291,45 @@ export function AdminFreeHostingManager() {
             size="sm"
             variant="secondary"
             className="min-h-[44px] sm:min-h-0"
-            disabled={busy === "cleanup"}
+            disabled={isBusy}
             onClick={() => void postAction({ action: "run_cleanup" }, "cleanup")}
           >
             {busy === "cleanup" ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             Run Cleanup Now
           </Button>
-          <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0" onClick={() => void loadAll()}>
+          <Button type="button" size="sm" variant="secondary" disabled={loading} className="min-h-[44px] sm:min-h-0" onClick={() => void loadAll()}>
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Sync Panel
           </Button>
         </div>
       </div>
+
+      {notice && (
+        <div
+          role={notice.tone === "err" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-3 ${
+            notice.tone === "ok"
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+              : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0 break-words">
+            {notice.tone === "ok" ? (
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
+            ) : (
+              <XCircle className="size-4 shrink-0 text-rose-400" />
+            )}
+            <span>{notice.text}</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice(null)}
+            className="shrink-0 opacity-75 hover:opacity-100 cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
@@ -391,6 +455,7 @@ export function AdminFreeHostingManager() {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        disabled={isBusy}
                         onClick={() =>
                           void postAction(
                             { action: "upsert_node", ...n, enabled: !n.enabled },
@@ -398,16 +463,22 @@ export function AdminFreeHostingManager() {
                           )
                         }
                       >
+                        {busy === `toggle-${n.pteroNodeId}` && <Loader2 className="size-3 animate-spin" />}
                         {n.enabled ? "Disable" : "Enable"}
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={isBusy}
                         className="text-rose-400 hover:bg-rose-500/15"
                         onClick={() => void removeNode(n.pteroNodeId)}
                       >
-                        <Trash2 className="size-3.5" />
+                        {busy === `del-node-${n.pteroNodeId}` ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
                       </Button>
                     </div>
                   </div>
@@ -468,8 +539,8 @@ export function AdminFreeHostingManager() {
               onChange={(e) => setManualMaxSlots(e.target.value)}
               className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
             />
-            <Button type="submit" size="sm" className="min-h-[44px] sm:min-h-0 bg-sky-500 text-zinc-950 font-semibold">
-              <Plus className="size-3.5" /> Add Node
+            <Button type="submit" size="sm" disabled={isBusy} className="min-h-[44px] sm:min-h-0 bg-sky-500 text-zinc-950 font-semibold">
+              {busy === "manual-node" ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />} Add Node
             </Button>
             <Input
               placeholder="Optional public IP/alias (e.g. in-free.sparrowx.net)"
@@ -789,19 +860,22 @@ export function AdminFreeHostingManager() {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        disabled={isBusy}
                         onClick={() =>
                           void postAction(
                             { action: "server_action", subscriptionId: s.subscriptionId, serverAction: "renew" },
-                            `srv-${s.subscriptionId}`,
+                            `srv-renew-${s.subscriptionId}`,
                           )
                         }
                       >
+                        {busy === `srv-renew-${s.subscriptionId}` && <Loader2 className="size-3 animate-spin" />}
                         Renew
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
+                        disabled={isBusy}
                         onClick={() =>
                           void postAction(
                             {
@@ -809,25 +883,35 @@ export function AdminFreeHostingManager() {
                               subscriptionId: s.subscriptionId,
                               serverAction: s.status === "active" ? "suspend" : "unsuspend",
                             },
-                            `srv-${s.subscriptionId}`,
+                            `srv-toggle-${s.subscriptionId}`,
                           )
                         }
                       >
+                        {busy === `srv-toggle-${s.subscriptionId}` && <Loader2 className="size-3 animate-spin" />}
                         {s.status === "active" ? "Suspend" : "Unsuspend"}
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={isBusy}
                         className="text-rose-400 hover:bg-rose-500/15"
-                        onClick={() =>
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `PERMANENTLY DELETE Free Server #${s.pteroServerId ?? "?"} (${s.planName}) for ${s.clientEmail || s.discordUsername || "user"}? This cannot be undone.`,
+                            )
+                          ) {
+                            return;
+                          }
                           void postAction(
                             { action: "server_action", subscriptionId: s.subscriptionId, serverAction: "delete" },
-                            `srv-${s.subscriptionId}`,
-                          )
-                        }
+                            `srv-delete-${s.subscriptionId}`,
+                          );
+                        }}
                       >
-                        Delete
+                        {busy === `srv-delete-${s.subscriptionId}` && <Loader2 className="size-3 animate-spin" />}
+                        Terminate
                       </Button>
                     </td>
                   </tr>

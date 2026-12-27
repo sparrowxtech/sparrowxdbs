@@ -183,6 +183,12 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
               sec.listBannedClients(),
               sec.listPteroSecurityAuditLogs(120),
             ]);
+            const targetEmail =
+              d.email || bannedClients.find((c) => c.id === res.clientId)?.email || null;
+            if (targetEmail) {
+              const eng = await import("@/lib/server/paymenter-engine.server");
+              await eng.setMemberStatus(targetEmail, "banned", d.reason).catch(() => {});
+            }
             return Response.json({ ...res, bannedClients, logs }, { headers: { "Cache-Control": "no-store" } });
           }
           if (d.action === "unban_client") {
@@ -196,6 +202,12 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
               sec.listUnbannedHistory(60),
               sec.listPteroSecurityAuditLogs(120),
             ]);
+            const unbannedEmail =
+              unbannedHistory.find((u) => u.clientId === d.clientId)?.email || null;
+            if (unbannedEmail) {
+              const eng = await import("@/lib/server/paymenter-engine.server");
+              await eng.setMemberStatus(unbannedEmail, "active").catch(() => {});
+            }
             return Response.json(
               { ...res, bannedClients, unbannedHistory, logs },
               { headers: { "Cache-Control": "no-store" } },

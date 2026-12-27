@@ -14,10 +14,14 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   afterEach(async () => {
+    vi.doUnmock("@/lib/server/proxmox.server");
+    vi.doUnmock("@/lib/server/ptero.server");
     const pay = await import("@/lib/server/paymenter-engine.server");
     const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    const ent = await import("@/lib/server/entitlements.server");
     pay.resetPaymenterStoreForTests();
     wallet.resetDiskWalletForTests();
+    ent.clearEntitlementGrantsForTests();
   });
 
   it("activates service on coin payment, updates entitlements, and revokes on admin suspension", async () => {
@@ -456,6 +460,207 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     expect(cancelled.autoRenew).toBe(false);
     await expect(eng.toggleServiceAutoRenew(svc.id, owner, true)).rejects.toThrow(/cancelled/i);
     await expect(eng.createRenewalInvoiceForService(svc.id, owner)).rejects.toThrow(/cancelled/i);
+  });
+
+  it("wires admin activate, suspend, unsuspend, and terminate to real Proxmox infra backend hooks with backendSynced/backendNote", async () => {
+    const executeServerAction = vi.fn(async (input: { serverId: string; action: string }) => ({
+      ok: true,
+      message: `Executed '${input.action}' on ${input.serverId} (node spa).`,
+    }));
+    const getManagedInfraServerById = vi.fn(async (id: string) =>
+      id === "pve-spa-105" ? { id: "pve-spa-105", vmid: 105, node: "spa" } : null,
+    );
+    const listManagedInfraServers = vi.fn(async () => ({ servers: [] }));
+
+    vi.doMock("@/lib/server/proxmox.server", () => ({
+      executeServerAction,
+      getManagedInfraServerById,
+      listManagedInfraServers,
+    }));
+
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const ent = await import("@/lib/server/entitlements.server");
+    const email = "infra-ops@sparrowx.net";
+
+    const svc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "infra",
+      productName: "Xeon Gold-4 VPS",
+      planId: "xeon-vps-4",
+      status: "pending",
+      provisionRef: "pve-spa-105",
+      metadata: { vmid: 105 },
+    });
+
+    // Activate (start)
+    const activated = await eng.updateServiceStatusWithSync(svc.id, "active", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(activated.service.status).toBe("active");
+    expect(activated.backendSynced).toBe(true);
+    expect(activated.backendNote).toContain("start");
+    expect(executeServerAction).toHaveBeenLastCalledWith(
+      { serverId: "pve-spa-105", action: "start" },
+      { email: "admin@sparrowx.net", isAdmin: true },
+    );
+    expect((await ent.resolveEntitlementsForEmail(email)).infra?.active).toBe(true);
+
+    // Suspend (stop)
+    const suspended = await eng.updateServiceStatusWithSync(svc.id, "suspended", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(suspended.service.status).toBe("suspended");
+    expect(suspended.backendSynced).toBe(true);
+    expect(executeServerAction).toHaveBeenLastCalledWith(
+      { serverId: "pve-spa-105", action: "stop" },
+      { email: "admin@sparrowx.net", isAdmin: true },
+    );
+    expect((await ent.resolveEntitlementsForEmail(email)).infra?.active).toBe(false);
+
+    // Unsuspend (start)
+    const unsuspended = await eng.updateServiceStatusWithSync(svc.id, "active", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(unsuspended.service.status).toBe("active");
+    expect(unsuspended.backendSynced).toBe(true);
+    expect(executeServerAction).toHaveBeenLastCalledWith(
+      { serverId: "pve-spa-105", action: "start" },
+      { email: "admin@sparrowx.net", isAdmin: true },
+    );
+    expect((await ent.resolveEntitlementsForEmail(email)).infra?.active).toBe(true);
+
+    // Terminate (terminate)
+    const terminated = await eng.updateServiceStatusWithSync(svc.id, "terminated", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(terminated.service.status).toBe("terminated");
+    expect(terminated.service.autoRenew).toBe(false);
+    expect(terminated.backendSynced).toBe(true);
+    expect(executeServerAction).toHaveBeenLastCalledWith(
+      { serverId: "pve-spa-105", action: "terminate" },
+      { email: "admin@sparrowx.net", isAdmin: true },
+    );
+    expect((await ent.resolveEntitlementsForEmail(email)).infra?.active).toBe(false);
+
+    // Gracefully handles unprovisioned infra service with no linked VM
+    const unprovisioned = await eng.adminGrantOrCreateService({
+      email: "unprov@sparrowx.net",
+      serviceKey: "infra",
+      productName: "Pending VPS",
+      planId: "xeon-vps-1",
+      status: "pending",
+    });
+    const unprovRes = await eng.updateServiceStatusWithSync(unprovisioned.id, "active", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(unprovRes.service.status).toBe("active");
+    expect(unprovRes.backendSynced).toBe(false);
+    expect(unprovRes.backendNote).toMatch(/awaiting Proxmox VM provisioning/i);
+  });
+
+  it("wires admin activate, suspend, unsuspend, and terminate to real Pterodactyl game backend hooks", async () => {
+    const suspendServer = vi.fn(async () => undefined);
+    const unsuspendServer = vi.fn(async () => undefined);
+    const deleteServer = vi.fn(async () => undefined);
+
+    vi.doMock("@/lib/server/ptero.server", () => ({
+      suspendServer,
+      unsuspendServer,
+      deleteServer,
+    }));
+
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const ent = await import("@/lib/server/entitlements.server");
+    const email = "gamer-admin@sparrowx.net";
+
+    const svc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "game",
+      productName: "Paper 8GB SMP",
+      planId: "mc-8gb",
+      status: "pending",
+      provisionRef: "ptero:77",
+      metadata: { pteroServerId: 77 },
+    });
+
+    // Activate -> unsuspendServer(77)
+    const activated = await eng.updateServiceStatusWithSync(svc.id, "active", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(activated.service.status).toBe("active");
+    expect(activated.backendSynced).toBe(true);
+    expect(activated.backendNote).toContain("#77");
+    expect(unsuspendServer).toHaveBeenCalledWith(77);
+    expect((await ent.resolveEntitlementsForEmail(email)).game?.active).toBe(true);
+
+    // Suspend -> suspendServer(77)
+    const suspended = await eng.updateServiceStatusWithSync(svc.id, "suspended", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(suspended.service.status).toBe("suspended");
+    expect(suspended.backendSynced).toBe(true);
+    expect(suspendServer).toHaveBeenCalledWith(77);
+    expect((await ent.resolveEntitlementsForEmail(email)).game?.active).toBe(false);
+
+    // Unsuspend -> unsuspendServer(77)
+    const unsuspended = await eng.updateServiceStatusWithSync(svc.id, "active", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(unsuspended.service.status).toBe("active");
+    expect(unsuspended.backendSynced).toBe(true);
+    expect(unsuspendServer).toHaveBeenCalledTimes(2);
+
+    // Terminate -> deleteServer(77)
+    const terminated = await eng.updateServiceStatusWithSync(svc.id, "terminated", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(terminated.service.status).toBe("terminated");
+    expect(terminated.backendSynced).toBe(true);
+    expect(deleteServer).toHaveBeenCalledWith(77);
+    expect((await ent.resolveEntitlementsForEmail(email)).game?.active).toBe(false);
+
+    // Gracefully handles already-deleted 404 server on Pterodactyl
+    deleteServer.mockRejectedValueOnce(Object.assign(new Error("Not Found"), { status: 404 }));
+    const missingRes = await eng.updateServiceStatusWithSync(svc.id, "terminated", {
+      actorEmail: "admin@sparrowx.net",
+    });
+    expect(missingRes.backendSynced).toBe(true);
+    expect(missingRes.backendNote).toMatch(/already deleted or not found/i);
+  });
+
+  it("activates linked pending service and syncs backend entitlements when admin marks an invoice paid", async () => {
+    const eng = await import("@/lib/server/paymenter-engine.server");
+    const ent = await import("@/lib/server/entitlements.server");
+    const email = "pending-order@sparrowx.net";
+
+    const pendingSvc = await eng.adminGrantOrCreateService({
+      email,
+      serviceKey: "api",
+      productName: "API Gateway Pro",
+      planId: "gw-pro",
+      billingCycle: "monthly",
+      priceInr: 999,
+      status: "pending",
+    });
+    expect(pendingSvc.serviceKey).toBe("gateway");
+    expect((await ent.resolveEntitlementsForEmail(email)).gateway?.active).toBeFalsy();
+
+    const inv = await eng.createInvoice({
+      email,
+      serviceId: pendingSvc.id,
+      items: [{ description: "API Gateway Pro (monthly)", unitPriceInr: 999, serviceId: pendingSvc.id }],
+    });
+
+    const settled = await eng.adminUpdateInvoiceStatus(inv.id, "mark_paid", "admin@sparrowx.net");
+    expect(settled.invoice.status).toBe("paid");
+    expect(settled.service?.id).toBe(pendingSvc.id);
+    expect(settled.service?.status).toBe("active");
+    expect(settled.service?.expiresAt).toBeDefined();
+    expect(settled.backendSynced).toBe(true);
+    expect(settled.backendNote).toContain("gateway");
+
+    const entAfter = await ent.resolveEntitlementsForEmail(email);
+    expect(entAfter.gateway?.active).toBe(true);
   });
 });
 

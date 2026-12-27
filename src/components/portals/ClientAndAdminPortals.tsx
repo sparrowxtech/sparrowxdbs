@@ -3733,6 +3733,7 @@ export function AdminPortalView({
   const [adminCreditBalance, setAdminCreditBalance] = useState<number>(() =>
     getStoredCreditBalance(),
   );
+  const [adminActionBusy, setAdminActionBusy] = useState<string | null>(null);
 
   const toggleNewMod = (id: ServiceModuleId) => {
     setNewModules((prev) =>
@@ -3742,17 +3743,24 @@ export function AdminPortalView({
 
   const handleQuickProvision = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newEmail.trim() || !newDomain.trim()) return;
-    await onCreateTenant({
-      name: newName.trim(),
-      contactEmail: newEmail.trim(),
-      primaryDomain: newDomain.trim(),
-      planTier: newTier,
-      enabledModules: newModules,
-    });
-    setNewName("");
-    setNewEmail("");
-    setNewDomain("");
+    if (!newName.trim() || !newEmail.trim() || !newDomain.trim() || adminActionBusy) return;
+    setAdminActionBusy("provision-tenant");
+    try {
+      await onCreateTenant({
+        name: newName.trim(),
+        contactEmail: newEmail.trim(),
+        primaryDomain: newDomain.trim(),
+        planTier: newTier,
+        enabledModules: newModules,
+      });
+      setNewName("");
+      setNewEmail("");
+      setNewDomain("");
+    } catch (err) {
+      emitEngineToast(err instanceof Error ? err.message : "Failed to provision client tenant.");
+    } finally {
+      setAdminActionBusy(null);
+    }
   };
 
   return (
@@ -3760,46 +3768,54 @@ export function AdminPortalView({
       {/* Compact Admin Master Quick-Switch Command Bar */}
       <nav
         aria-label="Admin Master Tools"
-        className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-border bg-muted/60 p-1.5"
+        className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1.5"
       >
         {[
-          "Members & Clients",
-          "Services & Orders",
-          "Invoices & Gateways",
-          "Support Inbox",
-          "Client Subscriptions",
-          "Coins & Users",
-          "Free Hosting & Nodes",
-          "Promo Codes",
-          "Ptero Security Audit",
-          "Performance & Kill-Switch",
-          "Access Control & Audit",
-        ].map((label) => {
-          const isActive = activeNav === label;
+          { nav: "Members & Clients", label: "Clients & Members" },
+          { nav: "Services & Orders", label: "Services" },
+          { nav: "Invoices & Gateways", label: "Invoices" },
+          { nav: "Support Inbox", label: "Tickets" },
+          { nav: "Coins & Users", label: "Coins" },
+          { nav: "Promo Codes", label: "Promos" },
+          { nav: "Free Hosting & Nodes", label: "Free Hosting" },
+          { nav: "Ptero Security Audit", label: "Game Security Auditor" },
+          { nav: "Client Subscriptions", label: "Overview & Tenants" },
+          { nav: "Performance & Kill-Switch", label: "Kill-Switch" },
+          { nav: "Access Control & Audit", label: "Audit Log" },
+        ].map(({ nav, label }) => {
+          const isActive = activeNav === nav;
           return (
             <button
-              key={label}
+              key={nav}
               type="button"
-              onClick={() => onSelectAdminNav?.(label)}
+              onClick={() => onSelectAdminNav?.(nav)}
               className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 isActive
-                  ? "bg-sky-500 text-white font-semibold"
-                  : "text-muted-foreground hover:bg-background hover:text-foreground"
+                  ? "bg-sky-500 text-black font-semibold"
+                  : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               {label}
             </button>
           );
         })}
+        <a
+          href="/infra/configure"
+          className="shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+        >
+          <Server className="size-3.5 text-sky-400" aria-hidden="true" />
+          <span>Infra Setup / IP Pool</span>
+          <ArrowUpRight className="size-3.5 text-zinc-400" aria-hidden="true" />
+        </a>
         {isAdmin && (
           <a
             href={getNetsecSsoUrl({ autoSso: true })}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-black px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-100 hover:border-white/30 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+            className="shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-100 hover:border-white/25 hover:text-white inline-flex items-center gap-1.5 transition-colors"
           >
             <Shield className="size-3.5 text-emerald-400" aria-hidden="true" />
-            <span>NetSec (Admin Only)</span>
+            <span>NetSec Admin</span>
             <ArrowUpRight className="size-3.5 text-zinc-400" aria-hidden="true" />
           </a>
         )}
@@ -3848,7 +3864,7 @@ export function AdminPortalView({
             <div>
               <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-primary">
                 <img
-                  src="/logos/sparrowx-silver.png"
+                  src="/sparrowx-logo.png"
                   alt="SparrowX Logo"
                   className="size-4 object-contain inline-block"
                 />
@@ -3941,8 +3957,8 @@ export function AdminPortalView({
                   );
                 })}
               </div>
-              <Button size="sm" type="submit">
-                <Plus className="size-3.5" /> Provision Client Tenant
+              <Button size="sm" type="submit" disabled={adminActionBusy === "provision-tenant"}>
+                <Plus className="size-3.5" /> {adminActionBusy === "provision-tenant" ? "Provisioning..." : "Provision Client Tenant"}
               </Button>
             </div>
           </form>
@@ -3989,7 +4005,16 @@ export function AdminPortalView({
                       <Button
                         aria-label={`Delete ${tenant.name}`}
                         className="size-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => onDeleteTenant(tenant.id)}
+                        disabled={adminActionBusy !== null}
+                        onClick={async () => {
+                          if (!window.confirm(`Permanently delete tenant "${tenant.name}" (${tenant.primaryDomain})? This cannot be undone.`)) return;
+                          setAdminActionBusy(`del-${tenant.id}`);
+                          try {
+                            await onDeleteTenant(tenant.id);
+                          } finally {
+                            setAdminActionBusy(null);
+                          }
+                        }}
                         size="icon"
                         variant="ghost"
                       >
@@ -4119,15 +4144,37 @@ export function AdminPortalView({
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                     <Button
                       className="h-8 px-3 text-xs"
-                      onClick={() => onRotateTenantKey(tenant.id)}
+                      disabled={adminActionBusy !== null}
+                      onClick={async () => {
+                        setAdminActionBusy(`rot-${tenant.id}`);
+                        try {
+                          await onRotateTenantKey(tenant.id);
+                        } finally {
+                          setAdminActionBusy(null);
+                        }
+                      }}
                       size="sm"
                       variant="outline"
                     >
-                      <RefreshCw className="size-3.5" /> Rotate API Key
+                      <RefreshCw className={`size-3.5 ${adminActionBusy === `rot-${tenant.id}` ? "animate-spin" : ""}`} /> Rotate API Key
                     </Button>
                     <Button
                       className="h-8 px-3 text-xs"
-                      onClick={() => onToggleTenantLockdown(tenant.id)}
+                      disabled={adminActionBusy !== null}
+                      onClick={async () => {
+                        if (
+                          tenant.status !== "Lockdown" &&
+                          !window.confirm(`Activate Emergency Kill-Switch for "${tenant.name}"? All live traffic & API calls will be blocked immediately.`)
+                        ) {
+                          return;
+                        }
+                        setAdminActionBusy(`lock-${tenant.id}`);
+                        try {
+                          await onToggleTenantLockdown(tenant.id);
+                        } finally {
+                          setAdminActionBusy(null);
+                        }
+                      }}
                       size="sm"
                       variant={tenant.status === "Lockdown" ? "secondary" : "destructive"}
                     >

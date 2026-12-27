@@ -607,6 +607,29 @@ export async function createServer(input: {
       start_on_completion: true,
     }),
   });
+  void import("./discord-webhook.server")
+    .then(({ emitServerTelemetry }) =>
+      emitServerTelemetry({
+        category: "deploy",
+        severity: "info",
+        service: "SparrowX Game Hosting",
+        title: `Game Server Deployed — ${input.name}`,
+        fields: {
+          "Server ID": r.attributes.id,
+          Identifier: r.attributes.identifier,
+          Type: "Game Server (Pterodactyl)",
+          Service: input.service,
+          Plan: input.plan.name,
+          RAM: `${input.plan.ramMb} MB`,
+          vCPU: `${input.plan.vcpu} vCPU`,
+          Disk: `${input.plan.diskGb} GB`,
+          Egg: eggInfo.name || `Egg #${egg}`,
+          "User ID": input.userId,
+        },
+        dedupeKey: `ptero-deploy:${r.attributes.id}`,
+      }),
+    )
+    .catch(() => {});
   return r.attributes;
 }
 
@@ -1556,6 +1579,27 @@ export async function createFreeServer(input: {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  void import("./discord-webhook.server")
+    .then(({ emitServerTelemetry }) =>
+      emitServerTelemetry({
+        category: "deploy",
+        severity: "info",
+        service: "SparrowX Free Game Hosting",
+        title: `Free Game Server Deployed — ${input.name}`,
+        fields: {
+          "Server ID": r.attributes.id,
+          Identifier: r.attributes.identifier,
+          Type: "Free Game Server",
+          RAM: `${input.limits.ramMb} MB`,
+          CPU: `${input.limits.cpuPercent}%`,
+          Disk: `${input.limits.diskMb} MB`,
+          Egg: eggInfo.name || `Egg #${input.eggId}`,
+          "User ID": input.userId,
+        },
+        dedupeKey: `ptero-free-deploy:${r.attributes.id}`,
+      }),
+    )
+    .catch(() => {});
   return {
     id: r.attributes.id,
     identifier: r.attributes.identifier,

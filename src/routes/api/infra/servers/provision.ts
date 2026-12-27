@@ -139,6 +139,8 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
                   "Server ID": server.id,
                   Plan: server.planName,
                   Category: server.category,
+                  Source: isAdminKey ? "Manual / Admin API" : "Dashboard / Checkout",
+                  Owner: server.ownerEmail || boundOwnerEmail || "unknown",
                   Hostname: server.hostname,
                   Region: server.region,
                   OS: server.os,

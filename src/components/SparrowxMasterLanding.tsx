@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import {
   ArrowRight,
@@ -346,24 +347,13 @@ function OperatorLoginDialog({
               {externalAuthError}
             </div>
           )}
-          <a
-            href="/login"
-            className="w-full min-h-[44px] rounded-lg bg-white hover:bg-zinc-200 text-[#06070A] inline-flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
-          >
-            <Lock className="size-4" aria-hidden="true" />
-            <span>Sign In with Email</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </a>
+          <OAuthSignInButtons nextPath="/" />
           <p className="text-[11px] text-center text-zinc-500 leading-relaxed">
             Your workspace, PostgreSQL database, and wallet provision on first sign-in.
           </p>
         </div>
 
-        <div className="bg-[#050505] border-t border-white/[0.08] px-6 py-3.5 flex items-center justify-between text-xs text-zinc-400">
-          <div className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            <span className="text-zinc-300 font-mono text-[11px]">Google &amp; GitHub SSO</span>
-          </div>
+        <div className="bg-[#050505] border-t border-white/[0.08] px-6 py-3.5 flex items-center justify-end text-xs text-zinc-400">
           <button
             type="button"
             onClick={() => onOpenChange(false)}

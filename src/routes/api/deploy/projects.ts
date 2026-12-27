@@ -109,10 +109,51 @@ export const Route = createFileRoute("/api/deploy/projects")({
 
           if (body.action === "redeploy" && typeof body.id === "string") {
             const result = await store.runProjectLifecycleAction(body.id, "redeploy", auth.actor);
+            if (result && (result as { ok?: boolean }).ok !== false) {
+              void import("@/lib/server/discord-webhook.server")
+                .then(({ emitServerTelemetry }) =>
+                  emitServerTelemetry({
+                    category: "deploy",
+                    severity: "info",
+                    service: "SparrowX Deploy PaaS",
+                    title: `Project Redeployed — ${body.id}`,
+                    ip,
+                    fields: {
+                      "Project ID": body.id,
+                      Action: "redeploy",
+                      Source: auth.actor.role === "admin" ? "Admin / Manual" : "Dashboard",
+                      Actor: auth.actor.email,
+                    },
+                    dedupeKey: `paas-redeploy:${body.id}:${Date.now()}`,
+                  }),
+                )
+                .catch(() => {});
+            }
             return Response.json({ ...result }, { headers: secHeaders });
           }
 
           const created = await store.createProjectForActor(body, auth.actor);
+          const createdProject = (created as { project?: { id?: string; name?: string; slug?: string } }).project;
+          void import("@/lib/server/discord-webhook.server")
+            .then(({ emitServerTelemetry }) =>
+              emitServerTelemetry({
+                category: "deploy",
+                severity: "info",
+                service: "SparrowX Deploy PaaS",
+                title: `Project Deployed — ${createdProject?.name || String(body.name || "New Project")}`,
+                ip,
+                fields: {
+                  "Project ID": createdProject?.id || "pending",
+                  Project: createdProject?.name || String(body.name || "New Project"),
+                  Slug: createdProject?.slug || "—",
+                  Action: "create",
+                  Source: auth.actor.role === "admin" ? "Admin / Manual" : "Dashboard",
+                  Actor: auth.actor.email,
+                },
+                dedupeKey: `paas-deploy:${createdProject?.id || createdProject?.name || Date.now()}`,
+              }),
+            )
+            .catch(() => {});
           return Response.json({ ok: true, ...created }, { status: 201, headers: secHeaders });
         } catch (err) {
           if (err instanceof ZodError) {

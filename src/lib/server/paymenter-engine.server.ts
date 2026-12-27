@@ -355,7 +355,13 @@ function addDaysIso(baseIso: string, days: number): string {
 function normalizeServiceKey(raw: string): string {
   const k = String(raw || "").trim().toLowerCase();
   if (k === "netsec") return "shield";
+  if (k === "api") return "gateway";
   return k || "infra";
+}
+
+export interface ServiceBackendSyncResult {
+  backendSynced: boolean;
+  backendNote: string;
 }
 
 function generateId(prefix: string): string {
@@ -1009,7 +1015,7 @@ export async function getServiceById(id: string): Promise<PaymenterService | nul
   return readDiskStore().services.find((s) => s.id === id) ?? null;
 }
 
-export async function adminGrantOrCreateService(input: {
+export async function adminGrantOrCreateServiceWithSync(input: {
   email: string;
   serviceKey: string;
   productName: string;
@@ -1022,17 +1028,18 @@ export async function adminGrantOrCreateService(input: {
   orderId?: string | undefined;
   provisionRef?: string | undefined;
   metadata?: Record<string, unknown> | undefined;
-}): Promise<PaymenterService> {
+  actorEmail?: string | undefined;
+}): Promise<{ service: PaymenterService; backendSynced: boolean; backendNote: string }> {
   const clean = normalizeEmail(input.email);
   if (!clean || !clean.includes("@")) throw new Error("Valid user email is required.");
-  return withStoreLock(async () => {
+  const svc = await withStoreLock(async () => {
     const store = readDiskStore();
     const ts = nowIso();
     const cycle = input.billingCycle ?? "monthly";
     const days = Math.max(1, Math.min(3650, input.durationDays ?? cycleToDays(cycle)));
     const status = input.status ?? "active";
     const expiresAt = status === "active" ? addDaysIso(ts, days) : undefined;
-    const svc: PaymenterService = {
+    const created: PaymenterService = {
       id: generateId("SVC"),
       userEmail: clean,
       userUid: deriveFiveDigitUid(clean),
@@ -1051,19 +1058,51 @@ export async function adminGrantOrCreateService(input: {
       createdAt: ts,
       updatedAt: ts,
     };
-    store.services.unshift(svc);
+    store.services.unshift(created);
     writeDiskStore(store);
-    await upsertServicePg(svc);
-    return svc;
+    return created;
   });
+
+  await upsertServicePg(svc);
+  const sync =
+    svc.status === "active"
+      ? await syncServiceLifecycleToBackend(svc, svc.status, {
+          actorEmail: input.actorEmail,
+          hasOtherActiveSameKey: false,
+        })
+      : { backendSynced: false, backendNote: `Service created in ${svc.status} state.` };
+  return { service: svc, ...sync };
 }
 
-export async function updateServiceStatus(
+export async function adminGrantOrCreateService(input: {
+  email: string;
+  serviceKey: string;
+  productName: string;
+  planId?: string | undefined;
+  billingCycle?: PaymenterBillingCycle | undefined;
+  priceInr?: number | undefined;
+  status?: PaymenterServiceStatus | undefined;
+  durationDays?: number | undefined;
+  autoRenew?: boolean | undefined;
+  orderId?: string | undefined;
+  provisionRef?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+}): Promise<PaymenterService> {
+  const res = await adminGrantOrCreateServiceWithSync(input);
+  return res.service;
+}
+
+export async function updateServiceStatusWithSync(
   id: string,
   status: PaymenterServiceStatus,
-  opts?: { extendDays?: number | undefined; cancellationReason?: string | undefined; autoRenew?: boolean | undefined },
-): Promise<PaymenterService> {
-  return withStoreLock(async () => {
+  opts?: {
+    extendDays?: number | undefined;
+    cancellationReason?: string | undefined;
+    autoRenew?: boolean | undefined;
+    actorEmail?: string | undefined;
+  },
+): Promise<{ service: PaymenterService; backendSynced: boolean; backendNote: string }> {
+  const { svcSnapshot, hasOtherActiveSameKey } = await withStoreLock(async () => {
     const store = readDiskStore();
     const svc = store.services.find((s) => s.id === id);
     if (!svc) throw new Error("Service not found.");
@@ -1080,6 +1119,9 @@ export async function updateServiceStatus(
       svc.expiresAt = next;
       svc.nextDueDate = next;
     }
+    if (status === "cancelled" || status === "terminated") {
+      svc.autoRenew = false;
+    }
     if (opts?.cancellationReason !== undefined) {
       svc.cancellationReason = opts.cancellationReason.trim().slice(0, 300);
     }
@@ -1088,10 +1130,35 @@ export async function updateServiceStatus(
     }
     svc.updatedAt = ts;
     writeDiskStore(store);
-    await upsertServicePg(svc);
-    void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
-    return svc;
+
+    const key = normalizeServiceKey(svc.serviceKey);
+    const cleanEmail = normalizeEmail(svc.userEmail);
+    const otherActive = store.services.some(
+      (other) =>
+        other.id !== svc.id &&
+        normalizeEmail(other.userEmail) === cleanEmail &&
+        normalizeServiceKey(other.serviceKey) === key &&
+        other.status === "active" &&
+        (!other.expiresAt || Date.parse(other.expiresAt) > Date.now()),
+    );
+    return { svcSnapshot: { ...svc }, hasOtherActiveSameKey: otherActive };
   });
+
+  await upsertServicePg(svcSnapshot);
+  const sync = await syncServiceLifecycleToBackend(svcSnapshot, svcSnapshot.status, {
+    actorEmail: opts?.actorEmail,
+    hasOtherActiveSameKey,
+  });
+  return { service: svcSnapshot, ...sync };
+}
+
+export async function updateServiceStatus(
+  id: string,
+  status: PaymenterServiceStatus,
+  opts?: { extendDays?: number | undefined; cancellationReason?: string | undefined; autoRenew?: boolean | undefined },
+): Promise<PaymenterService> {
+  const res = await updateServiceStatusWithSync(id, status, opts);
+  return res.service;
 }
 
 export async function toggleServiceAutoRenew(
@@ -1122,7 +1189,7 @@ export async function requestServiceCancellation(
   reason: string,
 ): Promise<PaymenterService> {
   const clean = normalizeEmail(email);
-  return withStoreLock(async () => {
+  const { svcSnapshot, hasOtherActiveSameKey } = await withStoreLock(async () => {
     const store = readDiskStore();
     const svc = store.services.find((s) => s.id === id);
     if (!svc) throw new Error("Service not found.");
@@ -1135,10 +1202,24 @@ export async function requestServiceCancellation(
     svc.cancellationReason = reason.trim().slice(0, 300) || "Requested by client";
     svc.updatedAt = nowIso();
     writeDiskStore(store);
-    await upsertServicePg(svc);
-    void syncPaymenterGameLifecycleSideEffects(svc, "cancelled");
-    return svc;
+
+    const key = normalizeServiceKey(svc.serviceKey);
+    const otherActive = store.services.some(
+      (other) =>
+        other.id !== svc.id &&
+        normalizeEmail(other.userEmail) === clean &&
+        normalizeServiceKey(other.serviceKey) === key &&
+        other.status === "active" &&
+        (!other.expiresAt || Date.parse(other.expiresAt) > Date.now()),
+    );
+    return { svcSnapshot: { ...svc }, hasOtherActiveSameKey: otherActive };
   });
+  await upsertServicePg(svcSnapshot);
+  await syncServiceLifecycleToBackend(svcSnapshot, "cancelled", {
+    actorEmail: clean,
+    hasOtherActiveSameKey,
+  });
+  return svcSnapshot;
 }
 
 // ---------------------------------------------------------------------------
@@ -1314,7 +1395,12 @@ export async function applyCouponToInvoice(
   if (!code) throw new Error("Enter a coupon code.");
   const clean = normalizeEmail(callerEmail);
 
-  let discountValue = 0;
+  let matchedPromo: {
+    rewardType: "coins" | "percent_discount" | "flat_discount";
+    coins: number;
+    discountPercent: number;
+    discountFlat: number;
+  } | null = null;
   try {
     const { listPromoCodes } = await import("./promo-codes.server");
     const promos = await listPromoCodes();
@@ -1326,13 +1412,18 @@ export async function applyCouponToInvoice(
       if (match.maxUses !== null && match.maxUses > 0 && match.usesCount >= match.maxUses) {
         throw new Error("This coupon code has reached its redemption limit.");
       }
-      discountValue = Math.max(0, Math.round(Number(match.coins) || 0));
+      matchedPromo = {
+        rewardType: match.rewardType,
+        coins: Math.max(0, Math.round(Number(match.coins) || 0)),
+        discountPercent: Math.max(0, Math.min(100, Math.round(Number(match.discountPercent) || 0))),
+        discountFlat: Math.max(0, Math.round(Number(match.discountFlat) || 0)),
+      };
     }
   } catch (err) {
     if (err instanceof Error && /expired|limit/i.test(err.message)) throw err;
   }
 
-  if (discountValue <= 0) {
+  if (!matchedPromo) {
     throw new Error("Invalid or inactive coupon code.");
   }
 
@@ -1344,7 +1435,16 @@ export async function applyCouponToInvoice(
     if (inv.status !== "unpaid" && inv.status !== "overdue") {
       throw new Error("Coupons can only be applied to unpaid invoices.");
     }
-    const capped = Math.min(inv.subtotalInr, discountValue);
+    const rawDiscount =
+      matchedPromo.rewardType === "percent_discount"
+        ? Math.round((inv.subtotalInr * matchedPromo.discountPercent) / 100)
+        : matchedPromo.rewardType === "flat_discount"
+          ? matchedPromo.discountFlat
+          : matchedPromo.coins;
+    if (rawDiscount <= 0) {
+      throw new Error("Invalid or inactive coupon code.");
+    }
+    const capped = Math.min(inv.subtotalInr, rawDiscount);
     inv.couponCode = code;
     inv.discountInr = capped;
     inv.totalInr = Math.max(0, inv.subtotalInr - capped + inv.taxInr);
@@ -1355,10 +1455,22 @@ export async function applyCouponToInvoice(
   });
 }
 
-function activateLinkedServiceInStore(store: DiskPaymenterStore, inv: PaymenterInvoice, ts: string): PaymenterService | null {
-  if (!inv.serviceId) return null;
-  const svc = store.services.find((s) => s.id === inv.serviceId);
+function activateLinkedServiceInStore(
+  store: DiskPaymenterStore,
+  inv: PaymenterInvoice,
+  ts: string,
+  wasAlreadyPaid = false,
+): PaymenterService | null {
+  const targetServiceId = inv.serviceId || inv.items.find((it) => it.serviceId)?.serviceId;
+  const svc = targetServiceId
+    ? store.services.find((s) => s.id === targetServiceId)
+    : inv.orderId
+      ? store.services.find((s) => s.orderId === inv.orderId)
+      : null;
   if (!svc) return null;
+  if (wasAlreadyPaid && svc.status === "active") {
+    return svc;
+  }
   const baseIso = svc.expiresAt && Date.parse(svc.expiresAt) > Date.now() ? svc.expiresAt : ts;
   const nextExpiry = addDaysIso(baseIso, cycleToDays(svc.billingCycle));
   svc.status = "active";
@@ -1379,43 +1491,291 @@ function extractPteroServerIdFromService(svc: PaymenterService): number | null {
   return null;
 }
 
-async function syncPaymenterGameLifecycleSideEffects(
+function extractInfraCandidateRef(svc: PaymenterService): { serverId?: string; vmid?: number } {
+  const metaServerId =
+    typeof svc.metadata?.infraServerId === "string"
+      ? svc.metadata.infraServerId.trim()
+      : typeof svc.metadata?.serverId === "string"
+        ? svc.metadata.serverId.trim()
+        : "";
+  const ref = String(svc.provisionRef || "").trim();
+  const cleanRef = ref && !/^ptero:/i.test(ref) ? ref : "";
+
+  const metaVmid = Number(svc.metadata?.vmid);
+  let vmid: number | undefined = Number.isInteger(metaVmid) && metaVmid > 0 ? metaVmid : undefined;
+  if (!vmid && cleanRef) {
+    const m = cleanRef.match(/^(?:vmid:|pve-[^-]+-)(\d+)$/i);
+    if (m?.[1]) {
+      const parsed = Number(m[1]);
+      if (Number.isInteger(parsed) && parsed > 0) vmid = parsed;
+    }
+  }
+
+  const serverId = metaServerId || (cleanRef && !/^vmid:/i.test(cleanRef) ? cleanRef : undefined);
+  return {
+    ...(serverId ? { serverId } : {}),
+    ...(vmid ? { vmid } : {}),
+  };
+}
+
+export async function syncServiceLifecycleToBackend(
   svc: PaymenterService,
   targetStatus: PaymenterServiceStatus,
-): Promise<void> {
-  if (process.env.VITEST || process.env.NODE_ENV === "test") return;
-  if (svc.serviceKey !== "game") return;
-  const pteroServerId = extractPteroServerIdFromService(svc);
-  const subId = typeof svc.metadata?.subscriptionId === "string" ? svc.metadata.subscriptionId.trim() : "";
+  opts?: { actorEmail?: string | undefined; hasOtherActiveSameKey?: boolean | undefined },
+): Promise<ServiceBackendSyncResult> {
+  const key = normalizeServiceKey(svc.serviceKey);
+  const actorEmail = opts?.actorEmail?.trim() || "system";
+  const hasOtherActiveSameKey = Boolean(opts?.hasOtherActiveSameKey);
 
+  // 1. Authoritative entitlement synchronization (immediate access grant/revocation)
+  let entitlementSynced = false;
   try {
-    if (targetStatus === "active") {
-      if (pteroServerId && integrations().pterodactyl) {
-        const ptero = await import("./ptero.server");
-        await ptero.unsuspendServer(pteroServerId).catch(() => {});
-      }
-      if (subId && svc.expiresAt && integrations().database) {
-        const db = await import("./db.server");
-        await db.updateSubscription(subId, { status: "active", expires_at: svc.expiresAt }).catch(() => {});
-      }
-    } else if (targetStatus === "suspended") {
-      if (pteroServerId && integrations().pterodactyl) {
-        const ptero = await import("./ptero.server");
-        await ptero.suspendServer(pteroServerId).catch(() => {});
-      }
-      if (subId && integrations().database) {
-        const db = await import("./db.server");
-        await db.updateSubscription(subId, { status: "expired" }).catch(() => {});
-      }
-    } else if (targetStatus === "cancelled" || targetStatus === "terminated") {
-      if (subId && integrations().database) {
-        const db = await import("./db.server");
-        await db.updateSubscription(subId, { status: "cancelled" }).catch(() => {});
+    const { isEntitledService, upsertEntitlementGrant } = await import("./entitlements.server");
+    if (isEntitledService(key)) {
+      if (targetStatus === "active") {
+        upsertEntitlementGrant({
+          email: svc.userEmail,
+          service: key,
+          active: true,
+          plan: svc.productName,
+          expiresAt: svc.expiresAt,
+          note: `Activated via Paymenter service ${svc.id}`,
+          grantedBy: actorEmail,
+        });
+        entitlementSynced = true;
+      } else if (
+        (targetStatus === "suspended" || targetStatus === "terminated" || targetStatus === "cancelled") &&
+        !hasOtherActiveSameKey
+      ) {
+        upsertEntitlementGrant({
+          email: svc.userEmail,
+          service: key,
+          active: false,
+          plan: svc.productName,
+          note: `Revoked (${targetStatus}) via Paymenter service ${svc.id}`,
+          grantedBy: actorEmail,
+        });
+        entitlementSynced = true;
       }
     }
   } catch {
-    // Non-fatal lifecycle sync
+    // Non-fatal entitlement sync fallback
   }
+
+  // 2. Cloud Infra (Proxmox KVM VPS/VDS via real node `spa`)
+  if (key === "infra") {
+    if (targetStatus === "pending") {
+      return {
+        backendSynced: false,
+        backendNote: "Infra service set to pending; no Proxmox VM power change executed.",
+      };
+    }
+
+    const proxmoxAction: "start" | "stop" | "terminate" =
+      targetStatus === "terminated"
+        ? "terminate"
+        : targetStatus === "suspended" || targetStatus === "cancelled"
+          ? "stop"
+          : "start";
+
+    try {
+      const proxmox = await import("./proxmox.server");
+      const candidate = extractInfraCandidateRef(svc);
+      let linkedServerId: string | null = null;
+
+      if (candidate.serverId) {
+        const direct = await proxmox.getManagedInfraServerById(candidate.serverId).catch(() => null);
+        if (direct) linkedServerId = direct.id;
+      }
+
+      if (!linkedServerId) {
+        const listed = await proxmox
+          .listManagedInfraServers({ suppressQueueDrain: true })
+          .catch(() => ({ servers: [] }));
+        const cleanEmail = normalizeEmail(svc.userEmail);
+        const byRefOrVmid = listed.servers.find(
+          (s) =>
+            (candidate.serverId && s.id === candidate.serverId) ||
+            (candidate.vmid !== undefined && s.vmid === candidate.vmid),
+        );
+        if (byRefOrVmid) {
+          linkedServerId = byRefOrVmid.id;
+        } else {
+          const ownedMatches = listed.servers.filter(
+            (s) =>
+              s.subscriptionStatus !== "terminated" &&
+              Boolean(s.ownerEmail) &&
+              normalizeEmail(s.ownerEmail!) === cleanEmail &&
+              (s.planId === svc.planId ||
+                s.name.toLowerCase() === svc.productName.toLowerCase() ||
+                s.hostname.toLowerCase() === svc.productName.toLowerCase()),
+          );
+          if (ownedMatches.length === 1 && ownedMatches[0]) {
+            linkedServerId = ownedMatches[0].id;
+          }
+        }
+      }
+
+      if (!linkedServerId && candidate.serverId) {
+        // Still attempt direct action in case a test/mock handles serverId directly
+        linkedServerId = candidate.serverId;
+      }
+
+      if (!linkedServerId) {
+        return {
+          backendSynced: false,
+          backendNote:
+            targetStatus === "active"
+              ? "Service marked active (awaiting Proxmox VM provisioning)."
+              : "No provisioned Proxmox VM linked to this service; billing & entitlement state updated.",
+        };
+      }
+
+      const res = await proxmox.executeServerAction(
+        { serverId: linkedServerId, action: proxmoxAction },
+        { email: actorEmail, isAdmin: true },
+      );
+
+      if (res.ok) {
+        return {
+          backendSynced: true,
+          backendNote:
+            res.message || `Proxmox VM ${linkedServerId} ${proxmoxAction} executed on node spa.`,
+        };
+      }
+      if (res.statusCode === 410 || res.statusCode === 404) {
+        return {
+          backendSynced: true,
+          backendNote:
+            res.message ||
+            `Proxmox VM ${linkedServerId} already absent/terminated; billing state synchronized.`,
+        };
+      }
+      if (res.statusCode === 409 && targetStatus === "active") {
+        return {
+          backendSynced: false,
+          backendNote:
+            res.message || `Service marked active; Proxmox VM ${linkedServerId} is awaiting provisioning.`,
+        };
+      }
+      return {
+        backendSynced: false,
+        backendNote:
+          res.message || `Proxmox ${proxmoxAction} could not be executed; billing state updated.`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Proxmox backend error";
+      return {
+        backendSynced: false,
+        backendNote: `Proxmox ${proxmoxAction} skipped (${msg}); billing & entitlement state updated.`,
+      };
+    }
+  }
+
+  // 3. Game Hosting (Pterodactyl Application API + PG subscriptions)
+  if (key === "game") {
+    const pteroServerId = extractPteroServerIdFromService(svc);
+    const subId =
+      typeof svc.metadata?.subscriptionId === "string" ? svc.metadata.subscriptionId.trim() : "";
+
+    if (subId && integrations().database) {
+      try {
+        const db = await import("./db.server");
+        if (targetStatus === "active") {
+          await db
+            .updateSubscription(subId, {
+              status: "active",
+              ...(svc.expiresAt ? { expires_at: svc.expiresAt } : {}),
+            })
+            .catch(() => {});
+        } else if (targetStatus === "suspended") {
+          await db.updateSubscription(subId, { status: "expired" }).catch(() => {});
+        } else if (targetStatus === "cancelled" || targetStatus === "terminated") {
+          await db.updateSubscription(subId, { status: "cancelled" }).catch(() => {});
+        }
+      } catch {
+        // Non-fatal PG subscription mirror
+      }
+    }
+
+    if (targetStatus === "pending") {
+      return {
+        backendSynced: false,
+        backendNote: "Game service set to pending; no Pterodactyl action executed.",
+      };
+    }
+
+    if (!pteroServerId) {
+      return {
+        backendSynced: false,
+        backendNote:
+          "No Pterodactyl server ID linked to this service; billing & entitlement state updated.",
+      };
+    }
+
+    try {
+      const ptero = await import("./ptero.server");
+      if (targetStatus === "suspended" || targetStatus === "cancelled") {
+        await ptero.suspendServer(pteroServerId);
+        return {
+          backendSynced: true,
+          backendNote: `Pterodactyl server #${pteroServerId} suspended.`,
+        };
+      }
+      if (targetStatus === "active") {
+        await ptero.unsuspendServer(pteroServerId);
+        return {
+          backendSynced: true,
+          backendNote: `Pterodactyl server #${pteroServerId} unsuspended and active.`,
+        };
+      }
+      if (targetStatus === "terminated") {
+        await ptero.deleteServer(pteroServerId);
+        return {
+          backendSynced: true,
+          backendNote: `Pterodactyl server #${pteroServerId} deleted.`,
+        };
+      }
+    } catch (err) {
+      const status =
+        err && typeof err === "object" && "status" in err
+          ? Number((err as { status?: unknown }).status)
+          : 0;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (status === 404 || /404|not found/i.test(msg)) {
+        return {
+          backendSynced: true,
+          backendNote: `Pterodactyl server #${pteroServerId} was already deleted or not found; billing state synchronized.`,
+        };
+      }
+      return {
+        backendSynced: false,
+        backendNote: `Pterodactyl sync failed (${msg}); billing & entitlement state updated.`,
+      };
+    }
+  }
+
+  // 4. Entitlement-managed services (db, deploy, shield, drop, ai, gateway/api, agents, dpdp)
+  if (targetStatus === "active") {
+    return {
+      backendSynced: entitlementSynced,
+      backendNote: entitlementSynced
+        ? `Entitlement for ${key} activated for ${svc.userEmail}.`
+        : `Service ${key} marked active.`,
+    };
+  }
+  if (targetStatus === "suspended" || targetStatus === "terminated" || targetStatus === "cancelled") {
+    return {
+      backendSynced: true,
+      backendNote: hasOtherActiveSameKey
+        ? `Service marked ${targetStatus}; user retains ${key} entitlement via another active service.`
+        : `Entitlement for ${key} revoked (${targetStatus}) for ${svc.userEmail}.`,
+    };
+  }
+  return {
+    backendSynced: false,
+    backendNote: `Service ${key} set to ${targetStatus}.`,
+  };
 }
 
 function findMatchingGameService(
@@ -1792,7 +2152,7 @@ export async function payInvoiceWithCoins(
       await upsertInvoicePg(inv);
       if (svc) {
         await upsertServicePg(svc);
-        void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+        await syncServiceLifecycleToBackend(svc, svc.status, { actorEmail: clean }).catch(() => {});
       }
       return { ok: true, invoice: inv, service: svc, balance: balanceAfter };
     } catch {
@@ -1815,24 +2175,29 @@ export async function adminUpdateInvoiceStatus(
   invoiceId: string,
   action: "mark_paid" | "refund" | "cancel",
   actorEmail: string,
-): Promise<{ invoice: PaymenterInvoice; service: PaymenterService | null }> {
-  return withStoreLock(async () => {
+): Promise<{
+  invoice: PaymenterInvoice;
+  service: PaymenterService | null;
+  backendSynced: boolean;
+  backendNote: string;
+}> {
+  const { invSnapshot, svcSnapshot, hasOtherActiveSameKey } = await withStoreLock(async () => {
     const store = readDiskStore();
     const inv = store.invoices.find((i) => i.id === invoiceId || i.invoiceNumber === invoiceId);
     if (!inv) throw new Error("Invoice not found.");
     const ts = nowIso();
     let svc: PaymenterService | null = null;
+    const wasAlreadyPaid = inv.status === "paid";
 
     if (action === "mark_paid") {
       inv.status = "paid";
       inv.paidAt = inv.paidAt || ts;
       inv.paymentGateway = inv.paymentGateway || "admin_manual";
       inv.paymentRef = inv.paymentRef || `ADMIN-${actorEmail.split("@")[0]}-${Date.now()}`;
-      svc = activateLinkedServiceInStore(store, inv, ts);
+      svc = activateLinkedServiceInStore(store, inv, ts, wasAlreadyPaid);
     } else if (action === "refund") {
-      const wasPaid = inv.status === "paid";
       inv.status = "refunded";
-      if (wasPaid && inv.totalInr > 0) {
+      if (wasAlreadyPaid && inv.totalInr > 0) {
         const { creditUnifiedWalletCoins } = await import("./sparrowx-wallet.server");
         await creditUnifiedWalletCoins({
           email: inv.userEmail,
@@ -1842,8 +2207,9 @@ export async function adminUpdateInvoiceStatus(
           reference: `inv-refund:${inv.id}`,
         });
       }
-      if (inv.serviceId) {
-        const targetSvc = store.services.find((s) => s.id === inv.serviceId);
+      const targetServiceId = inv.serviceId || inv.items.find((it) => it.serviceId)?.serviceId;
+      if (targetServiceId) {
+        const targetSvc = store.services.find((s) => s.id === targetServiceId);
         if (targetSvc) {
           targetSvc.status = "suspended";
           targetSvc.updatedAt = ts;
@@ -1856,13 +2222,49 @@ export async function adminUpdateInvoiceStatus(
 
     inv.updatedAt = ts;
     writeDiskStore(store);
-    await upsertInvoicePg(inv);
+
+    let otherActive = false;
     if (svc) {
-      await upsertServicePg(svc);
-      void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+      const key = normalizeServiceKey(svc.serviceKey);
+      const cleanEmail = normalizeEmail(svc.userEmail);
+      otherActive = store.services.some(
+        (other) =>
+          other.id !== svc!.id &&
+          normalizeEmail(other.userEmail) === cleanEmail &&
+          normalizeServiceKey(other.serviceKey) === key &&
+          other.status === "active" &&
+          (!other.expiresAt || Date.parse(other.expiresAt) > Date.now()),
+      );
     }
-    return { invoice: inv, service: svc };
+
+    return {
+      invSnapshot: { ...inv, items: inv.items.map((it) => ({ ...it })) },
+      svcSnapshot: svc ? { ...svc } : null,
+      hasOtherActiveSameKey: otherActive,
+    };
   });
+
+  await upsertInvoicePg(invSnapshot);
+  if (svcSnapshot) {
+    await upsertServicePg(svcSnapshot);
+    const sync = await syncServiceLifecycleToBackend(svcSnapshot, svcSnapshot.status, {
+      actorEmail,
+      hasOtherActiveSameKey,
+    });
+    return { invoice: invSnapshot, service: svcSnapshot, ...sync };
+  }
+
+  return {
+    invoice: invSnapshot,
+    service: null,
+    backendSynced: true,
+    backendNote:
+      action === "mark_paid"
+        ? `Invoice ${invSnapshot.invoiceNumber} marked paid (no linked service).`
+        : action === "refund"
+          ? `Invoice ${invSnapshot.invoiceNumber} refunded.`
+          : `Invoice ${invSnapshot.invoiceNumber} cancelled.`,
+  };
 }
 
 /**
@@ -1906,7 +2308,7 @@ export async function syncPaidOrderToPaymenterEngine(
         await upsertInvoicePg(inv);
         if (svc) {
           await upsertServicePg(svc);
-          void syncPaymenterGameLifecycleSideEffects(svc, svc.status);
+          await syncServiceLifecycleToBackend(svc, svc.status, { actorEmail: email }).catch(() => {});
         }
         return { invoice: inv, service: svc };
       }
@@ -2304,6 +2706,7 @@ export async function runBillingAutomationCycle(nowOverrideIso?: string): Promis
   }
 
   // 3. Mark invoices > 3 days past due as overdue and suspend linked active service
+  const suspendedForSync: Array<{ svc: PaymenterService; hasOtherActiveSameKey: boolean }> = [];
   await withStoreLock(async () => {
     const store = readDiskStore();
     for (const inv of store.invoices) {
@@ -2323,7 +2726,16 @@ export async function runBillingAutomationCycle(nowOverrideIso?: string): Promis
             svc.updatedAt = currentIso;
             servicesSuspended += 1;
             await upsertServicePg(svc);
-            void syncPaymenterGameLifecycleSideEffects(svc, "suspended");
+            const key = normalizeServiceKey(svc.serviceKey);
+            const cleanEmail = normalizeEmail(svc.userEmail);
+            const otherActive = store.services.some(
+              (other) =>
+                other.id !== svc.id &&
+                normalizeEmail(other.userEmail) === cleanEmail &&
+                normalizeServiceKey(other.serviceKey) === key &&
+                other.status === "active",
+            );
+            suspendedForSync.push({ svc: { ...svc }, hasOtherActiveSameKey: otherActive });
             details.push(`Suspended ${svc.productName} (${svc.userEmail}) due to overdue ${inv.invoiceNumber}`);
           }
         }
@@ -2331,6 +2743,13 @@ export async function runBillingAutomationCycle(nowOverrideIso?: string): Promis
     }
     writeDiskStore(store);
   });
+
+  for (const item of suspendedForSync) {
+    await syncServiceLifecycleToBackend(item.svc, "suspended", {
+      actorEmail: "billing-cron",
+      hasOtherActiveSameKey: item.hasOtherActiveSameKey,
+    }).catch(() => {});
+  }
 
   return {
     ranAt: currentIso,

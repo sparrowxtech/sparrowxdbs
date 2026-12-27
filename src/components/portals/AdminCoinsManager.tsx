@@ -3,6 +3,7 @@ import {
   Check,
   Coins,
   Copy,
+  Loader2,
   Minus,
   Plus,
   RefreshCw,
@@ -80,12 +81,18 @@ export function AdminCoinsManager({
       if (res.status === 401 || res.status === 403) {
         setAuthError(true);
       }
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         ok?: boolean;
         users?: AdminCoinUser[];
         totalCoins?: number;
         error?: string;
-      };
+      } = {};
+      try {
+        json = rawText ? (JSON.parse(rawText) as typeof json) : {};
+      } catch {
+        throw new Error(`Unexpected server response (${res.status})`);
+      }
       if (!res.ok || !json.ok) {
         throw new Error(json.error || `Request failed (${res.status})`);
       }
@@ -177,9 +184,12 @@ export function AdminCoinsManager({
           note: noteInput.trim() || undefined,
         }),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         ok?: boolean;
         error?: string;
+        message?: string;
+        backendNote?: string;
         users?: AdminCoinUser[];
         totalCoins?: number;
         result?: {
@@ -189,7 +199,12 @@ export function AdminCoinsManager({
           newCoins: number;
           delta: number;
         };
-      };
+      } = {};
+      try {
+        json = rawText ? (JSON.parse(rawText) as typeof json) : {};
+      } catch {
+        throw new Error(`Unexpected server response (${res.status})`);
+      }
 
       if (!res.ok || !json.ok || !json.result) {
         throw new Error(json.error || `Failed (${res.status})`);
@@ -213,8 +228,9 @@ export function AdminCoinsManager({
       }
       setNoteInput("");
       notifySparrowxWalletUpdated();
+      const extraNote = json.backendNote || json.message;
       notify(
-        `Updated UID #${json.result.uid} (${json.result.email}): ${json.result.previousCoins.toLocaleString("en-IN")} -> ${json.result.newCoins.toLocaleString("en-IN")} Coins.`,
+        `Updated UID #${json.result.uid} (${json.result.email}): ${json.result.previousCoins.toLocaleString("en-IN")} -> ${json.result.newCoins.toLocaleString("en-IN")} Coins.${extraNote ? ` (${extraNote})` : ""}`,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to update SparrowCoins";
@@ -552,7 +568,11 @@ export function AdminCoinsManager({
               disabled={submitting}
               className="min-h-[44px] w-full gap-2 text-xs font-semibold"
             >
-              <SparrowxCoinIcon className="size-4" size={16} />
+              {submitting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <SparrowxCoinIcon className="size-4" size={16} />
+              )}
               {submitting
                 ? "Updating Wallet..."
                 : mode === "add"

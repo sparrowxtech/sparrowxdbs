@@ -14,8 +14,10 @@ import { env } from "./config.server";
  *    5. Secret Redaction  — Scrubs tokens, passwords, keys, cookies & neutralizes @everyone mentions.
  *
  *  ROUTING:
+ *    DEPLOY             (SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL)
+ *      deploy (falls back to security / general webhook when unset)
  *    SECURITY / SYSTEM  (SPARROWX_DISCORD_SECURITY_WEBHOOK_URL)
- *      emergency · security · error · system · auth · deploy · audit
+ *      emergency · security · error · system · auth · audit
  *    BUSINESS           (SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL)
  *      form · account · billing
  */
@@ -33,7 +35,7 @@ export type DiscordTelemetryCategory =
 
 export type DiscordTelemetrySeverity = "critical" | "high" | "medium" | "info";
 
-export type DiscordChannel = "security" | "business";
+export type DiscordChannel = "security" | "business" | "deploy";
 
 export interface DiscordDiagnosticExplanation {
   location: string;
@@ -72,6 +74,7 @@ export interface DiscordTelemetryPayload {
 const BUSINESS_CATEGORIES = new Set<DiscordTelemetryCategory>(["form", "account", "billing"]);
 
 export function resolveDiscordChannel(category: DiscordTelemetryCategory): DiscordChannel {
+  if (category === "deploy") return "deploy";
   return BUSINESS_CATEGORIES.has(category) ? "business" : "security";
 }
 
@@ -83,11 +86,15 @@ export function isValidDiscordWebhookUrl(url: string | undefined | null): url is
 }
 
 export function resolveDiscordWebhookUrl(channel: DiscordChannel): string | null {
-  const primary =
-    channel === "business"
-      ? env("SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL")
-      : env("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL");
-  const candidate = primary || env("SPARROWX_DISCORD_WEBHOOK_URL");
+  const candidate =
+    channel === "deploy"
+      ? env("SPARROWX_DISCORD_DEPLOY_WEBHOOK_URL") ||
+        env("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL") ||
+        env("SPARROWX_DISCORD_WEBHOOK_URL")
+      : (channel === "business"
+          ? env("SPARROWX_DISCORD_BUSINESS_WEBHOOK_URL")
+          : env("SPARROWX_DISCORD_SECURITY_WEBHOOK_URL")) ||
+        env("SPARROWX_DISCORD_WEBHOOK_URL");
   return isValidDiscordWebhookUrl(candidate) ? candidate.trim() : null;
 }
 
@@ -681,8 +688,8 @@ interface DedupeEntry {
 }
 
 const recentFingerprints = new Map<string, DedupeEntry>();
-const channelBudget: Record<DiscordChannel, number[]> = { security: [], business: [] };
-const channelBackoffUntil: Record<DiscordChannel, number> = { security: 0, business: 0 };
+const channelBudget: Record<DiscordChannel, number[]> = { security: [], business: [], deploy: [] };
+const channelBackoffUntil: Record<DiscordChannel, number> = { security: 0, business: 0, deploy: 0 };
 
 const ERROR_DEDUPE_WINDOW_MS = 5 * 60_000; // 5 min coalescing window for repeated errors/system/security noise
 const DEFAULT_DEDUPE_WINDOW_MS = 60_000; // 60s for distinct business/deploy/auth events
@@ -692,8 +699,10 @@ export function resetDiscordPipelineStateForTests(): void {
   recentFingerprints.clear();
   channelBudget.security = [];
   channelBudget.business = [];
+  channelBudget.deploy = [];
   channelBackoffUntil.security = 0;
   channelBackoffUntil.business = 0;
+  channelBackoffUntil.deploy = 0;
 }
 
 function getDedupeWindowMs(payload: DiscordTelemetryPayload): number {
@@ -873,7 +882,11 @@ export function buildDiscordTelemetryPayload(
     fields: structuredFields,
     footer: {
       text: `${eventId} · ${hostTag} · ${
-        channel === "business" ? "Business Desk" : "SOC & Diagnostics"
+        channel === "deploy"
+          ? "Server Deployments"
+          : channel === "business"
+            ? "Business Desk"
+            : "SOC & Diagnostics"
       }`,
     },
     timestamp: timestampIso,
@@ -881,7 +894,11 @@ export function buildDiscordTelemetryPayload(
 
   return {
     username:
-      channel === "business" ? "SparrowX Business Desk" : "SparrowX Operations & SOC",
+      channel === "deploy"
+        ? "SparrowX Server Deployments"
+        : channel === "business"
+          ? "SparrowX Business Desk"
+          : "SparrowX Operations & SOC",
     avatar_url: logoUrl,
     allowed_mentions: { parse: [] },
     ...(payload.category === "emergency"
