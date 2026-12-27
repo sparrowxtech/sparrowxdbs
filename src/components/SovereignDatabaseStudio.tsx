@@ -5309,7 +5309,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Manual SQL Editor with Line Numbers (Zero AI Copilot) */}
-                <div className="h-[50%] min-h-[200px] flex border-b border-[#2E2E2E] bg-[#050505]">
+                <div className="spx-terminal-dark h-[50%] min-h-[200px] flex border-b border-[#2E2E2E] bg-[#050505]">
                   <div className="w-10 py-3 bg-[#141417] border-r border-[#222226] text-right pr-2 font-mono text-[11px] text-zinc-400 select-none overflow-hidden">
                     {(activeSql || " ").split("\n").map((_, idx) => (
                       <div key={idx} className="leading-relaxed">

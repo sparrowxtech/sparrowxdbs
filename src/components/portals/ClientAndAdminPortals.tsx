@@ -3764,7 +3764,7 @@ export function AdminPortalView({
       {/* Compact Admin Master Quick-Switch Command Bar */}
       <nav
         aria-label="Admin Master Tools"
-        className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1.5"
+        className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-border bg-muted/60 p-1.5"
       >
         {[
           "Members & Clients",
@@ -3787,8 +3787,8 @@ export function AdminPortalView({
               onClick={() => onSelectAdminNav?.(label)}
               className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 isActive
-                  ? "bg-sky-500 text-zinc-950 font-semibold"
-                  : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                  ? "bg-sky-500 text-white font-semibold"
+                  : "text-muted-foreground hover:bg-background hover:text-foreground"
               }`}
             >
               {label}

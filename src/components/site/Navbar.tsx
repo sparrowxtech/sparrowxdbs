@@ -8,6 +8,7 @@ import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-featu
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
 import type { ServiceId } from "@/lib/services";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const LOGIN_HREF = "/login?next=%2Fgame%2Fdashboard";
 
@@ -132,6 +133,7 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <DashboardThemeToggle compact />
           {me ? (
             <Button asChild variant="ivory" size="sm" className="min-h-[40px] sm:h-9 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-semibold">
               <Link to="/game/dashboard" search={{}}>

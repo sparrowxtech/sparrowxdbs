@@ -608,8 +608,8 @@ function InfraWebShellConsole({
     <div
       className={
         expanded
-          ? "fixed inset-4 z-50 flex flex-col rounded-2xl border border-white/15 bg-black shadow-2xl overflow-hidden"
-          : "flex flex-col rounded-xl border border-white/[0.08] bg-black overflow-hidden"
+          ? "spx-terminal-dark fixed inset-4 z-50 flex flex-col rounded-2xl border border-white/15 bg-black shadow-2xl overflow-hidden"
+          : "spx-terminal-dark flex flex-col rounded-xl border border-white/[0.08] bg-black overflow-hidden"
       }
     >
       {/* Jet-Black Terminal Chrome Bar */}

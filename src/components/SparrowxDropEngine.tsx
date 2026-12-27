@@ -43,6 +43,8 @@ import {
   User,
 } from "lucide-react";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { requestGlobalEmailVerification } from "@/components/EmailVerificationModal";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { RowieEmoji } from "@/components/SparrowxMascot";
@@ -122,6 +124,7 @@ export interface PersistentFile {
 }
 
 export function SparrowxDropEngine() {
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   // Service Mode: "ephemeral" (default no-login zero-disk RAM burn) or "storage" (10GB persistent vault)
   const [activeMode, setActiveMode] = useState<"storage" | "ephemeral">("ephemeral");
   const burnSwitchId = useId();
@@ -940,7 +943,10 @@ export function SparrowxDropEngine() {
   const totalDownloads = persistentFiles.reduce((acc, f) => acc + (f.downloads || 0), 0);
 
   return (
-    <div className="min-h-[100dvh] bg-[#000000] text-white flex flex-col font-sans overflow-x-clip selection:bg-[#A855F7] selection:text-white">
+    <div
+      className="spx-dash-root min-h-[100dvh] bg-[#000000] text-white flex flex-col font-sans overflow-x-clip selection:bg-[#A855F7] selection:text-white"
+      data-dash-theme={dashTheme}
+    >
       <FreeServiceAdSense />
       {/* STICKY HEADER */}
       <header className="border-b border-white/[0.08] bg-[#000000]/85 sticky top-0 z-40 backdrop-blur-xl">
@@ -1005,6 +1011,7 @@ export function SparrowxDropEngine() {
 
           {/* Right Vault Account Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
+            <DashboardThemeToggle compact />
             <SparrowxWalletPill className="hidden sm:inline-flex h-9" compact customerEmail={vaultUser?.email || ""} />
             {isVaultAuthenticated && vaultUser ? (
               <>

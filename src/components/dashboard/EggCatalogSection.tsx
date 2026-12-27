@@ -108,11 +108,8 @@ export function EggCatalogSection({
             Supported Games, Applications &amp; Generic Runtimes
           </h2>
           <p className="text-xs text-muted-foreground max-w-2xl">
-            Synced directly from official Pterodactyl repositories into 3 separate Panel Nests. Run{" "}
-            <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[11px] text-sheen break-all">
-              sudo sparrowx-eggs sync
-            </code>{" "}
-            anytime to upgrade both Panel and Client Area in one command.
+            Synced directly from official Pterodactyl repositories into 3 separate Panel Nests.{" "}
+            New packages appear automatically when the catalog refreshes.
           </p>
         </div>
 
@@ -288,7 +285,7 @@ export function EggCatalogSection({
       ) : visibleEggs.length === 0 ? (
         <div className="rounded-2xl border border-border bg-background/40 p-8 text-center text-xs text-muted-foreground">
           {allEggs.length === 0
-            ? "No eggs synced yet. Run 'sudo sparrowx-eggs sync' on your VPS to import all 3 Pterodactyl repositories."
+            ? "Service status syncing — please refresh shortly to view available packages."
             : `No eggs matched "${searchQuery}" in ${activeMeta?.title ?? activeSection}.`}
         </div>
       ) : (
@@ -333,7 +330,7 @@ export function EggCatalogSection({
                         {egg.installed ? (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400">
                             <CheckCircle2 className="size-3" aria-hidden="true" />
-                            <span>Live</span>
+                            <span>Panel Live</span>
                           </span>
                         ) : (
                           <span className="rounded-md border border-border bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">

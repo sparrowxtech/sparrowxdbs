@@ -342,7 +342,7 @@ export function ServerSmartToolbox({
                   </Button>
                 </div>
               </div>
-              <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre rounded-lg border border-white/[0.08] bg-black p-3 font-mono text-[11px] leading-relaxed text-emerald-300">
+              <pre className="spx-terminal-dark max-w-full overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre rounded-lg border border-white/[0.08] bg-black p-3 font-mono text-[11px] leading-relaxed text-emerald-300">
                 {aiConfig.content}
               </pre>
             </div>

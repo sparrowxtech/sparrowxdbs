@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/refund")({
   head: () => ({
@@ -80,10 +82,14 @@ export const Route = createFileRoute("/refund")({
 });
 
 function RefundRoute() {
+  const { resolvedTheme } = useDashboardTheme(true);
   return (
-    <>
+    <div data-dash-theme={resolvedTheme} className="spx-dash-root relative">
+      <div className="fixed bottom-4 left-4 z-50">
+        <DashboardThemeToggle compact />
+      </div>
       <SparrowxLegalCenter initialTab="refund" />
       <BackgroundEngineToaster />
-    </>
+    </div>
   );
 }

@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
 import { FreeServiceAdSense } from "@/lib/adsense";
 import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/free-hosting")({
   beforeLoad: () => {
@@ -366,6 +368,7 @@ function classifyFreeHostingError(
 }
 
 function FreeHostingPage() {
+  const { resolvedTheme } = useDashboardTheme(true);
   const [status, setStatus] = useState<FreeStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedEggs, setSelectedEggs] = useState<Record<string, number>>({});
@@ -525,7 +528,10 @@ function FreeHostingPage() {
   const isEligible = Boolean(u && !u.isBanned && emailOk && discordOk && guildOk);
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-[#000000] text-zinc-100 pb-safe">
+    <div
+      data-dash-theme={resolvedTheme}
+      className="spx-dash-root min-h-dvh overflow-x-clip bg-[#000000] text-zinc-100 pb-safe"
+    >
       <FreeServiceAdSense />
       <Toaster theme="dark" position="bottom-right" />
 
@@ -548,6 +554,7 @@ function FreeHostingPage() {
             </span>
           </Link>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <DashboardThemeToggle compact />
             <Link
               to="/game"
               search={{}}

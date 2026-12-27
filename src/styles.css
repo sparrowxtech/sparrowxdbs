@@ -2523,32 +2523,118 @@ dialog.spx-native-dialog.spx-drawer-dialog {
 
 /* Primary Canvas Backgrounds */
 .spx-dash-root[data-dash-theme="light"],
-.spx-dash-root[data-dash-theme="light"] :is(.bg-black, .bg-\[\#000000\], .bg-\[\#05060A\], .bg-\[\#05070C\], .bg-\[\#040507\]) {
+.spx-dash-root[data-dash-theme="light"] :is(
+  .bg-black,
+  .bg-\[\#000000\],
+  .bg-\[\#05060A\],
+  .bg-\[\#05070C\],
+  .bg-\[\#040507\],
+  [class*="bg-[#00" i],
+  [class*="bg-[#03" i],
+  [class*="bg-[#04" i],
+  [class*="bg-[#050" i]
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *):not(.fixed.inset-0) {
   background-color: #f8fafc;
 }
 
-/* Elevated Cards & Panels */
+/* Elevated Cards, Tables & Panels */
 .spx-dash-root[data-dash-theme="light"] :is(
-  .bg-\[\#06070B\],
-  .bg-\[\#070A10\],
-  .bg-\[\#080808\],
-  .bg-\[\#090B10\],
-  .bg-\[\#0A0D14\],
-  .bg-\[\#0B0F17\],
-  .bg-\[\#0C0F17\],
-  .bg-\[\#0D1017\],
-  .bg-\[\#0E1118\],
-  .bg-\[\#11131A\],
+  [class*="bg-[#060" i],
+  [class*="bg-[#070" i],
+  [class*="bg-[#071" i],
+  [class*="bg-[#080" i],
+  [class*="bg-[#081" i],
+  [class*="bg-[#090" i],
+  [class*="bg-[#0a0" i],
+  [class*="bg-[#0a1" i],
+  [class*="bg-[#0b0" i],
+  [class*="bg-[#0b1" i],
+  [class*="bg-[#0c0" i],
+  [class*="bg-[#0c1" i],
+  [class*="bg-[#0d0" i],
+  [class*="bg-[#0d1" i],
+  [class*="bg-[#0e0" i],
+  [class*="bg-[#0e1" i],
+  [class*="bg-[#0f0" i],
+  [class*="bg-[#0f1" i],
   .bg-zinc-950,
+  .bg-slate-950,
+  .bg-neutral-950,
+  .bg-gray-950,
   .spx-obsidian-card
-),
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *):not(.fixed.inset-0),
 :root[data-spx-dash-theme="light"] dialog.spx-native-dialog,
-:root[data-spx-dash-theme="light"] dialog.spx-native-dialog :is(.bg-\[\#06070B\], .bg-\[\#070A10\], .bg-\[\#080808\], .bg-\[\#090B10\], .bg-\[\#0A0D14\], .bg-zinc-950) {
+:root[data-spx-dash-theme="light"] dialog.spx-native-dialog :is(
+  [class*="bg-[#060" i],
+  [class*="bg-[#070" i],
+  [class*="bg-[#080" i],
+  [class*="bg-[#090" i],
+  [class*="bg-[#0a0" i],
+  [class*="bg-[#0b0" i],
+  [class*="bg-[#0c0" i],
+  [class*="bg-[#0c1" i],
+  .bg-zinc-950,
+  .bg-slate-950
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
   background-color: #ffffff;
   color: #09090b;
 }
 
-.spx-dash-root[data-dash-theme="light"] :is(.bg-zinc-900, .bg-\[\#1A1A1A\], .spx-obsidian-input) {
+/* Inset Surfaces, Tabs, Inputs & Secondary Controls */
+.spx-dash-root[data-dash-theme="light"] :is(
+  [class*="bg-[#101" i],
+  [class*="bg-[#111" i],
+  [class*="bg-[#121" i],
+  [class*="bg-[#131" i],
+  [class*="bg-[#141" i],
+  [class*="bg-[#150" i],
+  [class*="bg-[#151" i],
+  [class*="bg-[#161" i],
+  [class*="bg-[#171" i],
+  [class*="bg-[#181" i],
+  [class*="bg-[#182" i],
+  [class*="bg-[#191" i],
+  [class*="bg-[#1a1" i],
+  [class*="bg-[#1b0" i],
+  [class*="bg-[#1b1" i],
+  [class*="bg-[#1b2" i],
+  [class*="bg-[#1c1" i],
+  [class*="bg-[#1d1" i],
+  [class*="bg-[#1e1" i],
+  [class*="bg-[#1f1" i],
+  [class*="bg-[#1f2" i],
+  [class*="bg-[#222" i],
+  [class*="bg-[#232" i],
+  [class*="bg-[#242" i],
+  [class*="bg-[#262" i],
+  [class*="bg-[#272" i],
+  [class*="bg-[#2a2" i],
+  [class*="bg-[#2b2" i],
+  .bg-zinc-900,
+  .bg-zinc-800,
+  .bg-slate-900,
+  .bg-slate-800,
+  .bg-neutral-900,
+  .bg-neutral-800,
+  .bg-gray-900,
+  .bg-gray-800,
+  .spx-obsidian-input
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *):not(.fixed.inset-0) {
+  background-color: #f1f5f9;
+  color: #09090b;
+}
+
+/* Semi-transparent dark panels (excluding fixed full-screen modal backdrops) */
+.spx-dash-root[data-dash-theme="light"] :is(
+  [class*="bg-black/2"],
+  [class*="bg-black/3"],
+  [class*="bg-black/4"],
+  [class*="bg-black/5"],
+  [class*="bg-black/6"],
+  [class*="bg-black/7"],
+  [class*="bg-black/8"],
+  [class*="bg-black/9"]
+):not(.fixed.inset-0):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
   background-color: #f1f5f9;
   color: #09090b;
 }
@@ -2571,7 +2657,7 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   .bg-white\/\[0\.08\],
   .bg-white\/5,
   .bg-white\/10
-) {
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
   background-color: rgba(15, 23, 42, 0.045);
 }
 
@@ -2579,23 +2665,21 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   background-color: rgba(15, 23, 42, 0.08);
 }
 
-/* Borders */
+/* Borders & Dividers */
 .spx-dash-root[data-dash-theme="light"] :is(
-  .border-white\/\[0\.06\],
-  .border-white\/\[0\.07\],
-  .border-white\/\[0\.08\],
-  .border-white\/\[0\.09\],
-  .border-white\/\[0\.1\],
-  .border-white\/\[0\.12\],
-  .border-white\/\[0\.14\],
-  .border-white\/\[0\.15\],
-  .border-white\/10,
-  .border-white\/15,
-  .border-white\/20,
+  [class*="border-white/"],
+  .border-zinc-800,
+  .border-zinc-700,
+  .border-slate-800,
+  .border-slate-700,
   .border-\[\#2E2E2E\],
   .border-\[\#242424\]
-),
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *),
 :root[data-spx-dash-theme="light"] dialog.spx-native-dialog {
+  border-color: #e2e8f0;
+}
+
+.spx-dash-root[data-dash-theme="light"] [class*="divide-white/"] > :not(:first-child) {
   border-color: #e2e8f0;
 }
 
@@ -2603,22 +2687,99 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   background: rgba(15, 23, 42, 0.42);
 }
 
-/* Typography — Preserve light ink on solid accent/status backgrounds */
+/* Typography — Preserve light ink on solid accent/status backgrounds & dark terminals */
 .spx-dash-root[data-dash-theme="light"],
-.spx-dash-root[data-dash-theme="light"] :is(.text-\[\#F4F6FA\], .text-\[\#F1F5F9\], .text-\[\#E2E8F0\], .text-\[\#F3F4F6\], .text-zinc-100, .text-zinc-200) {
+.spx-dash-root[data-dash-theme="light"] :is(
+  .text-\[\#F4F6FA\],
+  .text-\[\#F1F5F9\],
+  .text-\[\#E2E8F0\],
+  .text-\[\#F3F4F6\],
+  .text-zinc-100,
+  .text-zinc-200,
+  .text-slate-100,
+  .text-slate-200,
+  .text-neutral-100,
+  .text-neutral-200,
+  .text-gray-100,
+  .text-gray-200
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
   color: #0f172a;
 }
 
-.spx-dash-root[data-dash-theme="light"] .text-white:not(:is(.bg-primary, .bg-destructive, .bg-blue-500, .bg-blue-600, .bg-sky-500, .bg-sky-600, .bg-emerald-500, .bg-emerald-600, .bg-rose-500, .bg-rose-600, .bg-red-500, .bg-red-600, .bg-indigo-500, .bg-indigo-600, .bg-violet-500, .bg-violet-600, .bg-purple-500, .bg-purple-600, .bg-orange-500, .bg-orange-600)) {
+.spx-dash-root[data-dash-theme="light"] .text-white:not(:is(
+  .bg-primary,
+  .bg-destructive,
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-sky-500,
+  .bg-sky-600,
+  .bg-emerald-500,
+  .bg-emerald-600,
+  .bg-rose-500,
+  .bg-rose-600,
+  .bg-red-500,
+  .bg-red-600,
+  .bg-indigo-500,
+  .bg-indigo-600,
+  .bg-violet-500,
+  .bg-violet-600,
+  .bg-purple-500,
+  .bg-purple-600,
+  .bg-orange-500,
+  .bg-orange-600,
+  .bg-amber-500,
+  .bg-amber-600,
+  pre,
+  pre *,
+  .spx-terminal-dark,
+  .spx-terminal-dark *,
+  .spx-preserve-dark,
+  .spx-preserve-dark *
+)) {
   color: #09090b;
 }
 
-.spx-dash-root[data-dash-theme="light"] :is(.text-zinc-300, .text-zinc-400) {
+.spx-dash-root[data-dash-theme="light"] :is(
+  .text-zinc-300,
+  .text-zinc-400,
+  .text-slate-300,
+  .text-slate-400,
+  .text-neutral-300,
+  .text-neutral-400,
+  .text-gray-300,
+  .text-gray-400,
+  [class*="text-white/4"],
+  [class*="text-white/5"],
+  [class*="text-white/6"],
+  [class*="text-white/7"],
+  [class*="text-white/8"],
+  [class*="text-white/9"]
+):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
   color: #475569;
 }
 
-.spx-dash-root[data-dash-theme="light"] .text-zinc-500 {
+.spx-dash-root[data-dash-theme="light"] :is(.text-zinc-500, .text-slate-500, .text-neutral-500, .text-gray-500) {
   color: #64748b;
+}
+
+/* Darken pale status/KPI text in Light Mode for WCAG AA contrast */
+.spx-dash-root[data-dash-theme="light"] :is(.text-emerald-300, .text-emerald-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #047857;
+}
+.spx-dash-root[data-dash-theme="light"] :is(.text-amber-300, .text-amber-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #b45309;
+}
+.spx-dash-root[data-dash-theme="light"] :is(.text-sky-300, .text-sky-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #0369a1;
+}
+.spx-dash-root[data-dash-theme="light"] :is(.text-cyan-300, .text-cyan-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #0e7490;
+}
+.spx-dash-root[data-dash-theme="light"] :is(.text-rose-300, .text-rose-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #be123c;
+}
+.spx-dash-root[data-dash-theme="light"] :is(.text-violet-300, .text-violet-400):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: #6d28d9;
 }
 
 /* Primary inverted CTAs (bg-white text-black -> solid obsidian in light mode) */
@@ -2652,19 +2813,19 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   color: #64748b;
 }
 
-/* Code blocks & live terminal panes stay high-contrast dark (component-specific-light-dark-theme) */
-.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark) {
+/* Code blocks, live terminal panes & preserve-dark islands stay high-contrast dark */
+.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark, .spx-preserve-dark) {
   color-scheme: only dark;
   background-color: #0b0f17;
   color: #e2e8f0;
   border-color: #1e293b;
 }
 
-.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark) :is(.text-white, .text-zinc-100, .text-zinc-200) {
+.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark, .spx-preserve-dark) :is(.text-white, .text-zinc-100, .text-zinc-200) {
   color: #f1f5f9;
 }
 
-.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark) :is(.text-zinc-300, .text-zinc-400) {
+.spx-dash-root[data-dash-theme="light"] :is(pre, .spx-terminal-dark, .spx-preserve-dark) :is(.text-zinc-300, .text-zinc-400) {
   color: #cbd5e1;
 }
 

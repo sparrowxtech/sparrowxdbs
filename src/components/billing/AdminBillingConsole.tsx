@@ -196,10 +196,10 @@ export function AdminBillingConsole({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
+          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground">
             Admin Console — Members, Billing &amp; Support
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Manage member accounts, active services, invoices, payment gateways, renewals, and support tickets.
           </p>
         </div>
@@ -216,7 +216,7 @@ export function AdminBillingConsole({
           <button
             type="button"
             onClick={() => void loadData()}
-            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-2 sm:py-1.5 text-xs text-zinc-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card hover:bg-muted px-3 py-2 sm:py-1.5 text-xs text-foreground cursor-pointer"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -254,15 +254,15 @@ export function AdminBillingConsole({
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
         {[
-          { label: "Members", value: data?.kpis.totalMembers ?? 0, tone: "text-white" },
-          { label: "Suspended", value: data?.kpis.suspendedMembers ?? 0, tone: "text-rose-300" },
-          { label: "Active Services", value: data?.kpis.activeServices ?? 0, tone: "text-emerald-300" },
-          { label: "Unpaid Invoices", value: data?.kpis.unpaidInvoices ?? 0, tone: "text-amber-300" },
-          { label: "Revenue (INR)", value: `₹${(data?.kpis.paidRevenueInr ?? 0).toLocaleString("en-IN")}`, tone: "text-sky-300" },
-          { label: "Open Tickets", value: data?.kpis.openTickets ?? 0, tone: "text-indigo-300" },
+          { label: "Members", value: data?.kpis.totalMembers ?? 0, tone: "text-foreground" },
+          { label: "Suspended", value: data?.kpis.suspendedMembers ?? 0, tone: "text-rose-500 dark:text-rose-300" },
+          { label: "Active Services", value: data?.kpis.activeServices ?? 0, tone: "text-emerald-600 dark:text-emerald-300" },
+          { label: "Unpaid Invoices", value: data?.kpis.unpaidInvoices ?? 0, tone: "text-amber-600 dark:text-amber-300" },
+          { label: "Revenue (INR)", value: `₹${(data?.kpis.paidRevenueInr ?? 0).toLocaleString("en-IN")}`, tone: "text-sky-600 dark:text-sky-300" },
+          { label: "Open Tickets", value: data?.kpis.openTickets ?? 0, tone: "text-indigo-600 dark:text-indigo-300" },
         ].map((kpi) => (
-          <div key={kpi.label} className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0c1018] p-3.5">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">{kpi.label}</p>
+          <div key={kpi.label} className="min-w-0 rounded-xl border border-border bg-card p-3.5 shadow-sm">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{kpi.label}</p>
             <p className={`text-xl font-bold mt-1 tabular-nums truncate ${kpi.tone}`}>{kpi.value}</p>
           </div>
         ))}
@@ -270,7 +270,7 @@ export function AdminBillingConsole({
 
       {/* Section Tabs + Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
-        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#07090d] p-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-border bg-muted/60 p-1">
           {[
             { id: "members" as const, label: "Members", icon: Users },
             { id: "services" as const, label: "Services & Orders", icon: Server },
@@ -286,8 +286,8 @@ export function AdminBillingConsole({
                   setSection(t.id);
                   setStatusFilter("all");
                 }}
-                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium cursor-pointer ${
-                  section === t.id ? "bg-[#5B87FF] text-white font-semibold" : "text-zinc-300 hover:bg-white/[0.06]"
+                className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  section === t.id ? "bg-[#5B87FF] text-white font-semibold" : "text-muted-foreground hover:bg-background hover:text-foreground"
                 }`}
               >
                 <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -299,20 +299,20 @@ export function AdminBillingConsole({
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <div className="relative flex-1 sm:flex-none">
-            <Search className="size-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search email, UID, ID…"
-              className="min-h-[44px] sm:min-h-0 rounded-lg border border-white/15 bg-[#000000] pl-8 pr-3 py-2 sm:py-1.5 text-xs text-white w-full sm:w-52"
+              className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-background pl-8 pr-3 py-2 sm:py-1.5 text-xs text-foreground w-full sm:w-52"
             />
           </div>
           <select
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-lg border border-white/15 bg-[#000000] px-2.5 py-2 sm:py-1.5 text-xs text-white"
+            className="min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-lg border border-border bg-background px-2.5 py-2 sm:py-1.5 text-xs text-foreground"
           >
             <option value="all">All Status</option>
             {section === "members" && (
@@ -361,10 +361,10 @@ export function AdminBillingConsole({
       {/* MEMBERS SECTION + INSPECTOR */}
       {data && section === "members" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} min-w-0 rounded-xl border border-white/10 bg-[#0A0A0A] overflow-hidden`}>
+          <div className={`${selectedMember ? "xl:col-span-7" : "xl:col-span-12"} min-w-0 rounded-xl border border-border bg-card overflow-hidden shadow-sm`}>
             <div tabIndex={0} role="region" aria-label="Members directory" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
-                <thead className="bg-[#000000] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <thead className="bg-muted/70 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Member</th>
                     <th className="px-4 py-3">Role / Status</th>
@@ -374,10 +374,10 @@ export function AdminBillingConsole({
                     <th className="px-4 py-3 text-right">Manage</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-border">
                   {data.members.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
+                      <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                         No members match your search.
                       </td>
                     </tr>
@@ -385,29 +385,29 @@ export function AdminBillingConsole({
                     data.members.map((m) => (
                       <tr
                         key={m.email}
-                        className={`hover:bg-white/[0.03] ${selectedEmail === m.email ? "bg-[#5B87FF]/10" : ""}`}
+                        className={`hover:bg-muted/40 ${selectedEmail === m.email ? "bg-[#5B87FF]/10" : ""}`}
                       >
                         <td data-label="Member" className="px-4 py-3">
                           <div className="min-w-0">
-                            <div className="font-semibold text-white break-words">{m.fullName}</div>
-                            <div className="text-[11px] text-zinc-400 font-mono break-all">#{m.uid} · {m.email}</div>
+                            <div className="font-semibold text-foreground break-words">{m.fullName}</div>
+                            <div className="text-[11px] text-muted-foreground font-mono break-all">#{m.uid} · {m.email}</div>
                           </div>
                         </td>
                         <td data-label="Role / Status" className="px-4 py-3 space-x-1">
-                          <span className="rounded border border-white/15 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-mono uppercase text-zinc-200">
+                          <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-mono uppercase text-foreground">
                             {m.role}
                           </span>
                           <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${pillClass(m.status)}`}>
                             {m.status}
                           </span>
                         </td>
-                        <td data-label="Coins" className="px-4 py-3 font-mono text-emerald-300 tabular-nums">
+                        <td data-label="Coins" className="px-4 py-3 font-mono text-emerald-600 dark:text-emerald-300 tabular-nums">
                           {m.coins.toLocaleString("en-IN")}
                         </td>
-                        <td data-label="Services" className="px-4 py-3 text-zinc-300 tabular-nums">
+                        <td data-label="Services" className="px-4 py-3 text-foreground tabular-nums">
                           {m.activeServicesCount}/{m.totalServicesCount}
                         </td>
-                        <td data-label="Spent" className="px-4 py-3 font-mono text-zinc-300 tabular-nums">
+                        <td data-label="Spent" className="px-4 py-3 font-mono text-foreground tabular-nums">
                           ₹{m.totalSpentInr.toLocaleString("en-IN")}
                         </td>
                         <td data-label="Manage" className="px-4 py-3 text-right">

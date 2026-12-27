@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Gift, Loader2, MessageCircle, Plus, Smartphone } from "lucide-react";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { confirmTopup, redeemPromo, startTopup } from "@/lib/portal.functions";
+import { redeemPromo } from "@/lib/portal.functions";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -16,19 +16,30 @@ import {
 import { DiscordLogo } from "@/components/support/SupportChannelButtons";
 import { cn } from "@/lib/utils";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
-import { NotConfiguredNotice } from "@/components/ui/NotConfiguredNotice";
 import { errorText, useRefreshAll } from "./hooks";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
 
 const PRESETS = [100, 250, 500, 1000, 2000];
 
-type RazorpayCtor = new (opts: Record<string, unknown>) => {
+type CheckoutGatewayCtor = new (opts: Record<string, unknown>) => {
   open: () => void;
   on: (event: string, handler: (resp: { error?: { description?: string } }) => void) => void;
 };
 
-function loadRazorpay(): Promise<RazorpayCtor> {
-  const w = window as unknown as { Razorpay?: RazorpayCtor };
+interface PayConfigResponse {
+  ok?: boolean;
+  config?: {
+    checkoutReady?: boolean;
+    razorpay?: {
+      configured?: boolean;
+      keyId?: string | null;
+      missingEnvVars?: string[];
+    };
+  };
+}
+
+function loadCheckoutScript(): Promise<CheckoutGatewayCtor> {
+  const w = window as unknown as { Razorpay?: CheckoutGatewayCtor };
   if (w.Razorpay) return Promise.resolve(w.Razorpay);
   return new Promise((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(
@@ -53,51 +64,135 @@ function loadRazorpay(): Promise<RazorpayCtor> {
 export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: boolean; onOpenChange: (o: boolean) => void; demo: boolean; razorpay: boolean }) {
   const [amount, setAmount] = useState(500);
   const [code, setCode] = useState("");
-  const [razorpayOpen, setRazorpayOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [liveConfigured, setLiveConfigured] = useState<boolean | null>(null);
+  const [missingEnvVars, setMissingEnvVars] = useState<string[]>([]);
+  const [checkingConfig, setCheckingConfig] = useState(false);
   const refresh = useRefreshAll();
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setCheckingConfig(true);
+    void fetch("/api/pay/order?config=1", {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<PayConfigResponse>) : null))
+      .then((json) => {
+        if (!active || !json?.ok || !json.config) return;
+        const ready = Boolean(json.config.checkoutReady || json.config.razorpay?.configured);
+        setLiveConfigured(ready);
+        setMissingEnvVars(
+          Array.isArray(json.config.razorpay?.missingEnvVars)
+            ? json.config.razorpay.missingEnvVars
+            : [],
+        );
+      })
+      .catch(() => {
+        // Keep prop fallback when live config probe is unreachable
+      })
+      .finally(() => {
+        if (active) setCheckingConfig(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   const pay = useMutation({
     mutationFn: async () => {
       try {
-        const r = await startTopup({ data: { amount } });
-        const Razorpay = await loadRazorpay();
+        const orderRes = await fetch("/api/pay/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            method: "razorpay",
+            service: "wallet",
+            planId: `coins-${amount}`,
+            planName: `${amount.toLocaleString("en-IN")} SparrowCoins`,
+            amountInr: amount,
+          }),
+        });
+        const orderJson = (await orderRes.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          order?: {
+            orderId: string;
+            amountInr: number;
+            razorpayOrderId?: string;
+            razorpayKeyId?: string;
+          };
+        } | null;
+        if (!orderRes.ok || !orderJson?.ok || !orderJson.order?.razorpayOrderId || !orderJson.order?.razorpayKeyId) {
+          throw new Error(orderJson?.error || "Unable to initialize online checkout.");
+        }
+        const order = orderJson.order;
+        const CheckoutCtor = await loadCheckoutScript();
         return await new Promise<number>((resolve, reject) => {
-          const rz = new Razorpay({
-            key: r.keyId,
-            amount: r.amount,
+          const checkout = new CheckoutCtor({
+            key: order.razorpayKeyId,
+            amount: Math.round(order.amountInr * 100),
             currency: "INR",
-            name: "SparrowX Game Hosting",
+            name: "SparrowX",
             description: `${amount} SparrowCoins`,
-            order_id: r.orderId,
+            order_id: order.razorpayOrderId,
             theme: { color: "#000000" },
             handler: (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-              confirmTopup({ data: { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature } })
-                .then((x) => resolve(x.coins))
+              void fetch("/api/pay/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  orderId: order.orderId,
+                  razorpayOrderId: resp.razorpay_order_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature,
+                }),
+              })
+                .then(async (verifyRes) => {
+                  const verifyJson = (await verifyRes.json().catch(() => null)) as {
+                    ok?: boolean;
+                    verified?: boolean;
+                    error?: string;
+                    message?: string;
+                  } | null;
+                  if (!verifyRes.ok || !verifyJson?.ok || !verifyJson?.verified) {
+                    throw new Error(verifyJson?.error || verifyJson?.message || "Payment verification failed.");
+                  }
+                  resolve(amount);
+                })
                 .catch(reject)
-                .finally(() => setRazorpayOpen(false));
+                .finally(() => setCheckoutOpen(false));
             },
             modal: {
               ondismiss: () => {
-                setRazorpayOpen(false);
+                setCheckoutOpen(false);
                 reject(new Error("Payment cancelled"));
               },
             },
           });
-          rz.on("payment.failed", (resp) => {
-            setRazorpayOpen(false);
+          checkout.on("payment.failed", (resp) => {
+            setCheckoutOpen(false);
             reject(new Error(resp.error?.description || "Payment failed. Please try again."));
           });
-          setRazorpayOpen(true);
-          rz.open();
+          setCheckoutOpen(true);
+          checkout.open();
         });
       } catch (err) {
-        setRazorpayOpen(false);
+        setCheckoutOpen(false);
         throw err;
       }
     },
-    onSuccess: async (coins) => {
+    onSuccess: async (credited) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sparrowx:wallet-updated"));
+      }
       await refresh();
-      toast.success(`${amount} coins added`, { description: `New balance: ${coins} SparrowCoins` });
+      toast.success(`${credited.toLocaleString("en-IN")} SparrowCoins added`, {
+        description: "Your SparrowX wallet balance has been updated.",
+      });
       onOpenChange(false);
     },
     onError: (e) => toast.error(errorText(e)),
@@ -114,18 +209,21 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
     onError: (e) => toast.error(errorText(e)),
   });
 
-  const payDisabled = !demo && !razorpay;
+  const checkoutEnabled = demo || (liveConfigured !== null ? liveConfigured : razorpay);
+  const payDisabled = !checkoutEnabled;
 
   return (
-    <Dialog open={open && !razorpayOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="theme-dashboard surface-3d w-[calc(100vw-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sm:rounded-3xl border-border p-4 sm:p-6 text-foreground">
+    <Dialog open={open && !checkoutOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="theme-dashboard surface-3d w-[calc(100vw-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sm:rounded-3xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6 text-white shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5 font-display">
+          <DialogTitle className="flex items-center gap-2.5 font-display text-white">
             <SparrowxCoinIcon className="size-6 shrink-0" size={24} lowPriority /> Top Up SparrowCoins
           </DialogTitle>
-          <DialogDescription>1 Coin = ₹1. Coins never expire and pay for any SparrowX plan.</DialogDescription>
+          <DialogDescription className="text-zinc-400">
+            1 Coin = ₹1. Coins never expire and pay for any SparrowX plan.
+          </DialogDescription>
         </DialogHeader>
-        <div className="relative overflow-hidden rounded-2xl border border-[#A5B4FC]/25 bg-[#060914] flex items-center gap-3 p-2.5 sm:p-3">
+        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0A0A0A] flex items-center gap-3 p-2.5 sm:p-3">
           <picture className="shrink-0">
             <source type="image/webp" srcSet="/images/sparrowx-coins-stack.webp" />
             <img
@@ -135,20 +233,24 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
               height={87}
               fetchPriority="low"
               decoding="async"
-              className="h-14 w-16 sm:h-16 sm:w-20 rounded-xl object-cover border border-white/10"
+              className="h-14 w-16 sm:h-16 sm:w-20 rounded-xl object-cover border border-white/[0.08]"
             />
           </picture>
           <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-semibold text-white">SparrowX Game Hosting Wallet</p>
+            <p className="text-xs font-semibold text-white">SparrowX Wallet</p>
             <p className="text-[11px] text-zinc-400 leading-snug">
               Instant UPI / Card top-up. Spend SparrowCoins on game servers, renewals, and upgrades.
             </p>
           </div>
         </div>
         <Tabs defaultValue="upi">
-          <TabsList className="grid h-auto min-h-[44px] w-full grid-cols-2 bg-background/50 p-1">
-            <TabsTrigger value="upi" className="min-h-[36px] text-xs sm:text-sm"><Smartphone className="mr-1.5 size-4 shrink-0" /> UPI / Card</TabsTrigger>
-            <TabsTrigger value="promo" className="min-h-[36px] text-xs sm:text-sm"><Gift className="mr-1.5 size-4 shrink-0" /> Promo code</TabsTrigger>
+          <TabsList className="grid h-auto min-h-[44px] w-full grid-cols-2 border border-white/[0.08] bg-[#0A0A0A] p-1">
+            <TabsTrigger value="upi" className="min-h-[36px] text-xs sm:text-sm data-[state=active]:bg-white/10 data-[state=active]:text-white">
+              <Smartphone className="mr-1.5 size-4 shrink-0" /> Pay (UPI / Card)
+            </TabsTrigger>
+            <TabsTrigger value="promo" className="min-h-[36px] text-xs sm:text-sm data-[state=active]:bg-white/10 data-[state=active]:text-white">
+              <Gift className="mr-1.5 size-4 shrink-0" /> Promo code
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="upi" className="mt-4 space-y-4">
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -159,7 +261,9 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                   onClick={() => setAmount(p)}
                   className={cn(
                     "min-h-[44px] sm:min-h-0 rounded-xl border py-2.5 sm:py-2 font-mono text-sm transition-colors",
-                    amount === p ? "border-sheen bg-primary/20 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                    amount === p
+                      ? "border-white/30 bg-white/10 text-white"
+                      : "border-white/[0.08] bg-[#0A0A0A] text-zinc-400 hover:border-white/20 hover:text-white",
                   )}
                 >
                   {p}
@@ -167,18 +271,40 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
               ))}
             </div>
             <div>
-              <label htmlFor="amount" className="text-xs text-muted-foreground">Custom amount (₹10 – ₹50,000)</label>
-              <Input id="amount" type="number" min={10} max={50000} value={amount} onChange={(e) => setAmount(Math.floor(Number(e.target.value) || 0))} className="mt-1 h-11 bg-background/50 font-mono" />
+              <label htmlFor="amount" className="text-xs text-zinc-400">Custom amount (₹10 – ₹50,000)</label>
+              <Input
+                id="amount"
+                type="number"
+                min={10}
+                max={50000}
+                value={amount}
+                onChange={(e) => setAmount(Math.floor(Number(e.target.value) || 0))}
+                className="mt-1 h-11 border-white/[0.08] bg-[#0A0A0A] font-mono text-white"
+              />
             </div>
-            <Button variant="discord" size="xl" className="w-full min-h-[44px]" disabled={pay.isPending || payDisabled || amount < 10 || amount > 50000} onClick={() => pay.mutate()}>
+            <Button
+              variant="ivory"
+              size="xl"
+              className="w-full min-h-[44px] font-semibold"
+              disabled={pay.isPending || payDisabled || amount < 10 || amount > 50000}
+              onClick={() => pay.mutate()}
+            >
               {pay.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Pay ₹{amount.toLocaleString("en-IN")}
             </Button>
-            {payDisabled ? (
+            {payDisabled && !checkingConfig ? (
               <div
                 role="status"
-                className="rounded-xl border border-white/10 bg-[#0A0D14] px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed"
+                className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed"
               >
-                Online checkout is currently being enabled. Contact{" "}
+                {missingEnvVars.length > 0 ? (
+                  <>
+                    Online checkout requires server configuration (
+                    <span className="font-mono text-white">{missingEnvVars.join(", ")}</span>
+                    ). Contact{" "}
+                  </>
+                ) : (
+                  <>Online checkout is not configured on this server yet. Contact </>
+                )}
                 <a
                   href="mailto:support@sparrowx.net"
                   className="text-white underline underline-offset-2"
@@ -187,9 +313,13 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
                 </a>{" "}
                 or use WhatsApp Support / a promo code below.
               </div>
+            ) : checkingConfig && payDisabled ? (
+              <p className="text-center text-[11px] text-zinc-400">
+                Checking online checkout availability…
+              </p>
             ) : (
-              <p className="text-center text-[11px] text-muted-foreground">
-                Secured Pay · UPI, cards, netbanking
+              <p className="text-center text-[11px] text-zinc-400">
+                Instant Pay · UPI, cards, netbanking &amp; wallets
               </p>
             )}
             <div className={cn("grid grid-cols-1 gap-2", !IAAS_ONLY_REVIEW_MODE && "sm:grid-cols-2")}>
@@ -218,7 +348,12 @@ export function TopUpDialog({ open, onOpenChange, demo, razorpay }: { open: bool
             </div>
           </TabsContent>
           <TabsContent value="promo" className="mt-4 space-y-4">
-            <Input placeholder="Enter promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="h-11 bg-background/50 font-mono uppercase" />
+            <Input
+              placeholder="Enter promo code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="h-11 border-white/[0.08] bg-[#0A0A0A] font-mono uppercase text-white"
+            />
             <Button variant="ivory" size="xl" className="w-full min-h-[44px]" disabled={promo.isPending || code.trim().length < 3} onClick={() => promo.mutate()}>
               {promo.isPending ? <Loader2 className="animate-spin" /> : <Gift />} Redeem code
             </Button>

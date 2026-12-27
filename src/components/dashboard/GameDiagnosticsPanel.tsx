@@ -70,7 +70,10 @@ function formatDiagnosticError(status: number, code?: string, rawErr?: string): 
     .replace(/^[A-Z0-9_]+:\s*/i, "")
     .replace(/https?:\/\/\S+/gi, "[panel]")
     .trim();
-  return clean || `Request failed (HTTP ${status})`;
+  if (!clean || /pterodactyl|http\s*401|unauthenticated|sudo\s+/i.test(clean)) {
+    return "Service status syncing — please refresh shortly.";
+  }
+  return clean;
 }
 
 export function GameDiagnosticsPanel({
@@ -489,7 +492,7 @@ export function GameDiagnosticsPanel({
 
           {/* Live Auto-Fix Execution Audit Log */}
           {fixSteps.length > 0 && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#000000] p-4 space-y-2 min-w-0">
+            <div className="spx-terminal-dark rounded-xl border border-white/[0.08] bg-[#000000] p-4 space-y-2 min-w-0">
               <div className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-300">
                 SparrowX Auto-Fix Execution Log
               </div>
@@ -532,7 +535,7 @@ export function GameDiagnosticsPanel({
                 <span className="shrink-0 text-zinc-500">{showLog ? "Hide" : "Inspect"}</span>
               </button>
               {showLog && (
-                <pre className="max-w-full border-t border-white/[0.08] p-3 sm:p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre max-h-64 leading-relaxed">
+                <pre className="spx-terminal-dark max-w-full border-t border-white/[0.08] bg-[#000000] p-3 sm:p-4 text-[11px] font-mono text-zinc-300 overflow-x-auto whitespace-pre-wrap break-words sm:whitespace-pre max-h-64 leading-relaxed">
                   {report.logExcerpt}
                 </pre>
               )}

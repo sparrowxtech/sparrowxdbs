@@ -8,8 +8,11 @@ import {
   DEDICATED_IPV4_ADDON_INR,
   DEDICATED_IPV4_ADDON_USD,
   INFRA_PLANS,
+  INFRA_REGIONS,
 } from "@/lib/infra-plans";
 import { SparrowxInfraEngine } from "@/components/SparrowxInfraEngine";
+import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
+import { Route as OsOptionsRoute } from "@/routes/api/infra/os-options";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import {
   clearInfraServerStoreForTests,
@@ -130,8 +133,17 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       expect(plan!.priceMonthlyInr).toBe(inr);
       expect(plan!.transferTb).toBe(transferTb);
       expect(plan!.dedicatedIpv4Included).toBe(ipv4Included);
-      expect(plan!.regions).toEqual(["sg-sin", "in-mum", "au-syd"]);
+      expect(plan!.regions).toEqual(["in-mum"]);
     }
+
+    // Only Mumbai, India (in-mum / BOM) is offered as an active region right now
+    expect(INFRA_REGIONS).toHaveLength(1);
+    expect(INFRA_REGIONS[0]).toMatchObject({
+      id: "in-mum",
+      name: "Mumbai, India",
+      code: "BOM",
+      country: "India",
+    });
   });
 
   it("computes quarterly (-15%), annual (-20%), and Dedicated IPv4 ($3.50 / ₹299) add-on pricing accurately", () => {
@@ -222,8 +234,14 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
     expect(screen.getAllByText("SparrowX Sec").length).toBeGreaterThan(0);
     expect(screen.getAllByText("SparrowX NetSec").length).toBeGreaterThan(0);
 
-    // Strict Privacy Guardrail: zero upstream vendor, colocation, hypervisor, fake Tier-4, or retired Ryzen strings
+    // Strict Privacy & India-Only Guardrail: zero upstream vendor, colocation, hypervisor, fake Tier-4, processor brand names, or Razorpay
     const pageText = container.textContent ?? "";
+    const mainText = container.querySelector("main")?.textContent ?? "";
+    expect(mainText).toContain("Mumbai, India");
+    expect(mainText).toContain("IN · BOM");
+    for (const forbidden of ["Singapore", "Sydney"]) {
+      expect(mainText).not.toContain(forbidden);
+    }
     for (const forbidden of [
       "Proxmox",
       "Equinix",
@@ -237,13 +255,146 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
       "Singtel",
       "OVH",
       "Hetzner",
+      "Intel Xeon",
+      "AMD Ryzen",
       "Ryzen",
       "9950X",
+      "EPYC",
+      "Razorpay",
       "Perf VPS",
       "Perf VDS",
     ]) {
       expect(pageText).not.toContain(forbidden);
     }
+  });
+
+  it("returns deployable Linux & App OS images from /api/infra/os-options using real Proxmox node 'spa' with graceful fallback", async () => {
+    const savedProxmoxEnv: Record<string, string | undefined> = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PVE_URL: process.env.PVE_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PVE_TOKEN_ID: process.env.PVE_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PVE_TOKEN_SECRET: process.env.PVE_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      PVE_NODE: process.env.PVE_NODE,
+    };
+    for (const key of Object.keys(savedProxmoxEnv)) delete process.env[key];
+
+    const getHandler = (
+      OsOptionsRoute.options as { server?: { handlers?: { GET?: () => Promise<Response> } } }
+    ).server?.handlers?.GET;
+    expect(getHandler).toBeTypeOf("function");
+
+    const calls: string[] = [];
+    let mockVmList: Array<Record<string, unknown>> = [];
+
+    const mockProxmox = http.createServer((req, res) => {
+      const url = req.url || "";
+      calls.push(url);
+      res.setHeader("Content-Type", "application/json");
+      if (/\/api2\/json\/nodes\/spa\/qemu$/.test(url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ data: mockVmList }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ message: `Unexpected path ${url}` }));
+    });
+
+    await new Promise<void>((resolve) => mockProxmox.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = mockProxmox.address() as AddressInfo;
+
+    try {
+      // 1. Unconfigured Proxmox -> standard Linux/Apps OS images remain available (Windows stays unavailable)
+      const uncfgRes = await getHandler!();
+      expect(uncfgRes.status).toBe(200);
+      const uncfgBody = (await uncfgRes.json()) as {
+        ok: boolean;
+        fallback: boolean;
+        osOptions: Array<{ id: string; available: boolean }>;
+      };
+      expect(uncfgBody.ok).toBe(true);
+      expect(uncfgBody.fallback).toBe(true);
+      const uncfgMap = Object.fromEntries(uncfgBody.osOptions.map((o) => [o.id, o.available]));
+      expect(uncfgMap["ubuntu-24-04"]).toBe(true);
+      expect(uncfgMap["ubuntu-22-04"]).toBe(true);
+      expect(uncfgMap["debian-12"]).toBe(true);
+      expect(uncfgMap["almalinux-9"]).toBe(true);
+      expect(uncfgMap["rocky-9"]).toBe(true);
+      expect(uncfgMap["docker-ubuntu"]).toBe(true);
+      expect(uncfgMap["windows-2022"]).toBe(false);
+
+      // 2. Configured Proxmox with UI region label 'in-mum' + generic base template -> probes real node 'spa' and keeps standard OS images deployable
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+      process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+      process.env.PROXMOX_TOKEN_SECRET = "test-secret-token";
+      process.env.PROXMOX_NODE = "in-mum";
+      mockVmList = [{ vmid: 9000, name: "template-9000", template: 1 }];
+
+      const genericRes = await getHandler!();
+      const genericBody = (await genericRes.json()) as {
+        ok: boolean;
+        fallback: boolean;
+        osOptions: Array<{ id: string; available: boolean }>;
+      };
+      expect(genericBody.ok).toBe(true);
+      expect(genericBody.fallback).toBe(true);
+      expect(calls).toContain("/api2/json/nodes/spa/qemu");
+      expect(calls.some((u) => u.includes("/nodes/in-mum/"))).toBe(false);
+      const genericMap = Object.fromEntries(genericBody.osOptions.map((o) => [o.id, o.available]));
+      expect(genericMap["ubuntu-24-04"]).toBe(true);
+      expect(genericMap["debian-12"]).toBe(true);
+      expect(genericMap["docker-ubuntu"]).toBe(true);
+      expect(genericMap["windows-2022"]).toBe(false);
+
+      // 3. Configured Proxmox with exact OS templates -> marks matched templates available
+      mockVmList = [
+        { vmid: 9001, name: "tpl-ubuntu-24-04", template: 1 },
+        { vmid: 9002, name: "tpl-debian-12", template: 1 },
+      ];
+      const exactRes = await getHandler!();
+      const exactBody = (await exactRes.json()) as {
+        ok: boolean;
+        fallback: boolean;
+        osOptions: Array<{ id: string; available: boolean }>;
+      };
+      expect(exactBody.ok).toBe(true);
+      expect(exactBody.fallback).toBe(false);
+      const exactMap = Object.fromEntries(exactBody.osOptions.map((o) => [o.id, o.available]));
+      expect(exactMap["ubuntu-24-04"]).toBe(true);
+      expect(exactMap["debian-12"]).toBe(true);
+      expect(exactMap["windows-2022"]).toBe(false);
+    } finally {
+      await new Promise<void>((resolve) => mockProxmox.close(() => resolve()));
+      for (const [k, v] of Object.entries(savedProxmoxEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("renders SparrowxInfraConfigurator with India-only region and enabled Deploy button with available Linux OS", () => {
+    const { container } = render(<SparrowxInfraConfigurator />);
+
+    expect(screen.getByRole("heading", { name: /Choose India Infrastructure Node/i })).toBeTruthy();
+    const mainText = container.querySelector("main")?.textContent ?? "";
+    expect(mainText).toContain("Mumbai, India");
+    expect(mainText).toContain("BOM");
+    for (const forbidden of ["Singapore", "Sydney", "Intel Xeon", "AMD Ryzen", "9950X", "EPYC", "Razorpay"]) {
+      expect(mainText).not.toContain(forbidden);
+    }
+
+    // Ubuntu 24.04 is available and enabled by default
+    const ubuntuBtn = container.querySelector('button[data-os-id="ubuntu-24-04"]') as HTMLButtonElement | null;
+    expect(ubuntuBtn).toBeTruthy();
+    expect(ubuntuBtn!.disabled).toBe(false);
+
+    // Deploy button is enabled and NOT stuck on "Select an available OS image"
+    const deployBtn = screen.getByRole("button", { name: /Deploy Server \(Pay \/ Credits\)/i }) as HTMLButtonElement;
+    expect(deployBtn).toBeTruthy();
+    expect(deployBtn.disabled).toBe(false);
+    expect(screen.queryByText("Select an available OS image")).toBeNull();
   });
 
   it("starts with an empty server list (zero mock data), then provisions on UPI webhook auto-confirmation", async () => {

@@ -1139,7 +1139,7 @@ export async function creditTopup(clientId: string, coins: number, paymentId: st
     clientId,
     coins,
     "topup" as TxType,
-    "UPI / card top-up via Razorpay",
+    "UPI / Card top-up via SparrowX Pay",
     `razorpay:${paymentId}`,
   );
 }

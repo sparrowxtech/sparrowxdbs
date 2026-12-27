@@ -9,6 +9,7 @@ import { PlatformFeatures } from "@/components/site/PlatformFeatures";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
 import { RowieSticker } from "@/components/SparrowxMascot";
 import { Footer } from "@/components/site/Footer";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
 import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/game/")({
 function GameIndex() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/game/" });
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   const service = SERVICES[search.service ?? "minecraft"];
   const setService = (id: ServiceId) =>
     navigate({ search: (prev) => ({ ...prev, service: id }), replace: true, resetScroll: false });
@@ -73,7 +75,11 @@ function GameIndex() {
   }, [search.auth_error, navigate]);
 
   return (
-    <div data-service={service.id} className="theme-game min-h-screen overflow-x-clip bg-[#000000] text-foreground">
+    <div
+      data-service={service.id}
+      data-dash-theme={dashTheme}
+      className="theme-game spx-dash-root min-h-screen overflow-x-clip bg-[#000000] text-foreground"
+    >
       <Navbar service={service.id} onService={setService} />
       <main className="overflow-x-clip">
         <Hero service={service} onService={setService} />
@@ -121,7 +127,7 @@ function GameIndex() {
         </div>
       </main>
       <Footer />
-      <Toaster theme="dark" position="bottom-right" />
+      <Toaster theme={dashTheme} position="bottom-right" />
     </div>
   );
 }

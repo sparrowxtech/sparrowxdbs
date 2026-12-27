@@ -1664,7 +1664,7 @@ function ProjectControlPlanePage() {
               </div>
 
               {/* Terminal Viewport */}
-              <div className="bg-[#040508] p-3 sm:p-4 h-[55dvh] sm:h-[460px] overflow-auto spx-mono text-xs space-y-1.5">
+              <div className="spx-terminal-dark bg-[#040508] p-3 sm:p-4 h-[55dvh] sm:h-[460px] overflow-auto spx-mono text-xs space-y-1.5">
                 {filteredLogs.length === 0 ? (
                   <div className="text-zinc-500 py-10 text-center">
                     Waiting for deployment output...

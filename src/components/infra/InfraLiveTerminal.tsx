@@ -473,8 +473,8 @@ export function InfraLiveTerminal({
     <div
       className={
         expanded
-          ? "fixed inset-2 sm:inset-4 z-50 flex flex-col rounded-xl border border-white/15 bg-[#05070B] shadow-2xl overflow-hidden"
-          : "flex min-w-0 flex-col rounded-xl border border-white/12 bg-[#05070B] overflow-hidden"
+          ? "spx-terminal-dark fixed inset-2 sm:inset-4 z-50 flex flex-col rounded-xl border border-white/15 bg-[#05070B] shadow-2xl overflow-hidden"
+          : "spx-terminal-dark flex min-w-0 flex-col rounded-xl border border-white/12 bg-[#05070B] overflow-hidden"
       }
     >
       {/* Top Terminal Chrome Bar */}

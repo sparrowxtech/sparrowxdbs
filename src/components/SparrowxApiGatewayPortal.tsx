@@ -38,6 +38,8 @@ import {
 import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
 import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { clearMasterSsoSession, fetchMasterSsoUser } from "@/lib/developer-connection";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { buildMasterHref, buildProductHref } from "@/lib/routing";
@@ -94,6 +96,7 @@ const BASE_ENDPOINTS: EndpointMeta[] = [
 ];
 
 export function SparrowxApiGatewayPortal() {
+  const { resolvedTheme } = useDashboardTheme(true);
   const [sessionUser, setSessionUser] = useState<AppUser | null>(null);
   const [billingDrawer, setBillingDrawer] = useState<BillingDrawerMode>({ open: false });
 
@@ -539,7 +542,10 @@ print(response.json())`;
   }
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black overflow-x-clip">
+    <div
+      className="spx-dash-root min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-white selection:text-black overflow-x-clip"
+      data-dash-theme={resolvedTheme}
+    >
       {/* Header */}
       <header className="border-b border-white/[0.08] bg-[#0A0A0A] px-3 sm:px-5 lg:px-6 py-3 sm:py-3.5 border-t border-white/[0.16]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -564,6 +570,7 @@ print(response.json())`;
           </div>
 
           <div className="flex items-center gap-2 text-xs font-mono shrink-0">
+            <DashboardThemeToggle compact />
             <SparrowxWalletPill compact customerEmail={sessionUser.email} />
             <button
               type="button"
@@ -931,7 +938,7 @@ print(response.json())`;
                 </button>
               </div>
 
-              <div className="p-3 sm:p-3.5 rounded bg-[#050505] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto max-w-full">
+              <div className="spx-terminal-dark p-3 sm:p-3.5 rounded bg-[#050505] border border-white/[0.08] text-[11px] text-emerald-400 overflow-x-auto max-w-full">
                 <pre className="whitespace-pre leading-relaxed">{getCodeSnippet()}</pre>
               </div>
             </div>
@@ -956,7 +963,7 @@ print(response.json())`;
                 </div>
               </div>
 
-              <div className="p-3 sm:p-4 rounded bg-[#0A0A0A] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto max-w-full">
+              <div className="spx-terminal-dark p-3 sm:p-4 rounded bg-[#0A0A0A] border border-white/[0.08] min-h-[160px] max-h-[300px] overflow-auto max-w-full">
                 {loading ? (
                   <div className="h-28 flex flex-col items-center justify-center text-xs text-[#64748B] gap-2 text-center">
                     <RefreshCw className="size-4 text-emerald-400 animate-spin" />

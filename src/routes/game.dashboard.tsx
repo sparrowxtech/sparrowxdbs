@@ -333,12 +333,20 @@ function GameDashboard() {
       | undefined
   )?.panelHealth;
 
+  const safePanelMessage = (raw?: string | null, fallback = "Service status syncing — please refresh shortly.") => {
+    const text = (raw || "").trim();
+    if (!text || /http\s*\d{3}|api temporarily|pterodactyl|unauthenticated|401|403|500|502|503|sudo\s+/i.test(text)) {
+      return fallback;
+    }
+    return text;
+  };
+
   const panelSyncState = (() => {
     if (panelHealthMeta) {
       if (panelHealthMeta.status === "unconfigured") {
         return {
           label: "Offline",
-          detail: panelHealthMeta.message || "Panel not configured",
+          detail: safePanelMessage(panelHealthMeta.message, "Service status syncing — please refresh shortly."),
           dotClass: "bg-rose-400",
           textClass: "text-rose-300",
         };
@@ -346,22 +354,22 @@ function GameDashboard() {
       if (panelHealthMeta.status === "unlinked") {
         return {
           label: "Unlinked",
-          detail: panelHealthMeta.message || "Reset password to link",
+          detail: safePanelMessage(panelHealthMeta.message, "Reset password to link"),
           dotClass: "bg-amber-400",
           textClass: "text-amber-300",
         };
       }
       if (panelHealthMeta.status === "degraded" || serversError) {
         return {
-          label: "Degraded",
-          detail: panelHealthMeta.message || "Panel telemetry retrying",
+          label: "Syncing",
+          detail: safePanelMessage(panelHealthMeta.message, "Service status syncing — please refresh shortly."),
           dotClass: "bg-amber-400 animate-pulse",
           textClass: "text-amber-300",
         };
       }
       return {
         label: "Connected",
-        detail: panelHealthMeta.message || "Live · 15s sync",
+        detail: safePanelMessage(panelHealthMeta.message, "Live · 15s sync"),
         dotClass: "bg-emerald-400 animate-pulse",
         textClass: "text-emerald-300",
       };

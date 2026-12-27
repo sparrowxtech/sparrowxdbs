@@ -120,7 +120,7 @@ export function FirewallRuleExporter({
           <span>Format: {selectedFormat.toUpperCase()}</span>
           <span>{activeBlocked.length} Active Drops</span>
         </div>
-        <pre className="max-h-48 overflow-x-auto overflow-y-auto p-3 font-mono text-[11px] text-foreground leading-relaxed">
+        <pre className="spx-terminal-dark max-h-48 overflow-x-auto overflow-y-auto bg-[#070a10] p-3 font-mono text-[11px] text-slate-100 leading-relaxed">
           {exported.content}
         </pre>
       </div>

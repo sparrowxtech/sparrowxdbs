@@ -1,4 +1,4 @@
-﻿export type InfraCategory = "vps" | "vds" | "bare-metal" | "dedicated";
+export type InfraCategory = "vps" | "vds" | "bare-metal" | "dedicated";
 
 /**
  * Processor tier for Cloud Infra plans.
@@ -31,23 +31,9 @@ export interface InfraRegion {
 }
 
 /**
- * Unified APAC infrastructure nodes — identical pricing across Singapore and Sydney, Australia (0% Sydney surcharge).
+ * Active India infrastructure node — Mumbai, India (IN · BOM).
  */
 export const INFRA_REGIONS: InfraRegion[] = [
-  {
-    id: "sg-sin",
-    name: "Singapore",
-    country: "Singapore",
-    city: "Singapore",
-    code: "SIN",
-    flag: "🇸🇬",
-    hub: "Singapore",
-    role: "SEA & India Low-Latency Hub",
-    latencyHint: "SEA & India Low-Latency Hub",
-    uplink: "1 Gbps Port · Always-On L3/L4 DDoS",
-    lookingGlassHost: "lg-sg.sparrowx.net",
-    coordinates: { lat: 1.3521, lon: 103.8198 },
-  },
   {
     id: "in-mum",
     name: "Mumbai, India",
@@ -57,24 +43,10 @@ export const INFRA_REGIONS: InfraRegion[] = [
     flag: "🇮🇳",
     hub: "India",
     role: "India Direct Low-Latency Hub",
-    latencyHint: "India Direct Low-Latency Hub · 0% Surcharge",
+    latencyHint: "India Direct Low-Latency Hub",
     uplink: "1 Gbps Port · Always-On L3/L4 DDoS",
     lookingGlassHost: "lg-in.sparrowx.net",
     coordinates: { lat: 19.076, lon: 72.8777 },
-  },
-  {
-    id: "au-syd",
-    name: "Sydney, Australia",
-    country: "Australia",
-    city: "Sydney, NSW",
-    code: "SYD",
-    flag: "🇦🇺",
-    hub: "Australia",
-    role: "Oceania / ANZ Hub",
-    latencyHint: "Oceania / ANZ Hub · 0% Surcharge",
-    uplink: "1 Gbps Port · Always-On L3/L4 DDoS",
-    lookingGlassHost: "lg-syd.sparrowx.net",
-    coordinates: { lat: -33.8688, lon: 151.2093 },
   },
 ];
 
@@ -389,7 +361,7 @@ export interface InfraServerPlan {
   badge?: string;
 }
 
-const APAC_UNIFIED_REGIONS: InfraRegionId[] = ["sg-sin", "in-mum", "au-syd"];
+const INDIA_ACTIVE_REGIONS: InfraRegionId[] = ["in-mum"];
 
 export const INFRA_PLANS: InfraServerPlan[] = [
   // =========================================================================
@@ -418,9 +390,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 4.8,
     priceMonthlyInr: 420,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -455,9 +427,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     priceMonthlyInr: 839,
     featured: true,
     badge: "Popular",
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -490,9 +462,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 14.4,
     priceMonthlyInr: 1259,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -525,9 +497,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 20.4,
     priceMonthlyInr: 1679,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -560,9 +532,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 31.2,
     priceMonthlyInr: 2639,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -595,9 +567,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 43.2,
     priceMonthlyInr: 3600,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -630,9 +602,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "60 secs",
     priceMonthlyUsd: 64.8,
     priceMonthlyInr: 5399,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/vps-kvm-cubes.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: false,
     specsHighlights: [
@@ -669,9 +641,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "2 mins",
     priceMonthlyUsd: 24,
     priceMonthlyInr: 1999,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/game-server-node.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: true,
     specsHighlights: [
@@ -706,16 +678,16 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     priceMonthlyInr: 3799,
     featured: true,
     badge: "Popular",
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/game-server-node.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: true,
     specsHighlights: [
       "4 pinned physical Core Compute cores with 100% sustained load rights",
       "16 GB unshared ECC RAM + 180 GB enterprise RAID storage",
       "1 Dedicated IPv4 included · Priority 1 Gbps port · 5 TB transfer",
-      "Identical unified APAC pricing in Singapore and Sydney, Australia",
+      "Low-latency Mumbai, India (IN · BOM) direct routing",
     ],
   },
   {
@@ -741,9 +713,9 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "2 mins",
     priceMonthlyUsd: 85,
     priceMonthlyInr: 7199,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/game-server-node.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: true,
     specsHighlights: [
@@ -776,16 +748,16 @@ export const INFRA_PLANS: InfraServerPlan[] = [
     deployTime: "2 mins",
     priceMonthlyUsd: 155,
     priceMonthlyInr: 12999,
-    regions: APAC_UNIFIED_REGIONS,
+    regions: INDIA_ACTIVE_REGIONS,
     visual3d: "/3d/game-server-node.svg",
-    nodeLocation: "Singapore & Sydney",
+    nodeLocation: "Mumbai, India",
     inStock: true,
     isVds: true,
     specsHighlights: [
       "12 dedicated pinned physical Core Compute cores with zero steal",
       "64 GB unshared ECC RAM + 500 GB enterprise RAID array",
       "1 Dedicated IPv4 included + 12 TB monthly transfer (soft 10 Mbps cap)",
-      "Free assisted migration + unified Singapore & Sydney pricing",
+      "Free assisted migration + Mumbai, India (IN · BOM) direct routing",
     ],
   },
 

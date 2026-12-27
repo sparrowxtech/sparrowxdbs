@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { getPanelLaunchContext, resetPanelPassword, revealPanelPassword } from "@/lib/portal.functions";
 
 const searchSchema = z.object({
@@ -118,6 +120,7 @@ function PanelLaunchPage() {
   const { next, error: queryError, auth_error: authError } = Route.useSearch();
   const safeNext = sanitizeNext(next);
   const navigate = useNavigate();
+  const { resolvedTheme: dashTheme } = useDashboardTheme(true);
   const [revealedPass, setRevealedPass] = useState<string | null>(null);
   const [syncedUsername, setSyncedUsername] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -190,7 +193,10 @@ function PanelLaunchPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#000000] text-white px-3 sm:px-4 py-6 sm:py-12">
+    <div
+      data-dash-theme={dashTheme}
+      className="theme-dashboard spx-dash-root min-h-screen overflow-x-clip bg-[#000000] text-white px-3 sm:px-4 py-6 sm:py-12"
+    >
       <div className="mx-auto max-w-2xl">
         <div className="mb-5 sm:mb-6 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 sm:gap-3">
@@ -212,9 +218,12 @@ function PanelLaunchPage() {
               </Link>
             </Button>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-emerald-400">
-            <ShieldCheck className="size-3.5" /> Panel Access
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-emerald-400">
+              <ShieldCheck className="size-3.5" /> Panel Access
+            </span>
+            <DashboardThemeToggle compact />
+          </div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-8">
@@ -434,7 +443,7 @@ function PanelLaunchPage() {
           ) : null}
         </div>
       </div>
-      <Toaster theme="dark" position="bottom-right" richColors />
+      <Toaster theme={dashTheme} position="bottom-right" richColors />
     </div>
   );
 }

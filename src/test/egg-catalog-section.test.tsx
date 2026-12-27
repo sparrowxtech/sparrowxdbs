@@ -117,7 +117,8 @@ describe("EggCatalogSection", () => {
     expect(selectedArticle?.getAttribute("data-selected")).toBe("true");
     expect(selectedArticle?.className).toContain("border-emerald-400");
     expect(screen.getByText("3GB – 16GB RAM")).toBeDefined();
-    expect(screen.getByText(/sudo sparrowx-eggs sync/i)).toBeDefined();
+    expect(screen.getByText(/New packages appear automatically/i)).toBeDefined();
+    expect(screen.queryByText(/sudo sparrowx-eggs sync/i)).toBeNull();
     expect(screen.getByText("Panel Live")).toBeDefined();
     expect(screen.queryByText("Uptime Kuma")).toBeNull();
 

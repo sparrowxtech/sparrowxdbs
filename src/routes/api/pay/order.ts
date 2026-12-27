@@ -36,10 +36,24 @@ export const Route = createFileRoute("/api/pay/order")({
 
           const url = new URL(request.url);
           const mod = await import("@/lib/server/sparrowx-pay.server");
+          const { razorpayCredentials } = await import("@/lib/server/config.server");
 
           if (url.searchParams.get("config") === "1") {
+            const baseConfig = mod.getSparrowxPayPublicConfig();
+            const rzCreds = razorpayCredentials();
             return Response.json(
-              { ok: true, config: mod.getSparrowxPayPublicConfig() },
+              {
+                ok: true,
+                config: {
+                  ...baseConfig,
+                  razorpay: {
+                    configured: rzCreds.configured,
+                    keyId: rzCreds.keyId ?? null,
+                    missingEnvVars: rzCreds.missingEnvVars,
+                  },
+                  checkoutReady: rzCreds.configured,
+                },
+              },
               { headers: { "Cache-Control": "no-store" } },
             );
           }
@@ -465,8 +479,23 @@ export const Route = createFileRoute("/api/pay/order")({
             },
           });
 
+          const { razorpayCredentials } = await import("@/lib/server/config.server");
+          const baseConfig = mod.getSparrowxPayPublicConfig();
+          const rzCreds = razorpayCredentials();
           return Response.json(
-            { ok: true, order: finalOrder, config: mod.getSparrowxPayPublicConfig() },
+            {
+              ok: true,
+              order: finalOrder,
+              config: {
+                ...baseConfig,
+                razorpay: {
+                  configured: rzCreds.configured,
+                  keyId: rzCreds.keyId ?? null,
+                  missingEnvVars: rzCreds.missingEnvVars,
+                },
+                checkoutReady: rzCreds.configured,
+              },
+            },
             { status: 201, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {

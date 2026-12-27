@@ -837,9 +837,9 @@ export function ServerDeployWizard({
               </div>
             ) : eggLoadError ? (
               <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-1.5">
-                <p className="font-semibold text-amber-200">Panel Egg Variables Unavailable Offline</p>
+                <p className="font-semibold text-amber-200">Configuration presets are temporarily syncing</p>
                 <p className="text-muted-foreground">
-                  {errorText(eggLoadError)} — Ensure you ran <code className="font-mono text-amber-200">sudo sparrowx-eggs sync</code> on your VPS so this egg&apos;s variables are available in Panel.
+                  Configuration presets are temporarily syncing. Proceed with safe defaults and adjust anytime from your panel.
                 </p>
               </div>
             ) : analyzedVars.length === 0 ? (
@@ -1110,9 +1110,9 @@ export function ServerDeployWizard({
             short > 0 ? (
               <Button
                 type="button"
-                variant="discord"
+                variant="ivory"
                 size="sm"
-                className="rounded-xl px-4"
+                className="rounded-xl px-4 font-semibold"
                 onClick={() => {
                   dialogRef.current?.close();
                   onClose();
@@ -1120,7 +1120,7 @@ export function ServerDeployWizard({
                 }}
               >
                 <SparrowxCoinIcon className="size-4" />
-                <span>Top Up {short} Coins to Create</span>
+                <span>Pay ₹{short.toLocaleString("en-IN")} via Razorpay</span>
               </Button>
             ) : (
               <Button

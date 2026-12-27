@@ -28,7 +28,7 @@ export interface IntelXeonGoldPricingSectionProps {
 export function IntelXeonGoldPricingSection({
   currency = "INR",
   billingCycle = "monthly",
-  selectedRegion = "sg-sin",
+  selectedRegion = "in-mum",
   forcedTier,
   onConfigurePlan,
 }: IntelXeonGoldPricingSectionProps) {
@@ -60,8 +60,8 @@ export function IntelXeonGoldPricingSection({
             </h2>
 
             <p className="text-sm leading-relaxed text-zinc-400 sm:text-base max-w-2xl">
-              Built for <strong className="font-semibold text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization across{" "}
-              <strong className="font-semibold text-white">Singapore, Mumbai, and Sydney</strong>.
+              Built for <strong className="font-semibold text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization on our{" "}
+              <strong className="font-semibold text-white">Mumbai, India (IN · BOM)</strong> infrastructure node.
             </p>
 
             {/* Tier Facts Strip */}

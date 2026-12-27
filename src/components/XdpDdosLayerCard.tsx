@@ -265,7 +265,7 @@ export function XdpDdosLayerCard({
             {xdpBundle.validIpv4s.length} IPv4 IOC(s) queued for blocked_ipv4 map
           </span>
         </div>
-        <pre className="max-h-56 overflow-x-auto overflow-y-auto p-3 font-mono text-[11px] text-foreground leading-relaxed">
+        <pre className="spx-terminal-dark max-h-56 overflow-x-auto overflow-y-auto bg-[#070a10] p-3 font-mono text-[11px] text-slate-100 leading-relaxed">
           {displayedText}
         </pre>
       </div>

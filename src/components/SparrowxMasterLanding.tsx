@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { OAuthSignInButtons } from "@/components/GoogleSignInButton";
 import { checkMasterSsoStatus } from "@/lib/developer-connection";
 import {
   ArrowRight,
@@ -59,6 +58,8 @@ import { RowieEmoji, RowieMascot3D } from "@/components/mascot/RowieMascot3D";
 import { openRowieSupportAssistant } from "@/components/mascot/RowieSupportAssistant";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 interface SparrowxMasterLandingProps {
   onOpenLogin: () => void;
@@ -359,7 +360,14 @@ function OperatorLoginDialog({
               {externalAuthError}
             </div>
           )}
-          <OAuthSignInButtons nextPath="/" />
+          <a
+            href="/login"
+            className="w-full min-h-[44px] rounded-lg bg-white hover:bg-zinc-200 text-[#06070A] inline-flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
+          >
+            <Lock className="size-4" aria-hidden="true" />
+            <span>Sign In with Email</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </a>
           <p className="text-[11px] text-center text-zinc-500 leading-relaxed">
             Your workspace, PostgreSQL database, and wallet provision on first sign-in.
           </p>
@@ -392,6 +400,7 @@ export function SparrowxMasterLanding({
   onUserAuthenticated,
 }: SparrowxMasterLandingProps) {
   const uid = useId();
+  const { resolvedTheme } = useDashboardTheme(true);
   const [operatorModalOpen, setOperatorModalOpen] = useState(false);
   const [oauthAuthError, setOauthAuthError] = useState("");
   const [platformsPanelOpen, setPlatformsPanelOpen] = useState(false);
@@ -845,7 +854,8 @@ export function SparrowxMasterLanding({
     <div
       ref={landingRootRef}
       data-spx-motion="active"
-      className="min-h-dvh bg-black text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
+      data-dash-theme={resolvedTheme}
+      className="spx-dash-root min-h-dvh bg-black text-[#F4F6FA] font-sans antialiased selection:bg-[#5B87FF]/35 selection:text-white flex flex-col relative overflow-x-clip"
     >
       {/* Live Sovereign Edge Dot-Matrix, Fiber Data Packets & Outer-Gutter Hardware Telemetry */}
       <SparrowxAmbientBackdrop activeChapter={ambientChapter} />
@@ -988,6 +998,7 @@ export function SparrowxMasterLanding({
 
           {/* Right Action Bar */}
           <div className="flex items-center gap-2.5">
+            <DashboardThemeToggle compact />
             <SparrowxWalletPill compact className="hidden sm:inline-flex" customerEmail={sessionUser?.email || ""} />
             {sessionUser ? (
               <>

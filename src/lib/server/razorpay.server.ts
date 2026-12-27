@@ -1,11 +1,18 @@
-import { env } from "./config.server";
+import { razorpayCredentials } from "./config.server";
 import { hmacSha256Hex, timingSafeEqual } from "./crypto.server";
 
 function auth() {
-  const id = env("RAZORPAY_KEY_ID");
-  const secret = env("RAZORPAY_KEY_SECRET");
-  if (!id || !secret) throw new Error("Razorpay is not configured");
-  return { id, secret, header: `Basic ${btoa(`${id}:${secret}`)}` };
+  const creds = razorpayCredentials();
+  if (!creds.keyId || !creds.keySecret) {
+    throw new Error(
+      `Online checkout is not configured (missing ${creds.missingEnvVars.join(", ")})`,
+    );
+  }
+  return {
+    id: creds.keyId,
+    secret: creds.keySecret,
+    header: `Basic ${btoa(`${creds.keyId}:${creds.keySecret}`)}`,
+  };
 }
 
 export async function createOrder(clientId: string, amountInr: number) {
@@ -16,13 +23,13 @@ export async function createOrder(clientId: string, amountInr: number) {
     body: JSON.stringify({ amount: amountInr * 100, currency: "INR", receipt: `sx_${Date.now()}`, notes: { client_id: clientId, coins: String(amountInr) } }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Razorpay order failed [${res.status}]: ${text}`);
+  if (!res.ok) throw new Error(`Checkout order failed [${res.status}]: ${text}`);
   const o = JSON.parse(text) as { id: string; amount: number };
   return { orderId: o.id, amount: o.amount, keyId: a.id };
 }
 
 export function isRazorpayConfigured(): boolean {
-  return Boolean(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET"));
+  return razorpayCredentials().configured;
 }
 
 export async function createServiceOrder(input: {
@@ -73,7 +80,7 @@ export async function verifyCheckoutSignature(orderId: string, paymentId: string
 }
 
 export async function verifyWebhook(rawBody: string, signature: string | null) {
-  const secret = env("RAZORPAY_WEBHOOK_SECRET");
+  const secret = razorpayCredentials().webhookSecret;
   if (!secret || !signature) return false;
   return timingSafeEqual(await hmacSha256Hex(secret, rawBody), signature);
 }

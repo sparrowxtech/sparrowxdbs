@@ -815,7 +815,7 @@ export function SparrowXVirusFileScanner({
               </div>
 
               {/* Streaming Disassembly Hex Window */}
-              <div className="rounded-lg border border-cyan-500/25 bg-black/80 p-2.5 font-mono text-[10px] text-zinc-300 space-y-0.5 overflow-x-auto shadow-inner">
+              <div className="spx-terminal-dark rounded-lg border border-cyan-500/25 bg-black/80 p-2.5 font-mono text-[10px] text-zinc-300 space-y-0.5 overflow-x-auto shadow-inner">
                 <div className="text-[9px] text-zinc-500 uppercase tracking-widest border-b border-zinc-800 pb-1 mb-1 flex flex-wrap justify-between gap-2">
                   <span>SparrowX Shield Binary Decompiler Feed</span>
                   <span className="text-cyan-400">OFFSET / HEX / ASCII</span>

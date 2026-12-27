@@ -382,4 +382,144 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     expect(css).toContain(".razorpay-container");
     expect(css).toContain(".razorpay-checkout-frame");
   });
+
+  it("trims quotes/whitespace, supports alias env vars, and hot-reloads runtime env files without caching stale false", async () => {
+    const { integrations, razorpayCredentials, resetRuntimeEnvCacheForTests } = await import(
+      "@/lib/server/config.server"
+    );
+    const { isRazorpayConfigured } = await import("@/lib/server/razorpay.server");
+    const { Route: orderRoute } = await import("@/routes/api/pay/order");
+    const getH = (orderRoute.options.server as any)?.handlers?.GET as (ctx: {
+      request: Request;
+    }) => Promise<Response>;
+
+    const clearRzpEnv = () => {
+      for (const k of [
+        "RAZORPAY_KEY_ID",
+        "RAZORPAY_KEY_SECRET",
+        "RAZORPAY_KEY",
+        "RAZORPAY_SECRET",
+        "SPARROWX_RAZORPAY_KEY_ID",
+        "SPARROWX_RAZORPAY_KEY_SECRET",
+        "VITE_RAZORPAY_KEY_ID",
+        "NEXT_PUBLIC_RAZORPAY_KEY_ID",
+        "SPARROWX_RUNTIME_ENV_FILE",
+      ]) {
+        delete process.env[k];
+      }
+      resetRuntimeEnvCacheForTests();
+    };
+
+    clearRzpEnv();
+
+    // 1. Empty quoted values from Docker --env-file must be treated as unconfigured
+    process.env.RAZORPAY_KEY_ID = '""';
+    process.env.RAZORPAY_KEY_SECRET = "   ";
+    expect(integrations().razorpay).toBe(false);
+    expect(isRazorpayConfigured()).toBe(false);
+    expect(razorpayCredentials().missingEnvVars).toEqual(["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]);
+
+    const uncfgRes = await getH({
+      request: new Request("https://sparrowx.net/api/pay/order?config=1", {
+        headers: { "x-real-ip": "198.51.100.201" },
+      }),
+    });
+    expect(uncfgRes.status).toBe(200);
+    const uncfgJson = (await uncfgRes.json()) as {
+      ok: boolean;
+      config: {
+        checkoutReady: boolean;
+        razorpay: { configured: boolean; keyId: string | null; missingEnvVars: string[] };
+      };
+    };
+    expect(uncfgJson.ok).toBe(true);
+    expect(uncfgJson.config.checkoutReady).toBe(false);
+    expect(uncfgJson.config.razorpay.configured).toBe(false);
+    expect(uncfgJson.config.razorpay.missingEnvVars).toEqual([
+      "RAZORPAY_KEY_ID",
+      "RAZORPAY_KEY_SECRET",
+    ]);
+
+    // 2. Quoted values and whitespace are stripped cleanly
+    process.env.RAZORPAY_KEY_ID = '  "rzp_live_quoted_123"  ';
+    process.env.RAZORPAY_KEY_SECRET = " 'sec_quoted_456' ";
+    expect(integrations().razorpay).toBe(true);
+    expect(isRazorpayConfigured()).toBe(true);
+    expect(razorpayCredentials().keyId).toBe("rzp_live_quoted_123");
+    expect(razorpayCredentials().keySecret).toBe("sec_quoted_456");
+
+    // 3. Alias env vars are recognized
+    clearRzpEnv();
+    process.env.SPARROWX_RAZORPAY_KEY_ID = "rzp_live_alias_789";
+    process.env.RAZORPAY_SECRET = "sec_alias_012";
+    expect(integrations().razorpay).toBe(true);
+    expect(razorpayCredentials().keyId).toBe("rzp_live_alias_789");
+
+    // 4. Runtime env file hot-reload (starts missing/false, then file appears at runtime)
+    clearRzpEnv();
+    const tmpDir = path.join(process.cwd(), "data-test-pay");
+    fs.mkdirSync(tmpDir, { recursive: true });
+    const envFile = path.join(tmpDir, `runtime-app-${Date.now()}.env`);
+    process.env.SPARROWX_RUNTIME_ENV_FILE = envFile;
+
+    try {
+      expect(integrations().razorpay).toBe(false);
+
+      // Write credentials to runtime env file after initial false check
+      fs.writeFileSync(
+        envFile,
+        [
+          "# SparrowX runtime env",
+          'export RAZORPAY_KEY_ID="rzp_live_hotreload_555"',
+          "RAZORPAY_KEY_SECRET='sec_hotreload_999' # inline comment ignored when quoted",
+        ].join("\n"),
+        "utf8",
+      );
+
+      expect(integrations().razorpay).toBe(true);
+      expect(isRazorpayConfigured()).toBe(true);
+      expect(razorpayCredentials().keyId).toBe("rzp_live_hotreload_555");
+
+      const cfgRes = await getH({
+        request: new Request("https://sparrowx.net/api/pay/order?config=1", {
+          headers: { "x-real-ip": "198.51.100.202" },
+        }),
+      });
+      expect(cfgRes.status).toBe(200);
+      const cfgJson = (await cfgRes.json()) as {
+        ok: boolean;
+        config: {
+          checkoutReady: boolean;
+          razorpay: { configured: boolean; keyId: string | null; missingEnvVars: string[] };
+        };
+      };
+      expect(cfgJson.ok).toBe(true);
+      expect(cfgJson.config.checkoutReady).toBe(true);
+      expect(cfgJson.config.razorpay.configured).toBe(true);
+      expect(cfgJson.config.razorpay.keyId).toBe("rzp_live_hotreload_555");
+      expect(cfgJson.config.razorpay.missingEnvVars).toEqual([]);
+    } finally {
+      if (fs.existsSync(envFile)) fs.unlinkSync(envFile);
+      clearRzpEnv();
+    }
+  });
+
+  it("TopUpDialog uses unified /api/pay/order checkout, jet-black surfaces, zero Sparkles, and never exposes Razorpay in visible UI copy", () => {
+    const src = fs.readFileSync(
+      path.join(process.cwd(), "src/components/dashboard/TopUpDialog.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("/api/pay/order?config=1");
+    expect(src).toContain("/api/pay/order");
+    expect(src).toContain("/api/pay/verify");
+    expect(src).toContain("bg-[#050505]");
+    expect(src).toContain("bg-[#0A0A0A]");
+    expect(src).toContain("border-white/[0.08]");
+    expect(src).not.toContain("Sparkles");
+    // Ensure the entire rendered JSX markup never mentions "Razorpay" anywhere
+    const jsxStart = src.indexOf("<Dialog ");
+    expect(jsxStart).toBeGreaterThan(-1);
+    const jsxMarkup = src.slice(jsxStart);
+    expect(jsxMarkup).not.toMatch(/razorpay/i);
+  });
 });

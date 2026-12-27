@@ -16,6 +16,8 @@ import {
 import { toast } from "sonner";
 import type { AppUser, Asset, Incident } from "@/lib/supabase";
 import { emitEngineToast } from "./BackgroundEngineToaster";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import {
   LivingPerimeterRadar,
   SparrowxSenseCore,
@@ -559,6 +561,7 @@ export function SparrowxSentraSocWorkbench({
   onSimulationChange,
   onTelemetryEvent,
 }: SparrowxSentraSocWorkbenchProps) {
+  const { resolvedTheme } = useDashboardTheme(true);
   const [cases, setCases] = useState<SocCase[]>(() =>
     allowDemoFallback ? INITIAL_CASES : [],
   );
@@ -992,7 +995,8 @@ export function SparrowxSentraSocWorkbench({
   return (
     <section
       aria-label="SparrowX Security Operations Workbench"
-      className={`spx-shield-card spx-cockpit-frame font-soc relative min-w-0 overflow-clip rounded-xl border border-t-2 bg-[#0A0A0A] text-[#F3F6FB] transition-colors ${
+      data-dash-theme={resolvedTheme}
+      className={`spx-dash-root spx-shield-card spx-cockpit-frame font-soc relative min-w-0 overflow-clip rounded-xl border border-t-2 bg-[#0A0A0A] text-[#F3F6FB] transition-colors ${
         isDrillRunning || activeCriticalCount > 0
           ? "border-white/[0.09] border-t-[#F43F5E]/80"
           : "border-white/[0.08] border-t-[#10B981]/55"
@@ -1063,6 +1067,7 @@ export function SparrowxSentraSocWorkbench({
             </div>
 
             {/* Sandbox Attack Drill Toggle Button */}
+            <DashboardThemeToggle compact />
             <button
               type="button"
               onClick={() => setDrillRunning(!isDrillRunning)}
@@ -1141,6 +1146,7 @@ export function SparrowxSentraSocWorkbench({
 
         {/* Right Telemetry + Operator Status */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <DashboardThemeToggle compact />
           <button
             type="button"
             onClick={() => {

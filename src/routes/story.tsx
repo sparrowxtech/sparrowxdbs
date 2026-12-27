@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxStoryPage } from "@/components/SparrowxStoryPage";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/story")({
   head: () => ({
@@ -86,10 +88,14 @@ export const Route = createFileRoute("/story")({
 });
 
 function SparrowxStoryRoute() {
+  const { resolvedTheme } = useDashboardTheme(true);
   return (
-    <>
+    <div data-dash-theme={resolvedTheme} className="spx-dash-root relative">
+      <div className="fixed bottom-4 left-4 z-50">
+        <DashboardThemeToggle compact />
+      </div>
       <SparrowxStoryPage />
       <BackgroundEngineToaster />
-    </>
+    </div>
   );
 }

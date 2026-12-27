@@ -31,6 +31,8 @@ import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxPoweredByTech } from "@/components/SparrowxPoweredByTech";
 import { SparrowxCoinIcon, SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { RowieSticker } from "@/components/SparrowxMascot";
 import {
   computePlanPrice,
@@ -74,7 +76,7 @@ const ISOLATION_CARDS: Array<{
     startingUsd: 4.8,
     startingInr: 420,
     specs: [
-      "Fair-share burst-friendly vCPUs (Intel Xeon Gold ECC)",
+      "Fair-share burst-friendly vCPUs (Enterprise ECC Compute)",
       "Up to 1 Gbps shared port · 2 TB quota (10 Mbps soft cap)",
       `Dedicated IPv6 + NAT IPv4 (Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo)`,
       "7-day first-order refund + free initial data migration",
@@ -92,7 +94,7 @@ const ISOLATION_CARDS: Array<{
       "1:1 pinned physical cores (zero CPU steal, unshared RAM)",
       "Priority 1 Gbps port · 3–12 TB quota (10 Mbps soft cap)",
       "1 Dedicated IPv4 + /64 IPv6 included at no extra cost",
-      "Unified Singapore & Sydney pricing (0% Sydney surcharge)",
+      "Mumbai, India (IN · BOM) direct low-latency routing",
     ],
   },
 ];
@@ -111,18 +113,18 @@ const TRANSPARENCY_FAQS = [
   {
     q: IAAS_ONLY_REVIEW_MODE
       ? "What hardware powers SparrowX Core Compute servers?"
-      : "Why does SparrowX Cloud Infra run on Intel Xeon Gold ECC Core Compute?",
+      : "Why does SparrowX Cloud Infra run on Enterprise ECC Core Compute?",
     a: IAAS_ONLY_REVIEW_MODE
-      ? "All Cloud VPS and Dedicated VDS plans run on enterprise Intel Xeon Gold ECC compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for databases, Docker/Kubernetes stacks, web apps, and 24/7 production SaaS."
-      : "All Cloud VPS and Dedicated VDS plans run on enterprise Intel Xeon Gold ECC compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for game servers (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev servers), databases, Docker stacks, web apps, and 24/7 SaaS.",
+      ? "All Cloud VPS and Dedicated VDS plans run on enterprise ECC Core Compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for databases, Docker/Kubernetes stacks, web apps, and 24/7 production SaaS."
+      : "All Cloud VPS and Dedicated VDS plans run on enterprise ECC Core Compute with KVM virtualization and redundant NVMe/RAID storage — delivering 25–30% more ECC RAM per dollar for game servers (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev servers), databases, Docker stacks, web apps, and 24/7 SaaS.",
   },
   {
     q: "How do IPv4, IPv6, and the Dedicated IPv4 add-on work?",
     a: "All Dedicated VDS plans include 1 Dedicated IPv4 plus a /64 IPv6 subnet. Cloud VPS plans include Dedicated IPv6 plus NAT IPv4 port forwarding by default to keep entry prices transparent — and you can attach a Dedicated IPv4 anytime in the configurator for ₹299 / $3.50 per month.",
   },
   {
-    q: "Why do Singapore and Sydney, Australia cost the exact same price?",
-    a: "Most APAC hosting providers add a 15–25% regional surcharge for Sydney. SparrowX maintains unified APAC parity pricing across both our Singapore (SEA & India Low-Latency Hub) and Sydney, Australia (Oceania / ANZ Hub) infrastructure nodes — zero surcharge in either currency.",
+    q: "Where are SparrowX Cloud Infra servers hosted?",
+    a: "All Cloud VPS and Dedicated VDS instances deploy on our Mumbai, India (IN · BOM) infrastructure node with 1 Gbps uplinks, always-on L3/L4 DDoS protection, and transparent INR & USD pricing.",
   },
   {
     q: "How do the 7-day refund guarantee and free migration work?",
@@ -132,12 +134,13 @@ const TRANSPARENCY_FAQS = [
 
 export function SparrowxInfraEngine() {
   const [isolation, setIsolation] = useState<IsolationView>("vps");
-  const [region, setRegion] = useState<InfraRegionId>("sg-sin");
+  const [region, setRegion] = useState<InfraRegionId>("in-mum");
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [catalogView, setCatalogView] = useState<"cards" | "table">("cards");
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { resolvedTheme } = useDashboardTheme(true);
 
   const tableCaptionId = useId();
   const faqHeadingId = useId();
@@ -165,7 +168,7 @@ export function SparrowxInfraEngine() {
   }, []);
 
   const openConfigurator = (plan: InfraServerPlan) => {
-    const targetRegion = plan.regions.includes(region) ? region : (plan.regions[0] ?? "sg-sin");
+    const targetRegion = plan.regions.includes(region) ? region : (plan.regions[0] ?? "in-mum");
     if (typeof window !== "undefined") {
       const qs = new URLSearchParams({
         plan: plan.id,
@@ -213,7 +216,10 @@ export function SparrowxInfraEngine() {
   const showXeonSection = catalogView === "cards" && isolation !== "all";
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black">
+    <div
+      className="spx-dash-root min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black"
+      data-dash-theme={resolvedTheme}
+    >
       {/* Compact Single-Line Sticky Header */}
       <header
         className={`fixed top-0 inset-x-0 z-50 backdrop-blur-xl transition-colors duration-200 border-b ${
@@ -282,6 +288,7 @@ export function SparrowxInfraEngine() {
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <SparrowxWalletPill className="hidden sm:inline-flex" compact />
+            <DashboardThemeToggle compact />
             <a
               href="/infra/dashboard"
               className="min-h-[44px] md:min-h-[36px] whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/25 px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium text-zinc-100 transition-colors duration-150"
@@ -321,7 +328,7 @@ export function SparrowxInfraEngine() {
               onClick={() => setMobileMenuOpen(false)}
               className="min-h-[44px] flex items-center rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/[0.07] hover:text-white transition-colors"
             >
-              Intel Xeon Gold Core Compute
+              Enterprise Core Compute
             </a>
             <button
               type="button"
@@ -411,7 +418,7 @@ export function SparrowxInfraEngine() {
               {/* Left Column */}
               <div className="lg:col-span-8 space-y-6 text-left max-w-3xl min-w-0">
                 <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
-                  Mumbai · Singapore · Sydney · KVM NVMe Compute
+                  Mumbai, India · KVM NVMe Compute
                 </p>
 
                 <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
@@ -419,8 +426,8 @@ export function SparrowxInfraEngine() {
                 </h1>
 
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  Deploy fast, reliable KVM cloud servers across our{" "}
-                  <strong className="text-white">India, Singapore, and Sydney infrastructure nodes</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
+                  Deploy fast, reliable KVM cloud servers on our{" "}
+                  <strong className="text-white">Mumbai, India (IN · BOM) infrastructure node</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
                 </p>
 
                 {/* CTA Row */}
@@ -430,7 +437,7 @@ export function SparrowxInfraEngine() {
                     onClick={() => jumpToPlans("vps", "cards")}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors cursor-pointer"
                   >
-                    <span>Explore {INFRA_PLANS.length} APAC Plans</span>
+                    <span>Explore {INFRA_PLANS.length} India Plans</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                   <a
@@ -461,10 +468,10 @@ export function SparrowxInfraEngine() {
                   </div>
                   <div>
                     <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      IN · SG · SYD
+                      IN · BOM
                     </div>
                     <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
-                      Unified APAC Pricing
+                      Mumbai, India Node
                     </div>
                   </div>
                 </div>
@@ -483,13 +490,11 @@ export function SparrowxInfraEngine() {
               Enterprise Compute
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Intel Xeon Gold ECC Core Compute.
+              Enterprise ECC Core Compute.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Predictable enterprise silicon engineered for 24/7 uptime — available in{" "}
-              <strong className="text-zinc-200">India</strong>,{" "}
-              <strong className="text-zinc-200">Singapore</strong>, and{" "}
-              <strong className="text-zinc-200">Sydney, Australia</strong> at identical prices.
+              Predictable enterprise silicon engineered for 24/7 uptime — hosted on our{" "}
+              <strong className="text-zinc-200">Mumbai, India (IN · BOM)</strong> infrastructure node with transparent INR &amp; USD pricing.
             </p>
           </div>
 
@@ -832,11 +837,11 @@ export function SparrowxInfraEngine() {
               </div>
             </div>
 
-            {/* Unified APAC Location Bar + Processor Filter */}
+            {/* India Location Bar */}
             <div className="pt-3 border-t border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-mono uppercase tracking-wider text-zinc-400">
-                  APAC Node:
+                  India Node:
                 </span>
                 {INFRA_REGIONS.map((r) => {
                   const active = region === r.id;
@@ -858,7 +863,7 @@ export function SparrowxInfraEngine() {
                   );
                 })}
                 <span className="font-mono text-[11px] text-zinc-400">
-                  Same price · 0% Sydney surcharge
+                  IN · BOM · KVM NVMe Compute
                 </span>
               </div>
             </div>
@@ -891,13 +896,13 @@ export function SparrowxInfraEngine() {
                   </p>
                   <h2 id="compare-heading" className="mt-1 text-2xl sm:text-3xl font-extrabold text-white">
                     {isolation === "all"
-                      ? `All ${INFRA_PLANS.length} APAC VPS & VDS Plans`
+                      ? `All ${INFRA_PLANS.length} India VPS & VDS Plans`
                       : isolation === "vds"
                         ? "Dedicated VDS Price List (1:1 Pinned Cores)"
                         : "Strategic VPS Price List (Fair-Share vCPU)"}
                   </h2>
                   <p className="mt-1 text-sm text-zinc-400">
-                    {activeRegionObj.flag} {activeRegionObj.name} &amp; APAC parity · USD &amp; INR · 10 Mbps soft cap after quota.
+                    {activeRegionObj.flag} {activeRegionObj.name} ({activeRegionObj.code}) · USD &amp; INR · 10 Mbps soft cap after quota.
                   </p>
                 </div>
                 <button
@@ -921,7 +926,7 @@ export function SparrowxInfraEngine() {
               >
                 <table className="spx-infra-table text-left text-sm">
                   <caption id={tableCaptionId} className="sr-only">
-                    SparrowX Cloud Infra VPS and VDS price list in Singapore and Sydney, Australia
+                    SparrowX Cloud Infra VPS and VDS price list in Mumbai, India
                   </caption>
                   <thead className="bg-[#0A0A0A] text-zinc-300 border-b border-white/10">
                     <tr>
@@ -1075,7 +1080,7 @@ export function SparrowxInfraEngine() {
                 15% Quarterly / 20% Annual Savings
               </h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                Lock in predictable APAC infrastructure pricing with <strong className="text-zinc-200">15% off quarterly</strong> and <strong className="text-zinc-200">20% off annual</strong> billing across both Singapore and Sydney, Australia.
+                Lock in predictable India infrastructure pricing with <strong className="text-zinc-200">15% off quarterly</strong> and <strong className="text-zinc-200">20% off annual</strong> billing on our Mumbai, India (IN · BOM) node.
               </p>
             </div>
           </div>

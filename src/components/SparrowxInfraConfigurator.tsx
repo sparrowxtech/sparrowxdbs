@@ -53,6 +53,8 @@ import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
 import { SparrowxFooter } from "@/components/SparrowxFooter";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { RowieEmoji } from "@/components/SparrowxMascot";
 import {
   buildWhatsAppSupportUrl,
@@ -105,6 +107,13 @@ function OsBrandIcon({
 
 type PlanFilterTab = "all" | "vps" | "vds";
 
+const DEFAULT_OS_AVAILABILITY: Record<string, boolean> = Object.fromEntries(
+  INFRA_OS_IMAGES.map((os) => [os.id, os.family !== "Windows"]),
+);
+
+const DEFAULT_AVAILABLE_OS_ID =
+  INFRA_OS_IMAGES.find((os) => os.family !== "Windows")?.id ?? "ubuntu-24-04";
+
 export function SparrowxInfraConfigurator({
   initialPlanId,
   initialRegion,
@@ -119,11 +128,11 @@ export function SparrowxInfraConfigurator({
   const [region, setRegion] = useState<InfraRegionId>(
     initialRegion && defaultPlan.regions.includes(initialRegion)
       ? initialRegion
-      : (defaultPlan.regions[0] ?? "sg-sin"),
+      : (defaultPlan.regions[0] ?? "in-mum"),
   );
   const [osFamilyFilter, setOsFamilyFilter] = useState<"all" | InfraOsImage["family"]>("all");
-  const [selectedOsId, setSelectedOsId] = useState<string>("ubuntu-24-04");
-  const [osAvailability, setOsAvailability] = useState<Record<string, boolean> | null>(null);
+  const [selectedOsId, setSelectedOsId] = useState<string>(DEFAULT_AVAILABLE_OS_ID);
+  const [osAvailability, setOsAvailability] = useState<Record<string, boolean>>(DEFAULT_OS_AVAILABILITY);
   const [detectedOsImages, setDetectedOsImages] = useState<InfraOsImage[]>([]);
   const [osCheckError, setOsCheckError] = useState<string>("");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialCycle);
@@ -137,6 +146,7 @@ export function SparrowxInfraConfigurator({
   const [customNotes, setCustomNotes] = useState<string>("");
   const [showUpiCheckout, setShowUpiCheckout] = useState<boolean>(false);
   const [orderError, setOrderError] = useState<string>("");
+  const { resolvedTheme } = useDashboardTheme(true);
 
   useEffect(() => {
     let active = true;
@@ -153,15 +163,27 @@ export function SparrowxInfraConfigurator({
         }
         if (!active) return;
         const availability = Object.fromEntries(payload.osOptions.map((item) => [item.id, item.available]));
-        setOsAvailability(availability);
-        setDetectedOsImages(Array.isArray(payload.detectedOs) ? payload.detectedOs : []);
-        if (!availability[selectedOsId]) {
-          const firstAvailable = payload.osOptions.find((item) => item.available);
-          if (firstAvailable) setSelectedOsId(firstAvailable.id);
+        const firstAvailable = payload.osOptions.find((item) => item.available);
+        if (firstAvailable) {
+          setOsAvailability(availability);
+          setDetectedOsImages(Array.isArray(payload.detectedOs) ? payload.detectedOs : []);
+          setSelectedOsId((current) => (availability[current] ? current : firstAvailable.id));
+        } else {
+          setOsAvailability(DEFAULT_OS_AVAILABILITY);
+          setDetectedOsImages([]);
+          setSelectedOsId((current) =>
+            DEFAULT_OS_AVAILABILITY[current] ? current : DEFAULT_AVAILABLE_OS_ID,
+          );
         }
+        setOsCheckError("");
       })
-      .catch((error: unknown) => {
-        if (active) setOsCheckError(error instanceof Error ? error.message : "Could not check installed operating systems.");
+      .catch(() => {
+        if (!active) return;
+        setOsAvailability(DEFAULT_OS_AVAILABILITY);
+        setSelectedOsId((current) =>
+          DEFAULT_OS_AVAILABILITY[current] ? current : DEFAULT_AVAILABLE_OS_ID,
+        );
+        setOsCheckError("");
       });
     return () => {
       active = false;
@@ -219,17 +241,17 @@ export function SparrowxInfraConfigurator({
   const handleSelectPlan = (plan: InfraServerPlan) => {
     setSelectedPlanId(plan.id);
     if (!plan.regions.includes(region)) {
-      setRegion(plan.regions[0] ?? "sg-sin");
+      setRegion(plan.regions[0] ?? "in-mum");
     }
     setHostnameInput(`${plan.id}.sparrowx.local`);
   };
 
   const customPlanWhatsAppUrl = buildWhatsAppSupportUrl(
     [
-      `Hi SparrowX Infra Team! I'd like a Custom APAC Server Quote.`,
+      `Hi SparrowX Infra Team! I'd like a Custom India Server Quote.`,
       `Base reference: ${selectedPlan.name} (${selectedPlan.cpuModel})`,
       `Preferred OS: ${selectedOs.label} ${selectedOs.version}`,
-      `APAC Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
+      `India Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
       customNotes.trim()
         ? `Custom requirements: ${customNotes.trim()}`
         : "Custom requirements: Please help me size CPU/RAM/NVMe & transfer quota.",
@@ -240,7 +262,7 @@ export function SparrowxInfraConfigurator({
     [
       `Hi SparrowX Infra Team! I want to deploy this server:`,
       `• Plan: ${selectedPlan.name} (${selectedPlan.cpuModel} · ${selectedPlan.coresThreads}, ${selectedPlan.ram}, ${selectedPlan.storage}, ${selectedPlan.transferLabel})`,
-      `• APAC Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
+      `• India Node: ${selectedRegionObj.name} (${selectedRegionObj.code})`,
       `• OS: ${selectedOs.label} ${selectedOs.version}`,
       `• Billing: ${billingCycle} (${usdPricing.formattedTotal} / ${inrPricing.formattedTotal})`,
       `• Hostname: ${hostnameInput || `${selectedPlan.id}.sparrowx.local`}`,
@@ -267,7 +289,10 @@ export function SparrowxInfraConfigurator({
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black pb-24 lg:pb-0">
+    <div
+      className="spx-dash-root min-h-screen overflow-x-clip bg-black text-[#F4F6FA] flex flex-col selection:bg-sky-400 selection:text-black pb-24 lg:pb-0"
+      data-dash-theme={resolvedTheme}
+    >
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/95 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
@@ -289,13 +314,14 @@ export function SparrowxInfraConfigurator({
                 className="size-6.5 object-contain shrink-0"
               />
               <span className="font-bold text-sm tracking-tight text-white truncate">
-                SparrowX <span className="text-sky-400">APAC Server Configurator</span>
+                SparrowX <span className="text-sky-400">India Server Configurator</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <SparrowxWalletPill className="hidden sm:inline-flex" compact />
+            <DashboardThemeToggle compact />
             <div className="inline-flex rounded-lg border border-white/10 bg-[#050505] p-0.5 text-xs font-mono">
               {(["INR", "USD"] as const).map((cur) => (
                 <button
@@ -339,7 +365,7 @@ export function SparrowxInfraConfigurator({
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <div className="mb-8 space-y-2">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
-            Mumbai · Singapore · Sydney · Unified APAC Pricing · 0% Surcharge
+            Mumbai, India · IN · BOM · KVM NVMe Compute
           </p>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
             Configure {selectedPlan.name} ({selectedPlan.cpuModel})
@@ -439,7 +465,7 @@ export function SparrowxInfraConfigurator({
               </div>
             </section>
 
-            {/* STEP 2: UNIFIED APAC NODE */}
+            {/* STEP 2: INDIA INFRASTRUCTURE NODE */}
             <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -447,15 +473,15 @@ export function SparrowxInfraConfigurator({
                     2
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-white">
-                    Choose APAC Infrastructure Node
+                    Choose India Infrastructure Node
                   </h2>
                 </div>
                 <span className="font-mono text-[11px] text-emerald-400">
-                  Unified Pricing · 0% Sydney Surcharge
+                  IN · BOM · Direct Routing
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {INFRA_REGIONS.map((r) => {
                   const active = region === r.id;
                   return (
@@ -579,9 +605,7 @@ export function SparrowxInfraConfigurator({
                           <p className="mt-2 text-[10px] text-rose-300">
                             {os.family === "Windows"
                               ? "Windows deployment is not configured yet"
-                              : osAvailability === null
-                                ? "Checking cloud image…"
-                                : "OS image currently unavailable"}
+                              : "OS image currently unavailable"}
                           </p>
                         )}
                       </div>
@@ -612,7 +636,7 @@ export function SparrowxInfraConfigurator({
                     type="text"
                     value={hostnameInput}
                     onChange={(e) => setHostnameInput(e.target.value)}
-                    placeholder="app-sg-01.yourdomain.com"
+                    placeholder="app-in-01.yourdomain.com"
                     className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080808] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
                   />
                 </div>
@@ -752,7 +776,7 @@ export function SparrowxInfraConfigurator({
                   </span>
                   <div>
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      Custom APAC Builds &amp; Free Migration Assistance
+                      Custom India Builds &amp; Free Migration Assistance
                     </p>
                     <h2 className="text-base sm:text-lg font-bold text-white">
                       Need Custom Specs or Migration Help? Talk to Us on WhatsApp
@@ -765,7 +789,7 @@ export function SparrowxInfraConfigurator({
               </div>
 
               <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                Need extra storage, custom IPv4 subnets, multi-node Singapore + Sydney clusters, or free initial migration from your existing host? Send your requirements directly to our engineers.
+                Need extra storage, custom IPv4 subnets, multi-node Mumbai, India clusters, or free initial migration from your existing host? Send your requirements directly to our engineers.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -773,7 +797,7 @@ export function SparrowxInfraConfigurator({
                   type="text"
                   value={customNotes}
                   onChange={(e) => setCustomNotes(e.target.value)}
-                  placeholder="e.g., 64 GB ECC RAM, custom RAID storage, Singapore or Sydney node..."
+                  placeholder="e.g., 64 GB ECC RAM, custom RAID storage, Mumbai, India node..."
                   className="min-h-[44px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
                 />
                 <a
@@ -842,7 +866,7 @@ export function SparrowxInfraConfigurator({
                 </div>
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
-                    <Globe2 className="size-3.5 text-sky-400" /> APAC Node
+                    <Globe2 className="size-3.5 text-sky-400" /> India Node
                   </span>
                   <span className="font-mono text-white text-right min-w-0 break-words">
                     {selectedRegionObj.flag} {selectedRegionObj.name}

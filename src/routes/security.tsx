@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { useDashboardTheme } from "@/lib/dashboard-theme";
 
 export const Route = createFileRoute("/security")({
   head: () => ({
@@ -78,10 +79,11 @@ export const Route = createFileRoute("/security")({
 });
 
 function SecurityRoute() {
+  const { resolvedTheme } = useDashboardTheme(true);
   return (
-    <>
+    <div className="spx-dash-root min-h-dvh overflow-x-clip" data-dash-theme={resolvedTheme}>
       <SparrowxLegalCenter initialTab="security" />
       <BackgroundEngineToaster />
-    </>
+    </div>
   );
 }
