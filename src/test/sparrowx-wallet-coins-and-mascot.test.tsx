@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
+import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
 import {
   computeTopUpCoinsWithBonus,
   creditUnifiedWalletCoins,
@@ -47,6 +48,7 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("computes 1 Coin = ₹1 INR valuation and bonus tiers accurately", () => {
@@ -226,5 +228,68 @@ describe("SparrowX Unified Coins Wallet, Infra Coins Pay & Brand Mascot", () => 
     expect(text).toMatch(/Coins/i);
     expect(text).toMatch(/1 Coin = ₹1/i);
     expect(text).not.toMatch(/Proxmox|OVH|Hetzner|Equinix|Pterodactyl/i);
+  });
+
+  it("renders SparrowxWalletPill with opaque jet-black popover, single-line UID bar, and selectable 2x2 coin packs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        authenticated: true,
+        uid: "11180",
+        email: "founder@sparrowx.net",
+        coins: 39,
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { getByRole, getByTestId, queryByTestId, getByText } = render(
+      <SparrowxWalletPill />,
+    );
+
+    await waitFor(() => {
+      expect(getByRole("button", { name: /39 Coins/i })).toBeTruthy();
+    });
+
+    fireEvent.click(getByRole("button", { name: /39 Coins/i }));
+
+    const popover = getByTestId("sparrowx-wallet-popover");
+    expect(popover.className).toContain("bg-[#050505]");
+    expect(popover.className).not.toContain("bg-[#080B14]/");
+    expect(popover.textContent).toContain("SPARROWX COINS WALLET");
+    expect(popover.textContent).toContain("1:1 INR");
+    expect(popover.textContent).toContain("UID #11180");
+    expect(popover.textContent).toContain("Base pack");
+    expect(popover.textContent).toContain("POPULAR");
+    expect(popover.textContent).toContain("Instant credit · Never expires");
+    expect(popover.textContent).not.toMatch(/Razorpay|Stripe|Cashfree|PhonePe/i);
+
+    const uidEl = getByText("UID #11180");
+    expect(uidEl.className).toContain("whitespace-nowrap");
+
+    // Copy UID feedback
+    fireEvent.click(getByRole("button", { name: /Copy UID/i }));
+    expect(writeText).toHaveBeenCalledWith("11180");
+    expect(popover.textContent).toContain("Copied");
+
+    // Selecting 3,000 Coins updates CTA amount
+    const pack3000 = getByRole("button", { name: /3,000 Coins/i });
+    fireEvent.click(pack3000);
+    expect(pack3000.getAttribute("aria-pressed")).toBe("true");
+    expect(getByRole("button", { name: /Top Up & Pay · ₹3,000/i })).toBeTruthy();
+
+    // Billing link points to /billing
+    const billingLink = getByRole("link", { name: /Billing/i });
+    expect(billingLink.getAttribute("href")).toBe("/billing");
+
+    // Escape closes popover
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(queryByTestId("sparrowx-wallet-popover")).toBeNull();
   });
 });

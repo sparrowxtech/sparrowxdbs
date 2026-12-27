@@ -6,6 +6,7 @@ import {
   Copy,
   CreditCard,
   Download,
+  Eye,
   FileText,
   LifeBuoy,
   Loader2,
@@ -19,7 +20,8 @@ import {
   X,
   AlertTriangle,
 } from "lucide-react";
-import { downloadPrintableInvoiceHtml } from "@/lib/billing-credits";
+import { downloadPaymenterInvoiceHtml, printPaymenterInvoice } from "@/lib/invoice-template";
+import { InvoicePreviewModal } from "@/components/billing/InvoicePreviewModal";
 import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
@@ -136,6 +138,10 @@ export function ClientBillingHub({
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedInvoiceId, setCopiedInvoiceId] = useState<string | null>(null);
+
+  // Invoice preview modal
+  const invoicePreviewDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [previewInvoice, setPreviewInvoice] = useState<PaymenterInvoice | null>(null);
 
   // Coupon state per invoice
   const [couponInputs, setCouponInputs] = useState<Record<string, string>>({});
@@ -444,25 +450,17 @@ export function ClientBillingHub({
     }
   };
 
+  const openInvoicePreview = (inv: PaymenterInvoice) => {
+    setPreviewInvoice(inv);
+    safeShowModal(invoicePreviewDialogRef);
+  };
+
+  const closeInvoicePreview = () => {
+    safeCloseModal(invoicePreviewDialogRef);
+  };
+
   const handleDownloadInvoice = (inv: PaymenterInvoice) => {
-    downloadPrintableInvoiceHtml(
-      {
-        id: inv.id,
-        type: inv.status === "refunded" ? "refund" : "service_purchase",
-        credits: inv.totalInr,
-        costUsd: Math.round((inv.totalInr / 86) * 100) / 100,
-        title: inv.items[0]?.description || `Invoice ${inv.invoiceNumber}`,
-        description: inv.items.map((it) => `${it.description} × ${it.quantity} (₹${it.totalInr})`).join("; "),
-        paymentMethod: inv.paymentGateway || "Pending",
-        timestamp: inv.paidAt || inv.createdAt,
-        receiptNumber: inv.invoiceNumber,
-        userEmail: inv.userEmail,
-        status: inv.status === "paid" ? "completed" : inv.status === "refunded" ? "refunded" : "failed",
-        verificationSignature: inv.paymentRef || inv.id,
-      },
-      inv.userEmail,
-      "SparrowX Cloud",
-    );
+    downloadPaymenterInvoiceHtml(inv);
   };
 
   const handleCreateTicket = async (e: React.FormEvent) => {
@@ -984,8 +982,61 @@ export function ClientBillingHub({
       )}
 
       {/* INVOICES */}
-      {data && tab === "invoices" && (
+      {data && tab === "invoices" && (() => {
+        const paidInvoices = invoices.filter((i) => i.status === "paid");
+        const dueInvoices = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue");
+        const totalPaidInr = paidInvoices.reduce((sum, i) => sum + (Number.isFinite(i.totalInr) ? i.totalInr : 0), 0);
+        const balanceDueInr = dueInvoices.reduce((sum, i) => sum + (Number.isFinite(i.totalInr) ? i.totalInr : 0), 0);
+        const latestInvoiceDate = invoices[0]?.createdAt ? formatDate(invoices[0].createdAt) : null;
+        return (
         <div className="space-y-3">
+          {/* 3-Column Invoice Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                Total Paid
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
+                ₹{totalPaidInr.toLocaleString("en-IN")}
+              </p>
+              <p className="mt-0.5 text-[11px] text-emerald-400">
+                {paidInvoices.length} paid invoice{paidInvoices.length === 1 ? "" : "s"}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                Balance Due
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
+                ₹{balanceDueInr.toLocaleString("en-IN")}
+              </p>
+              <p
+                className={`mt-0.5 text-[11px] ${
+                  dueInvoices.length > 0
+                    ? dueInvoices.some((i) => i.status === "overdue")
+                      ? "text-rose-400"
+                      : "text-amber-400"
+                    : "text-emerald-400"
+                }`}
+              >
+                {dueInvoices.length > 0 ? `${dueInvoices.length} open` : "All settled"}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] px-4 py-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                Total Invoices
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
+                {invoices.length}
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-400">
+                {latestInvoiceDate ? `Latest: ${latestInvoiceDate}` : "No invoices yet"}
+              </p>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1">
               {(
@@ -1057,7 +1108,13 @@ export function ClientBillingHub({
                     return (
                       <tr key={inv.id} className="hover:bg-white/[0.02]">
                         <td data-label="Invoice #" className="px-4 py-3 font-mono font-semibold text-white break-all">
-                          {inv.invoiceNumber}
+                          <button
+                            type="button"
+                            onClick={() => openInvoicePreview(inv)}
+                            className="text-left font-mono font-semibold text-white hover:text-[#5B87FF] hover:underline underline-offset-4 transition-colors cursor-pointer break-all"
+                          >
+                            {inv.invoiceNumber}
+                          </button>
                         </td>
                         <td data-label="Description" className="px-4 py-3 text-zinc-300">
                           <div className="min-w-0 break-words">{inv.items[0]?.description || "SparrowX Service"}</div>
@@ -1126,6 +1183,15 @@ export function ClientBillingHub({
                             )}
                             <button
                               type="button"
+                              onClick={() => openInvoicePreview(inv)}
+                              aria-label={`View invoice ${inv.invoiceNumber}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#5B87FF]/35 bg-[#5B87FF]/10 hover:bg-[#5B87FF]/20 px-2 py-1 text-[11px] font-medium text-[#C7D2FE] cursor-pointer"
+                            >
+                              <Eye className="size-3" aria-hidden="true" />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => void handleCopyInvoiceSummary(inv)}
                               aria-label={`Copy summary for ${inv.invoiceNumber}`}
                               className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2 py-1 text-[11px] text-zinc-200 cursor-pointer"
@@ -1173,7 +1239,8 @@ export function ClientBillingHub({
           )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TICKETS */}
       {data && tab === "tickets" && (
@@ -1486,6 +1553,41 @@ export function ClientBillingHub({
           </div>
         </form>
       </dialog>
+
+      <InvoicePreviewModal
+        invoice={previewInvoice}
+        dialogRef={invoicePreviewDialogRef}
+        busy={previewInvoice ? busyId === previewInvoice.id : false}
+        copied={previewInvoice ? copiedInvoiceId === previewInvoice.id : false}
+        onClose={closeInvoicePreview}
+        onPrintPdf={(inv) => printPaymenterInvoice(inv)}
+        onDownloadHtml={handleDownloadInvoice}
+        onCopySummary={(inv) => void handleCopyInvoiceSummary(inv)}
+        onOpenTicket={(inv) => {
+          closeInvoicePreview();
+          openPrefilledTicket({
+            serviceId: inv.serviceId,
+            invoiceId: inv.invoiceNumber,
+            department: "billing",
+            subject: `Billing question about ${inv.invoiceNumber}`,
+          });
+        }}
+        onPayWithCoins={(inv) => {
+          closeInvoicePreview();
+          void handlePayWithCoins(inv);
+        }}
+        onPayNow={(inv) => {
+          closeInvoicePreview();
+          setPayModal({
+            open: true,
+            service: "wallet",
+            planId: `invoice-${inv.invoiceNumber}`,
+            planName: `Invoice ${inv.invoiceNumber}`,
+            amountInr: Math.max(1, inv.totalInr),
+            invoiceId: inv.id,
+          });
+        }}
+      />
 
       {payModal?.open && (
         <UpiAutoPayModal

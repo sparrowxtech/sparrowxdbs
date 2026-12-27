@@ -624,8 +624,18 @@ export function downloadPrintableInvoiceHtml(
   tenantName?: string,
 ): void {
   const esc = escapeInvoiceHtml;
+  const originUrl =
+    typeof window !== "undefined" ? window.location.origin.replace(/\/+$/, "") : "https://sparrowx.net";
+  const safeLogoUrl = esc(`${originUrl}/sparrowx-logo.png`);
   const safeReceipt = esc(tx.receiptNumber);
-  const safeStatus = esc((tx.status ?? "completed").toUpperCase());
+  const rawStatus = String(tx.status ?? "completed").toLowerCase();
+  const safeStatus = esc(rawStatus.toUpperCase());
+  const badgeStyle =
+    rawStatus === "refunded"
+      ? "background:rgba(56,189,248,0.12);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);"
+      : rawStatus === "failed"
+        ? "background:rgba(244,63,94,0.12);color:#fb7185;border:1px solid rgba(244,63,94,0.35);"
+        : "background:rgba(16,185,129,0.12);color:#34d399;border:1px solid rgba(16,185,129,0.35);";
   const safeTenant = esc(tenantName ?? "Protected Workspace");
   const safeEmail = esc(customerEmail ?? tx.userEmail ?? "client@workspace");
   const safeId = esc(tx.id);
@@ -634,68 +644,158 @@ export function downloadPrintableInvoiceHtml(
   const safeTitle = esc(tx.title);
   const safeDesc = esc(tx.description);
   const safeSig = esc(tx.verificationSignature ?? "SPX-SIG-VERIFIED");
+  const year = new Date().getFullYear();
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SparrowX Official Tax Invoice — ${safeReceipt}</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; padding: 40px; }
-    .card { max-width: 720px; margin: 0 auto; border: 1px solid #27272a; border-radius: 16px; background: #121215; padding: 36px; }
-    .header { display: flex; justify-content: space-between; border-bottom: 1px solid #27272a; padding-bottom: 20px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #10b98122; color: #34d399; border: 1px solid #10b98144; }
-    table { width: 100%; border-collapse: collapse; margin-top: 24px; }
-    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #27272a; font-size: 13px; }
-    th { color: #a1a1aa; text-transform: uppercase; font-size: 11px; }
-    .sig { margin-top: 24px; padding: 12px; background: #09090b; border: 1px solid #27272a; border-radius: 8px; font-family: monospace; font-size: 11px; color: #a1a1aa; }
+    :root {
+      color-scheme: dark;
+      --bg: #050505;
+      --surface: #0a0a0a;
+      --surface-elev: #111114;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f6fa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #5b87ff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    .page { max-width: 820px; margin: 0 auto; padding: 28px 20px 48px; }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--surface);
+    }
+    .print-btn {
+      appearance: none; border: 0; border-radius: 8px; background: var(--accent);
+      color: #fff; font-size: 12px; font-weight: 600; padding: 9px 16px; cursor: pointer;
+    }
+    .sheet {
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .accent-bar {
+      height: 3px;
+      background: linear-gradient(90deg, #5b87ff 0%, #38bdf8 55%, rgba(91, 135, 255, 0.15) 100%);
+    }
+    .inner { padding: 36px; }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 20px; padding-bottom: 24px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { height: 36px; width: auto; object-fit: contain; }
+    .badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.12em; ${badgeStyle}
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+    .meta-card { background: var(--surface-elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .meta-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+    .table-wrap { margin-top: 24px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: #070709; text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border);
+      color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.14em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    td { padding: 14px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .sig {
+      margin-top: 24px; padding: 14px 16px; background: #070709;
+      border: 1px solid var(--border); border-radius: 12px; font-size: 11px; color: var(--muted);
+      word-break: break-all;
+    }
+    @media (max-width: 640px) { .inner { padding: 22px; } .meta-grid { grid-template-columns: 1fr; } }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      html, body {
+        background: #050505 !important; color: #f4f6fa !important;
+        -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+      .no-print { display: none !important; }
+      .page { padding: 0; max-width: none; }
+      .sheet { box-shadow: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="header">
-      <div>
-        <h1 style="margin:0;font-size:22px;color:#fff;">SparrowX Autonomous Security</h1>
-        <p style="margin:4px 0 0;font-size:12px;color:#a1a1aa;">Official Tax Invoice &amp; Cryptographic Ledger Receipt</p>
-      </div>
-      <div style="text-align:right;">
-        <span class="badge">${safeStatus}</span>
-        <p style="margin:6px 0 0;font-family:monospace;font-size:12px;color:#e4e4e7;">${safeReceipt}</p>
-      </div>
+  <div class="page">
+    <div class="toolbar no-print">
+      <div style="font-size:12px;color:#a1a1aa;">Receipt <strong class="mono" style="color:#f4f6fa;">${safeReceipt}</strong> · Ready for dark-theme PDF export</div>
+      <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:13px;">
-      <div>
-        <div style="color:#a1a1aa;font-size:11px;">BILLED TO</div>
-        <div style="font-weight:600;margin-top:4px;">${safeTenant}</div>
-        <div style="color:#a1a1aa;">${safeEmail}</div>
+    <div class="sheet">
+      <div class="accent-bar"></div>
+      <div class="inner">
+        <div class="header">
+          <div class="brand">
+            <img src="${safeLogoUrl}" alt="SparrowX" onerror="this.style.display='none'" />
+            <div>
+              <h1 style="margin:0;font-size:18px;font-weight:700;color:#fff;">SparrowX Technologies</h1>
+              <p style="margin:3px 0 0;font-size:12px;color:#a1a1aa;">Official Tax Invoice &amp; Cryptographic Ledger Receipt · sparrowx.net</p>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge">${safeStatus}</span>
+            <p class="mono" style="margin:8px 0 0;font-size:16px;font-weight:700;color:#f4f6fa;">${safeReceipt}</p>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div class="meta-card">
+            <div class="meta-label">Billed To</div>
+            <div style="font-weight:600;font-size:13px;color:#f4f6fa;">${safeTenant}</div>
+            <div style="color:#a1a1aa;font-size:12px;margin-top:4px;">${safeEmail}</div>
+          </div>
+          <div class="meta-card">
+            <div class="meta-label">Transaction Details</div>
+            <div style="font-size:12px;color:#a1a1aa;">ID: <code class="mono" style="color:#f4f6fa;">${safeId}</code></div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:4px;">Date: <strong style="color:#f4f6fa;">${safeTime}</strong></div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:4px;">Method: <strong style="color:#f4f6fa;">${safeMethod}</strong></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th style="text-align:right;width:130px;">Credits</th>
+                <th style="text-align:right;width:130px;">Amount (USD)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong style="color:#f4f6fa;">${safeTitle}</strong><br/>
+                  <span style="color:#a1a1aa;font-size:12px;">${safeDesc}</span>
+                </td>
+                <td class="mono" style="text-align:right;font-weight:700;">${tx.credits >= 0 ? "+" : ""}${tx.credits} Cr</td>
+                <td class="mono" style="text-align:right;font-weight:700;">${tx.costUsd !== undefined ? `$${tx.costUsd.toFixed(2)}` : "Included"}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="sig">
+          <div class="meta-label" style="margin-bottom:4px;">Cryptographic Verification Signature</div>
+          <div class="mono" style="color:#e4e4e7;">${safeSig}</div>
+        </div>
+        <div style="margin-top:18px;text-align:center;font-size:11px;color:#71717a;">
+          &copy; ${year} SparrowX Technologies · support@sparrowx.net
+        </div>
       </div>
-      <div style="text-align:right;">
-        <div style="color:#a1a1aa;font-size:11px;">TRANSACTION DETAILS</div>
-        <div style="margin-top:4px;">ID: <code>${safeId}</code></div>
-        <div style="color:#a1a1aa;">Date: ${safeTime}</div>
-        <div style="color:#a1a1aa;">Method: ${safeMethod}</div>
-      </div>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Credits</th>
-          <th>Amount (USD)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <strong>${safeTitle}</strong><br/>
-            <span style="color:#a1a1aa;font-size:12px;">${safeDesc}</span>
-          </td>
-          <td style="font-family:monospace;font-weight:700;">${tx.credits >= 0 ? "+" : ""}${tx.credits} Cr</td>
-          <td style="font-family:monospace;font-weight:700;">${tx.costUsd !== undefined ? `$${tx.costUsd.toFixed(2)}` : "Included"}</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="sig">
-      Cryptographic Verification Signature: ${safeSig}
     </div>
   </div>
 </body>

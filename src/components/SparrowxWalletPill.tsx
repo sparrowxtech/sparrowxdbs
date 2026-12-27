@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Plus } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Copy, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
 import { UpiAutoPayModal } from "@/components/UpiAutoPayModal";
@@ -14,10 +14,10 @@ export function notifySparrowxWalletUpdated(): void {
 }
 
 const TOPUP_PACKS = [
-  { amountInr: 500, coinsLabel: "500 Coins", bonus: "" },
-  { amountInr: 1500, coinsLabel: "1,500 Coins", bonus: "+100 Bonus" },
-  { amountInr: 3000, coinsLabel: "3,000 Coins", bonus: "+300 Bonus" },
-  { amountInr: 10000, coinsLabel: "10,000 Coins", bonus: "+1,500 Bonus" },
+  { amountInr: 500, coinsLabel: "500 Coins", bonus: "", fallbackLabel: "Base pack", popular: false },
+  { amountInr: 1500, coinsLabel: "1,500 Coins", bonus: "+100 Bonus", fallbackLabel: "", popular: true },
+  { amountInr: 3000, coinsLabel: "3,000 Coins", bonus: "+300 Bonus", fallbackLabel: "", popular: false },
+  { amountInr: 10000, coinsLabel: "10,000 Coins", bonus: "+1,500 Bonus", fallbackLabel: "", popular: false },
 ] as const;
 
 export interface SparrowxWalletPillProps {
@@ -44,8 +44,11 @@ export function SparrowxWalletPill({
   const [email, setEmail] = useState(customerEmail);
   const [coins, setCoins] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedAmount, setSelectedAmount] = useState<number>(defaultTopUpInr);
   const [checkoutAmount, setCheckoutAmount] = useState<number | null>(null);
   const [copiedUid, setCopiedUid] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadWallet = useCallback(async () => {
     try {
@@ -83,10 +86,52 @@ export function SparrowxWalletPill({
     return () => window.removeEventListener(WALLET_REFRESH_EVENT, handler);
   }, [loadWallet]);
 
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [pickerOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyUid = () => {
+    if (!uid) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(uid);
+    }
+    setCopiedUid(true);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => setCopiedUid(false), 1500);
+  };
+
   return (
-    <div className={cn("relative inline-flex items-center", className)}>
+    <div ref={containerRef} className={cn("relative inline-flex items-center", className)}>
       <button
         type="button"
+        aria-expanded={pickerOpen}
+        aria-haspopup="dialog"
         onClick={() => {
           if (!authenticated) {
             const next =
@@ -104,13 +149,13 @@ export function SparrowxWalletPill({
             : "SparrowX Coins Universal Wallet · 1 Coin = ₹1 INR across all services"
         }
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-xl border border-[#9EB2FF]/35 bg-[#8B9CFF]/12 hover:bg-[#8B9CFF]/22 text-[#E0E7FF] font-mono font-semibold transition-colors cursor-pointer",
+          "inline-flex items-center gap-1.5 rounded-xl border border-white/[0.14] bg-[#0A0A0A] hover:bg-[#111111] hover:border-white/25 text-white font-mono font-semibold transition-colors cursor-pointer",
           compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
         )}
       >
         <SparrowxCoinIcon className="size-4" size={16} lowPriority />
         {authenticated && uid && !hideUid && (
-          <span className="hidden sm:inline-flex items-center rounded-md border border-[#9EB2FF]/30 bg-[#080B14]/70 px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wider text-[#C7D2FE]">
+          <span className="hidden sm:inline-flex items-center rounded-md border border-white/[0.10] bg-black px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wider text-zinc-300">
             #{uid}
           </span>
         )}
@@ -119,91 +164,174 @@ export function SparrowxWalletPill({
         ) : (
           <span>1 Coin = ₹1</span>
         )}
-        <span className="inline-flex items-center justify-center rounded-md bg-white/15 px-1 py-0.5 text-[10px] text-white">
+        <span className="inline-flex items-center justify-center rounded-md bg-white/[0.10] px-1 py-0.5 text-[10px] text-white">
           <Plus className="size-2.5" aria-hidden="true" />
         </span>
       </button>
 
       {pickerOpen && authenticated && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl border border-[#9EB2FF]/30 bg-[#080B14]/98 p-3.5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3">
-          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-            <div className="space-y-0.5 min-w-0">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-[#A5B4FC]">
-                SparrowX Coins Wallet
-              </div>
-              <div className="text-sm font-bold font-mono tabular-nums text-white flex items-center gap-1.5">
-                <SparrowxCoinIcon className="size-4" size={16} lowPriority />
-                <span>{(coins ?? 0).toLocaleString("en-IN")} Coins</span>
-                <span className="text-[11px] font-normal text-zinc-400">
-                  (₹{(coins ?? 0).toLocaleString("en-IN")})
+        <div
+          role="dialog"
+          aria-label="SparrowX Coins Wallet"
+          data-testid="sparrowx-wallet-popover"
+          className="absolute right-0 top-full mt-2 z-50 w-[332px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/[0.12] bg-[#050505] p-4 text-white shadow-[0_24px_64px_rgba(0,0,0,0.88)] space-y-3.5"
+        >
+          {/* Header Row */}
+          <div className="space-y-3 border-b border-white/[0.08] pb-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                SPARROWX COINS WALLET
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-emerald-300 whitespace-nowrap shrink-0">
+                  1:1 INR
                 </span>
-              </div>
-              {uid && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (typeof navigator !== "undefined" && navigator.clipboard) {
-                      void navigator.clipboard.writeText(uid);
-                      setCopiedUid(true);
-                      setTimeout(() => setCopiedUid(false), 1500);
-                    }
-                  }}
-                  title="Click to copy your 5-digit SparrowX Account UID"
-                  className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-[#9EB2FF]/25 bg-white/[0.04] hover:bg-white/[0.09] px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 max-w-full cursor-pointer"
+                  onClick={() => setPickerOpen(false)}
+                  aria-label="Close wallet menu"
+                  className="inline-flex items-center justify-center rounded-md border border-white/[0.08] bg-[#0A0A0A] p-1 text-zinc-400 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
                 >
-                  <span className="font-bold text-[#C7D2FE]">{formatUserUid(uid)}</span>
-                  {email && <span className="truncate text-zinc-400">· {email}</span>}
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Balance Display */}
+            <div className="flex items-center gap-2.5">
+              <SparrowxCoinIcon className="size-7 shrink-0" size={28} lowPriority />
+              <div className="min-w-0">
+                <div className="text-xl font-bold font-mono tabular-nums tracking-tight text-white leading-tight">
+                  {(coins ?? 0).toLocaleString("en-IN")} Coins
+                </div>
+                <div className="text-xs font-mono tabular-nums text-zinc-400">
+                  ₹{(coins ?? 0).toLocaleString("en-IN")}
+                </div>
+              </div>
+            </div>
+
+            {/* Single-line Account / UID Bar */}
+            {uid && (
+              <div className="w-full bg-[#0A0A0A] border border-white/[0.08] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="whitespace-nowrap shrink-0 font-mono text-[11px] font-semibold text-zinc-100">
+                    {formatUserUid(uid)}
+                  </span>
+                  {email && (
+                    <>
+                      <span className="text-zinc-600 shrink-0" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="min-w-0 truncate font-mono text-[11px] text-zinc-400" title={email}>
+                        {email}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyUid}
+                  title="Copy your 5-digit SparrowX Account UID"
+                  aria-label={copiedUid ? "Copied UID" : "Copy UID"}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#050505] hover:border-white/25 hover:text-white px-1.5 py-0.5 text-[10px] font-mono text-zinc-300 shrink-0 transition-colors cursor-pointer"
+                >
                   {copiedUid ? (
-                    <Check className="size-2.5 shrink-0 text-emerald-400" />
+                    <>
+                      <Check className="size-2.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                      <span className="text-emerald-400">Copied</span>
+                    </>
                   ) : (
-                    <Copy className="size-2.5 shrink-0 text-zinc-400" />
+                    <>
+                      <Copy className="size-2.5 shrink-0 text-zinc-400" aria-hidden="true" />
+                      <span>Copy</span>
+                    </>
                   )}
                 </button>
-              )}
+              </div>
+            )}
+          </div>
+
+          {/* 2x2 Coin Pack Grid */}
+          <div className="space-y-2">
+            <div className="text-[11px] text-zinc-400 leading-snug">
+              Valid across <span className="text-zinc-200 font-medium">Cloud Infra VPS/VDS</span>, Game Hosting, Cloud DB, Deploy, Shield, AI &amp; DPDP.
             </div>
-            <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300 shrink-0">
-              1:1 INR
-            </span>
+
+            <div className="grid grid-cols-2 gap-2">
+              {TOPUP_PACKS.map((pack) => {
+                const isSelected = selectedAmount === pack.amountInr;
+                return (
+                  <button
+                    key={pack.amountInr}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedAmount(pack.amountInr)}
+                    className={cn(
+                      "flex h-full flex-col justify-between rounded-xl border p-3 text-left transition-colors cursor-pointer",
+                      isSelected
+                        ? "border-white/45 bg-[#111111] ring-1 ring-white/20"
+                        : "border-white/[0.10] bg-[#0A0A0A] hover:border-white/25 hover:bg-[#0E0E0E]",
+                    )}
+                  >
+                    <div className="w-full space-y-0.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold font-mono tabular-nums text-white whitespace-nowrap">
+                          {pack.coinsLabel}
+                        </span>
+                        {pack.popular && (
+                          <span className="rounded border border-white/15 bg-white/[0.06] px-1 py-0.5 text-[8px] font-mono font-semibold uppercase tracking-wider text-zinc-200 shrink-0">
+                            POPULAR
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-zinc-400">
+                        ₹{pack.amountInr.toLocaleString("en-IN")}
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5">
+                      {pack.bonus ? (
+                        <span className="text-[10px] font-mono font-semibold tabular-nums text-emerald-400">
+                          {pack.bonus}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-zinc-500">
+                          {pack.fallbackLabel}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="text-[11px] text-zinc-300 leading-snug">
-            Valid across <strong>Cloud Infra VPS/VDS</strong>, Game Hosting, Cloud DB, Deploy, Shield, AI &amp; DPDP.
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {TOPUP_PACKS.map((pack) => (
-              <button
-                key={pack.amountInr}
-                type="button"
-                onClick={() => {
-                  setPickerOpen(false);
-                  setCheckoutAmount(pack.amountInr);
-                }}
-                className="flex flex-col items-start rounded-xl border border-white/12 bg-white/[0.04] hover:bg-[#8B9CFF]/18 hover:border-[#A5B4FC]/45 p-2.5 text-left transition-colors cursor-pointer"
-              >
-                <span className="text-xs font-bold font-mono text-white">{pack.coinsLabel}</span>
-                <span className="text-[10px] font-mono text-zinc-400">
-                  ₹{pack.amountInr.toLocaleString("en-IN")}
-                </span>
-                {pack.bonus && (
-                  <span className="mt-0.5 text-[10px] font-mono font-bold text-emerald-400">
-                    {pack.bonus}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
+          {/* Primary CTA */}
           <button
             type="button"
             onClick={() => {
               setPickerOpen(false);
-              setCheckoutAmount(defaultTopUpInr);
+              setCheckoutAmount(selectedAmount);
             }}
-            className="w-full rounded-xl bg-gradient-to-b from-[#F3F6FA] to-[#CFD6E2] hover:from-white hover:to-[#E2E8F0] py-2 text-xs font-bold text-[#05060A] cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 py-2.5 px-4 text-xs font-bold text-black transition-colors cursor-pointer"
           >
-            Top Up &amp; Pay
+            <span className="tabular-nums">
+              Top Up &amp; Pay · ₹{selectedAmount.toLocaleString("en-IN")}
+            </span>
+            <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
           </button>
+
+          {/* Compact Footer */}
+          <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5 text-[10px] font-mono text-zinc-500">
+            <span>Instant credit · Never expires</span>
+            <a
+              href="/billing"
+              onClick={() => setPickerOpen(false)}
+              className="text-zinc-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Billing →
+            </a>
+          </div>
         </div>
       )}
 

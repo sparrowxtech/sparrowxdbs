@@ -232,6 +232,13 @@ function InfraWebShellConsole({
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const counterRef = React.useRef<number>(0);
+  const connectSeqRef = React.useRef<number>(0);
+  const onProbeChangeRef = React.useRef(onProbeChange);
+  const serverRef = React.useRef(server);
+  const hasAssignedIpv4Ref = React.useRef(hasAssignedIpv4);
+  onProbeChangeRef.current = onProbeChange;
+  serverRef.current = server;
+  hasAssignedIpv4Ref.current = hasAssignedIpv4;
 
   const nextId = () => {
     counterRef.current += 1;
@@ -243,6 +250,15 @@ function InfraWebShellConsole({
     : `${userLabel}@${hostLabel}:${formatTerminalCwd(cwd, userLabel)}${userLabel === "root" ? "#" : "$"}`;
 
   const connect = useCallback(async () => {
+    const srv = serverRef.current;
+    const assignedIp = hasAssignedIpv4Ref.current;
+    const winGuess = srv.os.toLowerCase().includes("windows");
+    const fbUser = srv.sshUser || (winGuess ? "Administrator" : "root");
+    const fbTarget = assignedIp ? srv.ipv4 : srv.hostname;
+    const fbSsh = `ssh ${fbUser}@${fbTarget}${srv.sshPort !== 22 ? ` -p ${srv.sshPort}` : ""}`;
+    const fbRdp = `mstsc /v:${fbTarget}`;
+    const reqSeq = ++connectSeqRef.current;
+
     setMode("connecting");
     setAgentOnline(false);
     setStatusHint("");
@@ -250,7 +266,7 @@ function InfraWebShellConsole({
       {
         id: nextId(),
         kind: "notice",
-        text: `Connecting to SparrowX Web Shell on ${server.hostname}…`,
+        text: `Connecting to SparrowX Web Shell on ${srv.hostname}…`,
       },
     ]);
 
@@ -259,8 +275,9 @@ function InfraWebShellConsole({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serverId: server.id }),
+        body: JSON.stringify({ serverId: srv.id }),
       });
+      if (reqSeq !== connectSeqRef.current) return;
       const json = (await res.json()) as {
         ok?: boolean;
         mode?: "live" | "ssh-only" | "offline" | "unconfigured";
@@ -282,10 +299,11 @@ function InfraWebShellConsole({
         code?: string;
         error?: string;
       };
+      if (reqSeq !== connectSeqRef.current) return;
 
-      const resolvedWindows = Boolean(json.isWindows ?? isWindowsGuess);
+      const resolvedWindows = Boolean(json.isWindows ?? winGuess);
       const resolvedAgent = Boolean(json.guestAgentOnline ?? json.agentOnline);
-      const resolvedVmStatus = json.vmStatus || (json.mode === "offline" ? "stopped" : server.status || "unknown");
+      const resolvedVmStatus = json.vmStatus || (json.mode === "offline" ? "stopped" : srv.status || "unknown");
       const resolvedMode: ConsoleProbeState["mode"] = json.ok && json.mode
         ? json.mode
         : json.code === "VM_STOPPED"
@@ -294,8 +312,8 @@ function InfraWebShellConsole({
             ? "ssh-only"
             : "unconfigured";
       const resolvedCmd = resolvedWindows
-        ? json.rdpCommand || fallbackRdp
-        : json.sshCommand || fallbackSsh;
+        ? json.rdpCommand || fbRdp
+        : json.sshCommand || fbSsh;
 
       setIsWindows(resolvedWindows);
       setVmStatus(resolvedVmStatus);
@@ -307,7 +325,7 @@ function InfraWebShellConsole({
       if (json.osPretty) setOsPretty(json.osPretty);
       if (json.cwd && json.cwd.trim()) setCwd(json.cwd.trim());
 
-      onProbeChange?.({
+      onProbeChangeRef.current?.({
         mode: resolvedMode,
         vmStatus: resolvedVmStatus,
         guestAgentOnline: resolvedAgent,
@@ -320,11 +338,11 @@ function InfraWebShellConsole({
 
       if (resolvedMode === "live" && resolvedAgent) {
         const bannerLines = [
-          `${json.osPretty || server.os || "Linux"}${json.kernel ? ` (${json.kernel})` : ""}`,
+          `${json.osPretty || srv.os || "Linux"}${json.kernel ? ` (${json.kernel})` : ""}`,
           [
             json.uptime ? `uptime: ${json.uptime}` : null,
             json.loadAvg ? `load: ${json.loadAvg}` : null,
-            hasAssignedIpv4 ? `ipv4: ${server.ipv4}` : null,
+            assignedIp ? `ipv4: ${srv.ipv4}` : null,
           ]
             .filter(Boolean)
             .join("  ·  "),
@@ -362,27 +380,36 @@ function InfraWebShellConsole({
         ]);
       }
     } catch {
+      if (reqSeq !== connectSeqRef.current) return;
       const errText = "Unable to reach /api/infra/servers/console. Check your network and retry.";
       setMode("unconfigured");
       setAgentOnline(false);
       setStatusHint(errText);
       setEntries([{ id: nextId(), kind: "error", text: errText }]);
     }
-  }, [server.id, server.hostname, server.ipv4, server.os, server.status, hasAssignedIpv4, isWindowsGuess, fallbackSsh, fallbackRdp, onProbeChange]);
+  }, [server.id]);
 
   useEffect(() => {
-    setHostLabel(fallbackHost);
-    setUserLabel(fallbackUser);
-    setOsPretty(server.os || "Linux");
-    setIsWindows(isWindowsGuess);
-    setCwd(fallbackUser === "root" ? "/root" : `/home/${fallbackUser}`);
-    setConnectCmd(isWindowsGuess ? fallbackRdp : fallbackSsh);
+    const srv = serverRef.current;
+    const winGuess = srv.os.toLowerCase().includes("windows");
+    const fbHost = srv.hostname.split(".")[0] || "server";
+    const fbUser = srv.sshUser || (winGuess ? "Administrator" : "root");
+    const fbTarget = hasAssignedIpv4Ref.current ? srv.ipv4 : srv.hostname;
+    const fbSsh = `ssh ${fbUser}@${fbTarget}${srv.sshPort !== 22 ? ` -p ${srv.sshPort}` : ""}`;
+    const fbRdp = `mstsc /v:${fbTarget}`;
+
+    setHostLabel(fbHost);
+    setUserLabel(fbUser);
+    setOsPretty(srv.os || "Linux");
+    setIsWindows(winGuess);
+    setCwd(fbUser === "root" ? "/root" : `/home/${fbUser}`);
+    setConnectCmd(winGuess ? fbRdp : fbSsh);
     setHistory([]);
     setHistoryIdx(-1);
     draftRef.current = "";
     setInput("");
     void connect();
-  }, [server.id, fallbackHost, fallbackUser, fallbackSsh, fallbackRdp, isWindowsGuess, server.os, connect]);
+  }, [server.id, connect]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -3434,7 +3461,7 @@ export function SparrowxInfraDashboard() {
                       copiedKey={copiedKey}
                       onStartServer={() => void runAction("start")}
                       startBusy={actionBusy === "start"}
-                      onProbeChange={(probe) => setConsoleProbe(probe)}
+                      onProbeChange={setConsoleProbe}
                     />
                   </div>
 
