@@ -4154,7 +4154,11 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   {/* Live SparrowX Cloud IP Pool & Auto-Deploy Templates Manager */}
-                  <OvhIpPoolManager initialTemplates={proxmox?.templates} />
+                  <OvhIpPoolManager
+                    initialTemplates={proxmox?.templates}
+                    servers={servers}
+                    onIpSwapped={() => void fetchServers(undefined, false)}
+                  />
 
                   {/* Fleet Low-Latency System Maintenance */}
                   <div className="rounded-xl border border-white/10 bg-[#0A0A0A] p-4 space-y-3">

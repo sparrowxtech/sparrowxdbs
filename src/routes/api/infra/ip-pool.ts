@@ -206,6 +206,45 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             );
           }
 
+          if (body.action === "swap_ip") {
+            const serverId = String(body.serverId || "").trim();
+            const targetIpId =
+              typeof body.targetIpId === "string" && body.targetIpId.trim()
+                ? body.targetIpId.trim()
+                : undefined;
+            const targetRegion =
+              typeof body.targetRegion === "string" && body.targetRegion.trim()
+                ? body.targetRegion.trim()
+                : undefined;
+            if (!serverId || (!targetIpId && !targetRegion)) {
+              return Response.json(
+                { ok: false, error: "serverId and targetIpId (or targetRegion) are required." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { listQueuedAwaitingIpServers, swapServerIp } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            const swapRes = await swapServerIp({
+              serverId,
+              ...(targetIpId ? { targetIpId } : {}),
+              ...(targetRegion ? { targetRegion } : {}),
+              forceReboot: body.forceReboot === true,
+            });
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ...swapRes,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+              },
+              {
+                status: swapRes.ok ? 200 : swapRes.statusCode || 400,
+                headers: { "Cache-Control": "no-store" },
+              },
+            );
+          }
+
           if (body.action === "mark_nat_bound") {
             const publicIpv4 = String(body.publicIpv4 || "").trim();
             if (!publicIpv4) {

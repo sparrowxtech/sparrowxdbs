@@ -1,3 +1,4 @@
+import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addOvhTunnelIp,
@@ -12,9 +13,13 @@ import {
 } from "@/lib/server/ovh-ip-pool.server";
 import {
   clearInfraServerStoreForTests,
+  getManagedInfraServerById,
   isProxmoxTemplateVm,
+  listManagedInfraServers,
   matchTemplateVmidForOs,
   provisionServerFromPaidOrder,
+  rewriteNet0Bridge,
+  swapServerIp,
   type ProxmoxTemplateSummary,
 } from "@/lib/server/proxmox.server";
 
@@ -317,6 +322,216 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
       else delete process.env.OVH_APP_SECRET;
       if (prevCk !== undefined) process.env.OVH_CONSUMER_KEY = prevCk;
       else delete process.env.OVH_CONSUMER_KEY;
+    }
+  });
+
+  it("rewriteNet0Bridge preserves existing MAC address and NIC options while swapping bridge", () => {
+    expect(
+      rewriteNet0Bridge("virtio=BC:24:11:AA:BB:CC,bridge=vmbr1,firewall=1", "vmbr2"),
+    ).toBe("virtio=BC:24:11:AA:BB:CC,bridge=vmbr2,firewall=1");
+    expect(rewriteNet0Bridge("virtio=BC:24:11:AA:BB:CC,firewall=1", "vmbr2")).toBe(
+      "virtio=BC:24:11:AA:BB:CC,firewall=1,bridge=vmbr2",
+    );
+    expect(rewriteNet0Bridge(undefined, "vmbr2")).toBe("virtio,bridge=vmbr2,firewall=1");
+  });
+
+  it("swaps an active SG VM to an Indian IP (hot guest-agent apply), preserves MAC, and releases old IP to pool", async () => {
+    const prevEnv = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      SPARROWX_ADMIN_API_KEY: process.env.SPARROWX_ADMIN_API_KEY,
+    };
+    let failConfigPut = false;
+    const putBodies: Array<{ url: string; body: string }> = [];
+    let cloudinitCalls = 0;
+    let agentExecBody = "";
+
+    const server = http.createServer((req, res) => {
+      const url = req.url || "/";
+      const method = (req.method || "GET").toUpperCase();
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+      req.on("end", () => {
+        const bodyStr = Buffer.concat(chunks).toString("utf8");
+        res.setHeader("Content-Type", "application/json");
+        if (url.endsWith("/nodes") && method === "GET") {
+          res.end(JSON.stringify({ data: [{ node: "spa", status: "online", uptime: 999 }] }));
+          return;
+        }
+        if (url.includes("/qemu/201/config") && method === "GET") {
+          res.end(
+            JSON.stringify({
+              data: {
+                net0: "virtio=BC:24:11:DE:AD:01,bridge=vmbr1,firewall=1",
+                ipconfig0: "ip=10.10.10.10/24,gw=10.10.10.1",
+              },
+            }),
+          );
+          return;
+        }
+        if (url.includes("/qemu/201/config") && method === "PUT") {
+          putBodies.push({ url, body: bodyStr });
+          if (failConfigPut) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ message: "Simulated Proxmox config failure" }));
+            return;
+          }
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (url.includes("/qemu/201/cloudinit") && method === "PUT") {
+          cloudinitCalls += 1;
+          res.end(JSON.stringify({ data: null }));
+          return;
+        }
+        if (url.includes("/qemu/201/status/current") && method === "GET") {
+          res.end(JSON.stringify({ data: { status: "running", uptime: 1200, cpus: 2, mem: 1024 } }));
+          return;
+        }
+        if (url.includes("/qemu/201/agent/ping") && method === "POST") {
+          res.end(JSON.stringify({ data: { result: {} } }));
+          return;
+        }
+        if (url.includes("/qemu/201/agent/exec") && !url.includes("exec-status") && method === "POST") {
+          agentExecBody = bodyStr;
+          res.end(JSON.stringify({ data: { pid: 777 } }));
+          return;
+        }
+        if (url.includes("/qemu/201/agent/exec-status") && method === "GET") {
+          res.end(JSON.stringify({ data: { exited: 1, exitcode: 0, "out-data": "OK: eth0 configured" } }));
+          return;
+        }
+        if (url.includes("/qemu") && method === "GET") {
+          res.end(
+            JSON.stringify({
+              data: [{ vmid: 201, name: "swap-node-01", status: "running", cpus: 2, maxmem: 4 * 1024 ** 3, maxdisk: 40 * 1024 ** 3, uptime: 1200 }],
+            }),
+          );
+          return;
+        }
+        res.end(JSON.stringify({ data: null }));
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const addr = server.address() as { port: number };
+
+    try {
+      process.env.PROXMOX_API_URL = `http://127.0.0.1:${addr.port}`;
+      process.env.PROXMOX_TOKEN_ID = "root@pam!test";
+      process.env.PROXMOX_TOKEN_SECRET = "secret-test";
+      process.env.PROXMOX_NODE = "spa";
+      process.env.SPARROWX_ADMIN_API_KEY = "test-swap-admin-key";
+
+      const sgAdd = await addOvhTunnelIp({
+        publicIpv4: "51.79.10.10",
+        tunnelPrivateIp: "10.10.10.10",
+        region: "sg-sin",
+      });
+      const inAdd = await addOvhTunnelIp({
+        publicIpv4: "148.113.43.100",
+        region: "in-mum",
+      });
+      const inAdd2 = await addOvhTunnelIp({
+        publicIpv4: "148.113.43.101",
+        region: "in-mum",
+      });
+      expect(sgAdd.ok && inAdd.ok && inAdd2.ok).toBe(true);
+
+      // Hydrate VMID 201 into serverStore, then assign Singapore IP and refresh
+      await listManagedInfraServers({ suppressQueueDrain: true });
+      await allocateOvhTunnelIp({
+        serverId: "pve-spa-201",
+        vmid: 201,
+        ownerEmail: "client@sparrowx.net",
+        region: "sg-sin",
+      });
+      await listManagedInfraServers({ suppressQueueDrain: true });
+      const initialSrv = await getManagedInfraServerById("pve-spa-201");
+      expect(initialSrv?.ipv4).toBe("51.79.10.10");
+
+      // 1. Rollback guarantee when Proxmox PUT /config fails
+      failConfigPut = true;
+      const failRes = await swapServerIp({
+        serverId: "pve-spa-201",
+        targetIpId: inAdd.entry!.id,
+      });
+      expect(failRes.ok).toBe(false);
+      expect(failRes.statusCode).toBe(502);
+      const afterFailPool = await getOvhIpPoolSummary();
+      expect(afterFailPool.entries.find((e) => e.publicIpv4 === "148.113.43.100")?.status).toBe("free");
+      expect(afterFailPool.entries.find((e) => e.publicIpv4 === "51.79.10.10")?.status).toBe("assigned");
+
+      // 2. Successful hot swap SG -> IN
+      failConfigPut = false;
+      putBodies.length = 0;
+      const swapRes = await swapServerIp({
+        serverId: "pve-spa-201",
+        targetIpId: inAdd.entry!.id,
+      });
+      expect(swapRes.ok).toBe(true);
+      expect(swapRes.previousIp).toBe("51.79.10.10");
+      expect(swapRes.newIp).toBe("148.113.43.100");
+      expect(swapRes.newRegion).toBe("in-mum");
+      expect(swapRes.releasedOldIp).toBe(true);
+      expect(swapRes.applyMethod).toBe("guest_agent_hot");
+      expect(cloudinitCalls).toBeGreaterThanOrEqual(1);
+      const putParams = new URLSearchParams(putBodies[0]?.body || "");
+      expect(putParams.get("net0")).toBe("virtio=BC:24:11:DE:AD:01,bridge=vmbr2,firewall=1");
+      expect(putParams.get("ipconfig0")).toBe("ip=10.10.20.10/24,gw=10.10.20.1");
+      expect(agentExecBody).toContain("10.10.20.10");
+
+      const afterSwapPool = await getOvhIpPoolSummary();
+      expect(afterSwapPool.entries.find((e) => e.publicIpv4 === "51.79.10.10")?.status).toBe("free");
+      expect(afterSwapPool.entries.find((e) => e.publicIpv4 === "148.113.43.100")?.status).toBe("assigned");
+      const swappedSrv = await getManagedInfraServerById("pve-spa-201");
+      expect(swappedSrv?.ipv4).toBe("148.113.43.100");
+      expect(swappedSrv?.region).toBe("in-mum");
+
+      // 3. API route swap_ip end-to-end
+      const { Route } = await import("@/routes/api/infra/ip-pool");
+      const handlers = Route.options.server?.handlers as {
+        POST: (ctx: { request: Request }) => Promise<Response>;
+      };
+      const apiRes = await handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-sparrowx-admin-key": "test-swap-admin-key",
+          },
+          body: JSON.stringify({
+            action: "swap_ip",
+            serverId: "pve-spa-201",
+            targetIpId: inAdd2.entry!.id,
+          }),
+        }),
+      });
+      const apiJson = (await apiRes.json()) as {
+        ok: boolean;
+        previousIp?: string;
+        newIp?: string;
+        releasedOldIp?: boolean;
+      };
+      expect(apiRes.status).toBe(200);
+      expect(apiJson.ok).toBe(true);
+      expect(apiJson.previousIp).toBe("148.113.43.100");
+      expect(apiJson.newIp).toBe("148.113.43.101");
+      expect(apiJson.releasedOldIp).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (prevEnv.PROXMOX_API_URL !== undefined) process.env.PROXMOX_API_URL = prevEnv.PROXMOX_API_URL;
+      else delete process.env.PROXMOX_API_URL;
+      if (prevEnv.PROXMOX_TOKEN_ID !== undefined) process.env.PROXMOX_TOKEN_ID = prevEnv.PROXMOX_TOKEN_ID;
+      else delete process.env.PROXMOX_TOKEN_ID;
+      if (prevEnv.PROXMOX_TOKEN_SECRET !== undefined) process.env.PROXMOX_TOKEN_SECRET = prevEnv.PROXMOX_TOKEN_SECRET;
+      else delete process.env.PROXMOX_TOKEN_SECRET;
+      if (prevEnv.PROXMOX_NODE !== undefined) process.env.PROXMOX_NODE = prevEnv.PROXMOX_NODE;
+      else delete process.env.PROXMOX_NODE;
+      if (prevEnv.SPARROWX_ADMIN_API_KEY !== undefined) process.env.SPARROWX_ADMIN_API_KEY = prevEnv.SPARROWX_ADMIN_API_KEY;
+      else delete process.env.SPARROWX_ADMIN_API_KEY;
     }
   });
 });

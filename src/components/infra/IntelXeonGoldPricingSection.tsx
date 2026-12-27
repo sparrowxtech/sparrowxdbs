@@ -9,7 +9,6 @@ import {
   type InfraRegionId,
   type InfraServerPlan,
 } from "@/lib/infra-plans";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { InfraPriceCard } from "@/components/infra/InfraPriceCard";
 
@@ -46,83 +45,71 @@ export function IntelXeonGoldPricingSection({
       className="relative scroll-mt-24 overflow-x-clip border-t border-white/10 bg-black px-4 py-14 text-[#F4F6FA] sm:px-6 sm:py-20"
     >
       <div className="relative mx-auto max-w-7xl">
-        {/* Header with 3D Interactive WebGL Intel Xeon Gold Processor */}
-        <div className="mb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-8 space-y-4">
-            <h2
-              id="xeon-gold-heading"
-              className="text-3xl font-extrabold tracking-tight text-[#F4F6FA] sm:text-4xl lg:text-5xl"
+        {/* Core Compute Header */}
+        <div className="mb-10 space-y-4 max-w-3xl">
+          <h2
+            id="xeon-gold-heading"
+            className="text-3xl font-extrabold tracking-tight text-[#F4F6FA] sm:text-4xl lg:text-5xl"
+          >
+            Core Compute{" "}
+            <span className="text-[#38BDF8]">
+              {activeTab === "vds" ? "Dedicated VDS" : "Cloud VPS"}
+            </span>
+          </h2>
+
+          <p className="text-sm leading-relaxed text-zinc-400 sm:text-base max-w-2xl">
+            Built for <strong className="font-semibold text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization on our{" "}
+            <strong className="font-semibold text-white">Mumbai, India (IN · BOM)</strong> infrastructure node.
+          </p>
+
+          {/* Tier Facts Strip */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-200 break-words">
+              {regionMeta.flag} {regionMeta.name} ({regionMeta.code})
+            </span>
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-400 break-words">
+              {activeTab === "vds"
+                ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
+                : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
+            </span>
+          </div>
+
+          {!forcedTier && (
+            <div
+              role="tablist"
+              aria-label="Core Compute server isolation tier"
+              className="inline-flex w-full sm:w-auto flex-wrap rounded-xl border border-white/[0.08] bg-[#050505] p-1 gap-1"
             >
-              Core Compute{" "}
-              <span className="text-[#38BDF8]">
-                {activeTab === "vds" ? "Dedicated VDS" : "Cloud VPS"}
-              </span>
-            </h2>
-
-            <p className="text-sm leading-relaxed text-zinc-400 sm:text-base max-w-2xl">
-              Built for <strong className="font-semibold text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization on our{" "}
-              <strong className="font-semibold text-white">Mumbai, India (IN · BOM)</strong> infrastructure node.
-            </p>
-
-            {/* Tier Facts Strip */}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-200 break-words">
-                {regionMeta.flag} {regionMeta.name} ({regionMeta.code})
-              </span>
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-400 break-words">
-                {activeTab === "vds"
-                  ? "1 Dedicated IPv4 Included · Priority 1 Gbps Port"
-                  : `IPv6 + NAT IPv4 · Dedicated IPv4 +₹${DEDICATED_IPV4_ADDON_INR} / $${DEDICATED_IPV4_ADDON_USD.toFixed(2)}/mo`}
-              </span>
-            </div>
-
-            {!forcedTier && (
-              <div
-                role="tablist"
-                aria-label="Core Compute server isolation tier"
-                className="inline-flex w-full sm:w-auto flex-wrap rounded-xl border border-white/[0.08] bg-[#050505] p-1 gap-1"
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "vps"}
+                onClick={() => setInternalTab("vps")}
+                className={`spx-infra-tab inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
+                  activeTab === "vps"
+                    ? "bg-[#0071C5] text-white font-bold"
+                    : "text-zinc-400 hover:text-white"
+                }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "vps"}
-                  onClick={() => setInternalTab("vps")}
-                  className={`spx-infra-tab inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
-                    activeTab === "vps"
-                      ? "bg-[#0071C5] text-white font-bold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  <Server className="size-4" aria-hidden="true" />
-                  <span>Cloud VPS</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "vds"}
-                  onClick={() => setInternalTab("vds")}
-                  className={`spx-infra-tab inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
-                    activeTab === "vds"
-                      ? "bg-[#0284C7] text-white font-bold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  <Cpu className="size-4" aria-hidden="true" />
-                  <span>Dedicated VDS</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="lg:col-span-4 flex flex-col items-center lg:items-end overflow-hidden">
-            <div className="relative w-full max-w-[220px] sm:max-w-[260px] lg:max-w-[300px]">
-              <Real3DProcessorChip
-                variant="xeon"
-                alt="Interactive 3D Core Compute Node"
-                size="md"
-              />
+                <Server className="size-4" aria-hidden="true" />
+                <span>Cloud VPS</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "vds"}
+                onClick={() => setInternalTab("vds")}
+                className={`spx-infra-tab inline-flex min-h-[44px] flex-1 sm:flex-initial justify-center cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
+                  activeTab === "vds"
+                    ? "bg-[#0284C7] text-white font-bold"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Cpu className="size-4" aria-hidden="true" />
+                <span>Dedicated VDS</span>
+              </button>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Responsive Core Compute Pricing Grid */}

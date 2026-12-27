@@ -1,17 +1,23 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUp, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
 import type { OvhTunnelIpEntry, RegionIpPoolCounts } from "@/lib/server/ovh-ip-pool.server";
-import type { ProxmoxTemplateSummary, QueuedAwaitingIpServer } from "@/lib/server/proxmox.server";
+import type {
+  ManagedInfraServer,
+  ProxmoxTemplateSummary,
+  QueuedAwaitingIpServer,
+} from "@/lib/server/proxmox.server";
 
 interface OvhIpPoolManagerProps {
   initialTemplates?: ProxmoxTemplateSummary[] | undefined;
+  servers?: ManagedInfraServer[] | undefined;
+  onIpSwapped?: (() => void) | undefined;
 }
 
 const REGION_PRESETS = [
   { id: "in-mum", label: "Mumbai, India (in-mum · vmbr2)", shortLabel: "IN", gateway: "10.10.20.1", bridge: "vmbr2" },
 ] as const;
 
-export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
+export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }: OvhIpPoolManagerProps) {
   const [entries, setEntries] = useState<OvhTunnelIpEntry[]>([]);
   const [queuedServers, setQueuedServers] = useState<QueuedAwaitingIpServer[]>([]);
   const [byRegion, setByRegion] = useState<Record<string, RegionIpPoolCounts>>({});
@@ -44,6 +50,12 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
   // Bulk import toggle
   const [showBulk, setShowBulk] = useState(false);
   const [bulkLines, setBulkLines] = useState("");
+
+  // IP Swap panel state
+  const [showSwap, setShowSwap] = useState(false);
+  const [swapServerId, setSwapServerId] = useState("");
+  const [swapTargetIpId, setSwapTargetIpId] = useState("");
+  const [swapForceReboot, setSwapForceReboot] = useState(false);
 
   const applyPoolPayload = (data: {
     total?: number;
@@ -398,7 +410,89 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
     }
   };
 
+  const handleSwapIp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!swapServerId || !swapTargetIpId) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "swap_ip",
+          serverId: swapServerId,
+          targetIpId: swapTargetIpId,
+          forceReboot: swapForceReboot,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        previousIp?: string;
+        newIp?: string;
+        newRegion?: string;
+        releasedOldIp?: boolean;
+        applyMethod?: string;
+        warning?: string;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
+        entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "IP swap failed.");
+        return;
+      }
+      applyPoolPayload(data);
+      const methodLabel =
+        data.applyMethod === "guest_agent_hot"
+          ? "applied live (zero reboot)"
+          : data.applyMethod === "reboot"
+            ? "rebooting VM to apply"
+            : data.applyMethod === "config_only"
+              ? "saved to VM config (apply on boot)"
+              : "registry updated";
+      const releasedNote = data.releasedOldIp && data.previousIp
+        ? ` · Released ${data.previousIp} back to free pool`
+        : "";
+      const warnNote = data.warning ? ` · ${data.warning}` : "";
+      setNotice(
+        `Swapped ${data.previousIp || "server"} → ${data.newIp || "new IP"} (${data.newRegion || ""}) — ${methodLabel}${releasedNote}${warnNote}.`,
+      );
+      setSwapTargetIpId("");
+      setShowSwap(false);
+      onIpSwapped?.();
+    } catch {
+      setError("Network error while swapping server IP.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openSwapForEntry = (entry: OvhTunnelIpEntry) => {
+    const match = servers.find(
+      (s) =>
+        (entry.assignedServerId && s.id === entry.assignedServerId) ||
+        (entry.assignedVmid && s.vmid === entry.assignedVmid) ||
+        s.ipv4 === entry.publicIpv4,
+    );
+    if (match) setSwapServerId(match.id);
+    setShowSwap(true);
+    setShowBulk(false);
+  };
+
   if (forbidden) return null;
+
+  const swappableServers = servers.filter((s) => s.vmid && s.vmid > 0);
+  const freeTargetIps = entries
+    .filter((e) => e.status === "free")
+    .sort((a, b) => Number(Boolean(b.natBound)) - Number(Boolean(a.natBound)));
 
   const filteredEntries = entries.filter(
     (e) => poolFilter === "all" || e.status === poolFilter,
@@ -429,7 +523,21 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
           </button>
           <button
             type="button"
-            onClick={() => setShowBulk((v) => !v)}
+            onClick={() => {
+              setShowSwap((v) => !v);
+              setShowBulk(false);
+            }}
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 cursor-pointer"
+          >
+            <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{showSwap ? "Close Swap" : "Swap Server IP"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowBulk((v) => !v);
+              setShowSwap(false);
+            }}
             className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 cursor-pointer"
           >
             <Upload className="size-3.5 shrink-0" aria-hidden="true" />
@@ -496,6 +604,75 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
         <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
           {notice}
         </div>
+      )}
+
+      {/* Swap Server IP Panel */}
+      {showSwap && (
+        <form
+          onSubmit={(e) => void handleSwapIp(e)}
+          className="rounded-xl border border-amber-500/35 bg-amber-500/[0.06] p-3.5 sm:p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-200 font-mono flex items-center gap-1.5">
+              <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+              <span>Swap Server IP &amp; Release Old IP to Pool</span>
+            </h4>
+            <span className="text-[11px] font-mono text-zinc-400">
+              Hot-swaps via guest agent · auto-reboots if offline
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <select
+              required
+              value={swapServerId}
+              onChange={(e) => setSwapServerId(e.target.value)}
+              aria-label="Select server to swap IP"
+              className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
+            >
+              <option value="">Select server…</option>
+              {swappableServers.map((srv) => (
+                <option key={srv.id} value={srv.id}>
+                  {srv.hostname} · VMID {srv.vmid} · {srv.ipv4} ({srv.region})
+                </option>
+              ))}
+            </select>
+            <select
+              required
+              value={swapTargetIpId}
+              onChange={(e) => setSwapTargetIpId(e.target.value)}
+              aria-label="Select target free IP"
+              className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white"
+            >
+              <option value="">
+                {freeTargetIps.length > 0 ? "Select target free IP…" : "No free IPs in pool"}
+              </option>
+              {freeTargetIps.map((ip) => (
+                <option key={ip.id} value={ip.id}>
+                  {ip.publicIpv4} ↔ {ip.tunnelPrivateIp} · {ip.region} ({ip.bridge}) {ip.natBound ? "· NAT READY" : "· Syncing"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={swapForceReboot}
+                onChange={(e) => setSwapForceReboot(e.target.checked)}
+                className="size-4 rounded border-white/20 bg-[#04060A] accent-amber-400"
+              />
+              <span>Force reboot VM to apply network config</span>
+            </label>
+            <button
+              type="submit"
+              disabled={busy || !swapServerId || !swapTargetIpId}
+              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 px-4 text-xs font-bold text-black cursor-pointer disabled:opacity-45"
+            >
+              <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+              <span>Swap IP &amp; Release Old IP</span>
+            </button>
+          </div>
+        </form>
       )}
 
       {/* Add IP Pair or Bulk Import */}
@@ -785,18 +962,30 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                   </span>
                 </div>
               </div>
-              <div className="pt-1">
+              <div className="pt-1 flex gap-2">
                 {entry.status !== "free" ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleRelease(entry.id)}
-                    title="Release IP back to free pool"
-                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs text-amber-200 cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw className="size-3.5" aria-hidden="true" />
-                    <span>Release IP</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || freeTargetIps.length === 0}
+                      onClick={() => openSwapForEntry(entry)}
+                      title="Swap this VM to another free IP"
+                      className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs text-sky-200 cursor-pointer disabled:opacity-45"
+                    >
+                      <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                      <span>Swap IP</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleRelease(entry.id)}
+                      title="Release IP back to free pool"
+                      className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs text-amber-200 cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      <span>Release</span>
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -881,16 +1070,28 @@ export function OvhIpPoolManager({ initialTemplates }: OvhIpPoolManagerProps) {
                   <td className="px-3.5 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       {entry.status !== "free" ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleRelease(entry.id)}
-                          title="Release IP back to free pool"
-                          className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-[11px] text-amber-200 cursor-pointer disabled:opacity-50"
-                        >
-                          <RotateCcw className="size-3" aria-hidden="true" />
-                          <span>Release</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy || freeTargetIps.length === 0}
+                            onClick={() => openSwapForEntry(entry)}
+                            title="Swap this VM to another free IP"
+                            className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1 text-[11px] text-sky-200 cursor-pointer disabled:opacity-45"
+                          >
+                            <ArrowLeftRight className="size-3" aria-hidden="true" />
+                            <span>Swap</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleRelease(entry.id)}
+                            title="Release IP back to free pool"
+                            className="min-h-[34px] inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-[11px] text-amber-200 cursor-pointer disabled:opacity-50"
+                          >
+                            <RotateCcw className="size-3" aria-hidden="true" />
+                            <span>Release</span>
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"

@@ -971,6 +971,88 @@ export async function allocateOvhTunnelIp(input: {
   return candidate;
 }
 
+/**
+ * Atomically claims a specific free IP pool row (by id or publicIpv4) for a target VM/server.
+ * Used by Admin IP Swap / Cross-Region Migration so two requests cannot claim the same IP.
+ */
+export async function claimSpecificOvhTunnelIp(input: {
+  id: string;
+  serverId: string;
+  vmid: number;
+  ownerEmail?: string | undefined;
+}): Promise<{ ok: boolean; entry?: OvhTunnelIpEntry; error?: string }> {
+  await seedFromEnvIfNeeded();
+  const key = input.id.trim();
+  if (!key) return { ok: false, error: "Target IP id is required." };
+  const cleanOwner = input.ownerEmail?.trim().toLowerCase() || undefined;
+
+  const pool = getPgPool();
+  if (pool) {
+    if (!(await ensurePgTable(pool))) {
+      return { ok: false, error: "IP pool database is temporarily unavailable." };
+    }
+    try {
+      await listOvhTunnelIps();
+      const res = await pool.query(
+        `
+        UPDATE public.infra_ip_pool
+        SET status = 'assigned',
+            assigned_server_id = $1,
+            assigned_vmid = $2,
+            assigned_owner_email = $3,
+            updated_at = NOW()
+        WHERE (id = $4 OR public_ipv4 = $4)
+          AND status = 'free'
+        RETURNING *
+        `,
+        [input.serverId, input.vmid, cleanOwner ?? null, key],
+      );
+      if (res.rows[0]) {
+        const claimed = mapPgRow(res.rows[0] as Record<string, unknown>);
+        const all = await listOvhTunnelIps();
+        writeDiskPool(all);
+        return { ok: true, entry: claimed };
+      }
+      const existing = await pool.query(
+        `SELECT status, assigned_vmid, public_ipv4 FROM public.infra_ip_pool WHERE id = $1 OR public_ipv4 = $1 LIMIT 1`,
+        [key],
+      );
+      if (!existing.rows[0]) {
+        return { ok: false, error: "Target IP entry not found in IP pool." };
+      }
+      const row = existing.rows[0] as { status?: string; assigned_vmid?: number; public_ipv4?: string };
+      return {
+        ok: false,
+        error: `Target IP ${row.public_ipv4 || key} is not free (status: ${row.status || "assigned"}${row.assigned_vmid ? `, VMID ${row.assigned_vmid}` : ""}).`,
+      };
+    } catch {
+      return { ok: false, error: "Failed to claim target IP atomically." };
+    }
+  }
+
+  const entries = readDiskPool();
+  const target = entries.find((e) => e.id === key || e.publicIpv4 === key);
+  if (!target) {
+    return { ok: false, error: "Target IP entry not found in IP pool." };
+  }
+  if (target.status !== "free") {
+    return {
+      ok: false,
+      error: `Target IP ${target.publicIpv4} is not free (status: ${target.status}${target.assignedVmid ? `, VMID ${target.assignedVmid}` : ""}).`,
+    };
+  }
+
+  target.status = "assigned";
+  target.assignedServerId = input.serverId;
+  target.assignedVmid = input.vmid;
+  if (cleanOwner) target.assignedOwnerEmail = cleanOwner;
+  target.updatedAt = new Date().toISOString();
+
+  writeDiskPool(entries);
+  await syncEntryToPg(target);
+  return { ok: true, entry: target };
+}
+
 export async function releaseOvhTunnelIp(idOrServerId: string): Promise<OvhTunnelIpEntry | null> {
   const key = idOrServerId.trim();
   const entries = await listOvhTunnelIps();

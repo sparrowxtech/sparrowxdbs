@@ -24,7 +24,6 @@ import {
   HardwarePinGridWatermark,
 } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
-import { Real3DProcessorChip } from "@/components/ui/Real3DProcessorChip";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
@@ -414,82 +413,64 @@ export function SparrowxInfraEngine() {
           />
 
           <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-              {/* Left Column */}
-              <div className="lg:col-span-8 space-y-6 text-left max-w-3xl min-w-0">
-                <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
-                  Mumbai, India · KVM NVMe Compute
-                </p>
+            <div className="space-y-6 text-left max-w-3xl min-w-0">
+              <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
+                Mumbai, India · KVM NVMe Compute
+              </p>
 
-                <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
-                  Affordable Indian Cloud to Power Your Ideas.
-                </h1>
+              <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
+                Affordable Indian Cloud to Power Your Ideas.
+              </h1>
 
-                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                  Deploy fast, reliable KVM cloud servers on our{" "}
-                  <strong className="text-white">Mumbai, India (IN · BOM) infrastructure node</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
-                </p>
+              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
+                Deploy fast, reliable KVM cloud servers on our{" "}
+                <strong className="text-white">Mumbai, India (IN · BOM) infrastructure node</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
+              </p>
 
-                {/* CTA Row */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => jumpToPlans("vps", "cards")}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors cursor-pointer"
-                  >
-                    <span>Explore {INFRA_PLANS.length} India Plans</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </button>
-                  <a
-                    href="#processors"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-black/60 backdrop-blur-sm hover:bg-white/[0.08] text-white font-semibold px-5 py-3 text-sm transition-colors"
-                  >
-                    <span>Explore Core Compute</span>
-                  </a>
-                </div>
-
-                {/* Refined 3-Column Hardware Spec Strip */}
-                <div className="max-w-xl grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 sm:gap-4 pt-6 mt-2 border-t border-white/[0.1]">
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      High-Speed
-                    </div>
-                    <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
-                      Dedicated Compute Power
-                    </div>
-                  </div>
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      KVM + NVMe
-                    </div>
-                    <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
-                      Enterprise RAID Storage
-                    </div>
-                  </div>
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
-                      IN · BOM
-                    </div>
-                    <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
-                      Mumbai, India Node
-                    </div>
-                  </div>
-                </div>
+              {/* CTA Row */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => jumpToPlans("vps", "cards")}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold px-6 py-3 text-sm transition-colors cursor-pointer"
+                >
+                  <span>Explore {INFRA_PLANS.length} India Plans</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </button>
+                <a
+                  href="#processors"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-black/60 backdrop-blur-sm hover:bg-white/[0.08] text-white font-semibold px-5 py-3 text-sm transition-colors"
+                >
+                  <span>Explore Core Compute</span>
+                </a>
               </div>
 
-              {/* Right Column: Interactive 3D Core Compute Node */}
-              <div className="lg:col-span-4 flex flex-col items-center lg:items-end justify-center">
-                <div className="w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[340px]">
-                  <Real3DProcessorChip
-                    variant="xeon"
-                    alt="Interactive 3D Core Compute Node"
-                    size="lg"
-                    autoActivate
-                  />
+              {/* Refined 3-Column Hardware Spec Strip */}
+              <div className="max-w-xl grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 sm:gap-4 pt-6 mt-2 border-t border-white/[0.1]">
+                <div>
+                  <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
+                    High-Speed
+                  </div>
+                  <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
+                    Dedicated Compute Power
+                  </div>
                 </div>
-                <p className="mt-2 font-mono text-[11px] tracking-[0.14em] uppercase text-zinc-400 text-center lg:text-right">
-                  Core Compute ECC · Drag or Hover
-                </p>
+                <div>
+                  <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
+                    KVM + NVMe
+                  </div>
+                  <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
+                    Enterprise RAID Storage
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
+                    IN · BOM
+                  </div>
+                  <div className="mt-0.5 text-[11px] sm:text-xs text-zinc-400">
+                    Mumbai, India Node
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
 } from "@/lib/infra-plans";
 import {
   allocateOvhTunnelIp,
+  claimSpecificOvhTunnelIp,
   getOvhIpPoolSummary,
   getRegionNetworkDefaults,
   listOvhTunnelIps,
@@ -4756,5 +4757,398 @@ export async function applyFleetLowLatencyMaintenance(
     skipped,
     failed,
     results,
+  };
+}
+
+/**
+ * Rewrites the `bridge=` token inside a Proxmox `net0` string while preserving the exact
+ * VM MAC address and NIC options (e.g. firewall=1) so guest netplan/cloud-init matches stay intact.
+ */
+export function rewriteNet0Bridge(existingNet0: string | undefined, newBridge: string): string {
+  const cleanBridge = newBridge.trim() || "vmbr1";
+  const raw = (existingNet0 || "").trim();
+  if (!raw) return `virtio,bridge=${cleanBridge},firewall=1`;
+  if (/bridge=[^,]+/i.test(raw)) {
+    return raw.replace(/bridge=[^,]+/i, `bridge=${cleanBridge}`);
+  }
+  return `${raw},bridge=${cleanBridge}`;
+}
+
+export interface SwapServerIpInput {
+  serverId: string;
+  targetIpId?: string | undefined;
+  targetRegion?: string | undefined;
+  forceReboot?: boolean | undefined;
+}
+
+export interface SwapServerIpResult {
+  ok: boolean;
+  statusCode?: number;
+  error?: string;
+  server?: ManagedInfraServer;
+  previousIp?: string;
+  previousRegion?: string;
+  newIp?: string;
+  newRegion?: string;
+  releasedOldIp?: boolean;
+  applyMethod?: "guest_agent_hot" | "reboot" | "config_only" | "registry_only";
+  warning?: string;
+}
+
+function buildGuestHotIpSwapScript(params: {
+  tunnelPrivateIp: string;
+  cidrPrefix: number;
+  gateway: string;
+}): string {
+  const nameservers = (process.env.PROXMOX_NAMESERVERS || process.env.PVE_NAMESERVERS || "1.1.1.1 8.8.8.8")
+    .trim()
+    .split(/\s+/)
+    .filter((s) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s));
+  const dnsList = nameservers.length > 0 ? nameservers : ["1.1.1.1", "8.8.8.8"];
+  const dnsYaml = dnsList.join(", ");
+  const dnsSpace = dnsList.join(" ");
+
+  return `#!/bin/bash
+set -euo pipefail
+NEW_IP="${params.tunnelPrivateIp}"
+CIDR="${params.cidrPrefix}"
+GW="${params.gateway}"
+
+NIC="$(ip route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}' || true)"
+if [ -z "$NIC" ] || [ "$NIC" = "lo" ]; then
+  NIC="$(ip -o link show | awk -F': ' '$2 != "lo" && $2 !~ /^(docker|br-|veth|virbr|tun|wg)/ {print $2; exit}' || true)"
+fi
+if [ -z "$NIC" ]; then
+  echo "ERR: Could not detect primary network interface" >&2
+  exit 2
+fi
+MAC="$(cat "/sys/class/net/$NIC/address" 2>/dev/null || true)"
+
+if command -v netplan >/dev/null 2>&1 && [ -d /etc/netplan ]; then
+  TARGET_YAML="/etc/netplan/50-cloud-init.yaml"
+  rm -f /etc/netplan/99-sparrowx-ip.yaml 2>/dev/null || true
+  if [ -n "$MAC" ]; then
+    cat > "$TARGET_YAML" <<EOF
+network:
+  version: 2
+  ethernets:
+    $NIC:
+      match:
+        macaddress: $MAC
+      set-name: $NIC
+      dhcp4: false
+      addresses:
+        - $NEW_IP/$CIDR
+      routes:
+        - to: default
+          via: $GW
+      nameservers:
+        addresses: [${dnsYaml}]
+EOF
+  else
+    cat > "$TARGET_YAML" <<EOF
+network:
+  version: 2
+  ethernets:
+    $NIC:
+      dhcp4: false
+      addresses:
+        - $NEW_IP/$CIDR
+      routes:
+        - to: default
+          via: $GW
+      nameservers:
+        addresses: [${dnsYaml}]
+EOF
+  fi
+  chmod 600 "$TARGET_YAML"
+  netplan apply
+elif [ -f /etc/network/interfaces.d/50-cloud-init ] || [ -d /etc/network/interfaces.d ]; then
+  cat > /etc/network/interfaces.d/50-cloud-init <<EOF
+auto $NIC
+iface $NIC inet static
+    address $NEW_IP/$CIDR
+    gateway $GW
+    dns-nameservers ${dnsSpace}
+EOF
+  ip addr flush dev "$NIC" scope global || true
+  ip addr add "$NEW_IP/$CIDR" dev "$NIC"
+  ip link set "$NIC" up
+  ip route replace default via "$GW" dev "$NIC"
+elif command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+  CON="$(nmcli -t -f NAME,DEVICE con show --active | awk -F: -v d="$NIC" '$2==d{print $1; exit}' || true)"
+  if [ -z "$CON" ]; then
+    CON="$(nmcli -t -f NAME,DEVICE con show | awk -F: -v d="$NIC" '$2==d{print $1; exit}' || true)"
+  fi
+  if [ -n "$CON" ]; then
+    nmcli con mod "$CON" ipv4.method manual ipv4.addresses "$NEW_IP/$CIDR" ipv4.gateway "$GW" ipv4.dns "${dnsSpace}" ipv6.ignore-auto-dns yes || true
+    nmcli con up "$CON" || true
+  fi
+  ip addr show dev "$NIC" | grep -qF "$NEW_IP/" || {
+    ip addr flush dev "$NIC" scope global || true
+    ip addr add "$NEW_IP/$CIDR" dev "$NIC"
+    ip route replace default via "$GW" dev "$NIC"
+  }
+else
+  ip addr flush dev "$NIC" scope global || true
+  ip addr add "$NEW_IP/$CIDR" dev "$NIC"
+  ip link set "$NIC" up
+  ip route replace default via "$GW" dev "$NIC"
+fi
+
+ip -4 addr show dev "$NIC" | grep -qF "$NEW_IP/"
+echo "OK: $NIC configured with $NEW_IP/$CIDR gw $GW"
+`;
+}
+
+/**
+ * Atomically swaps an existing VPS onto a free IP from the pool (supporting cross-region swaps
+ * such as sg-sin/vmbr1 -> in-mum/vmbr2), updates Proxmox net0/ipconfig0 + Cloud-Init, applies
+ * live via QEMU Guest Agent (with clean reboot fallback), and releases the old IP back to free.
+ * Rolls back the newly claimed IP if Proxmox refuses the config update.
+ */
+export async function swapServerIp(input: SwapServerIpInput): Promise<SwapServerIpResult> {
+  hydrateServerStoreFromDisk();
+  const serverId = (input.serverId || "").trim();
+  const targetIpId = (input.targetIpId || "").trim();
+  const targetRegionRaw = (input.targetRegion || "").trim();
+
+  if (!serverId) {
+    return { ok: false, statusCode: 400, error: "serverId is required." };
+  }
+  if (!targetIpId && !targetRegionRaw) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Select a free target IP or target region to swap into.",
+    };
+  }
+
+  const server = serverStore.get(serverId);
+  if (!server) {
+    return { ok: false, statusCode: 404, error: "Target server not found." };
+  }
+  if (server.provisioningState === "cloning" || server.provisioningState === "configuring") {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "Cannot swap IP while the server is actively provisioning.",
+    };
+  }
+  if (!server.vmid || server.vmid <= 0) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Server does not have an assigned VMID yet. Deploy it from the queue instead.",
+    };
+  }
+
+  const previousIp = server.ipv4;
+  const previousRegion = server.region;
+
+  // Locate the old pool row (if any) before claiming the new IP
+  const allBefore = await listOvhTunnelIps();
+  const oldEntry =
+    allBefore.find(
+      (e) =>
+        e.status === "assigned" &&
+        (e.assignedServerId === server.id ||
+          e.assignedVmid === server.vmid ||
+          (previousIp && previousIp !== "Unassigned" && e.publicIpv4 === previousIp)),
+    ) ?? null;
+
+  // Atomically claim the new free IP
+  let newEntry = null;
+  if (targetIpId) {
+    const claim = await claimSpecificOvhTunnelIp({
+      id: targetIpId,
+      serverId: server.id,
+      vmid: server.vmid,
+      ownerEmail: server.ownerEmail,
+    });
+    if (!claim.ok || !claim.entry) {
+      return { ok: false, statusCode: 400, error: claim.error || "Target IP is unavailable." };
+    }
+    newEntry = claim.entry;
+  } else {
+    const allocated = await allocateOvhTunnelIp({
+      serverId: server.id,
+      vmid: server.vmid,
+      ownerEmail: server.ownerEmail,
+      region: targetRegionRaw,
+    });
+    if (!allocated) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `No free IP addresses available in region '${normalizeInfraRegion(targetRegionRaw)}'.`,
+      };
+    }
+    newEntry = allocated;
+  }
+
+  if (oldEntry && newEntry.id === oldEntry.id) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Server is already assigned to that IP address.",
+    };
+  }
+  if (previousIp && newEntry.publicIpv4 === previousIp) {
+    await releaseOvhTunnelIp(newEntry.id);
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Target IP matches the server's current IP address.",
+    };
+  }
+
+  let applyMethod: SwapServerIpResult["applyMethod"] = "registry_only";
+  let activeNode = resolveRealProxmoxNode(server.node, "spa");
+
+  if (getProxmoxConfigStatus().configured) {
+    let encNode = encodeURIComponent(activeNode);
+    const encVmid = encodeURIComponent(String(server.vmid));
+
+    let existingCfgRes = await callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/config`).catch(
+      () => ({ ok: false, data: undefined, error: "Unable to read VM config" }),
+    );
+    if (!existingCfgRes.ok) {
+      const health = await probeProxmoxClusterHealth().catch(() => null);
+      const discovered = health
+        ? resolveRealProxmoxNode(health.proxmox.node, activeNode)
+        : activeNode;
+      if (discovered && discovered !== activeNode) {
+        activeNode = discovered;
+        encNode = encodeURIComponent(activeNode);
+        existingCfgRes = await callProxmoxApi("GET", `/nodes/${encNode}/qemu/${encVmid}/config`).catch(
+          () => ({ ok: false, data: undefined, error: "Unable to read VM config" }),
+        );
+      }
+    }
+
+    const existingCfg =
+      existingCfgRes.ok && existingCfgRes.data && typeof existingCfgRes.data === "object"
+        ? (existingCfgRes.data as Record<string, unknown>)
+        : {};
+    const existingNet0 = typeof existingCfg.net0 === "string" ? existingCfg.net0 : undefined;
+    const nextNet0 = rewriteNet0Bridge(existingNet0, newEntry.bridge);
+    const nameservers =
+      (process.env.PROXMOX_NAMESERVERS || process.env.PVE_NAMESERVERS || "1.1.1.1 8.8.8.8").trim();
+
+    const cfgPayload: Record<string, string | number> = {
+      net0: nextNet0,
+      ipconfig0: `ip=${newEntry.tunnelPrivateIp}/${newEntry.cidrPrefix},gw=${newEntry.gateway}`,
+      nameserver: nameservers,
+      description: `SparrowX VPS | Order: ${server.id} | Owner: ${server.ownerEmail || "admin"} | Public IP: ${newEntry.publicIpv4} | Tunnel IP: ${newEntry.tunnelPrivateIp}/${newEntry.cidrPrefix} (${newEntry.bridge})`,
+    };
+
+    const putRes = await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/config`, cfgPayload);
+    if (!putRes.ok) {
+      // Roll back the claimed IP cleanly so the pool and server stay consistent
+      await releaseOvhTunnelIp(newEntry.id).catch(() => {});
+      return {
+        ok: false,
+        statusCode: 502,
+        error: putRes.error || "Failed to update VM network configuration. Rolled back IP swap.",
+      };
+    }
+
+    // Regenerate Cloud-Init drive so the new IP persists across all future reboots
+    await callProxmoxApi("PUT", `/nodes/${encNode}/qemu/${encVmid}/cloudinit`).catch(() => {});
+
+    const statusRes = await callProxmoxApi(
+      "GET",
+      `/nodes/${encNode}/qemu/${encVmid}/status/current`,
+    ).catch(() => ({ ok: false, data: undefined }));
+    const vmRunning =
+      statusRes.ok &&
+      statusRes.data &&
+      typeof statusRes.data === "object" &&
+      String((statusRes.data as Record<string, unknown>).status || "").toLowerCase() === "running";
+
+    if (!vmRunning) {
+      applyMethod = "config_only";
+    } else {
+      const isWindows = (server.os || "").toLowerCase().includes("windows");
+      let hotApplied = false;
+      if (!input.forceReboot && !isWindows) {
+        const agentAlive = await pingProxmoxGuestAgent(activeNode, server.vmid).catch(() => false);
+        if (agentAlive) {
+          const script = buildGuestHotIpSwapScript({
+            tunnelPrivateIp: newEntry.tunnelPrivateIp,
+            cidrPrefix: newEntry.cidrPrefix,
+            gateway: newEntry.gateway,
+          });
+          const execRes = await execProxmoxGuestAgent(
+            activeNode,
+            server.vmid,
+            ["/bin/bash", "-s"],
+            script,
+            15_000,
+          ).catch(() => ({ ok: false, exitcode: 1 }));
+          if (execRes.ok && (execRes.exitcode ?? 0) === 0) {
+            hotApplied = true;
+            applyMethod = "guest_agent_hot";
+          }
+        }
+      }
+
+      if (!hotApplied) {
+        const rebootRes = await callProxmoxApi(
+          "POST",
+          `/nodes/${encNode}/qemu/${encVmid}/status/reboot`,
+        ).catch(() => ({ ok: false }));
+        if (!rebootRes.ok) {
+          await callProxmoxApi(
+            "POST",
+            `/nodes/${encNode}/qemu/${encVmid}/status/reset`,
+          ).catch(() => {});
+        }
+        applyMethod = "reboot";
+      }
+    }
+  }
+
+  // Commit updated server record
+  const canonicalNewRegion = normalizeInfraRegion(newEntry.region);
+  server.node = activeNode;
+  server.ipv4 = newEntry.publicIpv4;
+  server.tunnelPrivateIp = newEntry.tunnelPrivateIp;
+  server.tunnelGateway = newEntry.gateway;
+  server.tunnelBridge = newEntry.bridge;
+  server.region = canonicalNewRegion;
+  server.wireguardEnabled = true;
+  server.wireguardIp = `${newEntry.tunnelPrivateIp}/${newEntry.cidrPrefix}`;
+  server.ipConflict = false;
+  serverStore.set(server.id, server);
+  persistServerStoreToDisk();
+
+  // Safely release old IP back to free pool only if no other active server references it
+  let releasedOldIp = false;
+  if (oldEntry && oldEntry.id !== newEntry.id) {
+    const stillUsedElsewhere = Array.from(serverStore.values()).some(
+      (s) => s.id !== server.id && s.ipv4 === oldEntry.publicIpv4,
+    );
+    if (!stillUsedElsewhere) {
+      const released = await releaseOvhTunnelIp(oldEntry.id).catch(() => null);
+      releasedOldIp = Boolean(released);
+    }
+  }
+
+  const warning = !newEntry.natBound
+    ? `New IP ${newEntry.publicIpv4} is syncing 1:1 NAT on the ${canonicalNewRegion} gateway daemon (usually ready within 5s).`
+    : undefined;
+
+  return {
+    ok: true,
+    server,
+    previousIp,
+    previousRegion,
+    newIp: newEntry.publicIpv4,
+    newRegion: canonicalNewRegion,
+    releasedOldIp,
+    applyMethod,
+    ...(warning ? { warning } : {}),
   };
 }
