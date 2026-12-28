@@ -20,10 +20,11 @@
 
 @theme inline {
   --font-sans:
-    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display:
-    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -189,6 +190,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -275,7 +277,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 
 h1,
@@ -2829,6 +2831,218 @@ dialog.spx-native-dialog.spx-drawer-dialog {
 .spx-dash-root[data-dash-theme="light"] img[src*="sparrowx-logo"],
 .spx-dash-root[data-dash-theme="light"] img[src*="sparrowx-silver"] {
   filter: invert(0.92) contrast(1.15);
+}
+
+/* ==========================================================================
+ * SparrowX Database Studio (.spx-db-studio) — Supabase-Grade Tokens
+ * Scoped to db.sparrowx.net / SovereignDatabaseStudio so other services keep
+ * their existing visual systems untouched.
+ * ========================================================================== */
+
+.spx-db-studio,
+.spx-db-studio[data-dash-theme="dark"] {
+  color-scheme: dark;
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Core DB Studio surfaces & borders */
+  --spx-db-bg: #121212;
+  --spx-db-surface: #171717;
+  --spx-db-surface-elevated: #1c1c1c;
+  --spx-db-surface-hover: #232323;
+  --spx-db-surface-active: #2a2a2a;
+  --spx-db-border: #2e2e2e;
+  --spx-db-border-subtle: #242424;
+  --spx-db-border-strong: #3e3e3e;
+
+  /* DB Studio typography ink */
+  --spx-db-text: #ededed;
+  --spx-db-text-secondary: #b4b4b4;
+  --spx-db-text-muted: #8f8f8f;
+
+  /* Supabase-grade emerald accent */
+  --spx-db-emerald: #3ecf8e;
+  --spx-db-emerald-hover: #34b27b;
+  --spx-db-emerald-muted: rgba(62, 207, 142, 0.12);
+  --spx-db-emerald-border: rgba(62, 207, 142, 0.35);
+  --spx-db-emerald-ink: #0b1f16;
+
+  /* Semantic theme bindings */
+  --background: var(--spx-db-bg);
+  --foreground: var(--spx-db-text);
+  --card: var(--spx-db-surface);
+  --card-foreground: var(--spx-db-text);
+  --popover: var(--spx-db-surface-elevated);
+  --popover-foreground: var(--spx-db-text);
+  --primary: var(--spx-db-emerald);
+  --primary-foreground: var(--spx-db-emerald-ink);
+  --secondary: var(--spx-db-surface-elevated);
+  --secondary-foreground: var(--spx-db-text);
+  --muted: var(--spx-db-surface);
+  --muted-foreground: var(--spx-db-text-muted);
+  --accent: var(--spx-db-surface-hover);
+  --accent-foreground: var(--spx-db-text);
+  --border: var(--spx-db-border);
+  --input: var(--spx-db-border);
+  --ring: var(--spx-db-emerald);
+  --success: var(--spx-db-emerald);
+  --sidebar: var(--spx-db-surface);
+  --sidebar-foreground: var(--spx-db-text);
+  --sidebar-primary: var(--spx-db-emerald);
+  --sidebar-primary-foreground: var(--spx-db-emerald-ink);
+  --sidebar-accent: var(--spx-db-surface-elevated);
+  --sidebar-accent-foreground: var(--spx-db-text);
+  --sidebar-border: var(--spx-db-border-subtle);
+  --sidebar-ring: var(--spx-db-emerald);
+
+  --scrollbar-thumb: #333333;
+  --scrollbar-track: #121212;
+  background-color: var(--spx-db-bg);
+  color: var(--spx-db-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.spx-db-studio :is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.spx-db-studio :is(code, pre, kbd, samp, .font-mono) {
+  font-family: var(--font-mono);
+}
+
+.spx-db-studio :is(table, .tabular-nums) {
+  font-variant-numeric: tabular-nums;
+}
+
+.spx-db-studio ::selection {
+  background-color: rgba(62, 207, 142, 0.28);
+  color: inherit;
+}
+
+.spx-db-studio :is(select, option) {
+  background-color: var(--spx-db-surface-elevated);
+  color: var(--spx-db-text);
+}
+
+.spx-db-studio .spx-db-surface {
+  background-color: var(--spx-db-surface);
+  border-color: var(--spx-db-border);
+}
+
+.spx-db-studio .spx-db-surface-elevated {
+  background-color: var(--spx-db-surface-elevated);
+  border-color: var(--spx-db-border);
+}
+
+.spx-db-studio .spx-db-accent-btn {
+  background-color: var(--spx-db-emerald);
+  color: var(--spx-db-emerald-ink);
+  border-color: var(--spx-db-emerald-border);
+}
+
+.spx-db-studio .spx-db-accent-btn:hover:not(:disabled) {
+  background-color: var(--spx-db-emerald-hover);
+}
+
+/* Adaptive Light Mode — scoped to .spx-db-studio */
+.spx-db-studio[data-dash-theme="light"],
+:root[data-spx-dash-theme="light"] .spx-db-studio[data-dash-theme="light"],
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] {
+  color-scheme: light;
+  --spx-db-bg: #f8f9fa;
+  --spx-db-surface: #ffffff;
+  --spx-db-surface-elevated: #f1f3f5;
+  --spx-db-surface-hover: #e9ecef;
+  --spx-db-surface-active: #dee2e6;
+  --spx-db-border: #e2e8f0;
+  --spx-db-border-subtle: #edf0f3;
+  --spx-db-border-strong: #cbd5e1;
+
+  --spx-db-text: #171717;
+  --spx-db-text-secondary: #475569;
+  --spx-db-text-muted: #64748b;
+
+  --spx-db-emerald: #059669;
+  --spx-db-emerald-hover: #047857;
+  --spx-db-emerald-muted: rgba(16, 185, 129, 0.1);
+  --spx-db-emerald-border: rgba(5, 150, 105, 0.3);
+  --spx-db-emerald-ink: #ffffff;
+
+  --background: var(--spx-db-bg);
+  --foreground: var(--spx-db-text);
+  --card: var(--spx-db-surface);
+  --card-foreground: var(--spx-db-text);
+  --popover: var(--spx-db-surface);
+  --popover-foreground: var(--spx-db-text);
+  --primary: var(--spx-db-emerald);
+  --primary-foreground: var(--spx-db-emerald-ink);
+  --secondary: var(--spx-db-surface-elevated);
+  --secondary-foreground: var(--spx-db-text);
+  --muted: var(--spx-db-surface-elevated);
+  --muted-foreground: var(--spx-db-text-muted);
+  --accent: var(--spx-db-surface-hover);
+  --accent-foreground: var(--spx-db-text);
+  --border: var(--spx-db-border);
+  --input: var(--spx-db-border-strong);
+  --ring: var(--spx-db-emerald);
+  --success: var(--spx-db-emerald);
+  --sidebar: var(--spx-db-surface);
+  --sidebar-foreground: var(--spx-db-text);
+  --sidebar-primary: var(--spx-db-emerald);
+  --sidebar-primary-foreground: var(--spx-db-emerald-ink);
+  --sidebar-accent: var(--spx-db-surface-elevated);
+  --sidebar-accent-foreground: var(--spx-db-text);
+  --sidebar-border: var(--spx-db-border-subtle);
+  --sidebar-ring: var(--spx-db-emerald);
+
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-track: #f8f9fa;
+  background-color: var(--spx-db-bg);
+  color: var(--spx-db-text);
+}
+
+/* Refine Supabase dark utility hex surfaces when .spx-db-studio switches to light mode */
+.spx-dash-root.spx-db-studio[data-dash-theme="light"],
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] .bg-\[\#121212\]:not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
+  background-color: var(--spx-db-bg);
+}
+
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] .bg-\[\#171717\]:not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
+  background-color: var(--spx-db-surface);
+}
+
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] .bg-\[\#1c1c1c\]:not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *),
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] .bg-\[\#1C1C1C\]:not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
+  background-color: var(--spx-db-surface-elevated);
+}
+
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] :is(.border-\[\#2e2e2e\], .border-\[\#2E2E2E\], .border-\[\#242424\], .border-\[\#3e3e3e\], .border-\[\#3E3E3E\]):not(pre):not(pre *):not(.spx-terminal-dark):not(.spx-terminal-dark *):not(.spx-preserve-dark):not(.spx-preserve-dark *) {
+  border-color: var(--spx-db-border);
+}
+
+.spx-dash-root.spx-db-studio[data-dash-theme="light"] :is(.text-\[\#3ECF8E\], .text-\[\#3ecf8e\]):not(pre *):not(.spx-terminal-dark *):not(.spx-preserve-dark *) {
+  color: var(--spx-db-emerald);
+}
+
+/* Preserve readable dark ink on solid Supabase emerald CTAs */
+.spx-db-studio :is(button, a):is(.bg-\[\#3ECF8E\], .bg-\[\#3ecf8e\]) {
+  color: #0b1f16;
+}
+
+.spx-db-studio[data-dash-theme="light"] :is(button, a):is(.bg-\[\#3ECF8E\], .bg-\[\#3ecf8e\]):hover:not(:disabled) {
+  background-color: #34b27b;
+}
+
+.spx-db-studio[data-dash-theme="light"] :is(pre, .spx-terminal-dark, .spx-preserve-dark) :is(.text-\[\#3ECF8E\], .text-\[\#3ecf8e\]) {
+  color: #3ecf8e;
 }
 
 

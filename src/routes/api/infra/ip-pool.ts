@@ -50,13 +50,17 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           const { listProxmoxTemplates, listQueuedAwaitingIpServers } = await import(
             "@/lib/server/proxmox.server"
           );
+          const { getInfraMaintainerStatus } = await import(
+            "@/lib/server/infra-maintainer.server"
+          );
           const [summary, templates] = await Promise.all([
             getOvhIpPoolSummary(),
             listProxmoxTemplates().catch(() => []),
           ]);
           const queuedServers = listQueuedAwaitingIpServers();
+          const maintainer = getInfraMaintainerStatus();
           return Response.json(
-            { ok: true, ...summary, queuedServers, templates },
+            { ok: true, ...summary, queuedServers, templates, maintainer },
             { headers: { "Cache-Control": "no-store" } },
           );
         } catch {
@@ -105,111 +109,75 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             );
           }
 
+          if (body.action === "test_connections") {
+            const { getProxmoxConnectionHealth, probeProxmoxClusterHealth } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            const { getInfraMaintainerStatus } = await import(
+              "@/lib/server/infra-maintainer.server"
+            );
+            const [pveRes, ovhRes] = await Promise.all([
+              probeProxmoxClusterHealth().catch((err) => ({
+                ok: false,
+                error: err instanceof Error ? err.message : "Proxmox probe failed",
+              })),
+              mod.probeOvhApiConnection().catch((err) => ({
+                ok: false,
+                configured: false,
+                latencyMs: 0,
+                error: err instanceof Error ? err.message : "OVH probe failed",
+              })),
+            ]);
+            const proxmoxHealth = getProxmoxConnectionHealth();
+            const ovhHealth = mod.getOvhConnectionHealth();
+            return Response.json(
+              {
+                ok: true,
+                proxmoxOk: pveRes.ok,
+                ovhOk: ovhRes.ok,
+                proxmoxHealth,
+                ovhHealth,
+                maintainer: getInfraMaintainerStatus(),
+                ...(pveRes.error ? { proxmoxError: pveRes.error } : {}),
+                ...(ovhRes.error ? { ovhError: ovhRes.error } : {}),
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "maintainer_toggle") {
+            const { pauseInfraMaintainer, resumeInfraMaintainer } = await import(
+              "@/lib/server/infra-maintainer.server"
+            );
+            const maintainer =
+              body.paused === true ? pauseInfraMaintainer() : resumeInfraMaintainer();
+            return Response.json(
+              { ok: true, maintainer },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           if (body.action === "admin_maintain") {
-            const actions: string[] = [];
-            let geoAdaptedCount = 0;
-            let syncedCount = 0;
-            let releasedOrphans = 0;
-
-            // Phase 1: GeoIP scan & automatic region adaptation on free IPs
-            const geoRes = await mod.reconcilePoolRegionsByGeo({ includeAssigned: false });
-            geoAdaptedCount += geoRes.updatedCount;
-            if (geoRes.updatedCount > 0) {
-              for (const u of geoRes.updates) {
-                actions.push(
-                  `GeoIP adapted ${u.publicIpv4}: ${u.previousRegion} → ${u.nextRegion}${u.geoCountryCode ? ` (${u.geoCountryCode}${u.geoCity ? ` · ${u.geoCity}` : ""})` : ""}.`,
-                );
-              }
-            } else {
-              actions.push(`GeoIP scan checked ${geoRes.scannedCount} free IP(s).`);
-            }
-
-            // Phase 2: Sync upstream OVHcloud Additional IPs if configured (non-fatal)
-            const hasOvhKeys = Boolean(
-              process.env.OVH_APP_KEY?.trim() &&
-                process.env.OVH_APP_SECRET?.trim() &&
-                process.env.OVH_CONSUMER_KEY?.trim(),
+            const { runInfraMaintainerCycle } = await import(
+              "@/lib/server/infra-maintainer.server"
             );
-            if (hasOvhKeys) {
-              const syncRes = await mod.syncOvhApiAdditionalIps({
-                region: "auto",
-                adaptRegionByGeo: true,
-                force: true,
-              });
-              if (syncRes.ok) {
-                syncedCount = syncRes.added.length;
-                geoAdaptedCount += syncRes.geoAdaptedCount;
-                actions.push(
-                  `OVH API sync complete (${syncRes.endpointUsed || "auto"}): ${syncRes.discoveredCount} discovered, ${syncRes.added.length} added, ${syncRes.geoAdaptedCount} region-adapted.`,
-                );
-              } else {
-                actions.push(
-                  `OVH API sync skipped: ${syncRes.error || "upstream unreachable"} (continuing local self-heal).`,
-                );
-              }
-            }
-
-            // Phase 3: Reconcile duplicate / orphaned IP assignments
-            const {
-              drainAwaitingIpServers,
-              listManagedInfraServers,
-              listQueuedAwaitingIpServers,
-            } = await import("@/lib/server/proxmox.server");
-            const { servers: liveServers } = await listManagedInfraServers({
-              reconcileIpAssignments: true,
-            });
-            const liveById = new Map(liveServers.map((s) => [s.id, s]));
-            const liveByIp = new Set(liveServers.map((s) => s.ipv4).filter(Boolean));
-            const liveByVmid = new Set(
-              liveServers
-                .filter((s) => s.subscriptionStatus !== "terminated" && typeof s.vmid === "number" && s.vmid > 0)
-                .map((s) => s.vmid),
-            );
-            const poolEntries = await mod.listOvhTunnelIps();
-            for (const entry of poolEntries) {
-              if (entry.status !== "assigned") continue;
-              const serverMatch = entry.assignedServerId ? liveById.get(entry.assignedServerId) : undefined;
-              const isTerminated = serverMatch?.subscriptionStatus === "terminated";
-              const stillHeldByLiveVm =
-                liveByIp.has(entry.publicIpv4) ||
-                (typeof entry.assignedVmid === "number" && liveByVmid.has(entry.assignedVmid));
-              if ((entry.assignedServerId && !serverMatch && !stillHeldByLiveVm) || (isTerminated && !stillHeldByLiveVm)) {
-                const released = await mod.releaseOvhTunnelIp(entry.id);
-                if (released) {
-                  releasedOrphans += 1;
-                  actions.push(
-                    `Released orphaned IP ${entry.publicIpv4} back to free pool (${entry.assignedServerId || "missing server"}).`,
-                  );
-                }
-              }
-            }
-
-            // Phase 4: Force-deploy stuck/queued VMs (adapting a free NAT-ready IP if needed)
-            const drain = await drainAwaitingIpServers({
-              includeFailed: true,
+            const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
+            const cycle = await runInfraMaintainerCycle({
+              trigger: "manual",
               forceAdoptCrossRegion: true,
+              syncOvh: true,
             });
-            if (drain.actions && drain.actions.length > 0) {
-              actions.push(...drain.actions);
-            }
-            if (drain.triggeredIds.length > 0) {
-              actions.push(
-                `Force-triggered Proxmox deployment for ${drain.triggeredIds.length} queued/failed server(s).`,
-              );
-            } else if (drain.reason) {
-              actions.push(drain.reason);
-            }
-
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
                 ok: true,
-                actions,
-                geoAdaptedCount,
-                syncedCount,
-                releasedOrphans,
-                autoDeployTriggered: drain.triggeredIds.length,
-                triggeredServerIds: drain.triggeredIds,
+                actions: cycle.actions,
+                geoAdaptedCount: cycle.geoAdaptedCount,
+                syncedCount: cycle.syncedCount,
+                releasedOrphans: cycle.releasedOrphans,
+                autoDeployTriggered: cycle.autoDeployTriggered,
+                triggeredServerIds: cycle.triggeredServerIds,
+                maintainer: cycle.status,
                 queuedServers: listQueuedAwaitingIpServers(),
                 ...summary,
               },

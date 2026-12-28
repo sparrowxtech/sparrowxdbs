@@ -11,21 +11,33 @@ type LifecycleAction =
   | "deprovision"
   | "list_audit";
 
+const ALLOWED_ACTIONS = new Set<LifecycleAction>([
+  "rotate_password",
+  "backup",
+  "export_sql",
+  "list_backups",
+  "upgrade_plan",
+  "suspend",
+  "resume",
+  "deprovision",
+  "list_audit",
+]);
+
 export const Route = createFileRoute("/api/db/lifecycle")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const {
           authorizeDbRequest,
-          checkDbRateLimit,
           extractClientIp,
         } = await import("@/lib/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
-        const rate = checkDbRateLimit(`lifecycle:${ip}`, 30, 60_000);
+        const rate = await checkRedisRateLimit(`lifecycle:${ip}`, 30, 60_000);
         if (!rate.allowed) {
           return Response.json(
             { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
           );
         }
 
@@ -41,25 +53,38 @@ export const Route = createFileRoute("/api/db/lifecycle")({
         } catch {
           return Response.json(
             { ok: false, error: "Invalid JSON payload" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
-        const action = body.action;
-        const dbName = String(body.dbName || "").trim();
-        const email = body.email ? String(body.email).trim().toLowerCase() : undefined;
+        const action = typeof body.action === "string" ? (body.action.trim() as LifecycleAction) : undefined;
+        const dbName = typeof body.dbName === "string" ? body.dbName.trim() : "";
+        const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : undefined;
+        const safeLabel =
+          typeof body.label === "string" && body.label.trim()
+            ? body.label.trim().slice(0, 64)
+            : "Manual Snapshot";
+        const safePlanId =
+          typeof body.planId === "string" ? body.planId.trim().slice(0, 32) : "";
 
         if (!action) {
           return Response.json(
             { ok: false, error: "action is required" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+
+        if (!ALLOWED_ACTIONS.has(action)) {
+          return Response.json(
+            { ok: false, error: `Unsupported action: ${action.slice(0, 40)}` },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
         if (action !== "list_audit" && !dbName) {
           return Response.json(
             { ok: false, error: `dbName is required for action "${action}"` },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -70,7 +95,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
         if (!auth.authorized) {
           return Response.json(
             { ok: false, error: auth.reason || "Unauthorized" },
-            { status: 401 },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -89,17 +114,17 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, ...creds });
+              return Response.json({ ok: true, ...creds }, { headers: { "Cache-Control": "no-store" } });
             }
             case "backup": {
               const snapshot = await provisioner.createDatabaseSnapshot(
                 dbName,
                 actor,
-                body.label || "Manual Snapshot",
+                safeLabel,
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, snapshot });
+              return Response.json({ ok: true, snapshot }, { headers: { "Cache-Control": "no-store" } });
             }
             case "export_sql": {
               const dump = await provisioner.exportTenantDatabaseSql(
@@ -120,16 +145,16 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, snapshots });
+              return Response.json({ ok: true, snapshots }, { headers: { "Cache-Control": "no-store" } });
             }
             case "upgrade_plan": {
-              if (!body.planId) {
+              if (!safePlanId) {
                 return Response.json(
                   { ok: false, error: "planId is required for upgrade_plan" },
-                  { status: 400 },
+                  { status: 400, headers: { "Cache-Control": "no-store" } },
                 );
               }
-              const targetPlan = body.planId.trim().toLowerCase();
+              const targetPlan = safePlanId.toLowerCase();
               const isFreePlan =
                 targetPlan === "db-free" || targetPlan === "free" || targetPlan === "sandbox";
               if (!auth.isAdmin && !isFreePlan) {
@@ -148,7 +173,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
               }
               const updated = await provisioner.updateDatabasePlanOrStatus(
                 dbName,
-                { planId: body.planId },
+                { planId: safePlanId },
                 actor,
                 auth.isAdmin,
                 auth.tenantId,
@@ -158,11 +183,11 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 category: "billing",
                 severity: "info",
                 service: "SparrowX Cloud DB",
-                title: `DB Plan Updated · ${dbName} -> ${body.planId}`,
+                title: `DB Plan Updated · ${dbName} -> ${safePlanId}`,
                 ip,
-                fields: { Database: dbName, Plan: body.planId, Actor: actor },
+                fields: { Database: dbName, Plan: safePlanId, Actor: actor },
               });
-              return Response.json({ ok: true, database: updated });
+              return Response.json({ ok: true, database: updated }, { headers: { "Cache-Control": "no-store" } });
             }
             case "suspend": {
               const updated = await provisioner.updateDatabasePlanOrStatus(
@@ -172,7 +197,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, database: updated });
+              return Response.json({ ok: true, database: updated }, { headers: { "Cache-Control": "no-store" } });
             }
             case "resume": {
               if (!auth.isAdmin) {
@@ -191,7 +216,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, database: updated });
+              return Response.json({ ok: true, database: updated }, { headers: { "Cache-Control": "no-store" } });
             }
             case "deprovision": {
               const result = await provisioner.deprovisionDatabase(
@@ -209,7 +234,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 ip,
                 fields: { Database: dbName, Actor: actor },
               });
-              return Response.json({ ok: true, ...result });
+              return Response.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
             }
             case "list_audit": {
               const logs = await provisioner.listDbAuditLogs(
@@ -219,12 +244,12 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              return Response.json({ ok: true, logs });
+              return Response.json({ ok: true, logs }, { headers: { "Cache-Control": "no-store" } });
             }
             default:
               return Response.json(
                 { ok: false, error: `Unsupported action: ${String(action)}` },
-                { status: 400 },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
               );
           }
         } catch (err) {

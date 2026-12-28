@@ -1,7 +1,36 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 const activeRealtimeStreamsByDb = new Map<string, number>();
+let globalActiveRealtimeStreams = 0;
 const MAX_CONCURRENT_STREAMS_PER_DB = 4;
+const MAX_TOTAL_REALTIME_STREAMS = 100;
+const MAX_BROADCAST_PAYLOAD_BYTES = 16 * 1024;
+
+function reserveRealtimeSlot(dbName: string): { ok: true } | { ok: false; error: string } {
+  if (globalActiveRealtimeStreams >= MAX_TOTAL_REALTIME_STREAMS) {
+    return {
+      ok: false,
+      error: "Realtime server stream capacity reached. Please retry in a moment.",
+    };
+  }
+  const currentCount = activeRealtimeStreamsByDb.get(dbName) ?? 0;
+  if (currentCount >= MAX_CONCURRENT_STREAMS_PER_DB) {
+    return {
+      ok: false,
+      error: `Maximum ${MAX_CONCURRENT_STREAMS_PER_DB} concurrent Realtime streams active for ${dbName}. Close an unused tab and retry.`,
+    };
+  }
+  globalActiveRealtimeStreams += 1;
+  activeRealtimeStreamsByDb.set(dbName, currentCount + 1);
+  return { ok: true };
+}
+
+function releaseRealtimeSlot(dbName: string): void {
+  globalActiveRealtimeStreams = Math.max(0, globalActiveRealtimeStreams - 1);
+  const next = Math.max(0, (activeRealtimeStreamsByDb.get(dbName) ?? 1) - 1);
+  if (next === 0) activeRealtimeStreamsByDb.delete(dbName);
+  else activeRealtimeStreamsByDb.set(dbName, next);
+}
 
 export const Route = createFileRoute("/api/db/realtime")({
   server: {
@@ -18,11 +47,12 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         }
 
-        const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
+        const { authorizeDbRequest, extractClientIp } = await import(
           "@/lib/server/db-auth.server"
         );
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
-        const rate = checkDbRateLimit(`realtime-sse:${ip}`, 20, 60_000);
+        const rate = await checkRedisRateLimit(`realtime-sse:${ip}`, 20, 60_000);
         if (!rate.allowed) {
           return Response.json(
             { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
@@ -37,13 +67,11 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         }
 
-        const currentCount = activeRealtimeStreamsByDb.get(dbName) ?? 0;
-        if (currentCount >= MAX_CONCURRENT_STREAMS_PER_DB) {
+        // Reserve stream slot atomically BEFORE async DB open to prevent TOCTOU slot overshoot
+        const slot = reserveRealtimeSlot(dbName);
+        if (!slot.ok) {
           return Response.json(
-            {
-              ok: false,
-              error: `Maximum ${MAX_CONCURRENT_STREAMS_PER_DB} concurrent Realtime streams active for ${dbName}. Close an unused tab and retry.`,
-            },
+            { ok: false, error: slot.error },
             { status: 429, headers: { "Cache-Control": "no-store" } },
           );
         }
@@ -65,6 +93,7 @@ export const Route = createFileRoute("/api/db/realtime")({
             auth.tenantId,
           );
         } catch (err) {
+          releaseRealtimeSlot(dbName);
           const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
@@ -86,15 +115,14 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         }
 
-        activeRealtimeStreamsByDb.set(dbName, (activeRealtimeStreamsByDb.get(dbName) ?? 0) + 1);
-        const releaseStreamSlot = () => {
-          const next = Math.max(0, (activeRealtimeStreamsByDb.get(dbName) ?? 1) - 1);
-          if (next === 0) activeRealtimeStreamsByDb.delete(dbName);
-          else activeRealtimeStreamsByDb.set(dbName, next);
-        };
-
         const encoder = new TextEncoder();
         let streamCleanup: (() => Promise<void>) | null = null;
+        let slotReleased = false;
+        const releaseOnce = () => {
+          if (slotReleased) return;
+          slotReleased = true;
+          releaseRealtimeSlot(dbName);
+        };
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
             let closed = false;
@@ -109,11 +137,16 @@ export const Route = createFileRoute("/api/db/realtime")({
               }
             };
 
+            const onAbort = () => {
+              void cleanup();
+            };
+
             const cleanup = async () => {
               if (closed) return;
               closed = true;
-              releaseStreamSlot();
+              releaseOnce();
               clearInterval(heartbeatTimer);
+              request.signal.removeEventListener("abort", onAbort);
               await listener.close();
               try {
                 controller.close();
@@ -165,12 +198,11 @@ export const Route = createFileRoute("/api/db/realtime")({
                 });
             }, 5000);
 
-            request.signal.addEventListener("abort", () => {
-              void cleanup();
-            });
+            request.signal.addEventListener("abort", onAbort, { once: true });
           },
           cancel() {
             if (streamCleanup) void streamCleanup();
+            else releaseOnce();
           },
         });
 
@@ -186,15 +218,16 @@ export const Route = createFileRoute("/api/db/realtime")({
       },
 
       POST: async ({ request }) => {
-        const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
+        const { authorizeDbRequest, extractClientIp } = await import(
           "@/lib/server/db-auth.server"
         );
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
-        const rate = checkDbRateLimit(`realtime:${ip}`, 40, 60_000);
+        const rate = await checkRedisRateLimit(`realtime:${ip}`, 40, 60_000);
         if (!rate.allowed) {
           return Response.json(
             { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
           );
         }
 
@@ -207,13 +240,16 @@ export const Route = createFileRoute("/api/db/realtime")({
         } | null;
 
         const action = body?.action;
-        const dbName = String(body?.dbName || "").trim();
-        const email = body?.email ? String(body.email).trim().toLowerCase() : undefined;
+        const dbName = typeof body?.dbName === "string" ? body.dbName.trim() : "";
+        const email =
+          typeof body?.email === "string" && body.email.trim()
+            ? body.email.trim().toLowerCase()
+            : undefined;
 
         if (!action || !dbName) {
           return Response.json(
             { ok: false, error: "action and dbName are required" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -221,7 +257,7 @@ export const Route = createFileRoute("/api/db/realtime")({
         if (!auth.authorized) {
           return Response.json(
             { ok: false, error: auth.reason || "Unauthorized" },
-            { status: 401 },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -236,9 +272,12 @@ export const Route = createFileRoute("/api/db/realtime")({
             return Response.json({ ok: true, ...res }, { headers: { "Cache-Control": "no-store" } });
           }
           if (action === "enable_table" || action === "disable_table") {
-            const tableName = String(body?.tableName || "").trim();
+            const tableName = typeof body?.tableName === "string" ? body.tableName.trim() : "";
             if (!tableName) {
-              return Response.json({ ok: false, error: "tableName is required" }, { status: 400 });
+              return Response.json(
+                { ok: false, error: "tableName is required" },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
             }
             const res = await provisioner.setTableRealtimeEnabled(
               dbName,
@@ -251,22 +290,51 @@ export const Route = createFileRoute("/api/db/realtime")({
             return Response.json({ ok: true, ...res }, { headers: { "Cache-Control": "no-store" } });
           }
           if (action === "broadcast") {
+            const rawPayload = body?.payload;
+            if (
+              rawPayload !== undefined &&
+              (typeof rawPayload !== "object" || rawPayload === null || Array.isArray(rawPayload))
+            ) {
+              return Response.json(
+                { ok: false, error: "Broadcast payload must be a JSON object." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const safePayload = rawPayload || { message: "SparrowX Realtime Ping" };
+            let encodedLen = 0;
+            try {
+              encodedLen = JSON.stringify(safePayload).length;
+            } catch {
+              return Response.json(
+                { ok: false, error: "Invalid broadcast payload." },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            if (encodedLen > MAX_BROADCAST_PAYLOAD_BYTES) {
+              return Response.json(
+                { ok: false, error: "Broadcast payload exceeds 16 KB limit." },
+                { status: 413, headers: { "Cache-Control": "no-store" } },
+              );
+            }
             const res = await provisioner.broadcastRealtimeEvent(
               dbName,
-              body?.payload || { message: "SparrowX Realtime Ping" },
+              safePayload,
               actor,
               auth.isAdmin,
               auth.tenantId,
             );
             return Response.json(res, { headers: { "Cache-Control": "no-store" } });
           }
-          return Response.json({ ok: false, error: `Unsupported action: ${String(action)}` }, { status: 400 });
+          return Response.json(
+            { ok: false, error: `Unsupported action: ${String(action).slice(0, 40)}` },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
-              : 400;
+              : 503;
           const safeError =
             status < 500
               ? sanitizePublicErrorMessage(

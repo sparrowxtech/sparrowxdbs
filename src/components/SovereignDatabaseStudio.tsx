@@ -397,7 +397,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     label: "Vue",
     badge: "Vu",
     icon: SiVuedotjs,
-    accent: "text-lime-400 border-lime-500/30 bg-lime-500/10",
+    accent: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
     snippet: (restBase, anonKey) =>
       `<!-- src/components/TenantList.vue -->\n<script setup lang="ts">\nimport { ref, onMounted } from 'vue'\nconst tenants = ref([])\nonMounted(async () => {\n  const r = await fetch('${restBase}/client_tenants?select=*', {\n    headers: { apikey: '${anonKey}' }\n  })\n  tenants.value = await r.json()\n})\n</script>`,
   },
@@ -406,7 +406,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     label: "Nuxt",
     badge: "Nu",
     icon: SiNuxt,
-    accent: "text-lime-300 border-lime-400/30 bg-lime-500/10",
+    accent: "text-emerald-300 border-emerald-400/30 bg-emerald-500/10",
     snippet: (restBase, anonKey) =>
       `// server/api/tenants.ts\nexport default defineEventHandler(async () => {\n  return await $fetch('${restBase}/client_tenants?select=*', {\n    headers: { apikey: '${anonKey}' }\n  })\n})`,
   },
@@ -442,7 +442,7 @@ const FRAMEWORK_GUIDES: [FrameworkGuide, ...FrameworkGuide[]] = [
     label: "Prisma / Drizzle",
     badge: "ORM",
     icon: SiPostgresql,
-    accent: "text-[#A3E635] border-[#A3E635]/30 bg-[#A3E635]/10",
+    accent: "text-[#3ECF8E] border-[#3ECF8E]/30 bg-[#3ECF8E]/10",
     snippet: () =>
       `# .env (Direct PostgreSQL 16 TLS Port 5432)\nDATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"\n\n// Drizzle ORM:\nimport { drizzle } from 'drizzle-orm/node-postgres'\nexport const db = drizzle(process.env.DATABASE_URL!)`,
   },
@@ -610,7 +610,7 @@ function NativeDialog({
         }
         pressedOutsideRef.current = false;
       }}
-      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-0 text-zinc-100 shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-sm backdrop:overflow-hidden backdrop:overscroll-contain`}
+      className={`spx-native-dialog m-auto w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass} max-h-[90dvh] overflow-y-auto rounded-xl border border-[#2e2e2e] bg-[#171717] p-0 text-zinc-100 shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-sm backdrop:overflow-hidden backdrop:overscroll-contain`}
       {...({ closedby: "any" } as Record<string, string>)}
     >
       {children}
@@ -655,10 +655,10 @@ function TopologyClusterPanel({
   return (
     <div className="space-y-4">
       <div
-        className="relative rounded-xl border border-[#2E2E2E] bg-[#050505] p-6 min-h-[210px] flex items-center justify-center overflow-hidden"
+        className="relative rounded-xl border border-[#2e2e2e] bg-[#121212] p-6 min-h-[210px] flex items-center justify-center overflow-hidden"
         style={DOT_GRID_STYLE}
       >
-        <div className="absolute right-3 top-3 flex items-center rounded-md border border-[#2E2E2E] bg-[#0D0D0D] p-0.5 text-xs">
+        <div className="absolute right-3 top-3 flex items-center rounded-md border border-[#2e2e2e] bg-[#1c1c1c] p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setTopologyMode("topology")}
@@ -685,10 +685,10 @@ function TopologyClusterPanel({
           </button>
         </div>
 
-        <div className="w-full max-w-md rounded-lg border border-[#2E2E2E] bg-[#0D0D0D]/95 backdrop-blur-md p-4 shadow-xl space-y-3">
+        <div className="w-full max-w-md rounded-lg border border-[#2e2e2e] bg-[#1c1c1c]/95 backdrop-blur-md p-4 shadow-xl space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="size-9 rounded-md bg-[#A3E635]/15 border border-[#A3E635]/40 grid place-items-center text-[#A3E635] shrink-0">
+              <div className="size-9 rounded-md bg-[#3ECF8E]/15 border border-[#3ECF8E]/40 grid place-items-center text-[#3ECF8E] shrink-0">
                 <Database className="size-4" />
               </div>
               <div>
@@ -699,8 +699,8 @@ function TopologyClusterPanel({
                 </div>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-lime-500/10 border border-lime-500/30 text-[10px] font-mono text-[#A3E635]">
-              <span className="size-1.5 rounded-full bg-[#A3E635] animate-pulse" />
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-[#3ECF8E]">
+              <span className="size-1.5 rounded-full bg-[#3ECF8E] animate-pulse" />
               {realtimeConnected ? "SPARROWX DB LIVE" : isLive ? "ONLINE" : "CONNECTING"}
             </span>
           </div>
@@ -734,10 +734,10 @@ function TopologyClusterPanel({
                 ? clusterHealth.originDatacenter
                 : loc.node;
             return (
-              <div className="rounded-md border border-[#242424] bg-[#050505]/90 px-3 py-2 space-y-1.5 text-[11px] font-mono">
+              <div className="rounded-md border border-[#242424] bg-[#121212]/90 px-3 py-2 space-y-1.5 text-[11px] font-mono">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-zinc-500">
-                    <Globe className="size-3 text-[#A3E635]" aria-hidden="true" />
+                    <Globe className="size-3 text-[#3ECF8E]" aria-hidden="true" />
                     <span>HOSTED IN</span>
                   </span>
                   <span className="text-zinc-100 font-semibold text-right">
@@ -756,14 +756,14 @@ function TopologyClusterPanel({
                 {topologyMode === "metrics" && walLsn && (
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
                     <span className="text-zinc-500">WAL LSN</span>
-                    <span className="text-[#A3E635]">{walLsn}</span>
+                    <span className="text-[#3ECF8E]">{walLsn}</span>
                   </div>
                 )}
               </div>
             );
           })()}
 
-          <div className="border-t border-[#262626] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-300">
+          <div className="border-t border-[#262626] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-zinc-300">
             <span>{tableCount} table(s)</span>
             <span className="text-zinc-400">•</span>
             <span>{totalRows.toLocaleString()} row(s)</span>
@@ -775,41 +775,41 @@ function TopologyClusterPanel({
 
       {/* Live PostgreSQL Engine + Real-Time Host OS & WAL Metrics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3">
+        <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-              <span className="size-1.5 rounded-full bg-[#A3E635]" />
+              <span className="size-1.5 rounded-full bg-[#3ECF8E]" />
               <span>SPARROWX DB ENGINE</span>
             </div>
-            <span className="text-xs font-mono text-[#A3E635]">
+            <span className="text-xs font-mono text-[#3ECF8E]">
               {pingMs !== null ? `${pingMs} ms` : "Checking..."}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 pt-1 font-mono">
-            <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+          <div className="grid grid-cols-3 gap-2 pt-1 font-mono tabular-nums">
+            <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
               <div className="text-[10px] text-zinc-500">TABLES</div>
               <div className="text-sm font-semibold text-white mt-0.5">{tableCount}</div>
             </div>
-            <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+            <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
               <div className="text-[10px] text-zinc-500">LIVE ROWS</div>
               <div className="text-sm font-semibold text-white mt-0.5">{totalRows.toLocaleString()}</div>
             </div>
-            <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+            <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
               <div className="text-[10px] text-zinc-500">REALTIME</div>
-              <div className={`text-sm font-semibold mt-0.5 ${realtimeConnected ? "text-[#A3E635]" : isLive ? "text-sky-400" : "text-zinc-400"}`}>
+              <div className={`text-sm font-semibold mt-0.5 ${realtimeConnected ? "text-[#3ECF8E]" : isLive ? "text-sky-400" : "text-zinc-400"}`}>
                 {realtimeConnected ? "LIVE" : isLive ? "READY" : "—"}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3">
+        <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-              <span className={`size-1.5 rounded-full ${hostCpuCores !== null ? "bg-[#A3E635]" : "bg-amber-400"}`} />
+              <span className={`size-1.5 rounded-full ${hostCpuCores !== null ? "bg-[#3ECF8E]" : "bg-amber-400"}`} />
               <span>SPARROWX DB NODE TELEMETRY</span>
             </div>
-            <span className={`text-[10px] font-mono ${realtimeConnected ? "text-[#A3E635]" : "text-zinc-400"}`}>
+            <span className={`text-[10px] font-mono ${realtimeConnected ? "text-[#3ECF8E]" : "text-zinc-400"}`}>
               {realtimeConnected
                 ? "SparrowX DB Live Stream"
                 : hostCpuCores !== null
@@ -819,13 +819,13 @@ function TopologyClusterPanel({
           </div>
           {hostCpuCores !== null ? (
             <div className="grid grid-cols-3 gap-2 pt-1 font-mono">
-              <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+              <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
                 <div className="text-[10px] text-zinc-500">HOST CPU / 1M</div>
                 <div className="text-sm font-semibold text-white mt-0.5">
                   {hostCpuCores}c · {hostLoad1m !== null ? hostLoad1m.toFixed(2) : "—"}
                 </div>
               </div>
-              <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+              <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
                 <div className="text-[10px] text-zinc-500">HOST RAM</div>
                 <div className="text-sm font-semibold text-white mt-0.5">
                   {hostMemUsedPct !== null ? `${hostMemUsedPct}%` : "—"}
@@ -836,9 +836,9 @@ function TopologyClusterPanel({
                   </div>
                 )}
               </div>
-              <div className="rounded-lg border border-[#242424] bg-[#050505] p-2.5">
+              <div className="rounded-lg border border-[#242424] bg-[#121212] p-2.5">
                 <div className="text-[10px] text-zinc-500">CACHE / WAL</div>
-                <div className="text-sm font-semibold text-[#A3E635] mt-0.5">
+                <div className="text-sm font-semibold text-[#3ECF8E] mt-0.5">
                   {cacheHitPct !== null ? `${cacheHitPct}%` : "—"}
                 </div>
                 <div className="text-[10px] text-zinc-500 truncate" title={walLsn || undefined}>
@@ -849,7 +849,7 @@ function TopologyClusterPanel({
           ) : (
             <div
               role="status"
-              className="rounded-xl border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-400"
+              className="rounded-xl border border-white/10 bg-[#171717] px-3.5 py-2.5 text-xs text-zinc-400"
             >
               Live node metrics are currently unavailable.
             </div>
@@ -1313,7 +1313,7 @@ export function SovereignDatabaseStudio({
         if (!res.ok || !data.ok) {
           return {
             ok: false,
-            error: data.error || `PostgreSQL query failed (HTTP ${res.status})`,
+            error: data.error || "Query execution failed. Please check your SQL and try again.",
             ...(data.pgCode ? { pgCode: data.pgCode } : {}),
             ...(data.detail ? { detail: data.detail } : {}),
             ...(data.hint ? { hint: data.hint } : {}),
@@ -1333,7 +1333,10 @@ export function SovereignDatabaseStudio({
       } catch (err) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : "Network error reaching /api/db/query",
+          error:
+            err instanceof Error && !/\/api\/|failed to fetch/i.test(err.message)
+              ? err.message
+              : "Network error while executing your query. Please try again.",
         };
       }
     },
@@ -1404,7 +1407,7 @@ export function SovereignDatabaseStudio({
       if (!res.ok || !data.ok || !data.database) {
         setStatusBanner({
           type: "error",
-          message: data.error || `PostgreSQL provisioning failed (HTTP ${res.status}).`,
+          message: data.error || "Database provisioning could not be completed right now. Please try again.",
         });
         return null;
       }
@@ -1421,7 +1424,10 @@ export function SovereignDatabaseStudio({
     } catch (err) {
       setStatusBanner({
         type: "error",
-        message: err instanceof Error ? err.message : "Unable to reach PostgreSQL provisioner (/api/db/provision).",
+        message:
+          err instanceof Error && !/\/api\/|failed to fetch/i.test(err.message)
+            ? err.message
+            : "Unable to reach the database provisioning service. Please try again shortly.",
       });
       return null;
     } finally {
@@ -1670,7 +1676,7 @@ export function SovereignDatabaseStudio({
     } catch {
       setStatusBanner({
         type: "error",
-        message: "Unable to reach snapshot lifecycle API (/api/db/lifecycle).",
+        message: "Unable to reach the backup service right now. Please try again shortly.",
       });
     } finally {
       setCreatingSnapshot(false);
@@ -1751,7 +1757,10 @@ export function SovereignDatabaseStudio({
     } catch (err) {
       setStatusBanner({
         type: "error",
-        message: err instanceof Error ? err.message : `Lifecycle action "${action}" failed.`,
+        message:
+          err instanceof Error && !/\/api\/|failed to fetch/i.test(err.message)
+            ? err.message
+            : `Database action "${action}" could not be completed. Please try again.`,
       });
     } finally {
       setLifecycleBusy(false);
@@ -2273,14 +2282,14 @@ export function SovereignDatabaseStudio({
         setPingStatus({ postgrest: null, pgbouncer: null, postgres: null, testing: false });
         setStatusBanner({
           type: "error",
-          message: data?.error || `PostgreSQL cluster health check failed (HTTP ${res.status}).`,
+          message: data?.error || "Cluster health check is temporarily unavailable.",
         });
       }
     } catch {
       setPingStatus({ postgrest: null, pgbouncer: null, postgres: null, testing: false });
       setStatusBanner({
         type: "error",
-        message: "Unable to reach /api/db/health. Check PostgreSQL server connectivity.",
+        message: "Unable to verify cluster connectivity right now. Please try again shortly.",
       });
     }
   };
@@ -2408,7 +2417,7 @@ export function SovereignDatabaseStudio({
         type: provRes.ok ? "success" : "info",
         message: provRes.ok
           ? `Provisioned account ${cleanEmail} and dedicated isolated PostgreSQL database.`
-          : `Created account ${cleanEmail}, but isolated DB provisioning returned HTTP ${provRes.status}.`,
+          : `Created account ${cleanEmail}, but isolated database provisioning is still pending.`,
       });
     } catch {
       setStatusBanner({ type: "error", message: "Unable to create database user." });
@@ -3012,11 +3021,11 @@ export function SovereignDatabaseStudio({
     };
 
     return (
-      <div className="min-h-[100dvh] bg-[#050505] text-white flex flex-col font-sans selection:bg-[#A3E635] selection:text-black relative overflow-x-clip">
-        <AnimatedCloudBackground variant="lime" intensity="subtle" />
+      <div className="spx-db-studio min-h-[100dvh] bg-[#121212] text-[#EDEDED] flex flex-col font-sans selection:bg-[#3ECF8E] selection:text-[#0b1f16] relative overflow-x-clip">
+        <AnimatedCloudBackground variant="emerald" intensity="subtle" />
 
         {/* ELEGANT DB NAVBAR (MIDNIGHT BLACK, PURE WHITE & LIME GREEN) */}
-        <header className="border-b border-white/10 bg-[#050505]/90 sticky top-0 z-40 backdrop-blur-md">
+        <header className="border-b border-white/10 bg-[#121212]/90 sticky top-0 z-40 backdrop-blur-md">
           <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
@@ -3027,7 +3036,7 @@ export function SovereignDatabaseStudio({
                 className="size-8.5 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(255,255,255,0.22)]"
               />
               <span className="font-bold text-sm tracking-tight text-white">SparrowX</span>
-              <span className="px-2 py-0.5 rounded bg-[#A3E635]/15 border border-[#A3E635]/30 text-[10px] font-mono font-semibold text-[#A3E635]">
+              <span className="px-2 py-0.5 rounded bg-[#3ECF8E]/15 border border-[#3ECF8E]/30 text-[10px] font-mono font-semibold text-[#3ECF8E]">
                 DB
               </span>
             </div>
@@ -3043,15 +3052,15 @@ export function SovereignDatabaseStudio({
               <SparrowxWalletPill compact className="hidden sm:inline-flex" customerEmail={sessionUser?.email || ""} />
               {sessionUser ? (
                 <>
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0A0A0A] border border-white/15 text-zinc-200 font-mono text-[11px]">
-                    <span className="size-1.5 rounded-full bg-[#A3E635]" />
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#171717] border border-white/15 text-zinc-200 font-mono text-[11px]">
+                    <span className="size-1.5 rounded-full bg-[#3ECF8E]" />
                     <span className="max-w-[130px] truncate">{sessionUser.fullName || sessionUser.email}</span>
                   </span>
                   {!isStandaloneDomain && onOpenClientArea && (
                     <button
                       type="button"
                       onClick={() => onOpenClientArea()}
-                      className="hidden sm:inline-flex px-3 py-1.5 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-white/30 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                      className="hidden sm:inline-flex px-3 py-1.5 rounded-md border border-white/15 bg-[#171717] hover:border-white/30 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                     >
                       Client Area
                     </button>
@@ -3059,7 +3068,7 @@ export function SovereignDatabaseStudio({
                   <button
                     type="button"
                     onClick={() => setViewMode("studio")}
-                    className="px-3.5 py-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-black font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-3.5 py-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-black font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <span>Open Studio</span>
                     <ChevronRight className="size-3.5" />
@@ -3067,7 +3076,7 @@ export function SovereignDatabaseStudio({
                   <button
                     type="button"
                     onClick={handleLockWorkspace}
-                    className="p-1.5 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-white/35 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                    className="p-1.5 rounded-md border border-white/15 bg-[#171717] hover:border-white/35 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                     title="Sign out"
                     aria-label="Sign out"
                   >
@@ -3095,7 +3104,7 @@ export function SovereignDatabaseStudio({
                   <button
                     type="button"
                     onClick={() => scrollToAuthCard("register")}
-                    className="px-3.5 py-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-black font-semibold text-xs transition-colors cursor-pointer shadow-sm"
+                    className="px-3.5 py-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-black font-semibold text-xs transition-colors cursor-pointer shadow-sm"
                   >
                     Start Project
                   </button>
@@ -3105,7 +3114,7 @@ export function SovereignDatabaseStudio({
               <button
                 type="button"
                 onClick={() => setLandingMobileMenuOpen((v) => !v)}
-                className="lg:hidden p-1.5 rounded-md border border-white/15 bg-[#0A0A0A] text-zinc-300 cursor-pointer"
+                className="lg:hidden p-1.5 rounded-md border border-white/15 bg-[#171717] text-zinc-300 cursor-pointer"
                 aria-label="Toggle Menu"
               >
                 <Menu className="size-4" />
@@ -3114,7 +3123,7 @@ export function SovereignDatabaseStudio({
           </div>
 
           {landingMobileMenuOpen && (
-            <div className="lg:hidden px-4 sm:px-6 py-3 border-t border-white/10 bg-[#050505] flex flex-wrap gap-3 text-xs font-medium text-zinc-300">
+            <div className="lg:hidden px-4 sm:px-6 py-3 border-t border-white/10 bg-[#121212] flex flex-wrap gap-3 text-xs font-medium text-zinc-300">
               <a href="#db-bento" onClick={() => setLandingMobileMenuOpen(false)} className="px-2 py-1 rounded hover:bg-white/10">Features</a>
               <a href={buildMasterHref("/docs/db")} onClick={() => setLandingMobileMenuOpen(false)} className="px-2 py-1 rounded hover:bg-white/10">Docs</a>
               <a href="#db-sandbox" onClick={() => setLandingMobileMenuOpen(false)} className="px-2 py-1 rounded hover:bg-white/10">Sandbox</a>
@@ -3125,11 +3134,11 @@ export function SovereignDatabaseStudio({
 
         <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-14">
           {/* HERO + STRICT AUTH CARD */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start border border-[#262626] bg-[#0A0A0A]/90 backdrop-blur-md rounded-xl p-6 sm:p-8 shadow-2xl">
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start border border-[#262626] bg-[#171717]/90 backdrop-blur-md rounded-xl p-6 sm:p-8 shadow-2xl">
             <div className="lg:col-span-7 space-y-5">
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
                 Build in a weekend. <br />
-                <span className="text-[#A3E635]">Scale to millions.</span>
+                <span className="text-[#3ECF8E]">Scale to millions.</span>
               </h1>
 
               <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
@@ -3140,13 +3149,13 @@ export function SovereignDatabaseStudio({
                 <button
                   type="button"
                   onClick={() => (sessionUser ? setViewMode("studio") : scrollToAuthCard("register"))}
-                  className="px-4 py-2 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-semibold text-xs transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-semibold text-xs transition-colors cursor-pointer"
                 >
                   {sessionUser ? "Open Database Studio →" : "Start your project"}
                 </button>
                 <a
-                  href="/docs/db"
-                  className="px-4 py-2 rounded-md border border-[#2E2E2E] bg-[#1A1A1D] hover:bg-[#232327] text-zinc-200 font-medium text-xs transition-colors"
+                  href={buildMasterHref("/docs/db")}
+                  className="px-4 py-2 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#232323] text-zinc-200 font-medium text-xs transition-colors"
                 >
                   Read Documentation
                 </a>
@@ -3154,13 +3163,13 @@ export function SovereignDatabaseStudio({
 
               <div className="pt-2 flex flex-wrap gap-5 text-xs font-mono text-zinc-300">
                 <span className="flex items-center gap-1.5">
-                  <Check className="size-3.5 text-[#A3E635]" /> 100% Portable Postgres
+                  <Check className="size-3.5 text-[#3ECF8E]" /> 100% Portable Postgres
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check className="size-3.5 text-[#A3E635]" /> Built-in Auth &amp; RLS
+                  <Check className="size-3.5 text-[#3ECF8E]" /> Built-in Auth &amp; RLS
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check className="size-3.5 text-[#A3E635]" /> Direct TLS Port 5432 + Connection Caps
+                  <Check className="size-3.5 text-[#3ECF8E]" /> Direct TLS Port 5432 + Connection Caps
                 </span>
               </div>
             </div>
@@ -3168,13 +3177,13 @@ export function SovereignDatabaseStudio({
             {/* Right: Studio Strict Auth Card */}
             <div
               id="db-auth-card"
-              className="lg:col-span-5 border border-[#2E2E2E] bg-[#0A0A0A] rounded-xl p-5 space-y-4 shadow-xl scroll-mt-20"
+              className="lg:col-span-5 border border-[#2e2e2e] bg-[#171717] rounded-xl p-5 space-y-4 shadow-xl scroll-mt-20"
             >
               <div className="relative z-10 flex items-center justify-between border-b border-[#262626] pb-3">
                 <div className="space-y-0.5">
                   <h3 className="text-sm font-semibold text-white">Studio Single Sign-On</h3>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#A3E635]/10 border border-[#A3E635]/30 text-[#A3E635] shrink-0">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#3ECF8E]/10 border border-[#3ECF8E]/30 text-[#3ECF8E] shrink-0">
                   {selectedPricingPlan}
                 </span>
               </div>
@@ -3195,7 +3204,7 @@ export function SovereignDatabaseStudio({
           <section id="db-bento" className="scroll-mt-20 space-y-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* 1. Postgres Database (Wide 6 cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between relative overflow-hidden min-h-[260px]">
+              <div className="lg:col-span-6 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between relative overflow-hidden min-h-[260px]">
                 <div className="space-y-2 max-w-xs z-10">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Database className="size-4 text-zinc-400" />
@@ -3215,19 +3224,19 @@ export function SovereignDatabaseStudio({
                   <rect x="20" y="10" width="140" height="130" rx="18" fill="none" stroke="#2a2a2e" strokeWidth="1" />
                   <ellipse cx="90" cy="48" rx="44" ry="18" fill="none" stroke="#52525b" strokeWidth="1.4" />
                   <path d="M46 48 v46 c0 10 20 18 44 18 s44-8 44-18 V48" fill="none" stroke="#52525b" strokeWidth="1.4" />
-                  <path d="M46 71 c0 10 20 18 44 18 s44-8 44-18" fill="none" stroke="#A3E635" strokeOpacity="0.45" strokeWidth="1.2" />
-                  <circle cx="118" cy="44" r="3" fill="#A3E635" />
+                  <path d="M46 71 c0 10 20 18 44 18 s44-8 44-18" fill="none" stroke="#3ECF8E" strokeOpacity="0.45" strokeWidth="1.2" />
+                  <circle cx="118" cy="44" r="3" fill="#3ECF8E" />
                 </svg>
 
                 <ul className="space-y-1.5 text-xs text-zinc-300 z-10 mt-6">
-                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#A3E635]" /> 100% portable</li>
-                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#A3E635]" /> Built-in Auth with RLS</li>
-                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#A3E635]" /> Easy to extend</li>
+                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#3ECF8E]" /> 100% portable</li>
+                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#3ECF8E]" /> Built-in Auth with RLS</li>
+                  <li className="flex items-center gap-2"><Check className="size-3.5 text-[#3ECF8E]" /> Easy to extend</li>
                 </ul>
               </div>
 
               {/* 2. Authentication (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[260px] overflow-hidden">
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[260px] overflow-hidden">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Lock className="size-4 text-zinc-400" />
@@ -3249,7 +3258,7 @@ export function SovereignDatabaseStudio({
                   ].map((item, idx) => (
                     <div
                       key={idx}
-                      className="rounded-md border border-[#262626] bg-[#19191C] px-2.5 py-2 text-zinc-400 truncate text-center"
+                      className="rounded-md border border-[#262626] bg-[#171717] px-2.5 py-2 text-zinc-400 truncate text-center"
                     >
                       {item}
                     </div>
@@ -3258,7 +3267,7 @@ export function SovereignDatabaseStudio({
               </div>
 
               {/* 3. Edge Functions (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[260px] relative overflow-hidden">
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[260px] relative overflow-hidden">
                 <div className="space-y-2 z-10">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Zap className="size-4 text-zinc-400" />
@@ -3270,10 +3279,10 @@ export function SovereignDatabaseStudio({
                 </div>
 
                 <div className="relative mt-6 z-10 flex items-center justify-center">
-                  <div className="rounded-full border border-[#2E2E2E] bg-[#101012]/95 px-3 py-1.5 font-mono text-[11px] text-zinc-300 shadow-lg flex items-center gap-2">
+                  <div className="rounded-full border border-[#2e2e2e] bg-[#101012]/95 px-3 py-1.5 font-mono text-[11px] text-zinc-300 shadow-lg flex items-center gap-2">
                     <span className="text-zinc-500">$</span>
                     <span>sparrowx</span>
-                    <span className="text-[#A3E635]">functions deploy</span>
+                    <span className="text-[#3ECF8E]">functions deploy</span>
                   </div>
                 </div>
 
@@ -3286,12 +3295,12 @@ export function SovereignDatabaseStudio({
                   <ellipse cx="120" cy="115" rx="95" ry="44" fill="none" stroke="#3f3f46" strokeWidth="1" />
                   <line x1="25" y1="95" x2="215" y2="95" stroke="#27272a" strokeWidth="1" />
                   <circle cx="105" cy="48" r="2.5" fill="#fff" />
-                  <circle cx="182" cy="88" r="2.5" fill="#A3E635" />
+                  <circle cx="182" cy="88" r="2.5" fill="#3ECF8E" />
                 </svg>
               </div>
 
               {/* 4. Storage (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[210px]">
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[210px]">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <HardDrive className="size-4 text-zinc-400" />
@@ -3306,7 +3315,7 @@ export function SovereignDatabaseStudio({
                   {["PNG", "SQL", "JSON", "BIN"].map((ext) => (
                     <div
                       key={ext}
-                      className="aspect-square rounded-lg border border-[#2A2A2E] bg-[#19191D] flex items-center justify-center text-[10px] font-mono text-zinc-400"
+                      className="aspect-square rounded-lg border border-[#2A2A2E] bg-[#171717] flex items-center justify-center text-[10px] font-mono text-zinc-400"
                     >
                       {ext}
                     </div>
@@ -3315,7 +3324,7 @@ export function SovereignDatabaseStudio({
               </div>
 
               {/* 5. Realtime (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[210px] overflow-hidden" style={DOT_GRID_STYLE}>
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[210px] overflow-hidden" style={DOT_GRID_STYLE}>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Radio className="size-4 text-zinc-400" />
@@ -3327,15 +3336,15 @@ export function SovereignDatabaseStudio({
                 </div>
 
                 <div className="mt-6 flex items-center justify-center">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#A3E635]/40 bg-[#18181B] shadow-lg">
-                    <span className="size-2 rounded-full bg-[#A3E635] animate-ping" />
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#3ECF8E]/40 bg-[#171717] shadow-lg">
+                    <span className="size-2 rounded-full bg-[#3ECF8E] animate-ping" />
                     <span className="text-xs font-mono text-zinc-200">ws://realtime • live sync</span>
                   </div>
                 </div>
               </div>
 
               {/* 6. Vector (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[210px] relative overflow-hidden">
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[210px] relative overflow-hidden">
                 <div className="space-y-2 z-10">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Box className="size-4 text-zinc-400" />
@@ -3347,17 +3356,17 @@ export function SovereignDatabaseStudio({
                 </div>
 
                 <div className="mt-5 flex items-center justify-between gap-2 z-10">
-                  <span className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#1A1A1E] text-[11px] font-mono text-zinc-300">
+                  <span className="px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] text-[11px] font-mono text-zinc-300">
                     OpenAI
                   </span>
-                  <span className="px-2.5 py-1 rounded border border-[#A3E635]/30 bg-[#A3E635]/10 text-[11px] font-mono text-[#A3E635]">
+                  <span className="px-2.5 py-1 rounded border border-[#3ECF8E]/30 bg-[#3ECF8E]/10 text-[11px] font-mono text-[#3ECF8E]">
                     SparrowX 1536d
                   </span>
                 </div>
               </div>
 
               {/* 7. Data APIs (3 cols) */}
-              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#A3E635]/40 transition-colors bg-[#0A0A0A] p-6 flex flex-col justify-between min-h-[210px]">
+              <div className="lg:col-span-3 rounded-xl border border-[#262626] hover:border-[#3ECF8E]/40 transition-colors bg-[#171717] p-6 flex flex-col justify-between min-h-[210px]">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <BracesIconFallback />
@@ -3375,11 +3384,11 @@ export function SovereignDatabaseStudio({
                     { tbl: "audit_logs", path: "/v1/audit_logs" },
                   ].map((r) => (
                     <div key={r.tbl} className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-1 rounded border border-[#262626] bg-[#19191C] text-zinc-400 truncate">
+                      <span className="px-2 py-1 rounded border border-[#262626] bg-[#171717] text-zinc-400 truncate">
                         {r.tbl}
                       </span>
                       <span className="text-zinc-400">•••</span>
-                      <span className="px-2 py-1 rounded border border-[#262626] bg-[#0A0A0A] text-[#A3E635] truncate">
+                      <span className="px-2 py-1 rounded border border-[#262626] bg-[#171717] text-[#3ECF8E] truncate">
                         {r.path}
                       </span>
                     </div>
@@ -3393,8 +3402,8 @@ export function SovereignDatabaseStudio({
           <section id="db-docs" className="scroll-mt-20 border-t border-b border-[#242424] py-10 space-y-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-6 flex items-start gap-5">
-                <div className="size-16 rounded-xl border border-[#2A2A2E] bg-[#0A0A0A] grid place-items-center shrink-0">
-                  <BookOpen className="size-7 text-[#A3E635]" />
+                <div className="size-16 rounded-xl border border-[#2A2A2E] bg-[#171717] grid place-items-center shrink-0">
+                  <BookOpen className="size-7 text-[#3ECF8E]" />
                 </div>
                 <div className="space-y-2">
                   <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -3406,7 +3415,7 @@ export function SovereignDatabaseStudio({
                 </div>
               </div>
 
-              <div className="lg:col-span-6 rounded-xl border border-[#2A2A2E] bg-[#151518] p-4 space-y-3">
+              <div className="lg:col-span-6 rounded-xl border border-[#2A2A2E] bg-[#171717] p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-[#262626] pb-2">
                   <div className="flex items-center gap-4 text-xs font-medium">
                     <button
@@ -3442,11 +3451,11 @@ export function SovereignDatabaseStudio({
                           : `psql "$DATABASE_URL" -c "SELECT version();"`
                       )
                     }
-                    className="p-1.5 rounded border border-[#2E2E2E] bg-[#1D1D21] text-zinc-300 hover:text-white cursor-pointer"
+                    className="p-1.5 rounded border border-[#2e2e2e] bg-[#1c1c1c] text-zinc-300 hover:text-white cursor-pointer"
                     title="Copy setup snippet"
                     aria-label="Copy setup snippet"
                   >
-                    {copiedKey === "doc-setup" ? <Check className="size-3.5 text-[#A3E635]" /> : <Copy className="size-3.5" />}
+                    {copiedKey === "doc-setup" ? <Check className="size-3.5 text-[#3ECF8E]" /> : <Copy className="size-3.5" />}
                   </button>
                 </div>
 
@@ -3455,24 +3464,24 @@ export function SovereignDatabaseStudio({
                     <p>Help me get set up with SparrowX Cloud DB. Do the following:</p>
                     <p>
                       1. Install standard PostgreSQL driver{" "}
-                      <code className="px-1.5 py-0.5 rounded bg-[#050505] border border-[#2A2A2E] text-[#A3E635] font-mono text-[11px]">
+                      <code className="px-1.5 py-0.5 rounded bg-[#121212] border border-[#2A2A2E] text-[#3ECF8E] font-mono text-[11px]">
                         npm install pg
                       </code>{" "}
                       (or Prisma / Drizzle / psycopg)
                     </p>
                     <p>
                       2. Connect using your isolated{" "}
-                      <code className="px-1.5 py-0.5 rounded bg-[#050505] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
+                      <code className="px-1.5 py-0.5 rounded bg-[#121212] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
                         DATABASE_URL
                       </code>{" "}
                       from Studio or a scoped key from{" "}
-                      <code className="px-1.5 py-0.5 rounded bg-[#050505] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
+                      <code className="px-1.5 py-0.5 rounded bg-[#121212] border border-[#2A2A2E] text-zinc-200 font-mono text-[11px]">
                         https://api.sparrowx.net
                       </code>.
                     </p>
                   </div>
                 ) : (
-                  <pre className="p-3 rounded-md bg-[#050505] border border-[#262626] font-mono text-[11px] text-[#A3E635] overflow-x-auto leading-relaxed">
+                  <pre className="p-3 rounded-md bg-[#121212] border border-[#262626] font-mono text-[11px] text-[#3ECF8E] overflow-x-auto leading-relaxed">
 {`# Direct PostgreSQL 16 (TLS Port 5432) for psql, Prisma, Drizzle, psycopg
 DATABASE_URL="postgresql://spx_u_<user>:<password>@db.sparrowx.net:5432/spx_db_<user>?sslmode=prefer"
 psql "$DATABASE_URL" -c "SELECT version();"
@@ -3489,9 +3498,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 <p className="text-sm text-zinc-400">
                   Start with a quickstart guide to connect your project in minutes.
                 </p>
-                <div className="pt-2 rounded-lg border border-[#262626] bg-[#0A0A0A] p-3 space-y-2">
+                <div className="pt-2 rounded-lg border border-[#262626] bg-[#171717] p-3 space-y-2">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-[#A3E635] font-semibold">{activeFramework.label} Quickstart</span>
+                    <span className="text-[#3ECF8E] font-semibold">{activeFramework.label} Quickstart</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -3504,7 +3513,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     >
                       {copiedKey === `fw-${activeFramework.id}` ? (
                         <>
-                          <Check className="size-3 text-[#A3E635]" /> Copied
+                          <Check className="size-3 text-[#3ECF8E]" /> Copied
                         </>
                       ) : (
                         <>
@@ -3529,8 +3538,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       onClick={() => setSelectedFramework(fw.id)}
                       className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                         selected
-                          ? "border-[#A3E635] bg-[#18221D]"
-                          : "border-[#262626] bg-[#0A0A0A] hover:border-zinc-600"
+                          ? "border-[#3ECF8E] bg-[#172821]"
+                          : "border-[#262626] bg-[#171717] hover:border-zinc-600"
                       }`}
                     >
                       <span
@@ -3548,25 +3557,25 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
           {/* SECTION: WHAT WE SOLVE & WHAT WE PROVIDE */}
           <section id="db-features" className="scroll-mt-20 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="border border-red-500/20 bg-[#0A0A0A] rounded-xl p-6 space-y-4">
+            <div className="border border-red-500/20 bg-[#171717] rounded-xl p-6 space-y-4">
               <div className="flex items-center gap-2 text-xs font-mono text-red-400 font-bold uppercase tracking-wider">
                 <span className="size-2 rounded-full bg-red-500" />
                 <span>What We Solve (The Problems We Hate)</span>
               </div>
               <div className="space-y-3 text-xs">
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Zero Shocking Cloud Bandwidth Invoices</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Flat, transparent egress with no surprise monthly bills.
                   </p>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Clean Studio Instead of Bloated Menus</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Browse tables, edit RLS, and run SQL without nested menus.
                   </p>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">No Serverless Connection Exhaustion</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Per-tenant pooling and timeouts built for serverless bursts.
@@ -3575,25 +3584,25 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
             </div>
 
-            <div className="border border-[#A3E635]/25 bg-[#0A0A0A] rounded-xl p-6 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#A3E635] font-bold uppercase tracking-wider">
-                <span className="size-2 rounded-full bg-[#A3E635]" />
+            <div className="border border-[#3ECF8E]/25 bg-[#171717] rounded-xl p-6 space-y-4">
+              <div className="flex items-center gap-2 text-xs font-mono text-[#3ECF8E] font-bold uppercase tracking-wider">
+                <span className="size-2 rounded-full bg-[#3ECF8E]" />
                 <span>What We Provide (Built for Builders)</span>
               </div>
               <div className="space-y-3 text-xs">
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Direct TLS Connection (Port 5432)</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Pre-configured transaction pooling for Node.js, Python, Prisma, and edge runtimes.
                   </p>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">Built-in AI Vector Search (pgvector v0.7.0)</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Store and query 1536-dimensional embeddings directly beside your relational tables.
                   </p>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#050505] border border-[#242428] space-y-1">
+                <div className="p-3.5 rounded-lg bg-[#121212] border border-[#242428] space-y-1">
                   <div className="text-white font-semibold">100% Open Data &amp; 1-Click Exports</div>
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Export complete PostgreSQL schemas (.sql), multi-table JSON dumps, or CSV snapshots anytime.
@@ -3604,7 +3613,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           </section>
 
           {/* SECTION: HONEST PROS & CONS */}
-          <section id="db-pros-cons" className="scroll-mt-20 border border-[#262626] bg-[#0A0A0A] rounded-xl p-6 space-y-4">
+          <section id="db-pros-cons" className="scroll-mt-20 border border-[#262626] bg-[#171717] rounded-xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242428] pb-3">
               <div className="space-y-0.5">
                 <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
@@ -3617,8 +3626,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-              <div className="p-4 rounded-lg bg-[#050505] border border-[#242428] space-y-2">
-                <span className="text-[#A3E635] font-bold block text-sm">Our Plus Points (Pros):</span>
+              <div className="p-4 rounded-lg bg-[#121212] border border-[#242428] space-y-2">
+                <span className="text-[#3ECF8E] font-bold block text-sm">Our Plus Points (Pros):</span>
                 <ul className="space-y-1.5 text-zinc-300">
                   <li>• Instant setup: PostgreSQL + PostgREST ready in under 30 seconds.</li>
                   <li>• Predictable flat pricing without billing shocks.</li>
@@ -3626,7 +3635,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <li>• Zero vendor lock-in: standard PostgreSQL 16 + Prisma + Drizzle compatible.</li>
                 </ul>
               </div>
-              <div className="p-4 rounded-lg bg-[#050505] border border-[#242428] space-y-2">
+              <div className="p-4 rounded-lg bg-[#121212] border border-[#242428] space-y-2">
                 <span className="text-amber-400 font-bold block text-sm">Where We Stand (Cons):</span>
                 <ul className="space-y-1.5 text-zinc-300">
                   <li>• Focused startup engineering team rather than a mega-conglomerate.</li>
@@ -3638,8 +3647,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           </section>
 
           {/* INTERACTIVE TEST-DRIVE WORKBENCH */}
-          <section id="db-sandbox" className="scroll-mt-20 border border-[#262626] bg-[#0A0A0A] rounded-xl overflow-hidden shadow-lg">
-            <div className="border-b border-[#262626] bg-[#19191D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <section id="db-sandbox" className="scroll-mt-20 border border-[#262626] bg-[#171717] rounded-xl overflow-hidden shadow-lg">
+            <div className="border-b border-[#262626] bg-[#171717] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
               <div className="flex items-center gap-1.5">
                 {[
                   { id: "schema" as const, label: "1. Visual Table Schema" },
@@ -3652,7 +3661,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     onClick={() => setLandingTab(t.id)}
                     className={`px-3 py-1 rounded text-xs transition-colors cursor-pointer ${
                       landingTab === t.id
-                        ? "bg-[#A3E635] text-[#11181C] font-semibold"
+                        ? "bg-[#3ECF8E] text-[#0b1f16] font-semibold"
                         : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
                     }`}
                   >
@@ -3664,14 +3673,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             </div>
 
             {landingTab === "schema" && (
-              <div className="p-6 bg-[#050505] space-y-4 font-mono text-xs">
+              <div className="p-6 bg-[#121212] space-y-4 font-mono text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-zinc-400 text-[11px] uppercase">Table Schema: app_users</span>
-                  <span className="text-[#A3E635] text-[10px] font-bold">ROW LEVEL SECURITY ACTIVE</span>
+                  <span className="text-[#3ECF8E] text-[10px] font-bold">ROW LEVEL SECURITY ACTIVE</span>
                 </div>
                 <div className="border border-[#262626] rounded overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#18181B] text-zinc-400 text-[10px] uppercase border-b border-[#262626]">
+                    <thead className="bg-[#171717] text-zinc-400 text-[10px] uppercase border-b border-[#262626]">
                       <tr>
                         <th className="p-2.5">Column</th>
                         <th className="p-2.5">Type</th>
@@ -3682,7 +3691,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <tbody className="divide-y divide-[#202024] text-zinc-300">
                       <tr>
                         <td className="p-2.5 text-white font-semibold">id</td>
-                        <td className="p-2.5 text-[#A3E635]">uuid</td>
+                        <td className="p-2.5 text-[#3ECF8E]">uuid</td>
                         <td className="p-2.5 text-zinc-500">gen_random_uuid()</td>
                         <td className="p-2.5">PRIMARY KEY</td>
                       </tr>
@@ -3705,7 +3714,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             )}
 
             {landingTab === "sql" && (
-              <div className="p-6 bg-[#050505] space-y-4 font-mono text-xs">
+              <div className="p-6 bg-[#121212] space-y-4 font-mono text-xs">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-zinc-400 text-[11px] uppercase">SQL Query Scratchpad · Sample Output Preview</span>
@@ -3741,7 +3750,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           }
                         }, 180);
                       }}
-                      className="px-3 py-1 rounded bg-[#A3E635] text-[#11181C] font-semibold text-xs hover:bg-[#84CC16] transition-colors cursor-pointer flex items-center gap-1.5"
+                      className="px-3 py-1 rounded bg-[#3ECF8E] text-[#0b1f16] font-semibold text-xs hover:bg-[#34b27b] transition-colors cursor-pointer flex items-center gap-1.5"
                     >
                       {landingRunning ? <RefreshCw className="size-3 animate-spin" /> : <Play className="size-3" />}
                       <span>{landingRunning ? "Running..." : "Run Query"}</span>
@@ -3751,20 +3760,20 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     rows={3}
                     value={landingSqlQuery}
                     onChange={(e) => setLandingSqlQuery(e.target.value)}
-                    className="w-full p-3 rounded-md bg-[#18181B] border border-[#262626] text-[#A3E635] font-mono text-xs focus:outline-none focus:border-[#A3E635]"
+                    className="w-full p-3 rounded-md bg-[#171717] border border-[#262626] text-[#3ECF8E] font-mono text-xs focus:outline-none focus:border-[#3ECF8E]"
                   />
                 </div>
 
                 <div className="border border-[#262626] rounded overflow-hidden">
-                  <div className="bg-[#18181B] px-3 py-1.5 border-b border-[#262626] flex justify-between text-[10px] text-zinc-500">
+                  <div className="bg-[#171717] px-3 py-1.5 border-b border-[#262626] flex justify-between text-[10px] text-zinc-500">
                     <span>
                       {landingSqlCustomResult
                         ? `QUERY RESULTS (${landingSqlCustomResult.rows.length} ROW)`
                         : "SAMPLE OUTPUT PREVIEW (2 ROWS)"}
                     </span>
-                    <span className="text-[#A3E635]">EXEC TIME: {landingLatency}</span>
+                    <span className="text-[#3ECF8E]">EXEC TIME: {landingLatency}</span>
                   </div>
-                  <div className="p-3 bg-[#050505] overflow-x-auto text-[11px] text-zinc-400">
+                  <div className="p-3 bg-[#121212] overflow-x-auto text-[11px] text-zinc-400">
                     {landingSqlCustomResult ? (
                       <div>
                         <div className="grid gap-2 text-white font-semibold border-b border-[#242428] pb-1.5 mb-1.5" style={{ gridTemplateColumns: `repeat(${landingSqlCustomResult.columns.length}, minmax(0, 1fr))` }}>
@@ -3773,7 +3782,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           ))}
                         </div>
                         {landingSqlCustomResult.rows.map((row, rIdx) => (
-                          <div key={rIdx} className="grid gap-2 py-1 text-[#A3E635]" style={{ gridTemplateColumns: `repeat(${landingSqlCustomResult.columns.length}, minmax(0, 1fr))` }}>
+                          <div key={rIdx} className="grid gap-2 py-1 text-[#3ECF8E]" style={{ gridTemplateColumns: `repeat(${landingSqlCustomResult.columns.length}, minmax(0, 1fr))` }}>
                             {landingSqlCustomResult.columns.map((col) => (
                               <span key={col} className="truncate">{row[col]}</span>
                             ))}
@@ -3794,13 +3803,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                               <span className="truncate">usr_018f_492a</span>
                               <span className="truncate">founder@startup.io</span>
                               <span className="truncate">Sarah Chen</span>
-                              <span className="text-[#A3E635]">admin</span>
+                              <span className="text-[#3ECF8E]">admin</span>
                             </div>
                             <div className="grid grid-cols-4 gap-2 py-1">
                               <span className="truncate">usr_019c_88b1</span>
                               <span className="truncate">cto@fintech.co</span>
                               <span className="truncate">David Kumar</span>
-                              <span className="text-[#A3E635]">operator</span>
+                              <span className="text-[#3ECF8E]">operator</span>
                             </div>
                           </div>
                         </div>
@@ -3812,28 +3821,28 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             )}
 
             {landingTab === "vector" && (
-              <div className="p-6 bg-[#050505] space-y-4 font-mono text-xs">
+              <div className="p-6 bg-[#121212] space-y-4 font-mono text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-zinc-400 text-[11px] uppercase">Semantic Cosine Similarity (pgvector)</span>
                   <span className="text-purple-400 text-[10px]">DIMENSIONS: 1536</span>
                 </div>
-                <div className="p-3 rounded bg-[#18181B] border border-[#262626] space-y-1">
+                <div className="p-3 rounded bg-[#171717] border border-[#262626] space-y-1">
                   <code className="text-purple-400 block text-[11px]">
                     SELECT id, prompt_hash, 1 - (embedding &lt;=&gt; &apos;[0.012, -0.048, ...]&apos;) AS similarity FROM ai_embeddings ORDER BY embedding &lt;=&gt; &apos;[0.012, ...]&apos; LIMIT 2;
                   </code>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded bg-[#18181B] border border-[#262626] space-y-1">
+                  <div className="p-3 rounded bg-[#171717] border border-[#262626] space-y-1">
                     <div className="flex justify-between">
                       <span className="text-white font-bold">Match #1 (vec-4891)</span>
-                      <span className="text-[#A3E635] font-bold">98.4% Match</span>
+                      <span className="text-[#3ECF8E] font-bold">98.4% Match</span>
                     </div>
                     <p className="text-[11px] text-zinc-500">Cosine Distance: 0.016 • Latency: 1.1ms</p>
                   </div>
-                  <div className="p-3 rounded bg-[#18181B] border border-[#262626] space-y-1">
+                  <div className="p-3 rounded bg-[#171717] border border-[#262626] space-y-1">
                     <div className="flex justify-between">
                       <span className="text-white font-bold">Match #2 (vec-2901)</span>
-                      <span className="text-[#A3E635] font-bold">96.8% Match</span>
+                      <span className="text-[#3ECF8E] font-bold">96.8% Match</span>
                     </div>
                     <p className="text-[11px] text-zinc-500">Cosine Distance: 0.032 • Latency: 1.3ms</p>
                   </div>
@@ -3861,10 +3870,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     key={tier.id}
                     className={`rounded-xl border p-6 flex flex-col justify-between transition-all ${
                       tier.highlighted
-                        ? "border-[#A3E635]/60 bg-[#0D0D0D]"
+                        ? "border-[#3ECF8E]/60 bg-[#1c1c1c]"
                         : isSelected
-                          ? "border-zinc-500 bg-[#161618]"
-                          : "border-[#262626] bg-[#0A0A0A]"
+                          ? "border-zinc-500 bg-[#171717]"
+                          : "border-[#262626] bg-[#171717]"
                     }`}
                   >
                     <div className="space-y-5">
@@ -3906,15 +3915,15 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         }}
                         className={`w-full py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                           tier.id === "Enterprise"
-                            ? "border border-[#2E2E2E] bg-[#1D1D21] hover:bg-[#26262B] text-white"
-                            : "bg-[#65A30D] hover:bg-[#A3E635] hover:text-[#11181C] text-white border border-[#A3E635]/40"
+                            ? "border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#26262B] text-white"
+                            : "bg-[#059669] hover:bg-[#3ECF8E] hover:text-[#0b1f16] text-white border border-[#3ECF8E]/40"
                         }`}
                       >
                         {tier.cta}
                       </button>
 
                       <div className="border-b border-[#262626] pb-4 space-y-1">
-                        <div className="flex items-baseline justify-between gap-2">
+                        <div className="flex items-baseline justify-between gap-2 tabular-nums">
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-3xl font-bold text-white font-mono">{tier.price}</span>
                             {tier.unit && <span className="text-xs text-zinc-400">{tier.unit}</span>}
@@ -3933,7 +3942,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         <ul className="space-y-2">
                           {tier.features.map((feat, fIdx) => (
                             <li key={fIdx} className="flex items-start gap-2 text-zinc-200">
-                              <Check className="size-3.5 text-[#A3E635] shrink-0 mt-0.5" />
+                              <Check className="size-3.5 text-[#3ECF8E] shrink-0 mt-0.5" />
                               <div>
                                 <div>{feat.title}</div>
                                 {feat.detail && (
@@ -3964,10 +3973,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
   // =========================================================================
   if (!sessionUser) {
     return (
-      <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans selection:bg-[#A3E635] selection:text-[#11181C] relative overflow-hidden">
+      <div className="spx-db-studio min-h-[100dvh] bg-[#121212] text-[#EDEDED] flex flex-col font-sans selection:bg-[#3ECF8E] selection:text-[#0b1f16] relative overflow-x-clip">
         <AnimatedCloudBackground variant="emerald" intensity="subtle" />
         <div className="relative z-10 flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full border border-red-500/30 bg-[#0A0A0A] rounded-xl p-6 sm:p-8 space-y-5 text-center shadow-2xl">
+          <div className="max-w-md w-full border border-red-500/30 bg-[#171717] rounded-xl p-6 sm:p-8 space-y-5 text-center shadow-2xl">
             <div className="size-12 rounded-md bg-red-500/10 border border-red-500/30 text-red-400 grid place-items-center mx-auto">
               <Lock className="size-6" />
             </div>
@@ -3983,7 +3992,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             <button
               type="button"
               onClick={() => setViewMode("landing")}
-              className="w-full py-2.5 rounded-md bg-[#A3E635] text-[#11181C] font-semibold text-xs hover:bg-[#84CC16] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-semibold text-xs hover:bg-[#34b27b] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="size-3.5" />
               <span>Return to Sign In</span>
@@ -3998,7 +4007,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
   // PLAN GATE: signed-in users need an active Cloud DB plan (or admin) to open the console.
   if (!dbAccess.allowed) {
     return (
-      <div className="min-h-screen bg-[#050505] text-[#F3F4F6] flex flex-col font-sans relative overflow-hidden">
+      <div className="spx-db-studio min-h-[100dvh] bg-[#121212] text-[#EDEDED] flex flex-col font-sans relative overflow-x-clip">
         <AnimatedCloudBackground variant="emerald" intensity="subtle" />
         <div className="relative z-10 px-4 pt-6 max-w-xl w-full mx-auto">
           <button
@@ -4073,11 +4082,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
   return (
     <div
-      className="spx-dash-root flex h-[100dvh] w-full flex-col bg-[#050505] text-white font-sans selection:bg-[#A3E635] selection:text-black overflow-hidden"
+      className="spx-dash-root spx-db-studio flex h-[100dvh] w-full flex-col bg-[#121212] text-[#EDEDED] font-sans selection:bg-[#3ECF8E] selection:text-[#0b1f16] overflow-hidden"
       data-dash-theme={dashTheme}
     >
       {/* STUDIO TOP BREADCRUMB & COMMAND HEADER */}
-      <header className="h-12 border-b border-white/10 bg-[#050505] px-2.5 sm:px-4 flex items-center justify-between shrink-0 gap-2 z-30">
+      <header className="h-12 border-b border-[#2e2e2e] bg-[#171717] px-2.5 sm:px-4 flex items-center justify-between shrink-0 gap-2 z-30">
         {/* Left Breadcrumbs + Real Database Selector + Connect */}
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -4126,7 +4135,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 setSqlResults(null);
                 setSqlError(null);
               }}
-              className="h-7 rounded-md border border-[#A3E635]/40 bg-[#0A0A0A] px-2 font-mono text-[11px] text-[#A3E635] focus:outline-none"
+              className="h-7 rounded-md border border-[#3ECF8E]/40 bg-[#171717] px-2 font-mono text-[11px] text-[#3ECF8E] focus:outline-none"
             >
               {provisionedDbsList.map((d) => (
                 <option key={d.dbName} value={d.dbName}>
@@ -4135,8 +4144,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               ))}
             </select>
           ) : provisionedDb ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#A3E635]/35 bg-[#A3E635]/10 px-2.5 py-0.5 text-[11px] font-mono text-[#A3E635] truncate max-w-[200px]">
-              <span className="size-1.5 rounded-full bg-[#A3E635]" />
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#3ECF8E]/35 bg-[#3ECF8E]/10 px-2 py-0.5 text-[11px] font-mono text-[#3ECF8E] truncate max-w-[116px] sm:max-w-[200px]">
+              <span className="size-1.5 rounded-full bg-[#3ECF8E] shrink-0" />
               <span className="truncate">{provisionedDb.dbName}</span>
             </span>
           ) : (
@@ -4167,10 +4176,12 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           <button
             type="button"
             onClick={() => setShowConnectModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-[#A3E635]/40 px-2.5 py-1 text-xs font-medium text-white transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:border-[#3ECF8E]/50 px-2 sm:px-2.5 py-1 text-xs font-medium text-white transition-colors cursor-pointer shrink-0"
+            title="Connect to your database"
+            aria-label="Connect to your database"
           >
-            <Plug className="size-3.5 text-[#A3E635]" />
-            <span>Connect</span>
+            <Plug className="size-3.5 text-[#3ECF8E]" />
+            <span className="hidden sm:inline">Connect</span>
           </button>
         </div>
 
@@ -4185,7 +4196,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               onChange={(e) => setStudioSearchQuery(e.target.value)}
               placeholder="Search tables..."
               aria-label="Search tables or press Ctrl+K"
-              className="h-7 w-40 lg:w-48 rounded-md border border-white/15 bg-[#0A0A0A] pl-8 pr-12 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#A3E635]"
+              className="h-7 w-40 lg:w-48 rounded-md border border-white/15 bg-[#171717] pl-8 pr-12 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#3ECF8E]"
             />
             <span className="absolute right-2 top-1.5 text-[10px] font-mono text-zinc-500 pointer-events-none">
               Ctrl K
@@ -4196,10 +4207,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             type="button"
             onClick={handleRunPingDiagnostics}
             disabled={pingStatus.testing}
-            className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-white/30 px-2 py-1 text-xs text-zinc-300 cursor-pointer"
-            title="Test live PostgreSQL cluster health (/api/db/health)"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:border-[#3e3e3e] px-2 py-1 text-xs text-zinc-300 cursor-pointer tabular-nums"
+            title="Test live PostgreSQL cluster health"
           >
-            <Activity className={`size-3.5 ${pingStatus.postgres !== null ? "text-[#A3E635]" : "text-amber-400"} ${pingStatus.testing ? "animate-spin" : ""}`} />
+            <Activity className={`size-3.5 ${pingStatus.postgres !== null ? "text-[#3ECF8E]" : "text-amber-400"} ${pingStatus.testing ? "animate-spin" : ""}`} />
             <span className="font-mono text-[11px]">
               {pingStatus.postgres !== null ? `${pingStatus.postgres}ms` : "Probe PG"}
             </span>
@@ -4209,9 +4220,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             <button
               type="button"
               onClick={() => onOpenClientArea()}
-              className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-white/30 px-2.5 py-1 text-xs text-zinc-200 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#171717] hover:border-white/30 px-2.5 py-1 text-xs text-zinc-200 cursor-pointer"
             >
-              <Boxes className="size-3.5 text-[#A3E635]" />
+              <Boxes className="size-3.5 text-[#3ECF8E]" />
               <span>Client Area</span>
             </button>
           )}
@@ -4222,10 +4233,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           <button
             type="button"
             onClick={() => navigateStudioSection("auth")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0A0A] hover:border-[#A3E635]/50 px-2.5 py-1 text-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#171717] hover:border-[#3ECF8E]/50 px-2.5 py-1 text-xs cursor-pointer"
             title={`Signed in as ${sessionUser.email}`}
           >
-            <span className="size-4 rounded-full bg-[#A3E635]/20 text-[#A3E635] font-mono text-[10px] font-bold grid place-items-center">
+            <span className="size-4 rounded-full bg-[#3ECF8E]/20 text-[#3ECF8E] font-mono text-[10px] font-bold grid place-items-center">
               {(sessionUser.fullName || sessionUser.email || "U").charAt(0).toUpperCase()}
             </span>
             <span className="hidden lg:inline font-mono text-[11px] text-zinc-200 max-w-[110px] truncate">
@@ -4236,8 +4247,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           <button
             type="button"
             onClick={handleLockWorkspace}
-            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#0A0A0A] hover:border-white/35 px-2 py-1 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:border-[#3e3e3e] px-2 py-1 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
             title="Sign out"
+            aria-label="Sign out"
           >
             <LogOut className="size-3.5" />
             <span className="hidden xl:inline">Sign Out</span>
@@ -4250,7 +4262,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
         <div
           className={`px-4 py-2 text-xs flex items-center justify-between border-b shrink-0 ${
             statusBanner.type === "success"
-              ? "bg-[#A3E635]/10 border-[#A3E635]/30 text-[#A3E635]"
+              ? "bg-[#3ECF8E]/10 border-[#3ECF8E]/30 text-[#3ECF8E]"
               : statusBanner.type === "error"
                 ? "bg-red-500/10 border-red-500/30 text-red-400"
                 : "bg-blue-500/10 border-blue-500/30 text-blue-300"
@@ -4282,7 +4294,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           aria-label="Studio Navigation"
           className={`${
             sidebarCollapsed ? "w-13" : "w-13 md:w-52"
-          } border-r border-[#2E2E2E] bg-[#050505] flex flex-col justify-between shrink-0 transition-all`}
+          } border-r border-[#2e2e2e] bg-[#121212] flex flex-col justify-between shrink-0 transition-all`}
         >
           <div className="flex-1 overflow-y-auto py-2 px-1.5 space-y-3">
             {PRIMARY_NAV_GROUPS.map((group, gIdx) => (
@@ -4305,15 +4317,15 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         active
                           ? "bg-[#232326] text-white"
-                          : "text-zinc-400 hover:text-zinc-100 hover:bg-[#1C1C1F]"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-[#1c1c1c]"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className={`size-4 shrink-0 ${active ? "text-[#A3E635]" : "text-zinc-400"}`} />
+                        <Icon className={`size-4 shrink-0 ${active ? "text-[#3ECF8E]" : "text-zinc-400"}`} />
                         {!sidebarCollapsed && <span className="hidden md:inline truncate">{item.label}</span>}
                       </span>
                       {!sidebarCollapsed && item.badge && (
-                        <span className="hidden md:inline-block px-1.5 py-0.2 rounded bg-lime-500/15 border border-lime-500/30 text-[9px] font-mono text-[#A3E635]">
+                        <span className="hidden md:inline-block px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-mono text-[#3ECF8E]">
                           {item.badge}
                         </span>
                       )}
@@ -4353,7 +4365,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 type="button"
                 onClick={handleSyncLiveDatabase}
                 disabled={syncingCloud}
-                className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono text-zinc-400 hover:text-[#A3E635] cursor-pointer"
+                className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono text-zinc-400 hover:text-[#3ECF8E] cursor-pointer"
                 title="Refresh live PostgreSQL schema & health"
               >
                 <RefreshCw className={`size-3 ${syncingCloud ? "animate-spin" : ""}`} />
@@ -4366,7 +4378,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
         {/* SECONDARY SIDEBARS */}
         {/* A. Table Editor Secondary Sidebar */}
         {activeSection === "tables" && (
-          <aside className="hidden md:flex w-60 border-r border-[#2E2E2E] bg-[#050505] flex-col shrink-0">
+          <aside className="hidden md:flex w-60 border-r border-[#2e2e2e] bg-[#121212] flex-col shrink-0">
             <div className="p-3 border-b border-[#242424] space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-200">Table Editor</span>
@@ -4382,16 +4394,16 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <RefreshCw className={`size-3.5 ${loading || schemaLoading ? "animate-spin" : ""}`} />
                 </button>
               </div>
-              <div className="rounded-md border border-[#2E2E2E] bg-[#1D1D1D] px-2.5 py-1.5 text-xs font-mono text-zinc-300 flex items-center justify-between">
+              <div className="rounded-md border border-[#2e2e2e] bg-[#1c1c1c] px-2.5 py-1.5 text-xs font-mono text-zinc-300 flex items-center justify-between">
                 <span>schema public</span>
                 <span className="text-[10px] text-zinc-500">{studioTables.length}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateTableModal(true)}
-                className="w-full flex items-center gap-1.5 rounded-md border border-[#2E2E2E] bg-[#1A1A1A] hover:bg-[#232323] px-2.5 py-1.5 text-xs font-medium text-zinc-200 cursor-pointer"
+                className="w-full flex items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#232323] px-2.5 py-1.5 text-xs font-medium text-zinc-200 cursor-pointer"
               >
-                <Plus className="size-3.5 text-[#A3E635]" />
+                <Plus className="size-3.5 text-[#3ECF8E]" />
                 <span>New table</span>
               </button>
               <div className="relative">
@@ -4401,7 +4413,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   value={tableSidebarFilter}
                   onChange={(e) => setTableSidebarFilter(e.target.value)}
                   placeholder="Search tables..."
-                  className="w-full h-7 rounded-md border border-[#262626] bg-[#050505] pl-8 pr-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#A3E635]"
+                  className="w-full h-7 rounded-md border border-[#262626] bg-[#121212] pl-8 pr-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#3ECF8E]"
                 />
               </div>
             </div>
@@ -4430,12 +4442,12 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-mono transition-colors text-left cursor-pointer ${
                         isSelected
-                          ? "bg-[#262629] text-white font-semibold border-l-2 border-[#A3E635]"
-                          : "text-zinc-400 hover:bg-[#0D0D0D] hover:text-zinc-200"
+                          ? "bg-[#262629] text-white font-semibold border-l-2 border-[#3ECF8E]"
+                          : "text-zinc-400 hover:bg-[#1c1c1c] hover:text-zinc-200"
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <Table2 className={`size-3.5 shrink-0 ${isSelected ? "text-[#A3E635]" : "text-zinc-500"}`} />
+                        <Table2 className={`size-3.5 shrink-0 ${isSelected ? "text-[#3ECF8E]" : "text-zinc-500"}`} />
                         <span className="truncate">{t.label}</span>
                       </div>
                       <span className="text-[10px] text-zinc-500 shrink-0 ml-1">{count}</span>
@@ -4449,11 +4461,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
         {/* B. SQL Editor Secondary Sidebar (Pure Manual Supabase Style) */}
         {activeSection === "sql" && (
-          <aside className="hidden md:flex w-60 border-r border-[#2E2E2E] bg-[#050505] flex-col shrink-0">
+          <aside className="hidden md:flex w-60 border-r border-[#2e2e2e] bg-[#121212] flex-col shrink-0">
             <div className="p-3 border-b border-[#242424] space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-200">SQL Editor</span>
-                <span className="text-[10px] font-mono text-[#A3E635]">MANUAL</span>
+                <span className="text-[10px] font-mono text-[#3ECF8E]">MANUAL</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
@@ -4463,7 +4475,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     value={sqlQueryFilter}
                     onChange={(e) => setSqlQueryFilter(e.target.value)}
                     placeholder="Search queries..."
-                    className="w-full h-7 rounded-md border border-[#262626] bg-[#050505] pl-7 pr-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#A3E635]"
+                    className="w-full h-7 rounded-md border border-[#262626] bg-[#121212] pl-7 pr-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#3ECF8E]"
                   />
                 </div>
                 <button
@@ -4472,7 +4484,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     setActiveSql("-- Write manual PostgreSQL 16 SQL here\nSELECT current_database(), current_user, now();");
                     setSqlError(null);
                   }}
-                  className="p-1.5 rounded-md border border-[#2E2E2E] bg-[#1D1D1D] hover:bg-[#262626] text-zinc-200 cursor-pointer"
+                  className="p-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#262626] text-zinc-200 cursor-pointer"
                   title="New Query"
                 >
                   <Plus className="size-3.5" />
@@ -4486,7 +4498,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   PRIVATE ({savedSqlQueries.length})
                 </div>
                 {savedSqlQueries.length === 0 ? (
-                  <div className="rounded-lg border border-[#242428] bg-[#131315] p-3 text-[11px] text-zinc-500 space-y-1">
+                  <div className="rounded-lg border border-[#242428] bg-[#1c1c1c] p-3 text-[11px] text-zinc-500 space-y-1">
                     <div className="text-zinc-300 font-medium">No saved queries yet</div>
                     <p>Press Ctrl+S or click Save to pin a query here.</p>
                   </div>
@@ -4547,7 +4559,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
         {/* C. Database Secondary Sidebar (Screenshot 8) */}
         {isDatabaseOrBackups && (
-          <aside className="hidden md:flex w-56 border-r border-[#2E2E2E] bg-[#050505] flex-col shrink-0 overflow-y-auto">
+          <aside className="hidden md:flex w-56 border-r border-[#2e2e2e] bg-[#121212] flex-col shrink-0 overflow-y-auto">
             <div className="p-3.5 border-b border-[#242424] text-xs font-semibold text-white">
               Database
             </div>
@@ -4574,7 +4586,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     className={`w-full text-left px-2.5 py-1.5 rounded-md cursor-pointer transition-colors ${
                       effectiveDatabaseTab === sub.id
                         ? "bg-[#262629] text-white font-medium"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#0D0D0D]"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#1c1c1c]"
                     }`}
                   >
                     {sub.label}
@@ -4600,7 +4612,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     className={`w-full text-left px-2.5 py-1.5 rounded-md cursor-pointer transition-colors ${
                       effectiveDatabaseTab === sub.id
                         ? "bg-[#262629] text-white font-medium"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#0D0D0D]"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#1c1c1c]"
                     }`}
                   >
                     {sub.label}
@@ -4621,7 +4633,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   className={`w-full text-left px-2.5 py-1.5 rounded-md cursor-pointer transition-colors ${
                     effectiveDatabaseTab === "backups"
                       ? "bg-[#262629] text-white font-medium"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-[#0D0D0D]"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-[#1c1c1c]"
                   }`}
                 >
                   Backups &amp; DDL Exports
@@ -4633,7 +4645,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
         {/* D. Account & Access Secondary Sidebar */}
         {activeSection === "auth" && (
-          <aside className="hidden md:flex w-56 border-r border-[#2E2E2E] bg-[#050505] flex-col shrink-0 overflow-y-auto">
+          <aside className="hidden md:flex w-56 border-r border-[#2e2e2e] bg-[#121212] flex-col shrink-0 overflow-y-auto">
             <div className="p-3.5 border-b border-[#242424] text-xs font-semibold text-white">
               Account &amp; Access
             </div>
@@ -4654,7 +4666,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     className={`w-full text-left px-2.5 py-1.5 rounded-md cursor-pointer transition-colors ${
                       authSubTab === sub.id
                         ? "bg-[#262629] text-white font-medium"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#0D0D0D]"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#1c1c1c]"
                     }`}
                   >
                     {sub.label}
@@ -4667,7 +4679,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
         {/* E. Settings Secondary Sidebar */}
         {isSettingsOrApi && (
-          <aside className="hidden md:flex w-56 border-r border-[#2E2E2E] bg-[#050505] flex-col shrink-0 overflow-y-auto">
+          <aside className="hidden md:flex w-56 border-r border-[#2e2e2e] bg-[#121212] flex-col shrink-0 overflow-y-auto">
             <div className="p-3.5 border-b border-[#242424] text-xs font-semibold text-white">
               Settings
             </div>
@@ -4693,7 +4705,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     className={`w-full text-left px-2.5 py-1.5 rounded-md cursor-pointer transition-colors ${
                       effectiveSettingsTab === sub.id
                         ? "bg-[#262629] text-white font-medium"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#0D0D0D]"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-[#1c1c1c]"
                     }`}
                   >
                     {sub.label}
@@ -4705,7 +4717,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
         )}
 
         {/* MAIN CONTENT WORKSPACE */}
-        <main className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#050505] overflow-hidden">
+        <main className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#121212] overflow-hidden">
           {/* =============================================================== */}
           {/* VIEW: PROJECT OVERVIEW (LIVE POSTGRESQL TELEMETRY)              */}
           {/* =============================================================== */}
@@ -4716,7 +4728,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
                 <div
                   role="status"
-                  className="rounded-xl border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-300"
+                  className="rounded-xl border border-white/10 bg-[#171717] px-3.5 py-2.5 text-xs text-zinc-300"
                 >
                   Enable the <code className="font-mono text-white">pgvector</code> extension on your
                   database to use vector search.
@@ -4754,7 +4766,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         });
                       }
                     }}
-                    className="px-4 py-2 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold text-xs cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-bold text-xs cursor-pointer disabled:opacity-50"
                   >
                     {provisioningDb ? "Provisioning PostgreSQL..." : "Provision PostgreSQL Database"}
                   </button>
@@ -4767,7 +4779,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <h1 className="text-xl font-bold text-white tracking-tight">
                       {provisionedDb ? provisionedDb.dbName : activeProject.name}
                     </h1>
-                    <span className="px-2 py-0.5 rounded bg-[#A3E635]/15 border border-[#A3E635]/30 text-[10px] font-mono text-[#A3E635] font-semibold">
+                    <span className="px-2 py-0.5 rounded bg-[#3ECF8E]/15 border border-[#3ECF8E]/30 text-[10px] font-mono text-[#3ECF8E] font-semibold">
                       {activeProject.cfg.label}
                     </span>
                   </div>
@@ -4778,9 +4790,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <button
                       type="button"
                       onClick={() => copyText("overview-url", activeProject.directUri)}
-                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#1A1A1A] hover:bg-[#242424] text-[11px] text-zinc-300 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#242424] text-[11px] text-zinc-300 cursor-pointer shrink-0"
                     >
-                      {copiedKey === "overview-url" ? <Check className="size-3 text-[#A3E635]" /> : <Copy className="size-3" />}
+                      {copiedKey === "overview-url" ? <Check className="size-3 text-[#3ECF8E]" /> : <Copy className="size-3" />}
                       <span>Copy URI</span>
                     </button>
                   </div>
@@ -4790,21 +4802,21 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={() => navigateStudioSection("sql")}
-                    className="px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#0D0D0D] hover:bg-[#232323] text-xs font-medium text-zinc-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#232323] text-xs font-medium text-zinc-200 cursor-pointer"
                   >
                     Open SQL Editor
                   </button>
                   <button
                     type="button"
                     onClick={() => navigateStudioSection("tables")}
-                    className="px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#0D0D0D] hover:bg-[#232323] text-xs font-medium text-zinc-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#232323] text-xs font-medium text-zinc-200 cursor-pointer"
                   >
                     Table Editor ({studioTables.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowConnectModal(true)}
-                    className="px-3.5 py-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-semibold text-xs cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-semibold text-xs cursor-pointer"
                   >
                     Connect psql / SDK
                   </button>
@@ -4812,7 +4824,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               {/* Status 2x2 Cards (100% Live PostgreSQL Cluster Data) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
                 {[
                   {
                     icon: CheckCircle2,
@@ -4821,7 +4833,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     sub: clusterHealth?.ok
                       ? `${clusterHealth.latencyMs}ms latency`
                       : clusterHealth?.error || "Verifying SparrowX DB…",
-                    accent: clusterHealth?.ok ? "text-[#A3E635]" : "text-amber-300",
+                    accent: clusterHealth?.ok ? "text-[#3ECF8E]" : "text-amber-300",
                   },
                   {
                     icon: Cpu,
@@ -4858,10 +4870,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   return (
                     <div
                       key={stat.label}
-                      className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex items-start gap-3"
+                      className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex items-start gap-3"
                     >
-                      <div className="size-9 rounded-lg border border-[#2A2A2E] bg-[#050505] grid place-items-center shrink-0">
-                        <Icon className="size-4 text-[#A3E635]" />
+                      <div className="size-9 rounded-lg border border-[#2A2A2E] bg-[#121212] grid place-items-center shrink-0">
+                        <Icon className="size-4 text-[#3ECF8E]" />
                       </div>
                       <div className="min-w-0">
                         <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
@@ -4887,8 +4899,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 realtimeConnected={realtimeConnected}
               />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex items-center justify-between">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
+                <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-medium text-zinc-400">Public Schema Tables</div>
                     <div className="text-lg font-bold text-white font-mono mt-1">{studioTables.length} Tables</div>
@@ -4896,27 +4908,27 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={() => navigateStudioSection("tables")}
-                    className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#0D0D0D] hover:text-[#A3E635] text-xs cursor-pointer"
+                    className="px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-[#3ECF8E] text-xs cursor-pointer"
                   >
                     Browse →
                   </button>
                 </div>
-                <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex items-center justify-between">
+                <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-medium text-zinc-400">Recorded Snapshots</div>
-                    <div className="text-lg font-bold text-[#A3E635] font-mono mt-1">
+                    <div className="text-lg font-bold text-[#3ECF8E] font-mono mt-1">
                       {activeDbSummary?.backupCount ?? dbSnapshots.length}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigateStudioSection("backups")}
-                    className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#0D0D0D] hover:text-[#A3E635] text-xs cursor-pointer"
+                    className="px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-[#3ECF8E] text-xs cursor-pointer"
                   >
                     Backups →
                   </button>
                 </div>
-                <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex items-center justify-between">
+                <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-medium text-zinc-400">Authenticated Operator</div>
                     <div className="text-sm font-semibold text-white font-mono mt-1 truncate max-w-[160px]">
@@ -4926,7 +4938,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={() => navigateStudioSection("auth")}
-                    className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#0D0D0D] hover:text-[#A3E635] text-xs cursor-pointer"
+                    className="px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-[#3ECF8E] text-xs cursor-pointer"
                   >
                     Manage →
                   </button>
@@ -4941,15 +4953,21 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {activeSection === "tables" && (
             <>
               {/* Open Table Tab Strip */}
-              <div className="border-b border-[#242424] bg-[#050505] px-3 pt-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-t-md bg-[#1D1D1F] border-t border-l border-r border-[#2E2E2E] text-xs font-mono text-white">
-                  <Table2 className="size-3.5 text-[#A3E635]" />
-                  <span>{selectedTable}</span>
-                </div>
+              <div className="border-b border-[#242424] bg-[#121212] px-3 pt-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
+                {selectedTable ? (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-t-md bg-[#1c1c1c] border-t border-l border-r border-[#2e2e2e] text-xs font-mono text-white">
+                    <Table2 className="size-3.5 text-[#3ECF8E]" />
+                    <span>{selectedTable}</span>
+                  </div>
+                ) : (
+                  <span className="px-2 py-1.5 text-xs font-mono text-zinc-400">
+                    public schema
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowCreateTableModal(true)}
-                  className="p-1.5 rounded text-zinc-400 hover:text-white hover:bg-[#0D0D0D] cursor-pointer"
+                  className="p-1.5 rounded text-zinc-400 hover:text-white hover:bg-[#1c1c1c] cursor-pointer"
                   title="Create new table"
                   aria-label="Create new table"
                 >
@@ -4958,7 +4976,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               {/* Top Filter & Action Toolbar (Screenshot 6) */}
-              <div className="border-b border-[#2E2E2E] bg-[#0D0D0D] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="border-b border-[#2e2e2e] bg-[#1c1c1c] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <select
                     value={selectedTable}
@@ -4967,7 +4985,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       setCurrentPage(1);
                       setSearchFilter("");
                     }}
-                    className="md:hidden bg-[#050505] border border-[#2E2E2E] rounded px-2 py-1 text-xs text-white font-mono max-w-[140px]"
+                    className="md:hidden bg-[#121212] border border-[#2e2e2e] rounded px-2 py-1 text-xs text-white font-mono max-w-[140px]"
                     aria-label="Select database table"
                   >
                     {studioTables.map((t) => (
@@ -4987,13 +5005,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         setSearchFilter(e.target.value);
                         setCurrentPage(1);
                       }}
-                      className="h-7 w-44 sm:w-64 rounded-md border border-[#2E2E2E] bg-[#050505] pl-7 pr-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 outline-none focus:border-[#A3E635]"
+                      className="h-7 w-44 sm:w-64 rounded-md border border-[#2e2e2e] bg-[#121212] pl-7 pr-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 outline-none focus:border-[#3ECF8E]"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="hidden xl:inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#050505] px-2 py-1 text-[11px] font-mono text-zinc-300">
+                  <span className="hidden xl:inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#121212] px-2 py-1 text-[11px] font-mono text-zinc-300">
                     Role {activeProject.dbUser}
                   </span>
 
@@ -5012,7 +5030,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#222222] hover:bg-[#2a2a2a] px-2 py-1 text-xs text-zinc-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#222222] hover:bg-[#2a2a2a] px-2 py-1 text-xs text-zinc-300 cursor-pointer"
                     title="Export as CSV"
                   >
                     <Download className="size-3" />
@@ -5021,7 +5039,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={handleExportJson}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#222222] hover:bg-[#2a2a2a] px-2 py-1 text-xs text-zinc-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#222222] hover:bg-[#2a2a2a] px-2 py-1 text-xs text-zinc-300 cursor-pointer"
                     title="Export as JSON"
                   >
                     <Download className="size-3" />
@@ -5036,7 +5054,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       setJsonDraft(JSON.stringify(activeTableMeta.defaultRow, null, 2));
                       setShowInsertModal(true);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] px-3 py-1 text-xs font-bold shadow-sm cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] px-3 py-1 text-xs font-bold shadow-sm cursor-pointer disabled:opacity-40"
                   >
                     <Plus className="size-3.5" />
                     <span>Insert</span>
@@ -5049,11 +5067,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 tabIndex={0}
                 role="region"
                 aria-label={`${selectedTable} records grid`}
-                className="flex-1 overflow-auto bg-[#050505]"
+                className="flex-1 overflow-auto bg-[#121212]"
               >
                 <table className="w-full border-collapse text-left text-xs font-mono min-w-[600px]">
                   <caption className="sr-only">{selectedTable} database records</caption>
-                  <thead className="sticky top-0 z-10 bg-[#1A1A1A] border-b border-[#2E2E2E] text-zinc-400">
+                  <thead className="sticky top-0 z-10 bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                     <tr>
                       <th scope="col" className="px-3 py-2 w-16 text-center border-r border-[#262626]">
                         Actions
@@ -5082,10 +5100,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                   setSortDirection("asc");
                                 }
                               }}
-                              className="w-full min-h-[28px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-[#222222] text-zinc-200 font-semibold cursor-pointer focus-visible:outline focus-visible:outline-[#A3E635]"
+                              className="w-full min-h-[28px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-[#222222] text-zinc-200 font-semibold cursor-pointer focus-visible:outline focus-visible:outline-[#3ECF8E]"
                             >
                               <span className="flex items-center gap-1.5 truncate">
-                                {col.isPrimary && <KeyRound className="size-3 text-[#A3E635] shrink-0" aria-hidden="true" />}
+                                {col.isPrimary && <KeyRound className="size-3 text-[#3ECF8E] shrink-0" aria-hidden="true" />}
                                 <span className="truncate">{col.name}</span>
                                 <span className="text-[10px] font-normal text-zinc-500">{col.type}</span>
                               </span>
@@ -5100,7 +5118,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     {loading ? (
                       <tr>
                         <td colSpan={tableColumns.length + 1} className="p-8 text-center text-zinc-500">
-                          <RefreshCw className="size-5 animate-spin mx-auto mb-2 text-[#A3E635]" />
+                          <RefreshCw className="size-5 animate-spin mx-auto mb-2 text-[#3ECF8E]" />
                           Querying table {selectedTable}...
                         </td>
                       </tr>
@@ -5111,7 +5129,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           <button
                             type="button"
                             onClick={() => setShowCreateTableModal(true)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-[#A3E635] px-3 py-1.5 text-xs font-semibold text-black hover:bg-[#bef264] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-[#3ECF8E] px-3 py-1.5 text-xs font-semibold text-black hover:bg-[#5dd9a4] cursor-pointer"
                           >
                             + New table
                           </button>
@@ -5180,7 +5198,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               {/* Pagination Footer */}
-              <div className="border-t border-[#2E2E2E] bg-[#0D0D0D] px-4 py-2 flex items-center justify-between text-xs text-zinc-400 font-mono">
+              <div className="border-t border-[#2e2e2e] bg-[#171717] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 font-mono tabular-nums">
                 <div>
                   Showing {processedRows.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} –{" "}
                   {Math.min(currentPage * pageSize, processedRows.length)} of {processedRows.length} rows
@@ -5216,14 +5234,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: SQL EDITOR (PURE MANUAL SUPABASE-STYLE POSTGRESQL RUNNER) */}
           {/* =============================================================== */}
           {activeSection === "sql" && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#050505] overflow-hidden">
-              <div className="border-b border-[#2E2E2E] bg-[#050505] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-[#121212] overflow-hidden">
+              <div className="border-b border-[#2e2e2e] bg-[#121212] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#222225] border border-[#2E2E2E] text-xs font-mono text-white">
-                    <Terminal className="size-3 text-[#A3E635]" /> SQL Query Editor
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#222225] border border-[#2e2e2e] text-xs font-mono text-white">
+                    <Terminal className="size-3 text-[#3ECF8E]" /> SQL Query Editor
                   </span>
                   {provisionedDb ? (
-                    <span className="rounded bg-lime-500/10 border border-lime-500/30 text-[#A3E635] px-2 py-0.5 text-[10px] font-mono">
+                    <span className="rounded bg-emerald-500/10 border border-emerald-500/30 text-[#3ECF8E] px-2 py-0.5 text-[10px] font-mono">
                       {provisionedDb.dbName} • {provisionedDb.dbUser}
                     </span>
                   ) : (
@@ -5244,7 +5262,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         setSqlError(null);
                       }
                     }}
-                    className="h-8 rounded-md border border-[#2E2E2E] bg-[#050505] px-2.5 text-xs text-zinc-300 font-mono outline-none focus:border-[#A3E635]"
+                    className="h-8 rounded-md border border-[#2e2e2e] bg-[#121212] px-2.5 text-xs text-zinc-300 font-mono outline-none focus:border-[#3ECF8E]"
                   >
                     <option value="">Templates...</option>
                     {SQL_TEMPLATES.map((tmpl) => (
@@ -5254,13 +5272,35 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     ))}
                   </select>
 
+                  {savedSqlQueries.length > 0 && (
+                    <select
+                      aria-label="Open saved SQL query"
+                      defaultValue=""
+                      onChange={(e) => {
+                        const sq = savedSqlQueries.find((x) => x.id === e.target.value);
+                        if (sq) {
+                          setActiveSql(sq.sql);
+                          setSqlError(null);
+                        }
+                      }}
+                      className="md:hidden h-8 rounded-md border border-[#2e2e2e] bg-[#171717] px-2.5 text-xs text-zinc-300 font-mono outline-none focus:border-[#3ECF8E]"
+                    >
+                      <option value="">Saved ({savedSqlQueries.length})...</option>
+                      {savedSqlQueries.map((sq) => (
+                        <option key={sq.id} value={sq.id}>
+                          {sq.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
                       setActiveSql("");
                       setSqlError(null);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#1D1D20] hover:bg-[#27272B] text-zinc-300 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#27272B] text-zinc-300 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     <span>Clear</span>
                   </button>
@@ -5283,7 +5323,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <button
                     type="button"
                     onClick={handleSaveSqlQuery}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#2E2E2E] bg-[#1D1D20] hover:bg-[#27272B] text-zinc-200 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#27272B] text-zinc-200 px-3 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     <Save className="size-3.5" />
                     <span>Save Ctrl+S</span>
@@ -5293,7 +5333,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     type="button"
                     onClick={() => void handleExecuteSql()}
                     disabled={executingSql}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] px-3.5 py-1.5 text-xs font-bold shadow cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] px-3.5 py-1.5 text-xs font-bold shadow cursor-pointer disabled:opacity-50"
                   >
                     <Play className={`size-3.5 fill-current ${executingSql ? "animate-spin" : ""}`} />
                     <span>{executingSql ? "Running..." : "Run Ctrl ↵"}</span>
@@ -5303,8 +5343,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Manual SQL Editor with Line Numbers (Zero AI Copilot) */}
-                <div className="spx-terminal-dark h-[50%] min-h-[200px] flex border-b border-[#2E2E2E] bg-[#050505]">
-                  <div className="w-10 py-3 bg-[#141417] border-r border-[#222226] text-right pr-2 font-mono text-[11px] text-zinc-400 select-none overflow-hidden">
+                <div className="spx-terminal-dark h-[50%] min-h-[200px] flex border-b border-[#2e2e2e] bg-[#121212]">
+                  <div className="w-10 py-3 bg-[#171717] border-r border-[#222226] text-right pr-2 font-mono text-[11px] text-zinc-400 select-none overflow-hidden">
                     {(activeSql || " ").split("\n").map((_, idx) => (
                       <div key={idx} className="leading-relaxed">
                         {idx + 1}
@@ -5317,12 +5357,12 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     onKeyDown={handleSqlKeyDown}
                     spellCheck={false}
                     placeholder="-- Write PostgreSQL 16 / pgvector SQL and press Ctrl+Enter to execute directly against your database..."
-                    className="flex-1 p-3 bg-transparent text-[#A3E635] font-mono text-xs outline-none resize-none leading-relaxed"
+                    className="flex-1 p-3 bg-transparent text-[#3ECF8E] font-mono text-xs outline-none resize-none leading-relaxed"
                   />
                 </div>
 
                 {/* History Strip */}
-                <div className="border-b border-[#242424] bg-[#151517] px-3 py-1.5 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
+                <div className="border-b border-[#242424] bg-[#171717] px-3 py-1.5 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <History className="size-3" /> Recent Runs:
                   </span>
@@ -5351,8 +5391,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                 </div>
 
                 {/* Results | Chart | JSON Panel */}
-                <div className="flex-1 flex flex-col bg-[#0A0A0A] min-h-0">
-                  <div className="border-b border-[#242428] bg-[#18181B] px-4 py-2 flex items-center justify-between text-xs font-mono">
+                <div className="flex-1 flex flex-col bg-[#171717] min-h-0">
+                  <div className="border-b border-[#242428] bg-[#171717] px-4 py-2 flex items-center justify-between text-xs font-mono">
                     <div className="flex items-center gap-4">
                       {[
                         { id: "grid" as const, label: "Results" },
@@ -5380,14 +5420,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           <button
                             type="button"
                             onClick={() => handleExportSqlResults("csv")}
-                            className="px-2 py-0.5 rounded border border-[#2E2E2E] bg-[#111114] hover:border-[#A3E635] text-zinc-300 text-[10px] cursor-pointer"
+                            className="px-2 py-0.5 rounded border border-[#2e2e2e] bg-[#111114] hover:border-[#3ECF8E] text-zinc-300 text-[10px] cursor-pointer"
                           >
                             CSV
                           </button>
                           <button
                             type="button"
                             onClick={() => handleExportSqlResults("json")}
-                            className="px-2 py-0.5 rounded border border-[#2E2E2E] bg-[#111114] hover:border-[#A3E635] text-zinc-300 text-[10px] cursor-pointer"
+                            className="px-2 py-0.5 rounded border border-[#2e2e2e] bg-[#111114] hover:border-[#3ECF8E] text-zinc-300 text-[10px] cursor-pointer"
                           >
                             JSON
                           </button>
@@ -5398,7 +5438,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           ERROR{sqlError.pgCode ? ` (${sqlError.pgCode})` : ""}
                         </span>
                       ) : sqlExecutionStats ? (
-                        <span className="text-[#A3E635] text-[11px]">
+                        <span className="text-[#3ECF8E] text-[11px]">
                           {sqlExecutionStats.command} • {sqlExecutionStats.rowCount} row(s) • {sqlExecutionStats.timeMs}ms
                           {sqlExecutionStats.truncated ? " (truncated at 500)" : ""}
                         </span>
@@ -5442,16 +5482,16 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <div className="h-full flex flex-col items-center justify-center text-zinc-500 text-xs font-mono gap-1.5">
                         <span>
                           Click <strong className="text-zinc-300">Run (Ctrl+Enter)</strong> to execute SQL directly against{" "}
-                          <span className="text-[#A3E635]">{provisionedDb?.dbName || "your PostgreSQL database"}</span>.
+                          <span className="text-[#3ECF8E]">{provisionedDb?.dbName || "your PostgreSQL database"}</span>.
                         </span>
                         <span className="text-[11px] text-zinc-400">
-                          All statements execute live on PostgreSQL 16 via /api/db/query.
+                          All statements execute directly on your isolated PostgreSQL 16 database.
                         </span>
                       </div>
                     ) : sqlResultViewMode === "grid" ? (
                       sqlResults.length === 0 ? (
-                        <div className="rounded-lg border border-[#A3E635]/30 bg-[#141A17] p-4 font-mono text-xs space-y-1">
-                          <div className="text-[#A3E635] font-semibold flex items-center gap-2">
+                        <div className="rounded-lg border border-[#3ECF8E]/30 bg-[#3ECF8E]/10 p-4 font-mono text-xs space-y-1">
+                          <div className="text-[#3ECF8E] font-semibold flex items-center gap-2">
                             <CheckCircle2 className="size-4" />
                             <span>
                               Success. No rows returned ({sqlExecutionStats?.command || "OK"} •{" "}
@@ -5467,7 +5507,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       ) : (
                         <div className="overflow-x-auto">
                           <table className="w-full text-left font-mono text-xs border border-[#242428]">
-                            <thead className="bg-[#1B1B1F] border-b border-[#2E2E2E]">
+                            <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e]">
                               <tr>
                                 {(sqlResultFields.length > 0
                                   ? sqlResultFields
@@ -5484,7 +5524,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                 const cols =
                                   sqlResultFields.length > 0 ? sqlResultFields : Object.keys(r);
                                 return (
-                                  <tr key={idx} className="hover:bg-[#1A1A1E]">
+                                  <tr key={idx} className="hover:bg-[#1c1c1c]">
                                     {cols.map((colName) => {
                                       const v = r[colName];
                                       const formatted =
@@ -5529,7 +5569,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             <div className="p-4 rounded-lg border border-[#242428] bg-[#111114] space-y-3">
                               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-white">
                                 <span className="inline-flex items-center gap-2">
-                                  <BarChart3 className="size-4 text-[#A3E635]" />
+                                  <BarChart3 className="size-4 text-[#3ECF8E]" />
                                   <span>Query Result Chart — {numericCol} by {labelCol || "row"}</span>
                                 </span>
                                 <span className="font-mono text-[10px] text-zinc-400">
@@ -5542,10 +5582,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                   return (
                                     <div key={idx} className="flex items-center gap-3">
                                       <span className="w-40 truncate text-zinc-300" title={pt.label}>{pt.label}</span>
-                                      <div className="flex-1 h-3 rounded bg-[#1B1B1F] overflow-hidden">
-                                        <div className="h-full bg-[#A3E635]/85 rounded" style={{ width: `${pct}%` }} />
+                                      <div className="flex-1 h-3 rounded bg-[#1c1c1c] overflow-hidden">
+                                        <div className="h-full bg-[#3ECF8E]/85 rounded" style={{ width: `${pct}%` }} />
                                       </div>
-                                      <span className="w-20 text-right text-[#A3E635]">{pt.value.toLocaleString()}</span>
+                                      <span className="w-20 text-right text-[#3ECF8E]">{pt.value.toLocaleString()}</span>
                                     </div>
                                   );
                                 })}
@@ -5556,7 +5596,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         return (
                           <div className="p-4 rounded-lg border border-[#242428] bg-[#111114] space-y-3">
                             <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                              <BarChart3 className="size-4 text-[#A3E635]" />
+                              <BarChart3 className="size-4 text-[#3ECF8E]" />
                               <span>Live Row Distribution Across Public Tables</span>
                             </div>
                             {studioTables.length === 0 ? (
@@ -5575,10 +5615,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                   return (
                                     <div key={t.name} className="flex items-center gap-3">
                                       <span className="w-36 truncate text-zinc-300">{t.name}</span>
-                                      <div className="flex-1 h-3 rounded bg-[#1B1B1F] overflow-hidden">
-                                        <div className="h-full bg-[#A3E635]/80 rounded" style={{ width: `${pct}%` }} />
+                                      <div className="flex-1 h-3 rounded bg-[#1c1c1c] overflow-hidden">
+                                        <div className="h-full bg-[#3ECF8E]/80 rounded" style={{ width: `${pct}%` }} />
                                       </div>
-                                      <span className="w-14 text-right text-[#A3E635]">{count}</span>
+                                      <span className="w-14 text-right text-[#3ECF8E]">{count}</span>
                                     </div>
                                   );
                                 })}
@@ -5588,7 +5628,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         );
                       })()
                     ) : (
-                      <pre className="text-xs font-mono text-[#A3E635] bg-[#050505] p-4 rounded-lg overflow-x-auto border border-[#242428]">
+                      <pre className="text-xs font-mono text-[#3ECF8E] bg-[#121212] p-4 rounded-lg overflow-x-auto border border-[#242428]">
                         {JSON.stringify(sqlResults, null, 2)}
                       </pre>
                     )}
@@ -5603,11 +5643,49 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* =============================================================== */}
           {isDatabaseOrBackups && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {/* Mobile/Tablet Database Sub-Tab Rail */}
+              <div
+                role="tablist"
+                aria-label="Database management sections"
+                className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-[#2e2e2e] bg-[#171717] px-3 py-2 shrink-0"
+              >
+                {(
+                  [
+                    { id: "visualizer", label: "Visualizer" },
+                    { id: "tables", label: "Tables" },
+                    { id: "functions", label: "Functions" },
+                    { id: "triggers", label: "Triggers" },
+                    { id: "extensions", label: "Extensions" },
+                    { id: "indexes", label: "Indexes" },
+                    { id: "policies", label: "Policies" },
+                    { id: "roles", label: "Roles" },
+                    { id: "backups", label: "Backups & DDL" },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveDatabaseTab === sub.id}
+                    onClick={() => {
+                      setActiveSection("database");
+                      setDatabaseSubTab(sub.id);
+                    }}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      effectiveDatabaseTab === sub.id
+                        ? "bg-[#3ECF8E]/15 text-[#3ECF8E] border border-[#3ECF8E]/35"
+                        : "text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-[#1c1c1c]"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
               {effectiveDatabaseTab === "visualizer" && (
                 <>
-                  <div className="border-b border-[#2E2E2E] bg-[#0D0D0D] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="border-b border-[#2e2e2e] bg-[#1c1c1c] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-1 rounded bg-[#050505] border border-[#2E2E2E] font-mono text-zinc-200">
+                      <span className="px-2.5 py-1 rounded bg-[#121212] border border-[#2e2e2e] font-mono text-zinc-200">
                         schema public
                       </span>
                       <div className="relative">
@@ -5617,7 +5695,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           value={schemaFindTable}
                           onChange={(e) => setSchemaFindTable(e.target.value)}
                           placeholder="Find table..."
-                          className="h-7 w-44 rounded-md border border-[#2E2E2E] bg-[#050505] pl-7 pr-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#A3E635]"
+                          className="h-7 w-44 rounded-md border border-[#2e2e2e] bg-[#121212] pl-7 pr-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[#3ECF8E]"
                         />
                       </div>
                     </div>
@@ -5626,10 +5704,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <button
                         type="button"
                         onClick={() => copyText("schema-ddl", buildFullSchemaDdl())}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border border-[#2E2E2E] bg-[#222222] hover:bg-[#2a2a2a] text-xs font-medium text-zinc-200 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border border-[#2e2e2e] bg-[#222222] hover:bg-[#2a2a2a] text-xs font-medium text-zinc-200 cursor-pointer"
                       >
                         {copiedKey === "schema-ddl" ? (
-                          <Check className="size-3.5 text-[#A3E635]" />
+                          <Check className="size-3.5 text-[#3ECF8E]" />
                         ) : (
                           <Copy className="size-3.5" />
                         )}
@@ -5641,7 +5719,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           setSchemaFindTable("");
                           setStatusBanner({ type: "info", message: "Schema Visualizer auto-layout aligned." });
                         }}
-                        className="px-3 py-1 rounded-md border border-[#2E2E2E] bg-[#222222] hover:bg-[#2a2a2a] text-xs font-medium text-zinc-200 cursor-pointer"
+                        className="px-3 py-1 rounded-md border border-[#2e2e2e] bg-[#222222] hover:bg-[#2a2a2a] text-xs font-medium text-zinc-200 cursor-pointer"
                       >
                         Auto layout
                       </button>
@@ -5650,8 +5728,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
                   <div className="flex-1 overflow-auto p-6" style={DOT_GRID_STYLE}>
                     {studioTables.length === 0 ? (
-                      <div className="max-w-md mx-auto mt-16 rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-6 text-center space-y-3">
-                        <Database className="size-8 text-[#A3E635] mx-auto" />
+                      <div className="max-w-md mx-auto mt-16 rounded-xl border border-[#2e2e2e] bg-[#171717] p-6 text-center space-y-3">
+                        <Database className="size-8 text-[#3ECF8E] mx-auto" />
                         <h3 className="text-sm font-bold text-white">No Tables in Public Schema</h3>
                         <p className="text-xs text-zinc-400">
                           {provisionedDb
@@ -5662,14 +5740,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           <button
                             type="button"
                             onClick={() => setShowCreateTableModal(true)}
-                            className="px-3 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold text-xs cursor-pointer"
+                            className="px-3 py-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold text-xs cursor-pointer"
                           >
                             + New table
                           </button>
                           <button
                             type="button"
                             onClick={() => navigateStudioSection("sql")}
-                            className="px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#18181D] text-zinc-200 text-xs cursor-pointer"
+                            className="px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#171717] text-zinc-200 text-xs cursor-pointer"
                           >
                             Open SQL Editor
                           </button>
@@ -5686,11 +5764,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           .map((tbl) => (
                             <div
                               key={tbl.name}
-                              className="rounded-lg border border-[#2E2E2E] bg-[#171719]/95 shadow-lg overflow-hidden font-mono text-xs"
+                              className="rounded-lg border border-[#2e2e2e] bg-[#171719]/95 shadow-lg overflow-hidden font-mono text-xs"
                             >
-                              <div className="px-3 py-2 bg-[#1D1D20] border-b border-[#2A2A2E] flex items-center justify-between">
+                              <div className="px-3 py-2 bg-[#1c1c1c] border-b border-[#2A2A2E] flex items-center justify-between">
                                 <div className="flex items-center gap-2 text-white font-semibold truncate">
-                                  <Table2 className="size-3.5 text-[#A3E635] shrink-0" />
+                                  <Table2 className="size-3.5 text-[#3ECF8E] shrink-0" />
                                   <span className="truncate">{tbl.name}</span>
                                 </div>
                                 <button
@@ -5699,7 +5777,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                     setSelectedTable(tbl.name);
                                     navigateStudioSection("tables");
                                   }}
-                                  className="text-[10px] text-zinc-400 hover:text-[#A3E635] cursor-pointer shrink-0"
+                                  className="text-[10px] text-zinc-400 hover:text-[#3ECF8E] cursor-pointer shrink-0"
                                 >
                                   Open →
                                 </button>
@@ -5712,7 +5790,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                   >
                                     <span className="flex items-center gap-1.5 text-zinc-300 truncate">
                                       {col.isPrimary ? (
-                                        <KeyRound className="size-3 text-[#A3E635] shrink-0" />
+                                        <KeyRound className="size-3 text-[#3ECF8E] shrink-0" />
                                       ) : (
                                         <span className="size-1.5 rounded-full bg-zinc-600 shrink-0 ml-1 mr-0.5" />
                                       )}
@@ -5731,29 +5809,29 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               )}
 
               {effectiveDatabaseTab === "tables" && (
-                <div className="flex-1 p-6 overflow-y-auto space-y-4">
+                <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-bold text-white">Public Schema Tables ({studioTables.length})</h2>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => void refreshLiveSchema()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#18181D] text-zinc-200 text-xs cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#171717] text-zinc-200 text-xs cursor-pointer"
                       >
                         <RefreshCw className={`size-3.5 ${schemaLoading ? "animate-spin" : ""}`} /> Refresh
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowCreateTableModal(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold text-xs cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold text-xs cursor-pointer"
                       >
                         <Plus className="size-3.5" /> New table
                       </button>
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-hidden">
-                    <table className="w-full text-left text-xs font-mono">
-                      <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono min-w-[540px]">
+                      <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                         <tr>
                           <th className="p-3">Table</th>
                           <th className="p-3">Primary Key</th>
@@ -5772,9 +5850,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           </tr>
                         ) : (
                           studioTables.map((t) => (
-                            <tr key={t.name} className="hover:bg-[#1E1E22]">
+                            <tr key={t.name} className="hover:bg-[#1c1c1c]">
                               <td className="p-3 text-white font-semibold">{t.name}</td>
-                              <td className="p-3 text-[#A3E635]">{t.primaryKey}</td>
+                              <td className="p-3 text-[#3ECF8E]">{t.primaryKey}</td>
                               <td className="p-3 text-zinc-300">{t.columns.length}</td>
                               <td className="p-3 text-zinc-300">{tableCounts[t.name] ?? t.estimatedRows}</td>
                               <td className="p-3 text-zinc-400">{t.sizePretty}</td>
@@ -5785,7 +5863,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                     setSelectedTable(t.name);
                                     navigateStudioSection("tables");
                                   }}
-                                  className="text-[#A3E635] hover:underline cursor-pointer"
+                                  className="text-[#3ECF8E] hover:underline cursor-pointer"
                                 >
                                   Inspect
                                 </button>
@@ -5826,7 +5904,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       type="button"
                       disabled={catalogLoading}
                       onClick={() => void loadCatalogSubTab(effectiveDatabaseTab)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#18181D] hover:border-[#A3E635] text-zinc-200 text-xs font-mono cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#171717] hover:border-[#3ECF8E] text-zinc-200 text-xs font-mono cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`size-3.5 ${catalogLoading ? "animate-spin" : ""}`} />
                       <span>Refresh</span>
@@ -5834,7 +5912,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
 
                   {effectiveDatabaseTab === "extensions" && provisionedDb && (
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-3.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-mono text-zinc-300">
                         1-Click Enable PostgreSQL 16 Extension:
                       </span>
@@ -5844,7 +5922,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             key={ext}
                             type="button"
                             onClick={() => void handleEnablePgExtension(ext)}
-                            className="px-2.5 py-1 rounded-md border border-[#A3E635]/35 bg-[#A3E635]/10 hover:bg-[#A3E635]/20 text-[#A3E635] text-[11px] font-mono font-semibold cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-[#3ECF8E]/35 bg-[#3ECF8E]/10 hover:bg-[#3ECF8E]/20 text-[#3ECF8E] text-[11px] font-mono font-semibold cursor-pointer"
                           >
                             + {ext}
                           </button>
@@ -5854,9 +5932,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   )}
 
                   {effectiveDatabaseTab === "policies" && provisionedDb && studioTables.length > 0 && (
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-3.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-mono text-zinc-300">
-                        1-Click RLS Policy for <span className="text-[#A3E635]">public.{selectedTable || studioTables[0]?.name}</span>:
+                        1-Click RLS Policy for <span className="text-[#3ECF8E]">public.{selectedTable || studioTables[0]?.name}</span>:
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {(
@@ -5887,24 +5965,24 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       {catalogError}
                     </div>
                   ) : catalogLoading ? (
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-8 text-center text-xs font-mono text-zinc-400">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-8 text-center text-xs font-mono text-zinc-400">
                       Querying PostgreSQL catalog...
                     </div>
                   ) : catalogRows.length === 0 ? (
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-8 text-center text-xs font-mono text-zinc-500 space-y-2">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-8 text-center text-xs font-mono text-zinc-500 space-y-2">
                       <div>No {effectiveDatabaseTab} defined in public schema yet.</div>
                       <button
                         type="button"
                         onClick={() => navigateStudioSection("sql")}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#A3E635] text-[#11181C] font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#3ECF8E] text-[#0b1f16] font-bold cursor-pointer"
                       >
                         Open SQL Editor
                       </button>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-x-auto">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
                       <table className="w-full text-left text-xs font-mono">
-                        <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                        <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                           <tr>
                             {Object.keys(catalogRows[0] || {}).map((k) => (
                               <th key={k} className="p-3 capitalize">
@@ -5915,7 +5993,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         </thead>
                         <tbody className="divide-y divide-[#232327]">
                           {catalogRows.map((row, idx) => (
-                            <tr key={idx} className="hover:bg-[#1E1E22]">
+                            <tr key={idx} className="hover:bg-[#1c1c1c]">
                               {Object.values(row).map((v, cIdx) => (
                                 <td key={cIdx} className="p-3 text-zinc-200 max-w-md truncate" title={String(v ?? "NULL")}>
                                   {v === null || v === undefined ? (
@@ -5935,15 +6013,15 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               )}
 
               {effectiveDatabaseTab === "backups" && (
-                <div className="flex-1 p-6 overflow-y-auto space-y-6">
+                <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-bold text-white flex items-center gap-2">
-                        <Archive className="size-4 text-[#A3E635]" />
+                        <Archive className="size-4 text-[#3ECF8E]" />
                         <span>Live Database Snapshots &amp; DDL Exports</span>
                       </h2>
                       <p className="text-xs text-zinc-400 mt-1">
-                        Record real PostgreSQL snapshots with SHA-256 schema digests via /api/db/lifecycle and export live schemas or data.
+                        Record real PostgreSQL snapshots with SHA-256 schema digests and export live schemas or data.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -5952,13 +6030,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         value={snapshotLabel}
                         onChange={(e) => setSnapshotLabel(e.target.value)}
                         placeholder="Snapshot label..."
-                        className="h-8 rounded-md border border-[#2E2E2E] bg-[#050505] px-2.5 text-xs font-mono text-zinc-200 focus:border-[#A3E635] focus:outline-none"
+                        className="h-8 rounded-md border border-[#2e2e2e] bg-[#121212] px-2.5 text-xs font-mono text-zinc-200 focus:border-[#3ECF8E] focus:outline-none"
                       />
                       <button
                         type="button"
                         disabled={creatingSnapshot || !provisionedDb}
                         onClick={() => void handleCreateSnapshot()}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold px-3.5 py-1.5 text-xs cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-bold px-3.5 py-1.5 text-xs cursor-pointer disabled:opacity-50"
                       >
                         <Archive className="size-3.5" />
                         <span>{creatingSnapshot ? "Recording..." : "Create Snapshot"}</span>
@@ -5976,7 +6054,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
 
                   {/* Live Recorded Snapshots Table */}
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-x-auto">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
                     <div className="px-4 py-2.5 border-b border-[#242428] flex items-center justify-between text-xs font-mono">
                       <span className="text-white font-semibold">
                         Recorded Snapshots for {activeProject.dbName} ({dbSnapshots.length})
@@ -5984,13 +6062,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <button
                         type="button"
                         onClick={() => void loadBackupsAndAudit()}
-                        className="text-zinc-400 hover:text-[#A3E635] cursor-pointer"
+                        className="text-zinc-400 hover:text-[#3ECF8E] cursor-pointer"
                       >
                         Refresh
                       </button>
                     </div>
                     <table className="w-full text-left text-xs font-mono">
-                      <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                      <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                         <tr>
                           <th className="p-3">Snapshot ID</th>
                           <th className="p-3">Label</th>
@@ -6009,8 +6087,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           </tr>
                         ) : (
                           dbSnapshots.map((s) => (
-                            <tr key={s.id} className="hover:bg-[#1E1E22]">
-                              <td className="p-3 text-[#A3E635] font-semibold">{s.id}</td>
+                            <tr key={s.id} className="hover:bg-[#1c1c1c]">
+                              <td className="p-3 text-[#3ECF8E] font-semibold">{s.id}</td>
                               <td className="p-3 text-white">{s.label}</td>
                               <td className="p-3 text-zinc-300">{s.sizePretty}</td>
                               <td className="p-3 text-zinc-300">{s.tableCount}</td>
@@ -6023,9 +6101,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     </table>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-5 space-y-3">
-                      <FileCode className="size-5 text-[#A3E635]" />
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-5 space-y-3">
+                      <FileCode className="size-5 text-[#3ECF8E]" />
                       <h3 className="font-bold text-white text-sm">Live Schema DDL (.sql)</h3>
                       <p className="text-xs text-zinc-400">
                         Exports CREATE TABLE definitions for all {studioTables.length} live public table(s).
@@ -6033,36 +6111,36 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <button
                         type="button"
                         onClick={handleExportFullSchemaSql}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold px-3 py-2 text-xs cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold px-3 py-2 text-xs cursor-pointer"
                       >
                         <Download className="size-3.5" /> Export Schema (.sql)
                       </button>
                     </div>
 
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-5 space-y-3">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-5 space-y-3">
                       <Database className="size-5 text-blue-400" />
                       <h3 className="font-bold text-white text-sm">Live Data Dump (.json)</h3>
                       <p className="text-xs text-zinc-400">Queries all live tables in {activeProject.dbName} and downloads JSON.</p>
                       <button
                         type="button"
                         onClick={() => void handleExportFullDatabaseJson()}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2E2E2E] bg-[#222225] hover:bg-[#2a2a2f] text-white font-semibold px-3 py-2 text-xs cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#222225] hover:bg-[#2a2a2f] text-white font-semibold px-3 py-2 text-xs cursor-pointer"
                       >
                         <Download className="size-3.5" /> Export All Data (.json)
                       </button>
                     </div>
 
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-5 space-y-3">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-5 space-y-3">
                       <Table2 className="size-5 text-amber-400" />
                       <h3 className="font-bold text-white text-sm">Active Table CSV</h3>
                       <p className="text-xs text-zinc-400">
-                        Download spreadsheet-ready CSV of <span className="text-[#A3E635] font-mono">{selectedTable || "no table selected"}</span>.
+                        Download spreadsheet-ready CSV of <span className="text-[#3ECF8E] font-mono">{selectedTable || "no table selected"}</span>.
                       </p>
                       <button
                         type="button"
                         disabled={!selectedTable}
                         onClick={handleExportCsv}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2E2E2E] bg-[#222225] hover:bg-[#2a2a2f] text-white font-semibold px-3 py-2 text-xs cursor-pointer disabled:opacity-40"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#222225] hover:bg-[#2a2a2f] text-white font-semibold px-3 py-2 text-xs cursor-pointer disabled:opacity-40"
                       >
                         <Download className="size-3.5" /> Download {selectedTable || "table"}.csv
                       </button>
@@ -6077,14 +6155,44 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: ACCOUNT, ISOLATED DB CREDENTIALS & AUDIT LOGS             */}
           {/* =============================================================== */}
           {activeSection === "auth" && (
-            <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {/* Mobile/Tablet Account Sub-Tab Rail */}
+              <div
+                role="tablist"
+                aria-label="Account and access sections"
+                className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-[#2e2e2e] bg-[#171717] px-3 py-2 shrink-0"
+              >
+                {(
+                  [
+                    { id: "account", label: "Database & Profile" },
+                    { id: "sessions", label: "Active Session" },
+                    { id: "audit", label: "Audit Logs" },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={authSubTab === sub.id}
+                    onClick={() => setAuthSubTab(sub.id)}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      authSubTab === sub.id
+                        ? "bg-[#3ECF8E]/15 text-[#3ECF8E] border border-[#3ECF8E]/35"
+                        : "text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-[#1c1c1c]"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-3.5 sm:p-6 space-y-6">
               {(authSubTab === "account" || authSubTab === "users") && (
                 <>
                   {/* Dedicated Isolated PostgreSQL Database Card */}
-                  <div className="rounded-xl border border-[#A3E635]/30 bg-[#0A0A0A] p-4 space-y-3">
+                  <div className="rounded-xl border border-[#3ECF8E]/30 bg-[#171717] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262629] pb-2.5">
                       <div className="flex items-center gap-2">
-                        <Database className="size-4 text-[#A3E635]" />
+                        <Database className="size-4 text-[#3ECF8E]" />
                         <span className="text-xs font-bold text-white font-mono">
                           Dedicated Isolated PostgreSQL Database (Per-User Instance)
                         </span>
@@ -6094,7 +6202,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           aria-label="Database Plan Tier"
                           value={selectedDbPlanId}
                           onChange={(e) => setSelectedDbPlanId(e.target.value)}
-                          className="rounded bg-[#101013] border border-[#2E2E34] px-2 py-1 text-[11px] font-mono text-zinc-200 focus:border-[#A3E635] focus:outline-none"
+                          className="rounded bg-[#171717] border border-[#2E2E34] px-2 py-1 text-[11px] font-mono text-zinc-200 focus:border-[#3ECF8E] focus:outline-none"
                         >
                           <option value="db-free">Sandbox (₹0 • 500MB • 10 conns)</option>
                           <option value="db-starter">Starter (₹399/mo • 10GB • 35 conns)</option>
@@ -6106,7 +6214,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             type="button"
                             disabled={creatingSnapshot}
                             onClick={() => void handleCreateSnapshot("Manual Studio Snapshot")}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#18181D] border border-[#2E2E34] hover:border-[#A3E635] text-zinc-200 font-bold text-[11px] font-mono cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#171717] border border-[#2E2E34] hover:border-[#3ECF8E] text-zinc-200 font-bold text-[11px] font-mono cursor-pointer disabled:opacity-50"
                           >
                             <span>{creatingSnapshot ? "Snapshotting..." : "Snapshot"}</span>
                           </button>
@@ -6136,7 +6244,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                               });
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold text-[11px] font-mono cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-bold text-[11px] font-mono cursor-pointer disabled:opacity-50"
                         >
                           <RefreshCw className={`size-3 ${provisioningDb || rotatingPassword ? "animate-spin" : ""}`} />
                           <span>
@@ -6154,19 +6262,19 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
                     {provisionedDb ? (
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs font-mono">
-                        <div className="rounded bg-[#101013] border border-[#26262A] p-2.5">
+                        <div className="rounded bg-[#171717] border border-[#26262A] p-2.5">
                           <span className="text-[10px] text-zinc-500 uppercase block">Database Name</span>
-                          <span className="text-[#A3E635] font-bold">{provisionedDb.dbName}</span>
+                          <span className="text-[#3ECF8E] font-bold">{provisionedDb.dbName}</span>
                         </div>
-                        <div className="rounded bg-[#101013] border border-[#26262A] p-2.5">
+                        <div className="rounded bg-[#171717] border border-[#26262A] p-2.5">
                           <span className="text-[10px] text-zinc-500 uppercase block">Dedicated Role</span>
                           <span className="text-white font-semibold">{provisionedDb.dbUser}</span>
                         </div>
-                        <div className="rounded bg-[#101013] border border-[#26262A] p-2.5">
+                        <div className="rounded bg-[#171717] border border-[#26262A] p-2.5">
                           <span className="text-[10px] text-zinc-500 uppercase block">Endpoint</span>
                           <span className="text-zinc-200">{provisionedDb.dbHost}:{provisionedDb.dbPort}</span>
                         </div>
-                        <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 rounded bg-[#050505] border border-[#26262A] px-3 py-2">
+                        <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 rounded bg-[#121212] border border-[#26262A] px-3 py-2">
                           <code className="text-[11px] text-zinc-300 break-all">
                             {provisionedDb.connectionString}
                           </code>
@@ -6179,7 +6287,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                 message: "Copied dedicated PostgreSQL connection URI to clipboard.",
                               });
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#18181D] border border-[#2E2E34] text-[10px] text-white hover:border-[#A3E635] cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#171717] border border-[#2E2E34] text-[10px] text-white hover:border-[#3ECF8E] cursor-pointer shrink-0"
                           >
                             <Copy className="size-3" />
                             <span>Copy URI</span>
@@ -6189,7 +6297,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     ) : (
                       <p className="text-xs text-zinc-400 font-mono">
                         No dedicated database provisioned yet. Click{" "}
-                        <span className="text-[#A3E635]">Provision Dedicated DB</span> to create your isolated PostgreSQL database and role on the server.
+                        <span className="text-[#3ECF8E]">Provision Dedicated DB</span> to create your isolated PostgreSQL database and role on the server.
                       </p>
                     )}
                   </div>
@@ -6198,16 +6306,16 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   <div id="provision-user-panel" className={`grid grid-cols-1 ${isPlatformAdmin ? "xl:grid-cols-2" : ""} gap-4`}>
                     <form
                       onSubmit={handleUpdateOwnAccount}
-                      className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3"
+                      className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262629] pb-2.5">
                         <div className="flex items-center gap-2">
-                          <UserCheck className="size-4 text-[#A3E635]" />
+                          <UserCheck className="size-4 text-[#3ECF8E]" />
                           <span className="text-xs font-bold text-white font-mono">
                             My Database Account &amp; Profile
                           </span>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-lime-500/15 border border-lime-500/30 text-[#A3E635] font-mono text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[#3ECF8E] font-mono text-[10px] font-bold">
                           {sessionUser.admin === "yes" ? "SUPERUSER" : "ISOLATED DEVELOPER"}
                         </span>
                       </div>
@@ -6219,7 +6327,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             type="email"
                             disabled
                             value={sessionUser.email}
-                            className="w-full px-2.5 py-1.5 rounded bg-[#101013] border border-[#26262A] text-zinc-400 cursor-not-allowed"
+                            className="w-full px-2.5 py-1.5 rounded bg-[#171717] border border-[#26262A] text-zinc-400 cursor-not-allowed"
                           />
                         </div>
                         <div>
@@ -6232,7 +6340,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             required
                             value={accountDisplayName}
                             onChange={(e) => setAccountDisplayName(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="w-full px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                         </div>
                         <div>
@@ -6248,7 +6356,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             value={accountNewPassword}
                             onChange={(e) => setAccountNewPassword(e.target.value)}
                             placeholder="6+ chars"
-                            className="w-full px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="w-full px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                         </div>
                       </div>
@@ -6257,7 +6365,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         <button
                           type="submit"
                           disabled={savingAccount}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold text-xs cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-bold text-xs cursor-pointer disabled:opacity-50"
                         >
                           <Save className="size-3.5" />
                           <span>{savingAccount ? "Saving..." : "Save Profile & Password"}</span>
@@ -6268,11 +6376,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     {isPlatformAdmin && (
                       <form
                         onSubmit={handleProvisionDatabaseUser}
-                        className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3"
+                        className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262629] pb-2.5">
                           <div className="flex items-center gap-2">
-                            <UserPlus className="size-4 text-[#A3E635]" />
+                            <UserPlus className="size-4 text-[#3ECF8E]" />
                             <span className="text-xs font-bold text-white font-mono">
                               Provision New Developer Account + Isolated DB
                             </span>
@@ -6289,7 +6397,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             value={newUserFullName}
                             onChange={(e) => setNewUserFullName(e.target.value)}
                             placeholder="Full Name"
-                            className="px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                           <input
                             type="email"
@@ -6300,7 +6408,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             value={newUserEmail}
                             onChange={(e) => setNewUserEmail(e.target.value)}
                             placeholder="dev@company.com"
-                            className="px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                           <input
                             type="password"
@@ -6311,13 +6419,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             value={newUserPassword}
                             onChange={(e) => setNewUserPassword(e.target.value)}
                             placeholder="Password (6+)"
-                            className="px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                           <select
                             aria-label="New user role"
                             value={newUserRole}
                             onChange={(e) => setNewUserRole(e.target.value === "yes" ? "yes" : "no")}
-                            className="px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           >
                             <option value="no">Developer</option>
                             <option value="yes">Admin</option>
@@ -6327,7 +6435,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             value={newUserTenantId}
                             onChange={(e) => setNewUserTenantId(e.target.value)}
                             placeholder="Tenant ID"
-                            className="px-2.5 py-1.5 rounded bg-[#101013] border border-[#2E2E2E] text-white focus:outline-none focus:border-[#A3E635]"
+                            className="px-2.5 py-1.5 rounded bg-[#171717] border border-[#2e2e2e] text-white focus:outline-none focus:border-[#3ECF8E]"
                           />
                         </div>
 
@@ -6350,7 +6458,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               {authSubTab === "sessions" && (
                 <div className="space-y-4 max-w-4xl">
                   <h2 className="text-lg font-bold text-white">Active Session Claims</h2>
-                  <pre className="rounded-xl border border-[#2E2E2E] bg-[#161618] p-4 font-mono text-xs text-[#A3E635] overflow-x-auto">
+                  <pre className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 font-mono text-xs text-[#3ECF8E] overflow-x-auto">
                     {JSON.stringify(
                       verifySessionToken() || {
                         sub: sessionUser.id,
@@ -6373,14 +6481,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <button
                       type="button"
                       onClick={() => void loadBackupsAndAudit()}
-                      className="px-3 py-1.5 rounded border border-[#2E2E2E] bg-[#18181D] text-xs font-mono text-zinc-200 cursor-pointer"
+                      className="px-3 py-1.5 rounded border border-[#2e2e2e] bg-[#171717] text-xs font-mono text-zinc-200 cursor-pointer"
                     >
                       Refresh
                     </button>
                   </div>
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-x-auto">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
                     <table className="w-full text-left text-xs font-mono">
-                      <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                      <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                         <tr>
                           <th className="p-3">Time</th>
                           <th className="p-3">Action</th>
@@ -6399,9 +6507,9 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           </tr>
                         ) : (
                           dbAuditLogs.map((log) => (
-                            <tr key={log.id} className="hover:bg-[#1E1E22]">
+                            <tr key={log.id} className="hover:bg-[#1c1c1c]">
                               <td className="p-3 text-zinc-400 whitespace-nowrap">{log.createdAt.slice(0, 19).replace("T", " ")}</td>
-                              <td className="p-3 text-[#A3E635] font-semibold">{log.action}</td>
+                              <td className="p-3 text-[#3ECF8E] font-semibold">{log.action}</td>
                               <td className="p-3 text-zinc-300">{log.dbName}</td>
                               <td className="p-3 text-zinc-300">{log.actor}</td>
                               <td className="p-3 text-zinc-200">{log.status}</td>
@@ -6414,6 +6522,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -6421,10 +6530,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: CONNECT & LIVE POSTGRESQL QUERY TEST                      */}
           {/* =============================================================== */}
           {activeSection === "sandbox" && (
-            <div className="flex-1 flex flex-col min-h-0 bg-[#050505] overflow-hidden">
-              <div className="border-b border-[#2E2E2E] bg-[#0D0D0D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex-1 flex flex-col min-h-0 bg-[#121212] overflow-hidden">
+              <div className="border-b border-[#2e2e2e] bg-[#1c1c1c] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Code2 className="size-4 text-[#A3E635]" />
+                  <Code2 className="size-4 text-[#3ECF8E]" />
                   <span className="font-bold text-sm text-white">Direct PostgreSQL Connection &amp; Live Query Probe</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -6446,7 +6555,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     type="button"
                     onClick={() => void handleTestSandboxEndpoint()}
                     disabled={sandboxLoading}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
                   >
                     <Send className="size-3" />
                     <span>{sandboxLoading ? "Querying..." : "Run Live Query"}</span>
@@ -6455,8 +6564,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
-                <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-[#2E2E2E] bg-[#101014] min-h-0">
-                  <div className="border-b border-[#222222] bg-[#16161C] px-4 py-1.5 flex items-center justify-between">
+                <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-[#2e2e2e] bg-[#171717] min-h-0">
+                  <div className="border-b border-[#222222] bg-[#171717] px-4 py-1.5 flex items-center justify-between">
                     <div className="flex items-center gap-1">
                       {(["node", "psql", "python", "prisma"] as const).map((tab) => (
                         <button
@@ -6464,7 +6573,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           type="button"
                           onClick={() => setSandboxTab(tab)}
                           className={`px-2.5 py-1 rounded text-xs font-mono transition-colors cursor-pointer uppercase ${
-                            sandboxTab === tab ? "bg-[#A3E635] text-[#11181C] font-bold" : "text-zinc-400 hover:text-white"
+                            sandboxTab === tab ? "bg-[#3ECF8E] text-[#0b1f16] font-bold" : "text-zinc-400 hover:text-white"
                           }`}
                         >
                           {tab}
@@ -6475,28 +6584,28 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <button
                       type="button"
                       onClick={() => copyText(`snippet-${sandboxTab}`, sandboxSnippets[sandboxTab])}
-                      className="inline-flex items-center gap-1 text-[11px] text-[#A3E635] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#3ECF8E] hover:underline cursor-pointer"
                     >
                       {copiedKey === `snippet-${sandboxTab}` ? <Check className="size-3" /> : <Copy className="size-3" />}
                       <span>{copiedKey === `snippet-${sandboxTab}` ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
 
-                  <div className="flex-1 p-4 bg-[#0B0B0E] overflow-auto">
+                  <div className="spx-terminal-dark flex-1 p-4 bg-[#121212] overflow-auto">
                     <pre className="font-mono text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap">
                       {sandboxSnippets[sandboxTab]}
                     </pre>
                   </div>
                 </div>
 
-                <div className="flex flex-col bg-[#121216] min-h-0 p-4 space-y-2">
+                <div className="flex flex-col bg-[#171717] min-h-0 p-4 space-y-2">
                   <div className="flex items-center justify-between text-xs text-zinc-400 font-mono">
-                    <span className="text-white font-semibold">Live PostgreSQL Response (/api/db/query)</span>
+                    <span className="text-white font-semibold">Live PostgreSQL Response</span>
                     {sandboxLatency !== null && (
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] border ${
+                        className={`rounded px-2 py-0.5 text-[10px] border tabular-nums ${
                           sandboxStatusOk
-                            ? "bg-lime-500/10 border-lime-500/30 text-[#A3E635]"
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-[#3ECF8E]"
                             : "bg-red-500/10 border-red-500/30 text-red-400"
                         }`}
                       >
@@ -6504,10 +6613,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       </span>
                     )}
                   </div>
-                  <div className="flex-1 rounded-xl border border-[#2E2E2E] bg-[#0B0B0D] p-3 overflow-auto">
+                  <div className="spx-terminal-dark flex-1 rounded-xl border border-[#2e2e2e] bg-[#121212] p-3 overflow-auto">
                     <pre
                       className={`font-mono text-xs leading-relaxed ${
-                        sandboxStatusOk === false ? "text-red-300" : "text-[#A3E635]"
+                        sandboxStatusOk === false ? "text-red-300" : "text-[#3ECF8E]"
                       }`}
                     >
                       {sandboxResponse ||
@@ -6523,15 +6632,15 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: LIVE POSTGRESQL OBSERVABILITY                             */}
           {/* =============================================================== */}
           {activeSection === "pooler" && (
-            <div className="flex-1 p-6 overflow-y-auto space-y-6">
+            <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                    <Activity className="size-4 text-[#A3E635]" />
+                    <Activity className="size-4 text-[#3ECF8E]" />
                     <span>Live PostgreSQL Observability &amp; Activity</span>
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Measured directly from /api/db/health, /api/db/summary, pg_stat_database, and pg_stat_activity.
+                    Measured live from your PostgreSQL cluster, pg_stat_database, and pg_stat_activity.
                   </p>
                 </div>
                 <button
@@ -6540,14 +6649,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     void loadRealDatabasesAndHealth();
                     void loadLiveObservability();
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#18181D] hover:border-[#A3E635] text-xs font-mono text-zinc-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#171717] hover:border-[#3ECF8E] text-xs font-mono text-zinc-200 cursor-pointer"
                 >
                   <RefreshCw className="size-3.5" />
                   <span>Refresh Metrics</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
                 {[
                   {
                     label: "Active / Max Conns",
@@ -6574,21 +6683,21 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     sub: clusterHealth?.pgvectorAvailable ? "pgvector enabled" : "PostgreSQL",
                   },
                 ].map((m) => (
-                  <div key={m.label} className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-1">
+                  <div key={m.label} className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-1">
                     <div className="text-xs text-zinc-400">{m.label}</div>
-                    <div className="text-xl font-bold text-[#A3E635] font-mono">{m.val}</div>
+                    <div className="text-xl font-bold text-[#3ECF8E] font-mono">{m.val}</div>
                     <div className="text-[11px] text-zinc-500 font-mono">{m.sub}</div>
                   </div>
                 ))}
               </div>
 
               {/* Live pg_stat_activity Table */}
-              <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-x-auto">
+              <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
                 <div className="px-4 py-2.5 border-b border-[#242428] text-xs font-mono text-white font-semibold">
                   Active Database Sessions (pg_stat_activity on {activeProject.dbName})
                 </div>
                 <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                  <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                     <tr>
                       <th className="p-3">PID</th>
                       <th className="p-3">Role</th>
@@ -6606,8 +6715,8 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       </tr>
                     ) : (
                       liveDbStats.activeQueries.map((q, idx) => (
-                        <tr key={idx} className="hover:bg-[#1E1E22]">
-                          <td className="p-3 text-[#A3E635]">{String(q.pid ?? "-")}</td>
+                        <tr key={idx} className="hover:bg-[#1c1c1c]">
+                          <td className="p-3 text-[#3ECF8E]">{String(q.pid ?? "-")}</td>
                           <td className="p-3 text-white">{String(q.usename ?? "-")}</td>
                           <td className="p-3 text-zinc-300">{String(q.state ?? "-")}</td>
                           <td className="p-3 text-zinc-400">{String(q.started_at ?? "-").slice(0, 19)}</td>
@@ -6637,7 +6746,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: REALTIME (LIVE POSTGRESQL LISTEN/NOTIFY + SSE)            */}
           {/* =============================================================== */}
           {activeSection === "realtime" && (
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
@@ -6647,27 +6756,27 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     <span
                       className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-mono border ${
                         realtimeConnected
-                          ? "bg-lime-500/15 border-lime-500/40 text-[#A3E635]"
+                          ? "bg-emerald-500/15 border-emerald-500/40 text-[#3ECF8E]"
                           : "bg-amber-500/15 border-amber-500/40 text-amber-300"
                       }`}
                     >
                       <span
                         className={`size-1.5 rounded-full ${
-                          realtimeConnected ? "bg-[#A3E635] animate-pulse" : "bg-amber-400"
+                          realtimeConnected ? "bg-[#3ECF8E] animate-pulse" : "bg-amber-400"
                         }`}
                       />
                       {realtimeConnected ? "STREAMING LIVE" : "CONNECTING"}
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400">
-                    Native PostgreSQL <span className="font-mono text-zinc-200">AFTER INSERT / UPDATE / DELETE</span> triggers streaming live row mutations over Server-Sent Events on channel <span className="font-mono text-[#A3E635]">spx_realtime</span> — zero polling, zero third-party brokers.
+                    Native PostgreSQL <span className="font-mono text-zinc-200">AFTER INSERT / UPDATE / DELETE</span> triggers streaming live row mutations over Server-Sent Events on channel <span className="font-mono text-[#3ECF8E]">spx_realtime</span> — zero polling, zero third-party brokers.
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void loadRealtimeTables()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2E2E2E] bg-[#0D0D0D] hover:bg-[#1B2030] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#1B2030] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer"
                 >
                   <RefreshCw className="size-3.5" />
                   <span>Refresh Tables</span>
@@ -6677,7 +6786,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               {!provisionedDb ? (
                 <div
                   role="status"
-                  className="rounded-xl border border-white/10 bg-[#0A0A0A] px-4 py-3 text-xs text-zinc-300"
+                  className="rounded-xl border border-white/10 bg-[#171717] px-4 py-3 text-xs text-zinc-300"
                 >
                   Provision a database first to attach realtime listeners.
                 </div>
@@ -6686,7 +6795,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   {realtimeError && (
                     <div
                       role="status"
-                      className="rounded-xl border border-white/10 bg-[#0A0A0A] px-3.5 py-2.5 text-xs text-zinc-300"
+                      className="rounded-xl border border-white/10 bg-[#171717] px-3.5 py-2.5 text-xs text-zinc-300"
                     >
                       Realtime stream is currently unavailable.
                     </div>
@@ -6694,7 +6803,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
 
                   {/* Live Broadcast Tester + Metrics Bar */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <div className="lg:col-span-2 rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3">
+                    <div className="lg:col-span-2 rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3">
                       <div className="text-xs font-mono uppercase tracking-wider text-zinc-400">
                         Live pg_notify Broadcast Test ({provisionedDb.dbName})
                       </div>
@@ -6704,13 +6813,13 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                           value={realtimeBroadcastMsg}
                           onChange={(e) => setRealtimeBroadcastMsg(e.target.value)}
                           placeholder="Enter live pg_notify message..."
-                          className="flex-1 h-9 rounded-md border border-[#2E2E2E] bg-[#050505] px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-[#A3E635]"
+                          className="flex-1 h-9 rounded-md border border-[#2e2e2e] bg-[#121212] px-3 text-xs font-mono text-zinc-100 focus:outline-none focus:border-[#3ECF8E]"
                         />
                         <button
                           type="button"
                           disabled={realtimeBroadcasting}
                           onClick={() => void handleSendRealtimeBroadcast()}
-                          className="h-9 px-4 rounded-md bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                          className="h-9 px-4 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                         >
                           <Send className="size-3.5" />
                           <span>{realtimeBroadcasting ? "Sending..." : "Emit pg_notify"}</span>
@@ -6718,11 +6827,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 font-mono space-y-1.5">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 font-mono space-y-1.5">
                       <div className="text-[10px] uppercase tracking-wider text-zinc-400">
                         Live WAL &amp; Host Heartbeat
                       </div>
-                      <div className="text-sm font-bold text-[#A3E635]">
+                      <div className="text-sm font-bold text-[#3ECF8E]">
                         {realtimeMetrics?.walLsn ? `LSN ${realtimeMetrics.walLsn}` : "Awaiting heartbeat..."}
                       </div>
                       <div className="text-[11px] text-zinc-400">
@@ -6734,7 +6843,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
 
                   {/* Per-Table Trigger Toggles */}
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-hidden">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-hidden">
                     <div className="px-4 py-3 border-b border-[#242428] flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold text-white">
@@ -6747,7 +6856,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <button
                         type="button"
                         onClick={() => navigateStudioSection("tables")}
-                        className="px-2.5 py-1 rounded border border-[#2E2E2E] bg-[#0D0D0D] hover:text-[#A3E635] text-xs cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-[#3ECF8E] text-xs cursor-pointer"
                       >
                         Open Table Editor →
                       </button>
@@ -6758,7 +6867,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                         <button
                           type="button"
                           onClick={() => setShowCreateTableModal(true)}
-                          className="px-3 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-semibold text-xs cursor-pointer"
+                          className="px-3 py-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-semibold text-xs cursor-pointer"
                         >
                           + Create Your First Table
                         </button>
@@ -6771,10 +6880,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
                           >
                             <div className="flex items-center gap-2.5">
-                              <Table2 className="size-3.5 text-[#A3E635]" />
+                              <Table2 className="size-3.5 text-[#3ECF8E]" />
                               <span className="text-white font-semibold">public.{tbl.tableName}</span>
                               {tbl.realtimeEnabled ? (
-                                <span className="px-2 py-0.5 rounded bg-lime-500/15 border border-lime-500/30 text-[10px] text-[#A3E635]">
+                                <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] text-[#3ECF8E]">
                                   TRIGGER ACTIVE
                                 </span>
                               ) : (
@@ -6790,7 +6899,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                               className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50 ${
                                 tbl.realtimeEnabled
                                   ? "border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20"
-                                  : "bg-[#A3E635] text-[#11181C] hover:bg-[#84CC16]"
+                                  : "bg-[#3ECF8E] text-[#0b1f16] hover:bg-[#34b27b]"
                               }`}
                             >
                               {realtimeBusyTable === tbl.tableName
@@ -6806,10 +6915,10 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
 
                   {/* Live Incoming Events Feed (Always Live) */}
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-hidden">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-hidden">
                     <div className="px-4 py-2.5 border-b border-[#242428] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-mono text-white font-semibold">
-                        <Radio className="size-3.5 text-[#A3E635]" />
+                        <Radio className="size-3.5 text-[#3ECF8E]" />
                         <span>Live SparrowX DB Events ({realtimeEvents.length})</span>
                       </div>
                       {realtimeEvents.length > 0 && (
@@ -6824,7 +6933,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                     </div>
                     {realtimeEvents.length === 0 ? (
                       <div className="p-6 text-center text-xs text-zinc-500 font-mono">
-                        Listening on PostgreSQL channel <span className="text-[#A3E635]">spx_realtime</span>... Click &ldquo;Emit pg_notify&rdquo; above or insert/update a row in any enabled table to see live events appear instantly.
+                        Listening on PostgreSQL channel <span className="text-[#3ECF8E]">spx_realtime</span>... Click &ldquo;Emit pg_notify&rdquo; above or insert/update a row in any enabled table to see live events appear instantly.
                       </div>
                     ) : (
                       <div className="divide-y divide-[#1E222D] max-h-96 overflow-y-auto font-mono text-xs">
@@ -6840,7 +6949,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                         ? "bg-sky-500/20 text-sky-300"
                                         : ev.op === "DELETE"
                                           ? "bg-red-500/20 text-red-300"
-                                          : "bg-lime-500/20 text-[#A3E635]"
+                                          : "bg-emerald-500/20 text-[#3ECF8E]"
                                   }`}
                                 >
                                   {ev.op}
@@ -6854,7 +6963,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                                 {ev.receivedAt.replace("T", " ").slice(0, 19)} UTC
                               </span>
                             </div>
-                            <pre className="rounded bg-[#050505] border border-white/5 p-2.5 text-[11px] text-zinc-300 overflow-x-auto">
+                            <pre className="rounded bg-[#121212] border border-white/5 p-2.5 text-[11px] text-zinc-300 overflow-x-auto">
                               {JSON.stringify(ev.payload, null, 2)}
                             </pre>
                           </div>
@@ -6864,7 +6973,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </div>
 
                   {/* Client Subscribe Snippet */}
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-2.5">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-xs font-semibold text-white">
                         Subscribe from JavaScript / TypeScript (Native SSE — Zero SDK Bloat)
@@ -6877,17 +6986,17 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                             `const stream = new EventSource("https://db.sparrowx.net/api/db/realtime?dbName=${provisionedDb.dbName}", { withCredentials: true });\nstream.addEventListener("change", (event) => {\n  const change = JSON.parse(event.data);\n  console.log("Live PostgreSQL change:", change.payload);\n});`,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded border border-[#2E2E2E] bg-[#151822] px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded border border-[#2e2e2e] bg-[#151822] px-2.5 py-1 text-[11px] text-zinc-200 cursor-pointer"
                       >
                         {copiedKey === "realtime-snippet" ? (
-                          <Check className="size-3 text-[#A3E635]" />
+                          <Check className="size-3 text-[#3ECF8E]" />
                         ) : (
                           <Copy className="size-3" />
                         )}
                         <span>Copy</span>
                       </button>
                     </div>
-                    <pre className="rounded-lg border border-white/5 bg-[#050505] p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto">{`const stream = new EventSource("https://db.sparrowx.net/api/db/realtime?dbName=${provisionedDb.dbName}", { withCredentials: true });
+                    <pre className="rounded-lg border border-white/5 bg-[#121212] p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto">{`const stream = new EventSource("https://db.sparrowx.net/api/db/realtime?dbName=${provisionedDb.dbName}", { withCredentials: true });
 stream.addEventListener("change", (event) => {
   const change = JSON.parse(event.data);
   console.log("Live PostgreSQL change:", change.payload);
@@ -6902,13 +7011,48 @@ stream.addEventListener("change", (event) => {
           {/* VIEW: PROJECT SETTINGS (SCREENSHOTS 1, 2, 3, 4, 5)              */}
           {/* =============================================================== */}
           {isSettingsOrApi && (
-            <div className="flex-1 p-6 overflow-y-auto space-y-6">
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {/* Mobile/Tablet Settings Sub-Tab Rail */}
+              <div
+                role="tablist"
+                aria-label="Project settings sections"
+                className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-[#2e2e2e] bg-[#171717] px-3 py-2 shrink-0"
+              >
+                {(
+                  [
+                    { id: "general", label: "General" },
+                    { id: "infrastructure", label: "Infrastructure" },
+                    { id: "api_keys", label: "Credentials & URI" },
+                    { id: "audit", label: "Audit Trail" },
+                    { id: "billing", label: "Plan & Quota" },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveSettingsTab === sub.id}
+                    onClick={() => {
+                      setActiveSection("settings");
+                      setSettingsSubTab(sub.id);
+                    }}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      effectiveSettingsTab === sub.id
+                        ? "bg-[#3ECF8E]/15 text-[#3ECF8E] border border-[#3ECF8E]/35"
+                        : "text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-[#1c1c1c]"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-6">
               {/* GENERAL SETTINGS (SCREENSHOTS 4 & 5) */}
               {effectiveSettingsTab === "general" && (
                 <div className="max-w-4xl space-y-8">
                   <div className="space-y-4">
                     <h2 className="text-lg font-semibold text-white">General settings</h2>
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] divide-y divide-[#262626]">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] divide-y divide-[#262626]">
                       <div className="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
                         <div className="md:col-span-5">
                           <div className="text-xs font-medium text-white">Project name</div>
@@ -6919,7 +7063,7 @@ stream.addEventListener("change", (event) => {
                             type="text"
                             value={projectDisplayName}
                             onChange={(e) => setProjectDisplayName(e.target.value)}
-                            className="w-full h-9 rounded-md border border-[#2E2E2E] bg-[#050505] px-3 text-xs text-zinc-100 focus:outline-none focus:border-[#A3E635]"
+                            className="w-full h-9 rounded-md border border-[#2e2e2e] bg-[#121212] px-3 text-xs text-zinc-100 focus:outline-none focus:border-[#3ECF8E]"
                           />
                         </div>
                       </div>
@@ -6934,14 +7078,14 @@ stream.addEventListener("change", (event) => {
                             type="text"
                             disabled
                             value={activeProject.id}
-                            className="flex-1 h-9 rounded-md border border-[#262626] bg-[#050505] px-3 font-mono text-xs text-zinc-400"
+                            className="flex-1 h-9 rounded-md border border-[#262626] bg-[#121212] px-3 font-mono text-xs text-zinc-400"
                           />
                           <button
                             type="button"
                             onClick={() => copyText("prj-id", activeProject.id)}
-                            className="h-9 px-3 rounded-md border border-[#2E2E2E] bg-[#1D1D20] hover:bg-[#27272B] text-xs text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#27272B] text-xs text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            {copiedKey === "prj-id" ? <Check className="size-3.5 text-[#A3E635]" /> : <Copy className="size-3.5" />}
+                            {copiedKey === "prj-id" ? <Check className="size-3.5 text-[#3ECF8E]" /> : <Copy className="size-3.5" />}
                             <span>Copy</span>
                           </button>
                         </div>
@@ -6961,7 +7105,7 @@ stream.addEventListener("change", (event) => {
                                 e.target.value as "ap-south-1" | "in-mum"
                               )
                             }
-                            className="flex-1 h-9 rounded-md border border-[#2E2E2E] bg-[#050505] px-3 font-mono text-xs text-zinc-200"
+                            className="flex-1 h-9 rounded-md border border-[#2e2e2e] bg-[#121212] px-3 font-mono text-xs text-zinc-200"
                           >
                             <option value="ap-south-1">ap-south-1 — Mumbai, India (BOM · Primary Origin)</option>
                             <option value="in-mum">in-mum — Mumbai, India (Direct KVM Origin)</option>
@@ -6969,9 +7113,9 @@ stream.addEventListener("change", (event) => {
                           <button
                             type="button"
                             onClick={() => copyText("prj-region", projectRegion)}
-                            className="h-9 px-3 rounded-md border border-[#2E2E2E] bg-[#1D1D20] hover:bg-[#27272B] text-xs text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3 rounded-md border border-[#2e2e2e] bg-[#1c1c1c] hover:bg-[#27272B] text-xs text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            {copiedKey === "prj-region" ? <Check className="size-3.5 text-[#A3E635]" /> : <Copy className="size-3.5" />}
+                            {copiedKey === "prj-region" ? <Check className="size-3.5 text-[#3ECF8E]" /> : <Copy className="size-3.5" />}
                             <span>Copy</span>
                           </button>
                         </div>
@@ -6992,7 +7136,7 @@ stream.addEventListener("change", (event) => {
                               message: `Saved project settings (${projectDisplayName} in ${projectRegion}).`,
                             });
                           }}
-                          className="px-4 py-1.5 rounded-md bg-[#65A30D] hover:bg-[#A3E635] hover:text-[#11181C] text-white font-semibold text-xs border border-[#A3E635]/40 cursor-pointer"
+                          className="px-4 py-1.5 rounded-md bg-[#059669] hover:bg-[#3ECF8E] hover:text-[#0b1f16] text-white font-semibold text-xs border border-[#3ECF8E]/40 cursor-pointer"
                         >
                           Save changes
                         </button>
@@ -7003,7 +7147,7 @@ stream.addEventListener("change", (event) => {
                   {/* Project Access (Screenshot 5) */}
                   <div className="space-y-3">
                     <h3 className="text-base font-semibold text-white">Project access</h3>
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-hidden">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-hidden">
                       <div className="p-4 border-b border-[#262626] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="text-xs font-medium text-white">Organization-wide access</div>
@@ -7014,7 +7158,7 @@ stream.addEventListener("change", (event) => {
                         <button
                           type="button"
                           onClick={() => navigateStudioSection("auth")}
-                          className="px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#222225] hover:bg-[#2B2B30] text-xs text-zinc-200 cursor-pointer"
+                          className="px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#222225] hover:bg-[#2B2B30] text-xs text-zinc-200 cursor-pointer"
                         >
                           Manage members
                         </button>
@@ -7022,7 +7166,7 @@ stream.addEventListener("change", (event) => {
                       <div className="px-4 py-3 flex items-center justify-between text-xs font-mono">
                         <div className="flex items-center gap-2 text-white">
                           <span>{sessionUser.email}</span>
-                          <span className="px-1.5 py-0.5 rounded border border-[#2E2E2E] bg-[#242428] text-[10px] text-zinc-400">
+                          <span className="px-1.5 py-0.5 rounded border border-[#2e2e2e] bg-[#242428] text-[10px] text-zinc-400">
                             YOU
                           </span>
                         </div>
@@ -7036,7 +7180,7 @@ stream.addEventListener("change", (event) => {
                     {provisionedDb && (
                       <div className="space-y-2">
                         <h3 className="text-base font-semibold text-white">PostgreSQL Instance Lifecycle</h3>
-                        <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex flex-wrap items-center justify-between gap-3">
                           <div className="space-y-0.5">
                             <div className="text-xs font-semibold text-white font-mono">
                               {provisionedDb.dbName} — Status: {activeDbSummary?.status || provisionedDb.status || "Active"}
@@ -7051,7 +7195,7 @@ stream.addEventListener("change", (event) => {
                                 type="button"
                                 disabled={lifecycleBusy}
                                 onClick={() => void handleDbLifecycleAction("resume")}
-                                className="px-3 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold text-xs cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold text-xs cursor-pointer disabled:opacity-50"
                               >
                                 Resume Database
                               </button>
@@ -7138,14 +7282,14 @@ stream.addEventListener("change", (event) => {
                     <div>
                       <h2 className="text-lg font-semibold text-white">Database Credentials &amp; Connection URI</h2>
                       <p className="text-xs text-zinc-400">
-                        Direct PostgreSQL role credentials for your isolated database <span className="font-mono text-[#A3E635]">{activeProject.dbName}</span>.
+                        Direct PostgreSQL role credentials for your isolated database <span className="font-mono text-[#3ECF8E]">{activeProject.dbName}</span>.
                       </p>
                     </div>
                     <button
                       type="button"
                       disabled={rotatingPassword || !provisionedDb}
                       onClick={() => void handleRotateDbPassword()}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#A3E635] hover:bg-[#84CC16] px-3 py-1.5 text-xs font-bold text-[#11181C] cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#3ECF8E] hover:bg-[#34b27b] px-3 py-1.5 text-xs font-bold text-[#0b1f16] cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`size-3.5 ${rotatingPassword ? "animate-spin" : ""}`} />
                       <span>{rotatingPassword ? "Rotating..." : "Rotate PostgreSQL Password"}</span>
@@ -7158,13 +7302,13 @@ stream.addEventListener("change", (event) => {
                     <p className="text-xs text-zinc-400">
                       For security, passwords are only returned at provision or rotation time. Click Rotate to issue a fresh 256-bit password.
                     </p>
-                    <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="font-semibold text-xs text-white font-mono">{activeProject.dbUser}</div>
                         <div className="text-[11px] text-zinc-500">Least-privilege database owner role</div>
                       </div>
                       <div className="flex items-center gap-2 font-mono text-xs">
-                        <span className="px-3 py-1.5 rounded-md border border-[#2E2E2E] bg-[#050505] text-zinc-200">
+                        <span className="px-3 py-1.5 rounded-md border border-[#2e2e2e] bg-[#121212] text-zinc-200">
                           {activeProject.serviceRoleKey
                             ? showSecretKey
                               ? activeProject.serviceRoleKey
@@ -7176,7 +7320,7 @@ stream.addEventListener("change", (event) => {
                             <button
                               type="button"
                               onClick={() => setShowSecretKey((s) => !s)}
-                              className="p-1.5 rounded border border-[#2E2E2E] bg-[#1F1F23] hover:text-white cursor-pointer"
+                              className="p-1.5 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-white cursor-pointer"
                               title={showSecretKey ? "Hide password" : "Reveal password"}
                               aria-label={showSecretKey ? "Hide password" : "Reveal password"}
                             >
@@ -7185,11 +7329,11 @@ stream.addEventListener("change", (event) => {
                             <button
                               type="button"
                               onClick={() => copyText("secret-role", activeProject.serviceRoleKey)}
-                              className="p-1.5 rounded border border-[#2E2E2E] bg-[#1F1F23] hover:text-[#A3E635] cursor-pointer"
+                              className="p-1.5 rounded border border-[#2e2e2e] bg-[#1c1c1c] hover:text-[#3ECF8E] cursor-pointer"
                               title="Copy password"
                               aria-label="Copy password"
                             >
-                              {copiedKey === "secret-role" ? <Check className="size-3.5 text-[#A3E635]" /> : <Copy className="size-3.5" />}
+                              {copiedKey === "secret-role" ? <Check className="size-3.5 text-[#3ECF8E]" /> : <Copy className="size-3.5" />}
                             </button>
                           </>
                         )}
@@ -7198,7 +7342,7 @@ stream.addEventListener("change", (event) => {
                   </div>
 
                   {/* Connection URIs & .env Card */}
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-4 space-y-3">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="text-xs font-bold text-white font-mono">
@@ -7214,13 +7358,13 @@ stream.addEventListener("change", (event) => {
                             `DATABASE_URL="${activeProject.directUri}"\nPGHOST="${activeProject.host}"\nPGPORT="${activeProject.port}"\nPGDATABASE="${activeProject.dbName}"\nPGUSER="${activeProject.dbUser}"`
                           )
                         }
-                        className="inline-flex items-center gap-1.5 rounded bg-[#A3E635] px-3 py-1.5 text-xs font-bold text-[#11181C] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded bg-[#3ECF8E] px-3 py-1.5 text-xs font-bold text-[#0b1f16] cursor-pointer"
                       >
                         {copiedKey === "env-file" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                         <span>{copiedKey === "env-file" ? "Copied .env" : "Copy .env"}</span>
                       </button>
                     </div>
-                    <pre className="rounded-md border border-[#262626] bg-[#050505] p-3 font-mono text-[11px] text-[#A3E635] overflow-x-auto leading-relaxed">
+                    <pre className="rounded-md border border-[#262626] bg-[#121212] p-3 font-mono text-[11px] text-[#3ECF8E] overflow-x-auto leading-relaxed">
 {`DATABASE_URL="${activeProject.directUri}"
 PGHOST="${activeProject.host}"
 PGPORT="${activeProject.port}"
@@ -7239,14 +7383,14 @@ PGUSER="${activeProject.dbUser}"`}
                     <button
                       type="button"
                       onClick={() => void loadBackupsAndAudit()}
-                      className="px-3 py-1.5 rounded border border-[#2E2E2E] bg-[#18181D] text-xs font-mono text-zinc-200 cursor-pointer"
+                      className="px-3 py-1.5 rounded border border-[#2e2e2e] bg-[#171717] text-xs font-mono text-zinc-200 cursor-pointer"
                     >
                       Refresh
                     </button>
                   </div>
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] overflow-x-auto">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] overflow-x-auto">
                     <table className="w-full text-left text-xs font-mono">
-                      <thead className="bg-[#1C1C1F] border-b border-[#2E2E2E] text-zinc-400">
+                      <thead className="bg-[#1c1c1c] border-b border-[#2e2e2e] text-zinc-400">
                         <tr>
                           <th className="p-3">Time</th>
                           <th className="p-3">Action</th>
@@ -7264,9 +7408,9 @@ PGUSER="${activeProject.dbUser}"`}
                           </tr>
                         ) : (
                           dbAuditLogs.map((log) => (
-                            <tr key={log.id} className="hover:bg-[#1E1E22]">
+                            <tr key={log.id} className="hover:bg-[#1c1c1c]">
                               <td className="p-3 text-zinc-400 whitespace-nowrap">{log.createdAt.slice(0, 19).replace("T", " ")}</td>
-                              <td className="p-3 text-[#A3E635] font-semibold">{log.action}</td>
+                              <td className="p-3 text-[#3ECF8E] font-semibold">{log.action}</td>
                               <td className="p-3 text-zinc-300">{log.actor}</td>
                               <td className="p-3 text-zinc-200">{log.status}</td>
                               <td className="p-3 text-zinc-400">{log.detail}</td>
@@ -7283,7 +7427,7 @@ PGUSER="${activeProject.dbUser}"`}
               {effectiveSettingsTab === "billing" && (
                 <div className="max-w-4xl space-y-4">
                   <h2 className="text-lg font-semibold text-white">Plan &amp; Live Storage Quota</h2>
-                  <div className="rounded-xl border border-[#2E2E2E] bg-[#0A0A0A] p-5 space-y-4 text-xs">
+                  <div className="rounded-xl border border-[#2e2e2e] bg-[#171717] p-5 space-y-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="text-zinc-300 font-medium">Active PostgreSQL Resource Tier</span>
@@ -7291,7 +7435,7 @@ PGUSER="${activeProject.dbUser}"`}
                           Applying a plan updates PostgreSQL CONNECTION LIMIT, statement_timeout, and work_mem immediately.
                         </p>
                       </div>
-                      <span className="px-2.5 py-1 rounded bg-[#A3E635]/15 border border-[#A3E635]/30 text-[#A3E635] font-mono font-bold">
+                      <span className="px-2.5 py-1 rounded bg-[#3ECF8E]/15 border border-[#3ECF8E]/30 text-[#3ECF8E] font-mono font-bold">
                         {activeDbSummary?.planName || provisionedDb?.planName || selectedDbPlanId}
                       </span>
                     </div>
@@ -7317,28 +7461,28 @@ PGUSER="${activeProject.dbUser}"`}
                             }}
                             className={`rounded-lg border p-3 text-left transition-colors cursor-pointer disabled:opacity-50 ${
                               active
-                                ? "border-[#A3E635]/60 bg-[#A3E635]/10 text-white"
-                                : "border-[#262626] bg-[#050505] text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
+                                ? "border-[#3ECF8E]/60 bg-[#3ECF8E]/10 text-white"
+                                : "border-[#262626] bg-[#121212] text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
                             }`}
                           >
                             <div className="font-mono font-bold text-xs text-white">{tier.name}</div>
-                            <div className="text-[11px] text-[#A3E635] font-mono mt-0.5">{tier.price}</div>
+                            <div className="text-[11px] text-[#3ECF8E] font-mono mt-0.5">{tier.price}</div>
                             <div className="text-[10px] text-zinc-500 font-mono mt-1">{tier.quota}</div>
                           </button>
                         );
                       })}
                     </div>
 
-                    <div className="space-y-1.5 pt-2 border-t border-[#242428] font-mono">
-                      <div className="flex items-center justify-between text-zinc-300">
+                    <div className="space-y-1.5 pt-2 border-t border-[#242428] font-mono tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
                         <span>Measured PostgreSQL Size: {activeDbSummary?.sizePretty || "—"}</span>
                         <span>
                           Quota: {activeDbSummary ? `${activeDbSummary.usagePct}% of ${activeDbSummary.storageLimitMb} MB` : "—"}
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded bg-[#18181D] overflow-hidden">
+                      <div className="w-full h-2 rounded bg-[#1c1c1c] overflow-hidden">
                         <div
-                          className="h-full bg-[#A3E635] rounded"
+                          className="h-full bg-[#3ECF8E] rounded"
                           style={{ width: `${Math.min(100, Math.max(2, activeDbSummary?.usagePct ?? 0))}%` }}
                         />
                       </div>
@@ -7346,6 +7490,7 @@ PGUSER="${activeProject.dbUser}"`}
                   </div>
                 </div>
               )}
+              </div>
             </div>
           )}
         </main>
@@ -7369,7 +7514,7 @@ PGUSER="${activeProject.dbUser}"`}
                 Connect to your project
               </h2>
               <p className="text-xs text-zinc-400">
-                Get connection strings, PgBouncer pooler URIs, and SDK examples for {activeProject.name}.
+                Direct PostgreSQL connection strings, TLS URIs, and SDK examples for {activeProject.name}.
               </p>
             </div>
             <button
@@ -7396,7 +7541,7 @@ PGUSER="${activeProject.dbUser}"`}
                 onClick={() => setConnectTab(tab.id)}
                 className={`px-3 py-1.5 rounded-md cursor-pointer ${
                   connectTab === tab.id
-                    ? "bg-[#A3E635] text-[#11181C] font-bold"
+                    ? "bg-[#3ECF8E] text-[#0b1f16] font-bold"
                     : "text-zinc-400 hover:text-white hover:bg-[#222226]"
                 }`}
               >
@@ -7418,14 +7563,14 @@ PGUSER="${activeProject.dbUser}"`}
                       : `SPARROWX_URL="https://db.sparrowx.net"\nSPARROWX_ANON_KEY="${activeProject.anonKey}"\nDATABASE_URL="${activeProject.pooledUri}"`;
             return (
               <div className="space-y-3">
-                <pre className="rounded-lg border border-[#2E2E2E] bg-[#101013] p-4 font-mono text-xs text-[#A3E635] overflow-x-auto leading-relaxed">
+                <pre className="rounded-lg border border-[#2e2e2e] bg-[#171717] p-4 font-mono text-xs text-[#3ECF8E] overflow-x-auto leading-relaxed">
                   {connectSnippet}
                 </pre>
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => copyText("connect-modal-snippet", connectSnippet)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#A3E635] text-[#11181C] font-bold text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#3ECF8E] text-[#0b1f16] font-bold text-xs cursor-pointer"
                   >
                     {copiedKey === "connect-modal-snippet" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     <span>{copiedKey === "connect-modal-snippet" ? "Copied" : "Copy snippet"}</span>
@@ -7445,7 +7590,7 @@ PGUSER="${activeProject.dbUser}"`}
         maxWidthClass="max-w-lg"
       >
         <div className="p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3">
+          <div className="flex items-center justify-between border-b border-[#2e2e2e] pb-3">
             <h2 id={rowDialogTitleId} className="font-bold text-sm text-white">
               {editingRow ? `Edit Row in ${selectedTable}` : `Insert Row into ${selectedTable}`}
             </h2>
@@ -7463,13 +7608,13 @@ PGUSER="${activeProject.dbUser}"`}
             value={jsonDraft}
             onChange={(e) => setJsonDraft(e.target.value)}
             aria-label="Row JSON payload"
-            className="w-full rounded-md border border-[#2E2E2E] bg-[#050505] p-3 font-mono text-xs text-[#A3E635] outline-none focus:border-[#A3E635]"
+            className="w-full rounded-md border border-[#2e2e2e] bg-[#121212] p-3 font-mono text-xs text-[#3ECF8E] outline-none focus:border-[#3ECF8E]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowInsertModal(false)}
-              className="rounded-md border border-[#2E2E2E] bg-[#232323] px-3 py-1.5 text-xs text-zinc-300 hover:bg-[#2E2E2E] cursor-pointer"
+              className="rounded-md border border-[#2e2e2e] bg-[#232323] px-3 py-1.5 text-xs text-zinc-300 hover:bg-[#2e2e2e] cursor-pointer"
             >
               Cancel
             </button>
@@ -7477,7 +7622,7 @@ PGUSER="${activeProject.dbUser}"`}
               type="button"
               disabled={savingRow}
               onClick={() => void handleSaveRow()}
-              className="rounded-md bg-[#A3E635] px-4 py-1.5 text-xs font-bold text-[#11181C] hover:opacity-95 cursor-pointer disabled:opacity-50"
+              className="rounded-md bg-[#3ECF8E] px-4 py-1.5 text-xs font-bold text-[#0b1f16] hover:opacity-95 cursor-pointer disabled:opacity-50"
             >
               {savingRow ? "Executing SQL..." : "Save Row"}
             </button>
@@ -7492,10 +7637,10 @@ PGUSER="${activeProject.dbUser}"`}
         titleId={tableDialogTitleId}
         maxWidthClass="max-w-3xl"
       >
-        <div className="p-6 space-y-5 max-h-[85vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3">
+        <div className="p-4 sm:p-6 space-y-5 max-h-[82dvh] overflow-y-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2e2e] pb-3">
             <h2 id={tableDialogTitleId} className="font-bold text-white text-base flex items-center gap-2">
-              <Table2 className="size-4 text-[#A3E635]" />
+              <Table2 className="size-4 text-[#3ECF8E]" />
               <span>Visual Table &amp; Schema Designer</span>
             </h2>
             <button
@@ -7516,7 +7661,7 @@ PGUSER="${activeProject.dbUser}"`}
                 placeholder="e.g. ai_knowledge_base"
                 value={newTableName}
                 onChange={(e) => setNewTableName(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[#2E2E2E] bg-[#050505] px-3 font-mono text-zinc-100 outline-none focus:border-[#A3E635]"
+                className="w-full h-9 rounded-lg border border-[#2e2e2e] bg-[#121212] px-3 font-mono text-zinc-100 outline-none focus:border-[#3ECF8E]"
               />
             </div>
 
@@ -7527,7 +7672,7 @@ PGUSER="${activeProject.dbUser}"`}
                 placeholder="e.g. Vector embeddings and document metadata"
                 value={newTableDescription}
                 onChange={(e) => setNewTableDescription(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[#2E2E2E] bg-[#050505] px-3 text-zinc-100 outline-none focus:border-[#A3E635]"
+                className="w-full h-9 rounded-lg border border-[#2e2e2e] bg-[#121212] px-3 text-zinc-100 outline-none focus:border-[#3ECF8E]"
               />
             </div>
           </div>
@@ -7549,7 +7694,7 @@ PGUSER="${activeProject.dbUser}"`}
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 text-[11px] text-[#A3E635] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] text-[#3ECF8E] hover:underline cursor-pointer"
               >
                 <Plus className="size-3" /> Add Column
               </button>
@@ -7559,7 +7704,7 @@ PGUSER="${activeProject.dbUser}"`}
               {newTableColumns.map((col, idx) => (
                 <div
                   key={idx}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-[#242424] bg-[#050505] p-2 text-xs"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-[#242424] bg-[#121212] p-2 text-xs"
                 >
                   <input
                     type="text"
@@ -7674,12 +7819,12 @@ PGUSER="${activeProject.dbUser}"`}
 
           <div className="space-y-1">
             <span className="text-[11px] font-bold text-zinc-400 font-mono">Live PostgreSQL 16 DDL Preview</span>
-            <pre className="p-3 rounded-lg border border-[#242424] bg-[#0E0E10] text-[#A3E635] font-mono text-[11px] overflow-x-auto max-h-32">
+            <pre className="spx-terminal-dark p-3 rounded-lg border border-[#242424] bg-[#121212] text-[#3ECF8E] font-mono text-[11px] overflow-x-auto max-h-32">
               {generatedTableDdl}
             </pre>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#2E2E2E] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2e2e2e] pt-3">
             <label className="flex items-center gap-2 text-xs text-zinc-300">
               <input
                 type="checkbox"
@@ -7693,7 +7838,7 @@ PGUSER="${activeProject.dbUser}"`}
               <button
                 type="button"
                 onClick={() => setShowCreateTableModal(false)}
-                className="rounded-lg border border-[#2E2E2E] bg-[#232323] px-3 py-1.5 text-xs text-zinc-300 cursor-pointer"
+                className="rounded-lg border border-[#2e2e2e] bg-[#232323] px-3 py-1.5 text-xs text-zinc-300 cursor-pointer"
               >
                 Cancel
               </button>
@@ -7701,7 +7846,7 @@ PGUSER="${activeProject.dbUser}"`}
                 type="button"
                 disabled={creatingTable}
                 onClick={() => void handleCreateNewTable()}
-                className="rounded-lg bg-[#A3E635] hover:bg-[#84CC16] text-[#11181C] px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="rounded-lg bg-[#3ECF8E] hover:bg-[#34b27b] text-[#0b1f16] px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {creatingTable ? "Creating in PostgreSQL..." : "Create Table"}
               </button>

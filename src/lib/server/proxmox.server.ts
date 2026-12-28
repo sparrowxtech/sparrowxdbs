@@ -582,6 +582,105 @@ export async function verifyProxmoxCredentials(input: {
   return { ok: true, nodeOnline: true, vmAuditAllowed: true };
 }
 
+export interface ProxmoxConnectionHealth {
+  configured: boolean;
+  node: string;
+  state: "healthy" | "degraded" | "unconfigured";
+  lastSuccessAt?: string | undefined;
+  lastErrorAt?: string | undefined;
+  lastError?: string | undefined;
+  consecutiveFailures: number;
+  totalRequests: number;
+  retriesSucceeded: number;
+  avgLatencyMs: number;
+}
+
+const proxmoxConnStats = {
+  lastSuccessAt: undefined as string | undefined,
+  lastErrorAt: undefined as string | undefined,
+  lastError: undefined as string | undefined,
+  consecutiveFailures: 0,
+  totalRequests: 0,
+  retriesSucceeded: 0,
+  latencySamples: [] as number[],
+};
+
+function recordProxmoxSuccess(latencyMs: number, hadRetry: boolean): void {
+  proxmoxConnStats.lastSuccessAt = new Date().toISOString();
+  proxmoxConnStats.consecutiveFailures = 0;
+  proxmoxConnStats.lastError = undefined;
+  if (hadRetry) proxmoxConnStats.retriesSucceeded += 1;
+  proxmoxConnStats.latencySamples.push(Math.max(0, Math.round(latencyMs)));
+  if (proxmoxConnStats.latencySamples.length > 20) {
+    proxmoxConnStats.latencySamples.shift();
+  }
+}
+
+function recordProxmoxFailure(error: string): void {
+  proxmoxConnStats.lastErrorAt = new Date().toISOString();
+  proxmoxConnStats.lastError = error.slice(0, 260);
+  proxmoxConnStats.consecutiveFailures += 1;
+}
+
+export function getProxmoxConnectionHealth(): ProxmoxConnectionHealth {
+  const cfg = getProxmoxConfigStatus();
+  const samples = proxmoxConnStats.latencySamples;
+  const avgLatencyMs =
+    samples.length > 0 ? Math.round(samples.reduce((sum, n) => sum + n, 0) / samples.length) : 0;
+  const state: ProxmoxConnectionHealth["state"] = !cfg.configured
+    ? "unconfigured"
+    : proxmoxConnStats.consecutiveFailures > 0
+      ? "degraded"
+      : "healthy";
+  return {
+    configured: cfg.configured,
+    node: cfg.node || "spa",
+    state,
+    ...(proxmoxConnStats.lastSuccessAt ? { lastSuccessAt: proxmoxConnStats.lastSuccessAt } : {}),
+    ...(proxmoxConnStats.lastErrorAt ? { lastErrorAt: proxmoxConnStats.lastErrorAt } : {}),
+    ...(proxmoxConnStats.lastError ? { lastError: proxmoxConnStats.lastError } : {}),
+    consecutiveFailures: proxmoxConnStats.consecutiveFailures,
+    totalRequests: proxmoxConnStats.totalRequests,
+    retriesSucceeded: proxmoxConnStats.retriesSucceeded,
+    avgLatencyMs,
+  };
+}
+
+export function resetProxmoxConnectionHealthForTests(): void {
+  proxmoxConnStats.lastSuccessAt = undefined;
+  proxmoxConnStats.lastErrorAt = undefined;
+  proxmoxConnStats.lastError = undefined;
+  proxmoxConnStats.consecutiveFailures = 0;
+  proxmoxConnStats.totalRequests = 0;
+  proxmoxConnStats.retriesSucceeded = 0;
+  proxmoxConnStats.latencySamples = [];
+}
+
+function isTransientProxmoxTransportError(error?: string): boolean {
+  if (!error) return false;
+  if (/fingerprint mismatch/i.test(error)) return false;
+  return /ECONNRESET|ETIMEDOUT|EPIPE|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|timed out|socket hang up/i.test(
+    error,
+  );
+}
+
+function isTransientProxmoxFailure(status?: number, error?: string): boolean {
+  if (error && /fingerprint mismatch/i.test(error)) return false;
+  if (status === 401 || status === 403 || status === 400 || status === 404) return false;
+  if (status === 429 || status === 502 || status === 503 || status === 504 || status === 595 || status === 596) {
+    return true;
+  }
+  return isTransientProxmoxTransportError(error);
+}
+
+function proxmoxBackoffMs(attempt: number): number {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") {
+    return attempt === 0 ? 20 : 40;
+  }
+  const base = attempt === 0 ? 250 : 600;
+  return base + Math.floor(Math.random() * 120);
+}
+
 function requestViaNodeTls(
   targetUrl: string,
   method: "GET" | "POST" | "PUT" | "DELETE",
@@ -643,6 +742,13 @@ function requestViaNodeTls(
             return;
           }
           onCreate(null, socket);
+        });
+        socket.once("timeout", () => {
+          if (settled) return;
+          settled = true;
+          const err = new Error("Proxmox VE TLS handshake timed out");
+          socket.destroy(err);
+          onCreate(err, socket);
         });
         socket.once("error", (err) => {
           if (settled) return;
@@ -727,22 +833,20 @@ async function callProxmoxApi(
     formBody = params.toString();
   }
 
+  proxmoxConnStats.totalRequests += 1;
+  const startedAt = Date.now();
+  const maxAttempts = method === "GET" ? 3 : 2;
+
   try {
     if (typeof https?.request === "function") {
-      let res = await requestViaNodeTls(
-        target,
-        method,
-        headers,
-        formBody,
-        pinnedFingerprint,
-        allowInsecureTls,
-      );
-      if (
-        method === "GET" &&
-        res.error &&
-        /ECONNRESET|ETIMEDOUT|timed out|socket hang up/i.test(res.error)
-      ) {
-        res = await requestViaNodeTls(
+      let lastRes: { ok: boolean; status: number; rawBody: string; error?: string } = {
+        ok: false,
+        status: 0,
+        rawBody: "",
+        error: "Unable to reach Proxmox VE API",
+      };
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const res = await requestViaNodeTls(
           target,
           method,
           headers,
@@ -750,36 +854,88 @@ async function callProxmoxApi(
           pinnedFingerprint,
           allowInsecureTls,
         );
+        lastRes = res;
+        if (res.ok) {
+          recordProxmoxSuccess(Date.now() - startedAt, attempt > 0);
+          let json: { data?: unknown; message?: string } = {};
+          try {
+            json = JSON.parse(res.rawBody) as { data?: unknown; message?: string };
+          } catch {
+            json = {};
+          }
+          return { ok: true, status: res.status, data: json.data };
+        }
+        const canRetry =
+          attempt + 1 < maxAttempts &&
+          (method === "GET"
+            ? isTransientProxmoxFailure(res.status, res.error)
+            : isTransientProxmoxTransportError(res.error));
+        if (!canRetry) break;
+        await new Promise((r) => setTimeout(r, proxmoxBackoffMs(attempt)));
       }
-      if (res.error) {
-        return { ok: false, error: res.error };
+      if (lastRes.error) {
+        recordProxmoxFailure(lastRes.error);
+        return {
+          ok: false,
+          ...(lastRes.status ? { status: lastRes.status } : {}),
+          error: lastRes.error,
+        };
       }
       let json: { data?: unknown; message?: string } = {};
       try {
-        json = JSON.parse(res.rawBody) as { data?: unknown; message?: string };
+        json = JSON.parse(lastRes.rawBody) as { data?: unknown; message?: string };
       } catch {
         json = {};
       }
-      if (!res.ok) {
-        return { ok: false, status: res.status, error: formatProxmoxApiError(res.status, json.message) };
-      }
-      return { ok: true, status: res.status, data: json.data };
+      const formatted = formatProxmoxApiError(lastRes.status, json.message);
+      recordProxmoxFailure(formatted);
+      return { ok: false, status: lastRes.status, error: formatted };
     }
 
-    const res = await fetch(target, {
-      method,
-      headers,
-      ...(formBody ? { body: formBody } : {}),
-    });
-    const json = (await res.json().catch(() => ({}))) as { data?: unknown; message?: string };
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: formatProxmoxApiError(res.status, json.message) };
+    let lastFetchStatus = 0;
+    let lastFetchErr = "";
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        const res = await fetch(target, {
+          method,
+          headers,
+          ...(formBody ? { body: formBody } : {}),
+        });
+        lastFetchStatus = res.status;
+        const json = (await res.json().catch(() => ({}))) as { data?: unknown; message?: string };
+        if (res.ok) {
+          recordProxmoxSuccess(Date.now() - startedAt, attempt > 0);
+          return { ok: true, status: res.status, data: json.data };
+        }
+        lastFetchErr = formatProxmoxApiError(res.status, json.message);
+        const canRetry =
+          attempt + 1 < maxAttempts &&
+          method === "GET" &&
+          isTransientProxmoxFailure(res.status, lastFetchErr);
+        if (!canRetry) break;
+      } catch (err) {
+        lastFetchErr = err instanceof Error ? err.message : "Unable to reach Proxmox VE API";
+        const canRetry =
+          attempt + 1 < maxAttempts &&
+          (method === "GET"
+            ? isTransientProxmoxFailure(undefined, lastFetchErr)
+            : isTransientProxmoxTransportError(lastFetchErr));
+        if (!canRetry) break;
+      }
+      await new Promise((r) => setTimeout(r, proxmoxBackoffMs(attempt)));
     }
-    return { ok: true, status: res.status, data: json.data };
-  } catch (err) {
+    recordProxmoxFailure(lastFetchErr || "Unable to reach Proxmox VE API");
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Unable to reach Proxmox VE API",
+      ...(lastFetchStatus ? { status: lastFetchStatus } : {}),
+      error: lastFetchErr || "Unable to reach Proxmox VE API",
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unable to reach Proxmox VE API";
+    recordProxmoxFailure(message);
+    return {
+      ok: false,
+      error: message,
     };
   }
 }
@@ -790,6 +946,9 @@ function formatProxmoxApiError(status: number, message?: string): string {
   }
   if (status === 403) {
     return "Proxmox API HTTP 403 — the API token is valid but lacks permission for this operation.";
+  }
+  if (status === 595 || status === 596) {
+    return `Proxmox VE node bridge temporarily busy (HTTP ${status}) — auto-retrying.`;
   }
   return message || `Proxmox API HTTP ${status}`;
 }
@@ -1034,6 +1193,149 @@ function probeSshHandshake(host: string, port: number, timeoutMs = 3500): Promis
     socket.once("error", () => done(false));
     socket.once("close", () => done(false));
   });
+}
+
+async function healVmSshViaGuestAgent(
+  node: string,
+  vmid: number,
+  options?: {
+    tunnelPrivateIp?: string | undefined;
+    cidrPrefix?: number | undefined;
+    gateway?: string | undefined;
+  },
+): Promise<{ ok: boolean; detail: string }> {
+  if (!node || !Number.isInteger(vmid) || vmid <= 0) {
+    return { ok: false, detail: "Invalid VM target for guest-agent SSH heal." };
+  }
+  try {
+    const agentOnline = await pingProxmoxGuestAgent(node, vmid);
+    if (!agentOnline) {
+      return { ok: false, detail: "QEMU Guest Agent is offline inside VM." };
+    }
+
+    const netHealBlock =
+      options?.tunnelPrivateIp &&
+      hasRealIpv4(options.tunnelPrivateIp) &&
+      options?.gateway &&
+      hasRealIpv4(options.gateway)
+        ? [
+            `if ! ip route show default 2>/dev/null | grep -q default; then`,
+            `  NIC=$(ip -o link show | awk -F': ' '$2 !~ /^(lo|docker|veth|br-)/ {print $2; exit}')`,
+            `  if [ -n "$NIC" ]; then`,
+            `    ip link set "$NIC" up 2>/dev/null || true`,
+            `    ip addr replace ${options.tunnelPrivateIp}/${options.cidrPrefix || 24} dev "$NIC" 2>/dev/null || true`,
+            `    ip route replace default via ${options.gateway} dev "$NIC" 2>/dev/null || true`,
+            `  fi`,
+            `fi`,
+          ].join("\n")
+        : "";
+
+    const script = [
+      "set -e",
+      "mkdir -p /etc/ssh/sshd_config.d",
+      "ssh-keygen -A >/dev/null 2>&1 || true",
+      "cat > /etc/ssh/sshd_config.d/99-sparrowx.conf <<'EOF'",
+      "PermitRootLogin yes",
+      "PasswordAuthentication yes",
+      "EOF",
+      "if command -v systemctl >/dev/null 2>&1; then",
+      "  systemctl enable --now ssh >/dev/null 2>&1 || systemctl enable --now sshd >/dev/null 2>&1 || true",
+      "  systemctl restart ssh >/dev/null 2>&1 || systemctl restart sshd >/dev/null 2>&1 || true",
+      "else",
+      "  service ssh restart >/dev/null 2>&1 || service sshd restart >/dev/null 2>&1 || true",
+      "fi",
+      "if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then ufw allow 22/tcp >/dev/null 2>&1 || true; fi",
+      "if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then firewall-cmd --permanent --add-service=ssh >/dev/null 2>&1 || true; firewall-cmd --reload >/dev/null 2>&1 || true; fi",
+      netHealBlock,
+      "ss -tlnp 2>/dev/null | grep -q ':22 ' && echo SPX_SSH_OK || echo SPX_SSH_PENDING",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const execRes = await execProxmoxGuestAgent(node, vmid, ["sh", "-c", script]);
+    if (!execRes.ok) {
+      return { ok: false, detail: execRes.error || "Guest-agent SSH heal command failed." };
+    }
+    const out = String(execRes.stdout || "");
+    if (out.includes("SPX_SSH_OK")) {
+      return { ok: true, detail: "Guest Agent started sshd, ensured root/password login, and verified port 22 listening." };
+    }
+    return { ok: true, detail: "Guest Agent applied SSH & firewall repair command." };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "Guest-agent SSH heal failed." };
+  }
+}
+
+export async function recoverRunningFailedSshServers(options?: {
+  probeFn?: (host: string, port: number) => Promise<boolean>;
+}): Promise<{
+  checkedCount: number;
+  recoveredIds: string[];
+  actions: string[];
+}> {
+  hydrateServerStoreFromDisk();
+  const candidates = Array.from(serverStore.values()).filter(
+    (s) =>
+      s.subscriptionStatus !== "terminated" &&
+      s.status === "running" &&
+      s.provisioningState === "failed" &&
+      hasRealIpv4(s.ipv4) &&
+      !provisioningInFlight.has(s.id),
+  );
+  const recoveredIds: string[] = [];
+  const actions: string[] = [];
+  const probe =
+    options?.probeFn ??
+    ((host: string, port: number) => probeSshHandshake(host, port, 3500));
+
+  for (const srv of candidates) {
+    const port = srv.sshPort || 22;
+    const targets = [srv.ipv4, srv.tunnelPrivateIp].filter((h): h is string => Boolean(h && hasRealIpv4(h)));
+    if (targets.length === 0) continue;
+
+    let sshReady = false;
+    for (const host of targets) {
+      if (await probe(host, port).catch(() => false)) {
+        sshReady = true;
+        break;
+      }
+    }
+
+    if (!sshReady && !/windows|win\d+|rdp/i.test(srv.os || "") && srv.vmid > 0) {
+      const node = srv.node || getProxmoxConfigStatus().node || "spa";
+      const heal = await healVmSshViaGuestAgent(node, srv.vmid, {
+        tunnelPrivateIp: srv.tunnelPrivateIp,
+        cidrPrefix: 24,
+        gateway: srv.tunnelGateway,
+      });
+      if (heal.ok) {
+        actions.push(`SSH self-heal attempted on ${srv.hostname} (VMID ${srv.vmid}): ${heal.detail}`);
+        for (const host of targets) {
+          if (await probe(host, port).catch(() => false)) {
+            sshReady = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (sshReady) {
+      srv.provisioningState = "ready";
+      srv.provisioningProgressPct = 100;
+      srv.provisioningMessage = `Your high-performance server is live at ${srv.ipv4}; SSH verified and recovered automatically.`;
+      appendProvisioningLog(
+        srv,
+        "ready",
+        `SSH service verified online at ${srv.ipv4}:${port} and status promoted to ready.`,
+      );
+      serverStore.set(srv.id, srv);
+      persistServerStoreToDisk();
+      recoveredIds.push(srv.id);
+      actions.push(`Recovered SSH status for ${srv.hostname} (${srv.ipv4}:${port}) → ready.`);
+    }
+  }
+
+  return { checkedCount: candidates.length, recoveredIds, actions };
 }
 
 async function waitForSshPortReady(
@@ -1957,11 +2259,41 @@ async function runAutomatedProxmoxDeployment(
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
 
-    const sshReady = await waitForSshPortReady(
+    const sshPort = server.sshPort || 22;
+    let sshReady = await waitForSshPortReady(
       [allocated.publicIpv4, allocated.tunnelPrivateIp],
-      server.sshPort || 22,
-      30_000,
+      sshPort,
+      55_000,
     );
+
+    if (!sshReady && !/windows|win\d+|rdp/i.test(server.os || "")) {
+      appendProvisioningLog(
+        server,
+        "boot",
+        "SSH not ready after 55s — attempting automatic Guest-Agent SSH & network self-heal...",
+      );
+      serverStore.set(server.id, server);
+      persistServerStoreToDisk();
+
+      const healRes = await healVmSshViaGuestAgent(node, vmid, {
+        tunnelPrivateIp: allocated.tunnelPrivateIp,
+        cidrPrefix: allocated.cidrPrefix,
+        gateway: allocated.gateway,
+      });
+      appendProvisioningLog(
+        server,
+        healRes.ok ? "configure" : "boot",
+        healRes.detail,
+      );
+      serverStore.set(server.id, server);
+      persistServerStoreToDisk();
+
+      sshReady = await waitForSshPortReady(
+        [allocated.publicIpv4, allocated.tunnelPrivateIp],
+        sshPort,
+        35_000,
+      );
+    }
 
     if (sshReady && !/windows|win\d+|rdp/i.test(server.os || "")) {
       const llRes = await applyProxmoxVmLowLatencyProfile(node, vmid).catch(() => null);

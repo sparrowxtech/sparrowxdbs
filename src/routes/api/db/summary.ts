@@ -8,7 +8,24 @@ export const Route = createFileRoute("/api/db/summary")({
         const queryEmail = url.searchParams.get("email")?.trim().toLowerCase() || undefined;
         const queryTenant = url.searchParams.get("tenantId")?.trim() || undefined;
 
-        const { authorizeDbRequest } = await import("@/lib/server/db-auth.server");
+        const { authorizeDbRequest, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        const ip = extractClientIp(request);
+        const rate = await checkRedisRateLimit(`db-summary:${ip}`, 60, 60_000);
+        if (!rate.allowed) {
+          return Response.json(
+            {
+              ok: false,
+              error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.`,
+              totalUsers: 0,
+              totalProvisionedDbs: 0,
+              totalStorageBytes: 0,
+              databases: [],
+            },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
+          );
+        }
+
         const auth = await authorizeDbRequest(request, {
           ...(queryEmail ? { targetEmail: queryEmail } : {}),
           ...(queryTenant ? { targetTenantId: queryTenant } : {}),
@@ -24,7 +41,7 @@ export const Route = createFileRoute("/api/db/summary")({
               totalStorageBytes: 0,
               databases: [],
             },
-            { status: 401 },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -39,7 +56,7 @@ export const Route = createFileRoute("/api/db/summary")({
                 ok: false,
                 error: "Forbidden: cannot inspect databases belonging to another account.",
               },
-              { status: 403 },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
           if (queryTenant && verifiedTenant && queryTenant !== verifiedTenant) {
@@ -48,7 +65,7 @@ export const Route = createFileRoute("/api/db/summary")({
                 ok: false,
                 error: "Forbidden: cannot inspect databases belonging to another tenant.",
               },
-              { status: 403 },
+              { status: 403, headers: { "Cache-Control": "no-store" } },
             );
           }
           if (!verifiedEmail && !verifiedTenant && !queryEmail && !queryTenant) {
@@ -57,7 +74,7 @@ export const Route = createFileRoute("/api/db/summary")({
                 ok: false,
                 error: "Unauthorized: authenticated session or tenant scope required.",
               },
-              { status: 401 },
+              { status: 401, headers: { "Cache-Control": "no-store" } },
             );
           }
         }
@@ -78,7 +95,7 @@ export const Route = createFileRoute("/api/db/summary")({
             ...(effectiveEmail ? { userEmail: effectiveEmail } : {}),
             ...(effectiveTenant ? { tenantId: effectiveTenant } : {}),
           });
-          return Response.json({ ok: true, ...summary });
+          return Response.json({ ok: true, ...summary }, { headers: { "Cache-Control": "no-store" } });
         } catch {
           return Response.json(
             {

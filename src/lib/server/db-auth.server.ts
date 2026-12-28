@@ -30,22 +30,31 @@ function isLoopbackRequest(request: Request): boolean {
   }
 }
 
+const SAFE_IP_RE = /^[0-9a-fA-F:.]{3,45}$/;
+
+function sanitizeIp(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !SAFE_IP_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
 export function extractClientIp(request: Request): string {
   // Trust CF-Connecting-IP only when explicitly behind Cloudflare.
   const trustCf = env("SPARROWX_TRUST_CLOUDFLARE") === "true";
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  const cfIp = sanitizeIp(request.headers.get("cf-connecting-ip") ?? undefined);
   if (trustCf && cfIp) return cfIp;
 
   // Trust reverse-proxy headers unless explicitly disabled.
   if (env("SPARROWX_TRUST_PROXY") !== "false") {
-    const realIp = request.headers.get("x-real-ip")?.trim();
+    const realIp = sanitizeIp(request.headers.get("x-real-ip") ?? undefined);
     if (realIp) return realIp;
     const xff = request.headers.get("x-forwarded-for");
     if (xff) {
       const hops = xff
         .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+        .map((s) => sanitizeIp(s))
+        .filter((s): s is string => Boolean(s));
       if (hops.length > 0) return hops[hops.length - 1]!;
     }
   }

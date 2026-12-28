@@ -113,7 +113,30 @@ function hasPostgrestConfig(): boolean {
   return Boolean(env("POSTGREST_URL") || env("POSTGREST_INTERNAL_URL") || env("SPARROWX_DB_REST_URL"));
 }
 
+function getPoolMaxConnections(isProd: boolean): number {
+  const raw = Number(env("PG_POOL_MAX") || (isProd ? 10 : 6));
+  if (!Number.isFinite(raw)) return isProd ? 10 : 6;
+  return Math.min(Math.max(Math.floor(raw), 2), 30);
+}
+
+function getPoolQueryTimeoutMs(): number {
+  const raw = Number(env("PG_QUERY_TIMEOUT_MS") || 15_000);
+  if (!Number.isFinite(raw)) return 15_000;
+  return Math.min(Math.max(Math.floor(raw), 2_000), 60_000);
+}
+
 function buildPgCandidateConfigs(): Array<{ cfg: pg.PoolConfig; label: string }> {
+  const isProd = process.env.NODE_ENV === "production";
+  const max = getPoolMaxConnections(isProd);
+  const queryTimeoutMs = getPoolQueryTimeoutMs();
+  const basePoolOpts: Partial<pg.PoolConfig> = {
+    max,
+    connectionTimeoutMillis: 2500,
+    idleTimeoutMillis: 30_000,
+    statement_timeout: queryTimeoutMs,
+    idle_in_transaction_session_timeout: 30_000,
+    query_timeout: queryTimeoutMs + 2_000,
+  };
   const databaseUrl = env("DATABASE_URL");
   if (databaseUrl) {
     let label = "DATABASE_URL";
@@ -128,15 +151,12 @@ function buildPgCandidateConfigs(): Array<{ cfg: pg.PoolConfig; label: string }>
         label,
         cfg: {
           connectionString: databaseUrl,
-          max: 6,
-          connectionTimeoutMillis: 2500,
-          idleTimeoutMillis: 30_000,
+          ...basePoolOpts,
         },
       },
     ];
   }
 
-  const isProd = process.env.NODE_ENV === "production";
   const host = env("POSTGRES_HOST") || env("PGHOST") || (isProd ? "postgres" : "127.0.0.1");
   const rawPort = Number(env("POSTGRES_PORT") || env("PGPORT") || 5432);
   const port = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 5432;
@@ -160,9 +180,7 @@ function buildPgCandidateConfigs(): Array<{ cfg: pg.PoolConfig; label: string }>
         user,
         password,
         database,
-        max: 6,
-        connectionTimeoutMillis: 2500,
-        idleTimeoutMillis: 30_000,
+        ...basePoolOpts,
       },
     });
   };
@@ -713,7 +731,11 @@ async function pgRest<T>(path: string, init: RequestInit & { prefer?: string } =
   for (const base of bases) {
     let res: Response;
     try {
-      res = await fetch(`${base}${path}`, { ...init, headers });
+      res = await fetch(`${base}${path}`, {
+        ...init,
+        headers,
+        signal: init.signal ?? AbortSignal.timeout(8_000),
+      });
     } catch (err) {
       lastNetErr = err;
       continue;
@@ -960,6 +982,7 @@ export async function creditCoins(
 }
 
 export async function listTransactions(clientId: string, limit = 25): Promise<Transaction[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(Number(limit) || 25)), 200);
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
@@ -968,14 +991,14 @@ export async function listTransactions(clientId: string, limit = 25): Promise<Tr
        WHERE client_id = $1::uuid
        ORDER BY created_at DESC
        LIMIT $2`,
-      [clientId, limit],
+      [clientId, safeLimit],
     );
     return res.rows.map((raw) => {
       const r = normalizeTxRow(raw);
       return { id: r.id, amount: r.amount, type: r.type, description: r.description, createdAt: r.created_at };
     });
   }
-  const rows = await pgRest<TxRow[]>(`/coin_transactions?client_id=eq.${q(clientId)}&order=created_at.desc&limit=${limit}`);
+  const rows = await pgRest<TxRow[]>(`/coin_transactions?client_id=eq.${q(clientId)}&order=created_at.desc&limit=${safeLimit}`);
   return rows.map((r) => ({ id: r.id, amount: r.amount, type: r.type, description: r.description, createdAt: r.created_at }));
 }
 
@@ -996,6 +1019,7 @@ export async function listSubscriptions(clientId: string): Promise<Subscription[
 }
 
 export async function listAllClients(limit = 250): Promise<ClientRow[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(Number(limit) || 250)), 1000);
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
@@ -1003,11 +1027,11 @@ export async function listAllClients(limit = 250): Promise<ClientRow[]> {
        FROM public.clients
        ORDER BY created_at DESC
        LIMIT $1`,
-      [limit],
+      [safeLimit],
     );
     return res.rows.map(normalizeClientRow);
   }
-  return pgRest<ClientRow[]>(`/clients?order=created_at.desc&limit=${limit}`);
+  return pgRest<ClientRow[]>(`/clients?order=created_at.desc&limit=${safeLimit}`);
 }
 
 export async function listAllClientsWithUid(limit = 300): Promise<Array<ClientRow & { user_uid: string }>> {
@@ -1019,6 +1043,7 @@ export async function listAllClientsWithUid(limit = 300): Promise<Array<ClientRo
 }
 
 export async function listAllSubscriptions(limit = 400): Promise<SubRow[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(Number(limit) || 400)), 2000);
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
@@ -1026,11 +1051,11 @@ export async function listAllSubscriptions(limit = 400): Promise<SubRow[]> {
        FROM public.subscriptions
        ORDER BY created_at DESC
        LIMIT $1`,
-      [limit],
+      [safeLimit],
     );
     return res.rows.map(normalizeSubRow);
   }
-  return pgRest<SubRow[]>(`/subscriptions?order=created_at.desc&limit=${limit}`);
+  return pgRest<SubRow[]>(`/subscriptions?order=created_at.desc&limit=${safeLimit}`);
 }
 
 export async function getSubscriptionById(id: string): Promise<SubRow | null> {
@@ -1055,6 +1080,7 @@ export async function getSubscriptionById(id: string): Promise<SubRow | null> {
 }
 
 export async function listRecentTransactions(limit = 60): Promise<TxRow[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(Number(limit) || 60)), 500);
   const pool = await getDirectPgPool();
   if (pool) {
     const res = await pool.query<Record<string, unknown>>(
@@ -1062,11 +1088,11 @@ export async function listRecentTransactions(limit = 60): Promise<TxRow[]> {
        FROM public.coin_transactions
        ORDER BY created_at DESC
        LIMIT $1`,
-      [limit],
+      [safeLimit],
     );
     return res.rows.map(normalizeTxRow);
   }
-  return pgRest<TxRow[]>(`/coin_transactions?order=created_at.desc&limit=${limit}`);
+  return pgRest<TxRow[]>(`/coin_transactions?order=created_at.desc&limit=${safeLimit}`);
 }
 
 export async function insertSubscription(row: Omit<SubRow, "id" | "created_at">): Promise<Subscription> {

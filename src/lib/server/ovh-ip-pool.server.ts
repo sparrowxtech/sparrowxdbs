@@ -585,12 +585,256 @@ export function resetOvhIpPoolForTests(): void {
   envSeedApplied = false;
   pgSchemaReady = false;
   geoScanCache.clear();
+  rememberedOvhEndpoint = undefined;
+  ovhTimeDeltaCache = null;
+  ovhConnStats.activeEndpoint = undefined;
+  ovhConnStats.lastSuccessAt = undefined;
+  ovhConnStats.lastErrorAt = undefined;
+  ovhConnStats.lastError = undefined;
+  ovhConnStats.consecutiveFailures = 0;
+  ovhConnStats.lastDiscoveredCount = 0;
+  ovhConnStats.retriesSucceeded = 0;
   const fp = getDiskPath();
   try {
     if (fs.existsSync(fp)) fs.unlinkSync(fp);
   } catch {
     // ignore
   }
+}
+
+export interface OvhConnectionHealth {
+  configured: boolean;
+  state: "healthy" | "degraded" | "unconfigured";
+  activeEndpoint?: string | undefined;
+  lastSuccessAt?: string | undefined;
+  lastErrorAt?: string | undefined;
+  lastError?: string | undefined;
+  consecutiveFailures: number;
+  lastDiscoveredCount: number;
+  retriesSucceeded: number;
+}
+
+const OVH_ENDPOINT_BASES: Record<string, string> = {
+  eu: "https://eu.api.ovh.com/1.0",
+  ca: "https://ca.api.ovh.com/1.0",
+  ap: "https://ca.api.ovh.com/1.0",
+  in: "https://ca.api.ovh.com/1.0",
+  us: "https://api.us.ovhcloud.com/1.0",
+};
+
+let rememberedOvhEndpoint: string | undefined;
+let ovhTimeDeltaCache: { endpoint: string; deltaSec: number; expiresAt: number } | null = null;
+const ovhConnStats = {
+  activeEndpoint: undefined as string | undefined,
+  lastSuccessAt: undefined as string | undefined,
+  lastErrorAt: undefined as string | undefined,
+  lastError: undefined as string | undefined,
+  consecutiveFailures: 0,
+  lastDiscoveredCount: 0,
+  retriesSucceeded: 0,
+};
+
+function hasOvhCredentials(): boolean {
+  return Boolean(
+    (env("OVH_APP_KEY") || "").trim() &&
+      (env("OVH_APP_SECRET") || "").trim() &&
+      (env("OVH_CONSUMER_KEY") || "").trim(),
+  );
+}
+
+export function getOvhConnectionHealth(): OvhConnectionHealth {
+  const configured = hasOvhCredentials();
+  const state: OvhConnectionHealth["state"] = !configured
+    ? "unconfigured"
+    : ovhConnStats.consecutiveFailures > 0
+      ? "degraded"
+      : "healthy";
+  return {
+    configured,
+    state,
+    ...(ovhConnStats.activeEndpoint ? { activeEndpoint: ovhConnStats.activeEndpoint } : {}),
+    ...(ovhConnStats.lastSuccessAt ? { lastSuccessAt: ovhConnStats.lastSuccessAt } : {}),
+    ...(ovhConnStats.lastErrorAt ? { lastErrorAt: ovhConnStats.lastErrorAt } : {}),
+    ...(ovhConnStats.lastError ? { lastError: ovhConnStats.lastError } : {}),
+    consecutiveFailures: ovhConnStats.consecutiveFailures,
+    lastDiscoveredCount: ovhConnStats.lastDiscoveredCount,
+    retriesSucceeded: ovhConnStats.retriesSucceeded,
+  };
+}
+
+function getOvhCandidateEndpoints(): string[] {
+  const explicit = (env("OVH_ENDPOINT") || "").trim().toLowerCase();
+  const canonicalExplicit =
+    explicit === "ap" || explicit === "in" ? "ca" : explicit;
+  const order: string[] = [];
+  if (canonicalExplicit && OVH_ENDPOINT_BASES[canonicalExplicit]) order.push(canonicalExplicit);
+  if (rememberedOvhEndpoint && OVH_ENDPOINT_BASES[rememberedOvhEndpoint]) {
+    order.push(rememberedOvhEndpoint);
+  }
+  order.push("ca", "eu", "us");
+  return Array.from(new Set(order));
+}
+
+function ovhBackoffMs(attempt: number): number {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") {
+    return attempt === 0 ? 15 : 30;
+  }
+  const base = attempt === 0 ? 250 : 600;
+  return base + Math.floor(Math.random() * 100);
+}
+
+async function fetchOvhJsonWithRetry(
+  fetchFn: typeof fetch,
+  url: string,
+  headers?: Record<string, string>,
+): Promise<unknown> {
+  const maxAttempts = 3;
+  let lastErr: Error = new Error("OVH API request failed");
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetchFn(url, {
+        ...(headers ? { headers } : {}),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) {
+        if (attempt > 0) ovhConnStats.retriesSucceeded += 1;
+        return await res.json();
+      }
+      lastErr = new Error(`OVH API HTTP ${res.status}`);
+      // Do NOT retry auth errors on the same endpoint; fail over to next endpoint immediately.
+      if (res.status === 401 || res.status === 403 || res.status === 400 || res.status === 404) {
+        throw lastErr;
+      }
+      const isTransientHttp = res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504;
+      if (!isTransientHttp || attempt + 1 >= maxAttempts) {
+        throw lastErr;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      lastErr = err instanceof Error ? err : new Error(msg);
+      if (/HTTP 40[0134]\b/i.test(msg)) throw lastErr;
+      const isTransientNet = /ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed|AbortError|timed out|timeout/i.test(
+        msg,
+      );
+      if (!isTransientNet || attempt + 1 >= maxAttempts) {
+        throw lastErr;
+      }
+    }
+    await new Promise((r) => setTimeout(r, ovhBackoffMs(attempt)));
+  }
+  throw lastErr;
+}
+
+/**
+ * Safely expands single IPs, /32 entries, and small failover CIDR blocks (/30, /29, /28)
+ * capped at 16 IPs per block so large subnets can never flood the pool.
+ */
+export function expandOvhIpEntry(raw: string): { ips: string[]; skippedNote?: string } {
+  const clean = String(raw || "").trim();
+  if (!clean) return { ips: [] };
+  if (!clean.includes("/")) {
+    return isPublicIpv4(clean) ? { ips: [clean] } : { ips: [] };
+  }
+  const [ipPart = "", prefixPart = ""] = clean.split("/");
+  const baseIp = ipPart.trim();
+  const prefix = Number(prefixPart.trim());
+  if (!isValidIpv4(baseIp) || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+    return { ips: [] };
+  }
+  if (prefix === 32) {
+    return isPublicIpv4(baseIp) ? { ips: [baseIp] } : { ips: [] };
+  }
+  if (prefix < 28) {
+    return { ips: [], skippedNote: `Skipped wide CIDR block ${clean} (> /28)` };
+  }
+  const octets = baseIp.split(".").map((n) => Number(n));
+  const ipInt =
+    (((octets[0] ?? 0) << 24) |
+      ((octets[1] ?? 0) << 16) |
+      ((octets[2] ?? 0) << 8) |
+      (octets[3] ?? 0)) >>>
+    0;
+  const count = Math.min(16, 1 << (32 - prefix));
+  const mask = (0xffffffff << (32 - prefix)) >>> 0;
+  const network = (ipInt & mask) >>> 0;
+  const ips: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const val = (network + i) >>> 0;
+    const candidate = `${(val >>> 24) & 255}.${(val >>> 16) & 255}.${(val >>> 8) & 255}.${val & 255}`;
+    if (isPublicIpv4(candidate)) ips.push(candidate);
+  }
+  return { ips };
+}
+
+export async function probeOvhApiConnection(options?: {
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  ok: boolean;
+  configured: boolean;
+  endpoint?: string;
+  latencyMs: number;
+  error?: string;
+}> {
+  const startedAt = Date.now();
+  const appKey = (env("OVH_APP_KEY") || "").trim();
+  const appSecret = (env("OVH_APP_SECRET") || "").trim();
+  const consumerKey = (env("OVH_CONSUMER_KEY") || "").trim();
+  if (!appKey || !appSecret || !consumerKey) {
+    return {
+      ok: false,
+      configured: false,
+      latencyMs: Date.now() - startedAt,
+      error: "OVH API credentials (OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY) are not configured.",
+    };
+  }
+  const fetchFn = options?.fetchImpl ?? fetch;
+  let lastError = "";
+  for (const epKey of getOvhCandidateEndpoints()) {
+    const baseUrl = OVH_ENDPOINT_BASES[epKey] || OVH_ENDPOINT_BASES.ca!;
+    try {
+      let deltaSec = 0;
+      if (ovhTimeDeltaCache && ovhTimeDeltaCache.endpoint === epKey && ovhTimeDeltaCache.expiresAt > Date.now()) {
+        deltaSec = ovhTimeDeltaCache.deltaSec;
+      } else {
+        try {
+          const ovhTime = Number(await fetchOvhJsonWithRetry(fetchFn, `${baseUrl}/auth/time`));
+          if (Number.isFinite(ovhTime)) {
+            deltaSec = Math.round(ovhTime - Date.now() / 1000);
+            ovhTimeDeltaCache = { endpoint: epKey, deltaSec, expiresAt: Date.now() + 10 * 60_000 };
+          }
+        } catch {
+          deltaSec = 0;
+        }
+      }
+      const ts = String(Math.floor(Date.now() / 1000) + deltaSec);
+      const url = `${baseUrl}/ip`;
+      const sigRaw = `${appSecret}+${consumerKey}+GET+${url}++${ts}`;
+      const sig = `$1$${crypto.createHash("sha1").update(sigRaw, "utf8").digest("hex")}`;
+      await fetchOvhJsonWithRetry(fetchFn, url, {
+        "X-Ovh-Application": appKey,
+        "X-Ovh-Timestamp": ts,
+        "X-Ovh-Signature": sig,
+        "X-Ovh-Consumer": consumerKey,
+      });
+      rememberedOvhEndpoint = epKey;
+      ovhConnStats.activeEndpoint = epKey;
+      ovhConnStats.lastSuccessAt = new Date().toISOString();
+      ovhConnStats.consecutiveFailures = 0;
+      ovhConnStats.lastError = undefined;
+      return { ok: true, configured: true, endpoint: epKey, latencyMs: Date.now() - startedAt };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+  ovhConnStats.lastErrorAt = new Date().toISOString();
+  ovhConnStats.lastError = (lastError || "OVH API unreachable").slice(0, 240);
+  ovhConnStats.consecutiveFailures += 1;
+  return {
+    ok: false,
+    configured: true,
+    latencyMs: Date.now() - startedAt,
+    error: lastError || "Unable to reach OVHcloud API across configured endpoints.",
+  };
 }
 
 export async function listOvhTunnelIps(): Promise<OvhTunnelIpEntry[]> {
@@ -1220,27 +1464,7 @@ export async function syncOvhApiAdditionalIps(options?: {
     rawRegionOpt && rawRegionOpt !== "auto" ? normalizeInfraRegion(rawRegionOpt) : "in-mum";
   const adaptRegionByGeo = options?.adaptRegionByGeo !== false;
   const fetchFn = options?.fetchImpl ?? fetch;
-
-  const endpointBases: Record<string, string> = {
-    eu: "https://eu.api.ovh.com/1.0",
-    ca: "https://ca.api.ovh.com/1.0",
-    ap: "https://ca.api.ovh.com/1.0",
-    in: "https://ca.api.ovh.com/1.0",
-    us: "https://api.us.ovhcloud.com/1.0",
-  };
-  const explicitEndpoint = (env("OVH_ENDPOINT") || "").trim().toLowerCase();
-  const candidateEndpoints = explicitEndpoint
-    ? [explicitEndpoint]
-    : ["ca", "eu"];
-
-  const fetchJson = async (url: string, headers?: Record<string, string>): Promise<unknown> => {
-    const res = await fetchFn(url, {
-      ...(headers ? { headers } : {}),
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!res.ok) throw new Error(`OVH API HTTP ${res.status}`);
-    return res.json();
-  };
+  const candidateEndpoints = getOvhCandidateEndpoints();
 
   const excluded = new Set(
     [
@@ -1259,21 +1483,31 @@ export async function syncOvhApiAdditionalIps(options?: {
       : (env("OVH_SERVICE_NAME") || "").trim();
 
   const discovered = new Set<string>();
+  const cidrSkipped: string[] = [];
   let hadSuccess = false;
   let endpointUsed: string | undefined;
   let lastError = "";
 
   for (const epKey of candidateEndpoints) {
-    const baseUrl = endpointBases[epKey] || endpointBases.ca!;
+    const baseUrl = OVH_ENDPOINT_BASES[epKey] || OVH_ENDPOINT_BASES.ca!;
     let deltaSec = 0;
-    try {
-      const ovhTime = Number(await fetchJson(`${baseUrl}/auth/time`));
-      if (Number.isFinite(ovhTime)) {
-        deltaSec = Math.round(ovhTime - Date.now() / 1000);
+    if (
+      ovhTimeDeltaCache &&
+      ovhTimeDeltaCache.endpoint === epKey &&
+      ovhTimeDeltaCache.expiresAt > Date.now()
+    ) {
+      deltaSec = ovhTimeDeltaCache.deltaSec;
+    } else {
+      try {
+        const ovhTime = Number(await fetchOvhJsonWithRetry(fetchFn, `${baseUrl}/auth/time`));
+        if (Number.isFinite(ovhTime)) {
+          deltaSec = Math.round(ovhTime - Date.now() / 1000);
+          ovhTimeDeltaCache = { endpoint: epKey, deltaSec, expiresAt: Date.now() + 10 * 60_000 };
+        }
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+        deltaSec = 0;
       }
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-      deltaSec = 0;
     }
 
     const ovhGet = async (apiPath: string): Promise<unknown> => {
@@ -1281,7 +1515,7 @@ export async function syncOvhApiAdditionalIps(options?: {
       const url = `${baseUrl}${apiPath}`;
       const sigRaw = `${appSecret}+${consumerKey}+GET+${url}++${ts}`;
       const sig = `$1$${crypto.createHash("sha1").update(sigRaw, "utf8").digest("hex")}`;
-      return fetchJson(url, {
+      return fetchOvhJsonWithRetry(fetchFn, url, {
         "X-Ovh-Application": appKey,
         "X-Ovh-Timestamp": ts,
         "X-Ovh-Signature": sig,
@@ -1292,8 +1526,11 @@ export async function syncOvhApiAdditionalIps(options?: {
     const collectIps = (payload: unknown): void => {
       if (!Array.isArray(payload)) return;
       for (const entry of payload) {
-        const ip = String(entry || "").split("/")[0]?.trim() || "";
-        if (isPublicIpv4(ip) && !excluded.has(ip)) discovered.add(ip);
+        const expanded = expandOvhIpEntry(String(entry || ""));
+        if (expanded.skippedNote) cidrSkipped.push(expanded.skippedNote);
+        for (const ip of expanded.ips) {
+          if (!excluded.has(ip)) discovered.add(ip);
+        }
       }
     };
 
@@ -1348,6 +1585,9 @@ export async function syncOvhApiAdditionalIps(options?: {
   }
 
   if (!hadSuccess) {
+    ovhConnStats.lastErrorAt = new Date().toISOString();
+    ovhConnStats.lastError = (lastError || "Failed to query OVHcloud API").slice(0, 240);
+    ovhConnStats.consecutiveFailures += 1;
     return {
       ok: false,
       configured: true,
@@ -1362,9 +1602,16 @@ export async function syncOvhApiAdditionalIps(options?: {
     };
   }
 
+  rememberedOvhEndpoint = endpointUsed;
+  ovhConnStats.activeEndpoint = endpointUsed;
+  ovhConnStats.lastSuccessAt = new Date().toISOString();
+  ovhConnStats.consecutiveFailures = 0;
+  ovhConnStats.lastError = undefined;
+  ovhConnStats.lastDiscoveredCount = discovered.size;
+
   const added: OvhTunnelIpEntry[] = [];
   const updated: OvhTunnelIpEntry[] = [];
-  const skipped: string[] = [];
+  const skipped: string[] = [...cidrSkipped];
   let geoAdaptedCount = 0;
 
   const sortedIps = Array.from(discovered).sort();

@@ -5,11 +5,12 @@ export const Route = createFileRoute("/api/db/health")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
+          const { authorizeDbRequest, extractClientIp } = await import(
             "@/lib/server/db-auth.server"
           );
+          const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
           const ip = extractClientIp(request);
-          const rate = checkDbRateLimit(`db-health:${ip}`, 40, 60_000);
+          const rate = await checkRedisRateLimit(`db-health:${ip}`, 40, 60_000);
           if (!rate.allowed) {
             return Response.json(
               { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeftRight, ArrowUp, Globe, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { OvhTunnelIpEntry, RegionIpPoolCounts } from "@/lib/server/ovh-ip-pool.server";
+import type { InfraMaintainerStatus } from "@/lib/server/infra-maintainer.server";
 import type {
   ManagedInfraServer,
   ProxmoxTemplateSummary,
@@ -69,6 +70,8 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [maintainerLog, setMaintainerLog] = useState<string[]>([]);
+  const [maintainer, setMaintainer] = useState<InfraMaintainerStatus | null>(null);
+  const [testingLinks, setTestingLinks] = useState(false);
 
   // Single-add form (defaults to Auto-Detect via GeoIP)
   const [publicIpv4, setPublicIpv4] = useState("");
@@ -106,6 +109,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
     entries?: OvhTunnelIpEntry[];
     queuedServers?: QueuedAwaitingIpServer[];
     templates?: ProxmoxTemplateSummary[];
+    maintainer?: InfraMaintainerStatus;
   }) => {
     setEntries(data.entries ?? []);
     if (Array.isArray(data.queuedServers)) setQueuedServers(data.queuedServers);
@@ -118,6 +122,9 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
     });
     if (Array.isArray(data.templates) && data.templates.length > 0) {
       setTemplates(data.templates);
+    }
+    if (data.maintainer) {
+      setMaintainer(data.maintainer);
     }
   };
 
@@ -141,6 +148,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
         templates?: ProxmoxTemplateSummary[];
+        maintainer?: InfraMaintainerStatus;
       }>(res);
       if (!res.ok || !data?.ok) {
         setError(data?.error || rawError || "Failed to load SparrowX Cloud IP pool.");
@@ -418,6 +426,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
+        maintainer?: InfraMaintainerStatus;
       }>(res);
       if (!res.ok || !data?.ok) {
         setError(data?.error || rawError || "Auto-maintain run failed.");
@@ -435,6 +444,52 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
       setError("Network error while running Auto-Maintain & Force Heal.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleTestConnections = async () => {
+    setError("");
+    setNotice("");
+    setTestingLinks(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "test_connections" }),
+      });
+      const { data, rawError } = await parseJsonResponse<{
+        ok?: boolean;
+        error?: string;
+        proxmoxOk?: boolean;
+        ovhOk?: boolean;
+        proxmoxError?: string;
+        ovhError?: string;
+        maintainer?: InfraMaintainerStatus;
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to test Proxmox and OVH connections.");
+        return;
+      }
+      if (data.maintainer) setMaintainer(data.maintainer);
+      const msgs: string[] = [];
+      msgs.push(
+        data.proxmoxOk
+          ? `Proxmox (${data.maintainer?.proxmoxHealth.node || "spa"}) healthy (${data.maintainer?.proxmoxHealth.avgLatencyMs ?? 0}ms)`
+          : `Proxmox degraded: ${data.proxmoxError || "unreachable"}`,
+      );
+      msgs.push(
+        data.ovhOk
+          ? `OVH API (${data.maintainer?.ovhHealth.activeEndpoint || "auto"}) connected`
+          : data.maintainer?.ovhHealth.configured
+            ? `OVH API degraded: ${data.ovhError || "unreachable"}`
+            : "OVH API not configured",
+      );
+      setNotice(msgs.join(" · "));
+    } catch {
+      setError("Network error while testing Proxmox and OVH connections.");
+    } finally {
+      setTestingLinks(false);
     }
   };
 
@@ -758,6 +813,103 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
           </button>
         </div>
       </div>
+
+      {/* Live Autonomous Maintainer & Connection Health */}
+      {maintainer && (
+        <div className="rounded-xl border border-white/10 bg-[#070A10] px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[11px] font-mono">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-zinc-200">
+              <span
+                className={`size-2 rounded-full shrink-0 ${
+                  maintainer.state === "paused"
+                    ? "bg-zinc-500"
+                    : maintainer.state === "degraded"
+                      ? "bg-amber-400"
+                      : maintainer.state === "running"
+                        ? "bg-sky-400 animate-pulse"
+                        : "bg-emerald-400"
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                Maintainer:{" "}
+                {maintainer.state === "paused"
+                  ? "Paused"
+                  : maintainer.state === "degraded"
+                    ? "Degraded · Auto-Retrying"
+                    : maintainer.state === "running"
+                      ? "Running"
+                      : "Active · Auto-Healing"}
+              </span>
+              <span className="text-zinc-500">
+                ({maintainer.totalRuns} runs · {maintainer.totalFixes} fixes)
+              </span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 text-zinc-300">
+              <span
+                className={`size-1.5 rounded-full shrink-0 ${
+                  maintainer.proxmoxHealth.state === "healthy"
+                    ? "bg-emerald-400"
+                    : maintainer.proxmoxHealth.state === "degraded"
+                      ? "bg-amber-400"
+                      : "bg-zinc-500"
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                Proxmox ({maintainer.proxmoxHealth.node}):{" "}
+                {maintainer.proxmoxHealth.state === "healthy"
+                  ? `Healthy${maintainer.proxmoxHealth.avgLatencyMs > 0 ? ` · ${maintainer.proxmoxHealth.avgLatencyMs}ms` : ""}`
+                  : maintainer.proxmoxHealth.state === "degraded"
+                    ? "Degraded"
+                    : "Unconfigured"}
+              </span>
+              {maintainer.proxmoxHealth.retriesSucceeded > 0 && (
+                <span className="text-sky-400">
+                  ({maintainer.proxmoxHealth.retriesSucceeded} recovered)
+                </span>
+              )}
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 text-zinc-300">
+              <span
+                className={`size-1.5 rounded-full shrink-0 ${
+                  maintainer.ovhHealth.state === "healthy"
+                    ? "bg-emerald-400"
+                    : maintainer.ovhHealth.state === "degraded"
+                      ? "bg-amber-400"
+                      : "bg-zinc-500"
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                OVH API:{" "}
+                {maintainer.ovhHealth.state === "healthy"
+                  ? `Connected${maintainer.ovhHealth.activeEndpoint ? ` · ${maintainer.ovhHealth.activeEndpoint}` : ""}`
+                  : maintainer.ovhHealth.state === "degraded"
+                    ? "Degraded"
+                    : "Unconfigured"}
+              </span>
+              {maintainer.ovhHealth.retriesSucceeded > 0 && (
+                <span className="text-sky-400">
+                  ({maintainer.ovhHealth.retriesSucceeded} recovered)
+                </span>
+              )}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            disabled={testingLinks || busy}
+            onClick={() => void handleTestConnections()}
+            className="min-h-[36px] sm:min-h-[30px] shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-2.5 text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-45"
+          >
+            <RefreshCw className={`size-3 shrink-0 ${testingLinks ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{testingLinks ? "Testing…" : "Test Links"}</span>
+          </button>
+        </div>
+      )}
 
       {/* Live OS Templates Discovered on Proxmox Node */}
       <div className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 space-y-2.5">

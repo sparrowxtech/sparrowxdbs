@@ -1,19 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+const MAX_SQL_PAYLOAD_BYTES = 64 * 1024;
+const INFRA_SQLSTATE_RE = /^(?:08|28|3D000|53300|53400|57P0[123]|58|XX)/;
+
 export const Route = createFileRoute("/api/db/query")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const {
           authorizeDbRequest,
-          checkDbRateLimit,
           extractClientIp,
         } = await import("@/lib/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const { sendDiscordTelemetry } = await import(
           "@/lib/server/discord-webhook.server"
         );
         const ip = extractClientIp(request);
-        const rate = checkDbRateLimit(`query:${ip}`, 60, 60_000);
+        const rate = await checkRedisRateLimit(`query:${ip}`, 60, 60_000);
         if (!rate.allowed) {
           void sendDiscordTelemetry({
             category: "security",
@@ -25,7 +28,7 @@ export const Route = createFileRoute("/api/db/query")({
           });
           return Response.json(
             { ok: false, error: `Query rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
           );
         }
 
@@ -35,18 +38,25 @@ export const Route = createFileRoute("/api/db/query")({
         } catch {
           return Response.json(
             { ok: false, error: "Invalid JSON payload" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
-        const dbName = String(body.dbName || "").trim();
-        const sql = String(body.sql || "");
-        const email = body.email ? String(body.email).trim().toLowerCase() : undefined;
+        const dbName = typeof body.dbName === "string" ? body.dbName.trim() : "";
+        const sql = typeof body.sql === "string" ? body.sql : "";
+        const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : undefined;
 
         if (!dbName || !sql.trim()) {
           return Response.json(
             { ok: false, error: "dbName and sql are required" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+
+        if (sql.length > MAX_SQL_PAYLOAD_BYTES) {
+          return Response.json(
+            { ok: false, error: "SQL query exceeds maximum allowed size (64 KB)." },
+            { status: 413, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -54,7 +64,7 @@ export const Route = createFileRoute("/api/db/query")({
         if (!auth.authorized) {
           return Response.json(
             { ok: false, error: auth.reason || "Unauthorized" },
-            { status: 401 },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -69,7 +79,7 @@ export const Route = createFileRoute("/api/db/query")({
             auth.isAdmin,
             auth.tenantId,
           );
-          return Response.json(result);
+          return Response.json(result, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const pgErr = err as {
             statusCode?: number;
@@ -80,25 +90,36 @@ export const Route = createFileRoute("/api/db/query")({
             hint?: string;
             position?: string;
           };
-          const status = pgErr?.statusCode ? Number(pgErr.statusCode) : 400;
-          const isSqlError = Boolean(pgErr?.pgCode || (pgErr?.code && /^[0-9A-Z]{5}$/.test(pgErr.code)));
+          const rawCode = pgErr?.pgCode || pgErr?.code || "";
+          const isFiveCharSqlstate = /^[0-9A-Z]{5}$/.test(rawCode);
+          const isInfraFailure = isFiveCharSqlstate && INFRA_SQLSTATE_RE.test(rawCode);
+          const status = isInfraFailure
+            ? 503
+            : pgErr?.statusCode
+              ? Number(pgErr.statusCode)
+              : 400;
+          const isUserSqlError = isFiveCharSqlstate && !isInfraFailure && status < 500;
           const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
           const message =
             status >= 500
               ? "Database query service is temporarily unavailable. Please try again."
-              : isSqlError && err instanceof Error
+              : isUserSqlError && err instanceof Error
                 ? err.message
                 : sanitizePublicErrorMessage(err, "Query execution failed.");
           return Response.json(
             {
               ok: false,
               error: message,
-              ...(isSqlError && (pgErr?.pgCode || pgErr?.code)
-                ? { pgCode: pgErr.pgCode || pgErr.code }
+              ...(isUserSqlError ? { pgCode: rawCode } : {}),
+              ...(isUserSqlError && typeof pgErr?.detail === "string"
+                ? { detail: pgErr.detail.slice(0, 500) }
                 : {}),
-              ...(isSqlError && pgErr?.detail ? { detail: pgErr.detail } : {}),
-              ...(isSqlError && pgErr?.hint ? { hint: pgErr.hint } : {}),
-              ...(isSqlError && pgErr?.position ? { position: pgErr.position } : {}),
+              ...(isUserSqlError && typeof pgErr?.hint === "string"
+                ? { hint: pgErr.hint.slice(0, 500) }
+                : {}),
+              ...(isUserSqlError && typeof pgErr?.position === "string"
+                ? { position: pgErr.position.slice(0, 32) }
+                : {}),
             },
             { status, headers: { "Cache-Control": "no-store" } },
           );

@@ -8,15 +8,15 @@ export const Route = createFileRoute("/api/db/provision")({
       POST: async ({ request }) => {
         const {
           authorizeDbRequest,
-          checkDbRateLimit,
           extractClientIp,
         } = await import("@/lib/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
-        const rate = checkDbRateLimit(`provision:${ip}`, 12, 60_000);
+        const rate = await checkRedisRateLimit(`provision:${ip}`, 12, 60_000);
         if (!rate.allowed) {
           return Response.json(
             { ok: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
-            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" } },
           );
         }
 
@@ -32,20 +32,22 @@ export const Route = createFileRoute("/api/db/provision")({
         } catch {
           return Response.json(
             { ok: false, error: "Invalid JSON payload" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
-        const email = String(body.email || "").trim().toLowerCase();
-        const tenantId = String(body.tenantId || "").trim();
-        const userId = String(body.userId || "").trim();
-        const projectName = body.projectName ? String(body.projectName).trim() : undefined;
-        const planId = body.planId ? String(body.planId).trim() : undefined;
+        const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+        const tenantId = typeof body.tenantId === "string" ? body.tenantId.trim() : "";
+        const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+        const projectName =
+          typeof body.projectName === "string" ? body.projectName.trim().slice(0, 64) || undefined : undefined;
+        const planId =
+          typeof body.planId === "string" ? body.planId.trim().slice(0, 32) || undefined : undefined;
 
         if (!EMAIL_RE.test(email) || !tenantId || !userId) {
           return Response.json(
             { ok: false, error: "tenantId, userId, and valid email are required" },
-            { status: 400 },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -56,7 +58,7 @@ export const Route = createFileRoute("/api/db/provision")({
         if (!auth.authorized) {
           return Response.json(
             { ok: false, error: auth.reason || "Unauthorized" },
-            { status: 401 },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
 
@@ -129,7 +131,7 @@ export const Route = createFileRoute("/api/db/provision")({
               Plan: normalizedPlan,
             },
           });
-          return Response.json({ ok: true, database });
+          return Response.json({ ok: true, database }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const status =
             err instanceof Error && "statusCode" in err

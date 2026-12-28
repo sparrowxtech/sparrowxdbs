@@ -39,12 +39,15 @@ import {
   guardApiRequestHardening,
 } from "./lib/server/backend-hardening.server";
 import { startNetworkPulseScheduler } from "./lib/server/network-telemetry-reporter.server";
+import { startInfraMaintainer } from "./lib/server/infra-maintainer.server";
 import { installProcessSelfCareGuards } from "./lib/server/self-care.server";
 
 // Install idempotent process-level self-care guards (no-op in tests)
 installProcessSelfCareGuards();
 // Launch the 10-minute OVH network, IP pool & All-India latency Discord pulse (no-op in tests)
 startNetworkPulseScheduler();
+// Launch the autonomous Proxmox/OVH/IP-pool self-healing maintainer daemon (no-op in tests)
+startInfraMaintainer();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
