@@ -2925,6 +2925,7 @@ export async function executeServerAction(
     customPassword?: string;
     username?: string;
     rebootToApply?: boolean;
+    force?: boolean;
   },
   actor?: { email?: string | undefined; isAdmin?: boolean },
 ): Promise<{
@@ -2971,7 +2972,8 @@ export async function executeServerAction(
   let proxmoxTask: string | undefined;
 
   if (input.action === "terminate") {
-    const finalizeServerTermination = async () => {
+    const allowForceTerminate = Boolean(actor?.isAdmin && input.force);
+    const finalizeServerTermination = async (note?: string) => {
       const sharedPublicIp =
         hasRealIpv4(server.ipv4) &&
         Array.from(serverStore.values()).some(
@@ -3009,9 +3011,11 @@ export async function executeServerAction(
       persistServerStoreToDisk();
       return {
         ok: true,
-        message: sharedPublicIp
-          ? `Subscription terminated and ${server.name} permanently deleted. Shared IP ${server.ipv4} remains reserved because another active server still uses it; reconcile the IP Pool before reassigning it.`
-          : `Subscription terminated and server ${server.name} permanently deleted.`,
+        message:
+          note ||
+          (sharedPublicIp
+            ? `Subscription terminated and ${server.name} permanently deleted. Shared IP ${server.ipv4} remains reserved because another active server still uses it; reconcile the IP Pool before reassigning it.`
+            : `Subscription terminated and server ${server.name} permanently deleted.`),
         ...(proxmoxTask ? { proxmoxTask } : {}),
       };
     };
@@ -3029,6 +3033,11 @@ export async function executeServerAction(
     }
 
     if (!getProxmoxConfigStatus().configured) {
+      if (allowForceTerminate) {
+        return finalizeServerTermination(
+          `Force-removed ${server.name} from the panel (compute connection is not configured).`,
+        );
+      }
       return {
         ok: false,
         statusCode: 503,
@@ -3041,6 +3050,11 @@ export async function executeServerAction(
       if (isProxmoxVmMissingError(statusRes)) {
         return finalizeServerTermination();
       }
+      if (allowForceTerminate) {
+        return finalizeServerTermination(
+          `Force-removed ${server.name} from the panel (compute node was unreachable: ${statusRes.error || "status check failed"}).`,
+        );
+      }
       return {
         ok: false,
         statusCode: 502,
@@ -3048,6 +3062,11 @@ export async function executeServerAction(
       };
     }
     if (!statusRes.data || typeof statusRes.data !== "object") {
+      if (allowForceTerminate) {
+        return finalizeServerTermination(
+          `Force-removed ${server.name} from the panel (could not verify live server state).`,
+        );
+      }
       return {
         ok: false,
         statusCode: 502,
@@ -3061,6 +3080,11 @@ export async function executeServerAction(
       if (!stopRes.ok) {
         if (isProxmoxVmMissingError(stopRes)) {
           return finalizeServerTermination();
+        }
+        if (allowForceTerminate) {
+          return finalizeServerTermination(
+            `Force-removed ${server.name} from the panel (stop failed on compute node: ${stopRes.error || "unknown error"}).`,
+          );
         }
         return {
           ok: false,
@@ -3084,6 +3108,11 @@ export async function executeServerAction(
                 ? String((recheck.data as { status?: unknown }).status || "")
                 : "";
             if (recheckStatus !== "stopped") {
+              if (allowForceTerminate) {
+                return finalizeServerTermination(
+                  `Force-removed ${server.name} from the panel (stop timed out on compute node).`,
+                );
+              }
               return {
                 ok: false,
                 statusCode: 504,
@@ -3091,6 +3120,11 @@ export async function executeServerAction(
               };
             }
           } else {
+            if (allowForceTerminate) {
+              return finalizeServerTermination(
+                `Force-removed ${server.name} from the panel (shutdown did not finish: ${stopped.error || "unknown error"}).`,
+              );
+            }
             return {
               ok: false,
               statusCode: 502,
@@ -3109,6 +3143,11 @@ export async function executeServerAction(
       if (isProxmoxVmMissingError(deleteRes)) {
         return finalizeServerTermination();
       }
+      if (allowForceTerminate) {
+        return finalizeServerTermination(
+          `Force-removed ${server.name} from the panel (compute node rejected deletion: ${deleteRes.error || "unknown error"}).`,
+        );
+      }
       return {
         ok: false,
         statusCode: 502,
@@ -3119,6 +3158,11 @@ export async function executeServerAction(
       proxmoxTask = deleteRes.data;
       const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 10_000);
       if (!deleted.ok && !deleted.timedOut && !isProxmoxVmMissingError(deleted)) {
+        if (allowForceTerminate) {
+          return finalizeServerTermination(
+            `Force-removed ${server.name} from the panel (deletion task failed: ${deleted.error || "unknown error"}).`,
+          );
+        }
         return {
           ok: false,
           statusCode: 502,

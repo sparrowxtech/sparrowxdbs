@@ -732,7 +732,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
 
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#0C1018] p-4 sm:p-5 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="flex flex-col gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-white flex items-center gap-2">
             <Network className="size-4 text-sky-400 shrink-0" aria-hidden="true" />
@@ -743,12 +743,12 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             <code className="text-emerald-300">Mumbai, India (in-mum · vmbr2 · 10.10.20.x)</code> strictly from their matching regional IP pool. Empty pools queue servers by priority and fire an IP-request webhook.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={busy || loading}
             onClick={() => void handleAdminMaintain()}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Auto-Maintain &amp; Force Heal</span>
@@ -757,7 +757,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             type="button"
             disabled={busy || counts.free <= 0}
             onClick={() => void handleRetryQueued()}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <Rocket className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Deploy Queued VMs</span>
@@ -766,7 +766,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             type="button"
             disabled={busy || loading}
             onClick={() => void handleGeoScan()}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-semibold text-cyan-200 cursor-pointer disabled:opacity-45"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-semibold text-cyan-200 cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <Globe className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Scan GeoIP</span>
@@ -777,7 +777,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
               setShowSwap((v) => !v);
               setShowBulk(false);
             }}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 cursor-pointer whitespace-nowrap"
           >
             <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{showSwap ? "Close Swap" : "Swap Server IP"}</span>
@@ -788,7 +788,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
               setShowBulk((v) => !v);
               setShowSwap(false);
             }}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 cursor-pointer whitespace-nowrap"
           >
             <Upload className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{showBulk ? "Single Add" : "Bulk Import"}</span>
@@ -797,7 +797,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             type="button"
             onClick={() => void handleSyncOvh()}
             disabled={busy || loading}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-xs font-semibold text-violet-200 cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-xs font-semibold text-violet-200 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <Network className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Sync Cloud IPs</span>
@@ -806,7 +806,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             type="button"
             onClick={() => void loadPool()}
             disabled={loading}
-            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw className={`size-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -1102,12 +1102,12 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
           </div>
         </div>
       ) : (
-        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+        <form onSubmit={handleAddSingle} className="rounded-xl border border-white/10 bg-[#070A10] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5">
           <select
             value={region}
             onChange={(e) => handleRegionChange(e.target.value)}
             aria-label="Region"
-            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-2.5 text-xs font-mono text-white"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-2.5 text-xs font-mono text-white xl:col-span-2"
           >
             {REGION_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
@@ -1121,7 +1121,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             value={publicIpv4}
             onChange={(e) => setPublicIpv4(e.target.value)}
             placeholder="Public IPv4 (e.g. 51.79.x.x)"
-            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 lg:col-span-2"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 xl:col-span-3"
           />
           <input
             type="text"
@@ -1134,7 +1134,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
                   ? "Auto (10.10.20.x)"
                   : "Auto (10.10.10.x)"
             }
-            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 xl:col-span-2"
           />
           <input
             type="text"
@@ -1147,7 +1147,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
                   ? "GW 10.10.20.1"
                   : "GW 10.10.10.1"
             }
-            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 xl:col-span-2"
           />
           <input
             type="text"
@@ -1156,12 +1156,12 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             placeholder={
               region === "auto" ? "Auto by GeoIP" : region === "in-mum" ? "vmbr2" : "vmbr1"
             }
-            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
+            className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500 xl:col-span-1"
           />
           <button
             type="submit"
             disabled={busy}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3 text-xs font-bold text-black cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 px-3 text-xs font-bold text-black cursor-pointer disabled:opacity-50 xl:col-span-2"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>Add IP</span>

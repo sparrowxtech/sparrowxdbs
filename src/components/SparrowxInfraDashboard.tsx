@@ -1000,6 +1000,7 @@ export function SparrowxInfraDashboard() {
     [],
   );
   const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
+  const [forceTerminate, setForceTerminate] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false);
   const [pveVerifyBusy, setPveVerifyBusy] = useState(false);
@@ -4738,21 +4739,43 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         open={terminateConfirmOpen && Boolean(activeServer)}
         title="Terminate subscription & delete server?"
         description={
-          <>
-            This permanently destroys <strong className="text-white">{activeServer?.name}</strong>{" "}
-            and all of its data. This action cannot be undone.
-          </>
+          <div className="space-y-3">
+            <p>
+              This permanently destroys <strong className="text-white">{activeServer?.name}</strong>{" "}
+              and all of its data. This action cannot be undone.
+            </p>
+            {isAdmin && (
+              <label className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={forceTerminate}
+                  onChange={(e) => setForceTerminate(e.target.checked)}
+                  className="mt-0.5 size-4 rounded border-amber-400/50 bg-[#04060A] accent-amber-400 shrink-0"
+                />
+                <span>Force remove from panel even if compute node is unreachable</span>
+              </label>
+            )}
+          </div>
         }
         confirmLabel="Terminate & delete server"
         tone="danger"
         requireConfirmText={activeServer?.name}
         busy={actionBusy === "terminate"}
         onCancel={() => {
-          if (actionBusy !== "terminate") setTerminateConfirmOpen(false);
+          if (actionBusy !== "terminate") {
+            setTerminateConfirmOpen(false);
+            setForceTerminate(false);
+          }
         }}
         onConfirm={async () => {
-          await runAction("terminate");
-          setTerminateConfirmOpen(false);
+          const ok = await runAction(
+            "terminate",
+            isAdmin && forceTerminate ? { force: true } : undefined,
+          );
+          if (ok) {
+            setTerminateConfirmOpen(false);
+            setForceTerminate(false);
+          }
         }}
       />
 
