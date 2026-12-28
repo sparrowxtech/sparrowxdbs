@@ -51,6 +51,7 @@ const ConfigPatchSchema = z.object({
   graceDeleteDays: z.coerce.number().int().min(1).max(60).optional(),
   idleSleepMinutes: z.coerce.number().int().min(5).max(240).optional(),
   loginInactivityHours: z.coerce.number().int().min(1).max(168).optional(),
+  inactivityDeleteDays: z.coerce.number().int().min(1).max(30).optional(),
   autoHibernateEmpty: z.boolean().optional(),
   hibernateAllServers: z.boolean().optional(),
   requireVerifiedEmail: z.boolean().optional(),

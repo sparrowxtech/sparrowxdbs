@@ -13,6 +13,7 @@ import {
   evaluateEmptyServerHibernate,
   isHardBlockedFreeEggName,
   isValidFreeServerIdentifier,
+  shouldAutoDeleteForInactivity,
   shouldAutoStopForLoginInactivity,
   validateFreeServerName,
   type FreeHostingPlan,
@@ -1102,6 +1103,51 @@ describe("Free Hosting 12h No-Login Auto-Stop & Empty Server Auto-Hibernate", ()
         nowMs,
       }),
     ).toBe(true);
+  });
+
+  it("shouldAutoDeleteForInactivity triggers cleanly after configured days (default 3d)", () => {
+    const nowMs = Date.parse("2026-12-28T12:00:00.000Z");
+    const createdAt = "2026-12-20T00:00:00.000Z";
+
+    // 2d 23h 59m ago -> keep
+    expect(
+      shouldAutoDeleteForInactivity({
+        lastLoginAt: new Date(nowMs - (3 * 86_400_000 - 60_000)).toISOString(),
+        createdAt,
+        inactivityDeleteDays: 3,
+        nowMs,
+      }),
+    ).toBe(false);
+
+    // 3d 0h 01m ago -> delete
+    expect(
+      shouldAutoDeleteForInactivity({
+        lastLoginAt: new Date(nowMs - (3 * 86_400_000 + 60_000)).toISOString(),
+        createdAt,
+        inactivityDeleteDays: 3,
+        nowMs,
+      }),
+    ).toBe(true);
+
+    // Missing lastLoginAt falls back to createdAt
+    expect(
+      shouldAutoDeleteForInactivity({
+        lastLoginAt: null,
+        createdAt: new Date(nowMs - 4 * 86_400_000).toISOString(),
+        inactivityDeleteDays: 3,
+        nowMs,
+      }),
+    ).toBe(true);
+
+    // Custom 7d threshold
+    expect(
+      shouldAutoDeleteForInactivity({
+        lastLoginAt: new Date(nowMs - 5 * 86_400_000).toISOString(),
+        createdAt,
+        inactivityDeleteDays: 7,
+        nowMs,
+      }),
+    ).toBe(false);
   });
 
   it("evaluateEmptyServerHibernate handles active, mark_idle, skip, hibernate, and unknown player counts", () => {

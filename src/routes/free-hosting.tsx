@@ -167,6 +167,7 @@ interface FreeStatusPayload {
   graceDeleteDays: number;
   idleSleepMinutes: number;
   loginInactivityHours?: number;
+  inactivityDeleteDays?: number;
   autoHibernateEmpty?: boolean;
   discordInviteUrl: string;
   discordOAuthConfigured: boolean;
@@ -700,8 +701,8 @@ function FreeHostingPage() {
                 Free Game Server Hosting
               </h1>
               <p className="text-sm leading-relaxed text-zinc-400">
-                Free DDoS-shielded India servers. One per player · {status?.loginInactivityHours ?? 12}h login check-in ·{" "}
-                {status?.idleSleepMinutes ?? 20}m empty hibernate.
+                Free DDoS-shielded India servers. One per player · {status?.loginInactivityHours ?? 12}h dashboard login check-in ·{" "}
+                {status?.inactivityDeleteDays ?? 3}d inactive delete · {status?.idleSleepMinutes ?? 20}m empty hibernate.
               </p>
             </div>
 

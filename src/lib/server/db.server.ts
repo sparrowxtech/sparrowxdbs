@@ -319,6 +319,7 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_config (
   grace_delete_days          INTEGER NOT NULL DEFAULT 5,
   idle_sleep_minutes         INTEGER NOT NULL DEFAULT 20,
   login_inactivity_hours     INTEGER NOT NULL DEFAULT 12,
+  inactivity_delete_days     INTEGER NOT NULL DEFAULT 3,
   auto_hibernate_empty       BOOLEAN NOT NULL DEFAULT TRUE,
   hibernate_all_servers      BOOLEAN NOT NULL DEFAULT TRUE,
   require_verified_email     BOOLEAN NOT NULL DEFAULT TRUE,

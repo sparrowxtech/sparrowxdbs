@@ -20,6 +20,12 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           );
         }
 
+        if (claims.email) {
+          void import("@/lib/server/free-hosting.server")
+            .then(({ touchFreeUserActivityByEmail }) => touchFreeUserActivityByEmail(claims.email))
+            .catch(() => {});
+        }
+
         return Response.json(
           {
             ok: true,

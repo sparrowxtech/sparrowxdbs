@@ -25,6 +25,7 @@ interface FreeConfig {
   graceDeleteDays: number;
   idleSleepMinutes: number;
   loginInactivityHours: number;
+  inactivityDeleteDays: number;
   autoHibernateEmpty: boolean;
   hibernateAllServers: boolean;
   requireVerifiedEmail: boolean;
@@ -182,6 +183,7 @@ export function AdminFreeHostingManager() {
         freeServers?: FreeServer[];
         suspendedExpired?: number;
         deletedPastGrace?: number;
+        deletedInactive?: number;
         stoppedInactiveLogin?: number;
         hibernatedEmpty?: number;
       } = {};
@@ -203,7 +205,7 @@ export function AdminFreeHostingManager() {
       const extra = json.backendNote || json.message;
       const baseMsg =
         typeof json.suspendedExpired === "number"
-          ? `Sweep done: ${json.suspendedExpired} suspended, ${json.stoppedInactiveLogin ?? 0} stopped (no login), ${json.hibernatedEmpty ?? 0} hibernated (0 players), ${json.deletedPastGrace ?? 0} deleted.`
+          ? `Sweep done: ${json.suspendedExpired} suspended, ${json.stoppedInactiveLogin ?? 0} stopped (no login), ${json.hibernatedEmpty ?? 0} hibernated (0 players), ${(json.deletedPastGrace ?? 0) + (json.deletedInactive ?? 0)} deleted.`
           : extra || "Saved to live Free Hosting configuration.";
       setNotice({ tone: "ok", text: baseMsg });
       toast.success(baseMsg);
@@ -752,6 +754,17 @@ export function AdminFreeHostingManager() {
                 max={168}
                 value={config.loginInactivityHours ?? 12}
                 onChange={(e) => setConfig({ ...config, loginInactivityHours: Number(e.target.value) })}
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
+              />
+            </label>
+            <label className="text-[11px] text-zinc-400 space-y-1">
+              Inactive Auto-Delete (days)
+              <Input
+                type="number"
+                min={1}
+                max={30}
+                value={config.inactivityDeleteDays ?? 3}
+                onChange={(e) => setConfig({ ...config, inactivityDeleteDays: Number(e.target.value) })}
                 className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
               />
             </label>

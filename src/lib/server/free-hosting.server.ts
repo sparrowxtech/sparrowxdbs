@@ -196,6 +196,7 @@ export interface FreeHostingConfig {
   graceDeleteDays: number;
   idleSleepMinutes: number;
   loginInactivityHours: number;
+  inactivityDeleteDays: number;
   autoHibernateEmpty: boolean;
   hibernateAllServers: boolean;
   requireVerifiedEmail: boolean;
@@ -271,6 +272,7 @@ export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
   graceDeleteDays: 5,
   idleSleepMinutes: 20,
   loginInactivityHours: 12,
+  inactivityDeleteDays: 3,
   autoHibernateEmpty: true,
   hibernateAllServers: true,
   requireVerifiedEmail: true,
@@ -381,6 +383,7 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_config (
   grace_delete_days          INTEGER NOT NULL DEFAULT 5,
   idle_sleep_minutes         INTEGER NOT NULL DEFAULT 20,
   login_inactivity_hours     INTEGER NOT NULL DEFAULT 12,
+  inactivity_delete_days     INTEGER NOT NULL DEFAULT 3,
   auto_hibernate_empty       BOOLEAN NOT NULL DEFAULT TRUE,
   hibernate_all_servers      BOOLEAN NOT NULL DEFAULT TRUE,
   require_verified_email     BOOLEAN NOT NULL DEFAULT TRUE,
@@ -423,6 +426,7 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_plans (
 );
 INSERT INTO public.free_hosting_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS login_inactivity_hours INTEGER NOT NULL DEFAULT 12;
+ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS inactivity_delete_days INTEGER NOT NULL DEFAULT 3;
 ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS auto_hibernate_empty BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS hibernate_all_servers BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS last_user_login_at TIMESTAMPTZ;
@@ -578,6 +582,7 @@ export async function getFreeHostingConfig(): Promise<FreeHostingConfig> {
       graceDeleteDays: Number(row.grace_delete_days ?? 5),
       idleSleepMinutes: Number(row.idle_sleep_minutes ?? 20),
       loginInactivityHours: Number(row.login_inactivity_hours ?? 12),
+      inactivityDeleteDays: Number(row.inactivity_delete_days ?? 3),
       autoHibernateEmpty: row.auto_hibernate_empty === undefined ? true : Boolean(row.auto_hibernate_empty),
       hibernateAllServers: row.hibernate_all_servers === undefined ? true : Boolean(row.hibernate_all_servers),
       requireVerifiedEmail: Boolean(row.require_verified_email),
@@ -614,6 +619,10 @@ export async function updateFreeHostingConfig(
       1,
       Math.min(168, Math.floor(patch.loginInactivityHours ?? current.loginInactivityHours)),
     ),
+    inactivityDeleteDays: Math.max(
+      1,
+      Math.min(30, Math.floor(patch.inactivityDeleteDays ?? current.inactivityDeleteDays)),
+    ),
     autoHibernateEmpty: patch.autoHibernateEmpty ?? current.autoHibernateEmpty,
     hibernateAllServers: patch.hibernateAllServers ?? current.hibernateAllServers,
     requireVerifiedEmail: patch.requireVerifiedEmail ?? current.requireVerifiedEmail,
@@ -635,11 +644,11 @@ export async function updateFreeHostingConfig(
   await pool.query(
     `INSERT INTO public.free_hosting_config (
        id, enabled, batch_label, global_slot_cap, renewal_days, grace_delete_days,
-       idle_sleep_minutes, login_inactivity_hours, auto_hibernate_empty, hibernate_all_servers,
+       idle_sleep_minutes, login_inactivity_hours, inactivity_delete_days, auto_hibernate_empty, hibernate_all_servers,
        require_verified_email, require_discord_oauth, require_discord_guild,
        discord_leave_grace_hours, discord_guild_id, discord_invite_url, motd_branding,
        upgrade_banner_text, updated_at
-     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
+     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
      ON CONFLICT (id) DO UPDATE SET
        enabled = EXCLUDED.enabled,
        batch_label = EXCLUDED.batch_label,
@@ -648,6 +657,7 @@ export async function updateFreeHostingConfig(
        grace_delete_days = EXCLUDED.grace_delete_days,
        idle_sleep_minutes = EXCLUDED.idle_sleep_minutes,
        login_inactivity_hours = EXCLUDED.login_inactivity_hours,
+       inactivity_delete_days = EXCLUDED.inactivity_delete_days,
        auto_hibernate_empty = EXCLUDED.auto_hibernate_empty,
        hibernate_all_servers = EXCLUDED.hibernate_all_servers,
        require_verified_email = EXCLUDED.require_verified_email,
@@ -667,6 +677,7 @@ export async function updateFreeHostingConfig(
       next.graceDeleteDays,
       next.idleSleepMinutes,
       next.loginInactivityHours,
+      next.inactivityDeleteDays,
       next.autoHibernateEmpty,
       next.hibernateAllServers,
       next.requireVerifiedEmail,
@@ -990,6 +1001,24 @@ export function shouldAutoStopForLoginInactivity(params: {
 }
 
 /**
+ * Pure decision helper: returns true when a free-tier user has not logged into
+ * the SparrowX dashboard for `inactivityDeleteDays` (default 3 days).
+ */
+export function shouldAutoDeleteForInactivity(params: {
+  lastLoginAt: string | null | undefined;
+  createdAt: string;
+  inactivityDeleteDays: number;
+  nowMs?: number;
+}): boolean {
+  const thresholdMs = Math.max(1, params.inactivityDeleteDays) * 86_400_000;
+  const refRaw = params.lastLoginAt || params.createdAt;
+  const refMs = Date.parse(refRaw);
+  if (!Number.isFinite(refMs)) return false;
+  const nowMs = params.nowMs ?? Date.now();
+  return nowMs - refMs >= thresholdMs;
+}
+
+/**
  * Pure decision helper for 0-player empty game server hibernation.
  */
 export function evaluateEmptyServerHibernate(params: {
@@ -1026,6 +1055,25 @@ export async function touchFreeUserActivity(clientId: string): Promise<void> {
           SET last_user_login_at = NOW()
         WHERE client_id = $1 AND is_free_tier = TRUE AND status = 'active'`,
       [clientId],
+    )
+    .catch(() => {});
+}
+
+export async function touchFreeUserActivityByEmail(email: string): Promise<void> {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) return;
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return;
+  await pool
+    .query(
+      `UPDATE public.subscriptions s
+          SET last_user_login_at = NOW()
+         FROM public.clients c
+        WHERE s.client_id = c.id
+          AND LOWER(c.email) = $1
+          AND s.is_free_tier = TRUE
+          AND s.status = 'active'`,
+      [cleanEmail],
     )
     .catch(() => {});
 }
@@ -1117,6 +1165,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
     graceDeleteDays: config.graceDeleteDays,
     idleSleepMinutes: config.idleSleepMinutes,
     loginInactivityHours: config.loginInactivityHours,
+    inactivityDeleteDays: config.inactivityDeleteDays,
     autoHibernateEmpty: config.autoHibernateEmpty,
     discordInviteUrl: config.discordInviteUrl,
     discordOAuthConfigured: integrations().discordOAuth,
@@ -1741,6 +1790,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
   discordFlagged: number;
   suspendedDiscord: number;
   deletedPastGrace: number;
+  deletedInactive: number;
   stoppedInactiveLogin: number;
   hibernatedEmpty: number;
   markedIdleEmpty: number;
@@ -1753,6 +1803,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
       discordFlagged: 0,
       suspendedDiscord: 0,
       deletedPastGrace: 0,
+      deletedInactive: 0,
       stoppedInactiveLogin: 0,
       hibernatedEmpty: 0,
       markedIdleEmpty: 0,
@@ -1763,6 +1814,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
   let discordFlagged = 0;
   let suspendedDiscord = 0;
   let deletedPastGrace = 0;
+  let deletedInactive = 0;
   let stoppedInactiveLogin = 0;
   let hibernatedEmpty = 0;
   let markedIdleEmpty = 0;
@@ -1851,8 +1903,51 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
     deletedPastGrace++;
   }
 
-  // Stage D: Free Hosting 12-hour login inactivity auto-stop (graceful stop -> hibernated)
+  // Stage D-0 (Free Hosting Only): Auto-delete servers inactive for >= inactivityDeleteDays (default 3 days)
   const stoppedSubIds = new Set<string>();
+  if (config.inactivityDeleteDays > 0) {
+    const inactiveDelRes = await pool.query<{
+      id: string;
+      ptero_server_id: number | null;
+      last_user_login_at: string | null;
+      created_at: string;
+    }>(
+      `SELECT id, ptero_server_id, last_user_login_at, created_at
+         FROM public.subscriptions
+        WHERE is_free_tier = TRUE AND status IN ('active', 'expired')`,
+    );
+    for (const row of inactiveDelRes.rows) {
+      if (
+        !shouldAutoDeleteForInactivity({
+          lastLoginAt: row.last_user_login_at,
+          createdAt: row.created_at,
+          inactivityDeleteDays: config.inactivityDeleteDays,
+        })
+      ) {
+        continue;
+      }
+      if (row.ptero_server_id && integrations().pterodactyl) {
+        await ptero.deleteServer(row.ptero_server_id).catch(() => {});
+      }
+      await pool.query(
+        `UPDATE public.subscriptions
+            SET status = 'cancelled',
+                hibernated_at = NULL,
+                hibernate_reason = NULL,
+                idle_empty_since = NULL,
+                suspended_reason = $2
+          WHERE id = $1`,
+        [
+          row.id,
+          `Auto-deleted: inactive for ${config.inactivityDeleteDays} days (no dashboard login)`,
+        ],
+      );
+      stoppedSubIds.add(row.id);
+      deletedInactive++;
+    }
+  }
+
+  // Stage D: Free Hosting 12-hour login inactivity auto-stop (graceful stop -> hibernated)
   if (integrations().pterodactyl && config.loginInactivityHours > 0) {
     const inactiveRes = await pool.query<{
       id: string;
@@ -1865,7 +1960,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
         WHERE is_free_tier = TRUE AND status = 'active' AND ptero_server_id IS NOT NULL`,
     );
     for (const row of inactiveRes.rows) {
-      if (!row.ptero_server_id) continue;
+      if (!row.ptero_server_id || stoppedSubIds.has(row.id)) continue;
       if (
         !shouldAutoStopForLoginInactivity({
           lastLoginAt: row.last_user_login_at,
@@ -1980,6 +2075,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
     discordFlagged,
     suspendedDiscord,
     deletedPastGrace,
+    deletedInactive,
     stoppedInactiveLogin,
     hibernatedEmpty,
     markedIdleEmpty,
