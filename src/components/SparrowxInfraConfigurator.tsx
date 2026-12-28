@@ -17,6 +17,7 @@ import {
 import { WhatsAppLogo } from "@/components/WhatsAppPlansToaster";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { IntelXeonChipPinIcon } from "@/components/ui/ProcessorChipPinIcons";
+import { RegionCountryFlag } from "@/components/ui/RegionCountryFlag";
 import {
   SiAlmalinux,
   SiAlpinelinux,
@@ -363,15 +364,9 @@ export function SparrowxInfraConfigurator({
 
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <div className="mb-8 space-y-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
-            Mumbai, India · IN · BOM · KVM NVMe Compute
-          </p>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Configure {selectedPlan.name} ({selectedPlan.cpuModel})
+            Configure {selectedPlan.name}
           </h1>
-          <p className="text-sm text-zinc-400 max-w-2xl">
-            KVM hardware virtualization with enterprise RAID/NVMe storage, full root SSH / custom ISO support, always-on L3/L4 DDoS protection, and soft-cap bandwidth with zero overage fees.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -385,7 +380,7 @@ export function SparrowxInfraConfigurator({
                     1
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-white">
-                    Choose Workload-Matched Plan
+                    Select Plan
                   </h2>
                 </div>
 
@@ -419,43 +414,146 @@ export function SparrowxInfraConfigurator({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
                 {visiblePlans.map((plan) => {
                   const active = plan.id === selectedPlan.id;
                   const pUsd = computePlanPrice(plan, "USD", billingCycle, 0, 0);
                   const pInr = computePlanPrice(plan, "INR", billingCycle, 0, 0);
+                  const primaryPrice = currency === "USD" ? pUsd : pInr;
+                  const secondaryPrice = currency === "USD" ? pInr : pUsd;
                   return (
                     <button
                       key={plan.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => handleSelectPlan(plan)}
-                      className={`group min-h-[44px] min-w-0 rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex items-start gap-3 ${
+                      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border text-left transition-all duration-150 cursor-pointer ${
                         active
-                          ? "border-sky-400 bg-[#0A0A0A]"
-                          : "border-white/[0.08] bg-[#0A0A0A] hover:border-white/20"
+                          ? "border-sky-400 bg-sky-500/[0.06] ring-1 ring-sky-400/40"
+                          : "border-white/[0.09] bg-[#0A0A0A] hover:border-white/25 hover:bg-white/[0.02]"
                       }`}
                     >
-                      <IntelXeonChipPinIcon className="size-9 sm:size-10 shrink-0" />
-                      <div className="min-w-0 flex-1">
+                      <div
+                        className={`h-1 w-full transition-colors ${
+                          active
+                            ? "bg-sky-400"
+                            : "bg-white/[0.06] group-hover:bg-sky-400/40"
+                        }`}
+                        aria-hidden="true"
+                      />
+
+                      <div className="flex flex-1 flex-col p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-sm text-white truncate">
-                            {plan.name}
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+                            {plan.isVds ? "CORE VDS" : "CORE VPS"}
                           </span>
-                          <span className="font-mono text-xs font-bold text-sky-300 shrink-0 tabular-nums">
-                            {currency === "USD" ? pUsd.formattedMonthly : pInr.formattedMonthly}/mo
+                          <span
+                            className={`grid size-5 shrink-0 place-items-center rounded-full transition-colors ${
+                              active
+                                ? "bg-sky-400 text-black"
+                                : "border border-white/20 bg-transparent group-hover:border-sky-400/60"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {active ? <Check className="size-3 stroke-[3]" /> : null}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-zinc-400 truncate">
-                          {plan.cpuAllocation} · {currency === "USD" ? pInr.formattedMonthly : pUsd.formattedMonthly}/mo
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-300">
-                          <span>{plan.coresThreads}</span>
-                          <span>·</span>
-                          <span>{plan.ram.replace(" (Unshared)", "")}</span>
-                          <span>·</span>
-                          <span>{plan.storage}</span>
-                          <span>·</span>
-                          <span>{plan.transferTb} TB</span>
+
+                        <div className="mt-3 flex items-start justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <span className="block text-base font-bold tracking-tight text-white truncate">
+                              {plan.name}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] text-zinc-400 truncate">
+                              {plan.cpuAllocation}
+                            </span>
+                          </div>
+                          <IntelXeonChipPinIcon className="size-8 shrink-0" />
+                        </div>
+
+                        <div className="mt-3.5 border-t border-white/[0.07] pt-3 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 shrink-0">
+                              <Cpu className="size-3.5 text-zinc-500" aria-hidden="true" />
+                              <span>{plan.isVds ? "Dedicated" : "vCPU"}</span>
+                            </span>
+                            <span className="font-mono font-semibold text-zinc-100 tabular-nums truncate">
+                              {plan.coresThreads}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 shrink-0">
+                              <MemoryStick className="size-3.5 text-zinc-500" aria-hidden="true" />
+                              <span>Memory</span>
+                            </span>
+                            <span className="font-mono font-semibold text-zinc-100 tabular-nums truncate">
+                              {plan.ram.replace(" (Unshared)", "")}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 shrink-0">
+                              <HardDrive className="size-3.5 text-zinc-500" aria-hidden="true" />
+                              <span>Storage</span>
+                            </span>
+                            <span className="font-mono font-semibold text-zinc-100 tabular-nums truncate">
+                              {plan.storage}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 shrink-0">
+                              <Network className="size-3.5 text-zinc-500" aria-hidden="true" />
+                              <span>Traffic</span>
+                            </span>
+                            <span className="font-mono font-semibold text-zinc-100 tabular-nums truncate">
+                              {plan.transferTb} TB/mo
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 shrink-0">
+                              <Globe2 className="size-3.5 text-zinc-500" aria-hidden="true" />
+                              <span>Hosted in</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-zinc-100 truncate">
+                              <RegionCountryFlag
+                                regionId={selectedRegionObj.id}
+                                className="w-4 h-3 rounded-[2px]"
+                              />
+                              <span className="truncate">
+                                {selectedRegionObj.city.split(",")[0]}, {selectedRegionObj.code}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto pt-4">
+                          <div className="border-t border-white/[0.07] pt-3">
+                            <div className="flex items-baseline gap-1 tabular-nums">
+                              <span className="text-xl font-extrabold tracking-tight text-white">
+                                {primaryPrice.formattedMonthly}
+                              </span>
+                              <span className="text-xs font-medium text-zinc-400">/mo</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums">
+                              <span className="text-zinc-500">
+                                {secondaryPrice.formattedMonthly}/mo
+                              </span>
+                              {primaryPrice.discountPct > 0 ? (
+                                <span className="font-semibold text-emerald-400">
+                                  Save {primaryPrice.discountPct}%
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <div
+                            className={`mt-3 flex min-h-[36px] w-full items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              active
+                                ? "bg-sky-400 text-black"
+                                : "border border-white/15 bg-white/[0.04] text-zinc-200 group-hover:border-sky-400/50 group-hover:text-white"
+                            }`}
+                          >
+                            {active ? "Selected" : "Select Plan"}
+                          </div>
                         </div>
                       </div>
                     </button>
@@ -464,7 +562,7 @@ export function SparrowxInfraConfigurator({
               </div>
             </section>
 
-            {/* STEP 2: INDIA INFRASTRUCTURE NODE */}
+            {/* STEP 2: SERVER LOCATION */}
             <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -472,12 +570,9 @@ export function SparrowxInfraConfigurator({
                     2
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-white">
-                    Choose India Infrastructure Node
+                    Server Location
                   </h2>
                 </div>
-                <span className="font-mono text-[11px] text-emerald-400">
-                  IN · BOM · Direct Routing
-                </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3">
@@ -495,16 +590,14 @@ export function SparrowxInfraConfigurator({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{r.flag}</span>
+                        <div className="flex items-center gap-2.5">
+                          <RegionCountryFlag regionId={r.id} className="w-6 h-4 rounded-[3px]" />
                           <span className="font-bold text-sm text-white">{r.name}</span>
                         </div>
                         <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-zinc-200">
                           {r.code}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-zinc-300">{r.role}</p>
-                      <p className="mt-1 font-mono text-[11px] text-sky-300">{r.uplink}</p>
                     </button>
                   );
                 })}
@@ -713,7 +806,7 @@ export function SparrowxInfraConfigurator({
                   <p className="mt-1 text-[10px] text-zinc-400">
                     {selectedPlan.dedicatedIpv4Included
                       ? "1 Dedicated IPv4 already included"
-                      : "Default: IPv6 + NAT IPv4 forwarding"}
+                      : "Includes IPv6"}
                   </p>
                   <div className="mt-2.5 flex items-center gap-1.5">
                     {[0, 1, 2, 4].map((n) => (
@@ -735,7 +828,7 @@ export function SparrowxInfraConfigurator({
 
                 <label className="min-h-[64px] rounded-xl border border-white/10 bg-[#080808] p-3.5 flex flex-col justify-between cursor-pointer hover:border-white/25">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">Private WireGuard</span>
+                    <span className="text-xs font-semibold text-white">Private Network</span>
                     <input
                       type="checkbox"
                       checked={enableWireguardMesh}
@@ -867,8 +960,9 @@ export function SparrowxInfraConfigurator({
                   <span className="text-zinc-400 flex items-center gap-1.5 shrink-0">
                     <Globe2 className="size-3.5 text-sky-400" /> India Node
                   </span>
-                  <span className="font-mono text-white text-right min-w-0 break-words">
-                    {selectedRegionObj.flag} {selectedRegionObj.name}
+                  <span className="inline-flex items-center justify-end gap-1.5 font-mono text-white text-right min-w-0 break-words">
+                    <RegionCountryFlag regionId={selectedRegionObj.id} className="w-4 h-3 rounded-[2px]" />
+                    <span>{selectedRegionObj.name}</span>
                   </span>
                 </div>
 

@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { HardwarePinGridWatermark } from "@/components/ui/ProcessorChipPinIcons";
+import { RegionCountryFlag } from "@/components/ui/RegionCountryFlag";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
@@ -411,17 +412,12 @@ export function SparrowxInfraEngine() {
 
           <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6">
             <div className="space-y-6 text-left max-w-3xl min-w-0">
-              <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-zinc-400 uppercase">
-                Mumbai, India · KVM NVMe Compute
-              </p>
-
               <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-white leading-[1.06] text-balance">
                 Affordable Indian Cloud to Power Your Ideas.
               </h1>
 
               <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                Deploy fast, reliable KVM cloud servers on our{" "}
-                <strong className="text-white">Mumbai, India (IN · BOM) infrastructure node</strong> — with enterprise RAID/NVMe storage, clear VPS vs. VDS resource boundaries, and zero surprise overage fees.
+                Fast NVMe Cloud VPS &amp; Dedicated VDS in Mumbai, India with flat INR &amp; USD pricing.
               </p>
 
               {/* CTA Row */}
@@ -486,8 +482,7 @@ export function SparrowxInfraEngine() {
               Enterprise ECC Core Compute.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Predictable enterprise silicon engineered for 24/7 uptime — hosted on our{" "}
-              <strong className="text-zinc-200">Mumbai, India (IN · BOM)</strong> infrastructure node with transparent INR &amp; USD pricing.
+              Dedicated NVMe servers in Mumbai, India with predictable INR &amp; USD pricing.
             </p>
           </div>
 
@@ -846,15 +841,12 @@ export function SparrowxInfraEngine() {
                           : "border-white/10 bg-white/[0.02] text-zinc-300 hover:border-white/25 hover:text-white"
                       }`}
                     >
-                      <span>{r.flag}</span>
+                      <RegionCountryFlag regionId={r.id} className="w-5 h-3.5 rounded-[3px]" />
                       <span>{r.name}</span>
                       <span className="font-mono text-[10px] text-emerald-300">({r.code})</span>
                     </button>
                   );
                 })}
-                <span className="font-mono text-[11px] text-zinc-400">
-                  IN · BOM · KVM NVMe Compute
-                </span>
               </div>
             </div>
           </div>
@@ -891,8 +883,9 @@ export function SparrowxInfraEngine() {
                         ? "Dedicated VDS Price List (1:1 Pinned Cores)"
                         : "Strategic VPS Price List (Fair-Share vCPU)"}
                   </h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    {activeRegionObj.flag} {activeRegionObj.name} ({activeRegionObj.code}) · USD &amp; INR · 10 Mbps soft cap after quota.
+                  <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 text-sm text-zinc-400">
+                    <RegionCountryFlag regionId={activeRegionObj.id} className="w-4 h-3 rounded-[2px]" />
+                    <span>{activeRegionObj.name} ({activeRegionObj.code}) · USD &amp; INR · 10 Mbps soft cap after quota.</span>
                   </p>
                 </div>
                 <button
@@ -1062,7 +1055,7 @@ export function SparrowxInfraEngine() {
                 15% Quarterly / 20% Annual Savings
               </h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                Lock in predictable India infrastructure pricing with <strong className="text-zinc-200">15% off quarterly</strong> and <strong className="text-zinc-200">20% off annual</strong> billing on our Mumbai, India (IN · BOM) node.
+                Save 15% on quarterly or 20% on annual plans.
               </p>
             </div>
           </div>
@@ -1098,7 +1091,7 @@ export function SparrowxInfraEngine() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-12 space-y-6">
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                KVM Hardware Virtualization &amp; Enterprise RAID/NVMe Storage
+                Dedicated NVMe Cloud Servers
               </h2>
               <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
                 Root SSH, custom ISOs, always-on L3/L4 DDoS shield, and private networking included.

@@ -11,6 +11,7 @@ import {
 } from "@/lib/infra-plans";
 import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
 import { InfraPriceCard } from "@/components/infra/InfraPriceCard";
+import { RegionCountryFlag } from "@/components/ui/RegionCountryFlag";
 
 export const XEON_GOLD_PLANS: InfraServerPlan[] = INFRA_PLANS.filter(
   (p) => p.processorTier === "xeon-gold",
@@ -58,14 +59,14 @@ export function IntelXeonGoldPricingSection({
           </h2>
 
           <p className="text-sm leading-relaxed text-zinc-400 sm:text-base max-w-2xl">
-            Built for <strong className="font-semibold text-white">high-memory game servers</strong> (SA-MP, Minecraft SMP, Terraria, Valheim, Palworld, FiveM dev &amp; multi-server communities) as well as <strong className="font-semibold text-white">databases, Docker stacks, web apps, and 24/7 business workloads</strong> — delivering maximum ECC memory per dollar on KVM hardware virtualization on our{" "}
-            <strong className="font-semibold text-white">Mumbai, India (IN · BOM)</strong> infrastructure node.
+            High-memory Cloud VPS and Dedicated VDS in Mumbai, India.
           </p>
 
           {/* Tier Facts Strip */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-200 break-words">
-              {regionMeta.flag} {regionMeta.name} ({regionMeta.code})
+            <span className="inline-flex max-w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-200 break-words">
+              <RegionCountryFlag regionId={regionMeta.id} className="w-4 h-3 rounded-[2px]" />
+              <span>{regionMeta.name} ({regionMeta.code})</span>
             </span>
             <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-1.5 font-mono text-zinc-400 break-words">
               {activeTab === "vds"

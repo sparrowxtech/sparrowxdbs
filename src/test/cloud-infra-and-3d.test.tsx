@@ -383,7 +383,7 @@ describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Proces
   it("renders SparrowxInfraConfigurator with India-only region and enabled Deploy button with available Linux OS", () => {
     const { container } = render(<SparrowxInfraConfigurator />);
 
-    expect(screen.getByRole("heading", { name: /Choose India Infrastructure Node/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Server Location/i })).toBeTruthy();
     const mainText = container.querySelector("main")?.textContent ?? "";
     expect(mainText).toContain("Mumbai, India");
     expect(mainText).toContain("BOM");

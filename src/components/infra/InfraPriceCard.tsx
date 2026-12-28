@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { InteractiveXeonProcessor } from "@/components/ui/ProcessorChipPinIcons";
+import { RegionCountryFlag } from "@/components/ui/RegionCountryFlag";
 import {
   computePlanPrice,
   type BillingCycle,
@@ -20,6 +21,7 @@ export function InfraPriceCard({
   plan,
   currency,
   billingCycle,
+  selectedRegion,
   onConfigure,
 }: InfraPriceCardProps) {
   const usdPrice = computePlanPrice(plan, "USD", billingCycle);
@@ -31,10 +33,11 @@ export function InfraPriceCard({
     <article
       className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#050505] p-4 sm:p-5 transition-colors duration-150 hover:border-white/20"
     >
-      {/* Top Row: Series Label + Stock */}
+      {/* Top Row: Series Label + Flag + Stock */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
-          CORE COMPUTE
+        <span className="inline-flex shrink-0 items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+          <span>CORE COMPUTE</span>
+          <RegionCountryFlag regionId={selectedRegion} className="w-4 h-3 rounded-[2px]" />
         </span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-400">
           <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
