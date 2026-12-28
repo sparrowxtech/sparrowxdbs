@@ -195,6 +195,9 @@ export interface FreeHostingConfig {
   renewalDays: number;
   graceDeleteDays: number;
   idleSleepMinutes: number;
+  loginInactivityHours: number;
+  autoHibernateEmpty: boolean;
+  hibernateAllServers: boolean;
   requireVerifiedEmail: boolean;
   requireDiscordOauth: boolean;
   requireDiscordGuild: boolean;
@@ -253,6 +256,10 @@ export interface FreeServerRecord {
   discordLeftAt: string | null;
   suspendedReason: string | null;
   claimedIp: string | null;
+  lastUserLoginAt: string | null;
+  idleEmptySince: string | null;
+  hibernatedAt: string | null;
+  hibernateReason: string | null;
   createdAt: string;
 }
 
@@ -263,6 +270,9 @@ export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
   renewalDays: 5,
   graceDeleteDays: 5,
   idleSleepMinutes: 20,
+  loginInactivityHours: 12,
+  autoHibernateEmpty: true,
+  hibernateAllServers: true,
   requireVerifiedEmail: true,
   requireDiscordOauth: true,
   requireDiscordGuild: true,
@@ -370,6 +380,9 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_config (
   renewal_days               INTEGER NOT NULL DEFAULT 5,
   grace_delete_days          INTEGER NOT NULL DEFAULT 5,
   idle_sleep_minutes         INTEGER NOT NULL DEFAULT 20,
+  login_inactivity_hours     INTEGER NOT NULL DEFAULT 12,
+  auto_hibernate_empty       BOOLEAN NOT NULL DEFAULT TRUE,
+  hibernate_all_servers      BOOLEAN NOT NULL DEFAULT TRUE,
   require_verified_email     BOOLEAN NOT NULL DEFAULT TRUE,
   require_discord_oauth      BOOLEAN NOT NULL DEFAULT TRUE,
   require_discord_guild      BOOLEAN NOT NULL DEFAULT TRUE,
@@ -409,6 +422,13 @@ CREATE TABLE IF NOT EXISTS public.free_hosting_plans (
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 INSERT INTO public.free_hosting_config (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS login_inactivity_hours INTEGER NOT NULL DEFAULT 12;
+ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS auto_hibernate_empty BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.free_hosting_config ADD COLUMN IF NOT EXISTS hibernate_all_servers BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS last_user_login_at TIMESTAMPTZ;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS idle_empty_since TIMESTAMPTZ;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS hibernated_at TIMESTAMPTZ;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS hibernate_reason TEXT;
 INSERT INTO public.free_hosting_plans (id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit, allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order)
 VALUES
   ('free-lite', 'Free Lite', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
@@ -557,6 +577,9 @@ export async function getFreeHostingConfig(): Promise<FreeHostingConfig> {
       renewalDays: Number(row.renewal_days ?? 5),
       graceDeleteDays: Number(row.grace_delete_days ?? 5),
       idleSleepMinutes: Number(row.idle_sleep_minutes ?? 20),
+      loginInactivityHours: Number(row.login_inactivity_hours ?? 12),
+      autoHibernateEmpty: row.auto_hibernate_empty === undefined ? true : Boolean(row.auto_hibernate_empty),
+      hibernateAllServers: row.hibernate_all_servers === undefined ? true : Boolean(row.hibernate_all_servers),
       requireVerifiedEmail: Boolean(row.require_verified_email),
       requireDiscordOauth: Boolean(row.require_discord_oauth),
       requireDiscordGuild: Boolean(row.require_discord_guild),
@@ -587,6 +610,12 @@ export async function updateFreeHostingConfig(
     renewalDays: Math.max(1, Math.min(90, Math.floor(patch.renewalDays ?? current.renewalDays))),
     graceDeleteDays: Math.max(1, Math.min(60, Math.floor(patch.graceDeleteDays ?? current.graceDeleteDays))),
     idleSleepMinutes: Math.max(5, Math.min(240, Math.floor(patch.idleSleepMinutes ?? current.idleSleepMinutes))),
+    loginInactivityHours: Math.max(
+      1,
+      Math.min(168, Math.floor(patch.loginInactivityHours ?? current.loginInactivityHours)),
+    ),
+    autoHibernateEmpty: patch.autoHibernateEmpty ?? current.autoHibernateEmpty,
+    hibernateAllServers: patch.hibernateAllServers ?? current.hibernateAllServers,
     requireVerifiedEmail: patch.requireVerifiedEmail ?? current.requireVerifiedEmail,
     requireDiscordOauth: patch.requireDiscordOauth ?? current.requireDiscordOauth,
     requireDiscordGuild: patch.requireDiscordGuild ?? current.requireDiscordGuild,
@@ -606,10 +635,11 @@ export async function updateFreeHostingConfig(
   await pool.query(
     `INSERT INTO public.free_hosting_config (
        id, enabled, batch_label, global_slot_cap, renewal_days, grace_delete_days,
-       idle_sleep_minutes, require_verified_email, require_discord_oauth, require_discord_guild,
+       idle_sleep_minutes, login_inactivity_hours, auto_hibernate_empty, hibernate_all_servers,
+       require_verified_email, require_discord_oauth, require_discord_guild,
        discord_leave_grace_hours, discord_guild_id, discord_invite_url, motd_branding,
        upgrade_banner_text, updated_at
-     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW())
+     ) VALUES ('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
      ON CONFLICT (id) DO UPDATE SET
        enabled = EXCLUDED.enabled,
        batch_label = EXCLUDED.batch_label,
@@ -617,6 +647,9 @@ export async function updateFreeHostingConfig(
        renewal_days = EXCLUDED.renewal_days,
        grace_delete_days = EXCLUDED.grace_delete_days,
        idle_sleep_minutes = EXCLUDED.idle_sleep_minutes,
+       login_inactivity_hours = EXCLUDED.login_inactivity_hours,
+       auto_hibernate_empty = EXCLUDED.auto_hibernate_empty,
+       hibernate_all_servers = EXCLUDED.hibernate_all_servers,
        require_verified_email = EXCLUDED.require_verified_email,
        require_discord_oauth = EXCLUDED.require_discord_oauth,
        require_discord_guild = EXCLUDED.require_discord_guild,
@@ -633,6 +666,9 @@ export async function updateFreeHostingConfig(
       next.renewalDays,
       next.graceDeleteDays,
       next.idleSleepMinutes,
+      next.loginInactivityHours,
+      next.autoHibernateEmpty,
+      next.hibernateAllServers,
       next.requireVerifiedEmail,
       next.requireDiscordOauth,
       next.requireDiscordGuild,
@@ -927,8 +963,71 @@ function mapFreeServerRow(r: Record<string, unknown>): FreeServerRecord {
     discordLeftAt: r.discord_left_at ? new Date(String(r.discord_left_at)).toISOString() : null,
     suspendedReason: r.suspended_reason ? String(r.suspended_reason) : null,
     claimedIp: r.claimed_ip ? String(r.claimed_ip) : null,
+    lastUserLoginAt: r.last_user_login_at ? new Date(String(r.last_user_login_at)).toISOString() : null,
+    idleEmptySince: r.idle_empty_since ? new Date(String(r.idle_empty_since)).toISOString() : null,
+    hibernatedAt: r.hibernated_at ? new Date(String(r.hibernated_at)).toISOString() : null,
+    hibernateReason: r.hibernate_reason ? String(r.hibernate_reason) : null,
     createdAt: new Date(String(r.created_at)).toISOString(),
   };
+}
+
+/**
+ * Pure decision helper: returns true when a free-tier user has not logged in/checked in
+ * within `loginInactivityHours` (default 12h).
+ */
+export function shouldAutoStopForLoginInactivity(params: {
+  lastLoginAt: string | null | undefined;
+  createdAt: string;
+  loginInactivityHours: number;
+  nowMs?: number;
+}): boolean {
+  const thresholdMs = Math.max(1, params.loginInactivityHours) * 3600_000;
+  const refRaw = params.lastLoginAt || params.createdAt;
+  const refMs = Date.parse(refRaw);
+  if (!Number.isFinite(refMs)) return false;
+  const nowMs = params.nowMs ?? Date.now();
+  return nowMs - refMs >= thresholdMs;
+}
+
+/**
+ * Pure decision helper for 0-player empty game server hibernation.
+ */
+export function evaluateEmptyServerHibernate(params: {
+  playersOnline: number | null;
+  idleEmptySince: string | null | undefined;
+  idleSleepMinutes: number;
+  nowMs?: number;
+}): "active" | "mark_idle" | "hibernate" | "skip" {
+  if (params.playersOnline === null || !Number.isFinite(params.playersOnline)) {
+    return "skip";
+  }
+  if (params.playersOnline > 0) {
+    return "active";
+  }
+  if (!params.idleEmptySince) {
+    return "mark_idle";
+  }
+  const idleSinceMs = Date.parse(params.idleEmptySince);
+  if (!Number.isFinite(idleSinceMs)) {
+    return "mark_idle";
+  }
+  const nowMs = params.nowMs ?? Date.now();
+  const thresholdMs = Math.max(5, params.idleSleepMinutes) * 60_000;
+  return nowMs - idleSinceMs >= thresholdMs ? "hibernate" : "skip";
+}
+
+export async function touchFreeUserActivity(clientId: string): Promise<void> {
+  if (!clientId) return;
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return;
+  await pool
+    .query(
+      `UPDATE public.subscriptions
+          SET last_user_login_at = NOW()
+        WHERE client_id = $1 AND is_free_tier = TRUE AND status = 'active'`,
+      [clientId],
+    )
+    .catch(() => {});
 }
 
 export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null) {
@@ -982,6 +1081,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
           }
         }
 
+        await touchFreeUserActivity(client.id);
         const srvRes = await pool.query<Record<string, unknown>>(
           `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
              FROM public.subscriptions s
@@ -1016,6 +1116,8 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
     renewalDays: config.renewalDays,
     graceDeleteDays: config.graceDeleteDays,
     idleSleepMinutes: config.idleSleepMinutes,
+    loginInactivityHours: config.loginInactivityHours,
+    autoHibernateEmpty: config.autoHibernateEmpty,
     discordInviteUrl: config.discordInviteUrl,
     discordOAuthConfigured: integrations().discordOAuth,
     panelUrl: panelUrl(),
@@ -1356,8 +1458,8 @@ export async function provisionFreeServerForUser(params: {
       await txClient.query(
         `INSERT INTO public.subscriptions (
            id, client_id, ptero_server_id, service_type, plan_name, price_coins, status,
-           expires_at, is_free_tier, free_plan_id, ptero_node_id, ptero_egg_id, claimed_ip
-         ) VALUES ($1,$2,NULL,$3,$4,0,'active', NOW() + make_interval(days => $5), TRUE, $6, $7, $8, $9)`,
+           expires_at, is_free_tier, free_plan_id, ptero_node_id, ptero_egg_id, claimed_ip, last_user_login_at
+         ) VALUES ($1,$2,NULL,$3,$4,0,'active', NOW() + make_interval(days => $5), TRUE, $6, $7, $8, $9, NOW())`,
         [
           reservedSubId,
           client.id,
@@ -1549,7 +1651,8 @@ export async function renewFreeServerForUser(params: {
             expires_at = NOW() + make_interval(days => $2),
             grace_delete_at = NULL,
             discord_left_at = NULL,
-            suspended_reason = NULL
+            suspended_reason = NULL,
+            last_user_login_at = NOW()
        FROM public.clients c
       WHERE s.id = $1 AND s.client_id = $3 AND c.id = s.client_id
       RETURNING s.*, c.email, c.discord_oauth_id, c.discord_oauth_username`,
@@ -1560,22 +1663,109 @@ export async function renewFreeServerForUser(params: {
   return { ok: true, server: { ...renewed, claimedIp: null } };
 }
 
+export async function wakeFreeServerForUser(params: {
+  claims: MasterSsoClaims;
+  serverId: string;
+}): Promise<
+  | { ok: true; server: FreeServerRecord; started: boolean }
+  | { ok: false; code: string; status: number; error: string }
+> {
+  if (!isValidFreeServerIdentifier(params.serverId)) {
+    return { ok: false, code: "INVALID_SERVER_ID", status: 400, error: "Invalid server identifier." };
+  }
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return { ok: false, code: "DB_UNAVAILABLE", status: 503, error: "Database unavailable." };
+
+  const client = await db.findClientByEmail(params.claims.email).catch(() => null);
+  if (!client) return { ok: false, code: "NOT_FOUND", status: 404, error: "Client account not found." };
+
+  const cleanServerId = params.serverId.trim();
+  const isNumeric = /^\d+$/.test(cleanServerId);
+  const findRes = await pool.query<Record<string, unknown>>(
+    isNumeric
+      ? `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+           FROM public.subscriptions s JOIN public.clients c ON c.id = s.client_id
+          WHERE s.client_id = $1 AND s.is_free_tier = TRUE AND s.status = 'active' AND s.ptero_server_id = $2
+          LIMIT 1`
+      : `SELECT s.*, c.email, c.discord_oauth_id, c.discord_oauth_username
+           FROM public.subscriptions s JOIN public.clients c ON c.id = s.client_id
+          WHERE s.client_id = $1 AND s.is_free_tier = TRUE AND s.status = 'active' AND s.id::text = $2
+          LIMIT 1`,
+    [client.id, isNumeric ? Number(cleanServerId) : cleanServerId],
+  );
+  const row = findRes.rows[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", status: 404, error: "Active free server not found." };
+  }
+  const current = mapFreeServerRow(row);
+  if (!assertFreeServerOwnership(current, { clientId: client.id, email: params.claims.email })) {
+    return {
+      ok: false,
+      code: "FORBIDDEN_SERVER_OWNERSHIP",
+      status: 403,
+      error: "You do not have permission to wake this server.",
+    };
+  }
+
+  let started = false;
+  if (current.pteroServerId && integrations().pterodactyl) {
+    try {
+      const cfg = await ptero.getServerConfig(current.pteroServerId);
+      if (cfg.identifier) {
+        await ptero.sendServerPowerSignal(cfg.identifier, "start");
+        started = true;
+      }
+    } catch {
+      started = false;
+    }
+  }
+
+  const updated = await pool.query<Record<string, unknown>>(
+    `UPDATE public.subscriptions s
+        SET hibernated_at = NULL,
+            hibernate_reason = NULL,
+            idle_empty_since = NULL,
+            last_user_login_at = NOW()
+       FROM public.clients c
+      WHERE s.id = $1 AND s.client_id = $2 AND c.id = s.client_id
+      RETURNING s.*, c.email, c.discord_oauth_id, c.discord_oauth_username`,
+    [current.subscriptionId, client.id],
+  );
+  const woke = mapFreeServerRow(updated.rows[0]!);
+  return { ok: true, server: { ...woke, claimedIp: null }, started };
+}
+
 export async function runFreeHostingLifecycleSweep(): Promise<{
   ok: true;
   suspendedExpired: number;
   discordFlagged: number;
   suspendedDiscord: number;
   deletedPastGrace: number;
+  stoppedInactiveLogin: number;
+  hibernatedEmpty: number;
+  markedIdleEmpty: number;
 }> {
   const pool = await ensureFreeHostingSchema();
   if (!pool) {
-    return { ok: true, suspendedExpired: 0, discordFlagged: 0, suspendedDiscord: 0, deletedPastGrace: 0 };
+    return {
+      ok: true,
+      suspendedExpired: 0,
+      discordFlagged: 0,
+      suspendedDiscord: 0,
+      deletedPastGrace: 0,
+      stoppedInactiveLogin: 0,
+      hibernatedEmpty: 0,
+      markedIdleEmpty: 0,
+    };
   }
   const config = await getFreeHostingConfig();
   let suspendedExpired = 0;
   let discordFlagged = 0;
   let suspendedDiscord = 0;
   let deletedPastGrace = 0;
+  let stoppedInactiveLogin = 0;
+  let hibernatedEmpty = 0;
+  let markedIdleEmpty = 0;
 
   // Stage A: Suspend expired active free servers & start grace countdown
   const expiredRes = await pool.query<{ id: string; ptero_server_id: number | null; client_id: string }>(
@@ -1661,7 +1851,139 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
     deletedPastGrace++;
   }
 
-  return { ok: true, suspendedExpired, discordFlagged, suspendedDiscord, deletedPastGrace };
+  // Stage D: Free Hosting 12-hour login inactivity auto-stop (graceful stop -> hibernated)
+  const stoppedSubIds = new Set<string>();
+  if (integrations().pterodactyl && config.loginInactivityHours > 0) {
+    const inactiveRes = await pool.query<{
+      id: string;
+      ptero_server_id: number | null;
+      last_user_login_at: string | null;
+      created_at: string;
+    }>(
+      `SELECT id, ptero_server_id, last_user_login_at, created_at
+         FROM public.subscriptions
+        WHERE is_free_tier = TRUE AND status = 'active' AND ptero_server_id IS NOT NULL`,
+    );
+    for (const row of inactiveRes.rows) {
+      if (!row.ptero_server_id) continue;
+      if (
+        !shouldAutoStopForLoginInactivity({
+          lastLoginAt: row.last_user_login_at,
+          createdAt: row.created_at,
+          loginInactivityHours: config.loginInactivityHours,
+        })
+      ) {
+        continue;
+      }
+      try {
+        const cfg = await ptero.getServerConfig(row.ptero_server_id);
+        if (!cfg.identifier) continue;
+        const resources = await ptero.getClientServerResources(cfg.identifier).catch(() => null);
+        if (!resources || (resources.state !== "running" && resources.state !== "starting")) continue;
+        await ptero.sendServerPowerSignal(cfg.identifier, "stop");
+        await pool.query(
+          `UPDATE public.subscriptions
+              SET hibernated_at = NOW(),
+                  hibernate_reason = $2,
+                  idle_empty_since = NULL
+            WHERE id = $1`,
+          [row.id, `Auto-stopped: no login for ${config.loginInactivityHours}h`],
+        );
+        stoppedSubIds.add(row.id);
+        stoppedInactiveLogin++;
+      } catch {
+        // Skip unreachable server cleanly
+      }
+    }
+  }
+
+  // Stage E: 0-Player Empty Game Server Auto-Hibernate (free tier + optional all game servers)
+  if (integrations().pterodactyl && config.autoHibernateEmpty) {
+    const { probeGameServerPlayers } = await import("./game-player-probe.server");
+    const candidatesRes = await pool.query<{
+      id: string;
+      ptero_server_id: number | null;
+      idle_empty_since: string | null;
+    }>(
+      config.hibernateAllServers
+        ? `SELECT id, ptero_server_id, idle_empty_since
+             FROM public.subscriptions
+            WHERE status = 'active' AND ptero_server_id IS NOT NULL`
+        : `SELECT id, ptero_server_id, idle_empty_since
+             FROM public.subscriptions
+            WHERE is_free_tier = TRUE AND status = 'active' AND ptero_server_id IS NOT NULL`,
+    );
+    for (const row of candidatesRes.rows) {
+      if (!row.ptero_server_id || stoppedSubIds.has(row.id)) continue;
+      try {
+        const cfg = await ptero.getServerConfig(row.ptero_server_id);
+        if (!cfg.identifier || !cfg.address) continue;
+        const resources = await ptero.getClientServerResources(cfg.identifier).catch(() => null);
+        if (!resources || resources.state !== "running") continue;
+
+        const lastColon = cfg.address.lastIndexOf(":");
+        if (lastColon <= 0) continue;
+        const host = cfg.address.slice(0, lastColon).trim();
+        const port = Number(cfg.address.slice(lastColon + 1).trim());
+        if (!host || !Number.isInteger(port) || port <= 0) continue;
+
+        const probe = await probeGameServerPlayers({
+          host,
+          port,
+          hint: cfg.eggName,
+          timeoutMs: 2000,
+        });
+        const decision = evaluateEmptyServerHibernate({
+          playersOnline: probe.playersOnline,
+          idleEmptySince: row.idle_empty_since,
+          idleSleepMinutes: config.idleSleepMinutes,
+        });
+
+        if (decision === "active") {
+          if (row.idle_empty_since) {
+            await pool.query(
+              `UPDATE public.subscriptions
+                  SET idle_empty_since = NULL,
+                      hibernated_at = NULL,
+                      hibernate_reason = NULL
+                WHERE id = $1`,
+              [row.id],
+            );
+          }
+        } else if (decision === "mark_idle") {
+          await pool.query(
+            `UPDATE public.subscriptions SET idle_empty_since = NOW() WHERE id = $1`,
+            [row.id],
+          );
+          markedIdleEmpty++;
+        } else if (decision === "hibernate") {
+          await ptero.sendServerPowerSignal(cfg.identifier, "stop");
+          await pool.query(
+            `UPDATE public.subscriptions
+                SET hibernated_at = NOW(),
+                    hibernate_reason = $2,
+                    idle_empty_since = NULL
+              WHERE id = $1`,
+            [row.id, `Hibernate mode: 0 players for ${config.idleSleepMinutes}m`],
+          );
+          hibernatedEmpty++;
+        }
+      } catch {
+        // Skip unreachable server cleanly
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    suspendedExpired,
+    discordFlagged,
+    suspendedDiscord,
+    deletedPastGrace,
+    stoppedInactiveLogin,
+    hibernatedEmpty,
+    markedIdleEmpty,
+  };
 }
 
 export async function adminListFreeServers(): Promise<FreeServerRecord[]> {

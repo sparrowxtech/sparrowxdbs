@@ -151,6 +151,8 @@ interface ExistingServerView {
   expiresAt: string;
   graceDeleteAt: string | null;
   suspendedReason: string | null;
+  hibernatedAt?: string | null;
+  hibernateReason?: string | null;
 }
 
 interface FreeStatusPayload {
@@ -164,6 +166,8 @@ interface FreeStatusPayload {
   renewalDays: number;
   graceDeleteDays: number;
   idleSleepMinutes: number;
+  loginInactivityHours?: number;
+  autoHibernateEmpty?: boolean;
   discordInviteUrl: string;
   discordOAuthConfigured: boolean;
   panelUrl: string;
@@ -521,6 +525,39 @@ function FreeHostingPage() {
     }
   };
 
+  const handleWake = async (server: ExistingServerView) => {
+    setRenewing(true);
+    setActionAlert(null);
+    try {
+      const idOrSub = server.pteroServerId ?? server.subscriptionId;
+      const res = await fetch(`/api/free-hosting/renew/${encodeURIComponent(String(idOrSub))}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "wake" }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; code?: string };
+      if (!res.ok || !json.ok) {
+        const alert = classifyFreeHostingError(res.status, json.code, json.error);
+        setActionAlert(alert);
+        toast.error(alert.detail);
+        return;
+      }
+      toast.success("Server woken up and starting!");
+      await loadStatus();
+    } catch {
+      const alert: FreeHostingAlert = {
+        title: "Wake Failed",
+        detail: "Network error while waking your server. Please try again.",
+        tone: "rose",
+      };
+      setActionAlert(alert);
+      toast.error(alert.detail);
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   const u = status?.user ?? null;
   const emailOk = !u?.requireVerifiedEmail || Boolean(u?.emailVerified);
   const discordOk = !u?.requireDiscordOauth || Boolean(u?.discordLinked);
@@ -663,8 +700,8 @@ function FreeHostingPage() {
                 Free Game Server Hosting
               </h1>
               <p className="text-sm leading-relaxed text-zinc-400">
-                Free DDoS-shielded India servers. One per player · {status?.renewalDays ?? 5}-day renewal ·{" "}
-                {status?.idleSleepMinutes ?? 20}-min idle sleep.
+                Free DDoS-shielded India servers. One per player · {status?.loginInactivityHours ?? 12}h login check-in ·{" "}
+                {status?.idleSleepMinutes ?? 20}m empty hibernate.
               </p>
             </div>
 
@@ -725,12 +762,18 @@ function FreeHostingPage() {
                 <div className="flex items-center gap-2">
                   <span
                     className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                      u.existingFreeServer.status === "active"
-                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                      u.existingFreeServer.status !== "active"
+                        ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                        : u.existingFreeServer.hibernatedAt
+                          ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                          : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                     }`}
                   >
-                    {u.existingFreeServer.status === "active" ? "Active Free Server" : "Suspended — Grace Period"}
+                    {u.existingFreeServer.status !== "active"
+                      ? "Suspended — Grace Period"
+                      : u.existingFreeServer.hibernatedAt
+                        ? "Hibernated"
+                        : "Active Free Server"}
                   </span>
                   {u.existingFreeServer.pteroServerId && (
                     <span className="font-mono text-[11px] text-zinc-400">
@@ -747,9 +790,23 @@ function FreeHostingPage() {
                   {u.existingFreeServer.suspendedReason && (
                     <span className="text-amber-300">· {u.existingFreeServer.suspendedReason}</span>
                   )}
+                  {u.existingFreeServer.hibernatedAt && u.existingFreeServer.hibernateReason && (
+                    <span className="text-sky-300">· {u.existingFreeServer.hibernateReason}</span>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {u.existingFreeServer.hibernatedAt && u.existingFreeServer.status === "active" && (
+                  <Button
+                    type="button"
+                    disabled={renewing}
+                    onClick={() => void handleWake(u.existingFreeServer!)}
+                    className="rounded-xl bg-sky-400 text-black font-semibold hover:bg-sky-300"
+                  >
+                    {renewing ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />}
+                    Wake Server
+                  </Button>
+                )}
                 <Button
                   type="button"
                   disabled={renewing}

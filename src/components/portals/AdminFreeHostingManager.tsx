@@ -24,6 +24,9 @@ interface FreeConfig {
   renewalDays: number;
   graceDeleteDays: number;
   idleSleepMinutes: number;
+  loginInactivityHours: number;
+  autoHibernateEmpty: boolean;
+  hibernateAllServers: boolean;
   requireVerifiedEmail: boolean;
   requireDiscordOauth: boolean;
   requireDiscordGuild: boolean;
@@ -179,6 +182,8 @@ export function AdminFreeHostingManager() {
         freeServers?: FreeServer[];
         suspendedExpired?: number;
         deletedPastGrace?: number;
+        stoppedInactiveLogin?: number;
+        hibernatedEmpty?: number;
       } = {};
       try {
         json = rawText ? (JSON.parse(rawText) as typeof json) : {};
@@ -198,7 +203,7 @@ export function AdminFreeHostingManager() {
       const extra = json.backendNote || json.message;
       const baseMsg =
         typeof json.suspendedExpired === "number"
-          ? `Cleanup done: ${json.suspendedExpired} suspended, ${json.deletedPastGrace ?? 0} deleted.`
+          ? `Sweep done: ${json.suspendedExpired} suspended, ${json.stoppedInactiveLogin ?? 0} stopped (no login), ${json.hibernatedEmpty ?? 0} hibernated (0 players), ${json.deletedPastGrace ?? 0} deleted.`
           : extra || "Saved to live Free Hosting configuration.";
       setNotice({ tone: "ok", text: baseMsg });
       toast.success(baseMsg);
@@ -740,6 +745,28 @@ export function AdminFreeHostingManager() {
               />
             </label>
             <label className="text-[11px] text-zinc-400 space-y-1">
+              No-Login Auto-Stop (hours)
+              <Input
+                type="number"
+                min={1}
+                max={168}
+                value={config.loginInactivityHours ?? 12}
+                onChange={(e) => setConfig({ ...config, loginInactivityHours: Number(e.target.value) })}
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
+              />
+            </label>
+            <label className="text-[11px] text-zinc-400 space-y-1">
+              Empty Hibernate (minutes)
+              <Input
+                type="number"
+                min={5}
+                max={240}
+                value={config.idleSleepMinutes ?? 20}
+                onChange={(e) => setConfig({ ...config, idleSleepMinutes: Number(e.target.value) })}
+                className="h-11 sm:h-9 border-white/10 bg-[#090B11] text-xs"
+              />
+            </label>
+            <label className="text-[11px] text-zinc-400 space-y-1">
               Discord Guild ID
               <Input
                 value={config.discordGuildId}
@@ -778,6 +805,8 @@ export function AdminFreeHostingManager() {
             {(
               [
                 ["enabled", "Free Hosting Live"],
+                ["autoHibernateEmpty", "Auto-Hibernate Empty Servers (0 players)"],
+                ["hibernateAllServers", "Hibernate All Game Servers"],
                 ["requireVerifiedEmail", "Require Verified Email"],
                 ["requireDiscordOauth", "Require Discord OAuth"],
                 ["requireDiscordGuild", "Require Discord Guild Member"],

@@ -10,8 +10,10 @@ import {
   buildSafeFreeStartupEnv,
   checkSlotAvailability,
   enforceHardFreeTierResourceCaps,
+  evaluateEmptyServerHibernate,
   isHardBlockedFreeEggName,
   isValidFreeServerIdentifier,
+  shouldAutoStopForLoginInactivity,
   validateFreeServerName,
   type FreeHostingPlan,
 } from "@/lib/server/free-hosting.server";
@@ -1053,5 +1055,133 @@ describe("Google AdSense — Free Services Only", () => {
       content: "ca-pub-5926090831336748",
     });
     expect(ADSENSE_HEAD_SCRIPTS[0].src).toBe(ADSENSE_SCRIPT_SRC);
+  });
+});
+
+describe("Free Hosting 12h No-Login Auto-Stop & Empty Server Auto-Hibernate", () => {
+  it("shouldAutoStopForLoginInactivity triggers cleanly at the configured hour boundary", () => {
+    const nowMs = Date.parse("2026-12-28T12:00:00.000Z");
+    const createdAt = "2026-12-20T00:00:00.000Z";
+
+    // 11h 59m ago -> keep running
+    expect(
+      shouldAutoStopForLoginInactivity({
+        lastLoginAt: new Date(nowMs - (11 * 60 + 59) * 60_000).toISOString(),
+        createdAt,
+        loginInactivityHours: 12,
+        nowMs,
+      }),
+    ).toBe(false);
+
+    // 12h 01m ago -> stop
+    expect(
+      shouldAutoStopForLoginInactivity({
+        lastLoginAt: new Date(nowMs - (12 * 60 + 1) * 60_000).toISOString(),
+        createdAt,
+        loginInactivityHours: 12,
+        nowMs,
+      }),
+    ).toBe(true);
+
+    // Custom 24h threshold
+    expect(
+      shouldAutoStopForLoginInactivity({
+        lastLoginAt: new Date(nowMs - 18 * 3600_000).toISOString(),
+        createdAt,
+        loginInactivityHours: 24,
+        nowMs,
+      }),
+    ).toBe(false);
+
+    // Missing lastLoginAt falls back to createdAt
+    expect(
+      shouldAutoStopForLoginInactivity({
+        lastLoginAt: null,
+        createdAt: new Date(nowMs - 13 * 3600_000).toISOString(),
+        loginInactivityHours: 12,
+        nowMs,
+      }),
+    ).toBe(true);
+  });
+
+  it("evaluateEmptyServerHibernate handles active, mark_idle, skip, hibernate, and unknown player counts", () => {
+    const nowMs = Date.parse("2026-12-28T12:00:00.000Z");
+
+    expect(
+      evaluateEmptyServerHibernate({ playersOnline: null, idleEmptySince: null, idleSleepMinutes: 20, nowMs }),
+    ).toBe("skip");
+
+    expect(
+      evaluateEmptyServerHibernate({
+        playersOnline: 3,
+        idleEmptySince: new Date(nowMs - 30 * 60_000).toISOString(),
+        idleSleepMinutes: 20,
+        nowMs,
+      }),
+    ).toBe("active");
+
+    expect(
+      evaluateEmptyServerHibernate({ playersOnline: 0, idleEmptySince: null, idleSleepMinutes: 20, nowMs }),
+    ).toBe("mark_idle");
+
+    expect(
+      evaluateEmptyServerHibernate({
+        playersOnline: 0,
+        idleEmptySince: new Date(nowMs - 19 * 60_000).toISOString(),
+        idleSleepMinutes: 20,
+        nowMs,
+      }),
+    ).toBe("skip");
+
+    expect(
+      evaluateEmptyServerHibernate({
+        playersOnline: 0,
+        idleEmptySince: new Date(nowMs - 20 * 60_000).toISOString(),
+        idleSleepMinutes: 20,
+        nowMs,
+      }),
+    ).toBe("hibernate");
+  });
+
+  it("probeMinecraftJavaPlayers parses real MC SLP JSON packets for 0 and 3 online players", async () => {
+    const net = await import("node:net");
+    const { probeMinecraftJavaPlayers } = await import("@/lib/server/game-player-probe.server");
+
+    const encodeVarInt = (value: number): Buffer => {
+      const bytes: number[] = [];
+      let v = value >>> 0;
+      do {
+        let t = v & 0x7f;
+        v >>>= 7;
+        if (v !== 0) t |= 0x80;
+        bytes.push(t);
+      } while (v !== 0);
+      return Buffer.from(bytes);
+    };
+
+    let mockPlayers = 0;
+    const srv = net.createServer((socket) => {
+      socket.once("data", () => {
+        const jsonBuf = Buffer.from(JSON.stringify({ players: { online: mockPlayers, max: 20 } }), "utf8");
+        const body = Buffer.concat([encodeVarInt(0x00), encodeVarInt(jsonBuf.length), jsonBuf]);
+        const packet = Buffer.concat([encodeVarInt(body.length), body]);
+        socket.write(packet);
+      });
+    });
+
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    const port = (srv.address() as { port: number }).port;
+
+    try {
+      mockPlayers = 0;
+      const r0 = await probeMinecraftJavaPlayers("127.0.0.1", port, 2000);
+      expect(r0).toEqual({ ok: true, protocol: "mc-java", playersOnline: 0 });
+
+      mockPlayers = 3;
+      const r3 = await probeMinecraftJavaPlayers("127.0.0.1", port, 2000);
+      expect(r3).toEqual({ ok: true, protocol: "mc-java", playersOnline: 3 });
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
   });
 });

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/free-hosting/renew/$serverId")({
         const { extractClientIp } = await import("@/lib/server/db-auth.server");
         const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
         const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { isValidFreeServerIdentifier, renewFreeServerForUser } = await import(
+        const { isValidFreeServerIdentifier, renewFreeServerForUser, wakeFreeServerForUser } = await import(
           "@/lib/server/free-hosting.server"
         );
 
@@ -44,10 +44,21 @@ export const Route = createFileRoute("/api/free-hosting/renew/$serverId")({
           );
         }
 
-        const result = await renewFreeServerForUser({
-          claims,
-          serverId,
-        });
+        let requestedAction: "renew" | "wake" = "renew";
+        try {
+          const rawBody = await request.text();
+          if (rawBody.trim()) {
+            const parsed = JSON.parse(rawBody) as { action?: unknown };
+            if (parsed.action === "wake") requestedAction = "wake";
+          }
+        } catch {
+          // Empty or non-JSON body defaults to renew
+        }
+
+        const result =
+          requestedAction === "wake"
+            ? await wakeFreeServerForUser({ claims, serverId })
+            : await renewFreeServerForUser({ claims, serverId });
         if (!result.ok) {
           return Response.json(result, {
             status: result.status,

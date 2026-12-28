@@ -587,6 +587,22 @@ run_maintain() {
     healed+=("disk-cleanup:${disk_pct}%")
   fi
 
+  # 2E-2. Periodic Game Server Auto-Stop (12h no-login) & Empty Auto-Hibernate Sweep
+  if [ -n "${SPARROWX_ADMIN_API_KEY:-}" ] && command -v curl >/dev/null 2>&1; then
+    local _app_port="${APP_HOST_PORT:-3000}"
+    local _sweep_stamp="/tmp/sparrowx-free-sweep.ts"
+    local _now_ep _last_ep=0
+    _now_ep="$(date +%s)"
+    _last_ep="$(cat "${_sweep_stamp}" 2>/dev/null || echo 0)"
+    if [ $((_now_ep - ${_last_ep:-0})) -ge 300 ]; then
+      printf '%s\n' "${_now_ep}" > "${_sweep_stamp}" 2>/dev/null || true
+      curl -fsS -m 20 -X POST "http://127.0.0.1:${_app_port}/api/admin/free-hosting" \
+        -H "Content-Type: application/json" \
+        -H "x-sparrowx-admin-key: ${SPARROWX_ADMIN_API_KEY}" \
+        -d '{"action":"run_cleanup"}' >/dev/null 2>&1 || true
+    fi
+  fi
+
   # 2F. Rotate maintainer log if > 5MB
   if [ -f "${LOG_FILE}" ] && [ "$(stat -c%s "${LOG_FILE}" 2>/dev/null || echo 0)" -gt 5242880 ]; then
     tail -n 500 "${LOG_FILE}" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "${LOG_FILE}"
