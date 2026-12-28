@@ -19,10 +19,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import {
-  IntelXeonChipPinIcon,
-  HardwarePinGridWatermark,
-} from "@/components/ui/ProcessorChipPinIcons";
+import { HardwarePinGridWatermark } from "@/components/ui/ProcessorChipPinIcons";
 import { IntelXeonGoldPricingSection } from "@/components/infra/IntelXeonGoldPricingSection";
 import { InfraPriceCard, type InfraPriceCardProps } from "@/components/infra/InfraPriceCard";
 export { InfraPriceCard, type InfraPriceCardProps };
@@ -500,16 +497,13 @@ export function SparrowxInfraEngine() {
               <HardwarePinGridWatermark accent="blue" />
               <div className="relative z-10 space-y-4">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                    <IntelXeonChipPinIcon className="size-12 sm:size-16 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
-                        Enterprise ECC Compute
-                      </p>
-                      <h3 className="mt-1 text-xl sm:text-2xl font-extrabold text-white">
-                        Core Compute Series
-                      </h3>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+                      Enterprise ECC Compute
+                    </p>
+                    <h3 className="mt-1 text-xl sm:text-2xl font-extrabold text-white">
+                      Core Compute Series
+                    </h3>
                   </div>
                 </div>
 

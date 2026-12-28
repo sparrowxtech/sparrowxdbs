@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
+import { InteractiveXeonProcessor } from "@/components/ui/ProcessorChipPinIcons";
 import {
   computePlanPrice,
   type BillingCycle,
@@ -41,32 +42,41 @@ export function InfraPriceCard({
         </span>
       </div>
 
-      {/* Plan Title & Allocation */}
-      <div className="mt-4 min-w-0">
-        <h3 className="text-lg font-bold tracking-tight text-white truncate">
-          {plan.name}
-        </h3>
-        <p className="mt-0.5 text-xs text-zinc-400 truncate">
-          {plan.cpuAllocation} · {plan.dedicatedIpv4Included ? "1 Dedicated IPv4" : "IPv6 + NAT IPv4"}
-        </p>
-      </div>
+      {/* Hardware Header: Plan Title + Price + Interactive Real Intel Xeon Processor */}
+      <div className="mt-4 flex items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-bold tracking-tight text-white truncate">
+            {plan.name}
+          </h3>
+          <p className="mt-0.5 text-xs text-zinc-400 truncate">
+            {plan.cpuAllocation} · {plan.dedicatedIpv4Included ? "1 Dedicated IPv4" : "IPv6 + NAT IPv4"}
+          </p>
 
-      {/* Dual-Currency Price */}
-      <div className="mt-4 tabular-nums min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            {primaryPrice.formattedMonthly}
-          </span>
-          <span className="text-sm font-medium text-zinc-400">/mo</span>
-          {primaryPrice.discountPct > 0 ? (
-            <span className="ml-auto font-mono text-[11px] font-semibold text-emerald-400 whitespace-nowrap">
-              Save {primaryPrice.discountPct}%
-            </span>
-          ) : null}
+          {/* Dual-Currency Price */}
+          <div className="mt-3.5 tabular-nums min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {primaryPrice.formattedMonthly}
+              </span>
+              <span className="text-sm font-medium text-zinc-400">/mo</span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <p className="font-mono text-xs text-zinc-500 truncate">
+                {secondaryPrice.formattedMonthly}/mo
+              </p>
+              {primaryPrice.discountPct > 0 ? (
+                <span className="font-mono text-[11px] font-semibold text-emerald-400 whitespace-nowrap">
+                  Save {primaryPrice.discountPct}%
+                </span>
+              ) : null}
+            </div>
+          </div>
         </div>
-        <p className="mt-1 font-mono text-xs text-zinc-500 truncate">
-          {secondaryPrice.formattedMonthly}/mo
-        </p>
+
+        <InteractiveXeonProcessor
+          size="md"
+          label={`${plan.name} Intel Xeon processor`}
+        />
       </div>
 
       {/* Clean 2x2 Spec Matrix */}

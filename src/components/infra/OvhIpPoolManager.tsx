@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight, ArrowUp, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, Trash2, Upload } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Globe, Network, Plus, RefreshCw, Rocket, RotateCcw, Server, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { OvhTunnelIpEntry, RegionIpPoolCounts } from "@/lib/server/ovh-ip-pool.server";
 import type {
   ManagedInfraServer,
@@ -14,8 +14,47 @@ interface OvhIpPoolManagerProps {
 }
 
 const REGION_PRESETS = [
+  { id: "auto", label: "Auto-Detect (IP GeoIP)", shortLabel: "AUTO", gateway: "", bridge: "" },
   { id: "in-mum", label: "Mumbai, India (in-mum · vmbr2)", shortLabel: "IN", gateway: "10.10.20.1", bridge: "vmbr2" },
+  { id: "sg-sin", label: "Singapore (sg-sin · vmbr1)", shortLabel: "SG", gateway: "10.10.10.1", bridge: "vmbr1" },
+  { id: "au-syd", label: "Sydney (au-syd · vmbr1)", shortLabel: "AU", gateway: "10.10.10.1", bridge: "vmbr1" },
+  { id: "eu-fra", label: "Frankfurt, EU (eu-fra · vmbr1)", shortLabel: "EU", gateway: "10.10.10.1", bridge: "vmbr1" },
+  { id: "us-east", label: "US East (us-east · vmbr1)", shortLabel: "US", gateway: "10.10.10.1", bridge: "vmbr1" },
 ] as const;
+
+const REGION_SHORT_LABELS: Record<string, string> = {
+  "in-mum": "IN",
+  "sg-sin": "SG",
+  "au-syd": "AU",
+  "eu-fra": "EU",
+  "us-east": "US",
+};
+
+async function parseJsonResponse<T>(
+  res: Response,
+): Promise<{ data: T | null; rawError: string }> {
+  const rawText = await res.text();
+  if (!rawText) {
+    return { data: null, rawError: res.ok ? "" : `HTTP ${res.status} ${res.statusText || "Error"}`.trim() };
+  }
+  try {
+    const parsed = JSON.parse(rawText) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return { data: parsed as T, rawError: "" };
+    }
+  } catch {
+    // Non-JSON response (e.g. Nginx 502/504 HTML gateway error)
+  }
+  const trimmed = rawText.trim();
+  const isHtml = /^<!doctype\s+html\b|^<html\b|<\/(?:html|body|head|title)>/i.test(trimmed);
+  if (isHtml || trimmed.length > 220) {
+    return {
+      data: null,
+      rawError: `Server returned HTTP ${res.status}${res.statusText ? ` (${res.statusText})` : ""} — please retry in a moment.`,
+    };
+  }
+  return { data: null, rawError: trimmed };
+}
 
 export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }: OvhIpPoolManagerProps) {
   const [entries, setEntries] = useState<OvhTunnelIpEntry[]>([]);
@@ -29,13 +68,14 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [maintainerLog, setMaintainerLog] = useState<string[]>([]);
 
-  // Single-add form
+  // Single-add form (defaults to Auto-Detect via GeoIP)
   const [publicIpv4, setPublicIpv4] = useState("");
   const [tunnelPrivateIp, setTunnelPrivateIp] = useState("");
-  const [gateway, setGateway] = useState("10.10.20.1");
-  const [bridge, setBridge] = useState("vmbr2");
-  const [region, setRegion] = useState("in-mum");
+  const [gateway, setGateway] = useState("");
+  const [bridge, setBridge] = useState("");
+  const [region, setRegion] = useState("auto");
   const [notes, setNotes] = useState("");
 
   const handleRegionChange = (nextRegion: string) => {
@@ -90,7 +130,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         setForbidden(true);
         return;
       }
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         total?: number;
@@ -101,9 +141,9 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
         templates?: ProxmoxTemplateSummary[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to load SparrowX Cloud IP pool.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to load SparrowX Cloud IP pool.");
         return;
       }
       setForbidden(false);
@@ -125,6 +165,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
     setNotice("");
     setBusy(true);
     try {
+      const isAuto = region === "auto";
       const res = await fetch("/api/infra/ip-pool", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -132,15 +173,19 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         body: JSON.stringify({
           publicIpv4: publicIpv4.trim(),
           ...(tunnelPrivateIp.trim() ? { tunnelPrivateIp: tunnelPrivateIp.trim() } : {}),
-          gateway: gateway.trim() || "10.10.20.1",
-          bridge: bridge.trim() || "vmbr2",
-          region: region.trim() || "in-mum",
+          ...(gateway.trim() ? { gateway: gateway.trim() } : {}),
+          ...(bridge.trim() ? { bridge: bridge.trim() } : {}),
+          region: region.trim() || "auto",
+          autoGeoRegion: isAuto,
+          force: true,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
+        updated?: boolean;
+        geoDetected?: { ok?: boolean; region?: string; countryCode?: string; city?: string };
         autoDeployTriggered?: number;
         entry?: OvhTunnelIpEntry;
         total?: number;
@@ -150,21 +195,32 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Could not add IP mapping.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Could not add or update IP mapping.");
         return;
       }
       applyPoolPayload(data);
       const assignedTunnel = data.entry?.tunnelPrivateIp || tunnelPrivateIp.trim();
+      const resolvedRegion = data.entry?.region || region;
+      const geoNote = data.geoDetected?.ok
+        ? ` [GeoIP: ${data.geoDetected.countryCode || resolvedRegion}${data.geoDetected.city ? ` · ${data.geoDetected.city}` : ""}]`
+        : "";
       const triggeredNote =
         data.autoDeployTriggered && data.autoDeployTriggered > 0
           ? ` Auto-deploying ${data.autoDeployTriggered} queued VM(s) by priority.`
           : "";
-      setNotice(`Added SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${assignedTunnel} (${region}).${triggeredNote}`);
+      setNotice(
+        `${data.updated ? "Force-updated" : "Added"} SparrowX Cloud IP pair ${publicIpv4.trim()} ↔ ${assignedTunnel} (${resolvedRegion})${geoNote}.${triggeredNote}`,
+      );
+      if (data.autoDeployTriggered && data.autoDeployTriggered > 0) {
+        onIpSwapped?.();
+      }
       setPublicIpv4("");
       setTunnelPrivateIp("");
       setNotes("");
+    } catch {
+      setError("Network error while saving IP mapping.");
     } finally {
       setBusy(false);
     }
@@ -183,12 +239,12 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         body: JSON.stringify({
           action: "bulk",
           lines: bulkLines,
-          gateway: gateway.trim() || "10.10.20.1",
-          bridge: bridge.trim() || "vmbr2",
-          region: region.trim() || "in-mum",
+          ...(gateway.trim() ? { gateway: gateway.trim() } : {}),
+          ...(bridge.trim() ? { bridge: bridge.trim() } : {}),
+          region: region === "auto" ? "in-mum" : region.trim() || "in-mum",
         }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         addedCount?: number;
@@ -201,17 +257,20 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Bulk import failed.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Bulk import failed.");
         return;
       }
       applyPoolPayload(data);
       setNotice(
         `Imported ${data.addedCount ?? 0} IP pair(s)${data.skipped && data.skipped.length > 0 ? ` (${data.skipped.length} skipped)` : ""}${data.autoDeployTriggered && data.autoDeployTriggered > 0 ? ` · Auto-deploying ${data.autoDeployTriggered} queued VM(s).` : ""}.`,
       );
+      if (data.autoDeployTriggered && data.autoDeployTriggered > 0) onIpSwapped?.();
       setBulkLines("");
       setShowBulk(false);
+    } catch {
+      setError("Network error during bulk IP import.");
     } finally {
       setBusy(false);
     }
@@ -228,7 +287,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         credentials: "include",
         body: JSON.stringify({ action: "release", id }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         total?: number;
@@ -238,13 +297,15 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to release IP.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to release IP.");
         return;
       }
       applyPoolPayload(data);
       setNotice("IP pair released back to the free IP pool.");
+    } catch {
+      setError("Network error while releasing IP.");
     } finally {
       setBusy(false);
     }
@@ -259,7 +320,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         method: "DELETE",
         credentials: "include",
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         total?: number;
@@ -269,13 +330,15 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to delete IP.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to delete IP.");
         return;
       }
       applyPoolPayload(data);
       setNotice("Removed IP pair from pool.");
+    } catch {
+      setError("Network error while deleting IP.");
     } finally {
       setBusy(false);
     }
@@ -290,12 +353,13 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ action: "retry_queued", includeFailed: true }),
+        body: JSON.stringify({ action: "retry_queued", includeFailed: true, force: true }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         autoDeployTriggered?: number;
+        actions?: string[];
         reason?: string;
         total?: number;
         free?: number;
@@ -304,19 +368,121 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to trigger queued VM deployment.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to trigger queued VM deployment.");
         return;
       }
       applyPoolPayload(data);
+      if (Array.isArray(data.actions) && data.actions.length > 0) {
+        setMaintainerLog(data.actions);
+      }
       setNotice(
         data.autoDeployTriggered && data.autoDeployTriggered > 0
-          ? `Triggered auto-deploy for ${data.autoDeployTriggered} queued VM(s).`
+          ? `Force-triggered auto-deploy for ${data.autoDeployTriggered} queued VM(s).`
           : data.reason || "No queued VMs waiting for an IP right now.",
       );
+      if (data.autoDeployTriggered && data.autoDeployTriggered > 0) {
+        onIpSwapped?.();
+      }
     } catch {
       setError("Network error while triggering queued VM deployment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminMaintain = async () => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "admin_maintain" }),
+      });
+      const { data, rawError } = await parseJsonResponse<{
+        ok?: boolean;
+        error?: string;
+        actions?: string[];
+        geoAdaptedCount?: number;
+        syncedCount?: number;
+        releasedOrphans?: number;
+        autoDeployTriggered?: number;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
+        entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Auto-maintain run failed.");
+        return;
+      }
+      applyPoolPayload(data);
+      if (Array.isArray(data.actions)) setMaintainerLog(data.actions);
+      setNotice(
+        `Auto-Maintain complete: ${data.geoAdaptedCount ?? 0} GeoIP adapted · ${data.syncedCount ?? 0} synced · ${data.releasedOrphans ?? 0} orphan(s) freed · ${data.autoDeployTriggered ?? 0} VM(s) deploying.`,
+      );
+      if ((data.autoDeployTriggered ?? 0) > 0 || (data.releasedOrphans ?? 0) > 0) {
+        onIpSwapped?.();
+      }
+    } catch {
+      setError("Network error while running Auto-Maintain & Force Heal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGeoScan = async () => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/infra/ip-pool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "geo_scan", includeAssigned: false }),
+      });
+      const { data, rawError } = await parseJsonResponse<{
+        ok?: boolean;
+        error?: string;
+        scannedCount?: number;
+        updatedCount?: number;
+        autoDeployTriggered?: number;
+        updates?: Array<{ publicIpv4: string; previousRegion: string; nextRegion: string; geoCountryCode?: string }>;
+        total?: number;
+        free?: number;
+        natReady?: number;
+        assigned?: number;
+        byRegion?: Record<string, RegionIpPoolCounts>;
+        entries?: OvhTunnelIpEntry[];
+        queuedServers?: QueuedAwaitingIpServer[];
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "GeoIP region scan failed.");
+        return;
+      }
+      applyPoolPayload(data);
+      if (Array.isArray(data.updates) && data.updates.length > 0) {
+        setMaintainerLog(
+          data.updates.map(
+            (u) =>
+              `GeoIP adapted ${u.publicIpv4}: ${u.previousRegion} → ${u.nextRegion}${u.geoCountryCode ? ` (${u.geoCountryCode})` : ""}.`,
+          ),
+        );
+      }
+      setNotice(
+        `GeoIP scan checked ${data.scannedCount ?? 0} IP(s) · ${data.updatedCount ?? 0} region-adapted${(data.autoDeployTriggered ?? 0) > 0 ? ` · ${data.autoDeployTriggered} queued VM(s) deploying` : ""}.`,
+      );
+      if ((data.autoDeployTriggered ?? 0) > 0) onIpSwapped?.();
+    } catch {
+      setError("Network error while scanning IP geolocation.");
     } finally {
       setBusy(false);
     }
@@ -338,7 +504,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
           priority: nextPriority,
         }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         total?: number;
@@ -348,9 +514,9 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to update queue priority.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to update queue priority.");
         return;
       }
       applyPoolPayload(data);
@@ -371,12 +537,20 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ action: "sync_ovh", region }),
+        body: JSON.stringify({
+          action: "sync_ovh",
+          region: "auto",
+          adaptRegionByGeo: true,
+          force: true,
+        }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         addedCount?: number;
+        updatedCount?: number;
+        geoAdaptedCount?: number;
+        endpointUsed?: string;
         discoveredCount?: number;
         autoDeployTriggered?: number;
         total?: number;
@@ -386,25 +560,28 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Failed to sync upstream Additional IPs.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "Failed to sync upstream Additional IPs.");
         return;
       }
       applyPoolPayload(data);
       const addedCount = data.addedCount ?? 0;
+      const geoAdapted = data.geoAdaptedCount ?? 0;
       const discoveredCount = data.discoveredCount ?? 0;
       const drainNote =
         data.autoDeployTriggered && data.autoDeployTriggered > 0
-          ? ` · Auto-deploying ${data.autoDeployTriggered} queued VM(s).`
+          ? ` · Auto-deploying ${data.autoDeployTriggered} queued VM(s)`
           : "";
+      const epNote = data.endpointUsed ? ` [${data.endpointUsed}]` : "";
       setNotice(
-        addedCount > 0
-          ? `Synced ${addedCount} new Cloud IP(s) (${discoveredCount} discovered for ${region})${drainNote}.`
-          : `Upstream IP check complete (${discoveredCount} IP(s) discovered) — pool is already up to date.`,
+        addedCount > 0 || geoAdapted > 0
+          ? `Synced${epNote}: ${discoveredCount} discovered · ${addedCount} added · ${geoAdapted} region-adapted by GeoIP${drainNote}.`
+          : `Upstream IP check complete${epNote} (${discoveredCount} IP(s) discovered) — pool is already up to date.`,
       );
+      if ((data.autoDeployTriggered ?? 0) > 0) onIpSwapped?.();
     } catch {
-      setError("Network error while syncing Cloud Additional IPs.");
+      setError("Network error while syncing Cloud Additional IPs. Check server reachability and retry.");
     } finally {
       setBusy(false);
     }
@@ -428,7 +605,7 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
           forceReboot: swapForceReboot,
         }),
       });
-      const data = (await res.json()) as {
+      const { data, rawError } = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         previousIp?: string;
@@ -444,9 +621,9 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         byRegion?: Record<string, RegionIpPoolCounts>;
         entries?: OvhTunnelIpEntry[];
         queuedServers?: QueuedAwaitingIpServer[];
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "IP swap failed.");
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || rawError || "IP swap failed.");
         return;
       }
       applyPoolPayload(data);
@@ -514,12 +691,30 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            disabled={busy || loading}
+            onClick={() => void handleAdminMaintain()}
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-45"
+          >
+            <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Auto-Maintain &amp; Force Heal</span>
+          </button>
+          <button
+            type="button"
             disabled={busy || counts.free <= 0}
             onClick={() => void handleRetryQueued()}
             className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 cursor-pointer disabled:opacity-45"
           >
             <Rocket className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Deploy Queued VMs</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => void handleGeoScan()}
+            className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-semibold text-cyan-200 cursor-pointer disabled:opacity-45"
+          >
+            <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Scan GeoIP</span>
           </button>
           <button
             type="button"
@@ -572,7 +767,14 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             Live Instant-Clone OS Templates ({templates.length})
           </span>
           <span className="text-[11px] font-mono text-emerald-300 break-words">
-            Free: {counts.free} ({REGION_PRESETS.map((p) => `${p.shortLabel}: ${byRegion[p.id]?.free ?? 0}`).join(" · ")}) · NAT Ready: {counts.natReady} · Assigned: {counts.assigned}
+            Free: {counts.free} (
+            {Object.keys(byRegion).length > 0
+              ? Object.keys(byRegion)
+                  .sort()
+                  .map((r) => `${REGION_SHORT_LABELS[r] || r.toUpperCase()}: ${byRegion[r]?.free ?? 0}`)
+                  .join(" · ")
+              : "IN: 0"}
+            ) · NAT Ready: {counts.natReady} · Assigned: {counts.assigned}
           </span>
         </div>
         {templates.length === 0 ? (
@@ -603,6 +805,27 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
       {notice && (
         <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
           {notice}
+        </div>
+      )}
+      {maintainerLog.length > 0 && (
+        <div className="rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-3.5 py-2.5 text-[11px] font-mono text-sky-100 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-sky-300 font-semibold uppercase tracking-wider text-[10px]">
+            <span>Maintainer Action Log</span>
+            <button
+              type="button"
+              onClick={() => setMaintainerLog([])}
+              className="text-zinc-400 hover:text-white cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+          <ul className="space-y-0.5 list-disc list-inside text-zinc-200">
+            {maintainerLog.map((line, idx) => (
+              <li key={idx} className="break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -752,21 +975,35 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
             type="text"
             value={tunnelPrivateIp}
             onChange={(e) => setTunnelPrivateIp(e.target.value)}
-            placeholder={region === "in-mum" ? "Auto (10.10.20.x)" : "Auto (10.10.10.x)"}
+            placeholder={
+              region === "auto"
+                ? "Auto by GeoIP"
+                : region === "in-mum"
+                  ? "Auto (10.10.20.x)"
+                  : "Auto (10.10.10.x)"
+            }
             className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={gateway}
             onChange={(e) => setGateway(e.target.value)}
-            placeholder={region === "in-mum" ? "GW 10.10.20.1" : "GW 10.10.10.1"}
+            placeholder={
+              region === "auto"
+                ? "Auto by GeoIP"
+                : region === "in-mum"
+                  ? "GW 10.10.20.1"
+                  : "GW 10.10.10.1"
+            }
             className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <input
             type="text"
             value={bridge}
             onChange={(e) => setBridge(e.target.value)}
-            placeholder={region === "in-mum" ? "vmbr2" : "vmbr1"}
+            placeholder={
+              region === "auto" ? "Auto by GeoIP" : region === "in-mum" ? "vmbr2" : "vmbr1"
+            }
             className="min-h-[44px] rounded-lg border border-white/15 bg-[#04060A] px-3 text-xs font-mono text-white placeholder:text-zinc-500"
           />
           <button
@@ -946,6 +1183,11 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
                 <div className="min-w-0">
                   <span className="block text-[10px] uppercase text-zinc-500">Region</span>
                   <span className="text-zinc-200">{entry.region}</span>
+                  {(entry.geoCountryCode || entry.geoCity) && (
+                    <span className="block text-[10px] text-sky-400 truncate">
+                      {[entry.geoCountryCode, entry.geoCity].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <span className="block text-[10px] uppercase text-zinc-500">Tunnel / Bridge</span>
@@ -1031,7 +1273,14 @@ export function OvhIpPoolManager({ initialTemplates, servers = [], onIpSwapped }
               filteredEntries.map((entry) => (
                 <tr key={entry.id} className="hover:bg-white/[0.02]">
                   <td className="px-3.5 py-2.5 text-white font-semibold">{entry.publicIpv4}</td>
-                  <td className="px-3.5 py-2.5 text-zinc-200">{entry.region}</td>
+                  <td className="px-3.5 py-2.5 text-zinc-200">
+                    <div>{entry.region}</div>
+                    {(entry.geoCountryCode || entry.geoCity) && (
+                      <div className="text-[10px] text-sky-400">
+                        {[entry.geoCountryCode, entry.geoCity].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-3.5 py-2.5 text-sky-300">
                     {entry.tunnelPrivateIp}/{entry.cidrPrefix} <span className="text-zinc-400">({entry.bridge})</span>
                   </td>

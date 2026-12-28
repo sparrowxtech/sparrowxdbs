@@ -105,7 +105,167 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             );
           }
 
+          if (body.action === "admin_maintain") {
+            const actions: string[] = [];
+            let geoAdaptedCount = 0;
+            let syncedCount = 0;
+            let releasedOrphans = 0;
+
+            // Phase 1: GeoIP scan & automatic region adaptation on free IPs
+            const geoRes = await mod.reconcilePoolRegionsByGeo({ includeAssigned: false });
+            geoAdaptedCount += geoRes.updatedCount;
+            if (geoRes.updatedCount > 0) {
+              for (const u of geoRes.updates) {
+                actions.push(
+                  `GeoIP adapted ${u.publicIpv4}: ${u.previousRegion} → ${u.nextRegion}${u.geoCountryCode ? ` (${u.geoCountryCode}${u.geoCity ? ` · ${u.geoCity}` : ""})` : ""}.`,
+                );
+              }
+            } else {
+              actions.push(`GeoIP scan checked ${geoRes.scannedCount} free IP(s).`);
+            }
+
+            // Phase 2: Sync upstream OVHcloud Additional IPs if configured (non-fatal)
+            const hasOvhKeys = Boolean(
+              process.env.OVH_APP_KEY?.trim() &&
+                process.env.OVH_APP_SECRET?.trim() &&
+                process.env.OVH_CONSUMER_KEY?.trim(),
+            );
+            if (hasOvhKeys) {
+              const syncRes = await mod.syncOvhApiAdditionalIps({
+                region: "auto",
+                adaptRegionByGeo: true,
+                force: true,
+              });
+              if (syncRes.ok) {
+                syncedCount = syncRes.added.length;
+                geoAdaptedCount += syncRes.geoAdaptedCount;
+                actions.push(
+                  `OVH API sync complete (${syncRes.endpointUsed || "auto"}): ${syncRes.discoveredCount} discovered, ${syncRes.added.length} added, ${syncRes.geoAdaptedCount} region-adapted.`,
+                );
+              } else {
+                actions.push(
+                  `OVH API sync skipped: ${syncRes.error || "upstream unreachable"} (continuing local self-heal).`,
+                );
+              }
+            }
+
+            // Phase 3: Reconcile duplicate / orphaned IP assignments
+            const {
+              drainAwaitingIpServers,
+              listManagedInfraServers,
+              listQueuedAwaitingIpServers,
+            } = await import("@/lib/server/proxmox.server");
+            const { servers: liveServers } = await listManagedInfraServers({
+              reconcileIpAssignments: true,
+            });
+            const liveById = new Map(liveServers.map((s) => [s.id, s]));
+            const liveByIp = new Set(liveServers.map((s) => s.ipv4).filter(Boolean));
+            const liveByVmid = new Set(
+              liveServers
+                .filter((s) => s.subscriptionStatus !== "terminated" && typeof s.vmid === "number" && s.vmid > 0)
+                .map((s) => s.vmid),
+            );
+            const poolEntries = await mod.listOvhTunnelIps();
+            for (const entry of poolEntries) {
+              if (entry.status !== "assigned") continue;
+              const serverMatch = entry.assignedServerId ? liveById.get(entry.assignedServerId) : undefined;
+              const isTerminated = serverMatch?.subscriptionStatus === "terminated";
+              const stillHeldByLiveVm =
+                liveByIp.has(entry.publicIpv4) ||
+                (typeof entry.assignedVmid === "number" && liveByVmid.has(entry.assignedVmid));
+              if ((entry.assignedServerId && !serverMatch && !stillHeldByLiveVm) || (isTerminated && !stillHeldByLiveVm)) {
+                const released = await mod.releaseOvhTunnelIp(entry.id);
+                if (released) {
+                  releasedOrphans += 1;
+                  actions.push(
+                    `Released orphaned IP ${entry.publicIpv4} back to free pool (${entry.assignedServerId || "missing server"}).`,
+                  );
+                }
+              }
+            }
+
+            // Phase 4: Force-deploy stuck/queued VMs (adapting a free NAT-ready IP if needed)
+            const drain = await drainAwaitingIpServers({
+              includeFailed: true,
+              forceAdoptCrossRegion: true,
+            });
+            if (drain.actions && drain.actions.length > 0) {
+              actions.push(...drain.actions);
+            }
+            if (drain.triggeredIds.length > 0) {
+              actions.push(
+                `Force-triggered Proxmox deployment for ${drain.triggeredIds.length} queued/failed server(s).`,
+              );
+            } else if (drain.reason) {
+              actions.push(drain.reason);
+            }
+
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ok: true,
+                actions,
+                geoAdaptedCount,
+                syncedCount,
+                releasedOrphans,
+                autoDeployTriggered: drain.triggeredIds.length,
+                triggeredServerIds: drain.triggeredIds,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "geo_scan") {
+            const geoRes = await mod.reconcilePoolRegionsByGeo({
+              includeAssigned: body.includeAssigned === true,
+            });
+            let autoDeployTriggered = 0;
+            let triggeredServerIds: string[] = [];
+            const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
+              "@/lib/server/proxmox.server"
+            );
+            if (geoRes.updatedCount > 0) {
+              const affectedRegions = Array.from(
+                new Set(geoRes.updates.map((u) => mod.normalizeInfraRegion(u.nextRegion))),
+              );
+              for (const reg of affectedRegions) {
+                const drain = await drainAwaitingIpServers({ includeFailed: true, region: reg });
+                autoDeployTriggered += drain.triggeredIds.length;
+                triggeredServerIds.push(...drain.triggeredIds);
+              }
+            }
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ok: true,
+                scannedCount: geoRes.scannedCount,
+                updatedCount: geoRes.updatedCount,
+                updates: geoRes.updates,
+                failures: geoRes.failures,
+                autoDeployTriggered,
+                triggeredServerIds,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+              },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
           if (body.action === "retry_queued") {
+            const forceMode = body.force === true;
+            const actions: string[] = [];
+            let geoAdaptedCount = 0;
+            if (forceMode) {
+              const geoRes = await mod.reconcilePoolRegionsByGeo({ includeAssigned: false });
+              geoAdaptedCount = geoRes.updatedCount;
+              if (geoRes.updatedCount > 0) {
+                for (const u of geoRes.updates) {
+                  actions.push(`GeoIP adapted ${u.publicIpv4}: ${u.previousRegion} → ${u.nextRegion}.`);
+                }
+              }
+            }
             const {
               drainAwaitingIpServers,
               getProxmoxConfigStatus,
@@ -119,7 +279,11 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             const drain = await drainAwaitingIpServers({
               includeFailed: body.includeFailed === true,
               ...(regionFilter ? { region: regionFilter } : {}),
+              ...(forceMode ? { forceAdoptCrossRegion: true } : {}),
             });
+            if (drain.actions && drain.actions.length > 0) {
+              actions.push(...drain.actions);
+            }
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               {
@@ -127,6 +291,8 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 queuedCount: drain.queuedCount,
                 autoDeployTriggered: drain.triggeredIds.length,
                 triggeredServerIds: drain.triggeredIds,
+                geoAdaptedCount,
+                ...(actions.length > 0 ? { actions } : {}),
                 ...(drain.reason ? { reason: drain.reason } : {}),
                 proxmoxConfigured: cfg.configured,
                 proxmoxNode: cfg.node,
@@ -272,17 +438,27 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             const regionFilter =
               typeof body.region === "string" && body.region.trim()
                 ? body.region.trim()
-                : "in-mum";
-            const syncRes = await mod.syncOvhApiAdditionalIps({ region: regionFilter });
+                : "auto";
+            const syncRes = await mod.syncOvhApiAdditionalIps({
+              region: regionFilter,
+              adaptRegionByGeo: body.adaptRegionByGeo !== false,
+              force: body.force !== false,
+            });
             let autoDeployTriggered = 0;
             let triggeredServerIds: string[] = [];
             const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
               "@/lib/server/proxmox.server"
             );
-            if (syncRes.added.length > 0) {
-              const drain = await drainAwaitingIpServers({ region: regionFilter });
-              autoDeployTriggered = drain.triggeredIds.length;
-              triggeredServerIds = drain.triggeredIds;
+            const changedEntries = [...syncRes.added, ...syncRes.updated];
+            if (changedEntries.length > 0) {
+              const affectedRegions = Array.from(
+                new Set(changedEntries.map((entry) => mod.normalizeInfraRegion(entry.region))),
+              );
+              for (const reg of affectedRegions) {
+                const drain = await drainAwaitingIpServers({ includeFailed: true, region: reg });
+                autoDeployTriggered += drain.triggeredIds.length;
+                triggeredServerIds.push(...drain.triggeredIds);
+              }
             }
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
@@ -291,6 +467,9 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 configured: syncRes.configured,
                 discoveredCount: syncRes.discoveredCount,
                 addedCount: syncRes.added.length,
+                updatedCount: syncRes.updated.length,
+                geoAdaptedCount: syncRes.geoAdaptedCount,
+                ...(syncRes.endpointUsed ? { endpointUsed: syncRes.endpointUsed } : {}),
                 skipped: syncRes.skipped,
                 autoDeployTriggered,
                 triggeredServerIds,
@@ -320,6 +499,10 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             ...(typeof body.notes === "string" && body.notes.trim()
               ? { notes: body.notes.trim() }
               : {}),
+            ...(body.force === true ? { force: true } : {}),
+            ...(body.region === "auto" || body.autoGeoRegion === true
+              ? { autoGeoRegion: true }
+              : {}),
           });
 
           if (!added.ok) {
@@ -340,16 +523,22 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             {
               ok: true,
               entry: added.entry,
+              updated: Boolean(added.updated),
+              ...(added.geoDetected ? { geoDetected: added.geoDetected } : {}),
               autoDeployTriggered: drain.triggeredIds.length,
               triggeredServerIds: drain.triggeredIds,
               queuedServers: listQueuedAwaitingIpServers(),
               ...summary,
             },
-            { status: 201, headers: { "Cache-Control": "no-store" } },
+            { status: added.updated ? 200 : 201, headers: { "Cache-Control": "no-store" } },
           );
-        } catch {
+        } catch (err) {
+          const message =
+            err instanceof Error && err.message && err.message.length <= 200
+              ? err.message
+              : "Invalid request payload.";
           return Response.json(
-            { ok: false, error: "Invalid request payload." },
+            { ok: false, error: message },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }

@@ -23,9 +23,34 @@ export interface OvhTunnelIpEntry {
   notes?: string | undefined;
   natBound?: boolean | undefined;
   natBoundAt?: string | undefined;
+  geoCountryCode?: string | undefined;
+  geoCountry?: string | undefined;
+  geoCity?: string | undefined;
+  geoIsp?: string | undefined;
+  geoDetectedRegion?: string | undefined;
+  geoScannedAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface IpGeoScanResult {
+  ok: boolean;
+  ip: string;
+  region: string;
+  countryCode?: string | undefined;
+  country?: string | undefined;
+  city?: string | undefined;
+  isp?: string | undefined;
+  source: "ip-api" | "ipwho" | "cache" | "fallback";
+}
+
+interface GeoCacheItem {
+  value: IpGeoScanResult;
+  expiresAt: number;
+}
+
+const GEO_CACHE_TTL_MS = 5 * 60 * 1000;
+const geoScanCache = new Map<string, GeoCacheItem>();
 
 interface IpPoolDiskState {
   entries: OvhTunnelIpEntry[];
@@ -78,8 +103,31 @@ export function normalizeInfraRegion(region?: string): string {
   if (raw === "sg-sin" || raw === "sg-sin1" || raw === "singapore" || raw === "sg") {
     return "sg-sin";
   }
-  if (raw === "au-syd" || raw === "sydney" || raw === "au") {
+  if (raw === "au-syd" || raw === "sydney" || raw === "au" || raw === "nz") {
     return "au-syd";
+  }
+  if (
+    raw === "eu-fra" ||
+    raw === "de-fra" ||
+    raw === "frankfurt" ||
+    raw === "europe" ||
+    raw === "eu" ||
+    raw === "fr" ||
+    raw === "de" ||
+    raw === "uk" ||
+    raw === "gb"
+  ) {
+    return "eu-fra";
+  }
+  if (
+    raw === "us-east" ||
+    raw === "us-west" ||
+    raw === "usa" ||
+    raw === "us" ||
+    raw === "ca" ||
+    raw === "north-america"
+  ) {
+    return "us-east";
   }
   return raw.slice(0, 32);
 }
@@ -92,9 +140,50 @@ function getRegionAliases(canonicalRegion: string): string[] {
     return ["sg-sin", "sg-sin1", "singapore", "sg"];
   }
   if (canonicalRegion === "au-syd") {
-    return ["au-syd", "sydney", "au"];
+    return ["au-syd", "sydney", "au", "nz"];
+  }
+  if (canonicalRegion === "eu-fra") {
+    return ["eu-fra", "de-fra", "frankfurt", "europe", "eu", "fr", "de", "uk", "gb"];
+  }
+  if (canonicalRegion === "us-east") {
+    return ["us-east", "us-west", "usa", "us", "ca", "north-america"];
   }
   return [canonicalRegion];
+}
+
+export function mapCountryToInfraRegion(countryCode?: string): string {
+  const cc = (countryCode || "").trim().toUpperCase();
+  if (!cc) return "sg-sin";
+  if (["IN", "LK", "BD", "NP", "BT", "MV", "PK"].includes(cc)) return "in-mum";
+  if (["SG", "MY", "ID", "TH", "VN", "PH", "HK", "JP", "KR", "TW"].includes(cc)) return "sg-sin";
+  if (["AU", "NZ"].includes(cc)) return "au-syd";
+  if (
+    [
+      "DE",
+      "FR",
+      "GB",
+      "NL",
+      "PL",
+      "IT",
+      "ES",
+      "SE",
+      "FI",
+      "CH",
+      "AT",
+      "BE",
+      "IE",
+      "CZ",
+      "PT",
+      "NO",
+      "DK",
+      "RO",
+      "BG",
+    ].includes(cc)
+  ) {
+    return "eu-fra";
+  }
+  if (["US", "CA", "MX"].includes(cc)) return "us-east";
+  return "sg-sin";
 }
 
 export function getRegionNetworkDefaults(region?: string): RegionNetworkDefaults {
@@ -130,9 +219,14 @@ export function getRegionNetworkDefaults(region?: string): RegionNetworkDefaults
   const gateway = getDefaultGateway();
   const bridge = getDefaultBridge();
   const subnetPrefix = gateway.replace(/\.\d+$/, "") || "10.10.10";
+  const labelMap: Record<string, string> = {
+    "au-syd": "Sydney, Australia",
+    "eu-fra": "Frankfurt, EU",
+    "us-east": "US East",
+  };
   return {
     region: canonical,
-    label: canonical === "au-syd" ? "Sydney, Australia" : canonical,
+    label: labelMap[canonical] || canonical,
     bridge,
     gateway,
     subnetPrefix,
@@ -220,11 +314,23 @@ async function ensurePgTable(pool: pg.Pool): Promise<boolean> {
         notes TEXT,
         nat_bound BOOLEAN NOT NULL DEFAULT FALSE,
         nat_bound_at TIMESTAMPTZ,
+        geo_country_code TEXT,
+        geo_country TEXT,
+        geo_city TEXT,
+        geo_isp TEXT,
+        geo_detected_region TEXT,
+        geo_scanned_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS nat_bound_at TIMESTAMPTZ;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_country_code TEXT;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_country TEXT;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_city TEXT;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_isp TEXT;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_detected_region TEXT;
+      ALTER TABLE public.infra_ip_pool ADD COLUMN IF NOT EXISTS geo_scanned_at TIMESTAMPTZ;
     `);
     pgSchemaReady = true;
     return true;
@@ -273,6 +379,12 @@ function mapPgRow(row: Record<string, unknown>): OvhTunnelIpEntry {
     ...(row.notes ? { notes: String(row.notes) } : {}),
     ...(row.nat_bound !== undefined ? { natBound: Boolean(row.nat_bound) } : {}),
     ...(row.nat_bound_at ? { natBoundAt: new Date(String(row.nat_bound_at)).toISOString() } : {}),
+    ...(row.geo_country_code ? { geoCountryCode: String(row.geo_country_code) } : {}),
+    ...(row.geo_country ? { geoCountry: String(row.geo_country) } : {}),
+    ...(row.geo_city ? { geoCity: String(row.geo_city) } : {}),
+    ...(row.geo_isp ? { geoIsp: String(row.geo_isp) } : {}),
+    ...(row.geo_detected_region ? { geoDetectedRegion: String(row.geo_detected_region) } : {}),
+    ...(row.geo_scanned_at ? { geoScannedAt: new Date(String(row.geo_scanned_at)).toISOString() } : {}),
     createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : new Date().toISOString(),
   };
@@ -286,14 +398,30 @@ async function syncEntryToPg(entry: OvhTunnelIpEntry): Promise<void> {
       `
       INSERT INTO public.infra_ip_pool (
         id, public_ipv4, tunnel_private_ip, cidr_prefix, gateway, bridge, region,
-        status, assigned_server_id, assigned_vmid, assigned_owner_email, notes, created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        status, assigned_server_id, assigned_vmid, assigned_owner_email, notes,
+        nat_bound, nat_bound_at,
+        geo_country_code, geo_country, geo_city, geo_isp, geo_detected_region, geo_scanned_at,
+        created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
       ON CONFLICT (id) DO UPDATE SET
+        tunnel_private_ip = EXCLUDED.tunnel_private_ip,
+        cidr_prefix = EXCLUDED.cidr_prefix,
+        gateway = EXCLUDED.gateway,
+        bridge = EXCLUDED.bridge,
+        region = EXCLUDED.region,
         status = EXCLUDED.status,
         assigned_server_id = EXCLUDED.assigned_server_id,
         assigned_vmid = EXCLUDED.assigned_vmid,
         assigned_owner_email = EXCLUDED.assigned_owner_email,
         notes = EXCLUDED.notes,
+        nat_bound = EXCLUDED.nat_bound,
+        nat_bound_at = EXCLUDED.nat_bound_at,
+        geo_country_code = EXCLUDED.geo_country_code,
+        geo_country = EXCLUDED.geo_country,
+        geo_city = EXCLUDED.geo_city,
+        geo_isp = EXCLUDED.geo_isp,
+        geo_detected_region = EXCLUDED.geo_detected_region,
+        geo_scanned_at = EXCLUDED.geo_scanned_at,
         updated_at = EXCLUDED.updated_at
       `,
       [
@@ -309,6 +437,14 @@ async function syncEntryToPg(entry: OvhTunnelIpEntry): Promise<void> {
         entry.assignedVmid ?? null,
         entry.assignedOwnerEmail ?? null,
         entry.notes ?? null,
+        entry.natBound ?? false,
+        entry.natBoundAt ?? null,
+        entry.geoCountryCode ?? null,
+        entry.geoCountry ?? null,
+        entry.geoCity ?? null,
+        entry.geoIsp ?? null,
+        entry.geoDetectedRegion ?? null,
+        entry.geoScannedAt ?? null,
         entry.createdAt,
         entry.updatedAt,
       ],
@@ -327,8 +463,10 @@ async function insertDiskEntryToPg(
     INSERT INTO public.infra_ip_pool (
       id, public_ipv4, tunnel_private_ip, cidr_prefix, gateway, bridge, region,
       status, assigned_server_id, assigned_vmid, assigned_owner_email, notes,
-      nat_bound, nat_bound_at, created_at, updated_at
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      nat_bound, nat_bound_at,
+      geo_country_code, geo_country, geo_city, geo_isp, geo_detected_region, geo_scanned_at,
+      created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
     ON CONFLICT DO NOTHING
     `,
     [
@@ -346,6 +484,12 @@ async function insertDiskEntryToPg(
       entry.notes ?? null,
       entry.natBound ?? false,
       entry.natBoundAt ?? null,
+      entry.geoCountryCode ?? null,
+      entry.geoCountry ?? null,
+      entry.geoCity ?? null,
+      entry.geoIsp ?? null,
+      entry.geoDetectedRegion ?? null,
+      entry.geoScannedAt ?? null,
       entry.createdAt,
       entry.updatedAt,
     ],
@@ -440,6 +584,7 @@ async function seedFromEnvIfNeeded(): Promise<void> {
 export function resetOvhIpPoolForTests(): void {
   envSeedApplied = false;
   pgSchemaReady = false;
+  geoScanCache.clear();
   const fp = getDiskPath();
   try {
     if (fs.existsSync(fp)) fs.unlinkSync(fp);
@@ -552,6 +697,263 @@ export async function allocateNextTunnelPrivateIp(region?: string): Promise<stri
   return null;
 }
 
+function parseIpAndCidr(raw?: string): { ip: string; cidr?: number } {
+  const clean = (raw || "").trim();
+  if (!clean) return { ip: "" };
+  const [ipPart = "", cidrPart] = clean.split("/");
+  const ip = ipPart.trim();
+  if (cidrPart !== undefined && cidrPart.trim() !== "") {
+    const n = Number(cidrPart.trim());
+    if (Number.isInteger(n) && n >= 8 && n <= 32) {
+      return { ip, cidr: n };
+    }
+  }
+  return { ip };
+}
+
+function applyGeoToEntry(entry: OvhTunnelIpEntry, geo: IpGeoScanResult): void {
+  const now = new Date().toISOString();
+  if (geo.countryCode) entry.geoCountryCode = geo.countryCode;
+  if (geo.country) entry.geoCountry = geo.country;
+  if (geo.city) entry.geoCity = geo.city;
+  if (geo.isp) entry.geoIsp = geo.isp;
+  if (geo.ok) entry.geoDetectedRegion = geo.region;
+  entry.geoScannedAt = now;
+}
+
+export async function detectInfraRegionByIpGeo(
+  ip: string,
+  options?: { fallbackRegion?: string; fetchImpl?: typeof fetch; timeoutMs?: number },
+): Promise<IpGeoScanResult> {
+  const { ip: cleanIp } = parseIpAndCidr(ip);
+  const fallback = normalizeInfraRegion(options?.fallbackRegion || "in-mum");
+  if (!isPublicIpv4(cleanIp)) {
+    return { ok: false, ip: cleanIp, region: fallback, source: "fallback" };
+  }
+
+  if (
+    (Boolean(process.env.VITEST) || process.env.NODE_ENV === "test") &&
+    !options?.fetchImpl &&
+    process.env.SPARROWX_ENABLE_TEST_GEOIP !== "1"
+  ) {
+    return { ok: false, ip: cleanIp, region: fallback, source: "fallback" };
+  }
+
+  if (!options?.fetchImpl) {
+    const cached = geoScanCache.get(cleanIp);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { ...cached.value, source: "cache" };
+    }
+  }
+
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? 2500;
+
+  // Provider 1: ip-api.com
+  try {
+    const res = await fetchFn(
+      `http://ip-api.com/json/${encodeURIComponent(cleanIp)}?fields=status,country,countryCode,city,isp,org`,
+      { signal: AbortSignal.timeout(timeoutMs) },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        status?: string;
+        country?: string;
+        countryCode?: string;
+        city?: string;
+        isp?: string;
+        org?: string;
+      };
+      if (data.status === "success" && data.countryCode) {
+        const result: IpGeoScanResult = {
+          ok: true,
+          ip: cleanIp,
+          region: mapCountryToInfraRegion(data.countryCode),
+          countryCode: String(data.countryCode).trim().toUpperCase(),
+          ...(data.country ? { country: String(data.country).trim().slice(0, 80) } : {}),
+          ...(data.city ? { city: String(data.city).trim().slice(0, 80) } : {}),
+          ...(data.isp || data.org
+            ? { isp: String(data.isp || data.org).trim().slice(0, 120) }
+            : {}),
+          source: "ip-api",
+        };
+        if (!options?.fetchImpl) {
+          geoScanCache.set(cleanIp, { value: result, expiresAt: Date.now() + GEO_CACHE_TTL_MS });
+        }
+        return result;
+      }
+    }
+  } catch {
+    // fall through to secondary GeoIP provider
+  }
+
+  // Provider 2: ipwho.is fallback
+  try {
+    const res = await fetchFn(`https://ipwho.is/${encodeURIComponent(cleanIp)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        success?: boolean;
+        country?: string;
+        country_code?: string;
+        city?: string;
+        connection?: { isp?: string; org?: string };
+      };
+      if (data.success === true && data.country_code) {
+        const ispRaw = data.connection?.isp || data.connection?.org;
+        const result: IpGeoScanResult = {
+          ok: true,
+          ip: cleanIp,
+          region: mapCountryToInfraRegion(data.country_code),
+          countryCode: String(data.country_code).trim().toUpperCase(),
+          ...(data.country ? { country: String(data.country).trim().slice(0, 80) } : {}),
+          ...(data.city ? { city: String(data.city).trim().slice(0, 80) } : {}),
+          ...(ispRaw ? { isp: String(ispRaw).trim().slice(0, 120) } : {}),
+          source: "ipwho",
+        };
+        if (!options?.fetchImpl) {
+          geoScanCache.set(cleanIp, { value: result, expiresAt: Date.now() + GEO_CACHE_TTL_MS });
+        }
+        return result;
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  return { ok: false, ip: cleanIp, region: fallback, source: "fallback" };
+}
+
+export async function reconcilePoolRegionsByGeo(options?: {
+  includeAssigned?: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  scannedCount: number;
+  updatedCount: number;
+  updates: Array<{
+    id: string;
+    publicIpv4: string;
+    previousRegion: string;
+    nextRegion: string;
+    geoCountryCode?: string;
+    geoCity?: string;
+    geoIsp?: string;
+  }>;
+  failures: string[];
+}> {
+  const entries = await listOvhTunnelIps();
+  const targets = entries.filter((e) => (options?.includeAssigned ? true : e.status === "free"));
+  const updates: Array<{
+    id: string;
+    publicIpv4: string;
+    previousRegion: string;
+    nextRegion: string;
+    geoCountryCode?: string;
+    geoCity?: string;
+    geoIsp?: string;
+  }> = [];
+  const failures: string[] = [];
+  const modifiedEntries: OvhTunnelIpEntry[] = [];
+  const BATCH_SIZE = 5;
+
+  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+    const batch = targets.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(async (entry) => ({
+        entry,
+        geo: await detectInfraRegionByIpGeo(entry.publicIpv4, {
+          fallbackRegion: entry.region,
+          ...(options?.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+        }),
+      })),
+    );
+    for (const { entry, geo } of results) {
+      const previousRegion = normalizeInfraRegion(entry.region);
+      let changed = false;
+      if (geo.ok) {
+        const hadSameMeta =
+          entry.geoCountryCode === geo.countryCode &&
+          entry.geoCity === geo.city &&
+          entry.geoIsp === geo.isp &&
+          entry.geoDetectedRegion === geo.region;
+        applyGeoToEntry(entry, geo);
+        if (!hadSameMeta) changed = true;
+        if (previousRegion !== geo.region) {
+          // Preserve tunnelPrivateIp, gateway, bridge, and natBound so existing NAT rules never break.
+          entry.region = geo.region;
+          entry.updatedAt = new Date().toISOString();
+          changed = true;
+          updates.push({
+            id: entry.id,
+            publicIpv4: entry.publicIpv4,
+            previousRegion,
+            nextRegion: geo.region,
+            ...(geo.countryCode ? { geoCountryCode: geo.countryCode } : {}),
+            ...(geo.city ? { geoCity: geo.city } : {}),
+            ...(geo.isp ? { geoIsp: geo.isp } : {}),
+          });
+        }
+      } else {
+        failures.push(entry.publicIpv4);
+      }
+      if (changed) modifiedEntries.push(entry);
+    }
+  }
+
+  if (modifiedEntries.length > 0) {
+    writeDiskPool(entries);
+    for (const entry of modifiedEntries) {
+      await syncEntryToPg(entry);
+    }
+  }
+
+  return {
+    scannedCount: targets.length,
+    updatedCount: updates.length,
+    updates,
+    failures,
+  };
+}
+
+export async function adoptFreeIpForRegion(targetRegion: string): Promise<{
+  ok: boolean;
+  entry?: OvhTunnelIpEntry;
+  previousRegion?: string;
+  error?: string;
+}> {
+  const normTarget = normalizeInfraRegion(targetRegion);
+  const entries = await listOvhTunnelIps();
+  const candidates = entries
+    .filter((e) => e.status === "free")
+    .sort((a, b) => {
+      const natDiff = (b.natBound ? 1 : 0) - (a.natBound ? 1 : 0);
+      if (natDiff !== 0) return natDiff;
+      return Date.parse(a.createdAt || "") - Date.parse(b.createdAt || "");
+    });
+  const target = candidates[0];
+  if (!target) {
+    return { ok: false, error: "No free IPv4 addresses available in any region." };
+  }
+
+  const previousRegion = normalizeInfraRegion(target.region);
+  if (previousRegion !== normTarget) {
+    target.region = normTarget;
+    const tag = "Admin force-adapted region";
+    const nextNotes = target.notes
+      ? target.notes.includes(tag)
+        ? target.notes
+        : `${target.notes} · ${tag}`
+      : tag;
+    target.notes = nextNotes.slice(0, 140);
+    target.updatedAt = new Date().toISOString();
+    writeDiskPool(entries);
+    await syncEntryToPg(target);
+  }
+
+  return { ok: true, entry: target, previousRegion };
+}
+
 export async function addOvhTunnelIp(input: {
   publicIpv4: string;
   tunnelPrivateIp?: string;
@@ -560,20 +962,65 @@ export async function addOvhTunnelIp(input: {
   bridge?: string;
   region?: string;
   notes?: string;
-}): Promise<{ ok: boolean; entry?: OvhTunnelIpEntry; error?: string }> {
-  const publicIpv4 = input.publicIpv4.trim();
-  const region = normalizeInfraRegion(input.region);
-  const defaults = getRegionNetworkDefaults(region);
-  const gateway = (input.gateway?.trim() || defaults.gateway).trim();
-  const bridge = (input.bridge?.trim() || defaults.bridge).trim();
-  const cidrPrefix =
-    typeof input.cidrPrefix === "number" && input.cidrPrefix >= 8 && input.cidrPrefix <= 32
-      ? Math.round(input.cidrPrefix)
-      : defaults.cidrPrefix;
-
+  force?: boolean;
+  autoGeoRegion?: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  ok: boolean;
+  entry?: OvhTunnelIpEntry;
+  updated?: boolean;
+  geoDetected?: IpGeoScanResult;
+  error?: string;
+}> {
+  const publicIpv4 = parseIpAndCidr(input.publicIpv4).ip;
   if (!isValidIpv4(publicIpv4)) {
     return { ok: false, error: `Invalid Public IPv4 address: ${publicIpv4}` };
   }
+
+  const rawTunnel = parseIpAndCidr(input.tunnelPrivateIp);
+  const rawGateway = parseIpAndCidr(input.gateway);
+  let explicitTunnelIp = rawTunnel.ip;
+  let explicitGatewayIp = rawGateway.ip;
+  let gatewayWasReassignedToTunnel = false;
+
+  // Smart recovery: if admin pasted a host IP like `10.10.10.11/24` in Gateway while leaving Tunnel IP blank,
+  // treat it as the tunnel private IP and derive the `.1` gateway automatically.
+  if (!explicitTunnelIp && isValidIpv4(explicitGatewayIp)) {
+    const octets = explicitGatewayIp.split(".").map((n) => Number(n));
+    const lastOctet = octets[3] ?? 0;
+    if (lastOctet >= 10 && lastOctet <= 250) {
+      explicitTunnelIp = explicitGatewayIp;
+      explicitGatewayIp = `${octets[0]}.${octets[1]}.${octets[2]}.1`;
+      gatewayWasReassignedToTunnel = true;
+    }
+  }
+
+  const rawRegionInput = (input.region || "").trim().toLowerCase();
+  const shouldAutoGeo = rawRegionInput === "auto" || input.autoGeoRegion === true;
+  let geoDetected: IpGeoScanResult | undefined;
+  let region: string;
+  if (shouldAutoGeo) {
+    geoDetected = await detectInfraRegionByIpGeo(publicIpv4, {
+      fallbackRegion: "in-mum",
+      ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
+    });
+    region = geoDetected.region;
+  } else {
+    region = normalizeInfraRegion(input.region);
+  }
+
+  const defaults = getRegionNetworkDefaults(region);
+  const gateway = (explicitGatewayIp || defaults.gateway).trim();
+  const bridge = (input.bridge?.trim() || defaults.bridge).trim();
+  const parsedCidr = rawTunnel.cidr ?? rawGateway.cidr;
+  const cidrPrefix =
+    typeof input.cidrPrefix === "number" &&
+    Number.isFinite(input.cidrPrefix) &&
+    input.cidrPrefix >= 8 &&
+    input.cidrPrefix <= 32
+      ? Math.round(input.cidrPrefix)
+      : parsedCidr ?? defaults.cidrPrefix;
+
   if (!isValidIpv4(gateway)) {
     return { ok: false, error: `Invalid Tunnel Gateway IPv4 address: ${gateway}` };
   }
@@ -582,11 +1029,73 @@ export async function addOvhTunnelIp(input: {
   }
 
   const entries = await listOvhTunnelIps();
-  if (entries.some((e) => e.publicIpv4 === publicIpv4)) {
-    return { ok: false, error: `Public IPv4 ${publicIpv4} already exists in the SparrowX Cloud IP pool.` };
+  const existing = entries.find((e) => e.publicIpv4 === publicIpv4);
+  if (existing) {
+    if (!input.force) {
+      return {
+        ok: false,
+        error: `Public IPv4 ${publicIpv4} already exists in the SparrowX Cloud IP pool.`,
+      };
+    }
+    if (existing.status === "assigned") {
+      return {
+        ok: false,
+        error: `Public IPv4 ${publicIpv4} is currently assigned to VMID ${existing.assignedVmid ?? "active server"}. Swap or release it first.`,
+      };
+    }
+
+    let nextTunnelIp = existing.tunnelPrivateIp;
+    if (explicitTunnelIp) {
+      if (!isValidIpv4(explicitTunnelIp)) {
+        return {
+          ok: false,
+          error: `Invalid Proxmox Tunnel Private IPv4 address: ${explicitTunnelIp}`,
+        };
+      }
+      if (entries.some((e) => e.id !== existing.id && e.tunnelPrivateIp === explicitTunnelIp)) {
+        return {
+          ok: false,
+          error: `Tunnel IP ${explicitTunnelIp} is already mapped to another Public IPv4.`,
+        };
+      }
+      nextTunnelIp = explicitTunnelIp;
+    }
+
+    const tunnelChanged = nextTunnelIp !== existing.tunnelPrivateIp;
+    existing.region = region;
+    existing.tunnelPrivateIp = nextTunnelIp;
+    if (tunnelChanged) {
+      existing.natBound = false;
+      delete existing.natBoundAt;
+    }
+    if (typeof input.cidrPrefix === "number" || parsedCidr !== undefined) {
+      existing.cidrPrefix = cidrPrefix;
+    }
+    if (explicitGatewayIp && !gatewayWasReassignedToTunnel) {
+      existing.gateway = explicitGatewayIp;
+    } else if (!existing.natBound) {
+      existing.gateway = gateway;
+    }
+    if (input.bridge?.trim()) {
+      existing.bridge = input.bridge.trim();
+    } else if (!existing.natBound) {
+      existing.bridge = bridge;
+    }
+    if (geoDetected) applyGeoToEntry(existing, geoDetected);
+    if (input.notes?.trim()) existing.notes = input.notes.trim().slice(0, 140);
+    existing.updatedAt = new Date().toISOString();
+
+    writeDiskPool(entries);
+    await syncEntryToPg(existing);
+    return {
+      ok: true,
+      entry: existing,
+      updated: true,
+      ...(geoDetected ? { geoDetected } : {}),
+    };
   }
 
-  let tunnelPrivateIp = (input.tunnelPrivateIp || "").trim();
+  let tunnelPrivateIp = explicitTunnelIp;
   if (!tunnelPrivateIp) {
     const used = new Set(entries.map((e) => e.tunnelPrivateIp.trim()));
     for (let octet = 10; octet <= 250; octet += 1) {
@@ -627,11 +1136,17 @@ export async function addOvhTunnelIp(input: {
     createdAt: now,
     updatedAt: now,
   };
+  if (geoDetected) applyGeoToEntry(entry, geoDetected);
 
   entries.push(entry);
   writeDiskPool(entries);
   await syncEntryToPg(entry);
-  return { ok: true, entry };
+  return {
+    ok: true,
+    entry,
+    updated: false,
+    ...(geoDetected ? { geoDetected } : {}),
+  };
 }
 
 export async function markOvhTunnelIpNatBound(
@@ -667,13 +1182,20 @@ export async function markOvhTunnelIpNatBound(
 
 export async function syncOvhApiAdditionalIps(options?: {
   region?: string;
+  adaptRegionByGeo?: boolean;
   primaryExcludeIps?: string[];
+  fetchImpl?: typeof fetch;
+  force?: boolean;
 }): Promise<{
   ok: boolean;
   configured: boolean;
   discoveredCount: number;
   added: OvhTunnelIpEntry[];
+  updated: OvhTunnelIpEntry[];
+  geoAdaptedCount: number;
   skipped: string[];
+  endpointUsed?: string;
+  warning?: string;
   error?: string;
 }> {
   const appKey = (env("OVH_APP_KEY") || "").trim();
@@ -685,16 +1207,20 @@ export async function syncOvhApiAdditionalIps(options?: {
       configured: false,
       discoveredCount: 0,
       added: [],
+      updated: [],
+      geoAdaptedCount: 0,
       skipped: [],
       error:
         "OVH API credentials (OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY) are not configured on the server.",
     };
   }
 
-  const region = normalizeInfraRegion(options?.region || "in-mum");
-  const endpointKey = (env("OVH_ENDPOINT") || (region === "in-mum" ? "ca" : "eu"))
-    .trim()
-    .toLowerCase();
+  const rawRegionOpt = (options?.region || "").trim().toLowerCase();
+  const fallbackRegion =
+    rawRegionOpt && rawRegionOpt !== "auto" ? normalizeInfraRegion(rawRegionOpt) : "in-mum";
+  const adaptRegionByGeo = options?.adaptRegionByGeo !== false;
+  const fetchFn = options?.fetchImpl ?? fetch;
+
   const endpointBases: Record<string, string> = {
     eu: "https://eu.api.ovh.com/1.0",
     ca: "https://ca.api.ovh.com/1.0",
@@ -702,41 +1228,20 @@ export async function syncOvhApiAdditionalIps(options?: {
     in: "https://ca.api.ovh.com/1.0",
     us: "https://api.us.ovhcloud.com/1.0",
   };
-  const baseUrl = endpointBases[endpointKey] || endpointBases.ca!;
+  const explicitEndpoint = (env("OVH_ENDPOINT") || "").trim().toLowerCase();
+  const candidateEndpoints = explicitEndpoint
+    ? [explicitEndpoint]
+    : ["ca", "eu"];
 
   const fetchJson = async (url: string, headers?: Record<string, string>): Promise<unknown> => {
-    const res = await fetch(url, {
+    const res = await fetchFn(url, {
       ...(headers ? { headers } : {}),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(5_000),
     });
     if (!res.ok) throw new Error(`OVH API HTTP ${res.status}`);
     return res.json();
   };
 
-  let deltaSec = 0;
-  try {
-    const ovhTime = Number(await fetchJson(`${baseUrl}/auth/time`));
-    if (Number.isFinite(ovhTime)) {
-      deltaSec = Math.round(ovhTime - Date.now() / 1000);
-    }
-  } catch {
-    deltaSec = 0;
-  }
-
-  const ovhGet = async (apiPath: string): Promise<unknown> => {
-    const ts = String(Math.floor(Date.now() / 1000) + deltaSec);
-    const url = `${baseUrl}${apiPath}`;
-    const sigRaw = `${appSecret}+${consumerKey}+GET+${url}++${ts}`;
-    const sig = `$1$${crypto.createHash("sha1").update(sigRaw, "utf8").digest("hex")}`;
-    return fetchJson(url, {
-      "X-Ovh-Application": appKey,
-      "X-Ovh-Timestamp": ts,
-      "X-Ovh-Signature": sig,
-      "X-Ovh-Consumer": consumerKey,
-    });
-  };
-
-  const discovered = new Set<string>();
   const excluded = new Set(
     [
       env("SPARROWX_PUBLIC_IP"),
@@ -749,49 +1254,97 @@ export async function syncOvhApiAdditionalIps(options?: {
   );
 
   const configuredSvc =
-    region === "in-mum"
+    fallbackRegion === "in-mum"
       ? (env("OVH_INDIA_SERVICE_NAME") || env("OVH_SERVICE_NAME") || "").trim()
       : (env("OVH_SERVICE_NAME") || "").trim();
 
+  const discovered = new Set<string>();
   let hadSuccess = false;
-  try {
-    const services = configuredSvc
-      ? [configuredSvc]
-      : ((await ovhGet("/vps").catch(() => [])) as unknown[]);
-    if (Array.isArray(services)) {
-      for (const svc of services) {
-        const svcName = String(svc || "").trim();
-        if (!svcName) continue;
-        try {
-          const ips = await ovhGet(`/vps/${encodeURIComponent(svcName)}/ips`);
-          hadSuccess = true;
-          if (Array.isArray(ips)) {
-            for (const entry of ips) {
-              const ip = String(entry || "").split("/")[0]?.trim() || "";
-              if (isPublicIpv4(ip) && !excluded.has(ip)) discovered.add(ip);
-            }
-          }
-        } catch {
-          // continue checking remaining services and /ip
-        }
-      }
-    }
-  } catch {
-    // continue to /ip
-  }
+  let endpointUsed: string | undefined;
+  let lastError = "";
 
-  // Always query /ip as well so standalone Additional/Failover IPs are never skipped.
-  try {
-    const extraIps = await ovhGet("/ip");
-    hadSuccess = true;
-    if (Array.isArray(extraIps)) {
-      for (const entry of extraIps) {
+  for (const epKey of candidateEndpoints) {
+    const baseUrl = endpointBases[epKey] || endpointBases.ca!;
+    let deltaSec = 0;
+    try {
+      const ovhTime = Number(await fetchJson(`${baseUrl}/auth/time`));
+      if (Number.isFinite(ovhTime)) {
+        deltaSec = Math.round(ovhTime - Date.now() / 1000);
+      }
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      deltaSec = 0;
+    }
+
+    const ovhGet = async (apiPath: string): Promise<unknown> => {
+      const ts = String(Math.floor(Date.now() / 1000) + deltaSec);
+      const url = `${baseUrl}${apiPath}`;
+      const sigRaw = `${appSecret}+${consumerKey}+GET+${url}++${ts}`;
+      const sig = `$1$${crypto.createHash("sha1").update(sigRaw, "utf8").digest("hex")}`;
+      return fetchJson(url, {
+        "X-Ovh-Application": appKey,
+        "X-Ovh-Timestamp": ts,
+        "X-Ovh-Signature": sig,
+        "X-Ovh-Consumer": consumerKey,
+      });
+    };
+
+    const collectIps = (payload: unknown): void => {
+      if (!Array.isArray(payload)) return;
+      for (const entry of payload) {
         const ip = String(entry || "").split("/")[0]?.trim() || "";
         if (isPublicIpv4(ip) && !excluded.has(ip)) discovered.add(ip);
       }
+    };
+
+    let epHadSuccess = false;
+    const [vpsListRes, dedicatedListRes, extraIpRes] = await Promise.allSettled([
+      configuredSvc ? Promise.resolve([configuredSvc]) : ovhGet("/vps"),
+      ovhGet("/dedicated/server"),
+      ovhGet("/ip"),
+    ]);
+
+    if (extraIpRes.status === "fulfilled") {
+      epHadSuccess = true;
+      collectIps(extraIpRes.value);
+    } else if (extraIpRes.reason) {
+      lastError = extraIpRes.reason instanceof Error ? extraIpRes.reason.message : String(extraIpRes.reason);
     }
-  } catch {
-    // ignore if /ip scope wasn't granted
+
+    const detailTasks: Promise<unknown>[] = [];
+    if (vpsListRes.status === "fulfilled" && Array.isArray(vpsListRes.value)) {
+      epHadSuccess = true;
+      for (const svc of vpsListRes.value.slice(0, 12)) {
+        const svcName = String(svc || "").trim();
+        if (svcName) detailTasks.push(ovhGet(`/vps/${encodeURIComponent(svcName)}/ips`));
+      }
+    } else if (vpsListRes.status === "rejected" && vpsListRes.reason) {
+      lastError = vpsListRes.reason instanceof Error ? vpsListRes.reason.message : String(vpsListRes.reason);
+    }
+
+    if (dedicatedListRes.status === "fulfilled" && Array.isArray(dedicatedListRes.value)) {
+      epHadSuccess = true;
+      for (const svc of dedicatedListRes.value.slice(0, 12)) {
+        const svcName = String(svc || "").trim();
+        if (svcName) detailTasks.push(ovhGet(`/dedicated/server/${encodeURIComponent(svcName)}/ips`));
+      }
+    }
+
+    if (detailTasks.length > 0) {
+      const detailResults = await Promise.allSettled(detailTasks);
+      for (const dr of detailResults) {
+        if (dr.status === "fulfilled") {
+          epHadSuccess = true;
+          collectIps(dr.value);
+        }
+      }
+    }
+
+    if (epHadSuccess) {
+      hadSuccess = true;
+      endpointUsed = epKey;
+      break;
+    }
   }
 
   if (!hadSuccess) {
@@ -800,21 +1353,98 @@ export async function syncOvhApiAdditionalIps(options?: {
       configured: true,
       discoveredCount: 0,
       added: [],
+      updated: [],
+      geoAdaptedCount: 0,
       skipped: [],
-      error: "Failed to query OVHcloud API. Verify API keys, endpoint, and read scopes (/vps, /ip).",
+      error: lastError
+        ? `OVHcloud API sync failed (${lastError}). Verify API keys, endpoint, and read scopes (/vps, /dedicated/server, /ip).`
+        : "Failed to query OVHcloud API. Verify API keys, endpoint, and read scopes (/vps, /dedicated/server, /ip).",
     };
   }
 
   const added: OvhTunnelIpEntry[] = [];
+  const updated: OvhTunnelIpEntry[] = [];
   const skipped: string[] = [];
-  for (const publicIpv4 of Array.from(discovered).sort()) {
+  let geoAdaptedCount = 0;
+
+  const sortedIps = Array.from(discovered).sort();
+  const geoResults = new Map<string, IpGeoScanResult>();
+  if (adaptRegionByGeo && sortedIps.length > 0) {
+    const BATCH_SIZE = 5;
+    for (let i = 0; i < sortedIps.length; i += BATCH_SIZE) {
+      const batch = sortedIps.slice(i, i + BATCH_SIZE);
+      const scanned = await Promise.all(
+        batch.map(async (ip) => ({
+          ip,
+          geo: await detectInfraRegionByIpGeo(ip, {
+            fallbackRegion,
+            ...(options?.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+          }),
+        })),
+      );
+      for (const { ip, geo } of scanned) {
+        geoResults.set(ip, geo);
+      }
+    }
+  }
+
+  const currentEntries = await listOvhTunnelIps();
+  const existingByIp = new Map(currentEntries.map((e) => [e.publicIpv4, e]));
+
+  for (const publicIpv4 of sortedIps) {
+    const geo = geoResults.get(publicIpv4);
+    const targetRegion = geo?.ok ? geo.region : fallbackRegion;
+    const existing = existingByIp.get(publicIpv4);
+
+    if (existing) {
+      if (existing.status === "free" && geo?.ok) {
+        const prevRegion = normalizeInfraRegion(existing.region);
+        const sameMeta =
+          existing.geoCountryCode === geo.countryCode &&
+          existing.geoCity === geo.city &&
+          existing.geoIsp === geo.isp &&
+          existing.geoDetectedRegion === geo.region;
+        applyGeoToEntry(existing, geo);
+        if (prevRegion !== geo.region) {
+          existing.region = geo.region;
+          existing.updatedAt = new Date().toISOString();
+          geoAdaptedCount += 1;
+          updated.push(existing);
+          writeDiskPool(currentEntries);
+          await syncEntryToPg(existing);
+          continue;
+        } else if (!sameMeta) {
+          writeDiskPool(currentEntries);
+          await syncEntryToPg(existing);
+        }
+      }
+      skipped.push(`${publicIpv4} (already in pool)`);
+      continue;
+    }
+
     const res = await addOvhTunnelIp({
       publicIpv4,
-      region,
-      notes: "Synced via OVHcloud API",
+      region: targetRegion,
+      notes: geo?.ok
+        ? `Synced via OVH API (${geo.countryCode || targetRegion}${geo.city ? ` · ${geo.city}` : ""})`
+        : "Synced via OVHcloud API",
+      ...(options?.force ? { force: true } : {}),
+      ...(options?.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     });
     if (res.ok && res.entry) {
+      if (geo) {
+        applyGeoToEntry(res.entry, geo);
+        const refreshed = await listOvhTunnelIps();
+        const match = refreshed.find((e) => e.id === res.entry!.id);
+        if (match) {
+          applyGeoToEntry(match, geo);
+          writeDiskPool(refreshed);
+          await syncEntryToPg(match);
+          res.entry = match;
+        }
+      }
       added.push(res.entry);
+      existingByIp.set(publicIpv4, res.entry);
     } else {
       skipped.push(`${publicIpv4} (${res.error || "skipped"})`);
     }
@@ -825,7 +1455,10 @@ export async function syncOvhApiAdditionalIps(options?: {
     configured: true,
     discoveredCount: discovered.size,
     added,
+    updated,
+    geoAdaptedCount,
     skipped,
+    ...(endpointUsed ? { endpointUsed } : {}),
   };
 }
 

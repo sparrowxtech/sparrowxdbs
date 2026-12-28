@@ -1593,13 +1593,14 @@ export function SparrowxInfraDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ action: "retry_queued", includeFailed: true }),
+        body: JSON.stringify({ action: "retry_queued", includeFailed: true, force: true }),
       });
       const rawText = await res.text();
       type RetryQueuedResponse = {
         ok?: boolean;
         error?: string;
         autoDeployTriggered?: number;
+        actions?: string[];
         reason?: string;
       };
       let json: RetryQueuedResponse | null = null;
@@ -1624,7 +1625,14 @@ export function SparrowxInfraDashboard() {
         return;
       }
       if (json.autoDeployTriggered && json.autoDeployTriggered > 0) {
-        notify("ok", `Assigned IP & started Proxmox deployment for ${json.autoDeployTriggered} server(s).`);
+        const detail =
+          Array.isArray(json.actions) && json.actions.length > 0
+            ? ` (${json.actions[0]})`
+            : "";
+        notify(
+          "ok",
+          `Assigned IP & started Proxmox deployment for ${json.autoDeployTriggered} server(s)${detail}`,
+        );
         void fetchServers();
         window.setTimeout(() => {
           void fetchServers();
@@ -2844,30 +2852,94 @@ export function SparrowxInfraDashboard() {
                       </div>
                     )}
 
-                  {/* Bandwidth Usage Card (CPU/RAM/NVMe live telemetry shown in charts below) */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-3 tabular-nums">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-                      <span className="inline-flex items-center gap-2 font-medium text-zinc-200">
-                        <Globe className="size-4 text-amber-400" aria-hidden="true" />
-                        Bandwidth Usage
-                      </span>
-                      <span>
-                        {activeServer.bandwidthQuotaTb} TB quota · {bandwidthPct}% used
-                      </span>
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold tracking-tight text-white">
-                        {displayBandwidthUsedTb} TB
-                      </span>
-                      <span className="text-xs text-zinc-400">
-                        / {activeServer.bandwidthQuotaTb} TB
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
-                      <div
-                        className="h-full bg-amber-400 rounded-full transition-all"
-                        style={{ width: `${bandwidthPct}%` }}
-                      />
+                  {/* Unified 4-Column Live Resource Telemetry Strip */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>CPU</span>
+                          <Cpu className="size-4 text-sky-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {!telemetryLive && activeServer.status === "running" && displayCpuPct === 0
+                            ? "—"
+                            : `${displayCpuPct}%`}
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-sky-400 rounded-full transition-all"
+                            style={{ width: `${Math.min(100, Math.max(0, displayCpuPct))}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">{activeServer.cpuCores} vCPU</div>
+                      </div>
+
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>RAM</span>
+                          <Server className="size-4 text-emerald-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {!telemetryLive && activeServer.status === "running" && displayRamUsedGb === 0
+                            ? `— / ${displayRamTotalGb} GB`
+                            : `${displayRamUsedGb} / ${displayRamTotalGb} GB`}
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-400 rounded-full transition-all"
+                            style={{ width: `${ramPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">
+                          {!telemetryLive && activeServer.status === "running" && displayRamUsedGb === 0
+                            ? "Awaiting live sample"
+                            : `${ramPct}% used`}
+                        </div>
+                      </div>
+
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>NVMe Disk</span>
+                          <HardDrive className="size-4 text-violet-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {displayDiskUsedGb === 0 && activeServer.status === "running"
+                            ? `— / ${displayDiskTotalGb} GB`
+                            : `${displayDiskUsedGb} / ${displayDiskTotalGb} GB`}
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-violet-400 rounded-full transition-all"
+                            style={{ width: `${diskPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">
+                          {displayDiskUsedGb === 0 && telemetryLive
+                            ? "Guest agent offline"
+                            : displayDiskUsedGb === 0 && activeServer.status === "running"
+                              ? "Awaiting live sample"
+                              : `${diskPct}% used`}
+                        </div>
+                      </div>
+
+                      <div className="p-5 space-y-3 tabular-nums">
+                        <div className="flex items-center justify-between text-xs text-zinc-400">
+                          <span>Bandwidth</span>
+                          <Globe className="size-4 text-amber-400" aria-hidden="true" />
+                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-white">
+                          {displayBandwidthUsedTb} TB
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                          <div
+                            className="h-full bg-amber-400 rounded-full transition-all"
+                            style={{ width: `${bandwidthPct}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-zinc-400">
+                          {activeServer.bandwidthQuotaTb} TB quota · {bandwidthPct}% used
+                        </div>
+                      </div>
                     </div>
                   </div>
 

@@ -14,6 +14,7 @@ import {
   type InfraProcessorTier,
 } from "@/lib/infra-plans";
 import {
+  adoptFreeIpForRegion,
   allocateOvhTunnelIp,
   claimSpecificOvhTunnelIp,
   getOvhIpPoolSummary,
@@ -2245,10 +2246,12 @@ export async function drainAwaitingIpServers(options?: {
   awaitCompletion?: boolean;
   includeFailed?: boolean;
   region?: string;
+  forceAdoptCrossRegion?: boolean;
 }): Promise<{
   queuedCount: number;
   triggeredIds: string[];
   completed: ManagedInfraServer[];
+  actions?: string[];
   reason?: string;
 }> {
   hydrateServerStoreFromDisk();
@@ -2294,6 +2297,7 @@ export async function drainAwaitingIpServers(options?: {
     remainingFreeByRegion.set(normalizeInfraRegion(reg), counts.free);
   }
 
+  const actions: string[] = [];
   const toRun: ManagedInfraServer[] = [];
   for (const srv of queued) {
     const normReg = normalizeInfraRegion(srv.region);
@@ -2302,6 +2306,16 @@ export async function drainAwaitingIpServers(options?: {
       remainingFreeByRegion.set(normReg, available - 1);
       toRun.push(srv);
       drainPendingIds.add(srv.id);
+    } else if (options?.forceAdoptCrossRegion) {
+      const adopted = await adoptFreeIpForRegion(normReg);
+      if (adopted.ok && adopted.entry) {
+        const prevReg = adopted.previousRegion || adopted.entry.region;
+        actions.push(
+          `Adapted free ${adopted.entry.natBound ? "NAT-ready " : ""}IP ${adopted.entry.publicIpv4} (${adopted.entry.tunnelPrivateIp}/${adopted.entry.cidrPrefix} on ${adopted.entry.bridge}) from ${prevReg} → ${normReg} for ${srv.hostname}.`,
+        );
+        toRun.push(srv);
+        drainPendingIds.add(srv.id);
+      }
     }
   }
 
@@ -2310,6 +2324,7 @@ export async function drainAwaitingIpServers(options?: {
       queuedCount: queued.length,
       triggeredIds: [],
       completed: [],
+      ...(actions.length > 0 ? { actions } : {}),
       reason: filterRegion
         ? `No free IPv4 pairs available in the ${filterRegion} IP Pool.`
         : "No free IPv4 pairs available in matching regional SparrowX Cloud IP Pools.",
@@ -2349,11 +2364,21 @@ export async function drainAwaitingIpServers(options?: {
 
   if (options?.awaitCompletion) {
     const completed = await runSequential();
-    return { queuedCount: queued.length, triggeredIds, completed };
+    return {
+      queuedCount: queued.length,
+      triggeredIds,
+      completed,
+      ...(actions.length > 0 ? { actions } : {}),
+    };
   }
 
   void runSequential().catch(() => {});
-  return { queuedCount: queued.length, triggeredIds, completed: [] };
+  return {
+    queuedCount: queued.length,
+    triggeredIds,
+    completed: [],
+    ...(actions.length > 0 ? { actions } : {}),
+  };
 }
 
 export function provisionServerFromPaidOrder(input: ProvisionServerInput): ManagedInfraServer {

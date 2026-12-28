@@ -5,11 +5,14 @@ import {
   allocateOvhTunnelIp,
   bulkImportOvhTunnelIps,
   deleteOvhTunnelIp,
+  detectInfraRegionByIpGeo,
   getOvhIpPoolSummary,
+  mapCountryToInfraRegion,
   markOvhTunnelIpNatBound,
   parseOvhIpPoolLines,
   releaseOvhTunnelIp,
   resetOvhIpPoolForTests,
+  syncOvhApiAdditionalIps,
 } from "@/lib/server/ovh-ip-pool.server";
 import {
   clearInfraServerStoreForTests,
@@ -520,6 +523,282 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
       expect(apiJson.previousIp).toBe("148.113.43.100");
       expect(apiJson.newIp).toBe("148.113.43.101");
       expect(apiJson.releasedOldIp).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (prevEnv.PROXMOX_API_URL !== undefined) process.env.PROXMOX_API_URL = prevEnv.PROXMOX_API_URL;
+      else delete process.env.PROXMOX_API_URL;
+      if (prevEnv.PROXMOX_TOKEN_ID !== undefined) process.env.PROXMOX_TOKEN_ID = prevEnv.PROXMOX_TOKEN_ID;
+      else delete process.env.PROXMOX_TOKEN_ID;
+      if (prevEnv.PROXMOX_TOKEN_SECRET !== undefined) process.env.PROXMOX_TOKEN_SECRET = prevEnv.PROXMOX_TOKEN_SECRET;
+      else delete process.env.PROXMOX_TOKEN_SECRET;
+      if (prevEnv.PROXMOX_NODE !== undefined) process.env.PROXMOX_NODE = prevEnv.PROXMOX_NODE;
+      else delete process.env.PROXMOX_NODE;
+      if (prevEnv.SPARROWX_ADMIN_API_KEY !== undefined) process.env.SPARROWX_ADMIN_API_KEY = prevEnv.SPARROWX_ADMIN_API_KEY;
+      else delete process.env.SPARROWX_ADMIN_API_KEY;
+    }
+  });
+
+  it("auto-detects IP geolocation region with fallback and supports smart CIDR + force upsert preserving natBound", async () => {
+    expect(mapCountryToInfraRegion("IN")).toBe("in-mum");
+    expect(mapCountryToInfraRegion("SG")).toBe("sg-sin");
+    expect(mapCountryToInfraRegion("AU")).toBe("au-syd");
+    expect(mapCountryToInfraRegion("DE")).toBe("eu-fra");
+    expect(mapCountryToInfraRegion("US")).toBe("us-east");
+
+    // Primary ip-api.com response
+    const primaryFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          status: "success",
+          country: "India",
+          countryCode: "IN",
+          city: "Mumbai",
+          isp: "OVH SAS",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as unknown as typeof fetch;
+
+    const geoIn = await detectInfraRegionByIpGeo("148.113.15.28", { fetchImpl: primaryFetch });
+    expect(geoIn.ok).toBe(true);
+    expect(geoIn.region).toBe("in-mum");
+    expect(geoIn.countryCode).toBe("IN");
+    expect(geoIn.city).toBe("Mumbai");
+    expect(geoIn.source).toBe("ip-api");
+
+    // Fallback ipwho.is when primary fails
+    const fallbackFetch = (async (url: string | URL | Request) => {
+      if (String(url).includes("ip-api.com")) {
+        throw new Error("timeout");
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          country: "Singapore",
+          country_code: "SG",
+          city: "Singapore",
+          connection: { isp: "OVHcloud" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const geoSg = await detectInfraRegionByIpGeo("51.79.190.179", { fetchImpl: fallbackFetch });
+    expect(geoSg.ok).toBe(true);
+    expect(geoSg.region).toBe("sg-sin");
+    expect(geoSg.source).toBe("ipwho");
+
+    // Smart CIDR sanitization: host IP accidentally placed in gateway field
+    const smartAdd = await addOvhTunnelIp({
+      publicIpv4: "148.113.15.28/32",
+      gateway: "10.10.10.11/24",
+      bridge: "vmbr1",
+      region: "auto",
+      fetchImpl: fallbackFetch,
+    });
+    expect(smartAdd.ok).toBe(true);
+    expect(smartAdd.entry?.publicIpv4).toBe("148.113.15.28");
+    expect(smartAdd.entry?.tunnelPrivateIp).toBe("10.10.10.11");
+    expect(smartAdd.entry?.gateway).toBe("10.10.10.1");
+    expect(smartAdd.entry?.cidrPrefix).toBe(24);
+    expect(smartAdd.entry?.region).toBe("sg-sin");
+
+    await markOvhTunnelIpNatBound("148.113.15.28");
+
+    // Default non-force re-add still rejects duplicate
+    const dupReject = await addOvhTunnelIp({
+      publicIpv4: "148.113.15.28",
+      region: "in-mum",
+    });
+    expect(dupReject.ok).toBe(false);
+
+    // Admin force re-add adapts region while preserving natBound, tunnelPrivateIp, and bridge
+    const forceUpdate = await addOvhTunnelIp({
+      publicIpv4: "148.113.15.28",
+      region: "in-mum",
+      force: true,
+    });
+    expect(forceUpdate.ok).toBe(true);
+    expect(forceUpdate.updated).toBe(true);
+    expect(forceUpdate.entry?.region).toBe("in-mum");
+    expect(forceUpdate.entry?.tunnelPrivateIp).toBe("10.10.10.11");
+    expect(forceUpdate.entry?.bridge).toBe("vmbr1");
+    expect(forceUpdate.entry?.natBound).toBe(true);
+  });
+
+  it("syncOvhApiAdditionalIps adapts discovered and existing free IP regions via GeoIP", async () => {
+    const prevEnv = {
+      OVH_APP_KEY: process.env.OVH_APP_KEY,
+      OVH_APP_SECRET: process.env.OVH_APP_SECRET,
+      OVH_CONSUMER_KEY: process.env.OVH_CONSUMER_KEY,
+      OVH_ENDPOINT: process.env.OVH_ENDPOINT,
+    };
+    process.env.OVH_APP_KEY = "ak-test";
+    process.env.OVH_APP_SECRET = "as-test";
+    process.env.OVH_CONSUMER_KEY = "ck-test";
+    process.env.OVH_ENDPOINT = "ca";
+
+    try {
+      await addOvhTunnelIp({
+        publicIpv4: "148.113.15.28",
+        tunnelPrivateIp: "10.10.10.11",
+        gateway: "10.10.10.1",
+        bridge: "vmbr1",
+        region: "sg-sin",
+      });
+
+      const mockFetch = (async (url: string | URL | Request) => {
+        const u = String(url);
+        if (u.endsWith("/auth/time")) {
+          return new Response(JSON.stringify(Math.floor(Date.now() / 1000)), { status: 200 });
+        }
+        if (u.endsWith("/ip")) {
+          return new Response(JSON.stringify(["148.113.15.28/32", "148.113.43.99/32"]), {
+            status: 200,
+          });
+        }
+        if (u.endsWith("/vps") || u.endsWith("/dedicated/server")) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (u.includes("148.113.15.28")) {
+          return new Response(
+            JSON.stringify({ status: "success", countryCode: "IN", country: "India", city: "Mumbai" }),
+            { status: 200 },
+          );
+        }
+        if (u.includes("148.113.43.99")) {
+          return new Response(
+            JSON.stringify({ status: "success", countryCode: "SG", country: "Singapore", city: "Singapore" }),
+            { status: 200 },
+          );
+        }
+        return new Response("{}", { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const res = await syncOvhApiAdditionalIps({
+        region: "auto",
+        adaptRegionByGeo: true,
+        force: true,
+        fetchImpl: mockFetch,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.endpointUsed).toBe("ca");
+      expect(res.discoveredCount).toBe(2);
+      expect(res.added.map((e) => `${e.publicIpv4}:${e.region}`)).toEqual(["148.113.43.99:sg-sin"]);
+      expect(res.updated.map((e) => `${e.publicIpv4}:${e.region}`)).toEqual(["148.113.15.28:in-mum"]);
+      expect(res.geoAdaptedCount).toBe(1);
+
+      const summary = await getOvhIpPoolSummary();
+      const adapted = summary.entries.find((e) => e.publicIpv4 === "148.113.15.28");
+      expect(adapted?.region).toBe("in-mum");
+      expect(adapted?.tunnelPrivateIp).toBe("10.10.10.11");
+      expect(adapted?.bridge).toBe("vmbr1");
+      expect(adapted?.geoCountryCode).toBe("IN");
+    } finally {
+      if (prevEnv.OVH_APP_KEY !== undefined) process.env.OVH_APP_KEY = prevEnv.OVH_APP_KEY;
+      else delete process.env.OVH_APP_KEY;
+      if (prevEnv.OVH_APP_SECRET !== undefined) process.env.OVH_APP_SECRET = prevEnv.OVH_APP_SECRET;
+      else delete process.env.OVH_APP_SECRET;
+      if (prevEnv.OVH_CONSUMER_KEY !== undefined) process.env.OVH_CONSUMER_KEY = prevEnv.OVH_CONSUMER_KEY;
+      else delete process.env.OVH_CONSUMER_KEY;
+      if (prevEnv.OVH_ENDPOINT !== undefined) process.env.OVH_ENDPOINT = prevEnv.OVH_ENDPOINT;
+      else delete process.env.OVH_ENDPOINT;
+    }
+  });
+
+  it("POST /api/infra/ip-pool admin_maintain & retry_queued(force) adopt a free NAT-ready IP for queued in-mum VM", async () => {
+    const prevEnv = {
+      PROXMOX_API_URL: process.env.PROXMOX_API_URL,
+      PROXMOX_TOKEN_ID: process.env.PROXMOX_TOKEN_ID,
+      PROXMOX_TOKEN_SECRET: process.env.PROXMOX_TOKEN_SECRET,
+      PROXMOX_NODE: process.env.PROXMOX_NODE,
+      SPARROWX_ADMIN_API_KEY: process.env.SPARROWX_ADMIN_API_KEY,
+    };
+    const server = http.createServer((req, res) => {
+      const url = req.url || "/";
+      res.setHeader("Content-Type", "application/json");
+      if (url.includes("/cluster/nextid")) {
+        res.end(JSON.stringify({ data: "409" }));
+        return;
+      }
+      if (url.includes("/qemu") && !url.includes("/config") && !url.includes("/status")) {
+        res.end(JSON.stringify({ data: [{ vmid: 9001, name: "ubuntu-24-04", template: 1, status: "stopped" }] }));
+        return;
+      }
+      if (url.includes("/clone")) {
+        res.end(JSON.stringify({ data: "UPID:spa:1:2:3:qmclone:409:root@pam:" }));
+        return;
+      }
+      if (url.includes("/tasks/") && url.includes("/status")) {
+        res.end(JSON.stringify({ data: { status: "stopped", exitstatus: "OK" } }));
+        return;
+      }
+      res.end(JSON.stringify({ data: null }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const addr = server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+
+    process.env.PROXMOX_API_URL = `http://127.0.0.1:${port}`;
+    process.env.PROXMOX_TOKEN_ID = "dashboard@pve!webapp";
+    process.env.PROXMOX_TOKEN_SECRET = "secret";
+    process.env.PROXMOX_NODE = "spa";
+    process.env.SPARROWX_ADMIN_API_KEY = "test-maintain-admin-key";
+
+    try {
+      // Only a free sg-sin NAT-ready IP exists while a Core VPS-4 in-mum VM is awaiting IP
+      await addOvhTunnelIp({
+        publicIpv4: "148.113.15.28",
+        tunnelPrivateIp: "10.10.10.11",
+        gateway: "10.10.10.1",
+        bridge: "vmbr1",
+        region: "sg-sin",
+      });
+      await markOvhTunnelIpNatBound("148.113.15.28");
+
+      const queuedSrv = provisionServerFromPaidOrder({
+        orderId: "MUM-FORCE-409",
+        planId: "xeon-vps-4",
+        planName: "Core VPS-4",
+        category: "vps",
+        hostname: "xeon-vps-4.sparrowx.local",
+        region: "in-mum",
+        os: "Ubuntu 24.04 LTS",
+        osId: "ubuntu-24-04",
+        monthlyPriceInr: 499,
+      });
+
+      const { Route } = await import("@/routes/api/infra/ip-pool");
+      const handlers = Route.options.server?.handlers as {
+        POST: (ctx: { request: Request }) => Promise<Response>;
+      };
+
+      const maintainRes = await handlers.POST({
+        request: new Request("https://infra.sparrowx.net/api/infra/ip-pool", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-sparrowx-admin-key": "test-maintain-admin-key",
+          },
+          body: JSON.stringify({ action: "admin_maintain" }),
+        }),
+      });
+      const maintainJson = (await maintainRes.json()) as {
+        ok: boolean;
+        autoDeployTriggered?: number;
+        triggeredServerIds?: string[];
+        actions?: string[];
+      };
+      expect(maintainRes.status).toBe(200);
+      expect(maintainJson.ok).toBe(true);
+      expect(maintainJson.autoDeployTriggered).toBeGreaterThanOrEqual(1);
+      expect(maintainJson.triggeredServerIds).toContain(queuedSrv.id);
+      expect((maintainJson.actions || []).some((a) => a.includes("148.113.15.28"))).toBe(true);
+
+      const poolAfter = await getOvhIpPoolSummary();
+      const entry = poolAfter.entries.find((e) => e.publicIpv4 === "148.113.15.28");
+      expect(entry?.region).toBe("in-mum");
+      expect(entry?.tunnelPrivateIp).toBe("10.10.10.11");
+      expect(entry?.bridge).toBe("vmbr1");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       if (prevEnv.PROXMOX_API_URL !== undefined) process.env.PROXMOX_API_URL = prevEnv.PROXMOX_API_URL;
