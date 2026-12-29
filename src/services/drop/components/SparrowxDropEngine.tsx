@@ -348,6 +348,12 @@ export function SparrowxDropEngine() {
     etaSec?: number;
   } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [completedUpload, setCompletedUpload] = useState<{
+    file: PersistentFile;
+    elapsedSec: number;
+    avgMbps: number;
+  } | null>(null);
+  const [recentlyUploadedIds, setRecentlyUploadedIds] = useState<string[]>([]);
   const [fileSearchQuery, setFileSearchQuery] = useState<string>("");
   const [copiedPersistentId, setCopiedPersistentId] = useState<string | null>(null);
 
@@ -808,6 +814,7 @@ export function SparrowxDropEngine() {
     resumeFrom?: { uploadId: string; receivedBytes: number; chunkSizeBytes: number },
   ) => {
     setUploadingPersistent(true);
+    setCompletedUpload(null);
     setUploadProgress(resumeFrom ? Math.round((resumeFrom.receivedBytes / Math.max(1, rawFile.size)) * 100) : 1);
     setUploadError(null);
     setSmartUploadStatus(null);
@@ -1111,14 +1118,26 @@ export function SparrowxDropEngine() {
 
       const json = (await completeRes.json()) as { file?: PersistentFile };
       if (json.file) {
-        setPersistentFiles((prev) => [json.file!, ...prev]);
+        const finishedFile = json.file;
+        setPersistentFiles((prev) => [finishedFile, ...prev]);
+        setRecentlyUploadedIds((prev) =>
+          prev.includes(finishedFile.id) ? prev : [finishedFile.id, ...prev],
+        );
+        const totalElapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+        const bytesTransferred = Math.max(0, rawFile.size - startOffset);
+        const avgMbps = ((bytesTransferred / totalElapsedSec) * 8) / 1_000_000;
+        setCompletedUpload({
+          file: finishedFile,
+          elapsedSec: totalElapsedSec,
+          avgMbps,
+        });
         // Auto-queue background target delivery if user enabled it before upload
         if (autoTargetEnabled && autoTargetUrl.trim()) {
           try {
             const isAutoSftpOrFtp = autoTargetMode === "sftp" || autoTargetMode === "ftp";
             const parsedAutoPort = autoTargetPort.trim() ? Number(autoTargetPort.trim()) : undefined;
             await enqueueTargetJob({
-              fileId: json.file.id,
+              fileId: finishedFile.id,
               targetUrl: autoTargetUrl.trim(),
               mode: autoTargetMode,
               ...(isAutoSftpOrFtp
@@ -1164,13 +1183,11 @@ export function SparrowxDropEngine() {
       } catch {
         // Ignore Notification errors
       }
-      setTimeout(() => {
-        if (!hadError) {
-          setUploadProgress(0);
-          setUploadTelemetry(null);
-          setSmartUploadStatus(null);
-        }
-      }, 600);
+      if (!hadError) {
+        setUploadProgress(0);
+        setUploadTelemetry(null);
+        setSmartUploadStatus(null);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload paused due to a network error.";
       if (msg === "UPLOAD_PAUSED") {
@@ -2410,7 +2427,7 @@ export function SparrowxDropEngine() {
                       }}
                       className="hidden"
                     />
-                    {!uploadingPersistent ? (
+                    {!uploadingPersistent && !completedUpload ? (
                       <>
                         <div className={`size-12 rounded-xl border grid place-items-center transition-transform ${
                           isDraggingPersistent
@@ -2442,6 +2459,103 @@ export function SparrowxDropEngine() {
                           <span>Choose file</span>
                         </button>
                       </>
+                    ) : !uploadingPersistent && completedUpload ? (
+                      <div className="w-full max-w-xl rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-4 sm:p-5 text-left space-y-4 shadow-[0_0_40px_rgba(16,185,129,0.14)]">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="size-10 rounded-lg border border-emerald-500/40 bg-emerald-500/15 grid place-items-center shrink-0">
+                              <CheckCircle2 className="size-5 text-emerald-400" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-sm font-semibold text-emerald-200">
+                                Upload Complete
+                              </p>
+                              <p className="text-xs text-white truncate">
+                                {completedUpload.file.name}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-xl font-bold font-mono text-emerald-300 tabular-nums leading-none shrink-0">
+                            100%
+                          </span>
+                        </div>
+
+                        <div
+                          role="progressbar"
+                          aria-valuenow={100}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label="Upload complete"
+                          className="h-2.5 w-full rounded-full bg-emerald-950/60 overflow-hidden border border-emerald-500/30"
+                        >
+                          <div className="h-full w-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.55)]" />
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-emerald-200/90">
+                          <span>{formatByteProgress(completedUpload.file.size)} saved to Vault</span>
+                          <span>
+                            {completedUpload.avgMbps > 0 ? `${completedUpload.avgMbps.toFixed(1)} Mbps avg · ` : ""}
+                            Done in {formatUploadEta(completedUpload.elapsedSec)}
+                          </span>
+                        </div>
+
+                        <a
+                          href={completedUpload.file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block rounded-lg border border-emerald-500/25 bg-[#000000]/75 px-3 py-2 text-[11px] font-mono text-emerald-300 truncate hover:underline"
+                        >
+                          {completedUpload.file.url}
+                        </a>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => copyPersistentLink(completedUpload.file)}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold cursor-pointer transition-colors"
+                          >
+                            {copiedPersistentId === completedUpload.file.id ? (
+                              <>
+                                <Check className="size-3.5" aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="size-3.5" aria-hidden="true" />
+                                <span>Copy Link</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!requirePremiumTargetAccess()) return;
+                              setTargetModalFile(completedUpload.file);
+                              setTargetLinkModalOpen(false);
+                              setTargetError(null);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-purple-500/35 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 text-xs font-medium cursor-pointer transition-colors"
+                          >
+                            {isDropPremium ? (
+                              <Send className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <Lock className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span>Send to Target</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompletedUpload(null);
+                              persistentInputRef.current?.click();
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-white/[0.12] bg-[#000000]/70 hover:bg-white/[0.08] text-zinc-200 text-xs font-medium cursor-pointer transition-colors ml-auto"
+                          >
+                            <UploadCloud className="size-3.5" aria-hidden="true" />
+                            <span>Upload Another</span>
+                          </button>
+                        </div>
+                      </div>
                     ) : (
                       <div className="w-full max-w-xl rounded-xl border border-purple-500/30 bg-[#0A0A0D] p-4 sm:p-5 text-left space-y-4 shadow-[0_0_40px_rgba(168,85,247,0.12)]">
                         {/* Top Row: File identity + large % + Pause */}
@@ -2836,13 +2950,27 @@ export function SparrowxDropEngine() {
                         No files yet. Upload one above.
                       </div>
                     ) : (
-                      filteredPersistentFiles.map((file) => (
-                        <div key={file.id} className="p-3.5 space-y-3 min-w-0">
+                      filteredPersistentFiles.map((file) => {
+                        const isNew = recentlyUploadedIds.includes(file.id);
+                        return (
+                        <div
+                          key={file.id}
+                          className={`p-3.5 space-y-3 min-w-0 transition-colors ${
+                            isNew ? "bg-emerald-500/[0.09] border-l-2 border-l-emerald-400" : ""
+                          }`}
+                        >
                           <div className="flex items-start justify-between gap-2 min-w-0">
                             <div className="flex items-start gap-2.5 min-w-0">
                               <span className="mt-0.5 shrink-0">{getFileIcon(file.name)}</span>
                               <div className="min-w-0">
-                                <div className="text-xs font-medium text-white break-words">{file.name}</div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-white break-words">
+                                  <span>{file.name}</span>
+                                  {isNew && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-[10px] font-semibold text-emerald-300 leading-none">
+                                      New
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-zinc-400 tabular-nums">
                                   <span>{formatSize(file.size)}</span>
                                   <span>·</span>
@@ -2915,7 +3043,8 @@ export function SparrowxDropEngine() {
                             </button>
                           </div>
                         </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
 
@@ -2940,12 +3069,26 @@ export function SparrowxDropEngine() {
                             </td>
                           </tr>
                         ) : (
-                          filteredPersistentFiles.map((file) => (
-                            <tr key={file.id} className="hover:bg-white/[0.025] transition-colors">
+                          filteredPersistentFiles.map((file) => {
+                            const isNew = recentlyUploadedIds.includes(file.id);
+                            return (
+                            <tr
+                              key={file.id}
+                              className={`transition-colors ${
+                                isNew
+                                  ? "bg-emerald-500/[0.09] hover:bg-emerald-500/[0.13] border-l-2 border-l-emerald-400"
+                                  : "hover:bg-white/[0.025]"
+                              }`}
+                            >
                               <td className="px-5 py-3.5 font-medium text-white">
-                                <div className="flex items-center gap-2.5 truncate max-w-xs">
+                                <div className="flex items-center gap-2 truncate max-w-xs">
                                   {getFileIcon(file.name)}
                                   <span className="truncate">{file.name}</span>
+                                  {isNew && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-[10px] font-semibold text-emerald-300 leading-none shrink-0">
+                                      New
+                                    </span>
+                                  )}
                                 </div>
                               </td>
                               <td className="px-4 py-3.5 text-zinc-300 font-mono tabular-nums whitespace-nowrap">{formatSize(file.size)}</td>
@@ -3026,7 +3169,8 @@ export function SparrowxDropEngine() {
                                 </div>
                               </td>
                             </tr>
-                          ))
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
